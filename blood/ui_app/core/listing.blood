@@ -43,20 +43,57 @@ fn read(b: [u8]) -> Option<Shown> {
     .Some(s)
 }
 
-/// What the list shows for a search, a sort and a kind. `used`: when entries were opened here.
-pub fn ask(index: u64, query: str, sort: u8, kind: u8, used: std.Map<str, u64>) -> Shown fails { app.call.Fault } {
+/// A way of 2FA that logins of this vault go (`TwoFactor`): the core's number for it, its address or digits, and how the first login shows it.
+pub struct Way { by: u8, key: str, shown: str, count: u64 }
+pub fn Way.wipe(mut w: Way) { std.text.zeroize(mut w.key); std.text.zeroize(mut w.shown) }
+pub fn Way.label(x: Way, w: app.words.Words) -> str {
+    match x.by {
+        0 => w.t("Vulti code")
+        1 => if x.key.is_empty() { w.t("Email") } else { w.with("Email · {0}", [x.key.clone()]) }
+        2 => if x.shown.is_empty() { w.t("Number") } else { w.with("Number · {0}", [x.shown.clone()]) }
+        3 => w.t("Other")
+        _ => w.t("None")
+    }
+}
+
+/// The ways there are, in the Swift's order: Vulti code, each address, each number, Other, None (`HeldList.ways`).
+pub fn ways(index: u64) -> Vec<Way> fails { app.call.Fault } {
+    let b = app.call.answer(4096, |mut out| mac.list.vb_mac_entry_index_factors(index, 0, mut out))?
+    defer b.zeroize()
+    let i = mac.wire.In.new(b)
+    let out: Vec<Way> = []
+    for _ in 0..i.count(9) ?? 0 {
+        let by = i.byte() ?? { break }
+        let key = if by == 1 || by == 2 { i.text() ?? "" } else { "" }
+        out.push(Way { by, key, shown: i.text() ?? "", count: (i.u32() ?? 0).to_u64() })
+    }
+    out
+}
+
+/// The segments over the list (`ListPill`), by the core's numbers.
+pub const ALL: u8 = 0
+pub const SHARED: u8 = 1
+pub const DECOY: u8 = 2
+
+/// What the list shows for a search, a sort and a kind. `used`: when entries were opened here. `only`: the entries of
+/// the segment `pill`; none for the whole vault.
+pub fn ask(index: u64, query: str, sort: u8, kind: u8, way: Option<Way>, used: std.Map<str, u64>, pill: u8 = ALL, only: Vec<str> = []) -> Shown fails { app.call.Fault } {
+    let ids = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut ids, only)
+    let pick = if pill == ALL { 0u64 } else { app.call.made(|mut out| mac.list.vb_mac_entry_index_pick(index, ids, mut out))? }
+    defer app.call.end(pick)
     let q = std.bytes.Bytes.with_capacity(64 + query.len() + 80 * used.len())
     defer q.zeroize()
     mac.wire.put_text(mut q, query)
     q.push_byte(sort)
     q.push_byte(kind)
-    q.push_byte(0)
-    // The Passwords side with its first segment.
+    if way is .Some(x) { q.push_byte(1); q.push_byte(x.by); if x.by == 1 || x.by == 2 { mac.wire.put_text(mut q, x.key) } } else { q.push_byte(0) }
+    // The Passwords side.
     q.push_byte(1)
-    q.push_byte(0)
+    q.push_byte(pill)
     q.push_u32_le(used.len().to_u32())
     used.for_each { (id: str, at: u64) -> () => mac.wire.put_text(mut q, id); q.push_u64_le(at) }
-    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, 0, mut out))?
+    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, pick, mut out))?
     defer b.zeroize()
     read(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
 }

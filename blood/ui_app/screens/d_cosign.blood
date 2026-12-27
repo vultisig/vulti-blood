@@ -86,8 +86,5 @@ fn draw_ask_cosigner(s: app.App, mut v: ui.View<app.Msg>, id: u8, c: app.look.In
         else if one { "Your code and spare key stop working too. You make new ones now." }
         else if s.open.stored.roster.len() == 2 { "Your emergency key stops working too. You make a new one now, with both devices." }
         else { "Your emergency key stops working too. You make a new one now, with all three devices." }
-    app.sheet(mut v, 420.0, c) { mut v =>
-        app.look.guide(mut v, s.words.with("Remove {0}?", [r.name.clone()]), s.t(why), c)
-        app.sheet_buttons(s, mut v, "Remove", .Danger, true, c, .System { msg: .RemoveCosigner { id } })
-    }
+    app.question(s, mut v, s.words.with("Remove {0}?", [r.name.clone()]), s.t(why), "Remove", true, c, .System { msg: .RemoveCosigner { id } })
 }

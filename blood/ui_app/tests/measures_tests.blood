@@ -1,10 +1,13 @@
 /// The list and the pages beside the Swift app's on a Mac, in points: reports/handoff/mac/ui/reference-mac.md, "Measures".
 namespace app.measures_tests
 
-fn at(w: app.walk.Walk, path: [str]) -> ui.Rect {
+fn id(w: app.walk.Walk, path: [str]) -> ui.Id {
     let id = w.s.base()
     for p in path { let n = std.num.parse_u64(p) ?? 1 << 40; id = if n < 1 << 40 { id.index(n) } else { id.child(p) } }
-    w.scene.rect_of(id) ?? ui.Rect { x: -1.0, y: -1.0, w: -1.0, h: -1.0 }
+    id
+}
+fn at(w: app.walk.Walk, path: [str]) -> ui.Rect {
+    w.scene.rect_of(id(w, path)) ?? ui.Rect { x: -1.0, y: -1.0, w: -1.0, h: -1.0 }
 }
 fn near(a: f32, b: f32) -> bool { std.f32.abs(a - b) < 0.6 }
 
@@ -50,7 +53,7 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
                 for e in w.s.open.contents.entries { if e.username == "bob" { id = e.id.clone() } }
                 w.s.path = [.Entry { id }]
                 w.draw()
-                let page = at(w, ["over", "in"])
+                let page = at(w, ["over", w.s.page_key()])
                 assert near(page.y, 52.0)
                 w.s.path = []
                 w.draw()
@@ -60,7 +63,7 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
 }
 
 /// In the form of the sheet that is up.
-fn in_form(w: app.walk.Walk, path: [str]) -> ui.Rect { let all: Vec<str> = ["sheet", "in", "mid", "panel", "rows"]; for p in path { all.push(p.clone()) }; at(w, all) }
+fn in_form(w: app.walk.Walk, path: [str]) -> ui.Rect { let all: Vec<str> = ["sheet", "in", "mid", "panel", w.s.rows_key()]; for p in path { all.push(p.clone()) }; at(w, all) }
 
 test "a form: its boxes 10 apart, its rows 37, the name at the left and the text in line with it, notes of three lines, as on a Mac" {
     let k = app.core_tests.soft()?
@@ -85,6 +88,136 @@ test "a form: its boxes 10 apart, its rows 37, the name at the left and the text
                 assert near(field.x - name.x - name.w, 8.0) && near(field.x + field.w, site.x + site.w)
                 w.send(.Cancel)
             }
+        }
+    }
+}
+
+test "Settings is a sheet over the list, 470 wide, with Done; what is reached from it stays in it, each as high as the Swift's" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(3) { mut w =>
+            for across in [900.0f32, 500.0] {
+                w.resize(across, 652.0)
+                let all: Vec<(Vec<app.Page>, f32)> = [([], 612.0), ([app.Page.Sharing { page: .Backup }], 492.0), ([app.Page.Items { page: .Activity }], 480.0), ([app.Page.Sharing { page: .Share }], 612.0)]
+                for (under, high) in all {
+                    w.s.path = [.Settings]
+                    for p in under { w.s.path.push(p.clone()) }
+                    w.draw()
+                    let panel = at(w, ["pages", "panel"])
+                    assert near(panel.w, 470.0) && near(panel.h, high) && near(panel.x, (across - 470.0) / 2.0) && near(panel.y, (652.0 - high) / 2.0)
+                    // 20 beside its column; the list is behind it, where it was.
+                    assert near(w.s.column(), 430.0) && at(w, ["list", "top"]).h == 52.0
+                    assert w.press("Done") == "" && w.s.path.is_empty()
+                }
+            }
+            // A login's page is the window's.
+            w.s.path = [.Entry { id: w.s.open.contents.entries[0].id.clone() }]
+            w.draw()
+            assert at(w, ["pages", "panel"]).w < 0.0 && near(w.s.column(), 460.0)
+            // Escape goes back one page, and then out.
+            w.s.path = [.Settings, .Sharing { page: .Backup }]
+            w.send(.Escape)
+            assert w.s.path == [app.Page.Settings]
+            w.send(.Escape)
+            assert w.s.path.is_empty()
+        }
+    }
+}
+
+test "a form is a sheet, 470 wide with a bar over and under it; a question is 260 wide; Cancel stands at the left of the other, and Return presses none that deletes" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(3) { mut w =>
+            for (across, high) in [(900.0f32, 700.0f32), (460.0, 600.0)] {
+                w.resize(across, high)
+                w.s.path = []
+                let forms: Vec<(app.Sheet, f32)> = [(.Login { id: "" }, 612.0), (.Items { sheet: .NewFolder { inside: "" } }, 245.0), (.Item { id: "", kind: item.CARD }, 536.0), (.Item { id: "", kind: item.WIFI }, 425.0)]
+                for (sheet, tall) in forms {
+                    w.s.sheet = sheet.clone()
+                    w.draw()
+                    let panel = at(w, ["sheet", "in", "mid", "panel"])
+                    let wide = std.num.min(470.0, across - 16.0)
+                    assert near(panel.w, wide) && near(panel.h, std.num.min(tall, high - 16.0)) && near(panel.x, (across - wide) / 2.0)
+                    let (top, rows, end) = (at(w, ["sheet", "in", "mid", "panel", "top"]), at(w, ["sheet", "in", "mid", "panel", w.s.rows_key()]), at(w, ["sheet", "in", "mid", "panel", "end"]))
+                    assert near(top.h, 47.0) && near(rows.y, panel.y + 48.0) && near(end.h, 60.0) && near(end.y + end.h, panel.y + panel.h) && near(rows.y + rows.h + 1.0, end.y)
+                    let (no, go) = (at(w, ["sheet", "in", "mid", "panel", "end", "cancel"]), at(w, ["sheet", "in", "mid", "panel", "end", "go"]))
+                    assert no.w >= 65.4 && near(no.h, 24.0) && near(go.h, 24.0) && near(go.x - no.x - no.w, 8.0) && near(go.x + go.w, panel.x + panel.w - 20.0)
+                }
+                w.s.sheet = .None
+                w.s.path = [.Entry { id: w.s.open.contents.entries[0].id.clone() }]
+                w.send(.AskDelete)
+                w.draw()
+                let panel = at(w, ["sheet", "in", "mid", "panel"])
+                let (no, go) = (at(w, ["sheet", "in", "mid", "panel", "buttons", "cancel"]), at(w, ["sheet", "in", "mid", "panel", "buttons", "go"]))
+                assert near(panel.w, 260.0) && near(no.w, 112.0) && near(no.h, 30.0) && near(go.x - no.x - no.w, 6.0) && near(go.y, no.y)
+                let n = w.s.open.contents.entries.len()
+                w.scene.input_with(mut w.s, .Key { key: .Enter }, app.draw, app.walk.on)
+                assert w.s.sheet is .AskDelete { .. } && w.s.todo.is_empty() && w.s.open.contents.entries.len() == n
+                w.s.sheet = .None
+            }
+        }
+    }
+}
+
+test "the key that is not saved: the line over the list has the button, at every size" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(3) { mut w =>
+            assert !app.screens_tests.seen(mut w).contains("Export emergency key")
+            w.s.open.stored.key_unchecked = .Some(1)
+            w.s.by_key = false
+            w.s.anew()
+            for (across, high) in app.walk.SIZES {
+                w.resize(across, high)
+                w.draw()
+                assert w.outside().is_empty() && app.layout.wrong(w) == ""
+            }
+            assert app.screens_tests.seen(mut w).contains("AXButton Export emergency key")
+        }
+    }
+}
+
+/// How far what is scrolled in the middle of the window has gone, after a turn of the wheel by so much.
+fn rolled(mut w: app.walk.Walk, form: bool, by: f32) -> f32 {
+    if by != 0.0 { w.draw(); w.scene.input_with(mut w.s, .Wheel { x: 250.0, y: 300.0, dy: by }, app.draw, app.walk.on) }
+    w.draw()
+    let path: Vec<str> = if form { ["sheet", "in", "mid", "panel", w.s.rows_key()] } else { ["pages", "panel", "over", w.s.page_key()] }
+    w.scene.scroll_of(id(w, path))
+}
+
+test "a page and a form begin at their top each time they are opened; going back finds the page under it where it was" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(3) { mut w =>
+            w.resize(500.0, 600.0)
+            w.send(.Add)
+            assert rolled(mut w, true, 120.0) > 20.0
+            // The setup key's sheet and back: the form under it is where it was.
+            w.send(.ToSetupKey)
+            assert w.s.sheet == .SetupKey && rolled(mut w, true, 0.0) == 0.0
+            w.send(.Cancel)
+            assert w.s.sheet is .Login { .. } && rolled(mut w, true, 0.0) > 20.0
+            w.send(.Cancel)
+            w.send(.Add)
+            assert rolled(mut w, true, 0.0) == 0.0
+            w.send(.Cancel)
+            w.send(.Settings)
+            assert rolled(mut w, false, 200.0) > 20.0
+            w.send(.Sharing { msg: .Page { page: .Backup } })
+            assert w.s.path.len() == 2 && rolled(mut w, false, 0.0) == 0.0
+            w.send(.Up)
+            assert w.s.path.len() == 1 && rolled(mut w, false, 0.0) > 20.0
+            w.send(.PageDone)
+            w.send(.Settings)
+            assert rolled(mut w, false, 0.0) == 0.0
         }
     }
 }

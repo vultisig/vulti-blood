@@ -95,8 +95,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
 pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
     fn name() -> str { called.clone() }
     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
-        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(at(sid, host, n), frame))
-        true
+        // As on the network: nothing goes to one that is gone. What it said before is still there to be read.
+        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { if f.get("over.$sid").is_some() { false } else { f.set(at(sid, host, n), frame); true } })
     }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })

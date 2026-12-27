@@ -26,6 +26,13 @@ test "a vault on two devices: a new code by both; both end open on the new keys 
         app.adding_tests.save(mut a, "amber.example", T0 + 5)?
         app.adding_tests.lock(mut b, wire)
         let before = app.adding_tests.slot(a)?
+        // "Your emergency key is not saved", over the list, has the way to the form.
+        a.w.s.open.stored.key_unchecked = .Some(1)
+        a.w.s.anew()
+        assert a.w.press("Export emergency key") == "" && a.w.s.path == [app.Page.System { page: .KeyForm { removing: 0 } }]
+        a.w.s.up()
+        a.w.s.open.stored.key_unchecked = .None
+        a.w.s.anew()
         // The form: a passphrase that is too short, the vault's name, or not the same twice goes nowhere.
         a.w.send(.Settings)
         a.w.send(.Sharing { msg: .Page { page: .Backup } })

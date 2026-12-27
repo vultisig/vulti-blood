@@ -358,7 +358,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let risky = false
         for l in ask.logins { if l.at_risk() { risky = true } }
         v.row("bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            let st = v.style(ui.Style { pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+            let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(8.0, 5.0), radius: 6.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
             v.text_field("filter", s.t("Filter"), s.system.filter, ui.FieldSpec { style: st }) { move change => .System { msg: .Filter { change: move change } } }
             app.look.button(mut v, "risk", s.t("At risk"), .Link, risky, c, .System { msg: .Tick { what: .AtRisk } })
             app.look.button(mut v, "all", s.t("All"), .Link, true, c, .System { msg: .Tick { what: .All } })

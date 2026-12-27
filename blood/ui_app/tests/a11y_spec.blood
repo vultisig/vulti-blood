@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 149] = [
+pub const SPEC: [Want; 150] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -37,6 +37,7 @@ pub const SPEC: [Want; 149] = [
     Want { screen: "Unlock vault", role: BUTTON, name: "Unlock", at: "Common 11" },
     Want { screen: "the QR code", role: 13, name: "Vulti code", help: "Shows it full screen", at: "Common 108, EmergencyViews 783" },
     Want { screen: "a picture to choose", role: BUTTON, name: "{} picture 1", at: "EmergencyViews 353" },
+    Want { screen: "Get, one file", role: BUTTON, name: "Unlock to open", at: "RootView 1105" },
     Want { screen: "the picture key", role: BUTTON, name: "Choose another picture", at: "EmergencyViews 275" },
     Want { screen: "check the QR code", role: BUTTON, name: "Choose image", at: "EmergencyViews 449" },
     Want { screen: "a code, joining", role: 13, name: "Vulti code", at: "Common 108" },

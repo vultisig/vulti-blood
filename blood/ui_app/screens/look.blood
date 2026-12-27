@@ -101,20 +101,21 @@ pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
     }
 }
 
-/// How a button looks.
-@derive(Copy, Eq) pub enum Face { Primary, Get, Secondary, Quiet, Word, Link, Danger }
+/// How a button looks. The last two are those of a sheet's bar.
+@derive(Copy, Eq) pub enum Face { Primary, Get, Secondary, Quiet, Word, Link, Danger, Filled, Pale }
 
 pub const WIDE: f32 = 240.0
 
 /// A button by its words. One that may not be pressed says so and has no message.
 pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg) {
-    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Get => (96.0, 60.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), _ => (0.0, 26.0, BODY) }
-    let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
-    let filled = face == .Primary || face == .Get
+    let (w, h, pt): (f32, f32, f32) = match face { .Primary => (WIDE, 56.0, 15.0), .Get => (96.0, 60.0, 15.0), .Secondary => (WIDE, 56.0, 15.0), .Quiet => (WIDE, 44.0, BODY), .Word => (130.0, 44.0, 15.0), .Filled | .Pale => (std.num.max(66.0, v.measure_text(label, font(BODY, ui.FACE_REGULAR)) + 24.0), 24.0, BODY), _ => (0.0, 26.0, BODY) }
+    let (bg, fg) = match face { .Primary | .Get | .Filled => (c.primary, c.on_primary), .Pale => (ui.Color.over_srgb(c.raised, c.primary, 0.05), c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let filled = face == .Primary || face == .Get || face == .Filled
+    let bar = face == .Filled || face == .Pale
     // `GetStyle` (Common.swift:448): 96 wide at least, and 26 round a longer word.
     if face == .Get { w = std.num.max(w, v.measure_text(label, ui.Font.sized(pt, ui.FACE_SEMIBOLD)) + 52.0) }
     let st = v.style(ui.Style {
-        corners: .Capsule, font: ui.Font.aligned(pt, if filled { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
+        corners: if bar { .Rounded } else { .Capsule }, radius: 6.0, font: ui.Font.aligned(pt, if bar { ui.FACE_REGULAR } else if filled { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }, .Center)
         color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
         hover_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.08) } else { c.primary.with_alpha(0.1) })
         pressed_bg: .Some(if filled { ui.Color.over_srgb(bg, fg, 0.16) } else { c.primary.with_alpha(0.2) })
@@ -123,12 +124,39 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     })
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else { .Hug }
     if on { v.button_box(key, label, wide, .Fixed { pt: h }, st, move msg) }
-    else {
-        v.text_box(key, label, wide, .Fixed { pt: h }, st)
-        v.describe(ui.DISABLED, "")
-        // Off it stays a button, as a SwiftUI `Button` that is `.disabled`.
-        v.describe_role(.Button)
+    else if w > 0.0 && (filled || bar) { off_ground(mut v, key, label, wide, h, v.style(ui.Style { corners: if bar { .Rounded } else { .Capsule }, radius: 6.0, bg: .Some(bg), opacity: 0.4 }), st) }
+    else { off_word(mut v, key, label, wide, h, st) }
+}
+
+/// A button that is off: its words. It stays a button, as a SwiftUI `Button` that is `.disabled`.
+fn off_word<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, st: ui.StyleId) {
+    v.text_box(key, label, w, .Fixed { pt: h }, st)
+    v.describe(ui.DISABLED, "")
+    v.describe_role(.Button)
+}
+
+/// The same on its ground: a text of its own has none, whatever its style says (the toolkit's gpu/encode.blood).
+fn off_ground<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, ground: ui.StyleId, word: ui.StyleId) {
+    v.stack(key, ui.Box { w, h: .Fixed { pt: h } }) { mut v =>
+        v.rect("bg", ui.Box { style: ground, w: .Fill, h: .Fill })
+        off_word(mut v, "t", label, .Fill, h, word)
     }
+}
+
+/// A word on a capsule of its own: a count, a mark. `said`: its name for a reader.
+pub fn mark<Msg>(mut v: ui.View<Msg>, key: str, text: str, said: str, pt: f32, face: u8, pad: ui.Insets, bg: ui.Color, fg: ui.Color) {
+    v.row(key, ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(bg), pad }), w: .Hug, h: .Hug }) { mut v => say(mut v, "t", text, pt, face, fg); if !said.is_empty() { v.describe_name(said) } }
+}
+
+/// A button of an alert: 30 high, as wide as its share. One that deletes has red words on a red ground.
+pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on: bool, c: Ink, move msg: Msg) {
+    let (bg, fg) = if deletes { (ui.Color.over_srgb(c.raised, c.error, 0.16), c.error) } else { (ui.Color.over_srgb(c.raised, c.text, 0.1), c.text) }
+    let st = v.style(ui.Style {
+        corners: .Capsule, font: ui.Font.aligned(BODY, ui.FACE_REGULAR, .Center), color: .Some(fg), bg: .Some(bg), opacity: if on { 1.0 } else { 0.4 }
+        hover_bg: .Some(ui.Color.over_srgb(bg, fg, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(bg, fg, 0.16)), pad: ui.Insets.xy(6.0, (30.0 - BODY * 1.2) / 2.0)
+    })
+    if on { v.button_box(key, label, .Fill, .Fixed { pt: 30.0 }, st, move msg) }
+    else { off_ground(mut v, key, label, .Fill, 30.0, v.style(ui.Style { corners: .Capsule, bg: .Some(bg), opacity: 0.4 }), st) }
 }
 
 /// A symbol to press, with the name a screen reader says.

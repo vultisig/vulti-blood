@@ -162,7 +162,7 @@ test "pictures: a file's page shows an image or a PDF's first page, 280 high at 
                 w.resize(ww, hh)
                 let _ = seen(mut w)
                 assert w.outside().is_empty()
-                let im = app.items_tests.frame(w, ["over", "in", "head", "rows", "peek", "face", "image"])
+                let im = app.items_tests.frame(w, ["over", w.s.page_key(), "head", "rows", "peek", "face", "image"])
                 assert im.h <= 280.1 && im.h > 100.0 && (im.w - im.h * 0.75).abs() < 0.1
             }
             assert w.press("Preview of ${app.b.default_label(name)}") == ""

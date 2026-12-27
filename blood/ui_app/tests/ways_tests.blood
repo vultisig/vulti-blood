@@ -1,0 +1,63 @@
+/// "2FA by kind" (VaultViews.swift:578 to 590) and "Preparing Get and AutoFill" (AppModel.swift:1981 to 1996).
+namespace app.ways_tests
+
+const T0: u64 = 1766700000
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn hosts(s: app.App) -> Vec<str> { let out: Vec<str> = []; for l in s.lines { if l is .Entry { row, .. } { let h = s.open.contents.entries[row].host.clone(); if !out.contains(h) { out.push(h) } } }; out.sort(); out }
+
+test "2FA by kind: the ways there are with their counts, one shows its logins, a kind takes it off, and nothing stays after Lock" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let s = app.a11y_tests.full(0)?
+        let more: Vec<vault.entry.Entry> = []
+        for (host, method, to) in [("mail1.example", "email", "Ada@mail.example"), ("mail2.example", "email", "ada@mail.example"), ("text.example", "sms", "+1 555 0100"), ("app.example", "app", "")] {
+            let e = app.core_tests.login(host, "ada", "Test-1!$host", "", T0 + 9)?
+            e.second_factor = .Some(vault.entry.SecondFactor { method: method.clone(), detail: to.clone() })
+            more.push(e)
+        }
+        s.open.save_all(more, T0 + 10)?
+        s.fill()
+        let w = app.screens_tests.walk(move s)
+        w.settle()
+        assert w.press("Show") == "" && w.press("2FA by kind") == ""
+        let t = seen(mut w)
+        assert has(t, "AXMenuItem Vulti code (1)") && has(t, "AXMenuItem Email · ada@mail.example (2)") && has(t, "AXMenuItem Number · +1 555 0100 (1)") && has(t, "AXMenuItem Other (1)") && t.contains("AXMenuItem None (")
+        let fit = app.layout.everywhere(mut w)
+        if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
+        assert fit.is_empty()
+        assert w.press("Email · ada@mail.example (2)") == "" && w.s.menu == 0
+        assert hosts(w.s) == ["mail1.example", "mail2.example"]
+        assert w.press("Show") == "" && w.press("2FA by kind") == "" && w.press("Number · +1 555 0100 (1)") == "" && hosts(w.s) == ["text.example"]
+        // A kind of the menu itself: every login with a second factor.
+        w.send(.Kind { kind: list_model.CODES })
+        assert w.s.way.is_none() && hosts(w.s) == ["amber.example", "app.example", "mail1.example", "mail2.example", "text.example"]
+        w.send(.Way { n: 9999 })
+        assert w.s.way.is_none()
+        w.send(.Lock)
+        w.settle()
+        assert w.s.ways.is_empty() && w.s.way.is_none()
+    }
+}
+
+test "a store that takes longer than a moment is told over the list, and no more when it is made" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = provide { app.Inline(b.waiting) } { app.items_tests.opened()? }
+        provide { app.Inline(b.waiting) } { w.settle() }
+        w.s.open.version += 1
+        for _ in 0..3 { provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) } }
+        assert w.s.is_running("quick") && !seen(mut w).contains("Preparing")
+        w.s.now = w.s.quick_at + 2
+        w.s.fit_list()
+        assert has(seen(mut w), "AXStaticText Preparing Get and AutoFill for these logins…")
+        let fit = app.layout.everywhere(mut w)
+        assert fit.is_empty()
+        provide { app.Inline(b.waiting) } { w.settle() }
+        w.s.now += 100
+        assert !w.s.is_running("quick") && !seen(mut w).contains("Preparing")
+        provide { app.Inline(b.waiting) } { w.s.end_app() }
+    }
+}

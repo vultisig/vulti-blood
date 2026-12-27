@@ -305,9 +305,14 @@ test "the window closes: the vault locks and the app ends, but for the SSH agent
                 s.system.ssh.on = agent
                 let c = ui.Cmds.new<app.Msg>()
                 app.on(mut s, .MainClosed, mut c)
-                let quits = false
-                loop { let e = c.pop() ?? break; if e is .Quit { quits = true } }
-                assert quits == !agent && !s.window
+                // What was copied goes before the app does.
+                let (quits, forgot) = (false, false)
+                loop { let e = c.pop() ?? break; if e is .Quit { quits = true }; if e is .ForgetCopied { forgot = true } }
+                assert quits == !agent && forgot == quits && !s.window
+                app.on(mut s, .Quit, mut c)
+                forgot = false
+                loop { let e = c.pop() ?? break; if e is .ForgetCopied { forgot = true } }
+                assert forgot
                 provide { app.screens_tests.Full(b.files) } { app.work(mut s) }
                 assert !s.open.there() && s.screen == .Locked
                 // A click on the Dock's picture brings it back, locked.

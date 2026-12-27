@@ -145,6 +145,8 @@ pub enum Msg {
     // The list.
     Sort { by: u8 }
     Kind { kind: u8 }
+    /// One of the ways of 2FA that the menu shows.
+    Way { n: u64 }
     Letter { letter: str }
     Fold { key: str }
     More
@@ -165,6 +167,8 @@ pub enum Msg {
     Held
     Settle { record: str, how: app.session.Settled }
     Up
+    /// Done, on the sheet of Settings.
+    PageDone
     Find
     Escape
     // Menus the app draws.
@@ -199,6 +203,10 @@ pub enum Msg {
     Rang
     Sys { ev: ui.SystemEvent }
     Retire { on: bool }
+    /// Show in decoy, by the switch or a row's menu.
+    Decoy { id: str, on: bool }
+    DecoyRetired { on: bool }
+    Pill { which: u8 }
     AskDelete
     Delete
     OpenSite
@@ -233,6 +241,8 @@ pub enum Do {
     SaveLogin
     SaveItem
     Retire { id: str, on: bool }
+    Decoy { id: str, on: bool }
+    DecoyRetired { on: bool }
     Delete { id: str }
     DeleteVault
     /// What is no secret: a user name, a found login's notes.
@@ -259,6 +269,7 @@ pub const MENU_SORT: u8 = 2
 pub const MENU_KIND: u8 = 3
 pub const MENU_LABEL: u8 = 4
 pub const MENU_CHOICE: u8 = 5
+pub const MENU_WAYS: u8 = 11
 /// Of `Upload a picture`, on the picture key's screen.
 pub const MENU_UPLOAD: u8 = 10
 pub const MENU_FACTOR: u8 = 6
@@ -333,6 +344,8 @@ pub struct App {
     openings: u64 = 0
     /// The version of the vault the quick store is of.
     quick_of: u64 = 0
+    /// Since when it is being made.
+    quick_at: u64 = 0
 
     /// The store of every secret field, and of the last secret that was copied.
     secrets: ui.Secrets = ui.Secrets.new()
@@ -342,9 +355,20 @@ pub struct App {
     typed: Vec<app.typed.Typed> = []
     fields: Vec<ui.TextField> = []
 
+    /// Which opening each page of `path` and the sheet is (`count_openings`), the path that was counted, and the last number.
+    page_nos: Vec<u64> = []
+    sheet_no: u64 = 0
+    path_was: Vec<Page> = []
+    opened_n: u64 = 0
+
     // The list.
     sort: u8 = list_model.NAME
+    /// The segment over the list: this vault, what others get, or what the decoy shows (app.listing.ALL and the next).
+    pill: u8 = 0
     kind: u8 = list_model.ALL
+    /// "2FA by kind": the ways there are, as the menu shows them, and the one that is chosen.
+    ways: Vec<app.listing.Way> = []
+    way: Option<app.listing.Way> = .None
     letter: str = ""
     flat: u64 = app.listing.FLAT_FIRST
     folded: Vec<str> = []
@@ -434,6 +458,8 @@ pub fn App.new(move words: app.words.Words) -> App {
     let s = App { words: move words, open: app.session.Open.none(), alone: app.keys.Alone.none(), flow: Flow.new(), list: no_list() }
     for at in 0..TYPED { s.typed.push(if at == NOTES { app.typed.Typed.new() } else { app.typed.Typed.secret(s.secrets) }) }
     s.clip = .Some(s.secrets.text())
+    // What is selected in a revealed value may be copied, as by its button (decision 43).
+    s.secrets.let_copy(SECRET_FOR)
     s.seen = .Some(s.secrets.text())
     for _ in 0..FIELDS { s.fields.push(ui.TextField {}) }
     s
@@ -509,6 +535,9 @@ pub fn App.close(mut s: App) {
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true
+    for x in mut s.ways { x.wipe() }
+    s.ways = []
+    if std.mem.replace(mut s.way, .None) is .Some(x) { let y = x; y.wipe() }
     s.frames.wipe()
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
@@ -535,6 +564,7 @@ pub fn App.close(mut s: App) {
     s.menu = 0
     s.letter = ""
     s.sort = list_model.NAME
+    s.pill = app.listing.ALL
     s.kind = list_model.ALL
     s.flat = app.listing.FLAT_FIRST
     s.hide()
@@ -604,9 +634,27 @@ const PILLS: f32 = 44.0
 const HEALTH: f32 = 36.0
 const GAP: f32 = 10.0
 
-pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * ASIDE), 80.0) }
-pub fn App.side(s: App) -> f32 { std.num.max((s.w - s.column()) / 2.0, 0.0) }
+pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE), 80.0) }
+pub fn App.side(s: App) -> f32 { std.num.max((s.page_wide() - s.column()) / 2.0, 0.0) }
 
+/// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
+fn App.sheet_page(s: App) -> Option<f32> {
+    if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
+    // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
+    if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }
+    .Some(match s.path[s.path.len() - 1] {
+        .Sharing { page: .Backup } => 492.0
+        .Sharing { page: .Rename } => 533.0
+        .Items { page: .Activity } => 480.0
+        _ => 612.0
+    })
+}
+/// The room of the page that is shown.
+pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(470.0, s.w - 16.0) } else { s.w } }
+pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
+
+/// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
+fn App.bar_left(s: App) -> f32 { if s.w < 400.0 { 84.0 } else { 96.0 } }
 /// The bar at the top of the window; with a line of its own for the search where the window has no room for it beside the menus.
 pub fn App.bar_high(s: App) -> f32 { if s.search_apart() { 96.0 } else { 52.0 } }
 fn App.search_apart(s: App) -> bool { s.w < 640.0 }
@@ -629,21 +677,28 @@ fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } 
 /// Between the bar and the foot.
 pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - FOOT, ROW) }
 
+/// "with me" has a line of its own under the pills where they leave it no room.
+fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files && s.column() < 380.0 }
+fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else { PILLS } }
+
 /// Twenty under the bar, the pills, what is to be known, and Password health.
-fn App.top_high(s: App) -> f32 { ASIDE + PILLS + GAP + s.over_list() + HEALTH }
+fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + HEALTH }
 /// The same over the files and over another person's logins, which have a list of their own: it scrolls where three rows would not be left.
-fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + PILLS + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - FOOT - 3.0 * ROW, ROW)) }
+fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + s.pills_high() + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - FOOT - 3.0 * ROW, ROW)) }
 
 /// How high the lines over the list are together.
 pub fn App.over_list(s: App) -> f32 {
-    let h = app.sharing.over_list(s) + app.system.over_list(s)
+    let h = s.under_pills() + app.sharing.over_list(s) + app.system.over_list(s)
     if s.key_unsaved() { h += s.unsaved_high() }
     if !s.open.contents.pending.is_empty() { h += HELD_HIGH }
+    if s.preparing() { h += PREPARING }
     h
 }
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
 fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
-fn App.unsaved_high(s: App) -> f32 { lines_high(s.t(UNSAVED), std.num.min(s.w - 32.0, 400.0) - 60.0, app.look.CALLOUT) + 32.0 }
+/// What may be of one line in a wide window takes two in a narrow one.
+fn App.unsaved_button(s: App) -> f32 { std.num.min(s.t("Export emergency key").char_count().to_f32() * 7.2 + 20.0, s.column() * 0.36) }
+fn App.unsaved_high(s: App) -> f32 { std.num.max(lines_high(s.t(UNSAVED), s.column() - 58.0 - s.unsaved_button(), app.look.BODY), 46.0) + 12.0 + GAP }
 /// `text` over as many lines as it may need, from a character's usual width: the list's place
 /// must be known before anything is measured.
 fn lines_high(text: str, room: f32, pt: f32) -> f32 { ((text.len().to_f32() * pt * 0.51 / std.num.max(room, 60.0)).to_u64() + 1).to_f32() * pt * 1.45 }
@@ -654,7 +709,7 @@ pub fn App.fill(mut s: App) {
     // Nothing left to review: back to the list.
     if s.open.contents.pending.is_empty() && !s.path.is_empty() && s.path[0] == .Held { s.path = [] }
     let query = s.fields[SEARCH].value.clone()
-    s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
+    s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.way, s.used(), s.pill, s.pill_ids())? } catch { _ => app.listing.Shown {} }
     s.lay_out()
     std.text.zeroize(mut query)
     s.count_uses()
@@ -817,9 +872,9 @@ fn App.box_of(s: App, at: u64) -> str {
 
 /// Where a secret field lies: every page and every sheet has its fields in one place.
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
-    let from = if s.sheet == .None { s.base().child("page").child("mid").child("fields") } else { s.base().child("sheet").child("in").child("mid").child("panel").child("rows") }
+    let page = (if s.sheet_page().is_some() { s.base().child("pages").child("panel") } else { s.base() }).child("page").child("mid").child("fields")
     // In a form a field lies in a box: "main", or for the fields named here another.
-    let f = if s.sheet == .None { from.child("t$at") } else { from.child(s.box_of(at)).child("s").child("rows").child("t$at") }
+    let f = if s.sheet == .None { page.child("t$at") } else { s.base().child("sheet").child("in").child("mid").child("panel").child(s.rows_key()).child(s.box_of(at)).child("s").child("rows").child("t$at") }
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 
@@ -845,16 +900,32 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     turned(mut s, move msg, mut c)
     if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     s.fit_list()
+    s.count_openings()
     tend_note(mut s, mut c)
     offer_held(mut s)
     app.system.tend_shots(mut s)
     // `.onAppear { focused = true }`
-    if s.screen != .EmergencyKey { s.big = false }
+    if s.screen != .EmergencyKey && (s.screen != .EmergencyPicture || s.picture.is_none()) { s.big = false }
     // A page may be opened with nothing else changed.
     if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
     if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
 }
+
+/// The toolkit keeps by its id how far a page is scrolled, and has no word to put it back. So each page and each sheet that is
+/// opened has a number of its own in it: it begins at its top, and the one under it is where it was when a person comes back.
+fn App.count_openings(mut s: App) {
+    if s.sheet == .None { s.sheet_no = 0 } else if s.sheet_no == 0 { s.opened_n += 1; s.sheet_no = s.opened_n }
+    if s.path == s.path_was { return }
+    let same: u64 = 0
+    while same < s.path.len() && same < s.path_was.len() && s.path[same] == s.path_was[same] { same += 1 }
+    s.page_nos.truncate(same)
+    while s.page_nos.len() < s.path.len() { s.opened_n += 1; s.page_nos.push(s.opened_n) }
+    s.path_was = s.path.clone()
+}
+/// What scrolls in the page that is on, and in the sheet. The setup key's sheet lies over the login's, which is kept.
+fn App.page_key(s: App) -> str { if s.page_nos.is_empty() { "in" } else { "in${s.page_nos[s.page_nos.len() - 1]}" } }
+fn App.rows_key(s: App) -> str { "rows${if s.sheet == .SetupKey { "key" } else { "" }}${s.sheet_no}" }
 
 /// The screen that begins with the cursor in a field, by a number, and the field: RootView.swift:732,
 /// EmergencyViews.swift:53, 628, 742, VaultViews.swift:2099. 0: no such screen.
@@ -934,7 +1005,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
 
         .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
-        .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.anew() } }
+        .Kind { kind } => { s.menu = 0; if kind <= list_model.ALL { s.kind = kind; s.way = .None; s.anew() } }
+        .Way { n } => { s.menu = 0; if n < s.ways.len() { s.way = .Some(s.ways[n].clone()); s.kind = list_model.CODES; s.anew() } }
         .Letter { letter } => { s.letter = if s.letter == letter { "" } else { letter }; s.lay_out() }
         .Fold { key } => {
             if s.folded.contains(key) { s.folded.retain { k => k != key } } else { s.folded.push(key) }
@@ -942,7 +1014,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
         .RevealRow { row } => s.show_line(row),
-        .Big { on } => s.big = on && s.screen == .EmergencyKey && !s.code.is_empty(),
+        .Big { on } => s.big = on && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some())),
         .Row { from, to } => if from < s.lines.len() { let i = s.row_after(from, to); s.show_line(i); c.focus(s.row_id(i)) },
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {
@@ -959,6 +1031,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
         .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
+        .PageDone => { while !s.path.is_empty() { s.up() } }
         .Find => { s.path = []; c.focus(s.search_id()) }
         .Escape => {
             if s.menu != 0 { s.menu = 0 }
@@ -967,7 +1040,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             else if !s.fields[SEARCH].value.is_empty() { s.fields[SEARCH].set(""); s.anew() }
         }
 
-        .Menu { which } => s.menu = if s.menu == which { 0 } else { which },
+        .Menu { which } => {
+            s.menu = if s.menu == which { 0 } else { which }
+            if s.menu == MENU_KIND && s.open.there() { s.ways = try { app.listing.ways(s.open.index)? } catch { app.call.Fault { .. } => [] } }
+        }
         .MenuClosed => s.menu = 0,
         .UploadPhoto => { s.menu = 0; if s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.asks.is_empty() { s.ask(.Run, .Photos { most: 1 }, .Way { wanted: .Photo }) } }
 
@@ -1018,6 +1094,9 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
         }
         .CopiedOver { n } => if n == s.copies { s.copied = "" },
+        .Decoy { id, on } => { s.menu = 0; s.todo.push(.Decoy { id, on }) }
+        .Pill { which } => if s.open.there() && which <= app.listing.DECOY && (which != s.pill || s.sharing.with_me_on) { s.pill = which; s.sharing.with_me_on = false; s.anew() }
+        .DecoyRetired { on } => s.todo.push(.DecoyRetired { on }),
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
         .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
         .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }
@@ -1035,9 +1114,10 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             s.window = false
             eye_close(mut s)
             if s.open.there() { s.todo.push(.Lock) }
-            if !app.system.stays(s) { c.quit() }
+            if !app.system.stays(s) { c.forget_copied(); c.quit() }
         }
-        .Quit => c.quit(),
+        // A copied secret goes with the app (`VultiMacApp.swift:132`).
+        .Quit => { c.forget_copied(); c.quit() }
         .Sys { ev } => {
             match ev {
                 .Appearance { look } => { s.dark = look.dark; s.still = look.reduce_motion; s.version += 1 }

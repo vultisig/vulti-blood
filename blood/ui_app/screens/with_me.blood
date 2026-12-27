@@ -32,6 +32,8 @@ pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
         .WithMe => if s.open.there() && s.sharing.ship.is_some() {
             s.sharing.with_me_on = !s.sharing.with_me_on
             if s.sharing.with_me_on && s.sharing.with_me.is_none() && !s.sharing.with_me_opening { s.sharing.with_me_opening = true; s.todo.push(.Sharing { work: .WithMe }) }
+            // Off, it is this vault's list again, whichever segment was on before.
+            if s.pill != app.listing.ALL { s.pill = app.listing.ALL; s.anew() }
             fit_with_me(mut s)
         }
         _ => return false
@@ -105,9 +107,7 @@ fn found_title(s: App, mut v: ui.View<Msg>, name: str, shared: bool, c: app.look
 
 /// `DecoyLabel` with "shared" in it.
 fn shared_mark(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.green.with_alpha(0.15)), color: .Some(c.green), font: app.look.font(10.0, ui.FACE_SEMIBOLD), pad: ui.Insets.xy(7.0, 2.0) })
-    v.text_box("shared", s.t("shared"), .Hug, .Hug, st)
-    v.describe_name(s.t("Shared"))
+    app.look.mark(mut v, "shared", s.t("shared"), s.t("Shared"), 10.0, ui.FACE_SEMIBOLD, ui.Insets.xy(7.0, 2.0), c.green.with_alpha(0.15), c.green)
 }
 
 // --------------------------------------------------------------- the lines
@@ -126,10 +126,7 @@ fn leave_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 pub fn draw_ask_leave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    sheet(mut v, 420.0, c) { mut v =>
-        app.look.guide(mut v, s.t("Remove the shared logins from this device?"), "", c)
-        sheet_buttons(s, mut v, "Leave", .Danger, true, c, .Sharing { msg: .Leave })
-    }
+    question(s, mut v, s.t("Remove the shared logins from this device?"), "", "Leave", true, c, .Sharing { msg: .Leave })
 }
 
 /// Add's "Save to", with a vault of its own and shared logins too. An Edit goes where the login is.
@@ -142,7 +139,7 @@ fn save_to(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             let on = s.sharing.to_shared == shared
             let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
             let name = if shared { s.words.with("Shared by {0}", [x.from.clone()]) } else { s.t("My vault") }
-            v.button_box(if shared { "theirs" } else { "mine" }, app.look.fit(mut v, name, app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), s.wide(460.0) * 0.5 - 50.0), .Fill, .Fill, st, .Sharing { msg: .SaveTo { shared } })
+            v.button_box(if shared { "theirs" } else { "mine" }, app.look.fit(mut v, name, app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), s.sheet_wide() * 0.5 - 50.0), .Fill, .Fill, st, .Sharing { msg: .SaveTo { shared } })
             v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, name)
         }
     }
@@ -151,18 +148,13 @@ fn save_to(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 // ---------------------------------------------------------------- with me
 
 const WITH_ME_ROW: f32 = 34.0
-/// The pill's row over the list: only with something shared.
-pub const PILL_ROW: f32 = 38.0
-
-fn draw_with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+/// "with me": its own capsule at the right end of the pills (`WithMePill`).
+fn with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.sharing.ship.is_none() { return }
     let on = s.sharing.with_me_on
-    v.row("pill", ui.Box { h: .Fixed { pt: PILL_ROW }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(16.0, 4.0) }) { mut v =>
-        if on { app.system.help_button(s, mut v, .Sharing, c) }
-        let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
-        v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
-        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
-    }
+    let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
+    v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
+    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
 }
 
 /// The names that the search leaves.

@@ -225,17 +225,19 @@ fn skip_reason(s: App, r: u8) -> str {
 
 fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let d = s.items.codes
-    let wide = s.wide(460.0)
+    let wide = s.sheet_wide()
     // ImportViews.swift:152
-    sheet(mut v, wide, c) { mut v =>
-        app.look.guide(mut v, s.t("Import codes"), "", c)
+    sheet(s, mut v, s.t("Import codes"), 0.0, c, { mut v =>
+        if d.done.is_some() { return_key(mut v, true, .Cancel); say_button(s, mut v, "done", "Done", .Filled, true, c, .Cancel) }
+        // Import comes with something to import.
+        else if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy { say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }
+        else { sheet_buttons(s, mut v, "Import", s.items_ready(), c, .Items { msg: .Go }) }
+    }) { mut v =>
         if d.done is .Some(n) {
             v.row("done", ui.Box { h: .Fixed { pt: 38.0 }, gap: 8.0, align: .Center }) { mut v =>
                 app.look.symbol(mut v, "sign", "checkmark.circle.fill", 15.0, c.primary)
                 app.look.say(mut v, "t", s.words.count(n, "Imported {0} codes", []), app.look.BODY, ui.FACE_REGULAR, c.text)
             }
-            return_key(mut v, true, .Cancel)
-            v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "done", "Done", .Link, true, c, .Cancel) }
             return
         }
         if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
@@ -248,7 +250,7 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         } else {
             // The next picture of a transfer (`CodeScanSheet` stays open for it).
             if d.waits() { scan_row(s, mut v, .Transfer, "", c) }
-            v.scroll("codes", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 280.0, 380.0), 120.0) }, gap: 12.0 }) { mut v =>
+            v.col("codes", ui.Box { gap: 12.0 }) { mut v =>
                 if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.text) } }
                 for i in 0..std.num.min(d.codes.len(), CODES_MOST) { code_place(s, mut v, i, wide - 40.0, c) }
                 if !d.skipped.is_empty() {
@@ -264,11 +266,6 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 }
             }
         }
-        return_key(mut v, s.items_ready(), .Items { msg: .Go })
-        // Import comes with something to import.
-        if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
-            v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel) }
-        } else { sheet_buttons(s, mut v, "Import", .Link, s.items_ready(), c, .Items { msg: .Go }) }
     }
 }
 

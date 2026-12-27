@@ -444,7 +444,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             s.path.retain { p => p != (app.Page.Sharing { page: .Member { id: gone.clone() } }) }
             begin(mut s, .Remove { id: gone })
         } }
-        .ShareCode => if s.path.contains(.Sharing { page: .Share }) { begin(mut s, .ShareCode) },
+        .ShareCode => if s.path.contains(.Sharing { page: .Share }) || (s.path.is_empty() && s.pill == app.listing.SHARED) { begin(mut s, .ShareCode) },
         .CopyShare => {
             let t = s.sharing.share.code()
             defer std.text.zeroize(mut t)
@@ -759,7 +759,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         return
     }
-    if a is .Reckoned { .. } { if move a is .Reckoned { given } { s.sharing.reckoning = false; s.sharing.given = .Some(move given); app.auto.keep_shares(mut s); app.share_rows(mut s, false); s.version += 1 }; return }
+    if a is .Reckoned { .. } { if move a is .Reckoned { given } { s.sharing.reckoning = false; s.sharing.given = .Some(move given); app.auto.keep_shares(mut s); app.share_rows(mut s, false); if s.pill == app.listing.SHARED { s.fill() }; s.version += 1 }; return }
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -957,13 +957,14 @@ pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { ap
 /// The group's rows in Settings.
 pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.settings_share(s, mut v, c)
+    app.settings_decoy(s, mut v, c)
     app.settings_devices(s, mut v, c)
     app.settings_backup(s, mut v, c)
 }
 
 /// The lines over the list, and how high they are.
-pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_fetching(s, mut v, c); app.draw_banners(s, mut v, c); app.draw_with_me_pill(s, mut v, c) }
-pub fn over_list(s: app.App) -> f32 { s.banners_height() + if s.fetching().is_some() { app.FETCHING } else { 0.0 } + if s.sharing.ship.is_some() { app.PILL_ROW } else { 0.0 } }
+pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_fetching(s, mut v, c); app.draw_banners(s, mut v, c) }
+pub fn over_list(s: app.App) -> f32 { s.banners_height() + if s.fetching().is_some() { app.FETCHING } else { 0.0 } }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
 pub enum Wanted {

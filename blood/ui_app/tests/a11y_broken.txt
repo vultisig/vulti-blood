@@ -51,3 +51,12 @@ Escape does nothing while the camera is up~app/screens/camera.blood~s/^         
 Export is there with two that differ~app/screens/d_export.blood~s/"Export", .Primary, key_ready(s)/"Export", .Primary, true/~more screens as a screen reader
 a co-signer's page has another title~app/screens/d_export.blood~s/s.words.with("Remove {0}", \[name\])/s.t("Export emergency key")/~more screens as a screen reader
 a row of the Inbox is a group with a value~app/screens/inbox.blood~/^    v.describe(0, said)$/{n;d}~screens as a screen reader
+Show in decoy: nothing in the activity~app/saves.blood~s/^        .Decoy => .*/        .Decoy => ()/~Show in decoy
+Show in decoy: a retired login can be taken out~app/screens/list.blood~s/^fn App.decoy_fixed.*/fn App.decoy_fixed(_s: App, _i: u64) -> bool { false }/~Show in decoy
+Show in decoy: the decoy has no switch that works~app/core/session.blood~/^        if o.contents.decoy.is_none() { o.save/d~Show in decoy
+Show in decoy: what was there goes~app/core/session.blood~s/^    let ids = d.ids.clone()$/    let ids: Vec<str> = []/~Show in decoy
+Use retired logins as decoy: what was marked goes~app/core/session.blood~s/ids: d.ids.clone(), created_at: d.created_at, updated_at: std/ids: [], created_at: d.created_at, updated_at: std/~Show in decoy
+the pill: every segment has the whole vault~app/core/listing.blood~s/vb_mac_entry_index_view(index, q, pick, mut out)/vb_mac_entry_index_view(index, q, 0, mut out)/~the pill
+the pill: what is shared meanwhile does not come~app/groups/sharing.blood~s/if s.pill == app.listing.SHARED { s.fill() }; //~the pill
+the pill: the list lies under what is over it~app/state.blood~s/let h = s.under_pills() + /let h = /~the pill
+the pill: the vault's name is said by more than its segment~app/screens/list.blood~s/^            app.look.say(mut v, "name", "Vulti", /            app.look.say(mut v, "name", s.open.stored.name, /~part 3 of 7

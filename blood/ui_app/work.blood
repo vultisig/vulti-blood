@@ -76,6 +76,8 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     if !s.saving() {
         s.say_used()
     s.share_uses()
+    // What this turn opened has its number before it is drawn.
+    s.count_openings()
     s.keep_quick()
         app.sharing.tend(mut s)
         s.tell()
@@ -147,6 +149,7 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     s.quick_of = s.open.version
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
+        s.quick_at = s.now
         let _ = s.start(.Vault, .Quick { work: app.quick.work_from(s.frame_for(false), s.open, s.memo) })
     } catch { e => s.error = s.said(e) }
 }
@@ -274,6 +277,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             e.retired_at = if on { s.now } else { 0 }
             s.change_one(e.clone(), .Nothing)
         }
+        .Decoy { id, on } => {
+            let .Some(i) = s.entry(id) else { return }
+            // Never a file; of a retired login Settings decides (`setDecoy`, `decoyFixed`, AppModel.swift:3185, 3233).
+            if s.open.contents.entries[i].file.is_some() || s.decoy_fixed(i) { return }
+            if s.open.decoy_toggled(id, on)? is .Some(e) { s.change_one(move e, .Decoy) }
+        }
+        .DecoyRetired { on } => if s.open.there() { if s.open.decoy_retired(on, s.now)? is .Some(e) { s.change_one(move e, .Decoy) } }
         .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id, .Gone { key }) }
         .DeleteVault => {
             // Both slots' files go and filler takes their places (`VaultStore.delete`).
@@ -429,14 +439,14 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     s.fill()
     s.screen = .Unlocked
     // The link first: it reads the log, which the save has at work.
-    let went: Result<(), app.call.Fault> = if how is .Other { try s.link_up() } else { .Ok(()) }
+    // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
+    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
     if how is .Shown { app.system.show_key(mut s) }
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     s.change([], .First { came })
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)
-    if went is .Err(e) { fail e.clone() }
 }
 
 // ------------------------------------------------------------------ forms

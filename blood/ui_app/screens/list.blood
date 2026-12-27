@@ -16,14 +16,14 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("list", ui.Box.fill()) { mut v =>
         // Clear of the window's own buttons, which are over what is drawn.
         let tight = s.w < 400.0
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if tight { 4.0 } else { 10.0 }, align: .Center, pad: ui.Insets { left: if tight { 76.0 } else { 84.0 }, top: 8.0, right: 10.0, bottom: 0.0 } }) { mut v =>
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: if tight { 4.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
             lock_button(s, mut v, tight, c)
             if !tight {
                 app.look.say(mut v, "name", "Vulti", 15.0, ui.FACE_SEMIBOLD, c.text)
                 v.describe_heading()
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            v.row("tools", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radius: 18.0 }), w: .Hug, h: .Fixed { pt: 36.0 }, gap: if tight { 0.0 } else { 6.0 }, align: .Center, pad: ui.Insets.xy(if tight { 4.0 } else { 8.0 }, 0.0) }) { mut v =>
+            v.row("tools", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radius: 18.0 }), w: .Hug, h: .Fixed { pt: 36.0 }, gap: if tight { 0.0 } else if s.w >= 760.0 { 14.0 } else { 6.0 }, align: .Center, pad: ui.Insets.xy(if tight { 4.0 } else { 8.0 }, 0.0) }) { mut v =>
                 app.look.menu_icon(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .Menu { which: MENU_SORT })
                 if s.shown.filter && s.sort != list_model.RETIRED { app.look.menu_icon(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .Menu { which: MENU_KIND }) }
                 inbox_button(s, mut v, 28.0, c.primary, c)
@@ -44,8 +44,10 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised) }), h: .Fixed { pt: FOOT }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
             if s.by_key {
-                app.look.symbol(mut v, "key", "key.fill", 11.0, c.soft)
-                app.look.say(mut v, "with", s.t("Opened with your key"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                // A vault of one device has no other way; of any other one it is to be seen (`EmergencyStatus`).
+                let ink = if s.open.stored.one_device() { c.soft } else { c.review }
+                app.look.symbol(mut v, "key", "key.fill", 11.0, ink)
+                app.look.say(mut v, "with", s.t("Opened with your key"), app.look.SMALL, ui.FACE_REGULAR, ink)
                 if s.key_share != 0 && !s.flow.on() { say_button(s, mut v, "device", "Add device", .Link, true, c, .AddDevice) }
             } else {
                 link_status(s, mut v, c)
@@ -70,15 +72,16 @@ fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
 }
 
 fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
-    let st = v.style(ui.Style { pad: ui.Insets.xy(14.0, 9.0), radius: 18.0, focus_for: s.search_id(), bg: .Some(c.raised), color: .Some(c.text) })
-    v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, w: .Fixed { pt: wide } }) { move change => .Edit { at: SEARCH, change: move change } }
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(14.0, 9.0), radius: 18.0, focus_for: s.search_id(), bg: .Some(c.raised), color: .Some(c.text) })
+    v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, w: .Fixed { pt: wide }, h: .Fixed { pt: 36.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
 }
 
 /// The + at the bottom right, over the list.
 fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 20.0 } }) { mut v =>
-        v.stack("add", ui.Box.fixed(56.0, 56.0)) { mut v =>
-            let st = v.style(ui.Style { overlay: true, corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 10.0, shadow_dy: 3.0, hover_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.16)) })
+        // Over the list with its sign: what is not `overlay` is drawn before all that is, so all of it is.
+        v.stack("add", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fixed { pt: 56.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
+            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 10.0, shadow_dy: 3.0, hover_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.16)) })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "plus", 20.0, c.on_primary) }
@@ -86,22 +89,48 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+/// Get's store is being made for longer than a moment (`quickBuilding`, AppModel.swift:1981).
+fn App.preparing(s: App) -> bool { s.is_running("quick") && s.now >= s.quick_at + 2 }
+const PREPARING: f32 = 46.0
+fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("preparing", ui.Box { h: .Fixed { pt: PREPARING }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
+        v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+            ui.kit.spinner(mut v, "busy", 14.0, c.primary)
+            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.soft)
+        }
+    }
+}
+
 /// What the list begins with, but for Password health.
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + PILLS + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
-        v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
-            app.system.help_button(s, mut v, .Vault, c)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            mode_switch(s, mut v, c)
+    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
+        v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+            v.row("one", ui.Box { h: .Fixed { pt: PILLS }, gap: 10.0, align: .Center }) { mut v =>
+                draw_pills(s, mut v, c)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                if !s.pills_two() { with_me_pill(s, mut v, c) }
+                mode_switch(s, mut v, c)
+            }
+            if s.pills_two() { v.row("two", ui.Box { h: .Fixed { pt: 30.0 }, justify: .End }) { mut v => with_me_pill(s, mut v, c) } }
         }
     }
     // Each of these keeps 16 to 20 beside it.
     let side = std.num.max(s.side() - 16.0, 0.0)
     if s.over_list() > 0.0 { v.col("known", ui.Box { h: .Fixed { pt: s.over_list() }, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
+        draw_under_pills(s, mut v, c)
         if s.key_unsaved() {
-            v.row("unsaved", ui.Box { h: .Fixed { pt: s.unsaved_high() }, align: .Center, justify: .Center, pad: ui.Insets.xy(16.0, 4.0) }) { mut v => app.look.warning(mut v, "in", s.t(UNSAVED), c) }
+            v.row("unsaved", ui.Box { h: .Fixed { pt: s.unsaved_high() }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: GAP } }) { mut v =>
+                v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+                    app.look.symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
+                    app.look.wrap(mut v, "t", s.t(UNSAVED), app.look.BODY, c.review)
+                    // As wide as its words, which may take two lines.
+                    let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(c.primary), hover_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.high, c.primary, 0.16)), font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Center), pad: ui.Insets.xy(8.0, 5.0) })
+                    v.button_box("save", s.t("Export emergency key"), .Fixed { pt: s.unsaved_button() }, .Hug, st, .System { msg: .KeyForm })
+                }
+            }
         }
         app.sharing.draw_over_list(s, mut v, c)
+        if s.preparing() { draw_preparing(s, mut v, c) }
         app.system.draw_banner(s, mut v, c)
         if !s.open.contents.pending.is_empty() { held_line(s, mut v, c) }
     } }
@@ -285,6 +314,27 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }
 }
 
+/// A retired login while "Use retired logins as decoy" is on.
+fn App.decoy_fixed(s: App, i: u64) -> bool { s.open.contents.entries[i].retired_at != 0 && s.decoy_retired() }
+fn App.decoy_retired(s: App) -> bool { if s.open.contents.decoy is .Some(d) { d.retired } else { false } }
+
+/// Settings, Decoy: the same in the decoy, on its own record (VaultViews.swift:1853 to 1859).
+fn settings_decoy(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let on = s.decoy_retired()
+    app.look.section(mut v, "decoy", s.t("Decoy"), c) { mut v =>
+        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on })
+    }
+}
+
+/// "Show in decoy", on a login's page and an item's (VaultViews.swift:1039 to 1047, ItemViews.swift:789 to 795).
+fn decoy_section(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let id = s.open.contents.entries[i].id
+    let on = s.is_decoy(id)
+    titled(mut v, "decoy", "", s.t("The decoy vault opens when any other vault name is typed."), c) { mut v =>
+        switch_row(s, mut v, "on", s.t("Show in decoy"), "", on, !s.decoy_fixed(i), c, .Decoy { id: id.clone(), on: !on })
+    }
+}
+
 fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
 
 fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink) {
@@ -318,7 +368,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let home = !s.open.there() && s.menu == MENU_ADD
         v.col("place", ui.Box { h: .Fill, align: if home { ui.Align.Center } else { ui.Align.End }, justify: if home { ui.Justify.Center } else if s.menu == MENU_ADD { ui.Justify.End } else { ui.Justify.Start }, pad: if home { ui.Insets.all(16.0) } else if s.menu == MENU_ADD { ui.Insets { left: 0.0, top: 8.0, right: 20.0, bottom: std.num.min(FOOT + 84.0, std.num.max(s.h - 460.0, 8.0)) } } else { ui.Insets { left: 0.0, top: 48.0, right: 16.0, bottom: 0.0 } } }) { mut v =>
             let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
-            v.col("items", ui.Box { style: st, w: .Fixed { pt: 240.0 } }) { mut v =>
+            v.col("items", ui.Box { style: st, w: .Fixed { pt: if s.menu == MENU_WAYS { std.num.min(320.0, s.w - 32.0) } else { 240.0 } } }) { mut v =>
                 v.key(.Escape, ui.Mods {}, .MenuClosed)
                 if s.menu == MENU_ADD && !s.open.there() { locked_menu(s, mut v, c) }
                 else if s.menu == MENU_ADD && s.items.files { files_menu(s, mut v, c) }
@@ -338,7 +388,16 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     for k in 0..KIND_NAMES.len() {
                         if k >= s.shown.counts.len() { break }
                         if k > 2 && k < 8 && !s.shown.held[k] && s.kind.to_u64() != k { continue }
-                        menu_item(mut v, KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", s.kind.to_u64() == k, c, .Kind { kind: k.to_u8() })
+                        menu_item(mut v, KIND_NAMES[k], "${s.t(KIND_NAMES[k])} (${s.shown.counts[k]})", s.kind.to_u64() == k && s.way.is_none(), c, .Kind { kind: k.to_u8() })
+                    }
+                    if !s.ways.is_empty() { menu_item(mut v, "ways", s.t("2FA by kind"), false, c, .Menu { which: MENU_WAYS }) }
+                } else if s.menu == MENU_WAYS {
+                    v.scroll("ways", ui.Box { h: .Hug, max_h: std.num.max(s.h - 140.0, 120.0) }) { mut v =>
+                        for i in 0..std.num.min(s.ways.len(), 200) {
+                            let x = s.ways[i]
+                            let on = if s.way is .Some(y) { y.by == x.by && y.key == x.key } else { false }
+                            menu_item(mut v, "w$i", app.look.fit(mut v, "${x.label(s.words)} (${x.count})", app.look.font(app.look.BODY, ui.FACE_REGULAR), std.num.min(320.0, s.w - 32.0) - 60.0), on, c, .Way { n: i })
+                        }
                     }
                 } else if s.menu == MENU_CHOICE {
                     menu_item(mut v, "none", "—", s.typed[s.choosing].is_empty(), c, .Chosen { value: "" })

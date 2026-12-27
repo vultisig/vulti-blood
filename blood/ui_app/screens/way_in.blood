@@ -5,8 +5,8 @@ namespace app
 /// What is in the middle of the window, and scrolls where it is higher than that. A scroll area
 /// itself puts what it holds at its top left: the column in it, `mid`, is as high as the window at least.
 @inline
-fn scroll_middle(mut v: ui.View<Msg>, key: str, gap: f32, pad: f32, body: |mut ui.View<Msg>| -> ()) {
-    let high = v.vp().h
+fn scroll_middle(mut v: ui.View<Msg>, key: str, gap: f32, pad: f32, body: |mut ui.View<Msg>| -> (), room: f32 = 0.0) {
+    let high = if room > 0.0 { room } else { v.vp().h }
     v.scroll(key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.col("mid", ui.Box { min_h: high, gap, align: .Center, justify: .Center, pad: ui.Insets.all(pad) }) { mut v => body(mut v) }
     }
@@ -62,8 +62,8 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("get", ui.Box { max_w: 480.0, gap: 10.0, align: .Start }) { mut v =>
-        let st = v.style(ui.Style { pad: ui.Insets.xy(18.0, 18.0), radius: 30.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(15.0, ui.FACE_REGULAR) })
-        v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st }) { move change => .Edit { at: GET, change: move change } }
+        let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(18.0, 18.0), radius: 30.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(15.0, ui.FACE_REGULAR) })
+        v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fixed { pt: 60.0 } }) { move change => .Edit { at: GET, change: move change } }
         v.on_key(.Enter, ui.Mods {}, .Get) // RootView.swift:786
         // RootView.swift:783, 802: + under Get, in its shape, gone while Get is in use.
         v.col("do", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
@@ -152,7 +152,15 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
     if can_edit(f) { v.row("edit", ui.Box { justify: .End }) { mut v => say_button(s, mut v, "b", "Edit", .Link, true, c, .EditEntry) } }
     app.look.section(mut v, "card", if f.shared { "" } else { f.site }, c) { mut v =>
         if f.shared { found_title(s, mut v, f.site, true, c) }
-        if f.file is .Some(name) { plain_row(mut v, "file", name, "", c) }
+        // `FileCard`: its name alone, and the way to it.
+        if f.file is .Some(name) {
+            v.row("file", ui.Box { min_h: 38.0, gap: 8.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "s", "doc", 13.0, c.text)
+                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(480.0) - 60.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+            }
+            app.look.rule(mut v, "r", c)
+            do_row(s, mut v, "open", "lock.open", s.t("Unlock to open"), app.look.BODY, c, .AskUnlock)
+        }
         for p in f.fields {
             let hidden = p.0 == "number" || p.0 == "password" || p.0 == "key"
             copy_row(s, mut v, "", p.0, s.t(field_name(f.kind, p.0)), p.1, hidden, c, if f.kind == "card" { "•••• ${last_four(p.1)}" } else { "••••••••" })
@@ -360,8 +368,9 @@ fn draw_big(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let white = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), radius: 12.0 })
         v.col("page", ui.Box { style: white, w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center }) { mut v =>
             v.key(.Escape, ui.Mods {}, .Big { on: false })
+            if s.screen == .EmergencyPicture { key_picture(s, mut v, side - 32.0, side - 32.0, c) }
             // `code` has a card of its own, 18 round it.
-            app.look.code(mut v, s.code, s.t("Vulti code"), std.num.max(side - 68.0, 100.0), c)
+            else { app.look.code(mut v, s.code, s.t("Vulti code"), std.num.max(side - 68.0, 100.0), c) }
             v.on_click(.Big { on: false })
             v.no_tab_stop()
         }

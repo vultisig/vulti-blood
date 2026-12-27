@@ -332,12 +332,40 @@ pub fn Open.at(o: Open, id: str) -> Option<u64> {
 
 /// `decoyEntry` of a decoy that shows nothing yet.
 pub fn decoy_record(blob: [u8], now: u64) -> vault.entry.Entry fails { app.call.Fault } {
+    decoy_entry(Decoy { vault: blob.to_vec(), ids: [], created_at: now, updated_at: now, retired: true, shown: [] })?
+}
+
+/// The record that puts entry `id` into the decoy or takes it out (`DecoyOps.toggled`). None: the vault has no decoy.
+pub fn Open.decoy_toggled(o: Open, id: str, on: bool) -> Option<vault.entry.Entry> fails { app.call.Fault } {
+    let .Some(d) = o.contents.decoy else { return .None }
+    let ids = d.ids.clone()
+    ids.retain { x => x != id }
+    if on { ids.push(id.clone()) }
+    .Some(decoy_entry(Decoy { vault: d.vault.clone(), ids, created_at: d.created_at, updated_at: d.updated_at, retired: d.retired, shown: [] })?)
+}
+
+/// The record that has it show every retired login, or no more (`DecoyOps.retiredSet`). None: it is so already.
+pub fn Open.decoy_retired(o: Open, on: bool, now: u64) -> Option<vault.entry.Entry> fails { app.call.Fault } {
+    let .Some(d) = o.contents.decoy else { return .None }
+    if d.retired == on { return .None }
+    .Some(decoy_entry(Decoy { vault: d.vault.clone(), ids: d.ids.clone(), created_at: d.created_at, updated_at: std.num.max(now, d.updated_at + 1), retired: on, shown: [] })?)
+}
+
+/// How many entries the decoy shows (`DecoyOps.shows`).
+pub fn Contents.decoy_count(c: Contents) -> u64 {
+    let .Some(d) = c.decoy else { return 0 }
+    let n: u64 = 0
+    for e in c.entries { if !e.deleted && e.file.is_none() && d.shown.contains(e.id) { n += 1 } }
+    n
+}
+
+fn decoy_entry(d: Decoy) -> vault.entry.Entry fails { app.call.Fault } {
     let b = std.bytes.Bytes.new()
-    mac.wire.put_bytes(mut b, blob)
-    b.push_u32_le(0)
-    b.push_u64_le(now)
-    b.push_u64_le(now)
-    b.push_byte(1)
+    mac.wire.put_bytes(mut b, d.vault)
+    mac.wire.put_texts(mut b, d.ids)
+    b.push_u64_le(d.created_at)
+    b.push_u64_le(d.updated_at)
+    b.push_byte(if d.retired { 1 } else { 0 })
     b.push_u32_le(0)
     let r = app.call.checked(16384, |mut out| mac.activity.vb_mac_decoy_entry(b, mut out))?
     let i = mac.wire.In.new(r.view_of()[1..])
@@ -348,7 +376,12 @@ pub fn decoy_record(blob: [u8], now: u64) -> vault.entry.Entry fails { app.call.
 /// whenever something changed, its activity too: as many records as here, of the same size, with what it may
 /// show; and what happened in it comes here.
 pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    if o.stored.decoy || o.stored.decoy_slot == 0 { return }
+    if o.stored.decoy {
+        // It looks like any vault: a decoy state of its own, with nothing behind it.
+        if o.contents.decoy.is_none() { o.save(decoy_record([], now)?, now)? }
+        return
+    }
+    if o.stored.decoy_slot == 0 { return }
     let .Some(state) = o.contents.decoy else { return }
     let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(state.vault, mut out))?
     defer app.call.end(v)

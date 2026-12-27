@@ -165,6 +165,7 @@ test "Return and Esc put the alert away and leave the form under it as it is" {
         let s = app.App.new(app.words.Words.english())
         s.screen = .Unlocked
         s.sheet = .Login { id: "" }
+        s.count_openings()
         let w = app.walk.Walk.new(move s, "")
         w.draw()
         assert w.type_into("#0", "new.example") == "" && w.type_into("#1", "ada") == ""

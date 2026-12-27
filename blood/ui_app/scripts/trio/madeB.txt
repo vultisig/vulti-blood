@@ -11,7 +11,8 @@ press	Unlock
 wait	hosting	10
 savekey	/x/open.png
 wait	unlocked	30
+# With nine programs at once the other's window may open a second after this one's.
 expect	Linked to Phone C	5
-sleep	1
+sleep	5
 press	Lock
 wait	locked	5

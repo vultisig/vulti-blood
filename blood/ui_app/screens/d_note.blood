@@ -476,6 +476,8 @@ fn note_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let i = s.page_entry() ?? { return }
     let id = s.open.contents.entries[i].id.clone()
     menu_item(mut v, "move", s.t("Move to"), false, c, .Items { msg: .Ask { sheet: .Move { id: id.clone() } } })
+    let shown = s.is_decoy(id)
+    menu_item(mut v, "decoy", s.t("Show in decoy"), shown, c, .Decoy { id: id.clone(), on: !shown })
     if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
         let state = app.shares.state(s.open)
         // On, and not to be changed here, while Notes is on in Settings.

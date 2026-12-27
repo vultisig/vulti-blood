@@ -253,10 +253,10 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
         t.turn(100)
         t.w.s.sharing.auto_failed = true
         assert say_and(app.layout.everywhere(mut t.w))
-        // The page is as wide as its rows, in the middle, at most 704 (`over`).
+        // The page is as wide as its rows, in a sheet of 470 in the middle.
         app.layout.size(mut t.w, 1900.0, 800.0)
         let .Some(r) = app.layout.place(t.w, "Restore from backup…") else { assert false; return }
-        assert r.x >= 598.0 && r.x < 628.0
+        assert r.x >= 735.0 && r.x < 765.0
         t.w.s.sharing.csv = .Some(("Vulti passwords 2025-12-25.csv", "x"))
         for sheet in [app.sharing.Sheet.AskCsv, app.sharing.Sheet.CsvSaved] {
             t.w.s.sheet = .Sharing { sheet: sheet.clone() }

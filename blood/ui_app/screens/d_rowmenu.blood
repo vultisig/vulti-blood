@@ -79,7 +79,10 @@ pub fn row_choices(s: App) -> Vec<Choice> {
                     out.push(Choice { name: s.t(if on { "Stop sharing" } else { "Share" }), msg: .Some(.Items { msg: .Row { msg: .Share { id: id.clone(), on: !on } } }) })
                 }
             } }
-            // "Add to decoy" comes with the decoy's own switches (row 139).
+            if s.open.contents.entries[i].file.is_none() {
+                let on = s.is_decoy(id)
+                out.push(Choice { name: s.t(if on { "Remove from decoy" } else { "Add to decoy" }), on: !s.decoy_fixed(i), msg: .Some(.Decoy { id: id.clone(), on: !on }) })
+            }
             if folder_of(s.open.contents.entries[i]) is .Some(here) {
                 let to: Vec<Choice> = [Choice { name: s.t("Files"), on: !here.is_empty(), msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: "" } }) }]
                 for p in s.items.tree.all { to.push(Choice { name: p.clone(), on: p != here, msg: .Some(.Items { msg: .MoveTo { id: id.clone(), folder: p.clone() } }) }) }

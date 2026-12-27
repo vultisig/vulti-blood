@@ -12,8 +12,8 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 83] = [
-    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
+pub const SCREENS: [(str, str, str); 84] = [
+    ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("a missing key", "A", "own_keys"), ("a changed key, a login", "A", "own_keys"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in"), ("Get, one file", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("no vault, the name again", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
     ("Emergency key", "A", "way_in"), ("a second device", "A", "way_in"), ("a backup to keep", "A", "way_in"), ("failed", "A", "way_in"), ("finished", "A", "way_in"), ("a code, joining", "A", "way_in")
@@ -75,11 +75,12 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "home of a vault" => closed(mut w)
         "a missing key" => { closed(mut w); w.s.keys_found(false, .Lost { missing: [] }, .Same, false) }
         "a changed key, a login" => { page(mut w, .Entry { id: login }); w.settle(); w.s.keys_found(false, .Ready, .PqChanged, true) }
-        "Get, one login" | "Get, one login, revealed" | "Get, several" | "Get, one card" => {
+        "Get, one login" | "Get, one login, revealed" | "Get, several" | "Get, one card" | "Get, one file" => {
             closed(mut w)
             w.s.fields[app.GET].set("amber.example")
             w.s.asked = "amber.example"
             w.s.got = .Some(if name == "Get, several" { [found, app.quick.Found { site: "amber.example", username: "bob", password: "other pass 99" }] }
+                else if name == "Get, one file" { [app.quick.Found { site: "Passport", username: "", password: "", file: .Some("passport scan.pdf") }] }
                 else if name == "Get, one card" { [app.quick.Found { site: "Test Bank", username: "", password: "", kind: "card", fields: [("number", CARD), ("expiry", "04/29")] }] } else { [found] })
             if name == "Get, one login, revealed" { return w.press("Reveal") }
         }
@@ -102,7 +103,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         }
         "the QR code" => { closed(mut w); w.s.code = "VULTI1:test"; w.s.step = .Code; w.s.screen = .EmergencyKey }
         "a picture to choose" => { closed(mut w); w.s.step = .Picture; w.s.screen = .EmergencyPicture }
-        "the picture key" => { closed(mut w); w.s.step = .Picture; w.s.picture = (try { .Some(app.keys.gallery(0, 280)?) } catch { _ => .None }); w.s.screen = .EmergencyPicture }
+        "the picture key" => { closed(mut w); w.s.step = .Picture; w.s.alone.picture = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out)) catch { _ => 0 }; w.s.picture = (try { .Some(app.keys.gallery(0, 280)?) } catch { _ => .None }); w.s.screen = .EmergencyPicture }
         "check the QR code" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
         "check the QR code's passphrase" => { closed(mut w); w.s.step = .CheckCode; w.s.screen = .CheckKey { code: true } }
         "Emergency key" => { closed(mut w); w.s.screen = .EmergencyOpen { code: true } }
@@ -215,6 +216,19 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
     let secrets: Vec<str> = if name.ends_with("lines, revealed") { [NAME, OLD, "9317", "test key line"] } else if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
     // Settings names the vault, as the Swift does.
     if name.starts_with("Settings") || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
+    // On the open list one segment is called by the vault's name, as in the Swift (VaultViews.swift:218), and nothing else is.
+    if w.s.screen == .Unlocked && w.s.path.is_empty() && secrets.contains(NAME) {
+        secrets.retain { x => x != NAME }
+        let segments: u64 = 0
+        for n in app.a11y.read(mut w) {
+            for t in [n.label, n.value, n.help, n.tag] {
+                if app.a11y.role(n.role) == "radio button" && t == NAME { segments += 1; continue }
+                // Cut short it is still the name.
+                if t.contains(NAME) || (t.ends_with("…") && t.len() > 3 && NAME.starts_with(t[0..t.len() - 3])) { out.push("secret: a ${app.a11y.role(n.role)} says the vault's name") }
+            }
+        }
+        if segments > 1 { out.push("secret: $segments segments have the vault's name") }
+    }
     for f in app.a11y.faults(mut w, secrets) { if !out.contains(f) { out.push(f.clone()) } }
     for f in app.a11y.sheet_keys(mut w, name) { out.push(f.clone()) }
     out

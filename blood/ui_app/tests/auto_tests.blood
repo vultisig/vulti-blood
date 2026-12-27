@@ -467,3 +467,23 @@ test "a disk with no room: a copy that was not written is offered again; a save 
         k.key.wipe()
     } catch { e => why(e) } }
 }
+
+test "the other device locks while this one is still opening: it opens all the same, without a link, and no error is shown" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, true)?
+        t.a.w.send(.AskUnlock)
+        assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
+        t.a.w.send(.Submit)
+        t.a.turn(t.wire)
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..6 { t.a.turn(t.wire); if t.a.kind() == "unlocked" { break }; t.b.turn(t.wire) }
+        // A is open, its part is on its way, and it goes.
+        assert t.a.kind() == "unlocked" && t.b.kind() == "working"
+        let sid = t.a.w.s.flow.ch.sid.clone()
+        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
+        for _ in 0..3 { t.b.turn(t.wire) }
+        assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
+        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
+        t.end()
+    } catch { e => why(e) } }
+}

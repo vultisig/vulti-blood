@@ -56,7 +56,7 @@ pub fn share_fit(mut s: App, anew: bool) {
     s.sharing.share_list = .Some(move l)
 }
 /// Between the window's top row and its foot, less the margins and the section's own.
-fn App.share_high(s: App) -> f32 { std.num.max(s.h - 52.0 - 36.0 - 4.0 - 44.0, 2.0 * SHARE_ROW) }
+fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0 - 44.0 - 65.0, 2.0 * SHARE_ROW) }
 
 // ------------------------------------------------------------- the rows
 
@@ -213,10 +213,7 @@ pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
 
 pub fn draw_ask_remove(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let name = if member_of(s, id) is .Some(m) { m.name.clone() } else { "" }
-    sheet(mut v, 420.0, c) { mut v =>
-        app.look.guide(mut v, s.words.with("Stop sharing with {0}?", [name]), s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), c)
-        sheet_buttons(s, mut v, "Remove", .Danger, true, c, .Sharing { msg: .Remove })
-    }
+    question(s, mut v, s.words.with("Stop sharing with {0}?", [name]), s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), "Remove", true, c, .Sharing { msg: .Remove })
 }
 
 // ------------------------------------------------- on an entry's page and row

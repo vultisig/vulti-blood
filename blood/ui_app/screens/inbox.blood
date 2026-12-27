@@ -113,8 +113,7 @@ fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, ink: ui.Color, c: app.lo
         if n > 0 {
             v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End }) { mut v =>
                 v.decorative()
-                let bg = v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), color: .Some(c.on_primary), font: ui.Font.aligned(9.0, ui.FACE_BOLD, .Center), pad: ui.Insets.xy(4.0, 1.5) })
-                v.text_box("n", if n > 99 { "99+" } else { "$n" }, .Hug, .Hug, bg)
+                app.look.mark(mut v, "n", if n > 99 { "99+" } else { "$n" }, "", 9.0, ui.FACE_BOLD, ui.Insets.xy(4.0, 1.5), c.primary, c.on_primary)
             }
         }
     }
@@ -144,7 +143,7 @@ const ACTIVITY_SHOWN: u64 = 5
 
 fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(i) = s.sharing.inbox else { return }
-    sheet(mut v, 420.0, c) { mut v =>
+    panel(mut v, s.wide(420.0), c) { mut v =>
         app.look.guide(mut v, s.t("Inbox"), "", c)
         // 600 with its button, as there, or what the window has.
         v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 32.0, 600.0) - 160.0, 120.0) }, gap: 22.0 }) { mut v =>

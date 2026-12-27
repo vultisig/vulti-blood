@@ -82,26 +82,24 @@ const LINK_ROWS: u64 = 200
 fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(t) = s.items.link else { return }
     // CodeLinkViews.swift:60
-    let wide = s.wide(420.0)
-    sheet(mut v, wide, c) { mut v =>
-        app.look.guide(mut v, s.t("Add code to"), "", c)
+    let wide = s.sheet_wide()
+    sheet(s, mut v, s.t("Add code to"), 0.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
         let body = app.look.font(app.look.BODY, ui.FACE_REGULAR)
         app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
             if !t.issuer.is_empty() { plain_row(mut v, "for", s.t("For"), app.look.fit(mut v, t.issuer, body, wide - 160.0), c) }
             if !t.account.is_empty() { plain_row(mut v, "account", s.t("Account"), app.look.fit(mut v, t.account, body, wide - 160.0), c) }
         }
         let (first, rest) = link_logins(s, t)
-        v.scroll("logins", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 340.0, 320.0), 120.0) }, gap: 12.0 }) { mut v =>
+        v.col("logins", ui.Box { gap: 12.0 }) { mut v =>
             if !first.is_empty() { app.look.section(mut v, "first", s.t("Suggested"), c) { mut v => for i in first { link_row_to(s, mut v, i, wide, c) } } }
             do_row(s, mut v, "new", "plus", s.t("New login with this code"), app.look.BODY, c, .Items { msg: .LinkNew })
             app.look.section(mut v, "all", s.t("All logins"), c) { mut v =>
-                let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: body })
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: body })
                 v.text_field("find", s.t("Search"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
                 for n in 0..std.num.min(rest.len(), LINK_ROWS) { link_row_to(s, mut v, rest[n], wide, c) }
             }
         }
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
-        say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
     }
 }
 

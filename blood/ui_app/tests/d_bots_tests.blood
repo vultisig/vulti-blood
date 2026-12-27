@@ -467,7 +467,7 @@ fn pages(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, app.devi
     let _ = s.path.pop() ?? (app.Page.Settings)
     // The grant's logins.
     press(mut s, .Page { page: .BotGrant { id: "a" } })?
-    for t in ["Using 1 logins and 1 secret keys until ", "shop.example", "OpenAI", "API key"] { assert sees(mut s, t) }
+    for t in ["Using 1 logins and 1 secret keys until", "shop.example", "OpenAI", "API key"] { assert sees(mut s, t) }
     let _ = s.path.pop() ?? (app.Page.Settings)
     // Ask first or Always available: for a bot alone.
     press(mut s, .Ask { member: "bot", first: false })?

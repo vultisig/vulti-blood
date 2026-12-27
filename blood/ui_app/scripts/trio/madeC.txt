@@ -7,7 +7,8 @@ wait	locked	5
 waitfile	/x/open.png	40
 drop	/x/open.png
 wait	unlocked	20
+# With nine programs at once the other's window may open a second after this one's.
 expect	Linked to Phone B	5
-sleep	1
+sleep	5
 press	Lock
 wait	locked	5

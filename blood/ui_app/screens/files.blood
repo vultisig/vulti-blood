@@ -11,21 +11,17 @@ fn App.file_page(s: App) -> Option<u64> {
 fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let (name, size) = if s.entry(id) is .Some(i) { if s.open.contents.entries[i].file is .Some(f) { (f.name.clone(), f.size) } else { return } } else { (s.items.picked.clone(), s.items.picked_size) }
     // FileViews.swift:53
-    sheet(mut v, s.wide(380.0), c) { mut v =>
-        return_key(mut v, s.items_ready(), .Items { msg: .Go })
-        form(mut v, rows_high(s) - 40.0) { mut v =>
-            app.look.section(mut v, "label", "", c) { mut v => name_field(s, mut v, s.t("Label"), c) }
-            app.look.section(mut v, "what", "", c) { mut v =>
-                let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(380.0) - 140.0)
-                plain_row(mut v, "file", s.t("File"), short, c)
-                app.look.rule(mut v, "l", c)
-                plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
-            }
-            titled(mut v, "notes", "", "", c) { mut v => secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) }
-            // FileViews.swift:39
-            if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.soft) }
+    sheet(s, mut v, "", 0.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.items_ready(), c, .Items { msg: .Go }) }) { mut v =>
+        app.look.section(mut v, "label", "", c) { mut v => name_field(s, mut v, s.t("Label"), c) }
+        app.look.section(mut v, "what", "", c) { mut v =>
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 160.0)
+            plain_row(mut v, "file", s.t("File"), short, c)
+            app.look.rule(mut v, "l", c)
+            plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
         }
-        sheet_buttons(s, mut v, "Save", .Link, s.items_ready(), c, .Items { msg: .Go })
+        titled(mut v, "notes", "", "", c) { mut v => secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) }
+        // FileViews.swift:39
+        if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.soft) }
     }
 }
 

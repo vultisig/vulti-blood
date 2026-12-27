@@ -83,7 +83,10 @@ pub fn App.key_waits(s: App) -> bool { s.on_shared_key() && s.sharing.pics.live.
 fn App.checks_picture(s: App) -> bool { if s.on_shared_key() { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture } }
 
 /// "Choose another picture" (`chooseAnotherPicture`): the same key, in another one.
-fn App.can_change_picture(s: App) -> bool { s.screen == .EmergencyPicture && s.on_shared_key() && s.picture.is_some() && s.sharing.pics.live.makes() != 0 }
+fn App.can_change_picture(s: App) -> bool {
+    if s.screen != .EmergencyPicture || s.picture.is_none() { return false }
+    if s.on_shared_key() { s.sharing.pics.live.makes() != 0 } else { (s.step == .Picture || s.step == .Made) && s.picture_key() != 0 }
+}
 
 /// The picture for the window. Its number is new, so that the one before is not taken for it.
 fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
@@ -266,16 +269,30 @@ fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// `KeyArt.side`: 220 high, 1.4 times that wide at the most.
 const ART: f32 = 220.0
 
-fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let .Some(p) = s.picture else { return }
-    let wide = std.num.min(ART * 1.4, std.num.max(s.w - 48.0, 60.0))
+/// The key's picture, as large as goes into that room.
+fn App.key_shown(s: App, w: f32, h: f32) -> ui.Size {
+    let (a, b): (f32, f32) = if s.picture is .Some(p) { (p.width.to_f32(), p.height.to_f32()) } else { (1.0, 1.0) }
+    fitted(Shown { key: "", id: ui.ImageId.none(), w: a, h: b }, w, h)
+}
+fn key_picture(s: App, mut v: ui.View<Msg>, w: f32, h: f32, c: app.look.Ink) {
     let shot: Option<ui.ImageId> = .None
     for x in s.items.pictures.have { if x.key == s.key_shot() { shot = .Some(x.id) } }
-    let z = fitted(Shown { key: "", id: ui.ImageId.none(), w: p.width.to_f32(), h: p.height.to_f32() }, wide, ART)
+    let z = s.key_shown(w, h)
+    if shot is .Some(id) { v.image("made", z, id) }
+    else { v.row("made", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 8.0 }), w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "photo", 60.0, c.primary) } }
+    v.describe_image(s.t("Picture"))
+}
+
+fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.picture.is_none() { return }
+    let wide = std.num.min(ART * 1.4, std.num.max(s.w - 48.0, 60.0))
+    let z = s.key_shown(wide, ART)
     v.stack("art", ui.Box { w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h } }) { mut v =>
-        if shot is .Some(id) { v.image("made", z, id) }
-        else { v.row("made", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 8.0 }), w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "photo", 60.0, c.primary) } }
-        v.describe_image(s.t("Picture"))
+        key_picture(s, mut v, wide, ART, c)
+        // As the code's (`fullScreenOnTap`): for the mouse and a screen reader, and no stop of Tab.
+        v.on_click(.Big { on: true })
+        v.no_tab_stop()
+        v.describe_help(s.t("Shows it full screen"))
         if s.can_change_picture() {
             v.row("other", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(8.0) }) { mut v =>
                 v.stack("in", ui.Box.fixed(40.0, 40.0)) { mut v =>

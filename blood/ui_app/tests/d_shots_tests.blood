@@ -55,7 +55,7 @@ test "the help's screenshot: the light's or the dark's, 280 wide at most, its pl
                     let (mine, other) = if window { (w.s.system.about.window_shot.asked.clone(), w.s.system.about.main_shot.asked.clone()) } else { (w.s.system.about.main_shot.asked.clone(), w.s.system.about.window_shot.asked.clone()) }
                     assert mine == [url] && other.is_empty()
                     // Its place while it comes: 690 by 1500, 280 wide.
-                    let at: Vec<str> = if window { ["in1", "shot", "picture"] } else { ["over", "in", "shot", "picture"] }
+                    let at: Vec<str> = if window { ["in1", "shot", "picture"] } else { ["pages", "panel", "over", w.s.page_key(), "shot", "picture"] }
                     if window { step_window(mut w) } else { w.draw() }
                     let clear = app.items_tests.frame(w, at)
                     assert clear.w == 280.0 && std.f32.abs(clear.h - 608.7) < 0.1

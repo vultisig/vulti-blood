@@ -78,6 +78,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
         }
         if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
         shared_section(s, mut v, e.id, c)
+        if s.entry(e.id) is .Some(i) { decoy_section(s, mut v, i, c) }
         if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.soft) } }
         delete_row(s, mut v, c)
     }
@@ -100,7 +101,7 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
             // In a scroll of its own, twelve lines at most, or its height tells how many there are.
             if s.seen is .Some(cell) {
                 v.scroll("value", ui.Box { h: .Hug, max_h: 12.0 * app.look.SMALL * 1.3 }) { mut v =>
-                    v.secret_lines("in", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.soft) }) }, true)
+                    v.secret_lines("in", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }) }, true)
                 }
             }
             return
@@ -263,20 +264,15 @@ fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let .Some(it) = s.wifi_of(id) else { return }
     let text = wifi_text(it) ?? ""
     defer std.text.zeroize(mut text)
-    let wide = s.wide(380.0)
-    sheet(mut v, wide, c) { mut v =>
-        return_key(mut v, true, .Cancel)
-        v.col("rows", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
-            if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(wide - 84.0, s.h - 260.0), 120.0), c) }
+    let wide = s.sheet_wide()
+    sheet(s, mut v, "", 0.0, c, { mut v => return_key(mut v, true, .Cancel); say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) }) { mut v =>
+        v.col("code", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.all(4.0) }) { mut v =>
+            if !text.is_empty() { app.look.code(mut v, text, s.t("Vulti code"), std.num.max(std.num.min(296.0, s.h - 280.0), 120.0), c) }
             let name = it.fields.get_cloned("ssid") ?? ""
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), wide - 48.0)
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             app.look.hint(mut v, "how", s.t("Scan with the camera to join"), c)
-        }
-        v.row("buttons", ui.Box { }) { mut v =>
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            say_button(s, mut v, "go", "Done", .Link, true, c, .Cancel)
         }
     }
 }

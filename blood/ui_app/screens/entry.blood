@@ -5,23 +5,30 @@ namespace app
 /// A page over the list: its name, and the way back.
 @inline
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+    let sheet = s.sheet_page().is_some()
     v.col("over", ui.Box.fill()) { mut v =>
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 10.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
-            app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up)
-            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0))
+        // In a sheet the bar is macOS's, 48 with the line under it.
+        let bar = if sheet { v.style(ui.Style { bg: .Some(c.raised) }) } else { ui.StyleId.none() }
+        v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP - 1.0 } else { 52.0 } }, gap: 10.0, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 12.0 } else { 48.0 } } else { s.bar_left() }, top: 0.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            if !sheet || s.path.len() > 1 { app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) }
+            let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.page_wide() - if sheet { 110.0 } else { 360.0 }, 80.0))
             app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             tools(mut v)
         }
+        if sheet { v.rect("under", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) }
         let side = s.side()
-        v.scroll("in", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
+        v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
+        if sheet {
+            sheet_end(mut v, c) { mut v => say_button(s, mut v, "done", "Done", .Filled, true, c, .PageDone) }
+        }
     }
 }
 
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center }) { mut v =>
+    v.row(key, ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
@@ -29,7 +36,7 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         let room = s.column() - 230.0
         let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
-        if hidden && !masked { if s.seen is .Some(cell) { v.secret_text("value", label, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.soft) }), font: ui.Font.sized(app.look.BODY, face), per_row: std.num.max(room / 7.9, 8.0).to_u64(), spoken: true }) } }
+        if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
         std.text.zeroize(mut text)
         if hidden { app.look.icon(mut v, "eye", s.t(if masked { "Reveal" } else { "Hide" }), if masked { "eye" } else { "eye.slash" }, c.primary, .Reveal { key: key.clone() }) }
@@ -90,6 +97,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             }
         }
         shared_section(s, mut v, e.id, c)
+        decoy_section(s, mut v, i, c)
         v.row("end", ui.Box { gap: 16.0 }) { mut v =>
             if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }) }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -112,30 +120,111 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
 
 // ----------------------------------------------------------------- sheets
 
+/// How round macOS makes a sheet and an alert, and a sheet's width and bars.
+const ROUND: f32 = 26.0
+const SHEET: f32 = 470.0
+const SHEET_TOP: f32 = 48.0
+const SHEET_END: f32 = 61.0
+fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0)) }
+
+/// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
 @inline
-fn sheet(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+fn over_all(mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    // As wide as it asks for or the window is; higher than the window, it scrolls.
-    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 16.0) { mut v =>
-        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
-        v.col("panel", ui.Box { style: st, max_w: w, gap: 14.0 }) { mut v =>
+    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 8.0) { mut v => body(mut v) } }
+}
+
+/// A sheet as macOS has it: 470 wide, a bar with the title, what is in it, which scrolls, and a bar with the buttons at its
+/// right. `high`: the Swift's height on a Mac (reports/handoff/mac/ui/reference-mac.md); 0: as high as what is in it. Never higher than the window.
+@inline
+fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+    let most = std.num.max(s.h - 16.0, 200.0)
+    over_all(mut v) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if high > 0.0 { .Fixed { pt: std.num.min(high, most) } } else { .Hug } }) { mut v =>
+            v.describe_dialog()
+            if !title.is_empty() { v.describe_name(title) }
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            sheet_top(mut v, title, s.sheet_wide() - 68.0, c)
+            v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
+            sheet_end(mut v, c) { mut v => buttons(mut v) }
+        }
+    }
+}
+
+fn sheet_top(mut v: ui.View<Msg>, title: str, room: f32, c: app.look.Ink) {
+    v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radii: .Some(ui.CornerRadii.new(ROUND, ROUND, 0.0, 0.0)) }), h: .Fixed { pt: SHEET_TOP - 1.0 }, align: .Center, pad: ui.Insets { left: 48.0, top: 0.0, right: 20.0, bottom: 0.0 } }) { mut v =>
+        if !title.is_empty() { app.look.say(mut v, "name", app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), room), 15.0, ui.FACE_SEMIBOLD, c.text); v.describe_heading() }
+    }
+    v.rect("under", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
+}
+
+@inline
+fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> ()) {
+    v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
+    v.row("end", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised), radii: .Some(ui.CornerRadii.new(0.0, 0.0, ROUND, ROUND)) }), h: .Fixed { pt: SHEET_END - 1.0 }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => buttons(mut v) }
+}
+
+/// The one field a question has: white, with what is wanted in it.
+fn word_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+    v.text_field("f$WORD", s.t("Type DELETE"), s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
+}
+
+/// A panel of its own look, no more than a title and what is in it (`InboxView`).
+@inline
+fn panel(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    over_all(mut v) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, pad: ui.Insets.all(20.0) })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
             v.describe_dialog()
             v.key(.Escape, ui.Mods {}, .Cancel)
             body(mut v)
         }
-    } }
+    }
 }
 
-/// What a form's fields may take of the window, so that its buttons are always in view: they
-/// scroll, the buttons do not. 32 round the panel, 40 in it, 14 between, 26 the buttons.
-fn rows_high(s: App) -> f32 { std.num.max(s.h - 112.0, 80.0) }
+/// Cancel, and what the sheet is for, which Return presses too (`.confirmationAction`).
+fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
+    if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
+    say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel)
+    say_button(s, mut v, "go", go, .Filled, on, c, move msg)
+}
 
-fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: bool, c: app.look.Ink, move msg: Msg) {
-    if on && face != .Danger { v.key(.Enter, ui.Mods {}, msg.clone()) } // `.confirmationAction`
-    v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
-        say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
-        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-        say_button(s, mut v, "go", go, face, on, c, move msg)
+/// A question as macOS's alert has it: 260 wide, the title and the text, two capsules under them, Cancel at the left. The one
+/// that deletes is red and Return does not press it. Where the words are too long for two beside one another, they lie one over the other.
+@inline
+fn question(s: App, mut v: ui.View<Msg>, title: str, text: str, go: str, on: bool, c: app.look.Ink, move msg: Msg) { question_with(s, mut v, title, text, ("Cancel", .Cancel), go, on, c, move msg) { _v => () } }
+
+@inline
+fn question_with(s: App, mut v: ui.View<Msg>, title: str, text: str, no: (str, Msg), go: str, on: bool, c: app.look.Ink, move msg: Msg, field: |mut ui.View<Msg>| -> ()) {
+    over_all(mut v) { mut v =>
+        let st = v.style(ui.Style { overlay: true, bg: .Some(c.raised), radius: ROUND, border_w: 1.0, border: .Some(c.rule), pad: ui.Insets { left: 15.0, top: 19.0, right: 15.0, bottom: 15.0 } })
+        v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(260.0, std.num.max(s.w - 16.0, 200.0)) }, gap: 10.0 }) { mut v =>
+            v.describe_dialog()
+            v.describe_name(title)
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            v.col("words", ui.Box { gap: 10.0, pad: ui.Insets.xy(6.0, 0.0) }) { mut v =>
+                v.text_box("title", title, .Fill, .Hug, v.style(ui.Style { font: ui.Font.aligned(app.look.BODY, ui.FACE_BOLD, if text.is_empty() { .Center } else { .Left }), color: .Some(c.text) }))
+                v.describe_heading()
+                if !text.is_empty() { app.look.wrap(mut v, "text", text, app.look.BODY, c.text) }
+                field(mut v)
+            }
+            let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+            let apart = v.measure_text(s.t(go), f) > 100.0 || v.measure_text(s.t(no.0), f) > 100.0
+            let (keep, does) = (s.t(no.0), s.t(go))
+            if apart {
+                v.col("buttons", ui.Box { gap: 6.0 }) { mut v =>
+                    app.look.capsule(mut v, "go", does, true, on, c, msg.clone())
+                    app.look.capsule(mut v, "cancel", keep, false, true, c, no.1.clone())
+                }
+            } else {
+                v.row("buttons", ui.Box { gap: 6.0 }) { mut v =>
+                    app.look.capsule(mut v, "cancel", keep, false, true, c, no.1.clone())
+                    app.look.capsule(mut v, "go", does, true, on, c, msg.clone())
+                }
+            }
+        }
     }
 }
 
@@ -150,38 +239,23 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Items { sheet } => app.items.draw_sheet(s, mut v, sheet, c),
         .Sharing { sheet } => app.sharing.draw_sheet(s, mut v, sheet, c),
         .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
-        .Login { id } => sheet(mut v, 460.0, c) { mut v =>
-            if s.edits_found() { app.look.guide(mut v, s.t("Edit"), "", c) }
-            form(mut v, rows_high(s)) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
-            sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
+        .Login { id } => sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, 612.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) },
+        .Item { kind, .. } => sheet(s, mut v, s.item_form_title(), item_high(kind), c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => item_rows(s, mut v, kind, c) },
+        // VaultViews.swift:1713
+        .SetupKey => sheet(s, mut v, s.t("One-time code"), 0.0, c, { mut v => sheet_buttons(s, mut v, "Add", s.can_save(), c, .AddKey) }) { mut v =>
+            titled(mut v, "main", "", "", c) { mut v => secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", LINE, false, true, c) }
+            if !s.code_error.is_empty() { app.look.wrap(mut v, "why", s.code_error, app.look.SMALL, c.error) }
         },
-        .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
-            app.look.guide(mut v, s.item_form_title(), "", c)
-            // Its title and the space under it.
-            form(mut v, rows_high(s) - 36.0) { mut v => item_rows(s, mut v, kind, c) }
-            sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
-        },
-        .SetupKey => sheet(mut v, 400.0, c) { mut v =>
-            // VaultViews.swift:1713
-            app.look.guide(mut v, s.t("One-time code"), "", c)
-            form(mut v, rows_high(s)) { mut v =>
-                titled(mut v, "main", "", "", c) { mut v => secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", LINE, false, true, c) }
-                if !s.code_error.is_empty() { app.look.say(mut v, "why", s.code_error, app.look.SMALL, ui.FACE_REGULAR, c.error) }
-            }
-            sheet_buttons(s, mut v, "Add", .Link, s.can_save(), c, .AddKey)
-        },
-        .AskDelete { id } => sheet(mut v, 380.0, c) { mut v =>
+        .AskDelete { id } => {
             let name = if s.entry(id) is .Some(i) { let e = s.open.contents.entries[i]; if e.item is .Some(it) { app.listing.item_title(it, s.words).0 } else if e.file is .Some(f) { f.label.clone() } else { e.host.clone() } } else { "" }
-            app.look.guide(mut v, if s.entry(id) is .Some(i) && is_note(s.open.contents.entries[i]) { s.t("Delete this note?") } else { s.words.with("Delete {0}?", [name]) }, s.delete_hint(id), c)
-            sheet_buttons(s, mut v, "Delete", .Danger, true, c, .Delete)
+            question(s, mut v, if s.entry(id) is .Some(i) && is_note(s.open.contents.entries[i]) { s.t("Delete this note?") } else { s.words.with("Delete {0}?", [name]) }, s.delete_hint(id), "Delete", true, c, .Delete)
         },
-        .AskVault => sheet(mut v, 420.0, c) { mut v =>
-            app.look.guide(mut v, s.t("Delete vault"), s.keeps_line(), c)
-            form(mut v, rows_high(s)) { mut v => titled(mut v, "main", "", "", c) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) } }
-            sheet_buttons(s, mut v, "Delete vault", .Danger, s.can_save(), c, .DeleteVault)
-        },
+        .AskVault => question_with(s, mut v, s.t("Delete vault"), s.keeps_line(), ("Cancel", .Cancel), "Delete vault", s.can_save(), c, .DeleteVault) { mut v => word_field(s, mut v, c) },
     }
 }
+
+/// How high the Swift's form of a kind is on a Mac.
+fn item_high(kind: str) -> f32 { if kind == item.CARD { 536.0 } else if kind == item.IDENTITY { 535.0 } else if kind == item.WIFI { 425.0 } else if kind == item.SECRET { 542.0 } else { 600.0 } }
 
 /// `EntryForm` (VaultViews.swift 1241 to 1384): its boxes and rows as a Mac lays them.
 fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
@@ -291,19 +365,30 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
         v.key(.Escape, ui.Mods {}, .Escape)
-        if s.path.is_empty() { draw_list(s, mut v, c) }
-        else {
-            match s.path[s.path.len() - 1] {
-                .Entry { id } => if s.entry(id) is .Some(i) { draw_detail(s, mut v, i, c) } else { over(s, mut v, s.t("Deleted"), c, { _v => () }) { _v => () } },
-                .Site { name } => draw_site(s, mut v, name, c),
-                .Settings => draw_settings(s, mut v, c),
-                .Health => draw_health(s, mut v, c),
-                .Held => draw_held(s, mut v, c),
-                .Items { page } => app.items.draw_page(s, mut v, page, c),
-                .Sharing { page } => app.sharing.draw_page(s, mut v, page, c),
-                .System { page } => app.system.draw_page(s, mut v, page, c),
+        if s.path.is_empty() || s.sheet_page().is_some() { draw_list(s, mut v, c) }
+        if s.sheet_page().is_some() {
+            let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+            v.col("pages", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, clip_children: true })
+                v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.page_wide() }, h: .Fixed { pt: s.page_high() } }) { mut v =>
+                    v.describe_dialog()
+                    draw_page(s, mut v, c)
+                }
             }
-        }
+        } else if !s.path.is_empty() { draw_page(s, mut v, c) }
         draw_sheet(s, mut v, c)
         draw_menu(s, mut v, c)
+}
+
+fn draw_page(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    match s.path[s.path.len() - 1] {
+        .Entry { id } => if s.entry(id) is .Some(i) { draw_detail(s, mut v, i, c) } else { over(s, mut v, s.t("Deleted"), c, { _v => () }) { _v => () } },
+        .Site { name } => draw_site(s, mut v, name, c),
+        .Settings => draw_settings(s, mut v, c),
+        .Health => draw_health(s, mut v, c),
+        .Held => draw_held(s, mut v, c),
+        .Items { page } => app.items.draw_page(s, mut v, page, c),
+        .Sharing { page } => app.sharing.draw_page(s, mut v, page, c),
+        .System { page } => app.system.draw_page(s, mut v, page, c),
+    }
 }

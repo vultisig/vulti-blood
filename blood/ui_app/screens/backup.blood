@@ -155,30 +155,21 @@ pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 // ----------------------------------------------------------------- sheets
 
 pub fn draw_ask_csv(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    sheet(mut v, 420.0, c) { mut v =>
-        app.look.guide(mut v, s.t("Export every password in plain text?"), s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), c)
-        sheet_buttons(s, mut v, "Export CSV", .Danger, true, c, .Sharing { msg: .Csv })
-    }
+    question(s, mut v, s.t("Export every password in plain text?"), s.t("The CSV is not encrypted: anyone who gets the file can read every password in it. Delete it as soon as the other app has imported it."), "Export CSV", true, c, .Sharing { msg: .Csv })
 }
 
 pub fn draw_csv_saved(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    sheet(mut v, 420.0, c) { mut v =>
-        let name = if s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
-        app.look.guide(mut v, s.t("CSV saved"), s.words.with("{0} holds every password in plain text. Delete it as soon as the other app has imported it.", [name]), c)
-        v.row("buttons", ui.Box { gap: 12.0 }) { mut v =>
-            say_button(s, mut v, "keep", "Keep", .Link, !s.sharing.busy, c, .Sharing { msg: .KeepCsv })
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            say_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashCsv })
-        }
-    }
+    let name = if s.sharing.csv is .Some(f) { f.0.clone() } else { "" }
+    question_with(s, mut v, s.t("CSV saved"), s.words.with("{0} holds every password in plain text. Delete it as soon as the other app has imported it.", [name]), ("Keep", .Sharing { msg: .KeepCsv }), "Move CSV to Trash", !s.sharing.busy, c, .Sharing { msg: .TrashCsv }) { _v => () }
 }
 
 fn logins(s: App, n: u64) -> str { s.words.count(n, "{0} logins", []) }
 
 pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.Ink) {
-    sheet(mut v, 420.0, c) { mut v =>
-        app.look.say(mut v, "title", s.t("Import passwords"), 15.0, ui.FACE_SEMIBOLD, c.text)
-        v.describe_heading()
+    let on = p.count > 0 && !s.sharing.busy
+    sheet(s, mut v, s.t("Import passwords"), 0.0, c, { mut v =>
+        if s.sharing.imported.is_some() { say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) } else { sheet_buttons(s, mut v, "Import", on, c, .Sharing { msg: .Import }) }
+    }) { mut v =>
         if s.sharing.imported is .Some(n) {
             v.row("done", ui.Box { gap: 8.0, align: .Center }) { mut v =>
                 app.look.symbol(mut v, "s", "checkmark.circle.fill", 13.0, c.green)
@@ -189,11 +180,9 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
                 else { row_button(s, mut v, "trash", "Move CSV to Trash", .Danger, !s.sharing.busy, c, .Sharing { msg: .TrashImport }) }
             }
             footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}", c)
-            v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "go", "Done", .Link, true, c, .Cancel) }
             return
         }
-        // As high as the window lets it: the sheet's own title and buttons stay in view.
-        v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 180.0, 460.0), 160.0) }, gap: 14.0 }) { mut v =>
+        v.col("in", ui.Box { gap: 14.0 }) { mut v =>
             app.look.section(mut v, "sum", p.source, c) { mut v =>
                 plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
                 if p.duplicates > 0 { plain_row(mut v, "have", s.t("Already in Vulti"), "${p.duplicates}", c) }
@@ -214,9 +203,6 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
                 }
             }
         }
-        let on = p.count > 0 && !s.sharing.busy
-        sheet_buttons(s, mut v, "Import", .Link, on, c, .Sharing { msg: .Import })
-        if on { v.key(.Enter, ui.Mods {}, .Sharing { msg: .Import }) }
     }
 }
 

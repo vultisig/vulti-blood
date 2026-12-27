@@ -678,6 +678,7 @@ fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.D
     let w = std.mem.replace(mut s.flow.where_, "")
     if !st.decoy { app.addresses.learned(mut st, s.flow.peer, w, s.now) }
     s.flow.turn = .Entering
+    s.screen = .Working { title: s.t("Syncing with your other device…") }
     let _ = s.start(.Run, .Enter { stored: move st, unlocked: u, now: s.now, then: .Other })
 }
 

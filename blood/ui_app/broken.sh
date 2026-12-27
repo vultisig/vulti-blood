@@ -11,9 +11,9 @@ export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CACHE_DIR=$to/cache
 trap 'rm -rf "$to/cache" "$to"/ws?' EXIT
 cat > "$to/list" <<'L'
 the secret field is a plain box~app/screens/fields.blood~s/if s.secure_now(at) \&\& masks \&\& !lines {/if false {/~a login's page
-a hidden value stays in its store~app/state.blood~s/{ s.reveal = ""; if s.seen is .Some(cell) { cell.clear() } }/{ s.reveal = "" }/~a login's page
+a hidden value stays in its store~app/state.blood~s/s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }/s.unfit = "" }/~a login's page masks
 a password is shown unasked~app/screens/entry.blood~s/let masked = hidden \&\& s.reveal != key/let masked = false/~a login's page
-the row tells the password~app/screens/list.blood~s/let said = "$one, $two"$/let said = "$one, ${e.password}"/~the list: recent
+the row tells the password~app/screens/list.blood~s/else { "$one, $two" }$/else { "$one, ${e.password}" }/~the list: recent
 two different names are taken~app/state.blood~s/(!create || s.names_same())/true/~add a vault
 a short passphrase is taken~app/core/keys.blood~s/if n < emergency.MIN_PASSPHRASE { return .Some(.Short) }//~the code's passphrase
 the vault's name as its passphrase~app/core/keys.blood~s/if same_name(passphrase, name) { return .Some(.Name) }//~the code's passphrase
@@ -32,12 +32,14 @@ letters are counted in pairs of 46~app/core/qr.blood~s/LETTERS.byte(x \/ 45)/LET
 digits lose their noughts~app/core/qr.blood~s/if k >= 2 { out.push/if x >= 10 { out.push/~a code as Core Image makes one
 a part that is cut off is taken~app/core/qr.blood~s/if at + n > 8 \* b.len() { return .None }/if at + n > 8 * b.len() { return .Some(0) }/~a code as Core Image makes one
 the code's mask is wrong~app/core/qr.blood~s/4 => (x \/ 3 + y \/ 2)/4 => (x \/ 2 + y \/ 2)/~a code of another
-a stranger's answer is taken~app/flow.blood~s/peers(s.flow.stored, s.flow.adding)/peers(s.flow.stored, true)/; s/s.flow.peer == 0 || s.flow.peer == s.flow.stored.device/false/~a run that is left
+the key's picture has no large one~app/state.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_some())), *$/),/~the key screens
+quitting leaves the copied password~app/state.blood~s/c.forget_copied(); c.quit()/c.quit()/~the window closes
+a stranger's answer is taken~app/core/refresh.blood~s/^    id != 0 \&\& id != v.device .*$/    true/~a stranger gets no finish
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device
-the new device keeps nothing~app/flow.blood~s/^    s.flow.stored.save()?$//~a second device
-the old share stays~app/core/stored.blood~s/^    s.take(share, id, pin, name)$/    app.call.end(share)/~a second device
+the new device keeps nothing~app/core/adding.blood~s/^    a.stored.save()?$//~a second device
+the old share stays~app/core/keychange.blood~s/^    s.change(share, roster, before, waiting)$/    app.call.end(share)/~a second device
 a frame that was changed is taken~app/core/link.blood~s/let plain = app.call.bytes(64 + sealed.len(), .*$/let plain = sealed.clone()/~a run that is left
-the code tells its text~app/screens/way_in.blood~s/app.look.code(mut v, s.flow.qr, s.t(\"Vulti code\"), 280.0, c)/app.look.code(mut v, s.flow.qr, s.flow.qr, 280.0, c)/~a code for another
+the code tells its text~app/screens/joining.blood~s/app.look.code(mut v, qr, s.t("Vulti code"), s.code_side(), c)/app.look.code(mut v, qr, qr, s.code_side(), c)/~a code for another
 Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.password, false, c)/~Get while locked
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
 a refused save says nothing~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.sheet != .None { return }/~a save that is refused
@@ -51,25 +53,25 @@ whole: a username is saved from its field~app/work.blood~s/if !s.untouched(USER,
 whole: other sites are cleaned unasked~app/work.blood~s/if e.host != before.host || .*{ e.alt/if true { e.alt/~a login, opened in its form
 whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouched(SITE, it.title) {/else {/~every kind of item, every
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
-layout: Save scrolls out of view~app/screens/entry.blood~s/max_h: rows_high(s), gap/gap/~a login, opened in its form
-layout: what is over the list is not counted~app/state.blood~s/s.h - TOP - FOOT - s.over_list(), ROW/s.h - TOP - FOOT, ROW/~an open vault's pages
+layout: Save scrolls out of view~app/screens/entry.blood~s/h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, /h: .Hug, /~a form is a sheet
+layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + HEALTH }/+ GAP + HEALTH }/~the pill
 beside a job: the vault is read once~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/~a hundred saves beside
 beside a job: a change that is not read is not written~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/; s/^    o.stored.save()?$/    if failed.is_none() { o.stored.save()? }/~a hundred saves beside
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
-a full disk holds the vault open~app/work.blood~s/try { s.open.stored.save()? } catch { _ => () }/s.open.stored.save()?/~the window closes
+a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/o.stored.save()?/~the window closes
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.quit() }/c.quit()/~the window closes
-the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone() }/s.todo.push(.Lock) }/~the Mac sleeps
-the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone() }/s.lock() }/~the Mac sleeps
+the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
+the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.lock(); s.heeding = true; return }/~the Mac sleeps
 a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
 one question left takes them all~app/jobs.blood~s/s.asks.retain { a => a.n != n }/s.asks = []/~what the system is asked
 one question left is not told~app/jobs.blood~/^pub fn App.unask/,/^}/s/s.left_asks.push(a.ticket)/()/~what the system is asked
 Quick Look stays when its page is left~app/screens/files.blood~s/^    if s.items.looking .*unask.*$//~Quick Look: Back closes
 throttle: a keychain that does not answer allows~app/core/throttle.blood~s/^const UNKNOWN: u64 = 60/const UNKNOWN: u64 = 0/~throttle: a clock or a keychain
-a second try makes a second login~app/work.blood~s/^        if s.entry(e.id).is_some() { s.sheet = .Login.*$//~a save that is refused
+a second try makes a second login~app/saves.blood~s/if fault.is_some() { if here { now_an_edit(mut s, id) } }/if fault.is_some() { }/~a save that is refused
 a helper that asks rings nobody~app/screens/d_sockets.blood~s/^    ui_shell.bell.ring(d.with_mutex.*$//~an ask and its reply
 an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~a window with a bell
 layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (96.0, 60.0, 15.0)/.Get => (WIDE, 60.0, 15.0)/~every screen fits
@@ -82,7 +84,7 @@ Delete vault takes the other vaults too~app/work.blood~s/^            let all = 
 a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: that vault goes
 what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
-an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
+an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); .*$/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
@@ -328,6 +330,15 @@ no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else
 a heading stands too high~app/screens/list.blood~s/left: s.side() + 10.0, top: 30.0,/left: s.side() + 10.0, top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network
+a way of 2FA shows all codes~app/core/listing.blood~s/if way is .Some(x) { q.push_byte(1)/if way is .Some(x) \&\& false { q.push_byte(1)/~2FA by kind: the ways
+the addresses stay after Lock~app/state.blood~s/^    for x in mut s.ways { x.wipe() }$/    if true { return }/~2FA by kind: the ways
+a store that takes long is not told~app/screens/list.blood~s/s.now >= s.quick_at + 2 }/false }/~a store that takes longer
+the settings are a page of the window~app/state.blood~s/^    if s.path.is_empty() || !(s.path\[0\] == .Settings/    if true || !(s.path[0] == .Settings/~Settings is a sheet
+Done goes back one page alone~app/state.blood~s/.PageDone => { while !s.path.is_empty() { s.up() } }/.PageDone => { s.up() }/~Settings is a sheet
+Return deletes~app/screens/entry.blood~s/^    over_all(mut v) { mut v =>$/&\n        v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
+a sheet higher than the window~app/screens/entry.blood~s/std.num.min(high, most)/high/~a form is a sheet
+the line on the key has a button that does nothing~app/screens/list.blood~s/.Hug, st, .System { msg: .KeyForm })/.Hug, st, .Up)/~a vault on two devices: a new code
+"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/false }/~others share with this device
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told

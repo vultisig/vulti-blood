@@ -38,8 +38,5 @@ fn App.has_passkey(s: App, i: u64) -> bool {
 fn draw_ask_passkey(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     let site = ""
     if s.entry(id) is .Some(i) { if s.open.contents.entries[i].passkey is .Some(p) { site = p.rp_id.clone() } }
-    sheet(mut v, s.wide(380.0), c) { mut v =>
-        app.look.guide(mut v, s.t("Remove the passkey?"), s.words.with("You can no longer sign in to {0} with it. The password stays.", [site]), c)
-        sheet_buttons(s, mut v, "Remove passkey", .Danger, true, c, .Items { msg: .Go })
-    }
+    question(s, mut v, s.t("Remove the passkey?"), s.words.with("You can no longer sign in to {0} with it. The password stays.", [site]), "Remove passkey", true, c, .Items { msg: .Go })
 }

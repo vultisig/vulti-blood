@@ -81,6 +81,8 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
 
 /// Whether a one-time code is on screen, which ticks. While none is, nothing is drawn that nobody asked for.
 fn App.ticks(s: App) -> bool {
+    // A line says so when it takes long (`preparing`).
+    if s.is_running("quick") { return true }
     if !s.open.there() {
         let .Some(n) = s.found() else { return false }
         return if s.got is .Some(all) { all[n].totp.is_some() } else { false }
@@ -170,7 +172,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
-                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)) }
+                kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
                 theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
             })
             sh.remember_frame("main")

@@ -234,7 +234,7 @@ fn photo_row(s: App, mut v: ui.View<Msg>, it: vault.entry.Item, c: app.look.Ink)
 fn photo_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let count = s.photo_count()
     if count == 0 { return }
-    let w = tile_width(s.wide(460.0) - 64.0)
+    let w = tile_width(s.sheet_wide() - 64.0)
     app.look.section(mut v, "photos", s.t("Photos"), c) { mut v =>
         v.row("row", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
             for n in 0..count {
