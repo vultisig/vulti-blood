@@ -209,6 +209,13 @@ mine: Search is not looked for in the names~app/screens/with_me.blood~s/ if q.is
 mine: Send code twice~app/screens/share.blood~s/if code.is_empty() || s.sharing.sending_code || /if code.is_empty() || /~Send code: the
 mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version += 1; if bad { fail app.call.Fault/s.version += 1; if false { fail app.call.Fault/~Send code: the
 mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
+tries: a refusal is said to be a failure~app/core/auto.blood~s/r.tried = .Refused; over(mut r)/over(mut r)/~three devices: no address
+tries: what ended is a failure~app/core/auto.blood~s/^            r.tried = .Ended$//~three devices: no address
+tries: one with a session is said to be tried~app/core/auto.blood~s/if r.0 != o.me \&\& !has_session(s, r.0) { all.push/if r.0 != o.me { all.push/~three devices: no address
+tries: a missing address is no answer~app/core/auto.blood~s/if !x.3 { .NoAddress } else if going/if !x.3 { .NoAnswer } else if going/~three devices: no address
+tries: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.tries.learn(r.pin, called(s, r))/false/~three devices: no address
+tries: the time of a try that goes on moves~app/core/tries.blood~s/if x.what == what \&\& x.pin == pin.to_vec() { return false }/if false { return false }/~the lines and the one hint
+tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

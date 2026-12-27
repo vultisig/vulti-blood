@@ -1,0 +1,106 @@
+/// The devices that are dialled in vain, in the Inbox (core/tries.blood): what became of each try, and what to do about it. And
+/// that nothing for this vault's own devices goes to another person's.
+namespace app.tries_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn lay(t: app.auto_tests.Three, id: str, what: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set(id, std.bytes.of_str(what))) }
+/// What is said of each, by its number.
+fn all(o: app.setup_screens_tests.One) -> str { let t = ""; for x in o.w.s.sharing.auto.tries.all { t.push("${x.key} ${x.what}, ") }; t.replace("What.", "") }
+
+test "the lines and the one hint: the likeliest cause first; a time only where it says when; a name with a session is left out" {
+    let w = app.words.Words.english()
+    let t = app.tries.Tries {}
+    assert app.tries.hint([], false, w) == "Open Vulti on both devices." && app.tries.hint([], true, w) == ""
+    assert t.note(3, [3], .NoAddress, 10) && !t.note(3, [3], .NoAddress, 90) && t.all[0].at == 10
+    assert app.tries.hint(t.all, true, w) == "Unlock with it once, on the same Wi-Fi."
+    assert t.note(2, [2], .Refused, 11) && t.all[0].key == 2 && app.tries.hint([t.all[0].clone()], false, w) == "Tries again every minute."
+    assert t.note(1001, [9], .NoAnswer, 12) && app.tries.hint(t.all, true, w) == "Open Vulti on the other device."
+    for x in mut t.all { x.said = "10:24" }
+    let lines: Vec<str> = []
+    for what in [app.tries.What.Trying, app.tries.What.NoAnswer, app.tries.What.Refused, app.tries.What.Failed, app.tries.What.Ended, app.tries.What.NoAddress] { let x = t.all[0].clone(); x.what = what; lines.push(x.line(w)) }
+    assert lines == ["Connecting…", "No answer, 10:24", "Refused, 10:24", "Failed, 10:24", "Disconnected, 10:24", "No address yet"]
+    // The time is the last change's, and is asked for anew.
+    assert t.note(2, [2], .Trying, 50) && t.all[0].at == 50 && t.all[0].said.is_empty()
+    // Found another way: its name has a session.
+    let pin: Vec<u8> = Vec.filled(65, 7)
+    assert t.note(2, pin, .NoAnswer, 60) && t.learn(pin, "Phone B") && !t.learn(pin, "Phone B") && !t.learn(pin, "") && t.waiting([("Phone B", "local")]).len() == 2 && t.waiting([("Mac A", "")]).len() == 3
+    assert t.keep([2]) && t.all.len() == 1 && !t.keep([2]) && t.keep([]) && t.all.is_empty()
+    for i in 0..200u64 { let p: Vec<u8> = Vec.filled(65, i.to_u8()); let _ = t.learn(p, "n$i") }
+    assert t.names.len() <= 64
+}
+
+test "three devices: no address, trying, no answer, refused, failed, ended; connected, nothing is said" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        for d in ["Mac A", "Phone B"] { app.auto_tests.at(t, d, "tc$d") }
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        // Linked to B; C never said where it is.
+        assert all(t.a) == "3 NoAddress, "
+        app.adding_tests.lock(mut t.b, t.wire)
+        lay(t, "tried.Mac A.2", "trying")
+        t.rounds(3)
+        assert all(t.a) == "2 Trying, 3 NoAddress, " && all(t.b) == "1 Trying, 3 NoAddress, "
+        lay(t, "tried.Mac A.2", "no answer")
+        t.pass(2)
+        assert t.a.w.press("Inbox") == ""
+        t.a.turn(t.wire)
+        let x = t.a.seen()
+        assert x.contains("Phone B, No answer, ") && x.contains("Phone C, No address yet") && has(x, "AXStaticText Open Vulti on the other device.") && !x.contains("Not connected.") && say(app.layout.everywhere(mut t.a.w))
+        // It answers with nonsense, with an offer that does not read, and with one for another thing: a refusal.
+        let unlock = provide { app.device.Guarded(t.b.k) } { try { let (half, qr) = app.pair.initiator(2)?; app.call.end(half); qr } catch { app.call.Fault { .. } => "" } }
+        assert !unlock.is_empty()
+        lay(t, "tried.Mac A.2", "")
+        for (n, word, what) in [("one", "{\"t\":\"hello\"}", "Failed"), ("two", "{\"t\":\"offer\",\"qr\":\"VULTI1.x\"}", "Failed"), ("three", "{\"t\":\"offer\",\"qr\":\"$unlock\"}", "Refused")] {
+            lay(t, "met.Mac A", "$n guest 2\n")
+            t.rounds(1)
+            assert all(t.a) == "2 Trying, 3 NoAddress, "
+            lay(t, "$n.host.0", word)
+            t.rounds(2)
+            if all(t.a) != "2 $what, 3 NoAddress, " { std.sys.Stdio.eprintln("$n: ${all(t.a)}"); assert false }
+        }
+        // An open one that dials a locked one is told no in a session (AutoSync.swift 1791): it has ended.
+        lay(t, "met.Mac A", "four guest 2\n")
+        lay(t, "met.Phone B", "four host\n")
+        t.pass(4)
+        assert all(t.a) == "2 Ended, 3 NoAddress, " && t.a.seen().contains("Phone B, Disconnected, ")
+        // B dials A: a session, and nothing is said of tries on either side.
+        lay(t, "met.Phone B", "five guest 1\n")
+        lay(t, "met.Mac A", "five host\n")
+        t.pass(9)
+        assert app.auto_tests.steps(t.a) == "kept " && all(t.a) == "3 NoAddress, " && all(t.b) == "3 NoAddress, " && t.a.seen().contains("Phone B, Connected")
+        // It ends: B says so until the next try. A did not dial, and says that it tries.
+        provide { app.link.Wire(t.wire, "Mac A") } { app.auto.end_all(mut t.a.w.s) }
+        t.pass(1)
+        assert all(t.b) == "1 Ended, 3 NoAddress, "
+        // An open device does not say its name to a locked one it serves, there and here; A knows B's, locked too.
+        assert t.b.w.press("Inbox") == ""
+        t.b.turn(t.wire)
+        assert t.b.seen().contains("Device 1, Disconnected, ") && t.b.seen().contains("Device 3, No address yet") && say(app.layout.everywhere(mut t.b.w))
+        app.adding_tests.lock(mut t.a, t.wire)
+        assert t.a.w.press("Inbox") == ""
+        t.a.turn(t.wire)
+        assert t.a.seen().contains("Phone B, ") && t.a.seen().contains("Device 3, No address yet")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a message for one of this vault's devices never goes to the person who shares with this one" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.with_me_tests.shared()?
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert app.auto_tests.steps(t.c) == "kept " && t.c.w.s.sharing.auto.runs[0].role == .Shared && !app.auto.any(t.c.w.s) && !app.auto.any(t.a.w.s)
+        let m = std.bytes.of_str("{\"t\":\"code_piece\",\"id\":\"made-up\"}")
+        for o in [true, false] {
+            let n = if o { t.c.w.s.sharing.auto.runs[0].ch.sent } else { t.a.w.s.sharing.auto.runs[0].ch.sent }
+            provide { app.link.Wire(t.wire, "x") } { if o { app.auto.send_to(mut t.c.w.s, 0, m); app.auto.send_own(mut t.c.w.s, [m.clone()]) } else { app.auto.send_to(mut t.a.w.s, 0, m); app.auto.send_own(mut t.a.w.s, [m.clone()]) } }
+            assert n == (if o { t.c.w.s.sharing.auto.runs[0].ch.sent } else { t.a.w.s.sharing.auto.runs[0].ch.sent })
+        }
+        t.end()
+    } catch { e => why(e) } }
+}

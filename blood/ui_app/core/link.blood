@@ -102,7 +102,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
     fn dial(sid: str, address: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("dial.$sid", std.bytes.of_str(address))) }
     fn over(sid: str) -> bool { std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("over.$sid").is_some() }) }
     fn way(_sid: str) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_slice(f.get("way") ?? std.bytes.of_str("local")) ?? "" }) }
-    // A test reads "auto.<name>" ("host", "guest" or both, the round, and whom it dials) and "done.<sid>" ("5"; "never"), and puts "met.<name>": "<sid> host" or "<sid> guest", a line for each.
+    // A test reads "auto.<name>" ("host", "guest" or both, the round, and whom it dials) and "done.<sid>" ("5"; "never"), and puts "met.<name>": "<sid> host" or "<sid> guest", with the number of the one dialled after it, a line for each.
     fn auto(host: bool, guest: bool, round: u64, hurry: bool, dial: [(u8, str)]) {
         let t = "${if host { "host " } else { "" }}${if guest { "guest " } else { "" }}$round${if hurry { " now" } else { "" }}"
         for d in dial { t.push(" ${d.0}=${d.1}") }
@@ -116,7 +116,7 @@ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move ca
             let p = lines[0].split(" ")
             let rest = all[std.num.min(lines[0].len() + 1, all.len())..]
             f.set("met.$called", std.bytes.of_str(rest))
-            if p.len() < 2 { .None } else { .Some((p[0].clone(), p[1] == "host", 0)) }
+            if p.len() < 2 { .None } else { .Some((p[0].clone(), p[1] == "host", if p.len() > 2 { (std.num.parse_u64(p[2]) ?? 0).to_u8() } else { 0 })) }
         })
     }
     fn done(sid: str, again: Option<u64>) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("done.$sid.$called", std.bytes.of_str(if again is .Some(n) { "$n" } else { "never" }))) }

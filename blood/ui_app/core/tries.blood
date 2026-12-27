@@ -1,0 +1,75 @@
+// The devices that this one keeps dialling and has no session with, and what became of the last try (`Connections.Attempt`,
+// `Waiting`, Connections.swift 27-92; AutoSync.swift 2126-2182, 2632-2670). In memory alone: what the Inbox says of them.
+namespace app.tries
+
+@derive(Copy, Eq, Show) pub enum What {
+    /// A dial is out now.
+    Trying
+    /// Nobody answered: Vulti is not open there, or it has no network.
+    NoAnswer
+    /// It answered and would not open a session; or that failed part way; or one opened, and has ended since.
+    Refused
+    Failed
+    Ended
+    /// This device has no address for it yet.
+    NoAddress
+}
+/// `key`: its number in the vault; that of a device of somebody who shares with this one is above `OWNERS`.
+pub struct Try { key: u64, pin: Vec<u8>, what: What, at: u64, said: str = "" }
+pub const OWNERS: u64 = 1000
+
+pub struct Tries {
+    all: Vec<Try> = []
+    /// What each device called itself in a session of this run of the app.
+    names: Vec<(Vec<u8>, str)> = []
+}
+
+/// A session said its name. Not an endless list, whatever comes.
+pub fn Tries.learn(mut t: Tries, pin: [u8], name: str) -> bool {
+    if name.is_empty() || pin.is_empty() { return false }
+    for n in mut t.names { if app.pair.same(n.0, pin) { if n.1 == name { return false }; n.1 = name.clone(); return true } }
+    if t.names.len() == 64 { try { let _ = t.names.remove(0)? } catch { _ => () } }
+    t.names.push((pin.to_vec(), name.clone()))
+    true
+}
+pub fn Tries.name(t: Tries, pin: [u8]) -> str { for n in t.names { if app.pair.same(n.0, pin) { return n.1.clone() } }; "" }
+
+/// What became of a try. The time is that of the change; a try that goes on, and an address that is missing still, are none.
+pub fn Tries.note(mut t: Tries, key: u64, pin: [u8], what: What, now: u64) -> bool {
+    for x in mut t.all { if x.key == key {
+        if x.what == what && x.pin == pin.to_vec() { return false }
+        x.pin = pin.to_vec()
+        x.what = what
+        x.at = now
+        x.said = ""
+        return true
+    } }
+    t.all.push(Try { key, pin: pin.to_vec(), what, at: now })
+    std.slice.sort_by(mut t.all, |a, b| a.key.cmp(b.key))
+    true
+}
+/// Only these are tried still. True: one went.
+pub fn Tries.keep(mut t: Tries, keys: [u64]) -> bool { let n = t.all.len(); t.all.retain { x => keys.any({ k => k == x.key }) }; t.all.len() != n }
+
+/// Those to be listed: one whose name has a session open, found by another way, is left out.
+pub fn Tries.waiting(t: Tries, connected: [(str, str)]) -> Vec<Try> {
+    let out: Vec<Try> = []
+    for x in t.all { let n = t.name(x.pin); if !(!n.is_empty() && connected.any({ c => c.0 == n })) { out.push(x.clone()) } }
+    out
+}
+
+/// `InboxSheet.said`
+pub fn Try.line(x: Try, w: app.words.Words) -> str {
+    match x.what {
+        .Trying => w.t("Connecting…"), .NoAnswer => w.with("No answer, {0}", [x.said.clone()]), .Refused => w.with("Refused, {0}", [x.said.clone()])
+        .Failed => w.with("Failed, {0}", [x.said.clone()]), .Ended => w.with("Disconnected, {0}", [x.said.clone()]), .NoAddress => w.t("No address yet")
+    }
+}
+fn is(all: [Try], a: What, b: What) -> bool { all.any({ x => x.what == a || x.what == b }) }
+/// `InboxSheet.hint`: what to do about them, the likeliest cause first; "" with nothing to say.
+pub fn hint(all: [Try], connected: bool, w: app.words.Words) -> str {
+    if is(all, .NoAnswer, .Ended) { return w.t("Open Vulti on the other device.") }
+    if is(all, .NoAddress, .NoAddress) { return w.t("Unlock with it once, on the same Wi-Fi.") }
+    if is(all, .Refused, .Failed) { return w.t("Tries again every minute.") }
+    if all.is_empty() && !connected { w.t("Open Vulti on both devices.") } else { "" }
+}
