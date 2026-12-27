@@ -20,7 +20,48 @@ extern "C" {
     ) -> i64;
 }
 
+/// While a measured call runs, a block that is freed stays as it was left: else the next block of its size may be laid over a copy
+/// before anything looks, and which one that is changes with the compiler (0.0.25 hid the broken copy `label_moved` so).
+/// Blood's own store of small blocks has to be off for that (BLOOD_RT_NOCACHE), which it reads at its first call and only while the
+/// process has one thread: `EARLY` makes that call before `main`. `measure_here` asserts that it did.
+mod kept {
+    use std::ffi::c_void;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+    pub static ON: AtomicBool = AtomicBool::new(false);
+    pub static SEEN: AtomicUsize = AtomicUsize::new(0);
+    extern "C" {
+        fn __libc_free(p: *mut c_void);
+        fn __libc_realloc(p: *mut c_void, n: usize) -> *mut c_void;
+        fn malloc(n: usize) -> *mut c_void;
+        fn malloc_usable_size(p: *mut c_void) -> usize;
+    }
+    #[no_mangle]
+    unsafe extern "C" fn free(p: *mut c_void) {
+        if !ON.load(Relaxed) { __libc_free(p) } else { SEEN.fetch_add(1, Relaxed); }
+    }
+    #[no_mangle]
+    unsafe extern "C" fn realloc(p: *mut c_void, n: usize) -> *mut c_void {
+        if p.is_null() || n == 0 || !ON.load(Relaxed) { return __libc_realloc(p, n); }
+        let new = malloc(n);
+        if !new.is_null() { std::ptr::copy_nonoverlapping(p as *const u8, new as *mut u8, n.min(malloc_usable_size(p))); }
+        new
+    }
+}
+
 const MASK: u8 = 0xa5;
+
+#[used]
+#[link_section = ".init_array"]
+static EARLY: extern "C" fn() = {
+    extern "C" fn early() {
+        // Any call that takes a block: a store made of nothing.
+        let (key, none, count, random, mut o) = ([1u8; 32], [0u8; 1], [0u8; 8], [2u8; 4096], [0u8; 8192]);
+        unsafe {
+            vq_call(REBUILD, key.as_ptr(), 32, none.as_ptr(), 0, none.as_ptr(), 0, none.as_ptr(), 0, count.as_ptr(), 8, random.as_ptr(), 4096, o.as_mut_ptr(), 8192)
+        };
+    }
+    early
+};
 
 /// A secret, masked. Each half of it is looked for, 14 bytes or more.
 struct Needle {
@@ -120,7 +161,9 @@ fn after(what: &str, needles: &[Needle], call: impl Fn()) {
     // VQ_WIPES_COUNT: only the counts are wanted, of a build that leaves some.
     let counts_only = std::env::var_os("VQ_WIPES_COUNT").is_some();
     assert!(counts_only || count(needles).iter().all(Found::nothing), "{what}: something is found before the call");
+    kept::ON.store(true, std::sync::atomic::Ordering::Relaxed);
     deep(&call);
+    kept::ON.store(false, std::sync::atomic::Ordering::Relaxed);
     let found = count(needles);
     let line: String = needles.iter().zip(&found).map(|(n, f)| format!(" {}={}/{}", n.name, f.stack, f.elsewhere)).collect();
     let pieces: String = needles.iter().zip(&found).filter(|(_, f)| f.longest > 0)
@@ -279,7 +322,7 @@ fn what_is_left() {
         let mut failed = Vec::new();
         for what in CALLS {
             let done = std::process::Command::new(&me).args(["--exact", "measure", "--nocapture", "--ignored"])
-                .env("VQ_WIPES_CHILD", line).env("VQ_WIPES_WHAT", what).output().unwrap();
+                .env("VQ_WIPES_CHILD", line).env("BLOOD_RT_NOCACHE", "1").env("VQ_WIPES_WHAT", what).output().unwrap();
             let out = String::from_utf8_lossy(&done.stdout);
             let said: Vec<&str> = out.lines().filter(|l| l.contains("halves, ")).collect();
             println!("{}", said.join("\n"));
@@ -346,7 +389,12 @@ fn measure_here(line: &'static str) {
         got
     };
     let call = |op_: i64, store: &[u8], a: &[u8], b: &[u8], masked: &[u8], at_a: bool| call_with(op_, store, a, b, &0u64.to_le_bytes(), masked, at_a);
+    // Blood gives its blocks back at once: this call frees 98 blocks so, and 4 otherwise.
+    kept::ON.store(true, std::sync::atomic::Ordering::Relaxed);
     let store = call(REBUILD, b"", b"", b"", &entries, true);
+    kept::ON.store(false, std::sync::atomic::Ordering::Relaxed);
+    let freed = kept::SEEN.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(freed > 50, "Blood keeps freed blocks for itself: {freed}");
     after("blood generate", &needles[..2], || {
         lend(&key, k_of());
         unsafe { vq_key_generate(k_of().as_ptr(), 32, op as *mut u8, 64) };

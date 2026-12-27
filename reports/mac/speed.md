@@ -13,7 +13,7 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 ## Two calls for the app's save (2026-12-27)
 
 - **`vaultSlotSealLog`,** on main: a slot sealed from its JSON before the log, the log's bytes and the JSON after it. For a log of 30 MB 36 to 39 ms with the base64, where the seal of a JSON that is made already takes 35 to 37 (clang 50 to 53, 37 to 49). The app has no base64, no JSON of 40 MB and no wipe of either. The Swift app does not call it.
-- **`step7/names-points.patch`,** waiting for the ports' session (it touches `blood/quick`): the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
+- **The names' points,** on main: the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
   For the owner: site names are private, and the Rust's memo does not hold them. They are never in the sealed memo; they are wiped at a clear, at a lock and when their block grows (the search of memory finds one copy while the memo lives and none after). They are found by comparing bytes, whose time depends on them; an open vault compares the same names in its list and its log already.
 
 ## Calls that wipe what they were given (2026-12-27)
