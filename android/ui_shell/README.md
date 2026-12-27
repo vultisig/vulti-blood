@@ -8,6 +8,7 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 | `java/` | `Main`, the one Activity. All else that is Java is the toolkit's |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
+| `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
 | `uname.c` | a way round a fault of Blood's std on emulators that translate arm64 |
 | `emulator/` | for such an emulator alone, never in an app |
 

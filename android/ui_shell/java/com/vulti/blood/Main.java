@@ -17,6 +17,8 @@ public final class Main extends Activity {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0)
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(0);
+        getWindow().setNavigationBarColor(0);
         System.loadLibrary("app");
         BloodView view = new BloodView(this, BloodView.Blending.SRGB);
         view.setId(1);

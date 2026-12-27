@@ -6,6 +6,7 @@
 
 - **All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network, tailcat, in one library of 10.6 MB stripped (`-O` as Blood builds by default, not yet made small). Only `main.blood`, the desktop's window loop, has another in its place (`android/ui_shell/entry.blood`, some 200 lines).
 - For comparison, today's app has 33.2 MB of native libraries (`size-arm64.md`) and its Kotlin besides. Not the same thing yet: AutoFill, the camera and text reading are not in this one.
+- **Seen on the emulator, from a fresh install** (27 December): the first-run help, home, the choice of a setup, a vault's name and a passphrase typed on Android's keyboard into secret fields, shown and hidden by the eye, Back, and the emergency code made by the core. The vault was not finished there yet: the picture key comes next.
 - The library opens the app, takes a size and steps frames on arm64 with Android 12's C library under qemu, without a trap.
 
 ## What the toolkit has for Android (upstream's, the same in `vulti/ui-all`)
@@ -19,6 +20,9 @@
 | `blood_ui_field_offsets` | the one function without which a secret field does not link. Answers 0, as on Linux: the toolkit then lays the text out itself |
 | **Typing into Blood's own fields** | upstream lays Android's `EditText` over a field, which keeps the password as a Java `String` that nobody can wipe. Now the View itself is what the keyboard writes to: each piece goes on as it comes, nothing is kept in Java. A secret field says "password, learn nothing" |
 | `Surface.send_with` | a message from outside the tree: jobs, the clock, the size |
+| `View.within` | the room that bars and keyboard leave, for a screen that asks for the window's size |
+| Symbols | upstream draws Apple's symbol names as a letter or a dot. Now a name is looked up among the app's drawables; the shapes are those of today's app (`symbols.py`), 91 of them |
+| A revealed secret | was asterisks. Now it is put into the frame's text for one present and wiped, as in the toolkit's desktop window |
 | `setInitialSnapshot` | where the app's files are and its language, before the first frame |
 
 ## What is missing still
@@ -26,12 +30,13 @@
 | | Where | Note |
 |---|---|---|
 | Keys in Android's keystore, biometrics | app | today a STAND-IN: software keys in a file. `Keys` of `blood/ui_app/core/device.blood` is the place. Needs Java for `KeyStore`, `KeyAgreement`, `BiometricPrompt`. **Blood's identity key is P-256, which the keystore can hold; what the released app does stays as it is** |
+| Pictures drawn from bytes (the picture key, photos) | app | the toolkit has the call; the entry does not make it yet |
 | Jobs on threads of their own | app | today they run on the render thread: a slow unlock stops the picture |
 | Clipboard, marked secret, cleared after 60 s | both | today the app's own scrap |
 | Other devices: local network, tailcat | app | the code is in the library; needs multicast and Android's network callbacks |
 | Files, photos, camera, links, share sheet, reminder | app | cases of `app.host.Host` |
 | Locking when the phone sleeps | app | `Notices` |
-| **A revealed secret keeps its letters in the renderer's caches** | toolkit | the text atlas and the table of widths keep what they drew. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
+| **A revealed secret keeps its letters in the renderer's caches** | toolkit | the text atlas and the table of widths keep each character that was shown, not their order. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
 | Bytes of a keystroke in JNI | toolkit | the array of one keystroke is not wiped |
 | Phone layout | screens | they already follow a width down to 340 points; the look is the Mac app's. Parity with the Kotlin app (decision 39): not compared yet |
 | AutoFill, credentials, the watch, widgets | app | services that Android starts by itself, without this View. They need the core through another door |

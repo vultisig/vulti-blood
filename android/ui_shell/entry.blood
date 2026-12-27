@@ -134,7 +134,12 @@ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let 
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     let c = app.look.ink(f.s.dark)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
-    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v => draw(f.s, mut v) }
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
+        // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
+        v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
+        draw(f.s, mut v)
+        v.within(ui.Size { w: f.w, h: f.h })
+    }
 }
 
 @export("blood_android_close")
