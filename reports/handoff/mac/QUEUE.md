@@ -621,6 +621,18 @@ anywhere.
     look for: at Lock anything but one plain shape (a row, a word, a
     picture) in ANY frame; a frame over 8.3 ms at 120 Hz; motion with
     Reduce Motion on.
+66. **The start, timed (decision 45; about a minute)**: toolkit
+    `vulti/ui-system` `48500343` (holds c2c29570 and ui-all's 7de2d60d;
+    `check` 70 and `resize` 10 unchanged). `reports/handoff/mac/ui/system.md`,
+    "The start": `sysprobe start` (21 starts; a table of each step: as
+    usual, with Metal made on another thread, as after an install), and
+    `BLOOD_UI_START=1` before the REAL app three times with a test
+    vault (step names and times on stderr only). And the same for the
+    released Swift app as far as it can be seen from outside: process
+    start to first window on screen (entry 60's figures). Also
+    `reports/handoff/mac/ui/shell.md` section 11 (bundle size by part,
+    the app's own questions before the window, row 5a in five
+    languages after the shell's push; I say when).
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
