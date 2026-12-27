@@ -402,7 +402,7 @@ pub fn Channel.turned(c: Channel, told: str) -> bool needs { Link } { if c.host 
 
 /// The messages of the protocol that this app knows, or has to refuse. One of another name comes from
 /// a newer app and is passed over (docs/APP-PROTOCOL.md); so is `ping`, which says only that it came.
-const KNOWN: [str; 79] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
+const KNOWN: [str; 80] = ["error", "confirmed", "assigned", "roster", "relay", "peer", "peer_offer", "peer_response", "peer_finish", "dealing",
     "dealings", "share", "ready", "vault", "log", "saved", "done", "add_request", "add_ready", "add_commit", "rename_request", "rename_ready",
     "rename_commit", "renamed", "rename_done", "unlock_request", "partial", "denied", "summary", "delta", "changed", "bye",
     "emergency_request", "emergency_ready", "emergency_commit", "cosign_request", "hello", "finish",
@@ -416,7 +416,9 @@ const KNOWN: [str; 79] = ["error", "confirmed", "assigned", "roster", "relay", "
     // Codes whose halves lie on two devices (core/pieces.blood).
     "code_piece", "code_piece_ack", "code_piece_code"
     // A member asks for a code (core/code_asks.blood).
-    "code_ask", "code_ask_end", "code_give", "code_declined", "code_ask_done", "code_ask_fwd"]
+    "code_ask", "code_ask_end", "code_give", "code_declined", "code_ask_done", "code_ask_fwd"
+    // What is known of the vault's co-signers (core/cosigners.blood).
+    "cosigners"]
 
 fn is_known(t: str) -> bool { for k in KNOWN { if k == t { return true } }; false }
 

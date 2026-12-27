@@ -62,7 +62,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.catch_up()
     if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
     if !s.saving() && !s.own.wait { s.poll() }
-    if !s.saving() && !s.own.wait { app.system.turn(mut s) }
+    if !s.saving() && !s.own.wait { app.system.turn(mut s); app.system.cosign_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.hand_out()

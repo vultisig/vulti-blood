@@ -1,0 +1,168 @@
+/// The vault's co-signers: what is kept of them, what two open devices tell each other, and Settings' rows with Remove (rows 172 to 174, and 16).
+namespace app.d_cosign_tests
+
+const T0: u64 = 1766700000
+fn pin(n: u8) -> Vec<u8> { let v: Vec<u8> = []; for _ in 0..app.adding.WHOLE { v.push(n) }; v }
+fn key(n: u8) -> Vec<u8> { let v: Vec<u8> = [4]; for _ in 0..64 { v.push(n) }; v }
+fn one(id: u8, at: u64, epoch: u32, gone: bool = false) -> app.cosigners.Entry { app.cosigners.Entry { id, pin: pin(id), key: key(id), name: "Watch $id", at, gone, epoch } }
+fn said(all: [app.cosigners.Entry]) -> str { let out: Vec<str> = []; for e in all { out.push("${e.id}@${e.at}/${e.epoch}${if e.gone { "-" } else { "" }}") }; std.text.join(out, " ") }
+fn json(all: [app.cosigners.Entry]) -> str { let out: Vec<str> = []; for e in all { out.push(std.text.from_utf8_lossy(e.json())) }; "{\"cosigners\":[${std.text.join(out, ",")}]}" }
+fn message(t: str) -> app.link.In { app.link.read(std.bytes.of_str(t)) ?? app.link.In {} }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+test "of each co-signer the newer record counts, and one that was removed does not come back with an older one" {
+    let kept = [one(6, 10, 2), one(7, 10, 2, true)]
+    let all: Vec<(Vec<app.cosigners.Entry>, str)> = [
+        ([one(6, 9, 5)], ""), ([one(6, 10, 2)], ""), ([one(6, 10, 1)], ""), ([one(6, 10, 3)], "6@10/3 7@10/2-"), ([one(6, 11, 1)], "6@11/1 7@10/2-"), ([one(6, 11, 2, true)], "6@11/2- 7@10/2-")
+        ([one(7, 9, 9)], ""), ([one(7, 10, 2)], ""), ([one(7, 11, 2)], "6@10/2 7@11/2"), ([one(15, 1, 1), one(8, 1, 1)], "6@10/2 7@10/2- 8@1/1 15@1/1"), ([], "")
+    ]
+    for (heard, want) in all { assert (if app.cosigners.merge(kept, heard) is .Some(x) { said(x) } else { "" }) == want }
+    // Its time is later than any record that says otherwise, also with this clock behind.
+    assert said(app.cosigners.removing(6, kept, 50)) == "6@50/2- 7@10/2-" && said(app.cosigners.removing(6, kept, 3)) == "6@11/2- 7@10/2-" && said(app.cosigners.removing(7, kept, 50)) == said(kept)
+    assert said(app.cosigners.live(kept)) == "6@10/2"
+}
+
+test "a record that is none is passed over" {
+    let good = std.text.from_utf8_lossy(one(6, 10, 2).json())
+    assert said(app.cosigners.read(message("{\"cosigners\":[$good]}"))) == "6@10/2" && std.bytes.of_str(good) == app.cosigners.read(message("{\"cosigners\":[$good]}"))[0].json()
+    for (a, b) in [("\"id\":6", "\"id\":5"), ("\"id\":6", "\"id\":16"), ("\"id\":6", "\"id\":262"), ("\"id\":6", "\"id\":-6"), ("\"id\":6", "\"id\":\"6\""), ("\"at\":10", "\"at\":-1"), ("\"at\":10", "\"at\":18446744073709551615"), ("\"at\":10", "\"was\":10"), ("\"pin\":\"", "\"pin\":\"AAAA"), ("\"key\":\"", "\"key\":\"AAAA"), ("\"pin\"", "\"pen\""), ("\"key\":\"", "\"key\":\"*")] {
+        assert good.contains(a) && app.cosigners.read(message("{\"cosigners\":[${good.replace(a, b)}, 7, null]}")).is_empty()
+    }
+    for bad in ["{}", "{\"cosigners\":{}}", "{\"cosigners\":\"6\"}", "{\"cosigners\":[[]]}"] { assert app.cosigners.read(message(bad)).is_empty() }
+    let long = app.cosigners.read(message("{\"cosigners\":[${good.replace("Watch 6", " ${std.text.repeat("é", 90)}")}]}"))
+    assert long[0].name == std.text.repeat("é", 64) && app.cosigners.read(message("{\"cosigners\":[${good.replace("Watch 6", "  ")}]}"))[0].name == "Other device"
+}
+
+fn part(epoch: str) -> str { "{\"epoch\":$epoch,\"public\":\"AAAA\",\"parts\":[\"AAAA\",\"BBBB\"],\"vault_key\":\"AAAA\",\"owners\":{\"1\":\"AAAA\"},\"names\":{}}" }
+fn waiting() -> str needs { app.device.Disk } { if app.beside.kept() is .Some(k) { if k.raw("cosign_parts") is .Some(b) { return std.text.from_utf8_lossy(b) } }; "" }
+
+test "what waits for a co-signer is passed on until it has caught up or is gone" {
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { app.device.Memory(files) } {
+        // No vault here: nothing is kept.
+        assert !app.cosigners.hear(message("{\"cosign_parts\":{\"6\":${part("3")}}}")) || waiting().is_empty()
+        assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str("{\"v\":1,\"device\":1,\"roster\":{},\"seen\":5}"))
+        assert app.cosigners.hear(message("{\"cosign_parts\":{\"6\":${part("3")}}}")) && waiting() == "{\"6\":${part("3")}}"
+        for bad in ["{\"6\":${part("2")}}", "{\"6\":${part("3")}}", "{\"5\":${part("9")}}", "{\"06\":${part("9")}}", "{\"6\":${part("9").replace("\"BBBB\"", "\"*\"")}}", "{\"6\":${part("9").replace(",\"BBBB\"", "")}}", "{\"6\":${part("-9")}}", "{\"6\":7}", "[]", "{\"6\":${part("9").replace("\"owners\":{\"1\"", "\"owners\":{\"x\"")}}"] {
+            assert !app.cosigners.hear(message("{\"cosign_parts\":$bad}")) && waiting() == "{\"6\":${part("3")}}"
+        }
+        assert app.cosigners.hear(message("{\"cosign_parts\":{\"6\":${part("4")},\"9\":${part("4")}}}")) && waiting() == "{\"6\":${part("4")},\"9\":${part("4")}}"
+        assert app.cosigners.hear(message(json([one(6, 1, 3)]))) && waiting().contains("\"6\"")
+        assert app.cosigners.hear(message(json([one(6, 2, 4)]))) && waiting() == "{\"9\":${part("4")}}"
+        assert app.cosigners.hear(message(json([one(9, 1, 1, true)]))) && waiting().is_empty()
+        // What else is in the file stays.
+        let k = app.beside.kept() ?? app.link.In {}
+        assert app.beside.number(k, "seen") == 5 && said(app.cosigners.read(k)) == "6@2/4 9@1/1-"
+    }
+}
+
+/// The co-signers in the file beside the vault, and when one helped.
+fn put(all: [app.cosigners.Entry]) needs { app.device.Disk } { let _ = app.cosigners.hear(message(json(all))); app.beside.change() { mut k => k.set("cosign_used", std.bytes.of_str("{\"7\":${T0 - 7200}}")); true } }
+
+test "Settings lists them under the devices; one that an earlier key change left out goes with a yes; the decoy only stops listing it; a Mac offers no watch" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        t.turn(100)
+        provide { app.device.Memory(t.f) } { put([one(6, 5, 0), one(7, 5, 1), one(8, 5, 1), one(9, 5, 2), one(10, 5, 1, true)]) }
+        t.w.s.system.cosign.of = 0
+        t.turn(100)
+        assert t.w.s.system.cosign.rows.len() == 4
+        // As a vault has them whose keys have changed once; this one's never have.
+        t.w.s.system.cosign.rows = provide { app.device.Memory(t.f) } { app.cosigners.rows(1, []) }
+        let r = t.w.s.system.cosign.rows
+        assert r[0].dead && r[0].left_out && !r[1].left_out && r[3].left_out && !r[3].dead
+        t.w.send(.Settings)
+        let x = seen(mut t.w)
+        for l in ["AXGroup Watch 6, Left out by a key change", "AXGroup Watch 7, Helped 2 hours ago", "AXGroup Watch 8, Not used yet", "AXGroup Watch 9, Left out by a key change"] { assert has(x, l) }
+        // CosignerModel.swift 95 to 98, VaultViews.swift 1883: none is added again, for `platform.watch` is nil on a Mac.
+        assert !x.contains("Watch 10") && !x.contains("Add again") && !x.contains("Apple Watch")
+        assert app.layout.everywhere(mut t.w) == ""
+        for id in [0u8, 10, 200] { t.w.send(.System { msg: .AskCosigner { id } }); t.w.send(.System { msg: .RemoveCosigner { id } }); assert t.w.s.sheet == .None }
+        // Without its question nothing goes.
+        t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
+        t.turn(101)
+        assert t.w.s.system.cosign.rows.len() == 4
+        t.w.send(.System { msg: .AskCosigner { id: 6 } })
+        let y = seen(mut t.w)
+        assert has(y, "AXHeading Remove Watch 6?") && has(y, "AXStaticText It already can't help unlock.")
+        assert app.layout.everywhere(mut t.w) == ""
+        t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
+        t.turn(102)
+        assert t.w.s.sheet == .None && t.w.s.error.is_empty() && !seen(mut t.w).contains("Watch 6") && t.w.s.system.cosign.rows.len() == 3
+        provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert app.cosigners.read(k)[0].gone && app.cosigners.read(k)[0].at >= T0 }
+        // One whose share still works does not go by itself.
+        t.w.send(.System { msg: .AskCosigner { id: 7 } })
+        assert seen(mut t.w).contains("Your code and spare key stop working too. You make new ones now.")
+        t.w.send(.Cancel)
+        // In the decoy.
+        provide { app.device.Memory(t.f) } { put([one(6, T0 + 9000, 0)]) }
+        t.w.s.open.stored.decoy = true
+        t.w.s.system.cosign.rows = provide { app.device.Memory(t.f) } { app.cosigners.rows(1, []) }
+        assert t.w.s.system.cosign.rows.len() == 4
+        t.w.send(.System { msg: .AskCosigner { id: 6 } })
+        t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
+        t.turn(104)
+        provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert t.w.s.system.cosign.rows.len() == 3 && !app.cosigners.read(k)[0].gone }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}
+
+fn forged(list: str, proof: str) -> app.link.In {
+    let m = app.link.In {}
+    m.set("list", app.cosigners.quoted(std.enc.base64_str(std.bytes.of_str(list), .Standard)))
+    m.set("proof", app.cosigners.quoted(std.enc.base64_str(std.bytes.of_str(proof), .Standard)))
+    m
+}
+/// What an open device says, as it is read there.
+fn news(unlocked: u64) -> app.link.In needs { app.device.Disk } {
+    if move (app.cosigners.message(unlocked) ?? .None) is .Some(o) { let x = move o; x.b.push_byte('}'); app.link.read(x.b) ?? app.link.In {} } else { app.link.In {} }
+}
+
+/// Whether it counts at a device that has another vault open.
+fn strange(m: app.link.In) -> bool needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let o = app.backup_tests.stage()?
+    let yes = o.w.s.open.there() && app.cosigners.heard(m, o.w.s.open.unlocked)
+    let there = o.w.s.open.there()
+    o.end()
+    yes || !there
+}
+
+test "two open devices tell each other, one that says it without the open vault's proof is not heard, and a removal reaches the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.two_tests.two()?
+        t.add()
+        t.lock()
+        provide { app.device.Memory(t.da) } { put([one(6, 5, 0), one(7, 5, 99)]) }
+        t.show()
+        app.two_tests.scan(mut t.b, t.a.flow.qr)
+        t.both(8)
+        assert t.a.flow.turn == .Linked && t.b.flow.turn == .Linked
+        provide { app.device.Memory(t.db) } {
+            assert said(app.cosigners.read(app.beside.kept() ?? app.link.In {})) == "6@5/0 7@5/99" && t.b.system.cosign.rows.len() == 2
+            // Without a proof, and with one that nobody made.
+            for proof in ["", std.text.repeat("x", 32)] { assert !app.cosigners.heard(forged(json([one(8, 5, 1)]), proof), t.b.open.unlocked) }
+        }
+        // Another vault's device, and a list that was changed on its way.
+        let m = provide { app.device.Memory(t.da) } { news(t.a.open.unlocked) }
+        assert m.has("proof")
+        provide { app.device.Memory(t.db) } {
+            app.device.Disk.remove(app.beside.ROSTER)
+            assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str("{\"v\":1}"))
+            assert !(strange(m) ?? true)
+            let changed = app.link.In { fields: m.fields.clone() }
+            changed.set("list", app.cosigners.quoted(std.enc.base64_str(std.bytes.of_str(json([one(6, 6, 5)])), .Standard)))
+            assert !app.cosigners.heard(changed, t.b.open.unlocked) && app.cosigners.read(app.beside.kept() ?? app.link.In {}).is_empty()
+            assert app.cosigners.heard(m, t.b.open.unlocked) && !app.cosigners.heard(m, t.b.open.unlocked)
+        }
+        // B removes the one that is left out; A lists it no more.
+        t.b.system.cosign.of = 0
+        t.both(1)
+        app.two_tests.do(mut t.b, .System { msg: .AskCosigner { id: 6 } })
+        app.two_tests.do(mut t.b, .System { msg: .RemoveCosigner { id: 6 } })
+        t.both(4)
+        provide { app.device.Memory(t.da) } { assert app.cosigners.read(app.beside.kept() ?? app.link.In {})[0].gone && t.a.system.cosign.rows.len() == 1 && t.a.flow.turn == .Linked }
+        t.end()
+    } catch { e => app.devices_tests.told(e) } }
+}

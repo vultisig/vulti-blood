@@ -1,0 +1,89 @@
+// The vault's co-signers in Settings, with its devices though they hold no vault, and Remove (VaultViews.swift 1881 to 1892 and 1955 to 1980;
+// CosignerModel.swift 105 to 145). A Mac has no watch: none is added here (`canAddWatch`, `platform.watch` is nil), and none is asked at an unlock.
+namespace app.system
+
+pub struct Cosign {
+    rows: Vec<app.cosigners.Row> = []
+    /// The open vault they were read for, by its number in the core; 0: to be read.
+    of: u64 = 0
+    /// They have changed: the linked devices hear of it.
+    say: bool = false
+    /// What the decoy lists no more. For as long as the app runs, as in the Swift.
+    decoy_removed: Vec<u8> = []
+}
+
+fn cosigner(s: app.App, id: u8) -> Option<app.cosigners.Row> { for r in s.system.cosign.rows { if r.id == id { return .Some(r.clone()) } }; .None }
+
+pub fn ask_cosigner(mut s: app.App, id: u8) { if s.open.there() && cosigner(s, id).is_some() { s.sheet = .System { sheet: .AskCosigner { id } } } }
+
+/// Each round: the rows, and what the linked devices have not heard.
+fn cosign_turn(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    if !s.open.there() { s.system.cosign.rows = []; s.system.cosign.of = 0; return }
+    if s.system.cosign.of != s.open.unlocked {
+        s.system.cosign.of = s.open.unlocked
+        let hidden: Vec<u8> = if s.open.stored.decoy { s.system.cosign.decoy_removed.clone() } else { [] }
+        s.system.cosign.rows = try { app.cosigners.rows(s.open.stored.epoch()?, hidden) } catch { app.call.Fault { .. } => [] }
+        s.version += 1
+    }
+    if std.mem.replace(mut s.system.cosign.say, false) { tell_cosigners(mut s); s.each_link() { mut s => tell_cosigners(mut s) } }
+}
+
+/// To the device that `s.flow` is linked with: at the start of a link, and when they change (`Link.tellCosigners`).
+pub fn tell_cosigners(mut s: app.App) needs { app.device.Disk, app.link.Link } {
+    if !s.is_own_device() || !app.beside.is_main(s.open.stored) { return }
+    try { if move app.cosigners.message(s.open.unlocked)? is .Some(m) { s.flow.ch.send(move m)? } } catch { app.call.Fault { .. } => s.flow.end() }
+}
+/// From it. False: it is another message.
+pub fn heard_cosigners(mut s: app.App, m: app.link.In) -> bool needs { app.device.Disk } {
+    if m.t() != "cosigners" { return false }
+    if app.beside.is_main(s.open.stored) && app.cosigners.heard(m, s.open.unlocked) { s.system.cosign.of = 0; s.system.cosign.say = true }
+    true
+}
+
+/// Remove, confirmed. One that an earlier key change left out just goes. Any other holds a share that works until the vault's keys change without it.
+fn remove_cosigner(mut s: app.App, id: u8) needs { app.device.Disk } fails { app.call.Fault } {
+    let .Some(c) = cosigner(s, id) else { return }
+    if c.dead { cosigner_removed(mut s, id)? }
+}
+
+/// `cosignerRemoved`. The decoy only stops listing it.
+fn cosigner_removed(mut s: app.App, id: u8) needs { app.device.Disk } fails { app.call.Fault } {
+    s.system.cosign.of = 0
+    if s.open.stored.decoy { if !s.system.cosign.decoy_removed.contains(id) { s.system.cosign.decoy_removed.push(id) }; return }
+    if !app.cosigners.remove(id, s.now) { fail app.stored.unwritten() }
+    s.system.cosign.say = true
+}
+
+// ---------------------------------------------------------------- drawn
+
+fn cosigner_line(s: app.App, r: app.cosigners.Row) -> str {
+    if r.left_out { s.t("Left out by a key change") } else if r.helped != 0 { s.words.with("Helped {0}", [app.devices.ago(s.words, r.helped, s.now)]) } else { s.t("Not used yet") }
+}
+
+/// Under the vault's devices.
+pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    for r in s.system.cosign.rows {
+        let line = cosigner_line(s, r)
+        v.row("cosigner${r.id}", ui.Box { min_h: 46.0, gap: 10.0, align: .Center }) { mut v =>
+            v.row("said", ui.Box { w: .Fill, gap: 10.0, align: .Center }) { mut v =>
+                app.look.symbol(mut v, "sign", "applewatch", 14.0, c.primary)
+                app.two_lines(mut v, r.name, line, s.room(130.0), c)
+            }
+            v.describe(0, "${r.name}, $line")
+            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead, c, .System { msg: .AskCosigner { id: r.id } })
+        }
+    }
+}
+
+fn draw_ask_cosigner(s: app.App, mut v: ui.View<app.Msg>, id: u8, c: app.look.Ink) {
+    let .Some(r) = cosigner(s, id) else { return }
+    let one = s.open.stored.one_device()
+    let why = if r.dead { "It already can't help unlock." }
+        else if one { "Your code and spare key stop working too. You make new ones now." }
+        else if s.open.stored.roster.len() == 2 { "Your emergency key stops working too. You make a new one now, with both devices." }
+        else { "Your emergency key stops working too. You make a new one now, with all three devices." }
+    app.sheet(mut v, 420.0, c) { mut v =>
+        app.look.guide(mut v, s.words.with("Remove {0}?", [r.name.clone()]), s.t(why), c)
+        app.sheet_buttons(s, mut v, "Remove", .Danger, true, c, .System { msg: .RemoveCosigner { id } })
+    }
+}

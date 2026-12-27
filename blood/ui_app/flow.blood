@@ -682,6 +682,7 @@ fn App.link_up(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc
     // Each side's summary brings it all the other has.
     s.flow.told = s.log_version()
     s.send_summary()?
+    app.system.tell_cosigners(mut s)
     if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
 }
 
@@ -789,7 +790,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         app.sharing.again(mut s, if s.open.stored.decoy { .None } else { .Some((s.open.stored.device, app.link.Link.name())) })
     }
     else if t == "bye" { s.flow.end() }
-    else if s.is_own_device() { let _ = heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
+    else if s.is_own_device() { let _ = app.system.heard_cosigners(mut s, m) || heard_code(mut s, m, s.flow.peer) || app.system.heard_ssh(mut s, m) || app.system.heard_bot_done(mut s, m) }
 }
 
 /// The code on screen for another device, "" for none. SECRET until it was answered.

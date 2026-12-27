@@ -219,6 +219,13 @@ help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || pat
 help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
 help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
 help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
+co-signers: a list without the open vault's proof is taken~app/core/cosigners.blood~s/if good != 1 { return false }//~two open devices tell each other
+co-signers: a removed one comes back~app/core/cosigners.blood~s/if out\[i\].at > h.at ||/if/~of each co-signer the newer
+co-signers: any id is one~app/core/cosigners.blood~s/fn valid_id(id: u64) -> bool { .*$/fn valid_id(id: u64) -> bool { id < 256 }/~a record that is none
+co-signers: old parts replace new ones~app/core/cosigners.blood~s/if w.1 < h.1 {/if true {/~what waits for a co-signer
+co-signers: the others do not hear of a removal~app/screens/d_cosign.blood~/^fn cosigner_removed/,/^}/s/s.system.cosign.say = true//~two open devices tell each other
+co-signers: the decoy takes one from the vault~app/screens/d_cosign.blood~s/^    if s.open.stored.decoy { if !s.system.*$//~Settings lists them
+co-signers: it goes without a question~app/groups/system.blood~s/if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) {/if true {/~Settings lists them
 drops: a hidden file comes too~app/core/drops.blood~s/if e.hidden || e.name.starts_with(".") { continue }//~a folder brings the files
 drops: a package is opened~app/core/drops.blood~s/if !shut(.*, e.name) { inside/if true { inside/~a folder brings the files
 drops: what macOS says of a folder is not heard~app/core/drops.blood~s/app.device.Disk.package(path) ?? package(name)/package(name)/~a folder that macOS

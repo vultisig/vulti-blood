@@ -1,0 +1,192 @@
+// A vault's co-signers, as an owner device keeps them (CosignOwner.swift 13 to 192 and 500 to 531): beside the main vault in `main/roster.json`, never
+// in its roster. A record says what a co-signer is, the newer one wins, and one that was removed stays as `gone`, so that no older copy brings it back.
+// Beside them lie the parts that wait for one after a key change (`cosign_parts`). They are sealed to the co-signer: this device only passes them on.
+//
+// Two open devices of the vault tell each other of both, with a proof that only the open vault can make: a record taken from a device that merely says
+// it is unlocked could add a co-signer of a thief's.
+namespace app.cosigners
+
+pub struct Entry { id: u8, pin: Vec<u8>, key: Vec<u8>, name: str, at: u64, gone: bool = false, epoch: u32 = 0 }
+
+/// The bytes of a P-256 key that parts are sealed to (X9.63).
+const KEY: u64 = 65
+
+fn valid_id(id: u64) -> bool { id < 256 && cosign.is_cosigner(id.to_u8()) }
+
+/// `CosignerEntry.init(json:)`
+fn one(raw: str) -> Option<Entry> {
+    let m = try { app.link.read(std.bytes.of_str(raw))? } catch { _ => return .None }
+    let id = m.num("id") ?? 0
+    if !valid_id(id) { return .None }
+    let pin = m.bytes("pin") ?? []
+    let key = m.bytes("key") ?? []
+    let at = try { m.num("at")? } catch { _ => return .None }
+    if pin.len() != app.adding.WHOLE || key.len() != KEY || at >= 1 << 63 { return .None }
+    let name = app.link.clean(m.maybe("name") ?? "")
+    let epoch = m.num("epoch") ?? 0
+    .Some(Entry { id: id.to_u8(), pin, key, name: if name.is_empty() { "Other device" } else { name }, at, gone: m.yes("gone"), epoch: if epoch < 1 << 32 { epoch.to_u32() } else { 0 } })
+}
+
+fn Entry.json(e: Entry) -> Vec<u8> {
+    let m = app.link.In {}
+    m.set_num("id", e.id.to_u64())
+    m.set("pin", quoted(std.enc.base64_str(e.pin, .Standard)))
+    m.set("key", quoted(std.enc.base64_str(e.key, .Standard)))
+    m.set("name", quoted(e.name))
+    m.set_num("at", e.at)
+    m.set_num("epoch", e.epoch.to_u64())
+    if e.gone { m.set("gone", std.bytes.of_str("true")) }
+    m.whole()
+}
+fn quoted(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
+
+/// Those of the list that read as one (`CosignerBook.parse`).
+pub fn read(m: app.link.In) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for raw in m.raws("cosigners") { if one(raw) is .Some(e) { out.push(e) } }
+    out
+}
+fn list(all: [Entry]) -> Vec<u8> {
+    let b = std.bytes.Bytes.new()
+    b.push_byte('[')
+    for i in 0..all.len() { if i > 0 { b.push_byte(',') }; b.push_bytes(all[i].json()) }
+    b.push_byte(']')
+    b.into_vec()
+}
+
+fn at_id(all: [Entry], id: u8) -> Option<u64> { for i in 0..all.len() { if all[i].id == id { return .Some(i) } }; .None }
+fn same(a: Entry, b: Entry) -> bool { a.id == b.id && std.bytes.eq(a.pin, b.pin) && std.bytes.eq(a.key, b.key) && a.name == b.name && a.at == b.at && a.gone == b.gone && a.epoch == b.epoch }
+
+/// `kept` with what was `heard`: of each id the newer record, by its time and then its epoch. None: nothing changed.
+pub fn merge(kept: [Entry], heard: [Entry]) -> Option<Vec<Entry>> {
+    let out: Vec<Entry> = []
+    for k in kept { if at_id(out, k.id).is_none() { out.push(k.clone()) } }
+    let changed = false
+    for h in heard {
+        if at_id(out, h.id) is .Some(i) {
+            if out[i].at > h.at || (out[i].at == h.at && out[i].epoch >= h.epoch) || same(out[i], h) { continue }
+            out[i] = h.clone()
+        } else { out.push(h.clone()) }
+        changed = true
+    }
+    if !changed { return .None }
+    std.slice.sort_by(mut out, |a, b| a.id.cmp(b.id))
+    .Some(out)
+}
+
+/// `kept` with that one removed: it left, or the vault's keys changed without it.
+pub fn removing(id: u8, kept: [Entry], now: u64) -> Vec<Entry> {
+    let out: Vec<Entry> = []
+    for k in kept { let e = k.clone(); if e.id == id && !e.gone { e.gone = true; e.at = std.num.max(now, k.at + 1) }; out.push(e) }
+    out
+}
+
+/// Those that count.
+pub fn live(all: [Entry]) -> Vec<Entry> { let out: Vec<Entry> = []; for e in all { if !e.gone { out.push(e.clone()) } }; out }
+
+// ------------------------------------------------------- the parts that wait
+
+/// By co-signer: the epoch of what waits for it, and all of it as it came. What does not read is left out (`CosignWaiting.parse`).
+fn waiting(m: app.link.In) -> Vec<(u8, u64, Vec<u8>)> {
+    let out: Vec<(u8, u64, Vec<u8>)> = []
+    let .Some(raw) = m.raw("cosign_parts") else { return out }
+    let all = try { app.link.read(raw)? } catch { _ => return out }
+    for f in all.fields {
+        let id = std.num.parse_u64(f.0) ?? 0
+        if !valid_id(id) || f.0 != "$id" { continue }
+        let w = try { app.link.read(f.1)? } catch { _ => continue }
+        let epoch = try { w.num("epoch")? } catch { _ => continue }
+        if epoch >= 1 << 32 || !waits(w) { continue }
+        out.push((id.to_u8(), epoch, f.1.clone()))
+    }
+    out
+}
+fn waits(w: app.link.In) -> bool {
+    let parts = w.list("parts")
+    for t in parts { if (try { std.enc.base64_decode_vec(t, .Standard)?.is_empty() } catch { std.Malformed { .. } => true }) { return false } }
+    let read_: Result<(), app.call.Fault> = try { let _ = w.bytes("public")?; let _ = w.bytes("vault_key")?; let _ = w.map("owners")? }
+    parts.len() == 2 && read_.is_ok()
+}
+
+/// What another device said it keeps goes into the roster's file (`hearCosign`). A co-signer that has caught up with what waits for it, or that is gone,
+/// has nothing waiting. True: something changed.
+pub fn hear(m: app.link.In) -> bool needs { app.device.Disk } {
+    let (heard, parts) = (read(m), waiting(m))
+    let changed = false
+    app.beside.change() { mut k =>
+        let all = read(k)
+        if merge(all, heard) is .Some(x) { all = x; k.set("cosigners", list(all)); changed = true }
+        let (kept, moved) = (waiting(k), false)
+        for h in parts {
+            let had = false
+            for w in mut kept { if w.0 == h.0 { had = true; if w.1 < h.1 { w.1 = h.1; w.2 = h.2.clone(); moved = true } } }
+            if !had && h.1 > 0 { kept.push(h.clone()); moved = true }
+        }
+        let was = kept.len()
+        kept.retain { w => !settled(all, w.0, w.1) }
+        if moved || kept.len() != was { put_waiting(mut k, kept); changed = true }
+        changed
+    }
+    changed
+}
+fn settled(all: [Entry], id: u8, epoch: u64) -> bool { for e in all { if e.id == id && (e.gone || e.epoch.to_u64() >= epoch) { return true } }; false }
+fn put_waiting(mut k: app.link.In, all: [(u8, u64, Vec<u8>)]) {
+    if all.is_empty() { k.drop("cosign_parts"); return }
+    let m = app.link.In {}
+    for w in all { m.set("${w.0}", w.2) }
+    k.set("cosign_parts", m.whole())
+}
+
+// ------------------------------------------------------------- what they tell
+
+/// `CosignNews.request`: what the proof is over.
+fn request(list: [u8]) -> [u8; 32] { let b = std.bytes.Bytes.new(); b.push_str("vulti/cosigners/v1"); b.push_bytes(list); std.crypto.sha256(b.view_of()) }
+
+/// To an open device of the vault that this one is linked with. None: there is nothing to tell.
+pub fn message(unlocked: u64) -> Option<app.link.Out> needs { app.device.Disk } fails { app.call.Fault } {
+    let k = app.beside.kept()?
+    let (all, parts) = (read(k), waiting(k))
+    if all.is_empty() && parts.is_empty() { return .None }
+    let m = app.link.In {}
+    if !all.is_empty() { m.set("cosigners", list(all)) }
+    if !parts.is_empty() { put_waiting(mut m, parts) }
+    let b = m.whole()
+    let proof = app.call.plain(256, |mut out| mac.opening.vb_mac_unlocked_vault_cosign_proof(unlocked, request(b), mut out))?
+    let o = app.link.message("cosigners")
+    o.bytes("list", b)
+    o.bytes("proof", proof)
+    .Some(move o)
+}
+
+/// It says something that this device did not know. One without the open vault's proof says nothing.
+pub fn heard(m: app.link.In, unlocked: u64) -> bool needs { app.device.Disk } {
+    let b = m.bytes("list") ?? []
+    let proof = m.bytes("proof") ?? []
+    let good = try { app.call.flag(|mut out| mac.opening.vb_mac_unlocked_vault_cosign_proof_ok(unlocked, request(b), proof, mut out))? } catch { _ => 0 }
+    if good != 1 { return false }
+    hear(try { app.link.read(b)? } catch { _ => return false })
+}
+
+// ----------------------------------------------------------------- the rows
+
+/// Settings' row. `left_out`: its share is from another time than this vault's keys, and `dead`: from before, so that Remove needs no key change.
+@derive(Eq) pub struct Row { id: u8, name: str, helped: u64 = 0, left_out: bool = false, dead: bool = false }
+
+/// `epoch`: of the open vault's share. `hidden`: those that the decoy lists no more.
+pub fn rows(epoch: u32, hidden: Vec<u8>) -> Vec<Row> needs { app.device.Disk } {
+    let out: Vec<Row> = []
+    let .Some(k) = app.beside.kept() else { return out }
+    let used = if k.raw("cosign_used") is .Some(b) { app.link.read(b) ?? app.link.In {} } else { app.link.In {} }
+    for e in live(read(k)) {
+        if hidden.contains(e.id) { continue }
+        out.push(Row { id: e.id, name: e.name.clone(), helped: used.num("${e.id}") ?? 0, left_out: e.epoch != epoch, dead: e.epoch < epoch })
+    }
+    out
+}
+
+/// The vault's keys have changed without it, or it is dead: this device asks it nothing more (`cosignerRemoved`). False: not written.
+pub fn remove(id: u8, now: u64) -> bool needs { app.device.Disk } {
+    app.beside.change() { mut k => k.set("cosigners", list(removing(id, read(k), now))); true }
+    if app.beside.kept() is .Some(k) { for e in live(read(k)) { if e.id == id { return false } } }
+    true
+}

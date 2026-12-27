@@ -49,6 +49,7 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.describe(0, "${d.name}, $when")
             for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
         }
+        app.system.cosigner_rows(s, mut v, c)
         plain_row(mut v, "keys", s.t("Key storage"), s.t(if s.sharing.enclave { "Secure Enclave" } else { "Software" }), c)
         app.look.rule(mut v, "ra", c)
         opens(mut v, "activity", "clock.arrow.circlepath", s.t("Activity"), s.t("Unlocks, Gets and changes, on each device"), c, .Items { msg: .Page { page: .Activity } })
