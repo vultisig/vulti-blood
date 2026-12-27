@@ -584,3 +584,28 @@ cheaper one) and Wear OS armeabi-v7a (true 32-bit ARM; second, where
 speed and constant time must be shown anew). After the 0.0.25 move is
 whole and android-x64. The speed bar holds per target, against the
 Rust built for the same target.
+
+## 55. Fewer questions (2026-12-27)
+
+The owner: "you don't need to ask me so much, defer to the current
+app's feature set for questions, new questions I will take your
+suggestions". So: where the released app answers a question of
+behaviour, the Blood app does the same and nobody asks; a new question
+is decided by the coordinating session's recommendation, written here.
+Still the owner's: facts only the owner knows, each public post by the
+Mac agent, and what earlier rules keep for the owner's own word.
+Also: the owner is short of usage; sessions report results, not
+progress; new sessions for mechanical work run on a smaller model.
+
+Decided by it at once:
+- Android, as the Android session reports the owner's word ("skip
+  kotlin-shim, go straight to blood UI + blood core on android"): the
+  Kotlin interface layer stops, unfinished; the Blood screens on the
+  Blood core come next.
+- TalkBack may read a REVEALED password, as today's app; a hidden one
+  gives nothing (as decision 43 on the Mac).
+- Only declared accessibility tools see the vault's rows on Android.
+- Wear OS (armeabi-v7a) waits; if it measures slower than the Rust for
+  that target it is dropped, by the speed rule.
+- Apple Watch arm64_32 may stay in our fork if upstream declines it.
+- Page slide: a quarter width with the fade stays.
