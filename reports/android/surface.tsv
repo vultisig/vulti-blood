@@ -1,0 +1,338 @@
+kind	object	name	called_by_android	same_name_in_blood
+constructor	activitybox	from_bytes	yes	yes
+constructor	activitybox	new	yes	yes
+constructor	emergencykey	from_picture	yes	yes
+constructor	emergencykey	open	yes	yes
+constructor	entryindex	new	yes	yes
+constructor	hiddenpicture	decoy	yes	yes
+constructor	hiddenpicture	from_bytes	yes	yes
+constructor	hiddenpicture	new	yes	yes
+constructor	keyshare	from_bytes	yes	yes
+constructor	quickkeymemo	new	yes	yes
+constructor	quickkeymemo	open	yes	yes
+constructor	quickstore	from_bytes	yes	yes
+constructor	quickstore	new	yes	yes
+constructor	quickstore	rebuild	yes	no
+constructor	quickstore	rebuild_ranked	yes	no
+constructor	quickstore	rebuild_with	yes	no
+constructor	resharesession	new	yes	yes
+constructor	sessioninitiator	new	yes	yes
+constructor	sessionresponder	new	yes	no
+constructor	setupsession	new	yes	yes
+constructor	setupsession	one_device	yes	yes
+constructor	setupsession	two_devices	yes	yes
+constructor	vault	create	yes	no
+constructor	vault	from_bytes	yes	yes
+constructor	vaultlog	from_bytes	yes	yes
+constructor	vaultlog	new	yes	yes
+constructor	vaultslot	decoy	yes	no
+constructor	vaultslot	derive	yes	no
+func		accepted_entry_id	yes	yes
+func		accepted_save_id	yes	yes
+func		activity_box_cells	no	no
+func		activity_box_size	yes	yes
+func		activity_event	yes	yes
+func		activity_line	yes	yes
+func		activity_max_shown	yes	yes
+func		add_device_finalize	yes	yes
+func		backup_header_length	yes	yes
+func		backup_preamble_length	yes	yes
+func		base64url	no	no
+func		breach_prefixes	yes	yes
+func		change_password_url	yes	yes
+func		changed_since	yes	yes
+func		clean_alt_hosts	yes	yes
+func		clean_label	yes	yes
+func		code_from_link	yes	no
+func		cosign_unlock	yes	yes
+func		cosigner_first_id	yes	yes
+func		cosigner_last_id	yes	yes
+func		create_vault_unlocked	yes	yes
+func		decoy_emergency_code	yes	yes
+func		decoy_emergency_key	yes	yes
+func		decoy_entry	yes	yes
+func		decoy_vault_slot	yes	yes
+func		default_password_style	no	yes
+func		default_vault_name	no	no
+func		delta_changes	yes	yes
+func		device_entry	yes	yes
+func		edit_fields	no	no
+func		emergency_decoy_sealed	yes	yes
+func		emergency_device_id	no	yes
+func		emergency_finalize	yes	yes
+func		emergency_gallery_count	yes	yes
+func		emergency_gallery_picture	yes	yes
+func		emergency_gallery_style	yes	yes
+func		emergency_members	yes	yes
+func		enroll_cosigner	yes	yes
+func		enroll_part	yes	yes
+func		entry_index	yes	yes
+func		entry_usage	yes	yes
+func		file_blob_id	yes	yes
+func		file_size	yes	yes
+func		file_type	yes	yes
+func		folder_moved	yes	yes
+func		folder_named	yes	yes
+func		folder_path	yes	yes
+func		folders_in_order	yes	yes
+func		folders_inside	yes	yes
+func		generate_password	yes	yes
+func		grant_item	yes	yes
+func		health_old_after_days	no	no
+func		id_from_barcode	yes	yes
+func		id_from_printed_text	yes	yes
+func		id_from_text	yes	yes
+func		import_not_in	yes	yes
+func		is_code_transfer	yes	yes
+func		is_cosigner_id	no	yes
+func		is_emergency_key	yes	yes
+func		is_file_blob_id	yes	yes
+func		item_kinds	yes	yes
+func		item_photo_label	yes	yes
+func		item_photos	yes	yes
+func		item_search_text	yes	yes
+func		item_title	yes	yes
+func		item_with_photos	yes	yes
+func		label_menu	yes	yes
+func		login_label_name	yes	yes
+func		login_labels	yes	yes
+func		logins_csv	yes	yes
+func		max_blob_size	yes	yes
+func		max_file_size	yes	yes
+func		max_password_import	no	yes
+func		member_logins	yes	yes
+func		member_share	yes	yes
+func		min_passphrase_length	yes	yes
+func		new_enroll_seed	yes	yes
+func		new_keys_finalize	yes	yes
+func		new_login	yes	yes
+func		new_pq_identity_seed	yes	yes
+func		next_cosigner_id	yes	yes
+func		normalize_host	yes	yes
+func		normalize_login_url	yes	yes
+func		normalize_vault_name	yes	yes
+func		open_device_package	yes	no
+func		open_enroll_part	yes	no
+func		open_file	yes	yes
+func		open_login_grant	no	no
+func		open_share_package	yes	no
+func		open_site_url	yes	yes
+func		open_unsynced_note	yes	no
+func		own_identity	yes	yes
+func		pack_delta	yes	yes
+func		pack_summary	yes	yes
+func		parse_code_export	yes	yes
+func		parse_code_transfer	yes	yes
+func		parse_otpauth	yes	yes
+func		passkey_aaguid	no	no
+func		passkey_assert	yes	yes
+func		passkey_client_data_json	yes	no
+func		passkey_create	yes	yes
+func		passkey_folds	yes	yes
+func		passkey_identities	yes	yes
+func		passkey_register	yes	yes
+func		password_bits	no	no
+func		password_health	yes	yes
+func		password_strength	yes	yes
+func		pending_password	yes	yes
+func		plan_code_import	yes	yes
+func		plan_import_rows	no	yes
+func		plan_password_import	yes	yes
+func		prove_holds_share	no	yes
+func		qr_link	yes	yes
+func		qr_with_tailcat	yes	yes
+func		qr_with_vault	yes	yes
+func		quick_find_in_entries	yes	no
+func		quick_find_in_entries_ranked	yes	yes
+func		quick_key_operations	yes	yes
+func		read_offer	yes	yes
+func		recent_entry	yes	yes
+func		reshare_finalize	yes	yes
+func		restore_unlock	yes	yes
+func		roster_fingerprint	no	no
+func		running_grants	yes	yes
+func		seal_device_package	yes	yes
+func		seal_emergency_code	yes	yes
+func		seal_emergency_key	yes	yes
+func		seal_enroll_part	yes	yes
+func		seal_file	yes	yes
+func		seal_login_grant	yes	yes
+func		seal_share_package	yes	yes
+func		seal_unsynced_note	yes	yes
+func		second_factor_label	yes	yes
+func		second_factor_methods	yes	yes
+func		set_member_share	yes	yes
+func		share_cosigners	no	yes
+func		share_kinds	yes	yes
+func		share_member_saves	yes	yes
+func		share_own_choice	yes	yes
+func		share_status_entry	yes	yes
+func		share_with_cosigner	yes	yes
+func		share_without_cosigner	no	yes
+func		shareable_kinds	yes	yes
+func		shared_blobs	yes	yes
+func		shared_digest	yes	yes
+func		shared_entry	yes	yes
+func		shared_ids	yes	yes
+func		shared_logins	yes	yes
+func		site_clean	yes	yes
+func		site_from_text	yes	no
+func		site_labels	yes	yes
+func		site_lookup	no	yes
+func		site_of_login	yes	yes
+func		site_query	yes	no
+func		site_to_store	no	yes
+func		site_typed_host	yes	no
+func		site_without_www	yes	yes
+func		sketch_fingerprint	yes	yes
+func		spare_key_id	no	yes
+func		split_qr	yes	yes
+func		ssh_agent_body_length	no	yes
+func		ssh_agent_failure	no	yes
+func		ssh_agent_identities	no	yes
+func		ssh_agent_request	no	yes
+func		ssh_agent_signature	no	yes
+func		ssh_authorized_key	no	yes
+func		ssh_describe	no	yes
+func		ssh_device_key	no	yes
+func		ssh_device_signature	no	yes
+func		ssh_fingerprint	no	yes
+func		ssh_key_blob	no	yes
+func		ssh_key_id_field	no	yes
+func		ssh_open_share	no	no
+func		ssh_signer_field	no	yes
+func		ssh_signer_two	no	yes
+func		title_letter	yes	yes
+func		totp_code	yes	yes
+func		totp_fixed_value	yes	yes
+func		totp_from_secret	yes	yes
+func		totp_join	yes	yes
+func		unpack_sync	yes	yes
+func		unrecorded_devices	no	no
+func		unseen_devices	yes	yes
+func		usage_line	yes	yes
+func		uses_entry	yes	yes
+func		verify_holds_share	no	yes
+func		wifi_from_qr	yes	yes
+func		wifi_qr	yes	yes
+func		with_note_line	no	yes
+func		with_password_history	yes	yes
+method	activitybox	record	yes	yes
+method	activitybox	to_bytes	yes	yes
+method	devicekeyprovider	ecdh	yes	no
+method	emergencykey	epoch	yes	yes
+method	emergencykey	is_hidden	yes	yes
+method	emergencykey	is_key_of	yes	yes
+method	emergencykey	share_for	yes	yes
+method	entryindex	count	yes	yes
+method	entryindex	count_in	yes	yes
+method	entryindex	factors	no	yes
+method	entryindex	files_found	yes	yes
+method	entryindex	files_in	yes	yes
+method	entryindex	folders	yes	yes
+method	entryindex	moved	yes	yes
+method	entryindex	passkeys	yes	yes
+method	entryindex	pick	yes	yes
+method	entryindex	site	yes	yes
+method	entryindex	view	yes	yes
+method	hiddenpicture	bytes	yes	yes
+method	hiddenpicture	hide	yes	yes
+method	hiddenpicture	seal	yes	yes
+method	identitykeyprovider	pq_seed	yes	no
+method	identitykeyprovider	public_key	yes	no
+method	identitykeyprovider	sign	yes	no
+method	keyshare	device_id	yes	yes
+method	keyshare	epoch	yes	yes
+method	keyshare	has_emergency_key	no	yes
+method	keyshare	has_signing_root	yes	yes
+method	keyshare	is_one_device	yes	yes
+method	keyshare	members	yes	yes
+method	keyshare	partial_unlock	yes	yes
+method	keyshare	public_shares	yes	yes
+method	keyshare	sealed_key	no	yes
+method	keyshare	signing_epoch	no	yes
+method	keyshare	ssh_cosign	no	yes
+method	keyshare	ssh_new_key	no	yes
+method	keyshare	ssh_public_key	no	yes
+method	keyshare	ssh_sealed_share	no	yes
+method	keyshare	ssh_sign	no	yes
+method	keyshare	to_bytes	yes	yes
+method	keyshare	vault_public_key	yes	yes
+method	keyshare	with_sealed_key	yes	yes
+method	loginimport	counts	yes	yes
+method	loginimport	listed	yes	yes
+method	loginimport	to_save	yes	yes
+method	loginimport	wipe	yes	yes
+method	quickkeymemo	clear	yes	yes
+method	quickkeymemo	copy	yes	no
+method	quickkeymemo	count	yes	yes
+method	quickkeymemo	seal	yes	yes
+method	quickstore	add_decoys	no	no
+method	quickstore	count	yes	no
+method	quickstore	find	yes	no
+method	quickstore	find_with_files	yes	no
+method	quickstore	get	yes	no
+method	quickstore	passkeys	yes	no
+method	quickstore	put	yes	no
+method	quickstore	to_bytes	yes	yes
+method	quickstore	upsert	yes	no
+method	quickstore	upsert_edit	yes	no
+method	resharesession	dealing	yes	yes
+method	resharesession	share_for	yes	yes
+method	securesession	confirmation_code	no	no
+method	securesession	open	yes	yes
+method	securesession	peer_identity	yes	yes
+method	securesession	purpose	no	no
+method	securesession	seal	yes	yes
+method	sessioninitiator	finish	yes	no
+method	sessioninitiator	qr	yes	yes
+method	sessionresponder	complete	yes	yes
+method	sessionresponder	response	yes	yes
+method	setupsession	dealing	yes	yes
+method	setupsession	finalize	yes	yes
+method	setupsession	members	yes	yes
+method	setupsession	share_for	yes	yes
+method	sshshare	cosign	no	yes
+method	sshshare	device_id	yes	yes
+method	sshshare	epoch	yes	yes
+method	sshshare	public_key	yes	yes
+method	sshshare	sign	yes	yes
+method	sshsignsession	commitment	no	yes
+method	sshsignsession	finish	yes	yes
+method	unlockedvault	accepted_id_of	yes	yes
+method	unlockedvault	add_activity	yes	yes
+method	unlockedvault	backup_header	yes	yes
+method	unlockedvault	code_pieces	yes	yes
+method	unlockedvault	cosign_proof	yes	yes
+method	unlockedvault	cosign_proof_ok	yes	yes
+method	unlockedvault	cosigner_pieces	yes	yes
+method	unlockedvault	create_decoy	yes	yes
+method	unlockedvault	keep_decoy_activity	yes	yes
+method	unlockedvault	member_save_allowed	yes	yes
+method	unlockedvault	mirror	yes	yes
+method	unlockedvault	open_activity_box	yes	yes
+method	unlockedvault	open_backup	yes	yes
+method	unlockedvault	open_decoy	yes	yes
+method	unlockedvault	open_entry	no	no
+method	unlockedvault	reconcile	yes	yes
+method	unlockedvault	resolve	yes	yes
+method	unlockedvault	seal_entry	yes	yes
+method	unlockedvault	set_activity_decoy	yes	yes
+method	vault	seal_entry	yes	yes
+method	vault	to_bytes	yes	yes
+method	vault	unlock	yes	yes
+method	vault	unlock_challenge	yes	yes
+method	vaultlog	add	yes	yes
+method	vaultlog	apply	yes	yes
+method	vaultlog	count	yes	yes
+method	vaultlog	delta_for	yes	yes
+method	vaultlog	delta_parts_for	yes	yes
+method	vaultlog	delta_parts_for_sketch	yes	yes
+method	vaultlog	fingerprint	yes	yes
+method	vaultlog	sketch	yes	yes
+method	vaultlog	summary	yes	yes
+method	vaultlog	to_bytes	yes	yes
+method	vaultlog	version	yes	yes
+method	vaultslot	open	yes	yes
+method	vaultslot	seal	yes	yes
+method	vaultslot	tag	yes	yes
