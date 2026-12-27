@@ -577,6 +577,14 @@ anywhere.
     window, unlock to the list, a search's letter to the list, opening
     a login, saving one. The Blood app gets the same table when its
     rows are built; say which of these you cannot measure by script.
+61. **Test runs are off the persons' network** (main `34f2a8ff` or
+    later): a program over a test folder now has the Bonjour type
+    `_vbuitest._tcp` and any free port (before, with nothing named, the
+    RELEASED app's `_vulti._tcp` and 47823). One two-device run with the
+    signed first app open: its log must show no new connection. And
+    say: did any networked test run on this Mac go without VULTI_KIND
+    before this commit (app-mac.sh always named one)? The owner wants to
+    know whether the released app could have seen a test run.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
