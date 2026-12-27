@@ -66,7 +66,7 @@ test "a form: its boxes 10 apart, its rows 37, the name at the left and the text
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.sys.Host, std.tasks.PoolTasks, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(20) { mut w =>
             for across in [900.0f32, 460.0] {
                 w.resize(across, 900.0)
