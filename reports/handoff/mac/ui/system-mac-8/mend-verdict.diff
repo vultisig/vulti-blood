@@ -1,0 +1,16 @@
+--- sys/work/pkg/ui/app/system.blood	2026-12-27 16:26:13
++++ sys-mend/pkg/ui/app/system.blood	2026-12-27 17:25:13
+@@ -682,9 +682,11 @@
+     let (over, gone) = (has_seq(r.system.drag_over, seq), has_seq(r.system.drag_gone, seq))
+     for j in 0u64..r.system.accepts.len() {
+         if r.system.accepts[j].0 != seq { continue }
++        let tell = over && (gone || r.system.accepts[j].2 != .Some(takes))
++        // A drag that ended in this turn leaves nothing said: the next one is told anew, whatever came before its end.
+         if gone { r.system.accepts[j] = (seq, r.system.accepts[j].1, .None) }
+-        if over && r.system.accepts[j].2 != .Some(takes) {
+-            r.system.accepts[j] = (seq, r.system.accepts[j].1, .Some(takes))
++        if tell {
++            if !gone { r.system.accepts[j] = (seq, r.system.accepts[j].1, .Some(takes)) }
+             r.system.out.clear()
+             r.system.out.push(if takes { 1u8 } else { 0u8 })
+             let _ = ui.WindowHost.system_set(r.live[ix].sh.host_handle(), ui.engine.SYS_DROP_VERDICT, r.system.out.view_of())

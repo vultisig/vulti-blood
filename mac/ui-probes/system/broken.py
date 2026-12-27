@@ -7,11 +7,20 @@ U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
 K, T, CT = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood", "pkg/ui/caret_tests.blood"
 AL = "pkg/ui/alert_tests.blood"
+DG, ST, VW = "pkg/ui/drag_tests.blood", "pkg/ui/step.blood", "pkg/ui/view.blood"
 FG, W2 = "pkg/ui/fade_exit_ghost_tests.blood", "pkg/ui/wave_b2_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
 CASES = [ # name, file, old, new, tests that must fail
+ ("pull: a still press sends no click", VW, "                v.reply = ui.engine.last_scoped_msg(v)\n", "                ()\n", [DG]),
+ ("pull: heard before it is one", VW, "            if ev.pulled {\n", "            if ev.pulled || !(ev.kind is .End) {\n", [DG]),
+ ("pull: forgotten when the pointer comes back", ST, "let pulled = dg.pulled || far_from_press(dg, x, y)", "let pulled = far_from_press(dg, x, y)", [DG]),
+ ("pull: a far release without motion clicks", ST, "dg.pulled || far_from_press(dg, px, py) || !let_go_on", "dg.pulled || !let_go_on", [DG]),
+ ("pull: clicks what is no longer under the pointer", ST, " || !let_go_on(w, dg, x, y),", ",", [DG]),
+ ("pull: a shaking hand loses the click", ST, "const PULL_FROM_PT: f32 = 4.0", "const PULL_FROM_PT: f32 = 1.0", [DG]),
+ ("pull: giving up a pull is not told", ST, "rect: dg.rect, pulled: dg.pulled,\n", "rect: dg.rect,\n", [DG]),
+ ("drag: a slider's press also steps it", VW, "pub fn View.on_drag<Msg>(mut v: ui.View<Msg>, send: |ui.DragEvent| -> Option<Msg>) {\n    if ui.engine.mark_draggable_last(mut v) {\n        if ui.engine.take_drag_event(mut v) is .Some(ev) {\n            if send(ev) is .Some(msg) { v.reply = .Some(move msg) }\n", "pub fn View.on_drag<Msg: std.Clone>(mut v: ui.View<Msg>, send: |ui.DragEvent| -> Option<Msg>) {\n    if ui.engine.mark_draggable_last(mut v) {\n        if ui.engine.take_drag_event(mut v) is .Some(ev) {\n            if ev.kind is .End && !ev.pulled { v.reply = ui.engine.last_scoped_msg(v) }\n            else if send(ev) is .Some(msg) { v.reply = .Some(move msg) }\n", [DG]),
  ("older menu's choice accepted", "pkg/ui/app/system.blood", "menu == ui.engine.SYS_MENU_BAR && rev == r.system.bar_rev && r", "menu == ui.engine.SYS_MENU_BAR && r", [A]),
  ("pop-up uses today's messages", "pkg/ui/app/system.blood", ".Some(r.system.popup_msgs[at].clone())\n", ".Some(r.sh.msgs[r.sh.system.popup.msgs[at]].clone())\n", [A]),
  ("pop-up: `closed` choosable as an item", "pkg/ui/app/system.blood", "at + 1u64 < r.system.popup_msgs.len()", "at < r.system.popup_msgs.len()", [A]),
@@ -127,6 +136,13 @@ CASES = [ # name, file, old, new, tests that must fail
  ("Mac: full screen shows the old size first", "pkg/ui/mac/shell_mac.m", " || (s->changing_fullscreen && ev.kind == 2u)", "", [H]),
  ("caret, countdown: the host's over a page that leaves", "pkg/ui/window/spins.blood", "    if shown.leaves.len() > 0u64 { return false }\n", "", [CT]),
  ("countdown: the host's over a page that leaves", "pkg/ui/window/spins.blood", "    if shown.leaves.len() > 0u64 { return false }\n", "", [K]),
+ ("carry: a quick hand drops nothing", "pkg/ui/app/system.blood", "    if drops && r.system.moved == seq && ", "    if false && ", [A]),
+ ("carry: each release waits a turn", "pkg/ui/app/runner.blood", "if ev.kind == ui.engine.EV_MOVE && r.live[ix].session.scene.eph.drag is .Some(_) {", "if ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_MOVE {", [A]),
+ ("files: a new drag hears nothing", "pkg/ui/app/system.blood", "        if gone { r.system.accepts[j] = (seq, r.system.accepts[j].1, .None) }\n", "", [A]),
+ ("files: told again at every motion", "pkg/ui/app/system.blood", "if over && r.system.accepts[j].2 != .Some(takes) {", "if over {", [A]),
+ ("Mac: a drop let go at once flies back", "pkg/ui/mac/system_mac.inc", "(s->drop_takes || !s->drop_known)", "s->drop_takes", [H]),
+ ("Mac: a drag out begins with whatever came last", "pkg/ui/mac/system_mac.inc", "    UiSysReader r = ui_sys_reader(data, len);\n    uint32_t drag_id = ui_sys_u32(&r);\n    NSString *name = sys_nsstring(ui_sys_str(&r));\n    uint32_t token = ui_sys_u32(&r);\n    NSImage *image = sys_drag_image(sys_picture_data(ui_sys_u32(&r)));\n    NSEvent *e = g_sys_press;", "    UiSysReader r = ui_sys_reader(data, len);\n    uint32_t drag_id = ui_sys_u32(&r);\n    NSString *name = sys_nsstring(ui_sys_str(&r));\n    uint32_t token = ui_sys_u32(&r);\n    NSImage *image = sys_drag_image(sys_picture_data(ui_sys_u32(&r)));\n    NSEvent *e = [NSApp currentEvent];", [H]),
+ ("Mac: a layer over the page keeps drops from it", "pkg/ui/mac/shell_mac.m", "        sys_take_drags(s, fresh);\n", "", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),

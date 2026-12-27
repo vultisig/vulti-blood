@@ -2,3 +2,7 @@
 compiler/cfg/emit_bir_tests.blood | blood.cfg.a str slot hop lends the caller's SSO bytes, not the popped frame: fn pick(c, a, b) -> view str over 1..23B inline and 24B heap
 compiler/cfg/emit_bir_tests.blood | blood.cfg.typed writer: fn(s: str) -> view str { s } lends the caller's SSO or heap bytes with zero stack UAF
 compiler/cfg/staged_temp_borrow_tests.blood | blood.cfg.staged owned temp: BufSlice bytes survive past slice load under BLOOD_RT_SCRUB=1 and drop once at return
+compiler/llvm/llvm_fn_emit_tests.blood | compiler.clang-23 -O2 ASan+UBSan proves the argv helpers read inline SSO elements, reject a NUL, and copy heap ones
+compiler/llvm/llvm_fn_emit_tests.blood | compiler.clang-23 -O2 ASan+UBSan proves two returns sharing the epilogue free each clone once
+compiler/llvm/llvm_fn_emit_tests.blood | compiler.clang-23 -O2 ASan+UBSan verifies SSO 1..23B readers, Option<str> niche, glue no-op, and Traps B-D
+compiler/llvm/llvm_fn_emit_tests.blood | compiler.clang-23 runs the nullable C handle out-parameter: an incoming Some reaches C and its write-back sets the tag

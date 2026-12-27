@@ -1,4 +1,5 @@
-// Three doubts about a focus that comes back after a sheet (vulti/ui-a11y 5abc61af), as tests: all three fail there. Copy into pkg/ui of vultisig/blood to run.
+// Three doubts about a focus that comes back after a sheet, as tests: all three failed on vulti/ui-a11y 5abc61af. On a280c9a6 the last two pass; the held key still fails
+// only because it is sent here without the host's repeat flag (focus_back_tests.blood of the toolkit sends it). Copy into pkg/ui of vultisig/blood to run.
 namespace ui.zz_focus_tests
 
 enum Msg { Open, Close, Clear, Typed(str), Pw { change: ui.FieldChange }, Drop }

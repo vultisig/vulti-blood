@@ -117,7 +117,8 @@ macOS's own setting "Swipe between pages", and inside `View.scope`.
 
 Colour under the pointer still changes at once, as the Mac's own lists do.
 
-**Not compiled or run on a Mac:** all of it is shared code without a line of Objective-C, tested here without a window.
+**On a Mac (`d07d9792`, `render-mac-5.md`):** `push`, `pages`, `rows` 0 late frames; **`sheet` and `lock` 6 each, over the bar**; at Lock one plain box in every picture filmed; the swipe follows one to one, but the page turned see-through as it left. Mended in `4c2c2f58`, not run on a Mac yet (`render.md` 5i).
+**Still so:** in `pages` the page that leaves lies over the flying badge for a moment; the first letter after a rest comes 5 to 9 ms late, cause unknown.
 
 ## 6. What it costs, and the bar
 

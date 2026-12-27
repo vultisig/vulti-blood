@@ -57,6 +57,20 @@ The map and the relays are checked as every relay is: by the system's roots, or 
 | Clock for the time | the wall clock (`Date`): wrong if it is set meanwhile | monotonic; the hour by the wall clock |
 | `Avoid: 1` | as true | as false |
 
+## The copy built in
+
+Decision 52: "a built-in copy of the relay list, used when no newer one can be read". `blood/net/relaymap/builtin.blood`.
+
+- **Its date: 27 December 2026**, read once that day from `https://tailcat.dev/derpmap.json`: 1,383 bytes, four regions (New York, San Francisco, Frankfurt, Tokyo), SHA-256 `6930ba40b549a7f5f3533f105d7022cfc75dd48d98da8f4f818873920724fd9b`. **Not from tailcat v0.8.0, as the task said: Go's tailcat has no list in it** (READ, `tailcat.go` 104-137 at `b9491c13`: the address of the map, and what it read before, for an hour). Without a map it fails.
+- It is used where a map is needed and none came that can be used: not read, not handed over (`"derp_map": {}`), not a map, or without regions. Only for tailcat's own map address. `"built_in": true` says so.
+- A newer map wins whenever one comes. `"map wanted"` is as before, so an app that reads the map keeps doing so.
+- **Nobody of it answers: no server**, as before, and the next start tries again. Else a first start without a network would take a relay by chance and keep it.
+- What is kept looks as ever, and is measured against the map of the day at the next slow start. A relay that is gone from the net is left as any dead one.
+- **It grows old with the library.** Before a release: `python3 checks/net/relaymap/list.py` says whether it is still the same (one request), `--write` renews it.
+- For an agent on a server: one call, `tc_server_start_nearest` with its keys and nothing else, starts it, with no step before. The library tries tailcat.dev first and is turned away at once.
+
+Seen: `live.sh ... builtin`, 15 of 15 on both back ends, two of them by the road, with a stand-in for all five names here, and Go's and Blood's clients through the relay chosen; 4 broken copies caught. No public relay was asked.
+
 ## A dead relay
 
 Beyond the Swift, whose device stays for ever on a kept relay that is gone. An address names its relay, and the other devices learn a new one only when they meet this device, so a short dropout must not move it.

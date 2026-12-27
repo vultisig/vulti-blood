@@ -1,0 +1,39 @@
+       1  at 227506180 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 16:49:46.507 Vulti Blood[47997:74369441] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPRESULT	0	launch: window on the screen (window server)	159.88
+[vulti] 12:49:46.594 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+     171  ok   wait locked  32 ms    [locked]
+     722  ok   axout AXEnhancedUserInterface  551 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]
+    1843  ok   waitfile pair.png  1121 ms    [locked]
+    1868  ok   drop pair.png  25 ms    [working]
+[vulti] 12:49:48.337 browser ready
+[vulti] 12:49:49.357 trying Test Mac Blood, 1030 ms
+[vulti] 12:49:49.391 connected to Test Mac Blood, 1064 ms
+[vulti] 12:49:49.392 browser cancelled
+[vulti] 12:49:49.392 -> confirmed, 41 bytes
+[vulti] 12:49:49.399 <- assigned, 30 bytes
+[vulti] 12:49:49.399 <- roster, 7365 bytes
+[vulti] 12:49:49.399 <- dealings, 1955 bytes
+[vulti] 12:49:49.400 <- share, 429 bytes
+[vulti] 12:49:49.400 <- share, 425 bytes
+[vulti] 12:49:49.412 -> ready, 160 bytes
+[vulti] 12:49:49.417 <- log, 48729 bytes
+[vulti] 12:49:49.417 <- vault, 18339 bytes
+[vulti] 12:49:49.434 -> saved, 1302 bytes
+[vulti] 12:49:49.883 <- done, 3646 bytes
+[vulti] 12:49:49.883 mailbox failed: closed
+[vulti] 12:49:49.883 reader stopped: cancelled
+[vulti] 12:49:50.031 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:49:50.041 auto browser ready
+[vulti] 12:49:50.088 unlock: files levelled, 38 ms
+[vulti] 12:49:50.088 unlock: inbox taken in, 0 ms
+[vulti] 12:49:50.104 unlock start: vault opened, 13 ms
+[vulti] 12:49:50.104 unlock start: quick memo loaded, 0 ms
+[vulti] 12:49:50.220 auto browser cancelled
+[vulti] 12:49:50.221 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:49:50.232 unlock: device started, 143 ms
+[vulti] 12:49:50.232 auto browser ready
+    3804  ok   wait emergencyformtrue,unlocked,finished,failed  1937 ms    [emergencyformtrue]
+    4407  ok   sleep 0.6  602 ms    [emergencyformtrue]
+    4407  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 1, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+    4407  DONE
+exit 0

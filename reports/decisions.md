@@ -564,3 +564,23 @@ Asked as a list at 12:11 UTC; the owner: "Yes to all".
 6. The finding about the decoy that also holds for the released app
    goes on the owner's list for the security review. Its details are
    kept out of this repository.
+
+## 53. Android bindings begin (2026-12-27)
+
+The owner: "yes start the android bindings session". The session that
+made the Android arm64 size comparison builds the Kotlin interface
+over the Blood core (the app's existing generated interface, name for
+name), the 10 calls the core lacks, and Blood's tailcat behind the
+app's Kotlin interface, proven against the Rust on arm64. In parallel
+with the Mac app. vultisig/vulti is not modified; an experiment.
+
+## 54. The watch gets the Blood core (2026-12-27)
+
+The fork session advised against a 32-bit target. The owner: "Why
+isn't arm32 (watch) worth it. If we can get it calling a blood core -
+that's worth it". So it is wanted. The app has two watch targets:
+Apple Watch arm64_32 (a 64-bit CPU with 32-bit pointers; first, the
+cheaper one) and Wear OS armeabi-v7a (true 32-bit ARM; second, where
+speed and constant time must be shown anew). After the 0.0.25 move is
+whole and android-x64. The speed bar holds per target, against the
+Rust built for the same target.

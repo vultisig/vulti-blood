@@ -52,6 +52,10 @@ if [ "$kind" != blood ]; then
 ' '' "$run" "$hit"
     try "a selection past the end is sent as it is" $h '    if (place > units) place = units;
 ' '' "sed -i 's/(range.length < left ? range.length : left)/range.length/' $m; $run" "$hit"
+    try "a password promises that a selection can be set" $m 'Class c = [self takesSelection] ? [UiA11yPlainField class] : [UiA11yElement class];' 'Class c = [UiA11yPlainField class];' "$run" "$hit"
+    try "a field that becomes a password's still promises it" $m 'if (object_getClass(self) != c) object_setClass' 'if (c == [UiA11yPlainField class]) object_setClass' "$run" "$hit"
+    try "a plain field does not promise it" $m '            [el settle];
+' '' "$run" "$hit"
     try "nobody is told that the focus is gone" $m 'if (did_focus_change) {' 'if (did_focus_change && next_focus_el) {' "$run" "$hit"
     s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
     try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {
@@ -72,6 +76,16 @@ if [ "$kind" != blood ]; then
 fi
 if [ "$kind" != objc ]; then
     export BLOOD_JOBS=${BLOOD_JOBS:-3}; hit='failed=[1-9]'
+    # The focus that a sheet took, and a key that is held.
+    back='blood test pkg/ui/focus_back_tests.blood'
+    try "the app takes the focus away and it comes back" pkg/ui/step.blood '                w.forget_covered()
+                if focus_button' '                if focus_button' "$back" "$hit"
+    try "the host takes the focus away and it comes back" pkg/ui/step.blood '                clear_pending_focus(mut w)
+                w.forget_covered()' '                clear_pending_focus(mut w)' "$back" "$hit"
+    try "the rest of a password goes into a plain field" pkg/ui/routing/authority.blood '                && (w.eph.secret_focus.is_none() || w.is_secret_field(id))' '' "$back" "$hit"
+    try "a field that goes is forgotten to be a password's" pkg/ui/routing/authority.blood '    eph.secret_focus = secret
+' '' "$back" "$hit"
+    try "a held Return presses again and again" pkg/ui/step.blood 'if w.key_repeats { w.key_handled = true; return (.Idle, .Done) }' '' "$back" "$hit"
     a=pkg/ui/a11y.blood r=pkg/ui/routing/reveal.blood
     reach="blood test pkg/ui/a11y_reach_tests.blood" ime="blood test pkg/ui/ime_compose_tests.blood" mac="blood test pkg/ui/mac_a11y_tests.blood"
     try "the tree carries a secure field's value" $a 'if is_secure { vat = 0u32; vlen = 0u32;' 'if is_secure {' "$reach" "$hit"

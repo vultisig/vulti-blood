@@ -679,7 +679,7 @@ pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - FOOT, R
 
 /// "with me" has a line of its own under the pills where they leave it no room.
 fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files && s.column() < 380.0 }
-fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else { PILLS } }
+fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
 
 /// Twenty under the bar, the pills, what is to be known, and Password health.
 fn App.top_high(s: App) -> f32 { ASIDE + s.pills_high() + GAP + s.over_list() + HEALTH }

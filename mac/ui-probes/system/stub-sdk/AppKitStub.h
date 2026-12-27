@@ -163,7 +163,7 @@ typedef enum : NSUInteger {
     NSEventModifierFlagOption = 1 << 19, NSEventModifierFlagCommand = 1 << 20,
 } NSEventModifierFlags_;
 typedef NSUInteger NSEventModifierFlags;
-typedef enum : NSUInteger { NSEventTypeLeftMouseDown = 1, NSEventTypeRightMouseDown = 3, NSEventTypeMouseMoved = 5, NSEventTypeLeftMouseDragged = 6, NSEventTypeKeyDown = 10, NSEventTypeScrollWheel = 22, NSEventTypeOtherMouseDown = 25 } NSEventType;
+typedef enum : NSUInteger { NSEventTypeLeftMouseUp, NSEventTypeLeftMouseDown = 1, NSEventTypeRightMouseDown = 3, NSEventTypeMouseMoved = 5, NSEventTypeLeftMouseDragged = 6, NSEventTypeKeyDown = 10, NSEventTypeScrollWheel = 22, NSEventTypeOtherMouseDown = 25 } NSEventType;
 typedef NSString *NSPasteboardType;
 @interface NSResponder : NSObject
 - (nullable id)validRequestorForSendType:(nullable NSPasteboardType)s returnType:(nullable NSPasteboardType)r;
@@ -378,6 +378,7 @@ typedef enum : NSUInteger { NSPasteboardWritingPromised = 1 << 9 } NSPasteboardW
 @protocol NSDraggingInfo <NSObject>
 @property(readonly) NSPoint draggingLocation;
 @property(readonly) NSPasteboard *draggingPasteboard;
+@property(nullable, readonly) id draggingSource;
 @end
 @protocol NSDraggingSource <NSObject>
 - (NSDragOperation)draggingSession:(NSDraggingSession *)s sourceOperationMaskForDraggingContext:(NSDraggingContext)c;

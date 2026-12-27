@@ -6,6 +6,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #include <objc/runtime.h>
+#include <objc/message.h>
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
 #include <sys/sysctl.h>
@@ -519,6 +520,17 @@ static void watch_fade(void) {
         g_touched |= [hit([g_native convertPoint:NSMakePoint(40, 40) toView:nil]) isDescendantOf:g_native];
     });
 }
+// Which view AppKit would ask about files at a point: its own search, by a name that is not public. Only told, never judged.
+static void say_drag_view(NSString *when, double x, double y) {
+    if (![option(@"ask", @"0") isEqual:@"1"]) return;
+    NSView *root = window().contentView.superview;
+    SEL search = NSSelectorFromString(@"_hitTest:dragTypes:");
+    if (![root respondsToSelector:search]) { printf("    %s: AppKit's search for a drag's view has another name now\n", when.UTF8String); return; }
+    NSPoint p = at(x, y);
+    p = [root convertPoint:p fromView:nil];
+    NSView *found = ((NSView *(*)(id, SEL, NSPoint *, NSSet *))objc_msgSend)(root, search, &p, [NSSet setWithObject:NSPasteboardTypeFileURL]);
+    printf("    %s: AppKit asks %s about files there\n", when.UTF8String, found ? NSStringFromClass(found.class).UTF8String : "no view");
+}
 static NSView *hit(NSPoint in_window) { return [window().contentView.superview hitTest:in_window]; }
 static void step(void (^b)(void)) { [g_steps addObject:[b copy]]; }
 static void go(void) {
@@ -543,6 +555,7 @@ uint64_t probe_memory_kb(void) { return (uint64_t)(footprint() * 1024.0); }
 static NSRect native_frame(void) { return [canvas() convertRect:g_native.bounds fromView:g_native]; }
 
 static void plan_check(void) {
+    static bool quick;
     static __weak NSMenu *open;
     static NSRect before;
     [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
@@ -698,6 +711,17 @@ static void plan_check(void) {
         bool two = false;
         for (NSString *n in g_notes) two |= [n hasPrefix:@"dropped 2 /"] && [n hasSuffix:@"/etc/hosts"];
         verdict(@"dropped files: both paths, in order", two);
+        say_drag_view(@"the page alone", 100, 150);
+        // In, and let go before Blood had a turn.
+        [g_notes removeAllObjects];
+        NSDragOperation first = [(id)canvas() draggingEntered:fake(100, 150)];
+        quick = first == NSDragOperationCopy && [(id)canvas() performDragOperation:fake(100, 150)];
+    });
+    step(^{});
+    step(^{
+        bool came = false;
+        for (NSString *n in g_notes) came |= [n hasPrefix:@"dropped 2 /"];
+        verdict(@"dropped files: taken too when let go at once", quick && came);
         before = native_frame();
         verdict(@"native view: shown in its slot, 90 points high", !g_native.isHiddenOrHasHiddenAncestor && fabs(before.size.height - 90) < 1 && before.size.width > 300);
         blood_ui_post_event(g_host, 3, 0, 60 * 16, (int64_t)((before.origin.y - 18) * 16));
@@ -738,6 +762,8 @@ static void plan_check(void) {
         printf("    the sheet's native view while it came: %.2f to %.2f opaque, %.0f points of way\n", g_faint, g_full, g_high - g_low);
         verdict(@"sheet: its native view comes with it, fading and moving", g_faint < 0.9 && g_native.superview.alphaValue > 0.99 && g_high - g_low > 5);
         NSRect f = native_frame();
+        say_drag_view(@"under a sheet", 300, 500);
+        (void)[(id)overlay_view() draggingEntered:fake(300, 500)];
         NSView *ov = overlay_view(), *there = hit([g_native convertPoint:NSMakePoint(40, 40) toView:nil]);
         printf("    native view at %.0f %.0f, %.0f by %.0f; page %ld, overlay %ld, native view %ld of %lu\n", f.origin.x, f.origin.y, f.size.width, f.size.height,
             (long)layer_of(canvas()), (long)layer_of(ov), (long)layer_of(g_native), (unsigned long)window().contentView.subviews.count);
@@ -752,6 +778,9 @@ static void plan_check(void) {
     step(^{});
     step(^{
         verdict(@"sheet: the native view gets what is typed", [g_native.string isEqual:@"z"]);
+        verdict(@"sheet: its layer hands files on, and where no view takes them they are refused",
+                [overlay_view().registeredDraggedTypes containsObject:NSPasteboardTypeFileURL] && [(id)overlay_view() draggingUpdated:fake(300, 500)] == NSDragOperationNone);
+        [(id)overlay_view() draggingExited:fake(300, 500)];
         [window() makeFirstResponder:g_native];
         open_link(@"sysprobe://gone");
         watch_fade();

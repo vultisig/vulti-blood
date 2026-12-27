@@ -1,0 +1,9 @@
+== SCRATCH/mac3/e76/ek/s/addB.blood
+ok   wait locked    [locked]  @1798375593085
+ok   axout AXEnhancedUserInterface    [locked]  @1798375593085
+ok   waitfile pair.png    [locked]  @1798375596384
+ok   drop pair.png    [working]  @1798375596387
+ok   wait emergencyformtrue,unlocked,finished,failed    [emergencyformtrue]  @1798375597602
+ok   sleep 0.6    [emergencyformtrue]  @1798375598207
+ok   state   screen emergencyformtrue, hasMain true, entries 2, error -, checkError -  [emergencyformtrue]  @1798375598207
+ok   end     [emergencyformtrue]  @1798375598207

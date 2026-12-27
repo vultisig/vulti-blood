@@ -25,6 +25,8 @@
 
 ## For the Mac session
 
+- **The trio's hang:** `trio-hang.md`, two faults mended, wants 5 runs there. **The Swift harness's own type:** `harness-type.md`.
+
 **The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the relay map read by the app (`relay-choice.md`), the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
 **Far from the relay** (306 ms): the Mac has paired with b67752bb in 8.5 and 7.9 s, Go 7.5 and 8.6 (`../handoff/mac/relay-blood-vs-go.md`). What it still found, and one fault more, are mended since (`libtailcat.md`, "What was left after that"); to see it on the Mac: its `l4` run, 100 kB, was 3.14 s against Go's 2.52. The "fingerprints" line in the app's log is the app's 1 s rule, not the library: `relay-choice/Link.swift.patch`.
 To do again: `build.sh`, `mac.sh`, and the first sync of 1,000 logins by the relay (was 594 ms against Go's 405; expected level). For a relay of one's own on the Mac, without changing a line: `build.sh HEADERS OUT --test-roots`, then `SSL_CERT_FILE=root.pem`, and link `OUT/allow-test-roots.o` beside the library.
@@ -57,7 +59,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 | stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
 | two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
 
-**Go against Blood, every feature the app uses: `parity-2.md`** (43 rows: 29 matched, 9 differ, 5 missing). What is left: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; direct by IPv6 on a real network. TLS 1.3 alone is accepted, and with it that the app reads the relay map.
+**Go against Blood, every feature the app uses: `parity-2.md`** (44 rows: 30 matched, 9 differ, 5 missing). What is left: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; direct by IPv6 on a real network. TLS 1.3 alone is accepted, and with it that the app reads the relay map.
 
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 

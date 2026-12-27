@@ -221,3 +221,64 @@ test "a page and a form begin at their top each time they are opened; going back
         }
     }
 }
+
+/// On the page that is up.
+fn on_page(w: app.walk.Walk, path: [str]) -> ui.Rect { let all: Vec<str> = ["over", w.s.page_key()]; for p in path { all.push(p.clone()) }; at(w, all) }
+
+test "a page's rows with values, as on a Mac: 37.5 with a line of 1 between, the copy sign 10 and the eye 36 from the edge; a code's 50; text alone 36" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = app.items_tests.opened()?
+        let coded = app.core_tests.login("coded.example", "ada", "made up words", "", 1766700006)?
+        coded.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+        w.s.open.save_all([
+            coded.clone()
+            app.frames_b_tests.thing("0c01", item.CARD, "", [("issuer", "Test Bank"), ("cardholder", "Ada Example"), ("number", "4111 1111 1111 1111"), ("expiry", "12/30"), ("cvv", "123")], "")
+            app.frames_b_tests.thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("secret", "made-up-value-1")], "")
+            app.frames_b_tests.file("0f01", "Contract", "Contract.pdf", "application/pdf", 48000, "Papers")
+            app.frames_b_tests.file("0f02", "Receipt", "Receipt.txt", "text/plain", 380, "")
+        ], 1766700006)?
+        w.settle()
+        for across in [900.0f32, 460.0] {
+            w.resize(across, 652.0)
+            w.s.path = [.Entry { id: "0c01" }]
+            w.draw()
+            // Five rows and four lines: 191.5 (card.tsv).
+            let (all, issuer, number) = (on_page(w, ["kind", "s", "rows"]), on_page(w, ["kind", "s", "rows", "issuer"]), on_page(w, ["kind", "s", "rows", "number"]))
+            assert near(all.h, 191.5) && near(issuer.h, 37.5) && near(number.y - issuer.y, 77.0)
+            let (eye, copy, value) = (on_page(w, ["kind", "s", "rows", "number", "eye"]), on_page(w, ["kind", "s", "rows", "number", "copy"]), on_page(w, ["kind", "s", "rows", "issuer", "value"]))
+            let edge = all.x + all.w
+            assert near(copy.x + copy.w, edge - 10.0) && near(copy.w, 16.0) && near(eye.x + eye.w, edge - 36.0) && near(eye.w, 20.0)
+            assert near(value.x + value.w, edge - 36.0) && copy.h == 28.0 && eye.h == 28.0
+            // A value of several lines: its name and signs over it (secret.tsv).
+            w.s.path = [.Entry { id: "0c04" }]
+            w.draw()
+            let long = on_page(w, ["kind", "s", "rows", "secret"])
+            assert near(long.h, 60.0)
+            // The code's row, its name where the others' are (login-code.tsv).
+            w.s.path = [.Entry { id: coded.id.clone() }]
+            w.draw()
+            let (code, name, sign) = (on_page(w, ["totp", "rows", "code"]), on_page(w, ["totp", "rows", "code", "name", "label"]), on_page(w, ["totp", "rows", "code", "copy"]))
+            assert near(code.h, 50.0) && near(name.y + name.h / 2.0 - code.y, 18.0) && near(sign.x + sign.w, edge - 10.0)
+            w.s.path = [.Entry { id: "0f01" }]
+            w.draw()
+            assert near(on_page(w, ["head", "rows"]).h, 110.0) && near(on_page(w, ["head", "rows", "size"]).h, 36.0)
+            // The files: what they are in and the switch in one box, folders of 36, files of 51, a line between (files.tsv).
+            w.s.path = []
+            w.send(.Items { msg: .Files { on: true } })
+            w.draw()
+            let (one, rows) = (at(w, ["list", "mid", "in", "over", "pills", "in"]), at(w, ["list", "mid", "in", "files", "rows", "rows"]))
+            assert near(one.h, 44.0) && w.s.items.tree.folders.len() > 0
+            let (f, n) = (w.s.items.tree.folders.len().to_f32(), w.s.items.tree.files.len().to_f32())
+            assert near(rows.h, f * 37.0 + n * 52.0 - 1.0)
+            w.send(.Items { msg: .Folder { path: "Papers" } })
+            w.draw()
+            let (one, up) = (at(w, ["list", "mid", "in", "over", "pills", "in"]), at(w, ["list", "mid", "in", "over", "pills", "in", "one", "where", "upto"]))
+            assert near(one.h, 48.0) && near(up.x, one.x + 10.0) && near(up.w, 28.0) && near(up.h, 28.0)
+            w.send(.Items { msg: .Folder { path: "" } })
+            w.send(.Items { msg: .Files { on: false } })
+        }
+        w.s.close()
+    }
+}

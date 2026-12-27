@@ -1,0 +1,5 @@
+   3.4s new TCP LOCAL:60636->199.38.181.166:443
+   5.0s new UDP *:50601
+   5.0s new UDP *:62292
+   5.0s new TCP LOCAL:60637->199.38.181.166:443
+public TCP connections seen: 2

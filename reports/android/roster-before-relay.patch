@@ -1,0 +1,98 @@
+diff -ru a/android/vault/src/main/java/com/vulti/engine/Engine.kt b/android/vault/src/main/java/com/vulti/engine/Engine.kt
+--- a/android/vault/src/main/java/com/vulti/engine/Engine.kt	2026-12-27 13:26:40.238190569 +0000
++++ b/android/vault/src/main/java/com/vulti/engine/Engine.kt	2026-12-27 13:26:40.255229105 +0000
+@@ -1992,8 +1992,21 @@
+             @Volatile var id = 0
+             @Volatile var relayTo: Guest? = null
+ 
++            /** What the other guest sent before this one had the roster; null once it has. */
++            private var early: ArrayList<JsonObject>? = ArrayList()
++            private val order = Any()
++
+             fun send(m: JsonObject) = channel.send(m)
+ 
++            /** The roster, and after it what has waited: a guest that answers fast must not be heard here before it. */
++            fun sendRoster(m: JsonObject) = synchronized(order) {
++                send(m)
++                early?.forEach { send(it) }
++                early = null
++            }
++
++            private fun forward(m: JsonObject) = synchronized(order) { early?.add(m) ?: send(m) }
++
+             fun start() {
+                 channel.startReader()
+                 thread(name = "vulti-guest", isDaemon = true) {
+@@ -2006,7 +2019,7 @@
+                             val to = relayTo
+                             if (m.type == "relay" && to != null) {
+                                 if (m.int("to") != to.id) throw ProtocolException("relay to unexpected device")
+-                                to.send(mapOf("t" to "relay", "from" to id, "m" to m.obj("m")))
++                                to.forward(mapOf("t" to "relay", "from" to id, "m" to m.obj("m")))
+                             } else events.put(GuestMsg(this, m))
+                         } catch (t: Throwable) {
+                             events.put(GuestFailed(this, t)); return@thread
+@@ -2206,7 +2219,7 @@
+             val knownTcs = state.tcs.filterKeys { it != lost && it in roster.keys } + (newTc?.let { mapOf(lost to it) } ?: emptyMap())
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "public_shares" to B64.encode(oldPublic),
+                 "names" to JoinProgress.wire(join.joined)) + tcsField(knownTcs, h)
+-            gS.send(rosterMsg); gN.send(rosterMsg)
++            gS.sendRoster(rosterMsg); gN.sendRoster(rosterMsg)
+ 
+             // 5. Dealings: the host's and the other device's.
+             val pair = listOf(h, s).sorted()
+@@ -2638,7 +2651,7 @@
+             if (!two) { joined[0].relayTo = joined[1]; joined[1].relayTo = joined[0] }
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (two) mapOf("members" to listOf(1, 2, EMERGENCY_ID)) else emptyMap()) + tcsField(tcs, 1)
+-            joined.forEach { it.send(rosterMsg) }
++            joined.forEach { it.sendRoster(rosterMsg) }
+ 
+             // 8. Dealings. A device too old for two devices answers as for three and fails at the roster.
+             val dealings = sortedMapOf(1 to me.dealing())
+diff -ru a/desktop/src/main/kotlin/com/vulti/desktop/core/GuestHost.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/GuestHost.kt
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/GuestHost.kt	2026-12-27 13:26:52.118190993 +0000
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/GuestHost.kt	2026-12-27 13:26:52.151340055 +0000
+@@ -83,8 +83,21 @@
+         @Volatile var relayTo: Guest? = null
+         val peerIdentity: ByteArray get() = session.peerIdentity()
+ 
++        /** What the other phone sent before this one had the roster; null once it has. */
++        private var early: ArrayList<JsonObject>? = ArrayList()
++        private val order = Any()
++
+         fun send(m: JsonObject) = channel.send(m)
+ 
++        /** The roster, and after it what has waited: a phone that answers fast must not be heard here before it. */
++        fun sendRoster(m: JsonObject) = synchronized(order) {
++            send(m)
++            early?.forEach { send(it) }
++            early = null
++        }
++
++        private fun forward(m: JsonObject) = synchronized(order) { early?.add(m) ?: send(m) }
++
+         internal fun start() {
+             channel.startReader()
+             thread(name = "vulti-guest", isDaemon = true) {
+@@ -98,7 +111,7 @@
+                         if (m.type == "relay" && to != null) {
+                             if (m.int("to") != to.id) throw ProtocolException("relay to unexpected device")
+                             // Forwarded without reading `m` (setup steps 5-9).
+-                            to.send(mapOf("t" to "relay", "from" to id, "m" to m.obj("m")))
++                            to.forward(mapOf("t" to "relay", "from" to id, "m" to m.obj("m")))
+                         } else events.put(GuestMsg(this, m))
+                     } catch (t: Throwable) {
+                         events.put(GuestFailed(this, t)); return@thread
+diff -ru a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt
+--- a/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	2026-12-27 13:26:51.914190986 +0000
++++ b/desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	2026-12-27 13:26:52.151460198 +0000
+@@ -127,7 +127,7 @@
+             val members = if (twoDevices) listOf(1, 2, EMERGENCY) else listOf(1, 2, 3)
+             val rosterMsg = mapOf("t" to "roster", "devices" to idJson(roster), "names" to JoinProgress.wire(join.joined)) +
+                 (if (twoDevices) mapOf("members" to members) else emptyMap()) + host.tcsField(tcs, 1)
+-            phones.forEach { it.send(rosterMsg) }
++            phones.forEach { it.sendRoster(rosterMsg) }
+ 
+             // 8. Dealings. A phone too old for two devices fails at the roster (it wants ids 1, 2 and 3).
+             val dealings = mutableMapOf(1 to me.dealing())

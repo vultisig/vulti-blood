@@ -1,0 +1,33 @@
+31 [31, 31, 31] [True, True, True]
+median <=1.00: 29  1.00-1.05: 2  >1.05: 0 | <=1.00 in all three: 29 | any run >1.05: 0 | per run <=1.00: [29, 29, 29]
+| EntryIndex.init, 10000 logins | 12845.17 | 13347.62 | 1.05 | 1.05, 1.05, 1.04 |
+| VaultLog.fingerprint, 10000 logins | 411.24 | 423.20 | 1.03 | 1.03, 1.03, 1.03 |
+| one save: entryIndex of the new list, 10000 logins | 8174.04 | 8014.67 | 0.98 | 0.98, 0.99, 0.97 |
+| VaultLog.sketch, 10000 logins | 1708.88 | 1471.31 | 0.86 | 0.86, 0.86, 0.85 |
+| EntryIndex.view, by name, 10000 logins | 140.56 | 119.51 | 0.84 | 0.84, 0.86, 0.84 |
+| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 235.58 | 182.91 | 0.78 | 0.78, 0.78, 0.77 |
+| lock: the end of a session that has read 10000 logins | 1572.54 | 1187.83 | 0.76 | 0.76, 0.72, 0.77 |
+| QuickStore.rebuildWith, no memo yet, 10000 logins | 273273.54 | 202090.04 | 0.74 | 0.74, 0.74, 0.73 |
+| EntryIndex.view, by date, 10000 logins | 166.23 | 117.76 | 0.71 | 0.71, 0.70, 0.71 |
+| EntryIndex.view, "mail" typed, 10000 logins | 295.46 | 207.46 | 0.70 | 0.70, 0.70, 0.69 |
+| VaultLog.fromBytes, 10000 logins | 4775.04 | 3192.12 | 0.67 | 0.67, 0.67, 0.67 |
+| VaultLog.summary, 10000 logins | 856.57 | 464.70 | 0.54 | 0.54, 0.54, 0.56 |
+| QuickStore.rebuildWith, a memo of all, 10000 logins | 270094.75 | 145408.92 | 0.54 | 0.54, 0.54, 0.53 |
+| one save: UnlockedVault.sealEntry, 10000 logins | 406.71 | 211.71 | 0.52 | 0.52, 0.52, 0.52 |
+| EntryIndex.view, a search, 10000 logins | 61.46 | 28.98 | 0.47 | 0.47, 0.47, 0.47 |
+| VaultLog.deltaPartsFor a new device, 10000 logins | 12770.50 | 5269.04 | 0.41 | 0.41, 0.41, 0.41 |
+| one save: reconcile with one login changed, 10000 logins | 120949.33 | 47864.58 | 0.40 | 0.39, 0.40, 0.40 |
+| EntryIndex.view, "a" typed, 10000 logins | 394.67 | 154.00 | 0.38 | 0.43, 0.38, 0.35 |
+| reconcile again, nothing new, 10000 logins | 115477.12 | 41813.75 | 0.36 | 0.36, 0.36, 0.36 |
+| QuickStore.toBytes, 10000 logins | 5317.04 | 1849.33 | 0.36 | 0.44, 0.35, 0.36 |
+| one save, all of it, 10000 logins | 287288.21 | 98663.00 | 0.34 | 0.34, 0.34, 0.34 |
+| VaultLog.toBytes, 10000 logins | 11259.42 | 3534.50 | 0.31 | 0.35, 0.30, 0.31 |
+| EntryIndex.view, "amber" typed, 10000 logins | 150.79 | 41.38 | 0.27 | 0.27, 0.28, 0.27 |
+| one save: VaultSlot.open, 10000 logins | 64700.54 | 15883.71 | 0.25 | 0.24, 0.25, 0.25 |
+| one save: VaultSlot.seal, 10000 logins | 65289.75 | 15864.67 | 0.24 | 0.24, 0.24, 0.24 |
+| VaultLog.apply to an empty log, 10000 logins | 123409.96 | 18751.00 | 0.15 | 0.15, 0.15, 0.15 |
+| Vault.unlock and the first reconcile, 10000 logins | 3889608.12 | 159888.17 | 0.04 | 0.04, 0.04, 0.04 |
+| lock: QuickKeyMemo.clear, 10000 logins | 158.83 | 4.42 | 0.03 | 0.04, 0.03, 0.03 |
+| lock: the end of an EntryIndex, 10000 logins | 960.00 | 14.96 | 0.02 | 0.02, 0.02, 0.02 |
+| QuickStore.get, 10000 logins | 1232.50 | 19.04 | 0.02 | 0.02, 0.02, 0.02 |
+| QuickStore.find, 10000 logins | 1257.41 | 16.12 | 0.01 | 0.01, 0.01, 0.01 |

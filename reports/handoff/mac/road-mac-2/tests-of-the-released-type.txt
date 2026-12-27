@@ -1,0 +1,19 @@
+Runs on this Mac that used the released app's Bonjour type _vulti._tcp before 34f2a8ff (2026-12-27 07:19:19 UTC, 11:19 local), as far as the
+scratch folder mac3 shows. All of 2026-12-26, local time (+04). All are the released app's OWN Swift test harness (harness-agent-tools/suites/apple.sh and
+real.sh, sources unchanged): its --auto section announces _vulti._tcp with auto=1 under a random name on any free port, and looks for it. Made-up vaults.
+
+ ap-off --auto         17:15:24 - 17:16:37    2 "Bonjour:" lines ok
+ ap-on --auto          17:29:44 - 17:30:57    2
+ real-off auto         17:42:00 - 17:43:15    2
+ real-on auto          18:04:43 - 18:05:58    2
+ past-whole-on-1       19:28:25 - 19:46:30    2
+ past-whole-off-1      19:52:07 - 20:09:52    2
+ past-whole-off-2      20:09:52 - 20:30:14    2
+
+Stopped before that step (0 such lines): real-off and real-on whole, diag-keep-whole, cause-whole, whole-on-1..3, keep-whole-1..2, past-whole-on-2.
+No run of the Blood app or of a launched Swift test app used it: every one with VULTI_NET had a VULTI_KIND of its own (_vbroad, _vultiblood, _vbtesta),
+the others went over a folder. The Swift test apps: _vultiblood, _vbtesta/b/c/d, _vbprobe4/5/6/15, _vultibench. The time builds (_vultibench) still had port
+47823 in their source, sandboxed. first/dd and baseline/dd were built with _vulti._tcp; no sign that they were launched.
+Released app's process log, lines counted only: 17:15:20-17:16:40 0; 17:42:00-17:43:20 0; 19:28:20-20:30:20 0; 18:54-19:15:40 12, none of the network.
+The windows 17:29 and 18:04 were not counted. The app may not log what it sees, so a 0 is weak.
+Not looked at: the Kotlin, Rust and Go parts of the merge check; runs outside mac3.

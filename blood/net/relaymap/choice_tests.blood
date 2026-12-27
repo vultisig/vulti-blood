@@ -192,3 +192,9 @@ test "answers that are cut off, or none" {
     assert fetched("HTTP/1.1 200 OK\r\nX: ${std.text.repeat("y", 20_000)}", 500, false) == "bad"
     assert fetched("HTTP/1.0 200 OK\r\n\r\n${std.text.repeat("y", 1_100_000)}", 65_536, false) == "bad"
 }
+
+test "the map built in is one: every region has a number, a relay's name and both addresses" {
+    let all = relaymap.candidates(relaymap.BUILT_IN)?
+    assert all.len() >= 4 && all.len() == relaymap.parse(relaymap.BUILT_IN)?.len()
+    for r in all { assert r.id.is_some() && std.text.ends_with(r.host, ".ipn.dev") && !r.v4.is_empty() && !r.v6.is_empty() && !r.avoid }
+}

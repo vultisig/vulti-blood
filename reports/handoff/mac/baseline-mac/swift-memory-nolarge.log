@@ -1,0 +1,60 @@
+2026-12-27 17:00:23.233 Vulti Baseline[50641:74390807] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/com.vulti.baselinetime.savedState
+RESULT	10000	launch: window on the screen (window server)	150.72
+RESULT	10000	launch: home screen drawn (in process)	186.97
+window: active space true, shown true, app active false, scale 2.0
+RESULT	10000	MB locked, 6 s after the start	41.49
+RESULT	10000	MB most so far, locked, 6 s after the start	239.69
+[vulti] 13:00:30.500 host: code without a tailcat address
+[vulti] 13:00:31.540 trying loop, 0 ms
+[vulti] 13:00:31.545 connected to loop, 5 ms
+[vulti] 13:00:31.546 -> unlock_request, 202 bytes
+[vulti] 13:00:31.546 <- unlock_request, 202 bytes
+[vulti] 13:00:31.548 -> partial, 1329 bytes
+[vulti] 13:00:31.549 <- partial, 1329 bytes
+[vulti] 13:00:31.558 -> partial, 1308 bytes
+[vulti] 13:00:31.558 <- partial, 1308 bytes
+[vulti] 13:00:31.619 unlock: files levelled, 16 ms
+[vulti] 13:00:31.619 unlock: inbox taken in, 0 ms
+[vulti] 13:00:36.380 unlock start: vault opened, 4761 ms
+[vulti] 13:00:36.380 unlock start: quick memo loaded, 0 ms
+[vulti] 13:00:36.380 unlock start: link attached, 0 ms
+[vulti] 13:00:36.382 -> sketch, 17067 bytes
+[vulti] 13:00:36.382 <- sketch, 17067 bytes
+[vulti] 13:00:36.399 unlock: device started, 4780 ms
+[vulti] 13:00:36.769 reader stopped: cancelled
+[vulti] 13:00:36.769 mailbox failed: closed
+[vulti] 13:00:36.769 reader stopped: closed
+[vulti] 13:00:36.769 mailbox failed: closed
+[vulti] 13:00:36.769 mailbox failed: closed
+window: active space true, shown true, app active false, scale 2.0
+RESULT	10000	MB list open, at rest (10 s)	137.86
+RESULT	10000	MB most so far, list open, at rest (10 s)	496.63
+RESULT	10000	MB typing in search, median	143.17
+RESULT	10000	MB typing in search, most	156.97
+RESULT	10000	MB typing in search, at the end	141.03
+RESULT	10000	CPU ms, typing in search	5666.94
+RESULT	10000	MB search cleared, 5 s after	142.61
+RESULT	10000	MB most so far, search cleared, 5 s after	496.63
+RESULT	10000	MB after one save, 5 s	143.03
+RESULT	10000	MB most so far, after one save, 5 s	496.63
+window: active space true, shown true, app active false, scale 2.0
+RESULT	10000	MB a login with a code open, 3 s	144.45
+RESULT	10000	MB most so far, a login with a code open, 3 s	496.63
+RESULT	10000	MB a code ticking, 60 s, median	144.49
+RESULT	10000	MB a code ticking, 60 s, most	144.52
+RESULT	10000	MB a code ticking, 60 s, at the end	144.49
+RESULT	10000	CPU ms, a code ticking, 60 s	5745.51
+window: active space true, shown true, app active false, scale 2.0
+RESULT	10000	MB back on the list	145.38
+RESULT	10000	MB most so far, back on the list	496.63
+RESULT	10000	MB the list, nothing done, 20 s, median	145.24
+RESULT	10000	MB the list, nothing done, 20 s, most	145.38
+RESULT	10000	MB the list, nothing done, 20 s, at the end	145.24
+RESULT	10000	CPU ms, the list, nothing done, 20 s	5.01
+RESULT	10000	MB locked, 2 s after	91.25
+RESULT	10000	MB most so far, locked, 2 s after	595.11
+RESULT	10000	MB locked, 30 s after	73.95
+RESULT	10000	MB most so far, locked, 30 s after	595.11
+window: active space true, shown true, app active false, scale 2.0
+DONE
+exit 0

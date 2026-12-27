@@ -1,0 +1,80 @@
+/// Whether a wipe reaches the secret itself. Blood copies a value where it is indexed, borrowed or used later (`let x = all[0]`), and a
+/// wipe of such a copy leaves the secret as it was: nothing fails, nothing is seen. But a copy of a long text is a block of its own.
+namespace app.wipe_copies_tests
+
+/// A made-up secret of 100 bytes. A text of up to 23 lies inside the value that has it: its copy takes no block, and `copies` is blind to it.
+pub fn long() -> str {
+    let b = std.bytes.Bytes.new()
+    for _ in 0..100u64 { b.push_byte('k') }
+    b.to_str() ?? ""
+}
+
+/// How many blocks `wipe` takes. 0: it copies nothing, so what it wipes is the secret. Make the secret (`long`) before, outside of it.
+@inline
+pub fn copies(wipe: || -> ()) -> u64 {
+    let before = std.perf.heap_allocs()
+    wipe()
+    std.perf.heap_allocs() - before
+}
+
+fn code() -> vault.entry.Totp { vault.entry.Totp { secret: long(), issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
+
+/// As `let x = all[0]` would: written out, or `next.sh` finds it here.
+fn wrong(mut all: Vec<vault.entry.Totp>) { let x = all[0].clone(); std.text.zeroize(mut x.secret) }
+
+test "a wipe of a copy is noticed, and the app's own wipes make none" {
+    let all: Vec<vault.entry.Totp> = [code()]
+    assert copies(|| wrong(mut all)) == 1 && all[0].secret == long()
+    assert copies(|| app.wipe_codes(mut all)) == 0 && all.is_empty()
+    let one: Option<vault.entry.Totp> = .Some(code())
+    assert copies(|| app.drop_code(mut one)) == 0 && one.is_none()
+    let photos: Vec<Vec<u8>> = [std.bytes.of_str(long())]
+    assert copies(|| app.wipe_photos(mut photos)) == 0 && photos.is_empty()
+    let e = vault.entry.Entry { password: long(), notes: long(), totp: .Some(code()) }
+    assert copies(|| app.session.wipe_entry(mut e)) == 0 && e.password.is_empty() && e.notes.is_empty() && e.totp.is_none()
+    let f = app.quick.Found { site: "", username: long(), password: long(), notes: long(), totp: .Some(code()), fields: [("number", long())] }
+    assert copies(|| f.wipe()) == 0 && f.password.is_empty() && f.totp.is_none() && f.fields[0].1.is_empty()
+    let got: app.items.Answer = .MemberCode { id: "", open: false, got: app.MemberGot { yes: true, had: true, code: .Some(code()) } }
+    assert copies(|| app.items.drop_answer(move got)) == 0
+}
+
+/// How often mark `n` is in this process's memory (app.wipes_tests).
+fn marks(n: u64) -> u64 needs { std.os.Libc, std.sys.Fs } { let all = app.wipes_tests.left(4) ?? { return 0 }; all[n] }
+fn no_search() -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Stdio } { if app.wipes_tests.left(1).is_some() { return false }; std.sys.Stdio.eprintln("not looked at: no /proc here"); true }
+
+test "a network's join code and the look whether there is one, and the save of an item, leave no copy in memory" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        if no_search() { return }
+        let w = app.items_tests.opened()?
+        let given: Vec<vault.entry.Entry> = [app.frames_b_tests.thing("0c03", item.WIFI, "Attic", [("ssid", "Attic"), ("password", app.wipes_tests.secret(1))], "")]
+        w.s.open.save_all(given, 1766700006)?
+        app.session.wipe_entries(mut given)
+        w.settle()
+        w.s.path = [.Entry { id: "0c03" }]
+        w.draw()
+        let before = marks(1)
+        w.send(.Items { msg: .Ask { sheet: .WifiCode { id: "0c03" } } })
+        for _ in 0..8 { w.draw() }
+        let drawn = marks(1)
+        w.send(.Cancel)
+        w.draw()
+        // The vault holds it, and the search sees that.
+        assert before >= 60 && drawn < before + app.wipes_tests.BLOCK && marks(1) < before + app.wipes_tests.BLOCK
+        w.send(.EditEntry)
+        w.draw()
+        // Short: one as long as the old would lie over the blocks that the old one left.
+        assert w.s.typed[app.ITEM + 1].set("made up words")
+        // Looked at before the save goes on: its other blocks would lie over what the form left.
+        let before = marks(1)
+        app.save_item(mut w.s)?
+        assert marks(1) < before + app.wipes_tests.BLOCK
+        w.settle()
+        // Of the old one nothing is left, though the vault and the form had it.
+        assert w.s.sheet == .None && marks(1) < app.wipes_tests.BLOCK
+        w.s.close()
+        w.settle()
+        assert marks(1) < app.wipes_tests.BLOCK
+    }
+}

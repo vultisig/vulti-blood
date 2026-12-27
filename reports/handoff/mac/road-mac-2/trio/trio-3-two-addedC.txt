@@ -1,0 +1,14 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/trio/addedC.txt
+ok   wait locked    [locked]  @1798374201097
+ok   waitfile new.png    [locked]  @1798374207533
+ok   drop new.png    [working]  @1798374207539
+ok   wait unlocked    [unlocked]  @1798374211475
+ok   press Lock    [locked]  @1798374211943
+ok   wait locked    [locked]  @1798374211943
+ok   waitfile open.png    [locked]  @1798374212005
+ok   drop open.png    [working]  @1798374212009
+FAIL wait unlocked    [working]  @1798374232014
+FAIL expect Linked to Phone B    [working]  @1798374237061
+ok   sleep 5    [failed]  @1798374242069
+FAIL press Lock  not there  [failed]  @1798374242069
+FAIL wait locked  failed screen: The other device stopped  [failed]  @1798374247076

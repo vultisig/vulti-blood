@@ -1,0 +1,25 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/trio/renamedA.txt
+ok   wait locked    [locked]  @1798374143793
+ok   press Add vault    [nametrue]  @1798374143797
+ok   press This computer and two phones    [nametrue]  @1798374143801
+ok   type Vault name    [nametrue]  @1798374143805
+ok   type Vault name again    [nametrue]  @1798374143809
+ok   press Create vault    [setup2]  @1798374143815
+ok   wait setup2    [setup2]  @1798374143816
+ok   savekey two.png  saved  [setup2]  @1798374143836
+ok   wait setup3    [setup3]  @1798374151528
+ok   savekey three.png  saved  [setup3]  @1798374151551
+ok   wait unlocked    [unlocked]  @1798374153538
+ok   nav settings    [unlocked]  @1798374153538
+ok   press Edit    [unlocked]  @1798374153543
+ok   type New name    [unlocked]  @1798374153547
+ok   type New name again    [unlocked]  @1798374153551
+ok   press Rename    [setup2]  @1798374153862
+ok   wait setup2    [setup2]  @1798374153865
+ok   savekey r2.png  saved  [setup2]  @1798374153896
+ok   wait setup3    [setup3]  @1798374154405
+ok   savekey r3.png  saved  [setup3]  @1798374154433
+ok   wait unlocked    [unlocked]  @1798374155594
+ok   sleep 1    [unlocked]  @1798374156598
+ok   press Lock    [locked]  @1798374156680
+ok   wait locked    [locked]  @1798374156680

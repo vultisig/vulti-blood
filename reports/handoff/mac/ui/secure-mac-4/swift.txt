@@ -1,0 +1,26 @@
+-- before anything is posted
+password: 0 as UTF-8, 0 as UTF-16
+851 MiB looked through, 0 KiB could not be read
+posted as all: 17 UTF-16 units
+-- held
+    a stack with a text: thread 0 of 27, name ""
+    a stack with a text: thread 5 of 27, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 7 as UTF-16
+    password, UTF-16, memory of kind 2: 4
+    password, UTF-16, memory of kind 30: 3
+851 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+    a stack with a text: thread 5 of 26, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 6 as UTF-16
+    password, UTF-16, memory of kind 2: 5
+    password, UTF-16, memory of kind 30: 1
+879 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+    a stack with a text: thread 1 of 24, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 6 as UTF-16
+    password, UTF-16, memory of kind 2: 5
+    password, UTF-16, memory of kind 30: 1
+773 MiB looked through, 0 KiB could not be read
+[vulti] 13:46:04.711 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 13:46:06.678 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 13:46:13.102 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)

@@ -63,20 +63,26 @@ static void one(int op, int arg, int k, int set, Found *worst) {
 #define WIFI "\4\0\0\0wifi\1\0\0\0x\2\0\0\0\4\0\0\0ssid\1\0\0\0h\10\0\0\0password\24\0\0\0"
 #define CARD "\4\0\0\0card\0\0\0\0\1\0\0\0\6\0\0\0number\23\0\0\0"
 #define TEXT(s) s, sizeof s - 1
-static const struct { const char *call; int k; const char *before; size_t b; const char *after; size_t e; } WITHIN[] = {
-    {"parse_otpauth", 1, TEXT("otpauth://totp/Bank:ann?secret="), TEXT("&issuer=Bank")},
-    {"wifi_from_qr", 0, TEXT("WIFI:T:WPA;S:home;P:"), TEXT(";;")},
-    {"plan_password_import", 0, TEXT("name,url,username,password\nx,https://bank.com,ann,"), TEXT("\n")},
-    {"wifi_qr", 0, TEXT(WIFI), TEXT("\0\0\0\0")},
-    {"item_title", 3, TEXT(CARD), TEXT("\0\0\0\0")},
-    {"item_search_text", 3, TEXT(CARD), TEXT("\0\0\0\0")},
+static const struct { const char *call; int k, arg; const char *before; size_t b; const char *after; size_t e; } WITHIN[] = {
+    {"parse_otpauth", 1, 0, TEXT("otpauth://totp/Bank:ann?secret="), TEXT("&issuer=Bank")},
+    {"wifi_from_qr", 0, 0, TEXT("WIFI:T:WPA;S:home;P:"), TEXT(";;")},
+    {"plan_password_import", 0, 0, TEXT("name,url,username,password\nx,https://bank.com,ann,"), TEXT("\n")},
+    {"pending_password", 0, 2, TEXT("\1\0\0\0\24\0\0\0"), TEXT("\7\0\0\0\0\0\0\0")},
+    /* The long one again: of a freed block the first 16 bytes are written over, which is most of a short text. */
+    {"pending_password", 5, 2, TEXT("\1\0\0\0\105\0\0\0"), TEXT("\7\0\0\0\0\0\0\0")},
+    {"parse_otpauth", 5, 0, TEXT("otpauth://totp/Bank:ann?secret=GEZDGNBVGY3TQOJQ&issuer="), TEXT("")},
+    {"wifi_from_qr", 5, 0, TEXT("WIFI:T:WPA;S:home;P:"), TEXT(";;")},
+    {"plan_password_import", 5, 0, TEXT("name,url,username,password\nx,https://bank.com,ann,\""), TEXT("\"\n")},
+    {"wifi_qr", 0, 0, TEXT(WIFI), TEXT("\0\0\0\0")},
+    {"item_title", 3, 0, TEXT(CARD), TEXT("\0\0\0\0")},
+    {"item_search_text", 3, 0, TEXT(CARD), TEXT("\0\0\0\0")},
 };
 
 static int within(int w, int op, Found *r) {
     int k = WITHIN[w].k; size_t b = WITHIN[w].b, n = b + len[k] + WITHIN[w].e; uint8_t *mine = calloc(1, 512);
     memcpy(mine, WITHIN[w].before, b); for (size_t i = 0; i < len[k]; i++) mine[b + i] = want[k][i] ^ MASK;
     memcpy(mine + b + len[k], WITHIN[w].after, WITHIN[w].e);
-    const uint8_t *a[6] = {mine, (const uint8_t *)"\0\0\0\0"}; size_t l[6] = {n, 4}; uint64_t x[8] = {1000};
+    const uint8_t *a[6] = {(const uint8_t *)"\0\0\0\0", (const uint8_t *)"\0\0\0\0", 0}; size_t l[6] = {4, 4, 0}; a[WITHIN[w].arg] = mine; l[WITHIN[w].arg] = n; uint64_t x[8] = {WITHIN[w].arg ? 0 : 1000};   /* `now`; of pending_password whether it keeps the password */
     clean(); Found was = look(k);
     int32_t got = FN[op].call(a, l, x, out, ROOM); int there = got > 0 && (got != 5 || out[0]);
     uint64_t h = 0; if (got == 9 && !out[0]) memcpy(&h, out + 1, 8);
@@ -106,7 +112,7 @@ int main(void) {
         int op = 0; while (op < (int)OPS && strcmp(FN[op].name, WITHIN[w].call)) op++;
         Found r = {0, 0};
         if (op == OPS || !within(w, op, &r)) { printf("  %s: did not read it\n", WITHIN[w].call); bad = 1; continue; }
-        if (r.off || r.on) { printf("  %-52s %d off, %d on   NOT ALLOWED\n", WITHIN[w].call, r.off, r.on); bad = 1; }
+        if (r.off > 0 || r.on > 0) { printf("  %-52s %d off, %d on   NOT ALLOWED\n", WITHIN[w].call, r.off, r.on); bad = 1; }
     }
     printf("%d arguments of %d calls, %d left something\n", calls, (int)OPS, left);
     if (!bad) puts("all ended: of what is not allowed, nothing");

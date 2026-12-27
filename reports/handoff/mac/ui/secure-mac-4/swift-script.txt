@@ -1,0 +1,27 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e80/sec/sw/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+nav	add
+sleep	0.8
+type	#0	www.amber.example
+type	#2	z
+touch	SCRATCH/mac3/e80/sec/sw/xfer/focused
+waitfile	SCRATCH/mac3/e80/sec/sw/xfer/open.done	60
+press	Cancel
+sleep	0.6
+nav	back
+sleep	0.4
+press	Lock
+wait	locked	5
+touch	SCRATCH/mac3/e80/sec/sw/xfer/locked
+sleep	45
+end

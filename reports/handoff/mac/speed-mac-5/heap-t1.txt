@@ -1,0 +1,40 @@
+Process:         speed [5185]
+Path:            /private/tmp/*/speed
+Load Address:    0x1002cc000
+Identifier:      speed
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  zsh [5180]
+Target Type:     live task
+
+Date/Time:       2026-12-27 18:05:24.555 +0400
+Launch Time:     2026-12-27 18:05:18.141 +0400
+OS Version:      macOS 26.6 (25G72)
+Report Version:  7
+Analysis Tool:   /usr/bin/heap
+
+Physical footprint:         68.9M
+Physical footprint (peak):  241.1M
+Idle exit:                  untracked
+----
+
+Process 5185: 1 zone
+
+All zones: 569 nodes malloced - Sizes: 29632KB[1] 1024KB[1] 6KB[1] 5KB[8] 3.5KB[4] 2.5KB[3] 1.75KB[8] 1.5KB[1] 1.25KB[2] 1KB[4] 896[16] 640[4] 448[14] 320[12] 256[2] 224[6] 160[102] 128[2] 112[64] 96[4] 80[130] 64[12] 48[14] 32[147] 16[7] 
+
+Found:  68 ObjC classes
+Type names for non-objects could be derived from allocation backtraces if the process used MallocStackLogging
+
+-----------------------------------------------------------------------
+All zones: 569 nodes (31553040 bytes)
+
+   COUNT      BYTES       AVG   CLASS_NAME                                        TYPE    BINARY
+   =====      =====       ===   ==========                                        ====    ======
+     408   31546688   77320.3   non-object                                                
+     136       4352      32.0   Class.data (class_rw_t)                           C       libobjc.A.dylib
+       5        784     156.8   xpc_string_t (Storage)                            C       libxpc.dylib
+       5        272      54.4   xpc_dictionary_t (Storage)                        C       libxpc.dylib
+       5        240      48.0   xpc_string_t                                      ObjC    libxpc.dylib
+       2        192      96.0   xpc_dictionary_t                                  ObjC    libxpc.dylib
+       2        128      64.0   pthread_mutex_t                                   C       libpthread.dylib

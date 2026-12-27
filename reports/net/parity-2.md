@@ -5,7 +5,7 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 
 ## Answer
 
-**43 rows: 29 matched, 9 differ, 5 missing.** Since the first count: the proxy (12) and IPv6 (23) went from missing to differs, the notice of a changed network (26) to matched, and row 43 is new. Eight more things in the question are in neither: the app's Go library is built without them.
+**44 rows: 30 matched, 9 differ, 5 missing.** Since the first count: the proxy (12) and IPv6 (23) went from missing to differs, the notice of a changed network (26) to matched, and rows 43 and 44 are new. Eight more things in the question are in neither: the app's Go library is built without them.
 
 **Not ready to switch everywhere.** What a person would notice, the worst first:
 
@@ -16,9 +16,9 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 | 3 | **TLS 1.3 alone: accepted by the owner, 2026-12-27** | networks whose filter opens TLS and speaks 1.2 to the inside | tailcat does not work there; the local network does. The app is told why at once (`tc_info`, `relay_error`), and every call that ran out of time ends with: "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here" | nothing: no TLS 1.2 is written |
 | 4 | **Direct by IPv6: written, but never run on a real IPv6 network, nor with Go** | homes and phones where only IPv6 gets through directly | if it fails there: slower, over the relay, never cut off | a Mac: step 4 below, with both libraries |
 | 5 | ~~A changed network is looked for every 5 s~~ **closed** | | | row 26 |
-| 6 | **The library cannot read tailcat's relay map**, and will not: its server has no TLS 1.3 (accepted with 3) | an app that neither chooses a relay itself nor hands the map over; a program of its own, as an agent on a server | no relay at the first start | the app reads the map and hands it over: done in the Blood app, tested here; for the Swift a patch **nobody has compiled**. A copy of the map inside the library would close it for every program: the owner's to say |
+| 6 | ~~The library cannot read tailcat's relay map~~ **closed** (the owner, decision 52) | | | the app hands the map over; where none comes, the library's own copy: row 44 |
 
-Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time or for secrets left in memory** (row 42): not a missing feature, but Go's has been in use for years and this has not.
+Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time** (row 42; freed memory was searched, `wipes.md`): not a missing feature, but Go's has been in use for years and this has not.
 
 **Where Blood is better** is at the end; two of those a person would feel: after sleep, and on a line that loses packets.
 
@@ -46,7 +46,7 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | 11 | TLS 1.2 | yes | **no** | **DIFFERS, accepted** (regression 3) | a relay held to 1.2: Go came through, Blood says why not (`live.sh ... refused`) |
 | 12 | Through a proxy: `HTTPS_PROXY`, `NO_PROXY`; on Windows also the system's settings | yes | the environment's; **not Windows' settings, nor a proxy that is itself spoken to by TLS (`https://`)** | **DIFFERS** (regression 2) | 48 of 48, all four pairings; the rules the same as Go's in 2,000,000 made cases |
 | 13 | The relay's certificate: the system's roots, Let's Encrypt's beside them, a refusal told | | | MATCHED; on iOS the app judges (`ios-roots.md`), never run on a phone | 17 of 17, 3 of 3 |
-| 14 | The relay map | read by the library, kept an hour | **by the app** | **DIFFERS** (regression 6): tailcat.dev has no TLS 1.3 | 67 of 67 without the road's part, 76 of 76 with it |
+| 14 | The relay map | read by the library, kept an hour | **by the app**, or the copy built in (44) | **DIFFERS**: tailcat.dev has no TLS 1.3 | 67 of 67 without the road's part, 76 of 76 with it |
 | 15 | Which relay: nearest, slow one left, one that does not start | in the app | the app's rules, in the library | MATCHED | in 14; the Mac on public relays (`relay-again.md`) |
 | 16 | A relay lost and joined again; another of its region | | | MATCHED | cut every 0.7 s, both ways; 17 of 17 |
 | 17 | A relay that goes mute without closing | goes on after 205 s | after 122 to 165 s | MATCHED, and quicker | all four, one run each |
@@ -91,6 +91,7 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | 41 | **Systems: Mac (Apple's chips), iPhone, Linux; Android, Windows, Intel Mac** | all | the first three, on an iPhone it has never run; **Android on arm64: built unchanged, all four pairings passed under qemu on Android 12's own C library, never on a phone** | **MISSING** for the rest (regression 1): no Blood target for Android on x86_64 or 32-bit ARM; Windows compiles here up to the linker | `../android/size-arm64.md`; `build.sh --target` |
 | 42 | Read by others; constant time; secrets left in memory | in use for years | read by nobody, constant time **not checked**; freed memory searched for the keys and the address: 0 places | **MISSING** but for the last | `wipes.md` |
 | 43 | Certificates a person or a company added to an Android phone | trusted (`/data/misc/keychain/certs-added`, Go's `crypto/x509/root_linux.go:29`) | **not trusted**: the system's own folder alone | **DIFFERS**, stricter. Behind a company's filter that opens TLS with such a certificate the relay is refused, with the reason told | READ, both |
+| 44 | A start when no relay map can be read | fails, unless it has one it read before | **starts on the nearest relay of a copy built in**, of 27 December 2026 | MATCHED, and better | 15 of 15 on both back ends: a newer map always wins, read by the library or handed over; `live.sh ... builtin` |
 
 **In neither**, since the app's Go library is built without them (`build-tags.txt`) or tailcat has no such thing: a control server and login, logout, key expiry, access lists, MagicDNS and names, exit nodes (in the library, not to be reached through its C interface),
 port mapping on the router (UPnP, NAT-PMP, PCP: `ts_omit_portmapper`), Tailscale's UDP relays. **The earlier reports counted port mapping as missing against Go; that was wrong for the app's build.**

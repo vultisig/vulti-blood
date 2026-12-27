@@ -1,0 +1,8 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitfile	/x/pair.png	30
+drop	/x/pair.png
+wait	emergencyformtrue,unlocked,finished,failed	30
+sleep	0.6
+state
+end

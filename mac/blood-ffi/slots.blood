@@ -207,17 +207,24 @@ fn normal(name: str) -> Option<str> {
 
 @export("vb_mac_normalize_vault_name")
 pub fn vb_mac_normalize_vault_name(name: [u8], mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
+    defer mac.wire.cover_little()
     normalize_vault_name_(name, mut out)
 }
 
+/// Both texts are written where they stay, and wiped there: next to nothing is moved, so little of the stack is to
+/// be written over, and the call stays faster than the Rust's.
 @inline(never)
 fn normalize_vault_name_(name: [u8], mut out: [u8]) -> i32 {
-    let .Some(n) = text(name) else { return NONE }
-    defer std.text.zeroize(mut n)
-    let .Some(it) = normal(n) else { return bad_name(mut out) }
-    defer std.text.zeroize(mut it)
-    good(it, mut out)
+    let n = ""
+    let normal: [u8; 264] = [0; 264]
+    let got = if mac.wire.fill(mut n, name) { put_name(vaults.normal_into(n, mut normal), normal, mut out) } else { NONE }
+    std.text.zeroize(mut n)
+    std.mem.volatile_zero(mut normal)
+    got
+}
+
+fn put_name(long: Option<u64>, normal: [u8; 264], mut out: [u8]) -> i32 {
+    match long { .Some(n) => good(normal[0..n], mut out), .None => bad_name(mut out) }
 }
 
 /// The point a slot is derived from.
@@ -249,6 +256,12 @@ fn slot_from(input: [u8], answers: Answers, mut out: [u8]) -> i32 {
 
 @export("vb_mac_vault_slot_derive_begin")
 pub fn vb_mac_vault_slot_derive_begin(name: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    vault_slot_derive_begin_(name, mut out)
+}
+
+@inline(never)
+fn vault_slot_derive_begin_(name: [u8], mut out: [u8]) -> i32 {
     let .Some(n) = text(name) else { return NONE }
     defer std.text.zeroize(mut n)
     let .Some(it) = normal(n) else { return bad_name(mut out) }

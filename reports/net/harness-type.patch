@@ -1,0 +1,50 @@
+diff --git a/apple/Shared/Core/Wire.swift b/apple/Shared/Core/Wire.swift
+index d7ea34d..218e13e 100644
+--- a/apple/Shared/Core/Wire.swift
++++ b/apple/Shared/Core/Wire.swift
+@@ -7,7 +7,12 @@ import Foundation
+ typealias JSON = [String: Any]
+ 
+ enum Wire {
++    #if VULTI_HARNESS
++    /// The tests' own (project.yml, VultiHarness): no app on the network sees them, and they see none.
++    static let serviceType = "_vbharness._tcp"
++    #else
+     static let serviceType = "_vulti._tcp"
++    #endif
+     static let maxFrame = 1 << 20
+ 
+     /// Length prefix + JSON body.
+diff --git a/apple/Vulti.xcodeproj/project.pbxproj b/apple/Vulti.xcodeproj/project.pbxproj
+index 9c4078d..998dcd6 100644
+--- a/apple/Vulti.xcodeproj/project.pbxproj
++++ b/apple/Vulti.xcodeproj/project.pbxproj
+@@ -2977,6 +2977,7 @@
+ 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
+ 				PRODUCT_NAME = VultiHarness;
+ 				SDKROOT = macosx;
++				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VULTI_HARNESS";
+ 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+ 			};
+ 			name = Release;
+@@ -3269,6 +3270,7 @@
+ 				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.harness;
+ 				PRODUCT_NAME = VultiHarness;
+ 				SDKROOT = macosx;
++				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VULTI_HARNESS";
+ 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+ 			};
+ 			name = Debug;
+diff --git a/apple/project.yml b/apple/project.yml
+index 08648da..e1933f3 100644
+--- a/apple/project.yml
++++ b/apple/project.yml
+@@ -591,6 +591,8 @@ targets:
+       base:
+         PRODUCT_NAME: VultiHarness
+         PRODUCT_BUNDLE_IDENTIFIER: org.vulti.harness
++        # A Bonjour type of its own (Shared/Core/Wire.swift).
++        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) VULTI_HARNESS
+         # tailcat: as for the Mac app.
+         LIBRARY_SEARCH_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos
+         SWIFT_INCLUDE_PATHS: $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers

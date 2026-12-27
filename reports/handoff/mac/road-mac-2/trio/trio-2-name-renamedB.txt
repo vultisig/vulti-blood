@@ -1,0 +1,24 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/trio/renamedB.txt
+ok   wait locked    [locked]  @1798374143786
+ok   waitfile two.png    [locked]  @1798374143885
+ok   drop two.png    [working]  @1798374143887
+ok   wait unlocked    [unlocked]  @1798374153868
+ok   press Lock    [locked]  @1798374154301
+ok   wait locked    [locked]  @1798374154301
+ok   waitfile r2.png    [locked]  @1798374154364
+ok   drop r2.png    [working]  @1798374154367
+ok   expect New name: blood test renamed    [working]  @1798374154429
+ok   wait unlocked    [unlocked]  @1798374155686
+ok   press Lock    [locked]  @1798374155893
+ok   wait locked    [locked]  @1798374155896
+ok   press Unlock    [namefalse]  @1798374155896
+ok   wait namefalse    [namefalse]  @1798374155900
+ok   type Vault name    [namefalse]  @1798374155900
+ok   press Unlock    [hosting]  @1798374155907
+ok   wait hosting    [hosting]  @1798374155909
+ok   savekey open.png  saved  [hosting]  @1798374155936
+FAIL wait unlocked    [hosting]  @1798374185944
+FAIL expect Linked to Phone C    [hosting]  @1798374190973
+ok   sleep 5    [hosting]  @1798374195980
+FAIL press Lock  not there  [hosting]  @1798374195983
+FAIL wait locked    [hosting]  @1798374200992

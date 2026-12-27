@@ -1,6 +1,6 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { advance, drawFrame, missing } from './draw.js?v=172e8695'
+import { advance, drawFrame, missing } from './draw.js?v=07aa777e'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 export const EV = { tick: 1, resize: 2, move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
@@ -169,6 +169,13 @@ export async function start(module) {
       type(text) { const [p, n] = give('typed', text); e.vd_type(world, id, p, n); mem().fill(0, p, p + n); step() },
       scan(other) { const ok = e.vd_scan(world, id, other); step(); return !!ok },
       drop(bytes) { const n = bytes.byteLength, p = block('file', n || 1); mem().set(new Uint8Array(bytes), p); e.vd_drop(world, id, p, n); mem().fill(0, p, p + n); step() },
+      /// The visitor's files over the device's window (0), away (1) or dropped (2), as the app hears of them on a Mac. `all`: [path, bytes]; `roots`: what
+      /// was dropped, a file or a folder.
+      files(phase, x, y, all = [], roots = []) {
+        if (phase === 2) e.vd_given(world, id, 0, 0, 0, 0)
+        for (const [path, b] of all) { const n = b.byteLength, p = block('file', n || 1), [q, m] = give('name', path); mem().set(new Uint8Array(b), p); e.vd_given(world, id, q, m, p, n); mem().fill(0, p, p + n) }
+        const [q, m] = give('typed', roots.join('\n')); e.vd_files(world, id, phase, x, y, q, m); step()
+      },
       chose(ticket, name, bytes) {
         const n = bytes ? bytes.byteLength : 0, p = block('file', n || 1), [q, m] = give('name', name || '')
         if (n) mem().set(new Uint8Array(bytes), p)

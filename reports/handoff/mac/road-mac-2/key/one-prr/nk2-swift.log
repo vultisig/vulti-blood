@@ -1,0 +1,68 @@
+       1  at 227003247 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 16:41:23.531 Vulti Blood[46668:74349332] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPRESULT	0	launch: window on the screen (window server)	139.78
+[vulti] 12:41:23.614 auto browser ready
+[vulti] 12:41:23.616 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+     168  ok   wait locked  44 ms    [locked]
+     705  ok   axout AXEnhancedUserInterface  537 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+[vulti] 12:41:24.461 auto: not one of this device's hosts
+[vulti] 12:41:24.462 auto: locked: connection dropped: closed
+    1110  ok   sleep 0.4  405 ms    [locked]
+    1340  ok   press Unlock  230 ms  AXButton Unlock  [keyopen]
+    1340  ok   wait keyopen  0 ms    [keyopen]
+    1643  ok   sleep 0.3  303 ms    [keyopen]
+    1727  ok   drop picture.png  84 ms    [working]
+    1897  ok   wait emergencyopen  169 ms    [emergencyopen]
+    2302  ok   sleep 0.4  405 ms    [emergencyopen]
+    2415  ok   type Vault name  113 ms  14 characters, the field holds 14  [emergencyopen]
+    2583  ok   press Open  168 ms  AXButton Open  [failed]
+    4590  ok   sleep 2  2007 ms    [failed]
+    4590  ok   state   0 ms  screen failed, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [failed]
+    4765  ok   press Done  174 ms  AXButton Done  [locked]
+    5268  ok   sleep 0.5  503 ms    [locked]
+    5440  ok   press Unlock  172 ms  AXButton Unlock  [keyopen]
+    5440  ok   wait keyopen  0 ms    [keyopen]
+    5743  ok   sleep 0.3  303 ms    [keyopen]
+    5815  ok   drop npic.png  73 ms    [working]
+    5978  ok   wait emergencyopen  163 ms    [emergencyopen]
+    6380  ok   sleep 0.4  402 ms    [emergencyopen]
+    6490  ok   type Vault name  110 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 12:41:30.007 unlock: files levelled, 4 ms
+[vulti] 12:41:30.007 unlock: inbox taken in, 0 ms
+[vulti] 12:41:30.018 unlock start: vault opened, 10 ms
+[vulti] 12:41:30.018 unlock start: quick memo loaded, 0 ms
+[vulti] 12:41:30.138 auto browser cancelled
+[vulti] 12:41:30.140 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:30.151 unlock: device started, 143 ms
+[vulti] 12:41:30.151 auto browser ready
+    6862  ok   press Open  372 ms  AXButton Open  [unlocked]
+    6862  ok   wait unlocked  0 ms    [unlocked]
+    6862  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice true, two false  [unlocked]
+    6862  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+[vulti] 12:41:30.349 auto browser cancelled
+[vulti] 12:41:30.352 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:30.360 auto browser ready
+    7031  ok   press Lock  169 ms  AXButton Lock  [locked]
+    7031  ok   wait locked  0 ms    [locked]
+    7440  ok   sleep 0.4  408 ms    [locked]
+    7614  ok   press Unlock  174 ms  AXButton Unlock  [keyopen]
+    7614  ok   wait keyopen  0 ms    [keyopen]
+    7917  ok   sleep 0.3  303 ms    [keyopen]
+    7944  ok   drop ncode.png  26 ms    [emergencyopen]
+[vulti] 12:41:31.548 auto: not one of this device's hosts
+[vulti] 12:41:31.549 auto: locked: connection dropped: closed
+    8987  ok   sleep 1  1043 ms    [emergencyopen]
+    9098  ok   type Passphrase  111 ms  22 characters, the field holds 22  [emergencyopen]
+    9214  ok   type Vault name  116 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 12:41:32.803 unlock: files levelled, 2 ms
+[vulti] 12:41:32.803 unlock: inbox taken in, 0 ms
+[vulti] 12:41:32.810 unlock start: vault opened, 7 ms
+[vulti] 12:41:32.810 unlock start: quick memo loaded, 0 ms
+    9390  ok   press Open  175 ms  AXButton Open  [working]
+[vulti] 12:41:32.922 auto browser cancelled
+[vulti] 12:41:32.923 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:32.935 unlock: device started, 131 ms
+[vulti] 12:41:32.935 auto browser ready
+    9548  ok   wait unlocked  159 ms    [unlocked]
+    9548  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice true, two false  [unlocked]
+    9548  DONE
+exit 0

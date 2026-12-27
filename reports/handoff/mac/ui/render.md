@@ -193,3 +193,23 @@ No scene plays a swipe: it takes two fingers, in any program that uses `v.pages_
 2. Let go and catch it again at once.
 3. A list in the page still scrolls up and down, also when the fingers go a little askew.
 4. With VoiceOver, on a change of page: is the new page read at once, does the frame round the item lie where the item comes to rest, and does it bother that it is there up to 0.7 s before the item is?
+
+## 5i. After the fifth run: what to run again (`vulti/ui-motion` `4c2c2f58`)
+
+Compare with `d07d9792` where it says "before". No figure below was measured by me; the causes of 1 and 4 are read from your recordings and the code.
+
+| | What was wrong | What changed | Run | Wanted |
+|---|---|---|---|---|
+| 1 | `sheet`, `lock`: 6 late frames each, always the second picture after a rest | Your files show it: the first picture after a rest is on the display 2 refreshes after its time, those of a stream 3. The second frame now goes out at once behind the first, for half a refresh later | `./ui-frames --seconds 6 push pages sheet rows lock`, three times | 0 or 1 in each |
+| 2 | A page swiped away turned see-through, a darker strip at the right | A page with an opaque ground stays opaque and goes out at the edge | `swipe.blood` again, let go past half | no mixing of the two, no strip |
+| 3 | A frame that got no drawable was not drawn again | It comes again by itself after 16 ms, then more slowly. This may be the old text while another window comes and goes: not proved | `mac_smoke_tests`; the film "another window comes and goes", two films, now and before | 9 of 9; no old text beyond 60 ms |
+| 4 | Double arc in a covered window | The frame without the arc goes with the window's transaction, not through the queue | `covered`, 8 launches | 0 of 8. If it is still 8, leave it: nobody sees it, and I take the change out |
+| 5 | The badge in `pages` was cut off at the page's left edge | It is cut off only by the window's place for pages. The leaving page may still cover it for a moment | look at 8 pictures | not cut off |
+
+**6. The first letter after a rest: a trial, no mend yet.** I do not know the cause. Three programs' worth of one binary, Instruments, three recordings each, `ui-frames pause`:
+
+- as it is; `BLOOD_UI_REST=tx` (the first frame after a second of rest goes with the window's transaction); `BLOOD_UI_REST=keep` (the layer keeps its pictures while at rest).
+- For each: after-rest, 0.3 s and 60 ms, and the memory 5 s after the last letter. `keep` will cost memory at rest, so it only tells where the time goes.
+- `ui-frames pause` now counts the letters for which Metal names no time of display, instead of leaving them out. Their latency only Instruments tells.
+
+**7. Nothing to do:** `motion.sh broken` misses "forgets-too-late" on a Mac because the test that notices it searches the process's own memory, which it does on Linux only; there all 8 are noticed.

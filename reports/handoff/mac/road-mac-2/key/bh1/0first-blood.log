@@ -1,0 +1,63 @@
+== SCRATCH/mac3/e76/ek/s/first.blood
+ok   wait locked    [locked]  @1798375782597
+ok   axout AXEnhancedUserInterface    [locked]  @1798375782597
+ok   sleep 0.3    [locked]  @1798375782897
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]  @1798375782898
+ok   tree   
+    AXStaticText software key
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXButton Help: How Vulti works
+    AXTextField Site, App or File
+    AXButton Get (disabled)
+    AXPopUpButton Add
+    AXButton Help: While locked
+    AXButton Unlock
+    AXButton Scan
+    AXStaticText Needs your key
+    AXButton Help: Unlocking
+    AXStaticText Version ? (?)
+    AXButton Inbox  [locked]  @1798375782898
+ok   shot 11-locked-home    [locked]  @1798375782898
+ok   press Unlock    [keyopen]  @1798375782899
+ok   wait keyopen    [keyopen]  @1798375782899
+ok   sleep 0.3    [keyopen]  @1798375783201
+ok   shot 12-keyopen    [keyopen]  @1798375783201
+ok   drop picture.png    [emergencyopen]  @1798375783396
+ok   wait emergencyopen    [emergencyopen]  @1798375783396
+ok   sleep 0.4    [emergencyopen]  @1798375783797
+ok   type Vault name    [emergencyopen]  @1798375783798
+ok   press Open    [unlocked]  @1798375784015
+ok   wait unlocked    [unlocked]  @1798375784015
+ok   sleep 0.5    [unlocked]  @1798375784521
+ok   nav add    [unlocked]  @1798375784521
+ok   sleep 0.8    [unlocked]  @1798375785326
+ok   tree   
+    AXStaticText software key
+    AXTextField Site
+    AXTextField Username
+    AXTextField Password
+    AXButton Reveal
+    AXButton Generate password
+    AXTextField Notes
+    AXPopUpButton Label, No label
+    AXCheckBox Quick access
+    AXHeading One-time code
+    AXButton Scan QR code
+    AXButton Enter setup key
+    AXHeading Other two-factor
+    AXStaticText Method
+    AXPopUpButton Method, None
+    AXButton Cancel
+    AXButton Save (disabled)  [unlocked]  @1798375785326
+ok   type #0    [unlocked]  @1798375785328
+ok   type #1    [unlocked]  @1798375785330
+ok   type #2    [unlocked]  @1798375785331
+ok   type #3    [unlocked]  @1798375785333
+ok   shot 13-form    [unlocked]  @1798375785333
+ok   press Save    [unlocked]  @1798375785663
+ok   waitentries 1  1 entries  [unlocked]  @1798375785663
+ok   waitquick 10    [unlocked]  @1798375785664
+ok   sleep 0.6    [unlocked]  @1798375786264
+ok   rows   amber.example|ada@mail.example  | query ""  [unlocked]  @1798375786264
+ok   compare amber.example  site, username, password, notes as typed  [unlocked]  @1798375786265

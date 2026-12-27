@@ -83,10 +83,11 @@ fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(t) = s.items.link else { return }
     // CodeLinkViews.swift:60
     let wide = s.sheet_wide()
-    sheet(s, mut v, s.t("Add code to"), 0.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
+    sheet(s, mut v, s.t("Add code to"), 545.0, c, { mut v => say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel) }) { mut v =>
         let body = app.look.font(app.look.BODY, ui.FACE_REGULAR)
         app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
             if !t.issuer.is_empty() { plain_row(mut v, "for", s.t("For"), app.look.fit(mut v, t.issuer, body, wide - 160.0), c) }
+            if !t.issuer.is_empty() && !t.account.is_empty() { app.look.rule(mut v, "l", c) }
             if !t.account.is_empty() { plain_row(mut v, "account", s.t("Account"), app.look.fit(mut v, t.account, body, wide - 160.0), c) }
         }
         let (first, rest) = link_logins(s, t)

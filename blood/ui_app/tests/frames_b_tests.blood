@@ -66,7 +66,7 @@ test "the pages of the Mac's reference, in its two windows: each is there, with 
             thing("0c01", item.CARD, "", [("issuer", "Test Bank"), ("cardholder", "Ada Example"), ("number", "4111 1111 1111 1111"), ("expiry", "12/30"), ("cvv", "123")], "")
             thing("0c02", item.IDENTITY, "Test passport", [("document", "Passport"), ("name", "Ada Example"), ("number", "X0000000")], "")
             thing("0c03", item.WIFI, "TestNet", [("ssid", "TestNet"), ("password", "made up words")], "")
-            thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("private", "made-up-value-1")], "")
+            thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("secret", "made-up-value-1")], "")
             file("0f01", "Contract", "Contract.pdf", "application/pdf", 48000, "Papers")
         ], T0 + 6)?
         w.settle()

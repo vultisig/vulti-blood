@@ -15,7 +15,7 @@ a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a 
 the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
 a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
 the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0))/SHEET/~at every size
-the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 76.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
+the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 53.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
 items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
 items: a date that is none is saved~app/work_items.blood~s/        if x != was { return false }//~an ID's dates
@@ -170,3 +170,18 @@ form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32
 form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
 form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
 form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
+value rows: as high as before~app/screens/entry.blood~s/^const VALUE_ROW: f32 = 37.5/const VALUE_ROW: f32 = 38.0/~rows with values, as on a Mac
+value rows: no line between the fields of a card~app/screens/items.blood~s/if !first { app.look.rule(mut v, .r-..f.key.., c) }//~rows with values, as on a Mac
+value rows: the copy sign as wide as any~app/screens/look.blood~s/"", 16.0) }/"", 28.0) }/~rows with values, as on a Mac
+value rows: the code's name in the middle~app/screens/codes.blood~s/top: 10.0/top: 17.0/~rows with values, as on a Mac
+files: no line between folders and files~app/screens/folders.blood~/over-file/d~rows with values, as on a Mac
+files: a folder's box as high as another~app/state.blood~s/PILLS + 4.0/PILLS/~rows with values, as on a Mac
+wipes: the codes of an import are copied, and the copies wiped~app/screens/import_codes.blood~s/for t in mut all { std.text.zeroize(mut t.secret) }/for i in 0..all.len() { let t = all[i]; std.text.zeroize(mut t.secret) }/~a wipe of a copy is noticed
+wipes: the photos are copied, and the copies wiped~app/screens/photos.blood~s/for p in mut all { p.zeroize() }; all.clear()/for i in 0..all.len() { let p = all[i]; p.zeroize() }; all.clear()/~a wipe of a copy is noticed
+wipes: the network of a join code is let go of at each drawing~app/screens/items.blood~s/^    wipe_item(move it)$//~a network's join code and the look
+wipes: an item's old value is let go of in Save~app/work_items.blood~s/ is .Some(x) { let y = move x; std.text.zeroize(mut y) }/ is .Some(x) { let _ = move x }/~a network's join code and the look
+rows: a file's row goes by its place~app/screens/folders.blood~s/v.row("file-${e.id}"/v.row("file-$i"/~a held file's row
+rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.items.rows.carry.is_empty() .. s.items.rows.carry != id { return }//~a held file's row
+rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
+rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
+rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click

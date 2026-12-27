@@ -1,0 +1,17 @@
+run vault    lock->drop  code up->drop  drop->C open  C open->B open   (ms)
+1   name-renamed     63          69          6622          -662   FAIL 0
+1   three-made       65         350          5330         -2927   FAIL 0
+1   two-added       175          70          9376          -945   FAIL 0
+2   name-renamed    287          58          9744           911   FAIL 0
+2   three-made      433          83          6304          2598   FAIL 0
+2   two-added       161          68          5647          1254   FAIL 0
+3   name-renamed    169          64          4542          1569   FAIL 0
+3   three-made       61         128          4591         -2761   FAIL 0
+3   two-added        60         130          4034         -1355   FAIL 0
+4   name-renamed    138          64          4328            20   FAIL 0
+4   three-made       67         375          3502         -1063   FAIL 0
+4   two-added        66         108          2888         -1591   FAIL 0
+5   name-renamed     62         501          2773         -1623   FAIL 0
+5   three-made      645          74          3459          1298   FAIL 0
+5   two-added       160          79          6648         -1144   FAIL 0
+at or under 66 ms: 6 of 15 [60, 61, 62, 63, 65, 66, 67, 138, 160, 161, 169, 175, 287, 433, 645]

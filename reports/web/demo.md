@@ -6,7 +6,7 @@ Open `web-demo/page/` from any web server (not as a file). **Is it the latest?**
 
 Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
 
-**Built from** main at `eb226c6e` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
+**Built from** main at `b8a684f3` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -53,6 +53,32 @@ Now:
 
 **Not offered by the app** at these steps, so not there: Print and Copy (its text says "Print it", but there is no button), words to write down (the passphrase is the person's own), dragging the key's picture out of the window (row 127).
 
+## Dropping
+
+The owner: "drag and drop didn't work (off and on)". **It was the page, and it went by the place, not by chance:** each place worked every time or never. `web-demo/drops.cjs` drops real files through the browser's own drag (Chromium's `Input.dispatchDragEvent`), drags from the shelf, and takes the phone in the hand.
+
+| | Before | Now |
+|---|---|---|
+| A key's picture on the Scan page: laptop, Phone, Phone 2; with the panel open | 24 of 24 | 120 of 120 |
+| A file on the open list: laptop, Phone | **0 of 12** | 60 of 60 |
+| A file right after load; right after Add a phone | **0 of 20** | 20 of 20 |
+| The phone dragged onto the laptop's code by its screen | **0 of 2** | 10 of 10 |
+| ... by its frame, by its name | 4 of 4 | 20 of 20 |
+| A file on a vault's locked home | not counted | 30 of 30 |
+| On the phone's frame; 20 points beside it | not counted | 60 of 60 |
+| Two files at once; a folder of two | not counted | 5 of 5; 3 of 3 |
+| On the phone while a key is hidden on the laptop | not counted | 15 of 15 |
+| A key from the shelf onto the locked phone | not counted | 30 of 30 |
+| The other device took it instead | 0 of 10 | 0 of 10 |
+
+- A file from outside now goes the app's own way for a drop, as on a Mac: into the vault, or it waits for the next unlock. Before, the page passed on pictures alone, and on a few screens alone.
+- A phone could be taken only by its edge, 9 points wide; now by its screen too, while there is a code to hold it to.
+- A drag from the shelf that was cut short could hand over the shelf's old thing at the next drop from outside. By reading the code; mended, not counted.
+- **Not joined:** the watch takes nothing and says so. A picture dragged out of another web page may hold no file; the page says so. Files over 64 MiB. A drop between devices goes to the nearest within 48 points, and else nowhere.
+- **As on a Mac, and maybe not what a visitor expects:** an emergency key dropped from outside on the LOCKED HOME is saved as a file, it does not open the vault; for that it goes on the Scan page. From the page's shelf it does open it. On "Choose a picture to hide it in" the page hands a dropped picture to the app's chooser: the app's own drop does not read it there.
+
+Chromium on Linux alone; a drag from a Mac's Finder, Safari and Firefox not tried.
+
 ## Every way to a vault
 
 Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first login.
@@ -91,7 +117,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad in two runs of three. In the third the app drew its progress at 10 frames a second while a key was hidden, and the check wants more than 10; the others had 13 and 17. The visits, beside those of "Every way to a vault":
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -122,7 +148,7 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 10 to 30 frames a second, by the machine's load. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
+- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 60 frames a second, but for about a second soon after the start, the stand-still below: 35, 4, 24, then 60 each second; beside another visit 48, 0, 0, 30, then 60. The build before has the same. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -157,6 +183,7 @@ If it says "This browser could not start the demo", send the console's line.
 . <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
 node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
+node web-demo/drops.cjs                                # 383 drops, two minutes
 ```
 
 `web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.

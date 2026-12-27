@@ -189,3 +189,64 @@ test "an ID's date in the desktop's own field: it has the day, what is chosen th
         w.s.close()
     }
 }
+
+test "a held file's row stays that file's when the list changes under it; no other is carried meanwhile, and one whose row went does not hold up the next" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        let (x, y) = middle(mut w, "Passport")
+        input(mut w, .Down { x, y })
+        input(mut w, .Move { x: x + 20.0, y })
+        assert w.s.items.rows.carry == "0b0b0b02"
+        // Another device's file comes in, before it in the vault and in the list.
+        let was = w.s.entry("0b0b0b02")
+        w.s.open.save_all([app.items_tests.file("0a0a0a01", "Lease", "")], T0 + 9)?
+        w.s.fill()
+        w.settle()
+        assert w.s.entry("0b0b0b02") != was
+        w.draw()
+        input(mut w, .Move { x: x + 40.0, y })
+        assert w.s.items.rows.carry == "0b0b0b02" && w.s.items.rows.at_x == x + 40.0
+        row(mut w, .Carry { id: "0a0a0a01", x: 1.0, y: 1.0 })
+        assert w.s.items.rows.carry == "0b0b0b02" && w.s.items.rows.at_x == x + 40.0
+        input(mut w, .Up { x: x + 40.0, y })
+        assert w.s.items.rows.carry.is_empty()
+        // As after a drag that never said that it ended.
+        w.s.items.rows.carry = "0b0b0b02"
+        let (nx, ny) = middle(mut w, "Lease")
+        input(mut w, .Down { x: nx, y: ny })
+        input(mut w, .Move { x: nx + 20.0, y: ny })
+        assert w.s.items.rows.carry == "0a0a0a01"
+        input(mut w, .Up { x: nx + 20.0, y: ny })
+        assert w.s.items.rows.carry.is_empty()
+        w.s.close()
+    }
+}
+
+test "a file's row is opened by a click, also one that trembles; a pull that comes back is none" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        let (x, y) = middle(mut w, "Passport")
+        input(mut w, .Down { x, y })
+        input(mut w, .Move { x: x + 60.0, y })
+        assert !w.s.items.rows.carry.is_empty()
+        input(mut w, .Move { x: x + 1.0, y })
+        input(mut w, .Up { x: x + 1.0, y })
+        w.settle()
+        assert w.s.path.is_empty() && w.s.items.rows.carry.is_empty()
+        input(mut w, .Down { x, y })
+        input(mut w, .Move { x: x + 2.0, y })
+        input(mut w, .Up { x: x + 2.0, y })
+        w.settle()
+        let n = w.s.path.len()
+        w.s.close()
+        assert n == 1
+    }
+}

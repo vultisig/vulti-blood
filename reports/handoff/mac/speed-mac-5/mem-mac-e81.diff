@@ -1,0 +1,70 @@
+diff --git a/mac/differential/examples/speed.rs b/mac/differential/examples/speed.rs
+index 85becdb6..70cc3d85 100644
+--- a/mac/differential/examples/speed.rs
++++ b/mac/differential/examples/speed.rs
+@@ -144,18 +144,17 @@ impl IdentityKeyProvider for Me {
+     fn sign(&self, m: Vec<u8>) -> Result<Vec<u8>, VultiError> { use vulti_core::pairing::IdentityKey; Ok(self.0.sign(&m).unwrap()) }
+ }
+ 
+-/// What this process holds, and the most it held since the last time it was asked; KB.
++/// macOS: the footprint (what Activity Monitor calls Memory) now and its most since the last time it was asked; MB.
+ fn held(step: &str, first: &mut u64) {
+-    let s = std::fs::read_to_string("/proc/self/status").unwrap();
+-    let of = |k: &str| s.lines().find_map(|l| l.strip_prefix(k)).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap();
+-    let (now, most) = (of("VmRSS:"), of("VmHWM:"));
++    extern "C" { fn vb_mem(out: *mut u64); fn vb_mem_reset(); fn vb_malloc(out: *mut u64); fn malloc_zone_pressure_relief(z: *mut std::ffi::c_void, goal: usize) -> usize; }
++    let of = || { let mut o = [0u64; 3]; unsafe { vb_mem(o.as_mut_ptr()) }; o };
++    let [now, most, rss] = of();
+     if *first == 0 { *first = now; }
+-    // What is freed but not given back to the system goes: near to what is in use.
+-    extern "C" { fn malloc_trim(pad: usize) -> i32; }
+-    let used = if std::env::var("TRIM").is_ok() { unsafe { malloc_trim(0) }; let s = std::fs::read_to_string("/proc/self/status").unwrap(); s.lines().find_map(|l| l.strip_prefix("VmRSS:")).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap() } else { now };
+-    let mb = |x: u64| (x as f64 - *first as f64) / 1024.0;
+-    println!("| {step} | {:.1} | {:.1} | {:.1} |", mb(now), mb(most), mb(used));
+-    std::fs::write("/proc/self/clear_refs", "5").unwrap();
++    let used = if std::env::var("TRIM").is_ok() { unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) }; of()[0] } else { now };
++    let mb = |x: u64| (x as f64 - *first as f64) / 1048576.0;
++    println!("| {step} | {:.1} | {:.1} | {:.1} | rss {:.1} |", mb(now), mb(most), mb(used), rss as f64 / 1048576.0);
++    if std::env::var("ZONES").is_ok() { let mut o = [0u64; 2]; unsafe { vb_malloc(o.as_mut_ptr()) }; println!("|   zones: in use {:.1}, held {:.1} |", o[0] as f64 / 1048576.0, o[1] as f64 / 1048576.0); }
++    unsafe { vb_mem_reset() };
+ }
+ 
+ fn memory() {
+@@ -195,6 +194,7 @@ fn memory() {
+         held("locked: the session ended", &mut first);
+         drop(l); drop(v);
+         held("the log and the vault ended", &mut first);
++        if let Ok(s) = std::env::var("HOLD") { std::thread::sleep(std::time::Duration::from_secs(s.parse().unwrap())); held("all ended, later", &mut first); }
+     } else {
+         let v = b("vault_from_bytes").number(&[p[0]], &[]);
+         let l = b("vault_log_from_bytes").number(&[p[4]], &[]);
+@@ -219,6 +219,7 @@ fn memory() {
+         held("locked: the session ended", &mut first);
+         end(l); end(v);
+         held("the log and the vault ended", &mut first);
++        if let Ok(s) = std::env::var("HOLD") { std::thread::sleep(std::time::Duration::from_secs(s.parse().unwrap())); held("all ended, later", &mut first); }
+     }
+ }
+ 
+diff --git a/mac/differential/speed/shim.c b/mac/differential/speed/shim.c
+index e0434ef8..b57242c6 100644
+--- a/mac/differential/speed/shim.c
++++ b/mac/differential/speed/shim.c
+@@ -4,3 +4,17 @@
+ #include <string.h>
+ int blood_op(const char *name) { for (int i = 0; i < OPS; i++) if (!strcmp(FN[i].name, name)) return i; return -1; }
+ int32_t blood_call(int op, const uint8_t **a, size_t *n, uint64_t *x, uint8_t *out, size_t cap) { return FN[op].call(a, n, x, out, cap); }
++
++/* e60: this process's footprint, now and the most since the last reset. */
++#include <libproc.h>
++#include <unistd.h>
++#include <string.h>
++#include <sys/resource.h>
++extern int proc_reset_footprint_interval(pid_t);
++void vb_mem(unsigned long long *o) { struct rusage_info_v4 r; memset(&r, 0, sizeof r); proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&r); o[0] = r.ri_phys_footprint; o[1] = r.ri_interval_max_phys_footprint; o[2] = r.ri_resident_size; }
++void vb_mem_reset(void) { proc_reset_footprint_interval(getpid()); }
++#include <malloc/malloc.h>
++#include <mach/mach.h>
++/* bytes of all zones that are in use, and that the zones hold. */
++void vb_malloc(unsigned long long *o) { vm_address_t *z = 0; unsigned n = 0; o[0] = o[1] = 0; if (malloc_get_all_zones(mach_task_self(), 0, &z, &n)) return;
++  for (unsigned i = 0; i < n; i++) { malloc_statistics_t t = {0}; malloc_zone_statistics((malloc_zone_t *)z[i], &t); o[0] += t.size_in_use; o[1] += t.size_allocated; } }

@@ -763,6 +763,56 @@ key image dragged OUT to Finder (127, known: not built). Try it right after laun
 runs, with the window in the back, and from a second screen. If one is off and on, say what differs when it fails
 (`ui-shell-probe` output, Console lines of the app). Do the same once in the released Swift app for comparison.
 
+**78. The copy on com.apple.NSEventThread: whose is it? (2026-12-27, from secure, after secure-mac-3.md).**
+Part 11 of `reports/handoff/mac/ui/secure.md`, four short runs, test text only: (a) the same one-event text into an
+NSSecureTextField alone; (b) into our probe with NO field focused, so no code of ours takes the text; (c) a paste
+(Cmd+V) in place of the event; (d) whether later keys write over the copy. Then once the experiment's Swift build with
+a test vault. Say for each: copies on that thread's stack after Lock, of how many runs. Also `motion.sh broken` again:
+8 of 8 should be noticed now.
+
+**79. Drag and drop with the mended toolkit (2026-12-27, to 77).** Four toolkit faults that make a drag work off and
+on were mended on Linux only: `vultisig/blood` `vulti/ui-system` at `a350b25c` (holds d07d9792); page
+`reports/ui/system-drags.md`. Build the app with `UI_REV=a350b25c` and do 77 with it; before that `sysprobe check`
+(72 ok expected), `check ask=1` once (it may crash; the page says so), and system.md step 5, points 2 and 3 by hand,
+10 times each. Try each of the four as the page tells: a QUICK pull inside the list; a drag out begun at once after a
+click; files let go at once over the list; a drop while a sheet or a banner is up. The key's picture or a code dragged
+OUT (127) is not in the app yet.
+
+**80. Render's mends for your eight points (2026-12-27).** `vultisig/blood` `vulti/ui-motion` at `4c2c2f58` (on
+d07d9792; never compiled on a Mac). The rerun list is `reports/handoff/mac/ui/render.md` 5i, six short points; 1, 2
+and 3 matter most: late frames in `sheet` and `lock` (a second frame now follows the first at once); the first letter
+after a rest with `BLOOD_UI_REST=tx` and `=keep`, to tell where the time goes; the swipe back, where a page with an
+opaque ground must stay opaque. Then the covered double arc (if still 8 of 8 it is taken out), a frame without a
+drawable, `glyph_budget`. Note: `vulti/ui-all` is now `a350b25c` (d07d9792 plus the drag mends, entry 79); 4c2c2f58
+is beside it, not in it. Also a11y's `settable.swift` once more when its new hash is named: Name and the note yes,
+Password no.
+
+**81. Where 17 MB stay in use when everything has ended (2026-12-27, from the library session, after speed-mac-4.md).**
+A few minutes, no patch, with `mem-mac.diff` and `ZONES=1` at 10,000 logins: (a) `BLOOD_THREADS=1` and then
+`BLOOD_THREADS=18` before `speed memory blood`: the zones line of "the log and the vault ended". (b) `HOLD=60`, moved
+to after "the log and the vault ended"; meanwhile `heap -s <pid> | head -40` and `vmmap -summary <pid>`: which sizes
+and how many; with `MallocStackLogging=1` also `malloc_history <pid> -allBySize | head -60`. On Linux it is 0.2 MB
+with any thread count, so it is macOS or the 0.0.23 runtime.
+
+**82. Three devices again, and the harness's own Bonjour type (2026-12-27, from networking, after road-mac-2.md).**
+(a) `trio.sh` 5 times from main `b53a0f06` or later (rebuild first), with `VULTI_STAMPS=1`, keeping all nine
+programs' logs: two faults that fit the hang are mended (the port of a name announced again within a second of its
+goodbye was never asked again; a host that ended after the hello without a word blocked its name for the next
+device). Not proven to be the cause; the 66 ms are not explained. Page `reports/net/trio-hang.md`.
+(b) BEFORE any rerun of the released app's Swift test harness with `--auto`: apply `reports/net/harness-type.patch`
+(how: `reports/net/harness-type.md`; applies at 3f6bfc16; type `_vbharness._tcp` for the VultiHarness target alone;
+never compiled). Before the first run `strings VultiHarness | grep -c '_vulti\._tcp'` must say 0.
+(c) `reports/net/nearby-copies.patch` for `mac/ui-shell/nearby/broken-copies.sh`: without it one copy breaks a line
+that is gone and the script fails.
+
+**83. Accessibility: focus after a sheet, a held key, Password's selection (2026-12-27).** `vultisig/blood`
+`vulti/ui-a11y` at `a280c9a6` (holds ui-all a350b25c; never compiled on a Mac). Before it goes into ui-all:
+(1) `settable.swift` on the probe: Name and the note "settable yes", Password "no" (still 0 characters, no range).
+(2) In the app, with VoiceOver or by eye: Search has the cursor, open Settings, Escape: the cursor is in Search
+again. With a password being typed in a sheet that closes by itself: no field has it, Tab goes to the first control,
+and VoiceOver says where it is. (3) Return held down on a button that opens a sheet: one press; say what the released
+Swift app does there (difference 23 says "not measured").
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1089,6 +1139,150 @@ password. a11y: `run.sh` 24 yes, 0 NO; selection settable on Name and the note (
 note whole right after a sheet; `***both***` still drawn wrong. Run 4's findings here: covered double arc still 8 of
 8; first letter after a rest late by 5.0, 6.6, 6.1 ms; old text in a film not seen in 2 films (nor in the old build
 today). Not run: Reduce Motion (a system setting), secure part 9, input methods.
+
+**77, where (the owner to the Mac session, 27 Dec about 12:30 UTC, his words):** "Drag and drop files in the file list /
+Drag off the key or code / Drag it them on / Drag on files". Read by the Mac as four places: (1) files dragged about
+inside the file list (row 114); (2) the key's picture or the code dragged OUT of the app (row 127: not built in the
+Blood app); (3) the key or code dragged ONTO the app (rows 17, 133, 40); (4) files dragged ONTO the app (rows 40, 104).
+Asked which app, he said: "Vulti blood": so NOT the released app. Two programs on this Mac carry that name: "Vulti Blood"
+(the Swift screens on the Blood core, signed 26 Dec, open since then with his hand-made test vault) and "Vulti Blood
+Screens" (the Blood screens, this morning's bundle from `93d9c4cf`, in which he added a test vault at noon). Which of
+the two is asked.
+
+**76 (rebuild), 75(a), 61, 55(1), 57** (Mac, 27 Dec, main `782f032a` in fresh folders, toolkit `4b4cde86`; NO timings: a
+measuring run was beside it): `road-mac-2.md` and folder. The app and its network build; `walk.sh` 489 lines, 0 FAIL.
+75(a): **trio over the network, 5 runs with stamps: 169 and 0, 161 and 8, 161 and 8, 161 and 8, 169 and 0.** 3 of 5
+HANG: `642e5641` does not cure it on this Mac. Each at the last step: B shows its code and stays at `hosting`, C at
+`working`, then "The other device stopped"; 4 FAIL a side; once the renamed vault, twice `two-added` (new there). No
+"Not linked" in any of the 5. C never opened, so "how long after B's expect" has no answer. A lead, not proof: C took
+B's code 54, 58, 66 ms after its own lock in the 3 hangs; of 15 vaults 3 of the 7 at 66 ms or less hung, 0 of the 8
+above: a 1 s wait between C's lock and its `drop` would test it. `pair.sh` once 184 and 1 (a script race: A's unlock
+ended 201 ms after B had locked; `app-mac.sh` still exits 0). Automatic sync 28 and 0.
+61: the signed first app: NO new connection (0 lines in pair, trio, sync; 2 in entry 57, its listener noting a change
+of network path). The audit: **yes, `_vulti._tcp` was used before `34f2a8ff`, in 7 runs, all on 26 Dec between 17:15
+and 20:30 local, all the released app's own Swift test harness (`--auto`)**: ap-off, ap-on, real-off auto, real-on
+auto, past-whole-on-1, past-whole-off-1, past-whole-off-2. No Blood-app run used it. A released app on this network
+could have seen those announcements; the harness lets in only its own test devices. **Running the harness's `--auto`
+part again announces the released type again.**
+55(1): **tailcat comes up in the real signed bundle** (a renamed scratch copy): the relay map read, one relay
+connection held 65 s, `tailcat.identity` made. 3 public TCP connections. Only the map's first region probed (to stay
+under 4): the nearest-region choice and reaching another device by the relay are untested.
+57: **the emergency key works both ways** (Swift host, Blood host: both devices open the vault with the new key); "Make
+a new code and key" on a vault of one: 41 and 0 in Swift, 42 and 0 in Blood; the old picture refused. FINDING: with
+Blood as host the Swift device does not open its Scan page by itself: Blood sends `bye` without the `scan_ask`; the
+ask comes only after the guest scanned by hand (once the Swift app waited 142 s). Swift to Blood is fine. Seen with
+the walk only. Not run: the second part of `app-mac.sh`; the key by a code; three devices; tailcat between two devices.
+
+**64, 60, 72(a), 72(b), 66's sizes** (Mac, 27 Dec, main `782f032a`, toolkit `d07d9792`, fork 0.0.23; load 1.3 to 3.9):
+`baseline-mac.md`, `speed-mac-4.md` and folders. The newer `e1ff7a76` (it changes `mac/blood-ffi`) was NOT measured.
+64: first reconcile at 10,000 with the unlock: core Blood 0.16 s (was 1.91 in speed-mac-3), the Rust 3.85: 0.04. The
+app: all 10,000 in the list 0.32 s after the other device's answer (Swift 5.1 s). No figure of speed-mac, -2 or -3
+came from a stale program (each library had a new folder).
+60 and 72(a), Swift test build (a real window) / Blood by `compare.sh` (NO window, no graphics card), at 1,000 and at
+10,000: unlock answer to full list 672 / 125 and 5,148 / 318 ms; until settled 1,112 / 1,208 and 5,579 / 2,689; open
+one letter 68 / 0.7 and 664 / 0.7; first search letter 99 / 0.4 and 146 / 0.8; **open a login, settled 192 / 270 and
+217 / 696**; save a login 229 (settled 321) / 309 and 824 (857) / 826; memory locked after start 42 / 8 and 43 / 9
+MB; **list at rest 132 / 82 and 313 / 504**; after a save 151 / 87 and 713 / 585; locked again 141 / 83 and 482 /
+436; vault folder 8.8 / 8.9 and 82.5 / 83.3 MB. ("Settled": Blood's counts all background work, Swift's the main
+thread's.) Start to first window: Swift 143 to 147 ms; Blood's not timed here (its window makes itself active). Disk:
+Swift bundle 57,768,072 bytes, Blood's 18,056,480 WITHOUT AutoFill. Blood loses: memory with 10,000 open; the work
+left after opening a login; the helpers (355 and 338 kB against 96 and 76); a code on the page (entry 69).
+72(b), core at 10,000, MB above the start, Rust / Blood main / both patches: at rest 122 / 139 / 140; after a save's
+reconcile 179 / 214 / 204; locked 179 / 212 / 201; peak in the first reconcile 194 / 212 / 200. Times, ms: core part
+of a save 287 / 99.5 / 98.7; reconcile of one changed login 121 / 48.4 / 47.9; lock 1.61 / 1.04 / 1.19.
+`give-back.patch` has no case on the Mac (`malloc_zone_pressure_relief` freed nothing measurable); the 10 MB fit
+`trim-opened.patch` (only the two together measured). CAUSE: macOS's allocator keeps large freed blocks: with
+`MallocLargeCache=0` (one run each) Blood's app at 10,000 goes 504 to 97 MB with the list open, 436 to 23 locked
+(Swift 313 to 138); price: a core save about 15 % slower, an app save 852 ms for 826. Blood really in use at rest:
+80 MB against the Rust's 56. Over 1.05 of the Rust: `entryIndex` of a save's new list 1.16 (was 0.97),
+`EntryIndex.init` 1.07. Not run: Blood in a window with a large vault; Blood's AutoFill size (needs a profile);
+shell.md section 11 rows 3 to 6; the patches one by one.
+
+**A rule from the owner (to the Mac session, 27 Dec about 14:10 UTC, after the figures of 72(b)), his words:** "I think as
+a rule I prefer user-speed over device ram usage." Read by the Mac: where a memory saving costs time a person feels
+(the `MallocLargeCache=0` run: 504 to 97 MB for a save about 15 % slower; `give-back.patch`'s 15 to 27 ms a save), speed
+wins; savings that cost no such time stay welcome.
+
+**79** (Mac, 27 Dec, main `dc1a95b9`, `UI_REV=a350b25c`; no timings): `ui/system-mac-8.md` and folder.
+**NEW FAULT at `a350b25c`: after one drop in a window, files let go over an open sheet are accepted and LOST**: in the
+app with Settings open 10 of 10 drops said "taken", 0 files added (the old toolkit sent them back). Cause:
+`send_drop_verdict` (`pkg/ui/app/system.blood`): the drop's own last "over" stores "no" again, so the next drag's "no"
+is never sent to the Mac side. A 4-line scratch mend (`system-mac-8/mend-verdict.diff`): a drag held 0.6 s over
+Settings goes back 5 of 5, all 50 pulls and drops still work; files thrown at a sheet and let go AT ONCE still vanish
+5 of 5 (the answer is yes until Blood has replied).
+`sysprobe check` twice: 70 ok, 2 failed (72 expected); `check ask=1`: no crash, the same; the old probe (d07d9792)
+today 69 ok, 1 failed; with the scratch mend 71 ok, 1 failed. Failing: "sheet: its layer hands files on" (the new
+fault) and "alert: Return presses its only button" (also in the old probe now: the probe was not the active program).
+Toolkit tests 108 of 108. The four faults by script, old then new: (1) a quick pull inside the Files list 0 of 20,
+20 of 20; (2) a drag out with other events right behind the press 0 of 20, 20 of 20; (3) two files let go at once
+over the list 0 of 10, 10 of 10; (4) a layer over the page: AppKit asked the page anyway before, so not a real fault
+on this macOS. Slow pulls and drops 10 of 10 with both. Drops with the backup banner up work. A click on a file's row
+opens nothing (`system-row-click.patch` not in main). No real drag was made (a small library in the Mac's own copies
+stood in for the mouse and AppKit's side). A signed bundle for the owner's hand tries is built from `dc1a95b9` with
+`a350b25c`, not started (it holds the new fault).
+
+**80, 78** (Mac, 27 Dec, main `dc1a95b9`; 80 at `4c2c2f58` beside `d07d9792`, compiles with no error or warning; 78 at
+`d07d9792`): `ui/render-mac-6.md`, `ui/secure-mac-4.md` and folders.
+80, 5i: (1) **late frames in `sheet` and `lock`: NOT mended, and the mend costs something new**: at load about 2, three
+runs each, in turn: `sheet` 7, 6, 6 (before 6, 6, 6), `lock` 6, 6, 6 (before 6, 6, 6); the second frame goes out 0.2
+to 0.4 ms after the first but is still shown 16.7 ms after it. NEW: from the fourth frame after a rest, handing over
+takes 8 to 9 ms for ten or more frames in a row: 76 to 83 frames of about 450 to 470 a recording, in 8 of 8
+recordings (before: 0 in 6 of 6 now); Metal gives no display time for 2 first pictures in every `sheet` run. The Mac
+recommends taking this mend out or changing it (a guess: later frames wait for a free picture). (2) swipe back:
+MENDED, no colour mixing and no strip in 4 of 4 films (before both, 4 of 4). (3) a frame without a drawable:
+`mac_smoke_tests` 9 of 9, `glyph_budget` ok; old text in sight at most 21 and 58 ms in two films (before 25 and 60);
+the 1.0 s of run 4 appeared in neither. (4) covered double arc: still 8 of 8. (5) the badge in `pages` is still cut
+off on the way back, at the left edge of the place for pages, by up to about half. (6) first letter after a rest:
+neither trial changes it: unset 35.9, 30.7, 26.1 ms; `tx` 36.4, 31.1, 27.5; `keep` 37.3, 29.3, 28.5 (after 0.3 s: 20.7
+to 24.7); memory about 43.5 MB in all three (`keep` keeps nothing); `tx` blocks the main thread about 10 ms in that
+frame; the `pause` summary with `tx` lists the 0.3 s letters as "after-rest".
+78: **the copy is the system's.** One event of 17 made-up characters; copies on the stack of `com.apple.NSEventThread`
+while held / after Lock: (a) `NSSecureTextField` alone 3 of 3 / 0 of 3 (not a fair test: emptied by Cmd+A and Delete,
+keys themselves); (b) our probe with no field in focus 3 of 3 / 3 of 3, also after 25 s; (d) our secret field 3 of 3
+/ 3 of 3, 0 of 3 after 20 more keys or the 20-space event; the Swift test build 1 of 1 / 1 of 1. ONE key after Lock
+erased the copy, 3 of 3. In heap memory after Lock: Apple's field keeps 1 (3 of 3), the Swift build 5, ours 0. (c)
+the paste NOT run: on Cmd+V the toolkit reads the general clipboard and `BLOOD_UI_TEST_PASTEBOARD` does not cover
+pastes (the report names the small change). `motion.sh broken`: 7 of 8 at both commits: `forgets-too-late` not
+noticed, as `secret_residue_tests` returns at once unless on Linux.
+
+**82** (Mac, 27 Dec about 14:00 UTC, main `d01d1af4` built fresh, toolkit `4b4cde86`): `road-mac-3.md` and folder.
+(a) **Three devices: 169 and 0 in all 5 runs, no hang** (this afternoon 3 of 5 hung). C's lock to its `drop`, ms
+(renamed, made on three, two with one added): 63, 65, 175; 287, 433, 161; 169, 61, 60; 138, 67, 66; 62, 645, 160: 6
+of 15 at or under 66 ms, none hung (this afternoon 3 of 7 that short did). Not proof the two mends are the cause: the
+old build was not rerun as a control, and two of the three earlier hangs were at 54 and 58 ms, below today's
+shortest. The 1 s wait was not needed.
+(b) `harness-type.patch` applies at 3f6bfc16 and compiles (Debug, arm64, a scratch copy, its own bundle id). `strings
+VultiHarness | grep -c '_vulti\._tcp'`: **0** (without the patch 1); `_vbharness._tcp` is in the program. CARE: shown
+for Debug only: an optimised Swift build may keep text of 15 bytes or less inside the code where `strings` cannot see
+it: a 0 from a Release build alone proves nothing. One `--auto` run: 474 ok, 0 FAIL; `dns-sd` on `_vbharness._tcp`
+saw one instance with a random name; its sockets used this Mac's own addresses only, never port 47823. A browse of
+`_vulti._tcp` was not made (the released app is open and may announce it itself).
+(c) `nearby-copies.patch` applies; with it 26 of 26 broken copies are caught, exit 0; without it 19 of 21, exit 1
+(two copies had gone stale, not one; the patch mends both).
+
+**81** (Mac, 27 Dec, main `d01d1af4`, the library rebuilt into a fresh folder, fork 0.0.23, no patch, 10,000 made-up
+logins): `speed-mac-5.md` and folder. **What holds the 17 MB: one 1 MiB block for each of the 17 worker threads of
+Blood's thread pool, the thread's arena**, taken by `posix_memalign` in `std.rt.arena_block_new` when a worker starts
+and freed only when the thread ends; the workers were alive 60 s after everything had ended. Certain: count, size and
+stack agree (17 calls, 18,104,320 bytes, one stack: `pool_thread_entry > pool_worker_run > ... >
+worker_try_enter_with > arena_block_new > rt_host_alloc_aligned > posix_memalign`). Not the library's data, not
+macOS's cache. Zones line of "the log and the vault ended", MB in use / held / footprint over the start:
+`BLOOD_THREADS=1` 30.1 / 228.9, 232.9 / 39.1, 39.3; `=4` 33.1 / 232.9, 236.9 / 40.9; `=18` 47.2 / 252.9, 244.9 / 42.7,
+43.6; not set 47.2 / 252.9 / 43.8; the Rust 30.0 / 208.9 / 34.5 (30.0 is the vault file and the test's buffer). In
+the hold at 1 / 4 / 18 threads: 1,024 KB blocks 1 / 4 / 18 (one is the program's own); 6 KB blocks 1 / 5 / 19;
+threads 1 / 5 / 19; footprint 68.9 / 70.9 / 73.0 MB. Little of it is real memory: the footprint is about 4 MB higher
+at 18 threads than at 1 (1.9 of it stacks): about 13 MB taken but hardly touched. Address space only: 152.8 MB of
+reserved stacks for the 18 pool threads, 16 x 1 MiB `slab_chunk_new`, a 4 MiB `hot_ensure_table`. Linux's 0.2 MB: by
+reading, the same block comes from `mmap` there, which the allocator does not count. For speed-mac-4: Blood's "in
+use" without these: at rest 63 MB, not 80 (the Rust 56); locked 42, not 59 (the Rust 34); it explains little of the
+footprint gap (one thread: 136 at rest against 121, 209 locked against 179). Not measured: what fewer threads cost
+in speed.
+
+**77/79, the owner's first try by hand** (27 Dec about 15:15 UTC, the bundle from `dc1a95b9` with `a350b25c`, opened by the
+Mac after quitting the morning's copy; his test vault's files and keychain items in place): his words: "I still can't
+drag the code or key out". That is row 127, known as not built in the Blood app: he asks for it, so it is wanted, not
+optional. Of the other three (inside the list, files on, key or code on) he then said: "rest works" (how many tries each he
+did not say).
 
 ## Needs the owner
 

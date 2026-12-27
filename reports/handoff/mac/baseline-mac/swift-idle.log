@@ -1,0 +1,17 @@
+run 1000 1 idle after 2332 s, 16:30  up 3 days,  9:58, 4 users, load averages: 2.00 2.37 2.63
+run 1000 2 idle after 2352 s, 16:30  up 3 days,  9:58, 4 users, load averages: 3.01 2.57 2.70
+run 1000 3 idle after 2372 s, 16:31  up 3 days,  9:58, 4 users, load averages: 3.08 2.61 2.71
+run 1000 4 idle after 2391 s, 16:31  up 3 days,  9:59, 4 users, load averages: 2.71 2.55 2.69
+run 1000 5 idle after 2410 s, 16:31  up 3 days,  9:59, 4 users, load averages: 2.74 2.57 2.69
+run 10000 1 idle after 2434 s, 16:32  up 3 days,  9:59, 4 users, load averages: 2.71 2.57 2.68
+run 10000 2 idle after 2458 s, 16:32  up 3 days, 10 hrs, 4 users, load averages: 2.29 2.49 2.65
+run 10000 3 idle after 2481 s, 16:33  up 3 days, 10 hrs, 4 users, load averages: 2.06 2.42 2.62
+run 10000 4 idle after 2504 s, 16:33  up 3 days, 10 hrs, 4 users, load averages: 1.88 2.35 2.59
+run 10000 5 idle after 2528 s, 16:33  up 3 days, 10:01, 4 users, load averages: 1.81 2.29 2.56
+mem 1000 1 idle after 2685 s, 16:36  up 3 days, 10:03, 4 users, load averages: 1.86 2.10 2.43
+mem 1000 2 idle after 2842 s, 16:39  up 3 days, 10:06, 4 users, load averages: 1.66 1.87 2.28
+mem 1000 3 idle after 3000 s, 16:41  up 3 days, 10:09, 4 users, load averages: 1.55 1.79 2.17
+mem 10000 1 idle after 3164 s, 16:44  up 3 days, 10:11, 4 users, load averages: 1.30 1.75 2.10
+mem 10000 2 idle after 3329 s, 16:47  up 3 days, 10:14, 4 users, load averages: 1.56 1.74 2.03
+mem 10000 3 idle after 3493 s, 16:49  up 3 days, 10:17, 4 users, load averages: 1.73 1.75 1.98
+mem 10000 1 idle after 4281 s, 17:03  up 3 days, 10:30, 4 users, load averages: 2.04 2.21 2.21

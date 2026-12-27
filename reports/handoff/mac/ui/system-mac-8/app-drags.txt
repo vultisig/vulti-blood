@@ -1,0 +1,69 @@
+## new
+   1 dk drop slow at 320,300 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk == start
+   1 dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+   1 dk == app 1 pull slow: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+   1 dk == app 1 pull flick: a file's row onto Beta, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 11 items; loose rows 10, drop rows 0
+   1 dk == app 1 pull burst: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+   1 dk == app 3 drop slow: two files over the list, 10 times
+  10 dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 20
+   1 dk == app 3 drop quick: two files over the list, 10 times
+  10 dk drop quick at 320,400 on UiMetalView: entered yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 40
+   1 dk == app 4 Settings open: files over it
+   1 dk AppKit asks UiMetalView about files at 320,400
+   1 dk AppKit asks UiMetalView about files at 10,740
+   5 dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   5 dk drop quick at 320,400 on UiMetalView: entered yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 40
+## old
+   1 dk drop slow at 320,300 on UiMetalView: entered no yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk drop slow at 320,400 on UiMetalView: entered no yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk == start
+   1 dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+   1 dk == app 1 pull slow: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+   1 dk == app 1 pull flick: a file's row onto Beta, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+   1 dk == app 1 pull burst: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+   1 dk == app 3 drop slow: two files over the list, 10 times
+  10 dk drop slow at 320,400 on UiMetalView: entered no yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 20
+   1 dk == app 3 drop quick: two files over the list, 10 times
+  10 dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 20
+   1 dk == app 4 Settings open: files over it
+   1 dk AppKit asks UiMetalView about files at 320,400
+   1 dk AppKit asks UiMetalView about files at 10,740
+   5 dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+   5 dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 20
+## mend
+   1 dk drop slow at 320,300 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk == start
+   1 dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+   1 dk == app 1 pull slow: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+   1 dk == app 1 pull flick: a file's row onto Beta, 10 times
+   1 dk COUNT Alpha, 13 items; Beta, 11 items; loose rows 10, drop rows 0
+   1 dk == app 1 pull burst: a file's row onto Alpha, 10 times
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+   1 dk == app 3 drop slow: two files over the list, 10 times
+  10 dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 20
+   1 dk == app 3 drop quick: two files over the list, 10 times
+  10 dk drop quick at 320,400 on UiMetalView: entered yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 40
+   1 dk == app 4 Settings open: files over it
+   1 dk AppKit asks UiMetalView about files at 320,400
+   1 dk AppKit asks UiMetalView about files at 10,740
+   5 dk drop slow at 320,400 on UiMetalView: entered yes no no no no no no no no no no no no, at the end no, FLEW BACK
+   5 dk drop quick at 320,400 on UiMetalView: entered yes, at the end yes, taken
+   1 dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 40

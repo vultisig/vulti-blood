@@ -1,0 +1,164 @@
+click	Unlock
+wait	1.5
+drop	slow	320,300	SCRATCH/e79/w0/picture.png
+wait	4
+focus	Vault name
+wait	0.5
+type	blood test one
+wait	0.5
+click	Open
+wait	4
+click	Got it
+wait	1
+click	Files
+wait	1
+drop	slow	320,400	SCRATCH/e79/files/Alpha	SCRATCH/e79/files/Beta	SCRATCH/e79/files/l/loose11.txt	SCRATCH/e79/files/l/loose12.txt	SCRATCH/e79/files/l/loose13.txt	SCRATCH/e79/files/l/loose14.txt	SCRATCH/e79/files/l/loose15.txt	SCRATCH/e79/files/l/loose16.txt	SCRATCH/e79/files/l/loose17.txt	SCRATCH/e79/files/l/loose18.txt	SCRATCH/e79/files/l/loose19.txt	SCRATCH/e79/files/l/loose20.txt	SCRATCH/e79/files/l/loose21.txt	SCRATCH/e79/files/l/loose22.txt	SCRATCH/e79/files/l/loose23.txt	SCRATCH/e79/files/l/loose24.txt	SCRATCH/e79/files/l/loose25.txt	SCRATCH/e79/files/l/loose26.txt	SCRATCH/e79/files/l/loose27.txt	SCRATCH/e79/files/l/loose28.txt	SCRATCH/e79/files/l/loose29.txt	SCRATCH/e79/files/l/loose30.txt	SCRATCH/e79/files/l/loose31.txt	SCRATCH/e79/files/l/loose32.txt	SCRATCH/e79/files/l/loose33.txt	SCRATCH/e79/files/l/loose34.txt	SCRATCH/e79/files/l/loose35.txt	SCRATCH/e79/files/l/loose36.txt	SCRATCH/e79/files/l/loose37.txt	SCRATCH/e79/files/l/loose38.txt	SCRATCH/e79/files/l/loose39.txt	SCRATCH/e79/files/l/loose40.txt
+wait	6
+say	start
+count
+say	app 1 pull slow: a file's row onto Alpha, 10 times
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+pull	slow	@loose	@Alpha
+wait	1.3
+wait	1
+count
+say	app 1 pull flick: a file's row onto Beta, 10 times
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+pull	flick	@loose	@Beta
+wait	1.3
+wait	1
+count
+say	app 1 pull burst: a file's row onto Alpha, 10 times
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+pull	burst	@loose	@Alpha
+wait	1.3
+wait	1
+count
+say	app 3 drop slow: two files over the list, 10 times
+drop	slow	320,400	SCRATCH/e79/files/drop1.txt	SCRATCH/e79/files/drop2.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop3.txt	SCRATCH/e79/files/drop4.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop5.txt	SCRATCH/e79/files/drop6.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop7.txt	SCRATCH/e79/files/drop8.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop9.txt	SCRATCH/e79/files/drop10.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop11.txt	SCRATCH/e79/files/drop12.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop13.txt	SCRATCH/e79/files/drop14.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop15.txt	SCRATCH/e79/files/drop16.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop17.txt	SCRATCH/e79/files/drop18.txt
+wait	1.3
+drop	slow	320,400	SCRATCH/e79/files/drop19.txt	SCRATCH/e79/files/drop20.txt
+wait	1.3
+wait	2
+count
+say	app 3 drop quick: two files over the list, 10 times
+drop	quick	320,400	SCRATCH/e79/files/drop21.txt	SCRATCH/e79/files/drop22.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop23.txt	SCRATCH/e79/files/drop24.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop25.txt	SCRATCH/e79/files/drop26.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop27.txt	SCRATCH/e79/files/drop28.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop29.txt	SCRATCH/e79/files/drop30.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop31.txt	SCRATCH/e79/files/drop32.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop33.txt	SCRATCH/e79/files/drop34.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop35.txt	SCRATCH/e79/files/drop36.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop37.txt	SCRATCH/e79/files/drop38.txt
+wait	1.3
+drop	quick	320,400	SCRATCH/e79/files/drop39.txt	SCRATCH/e79/files/drop40.txt
+wait	1.3
+wait	2
+count
+say	app 4 Settings open: files over it
+click	Settings
+wait	1.5
+asks	320,400
+asks	10,740
+drop	slow	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	slow	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	slow	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	slow	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	slow	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	quick	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	quick	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	quick	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	quick	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+drop	quick	320,400	SCRATCH/e79/files/loose1.txt	SCRATCH/e79/files/loose2.txt
+wait	0.7
+tree
+click	Done
+click	Close
+wait	1.5
+count
+quit

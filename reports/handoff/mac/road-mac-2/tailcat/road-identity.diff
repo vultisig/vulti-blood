@@ -1,0 +1,50 @@
+diff --git a/blood/net/libtailcat/nearest.blood b/blood/net/libtailcat/nearest.blood
+index f0b70e9c..4baec635 100644
+--- a/blood/net/libtailcat/nearest.blood
++++ b/blood/net/libtailcat/nearest.blood
+@@ -396,6 +396,8 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
+                     // Not trusted more than one read here: the same limit, the same reading.
+                     if m.len() <= relaymap.MAX_MAP { map = relaymap.candidates(std.bytes.of_str(m)) catch { _ => [] } }
+                 } else { map = read_map(url, t)? }
++                // Scratch, entry 55(1): one region of the map is measured, so that a start makes three public connections and not one for each region.
++                if map.len() > 1 { map.truncate(1) }
+                 let all = times(map, t)?
+                 near_ms = .None
+                 said = .Nearest(.None)
+diff --git a/blood/ui_app/core/own_name.blood b/blood/ui_app/core/own_name.blood
+index 1d390161..8c05bef8 100644
+--- a/blood/ui_app/core/own_name.blood
++++ b/blood/ui_app/core/own_name.blood
+@@ -6,14 +6,14 @@
+ // first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
+ namespace app.own_name
+ 
+-pub const NAME: str = "Vulti Blood Screens"
+-pub const ID: str = "org.vulti.blood.screens"
+-pub const SHARED: str = "org.vulti.blood.screens.shared"
++pub const NAME: str = "Vulti Blood Road"
++pub const ID: str = "org.vulti.blood.road"
++pub const SHARED: str = "org.vulti.blood.road.shared"
+ /// The extension in Safari.
+-pub const SAFARI: str = "org.vulti.blood.screens.safari"
++pub const SAFARI: str = "org.vulti.blood.road.safari"
+ /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+-pub const HOST: str = "com.vulti.blood.screens.host"
++pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Road"
++pub const HOST: str = "com.vulti.blood.road.host"
+ 
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+diff --git a/blood/ui_app/core/way_out.blood b/blood/ui_app/core/way_out.blood
+index 15f4dba2..111adc26 100644
+--- a/blood/ui_app/core/way_out.blood
++++ b/blood/ui_app/core/way_out.blood
+@@ -27,6 +27,6 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+         name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+-        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
++        kind: TESTS.clone(), port: 47873, identity: vault.text.own(identity), area: "", roots: "",
+     }
+ }

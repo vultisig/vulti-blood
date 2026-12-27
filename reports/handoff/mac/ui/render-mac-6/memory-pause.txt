@@ -1,0 +1,18 @@
+unset 1 while letters come Physical footprint:         221.8M
+unset 1 5 s after the last letter Physical footprint:         43.5M
+tx 1 while letters come Physical footprint:         45.7M
+tx 1 5 s after the last letter Physical footprint:         43.5M
+keep 1 while letters come Physical footprint:         45.8M
+keep 1 5 s after the last letter Physical footprint:         43.5M
+unset 2 while letters come Physical footprint:         45.9M
+unset 2 5 s after the last letter Physical footprint:         43.7M
+tx 2 while letters come Physical footprint:         45.8M
+tx 2 5 s after the last letter Physical footprint:         43.6M
+keep 2 while letters come Physical footprint:         45.8M
+keep 2 5 s after the last letter Physical footprint:         43.5M
+unset 3 while letters come Physical footprint:         46.0M
+unset 3 5 s after the last letter Physical footprint:         43.7M
+tx 3 while letters come Physical footprint:         45.8M
+tx 3 5 s after the last letter Physical footprint:         43.5M
+keep 3 while letters come Physical footprint:         45.9M
+keep 3 5 s after the last letter Physical footprint:         43.6M

@@ -35,7 +35,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`70 ok, 0 failed`** and exit 0. That needs the toolkit at `c2c29570` or later. With `36933d0b` or `3070ab66` take this repository at `15ccb975` (68 ok), with `a925b2d4` at `37872e00` (62 ok).
+It must end with **`72 ok, 0 failed`** and exit 0, with the toolkit at `a350b25c` or later. (An older toolkit goes with an older commit here: `d07d9792` with `782f032a`, 70 ok.)
 Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
@@ -47,10 +47,13 @@ Leave mouse and keyboard alone while it runs. Lines starting with `note:` are wh
 
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
 
+**Drags, one question to AppKit** (`reports/ui/system-drags.md`): `/tmp/sysprobe-out/sysprobe check ask=1`, once. Two lines more, `AppKit asks ... about files there`. It uses a name of AppKit's
+that is not public, so it may crash: that is an answer too, and says nothing against the toolkit.
+
 **The window's own size**, 12 seconds, by itself: it zooms, zooms back, goes to full screen (its own space) and out.
 
 ```sh
-/tmp/sysprobe-out/sysprobe resize; echo "exit $?"        # expected: 10 ok, 0 failed
+/tmp/sysprobe-out/sysprobe resize; echo "exit $?"        # expected: 11 ok, 0 failed
 ```
 
 Each `sizes, .. drawn before AppKit went on` line says whether the page of the new size is there when the window has it. If one fails, say what is seen: an old page at the top left for a
@@ -124,8 +127,10 @@ Read in the third run; they are in `blood/ui_app/screens/d_menus.blood`. `menuta
 `/tmp/sysprobe-out/sysprobe` with no argument.
 
 1. Right-click and two-finger click a login in the list: a native menu, "Not now" grey; "Copy login N" names the right one.
-2. Drag two files from Finder over "Drop files here": it turns green and the pointer shows a plus; elsewhere in the window it does not.
-3. Drag from "Drag a file out of here" to the desktop and to Mail: a file `probe note.txt` with one line of text.
+2. **Drops, 10 times each, count what fails.** Two files from Finder onto "Drop files here": (a) slowly: it turns green, the pointer shows a plus, elsewhere in the window it does not;
+   (b) thrown: over the box and let go in one movement; (c) with the window behind Finder's, not in front; (d) at once after the window opens.
+3. **Drags out, 10 times each, count what fails.** "Drag a file out of here" and "Or a picture" to the desktop: (a) slowly; (b) with a quick pull. The first leaves `probe note.txt` with one line
+   of text; once to Mail too. "Or this up", let go over "Drop files here", slowly and with a quick pull: the first line says `chip put`.
 4. The status item (a lock in a circle): its menu works, also while another app is in front.
 5. System Settings: Dark, Light, Reduce motion, Increase contrast. The second line of the page and the colours follow at once.
 6. Scroll the list fast on a trackpad: the text view stays glued to its place. Drag a window edge: page and text view follow without freezing.

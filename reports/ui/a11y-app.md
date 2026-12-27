@@ -18,14 +18,14 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 | Who | Fault | Seen | Mend |
 |---|---|---|---|
-| **A, first** | **Escape and Return do nothing in the Settings sheet and on every page in it** (Backup, Sharing, Rename and so on). Before, they were pages of the window, whose keys now do not come through the sheet's shade. The Swift's Done is the default button (VaultViews 1981) | the walk; 4 of the test's points | `mac/ui-probes/a11y/app/settings-keys.patch`, 3 lines in `entry.blood`; with it the walk and all ten parts of the check pass. Escape goes one page back; if a Mac closes the whole sheet from a page within, it is `.PageDone` there too |
+| done | Escape and Return did nothing in the Settings sheet and on its pages | landed 8f7877d5: Escape goes one page back or closes, Return is Done on the first page | `screens/entry.blood`, `tests/a11y_paths.blood` |
 | **A, B, C, D** | A box with a title in it, and no name: Settings and its pages, Error, a network's code, the Inbox, the agent's and the bot's asks, a browser's steps, the camera | the trees: "dialog" without a name, then its heading | `v.describe_name(<the title>)` after `v.describe_dialog()`; for the pages of Settings the title is made in `over` |
 | **the toolkit, mine** | A sheet or an alert takes the cursor from the field behind it, and nobody gives it back: Search after Settings, Username after "Enter setup key" and Escape. AppKit gives it back | the walk | in the toolkit (`vulti/ui-a11y`), for what lies under a shade. **Not for "Enter setup key"**: its sheet takes the form's place, the form is not drawn meanwhile, and its fields are new ones after; there only the app could ask for the cursor. Small |
 
 **Good:** each box is alone in the tree, with the shade as no element; over the sheet the alert alone; Tab goes round in it; the alert's name and text come first; Escape closes the alert and not the sheet; Return deletes, exports and removes nothing
 in the nine questions that `question` asks (all nine are destructive in the Swift too).
 
-The test of the walk: `mac/ui-probes/a11y/app/a11y_paths.blood`, for `blood/ui_app/tests/`. It goes in with the mend, as without it it fails.
+The test of the walk: `blood/ui_app/tests/a11y_paths.blood`.
 
 **Good as they are:** D's code and progress pages for a new key, the bots' pages, B's notes page and its twelve tools, the pages of reused and weak passwords, C's pages for sharing with a person, and the helper's Scan
 page but for the camera's name. Tab, Return, Escape and the secrets hold on all of them. Escape closes the camera and leaves the form.

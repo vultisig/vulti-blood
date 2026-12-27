@@ -51,6 +51,7 @@ COPIES = [
     (P, "if t.into.len() < 4 + n { return true }", "if t.into.len() < 4 + n { return false }", "a frame in pieces refused", "strangers"),
     (P, "        t.out.consume(n)\n", "        t.out.clear()\n", "what the socket did not take lost", "strangers"),
     (R, "if near { said_no(mut s.sessions[k].spots[i], f) }", "", "one that refuses speaks for the next of its name", "heirs"),
+    (R, "if silent { s.sessions[k].spots[i].refused = true }", "", "one that ended without a word speaks for the next of its name", "heirs"),
     (P, "if n == 0 { over = true }", "if n == 0 { break }", "the other side's end not seen", "dies"),
     (R, "{ net.network_changed() }", "{ }", "the network's word not handed on", "changed"),
     ("blood/net/libtailcat/direct.blood", "            s.look = true\n            nudge(s)\n", "            s.look = true\n", "a word that waits until something else happens", "changed"),

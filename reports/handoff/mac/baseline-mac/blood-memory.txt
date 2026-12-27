@@ -1,0 +1,12 @@
+1000 locked, at rest [8.5, 8.4, 8.4] median 8.4
+1000 list open, at rest (8 s after) [82.5, 84.6, 80.2] median 82.5
+1000 after four searches [82.5, 84.6, 80.2] median 82.5
+1000 after one save, 5 s [86.9, 91.5, 69.6] median 86.9
+1000 locked, 2 s after [87.2, 83.0, 55.8] median 83.0
+1000 the most ever [87.2, 91.5, 80.2] median 87.2
+10000 locked, at rest [8.5, 8.5, 8.4] median 8.5
+10000 list open, at rest (8 s after) [503.1, 504.5, 504.3] median 504.3
+10000 after four searches [503.1, 504.5, 504.3] median 504.3
+10000 after one save, 5 s [583.1, 584.7, 584.5] median 584.5
+10000 locked, 2 s after [36.4, 460.1, 435.6] median 435.6
+10000 the most ever [583.1, 584.7, 584.5] median 584.5

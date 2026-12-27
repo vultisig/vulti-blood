@@ -174,17 +174,15 @@ Measured on group A's grouped column (54b1e39c). All in points. Text widths are 
 **Forms, of every group** (`fields.blood`: `plain`, `secret`, `typed_field`, `toggle`, `form`): the name at the left and what is typed at the right, in boxes 10 apart, rows of 36 with a line of 1 between, notes of three lines (68), the hints in empty fields, Generate password as the sign after the eye, a small switch (36 by 16). Tested in `tests/measures_tests.blood`.
 A field that draws its own caret shows it only while it has the focus; before, all of them showed one.
 
+**Since group A's sheet:** New Folder and Rename Folder (470 by 245), a file's form (365), Import codes and "Add code to" (545), the setup key (265).
+**Rows of values:** 37.5 with a line of 1 between, text alone 36, a one-time code 50, a value of several lines 60 while it is hidden. The copy sign is 16 wide and 10 from the box's edge, the eye 20 wide and 36 from it; both are 28 high to press (the Swift's are 13 by 16 and 17.5 by 11).
+**Files:** where one is, the way back and the switch of the two sides are in one box (44, in a folder 48), as in the Swift; before, they were a box and a row of their own. The switch is 53 by 24; folders are 36 high, files 51, with a line between.
+All of it is tested in `tests/measures_tests.blood`, "a page's rows with values".
+
 | What still differs | Swift app | Here | Whose |
 |---|---|---|---|
-| Forms: the sheet | 470 wide, the column in it 430 from 20, the title at the left (48), 47.5 to the rows | 460 wide, 420 inside, the title in the middle | `sheet`, `guide`: group A |
-| Cancel and Save | 66 by 24, 8 apart, both at the right, 20 from the edge | Cancel at the left, Save at the right, 26 high | `sheet_buttons`: group A |
-| New Folder, Rename Folder | 470 by 245 | 360 by 149 | ours, once the sheet is there |
-| New file, Edit file | 470 by 365 | 380 by 281 | ours, the same |
-| Import codes | 470 by 545 | 460 by 269 | ours, the same |
-| One-time code (setup key) | 470 by 265 | 400 wide | ours, the same |
-| "Delete folder" | the system's alert: 260 by 138, two buttons of 112 by 30 | 380 by 122 | all alerts |
-| Copy and Reveal | drawn 13 and 17.5 wide, Copy 24.5 from the box's edge | 28 by 28, 38 from it | shared row |
-| Rows of values | 37, with a copy button 38.5 | 38 | shared row |
+| "Delete folder" | the system's alert: 260 by 138, its two buttons side by side | 260 by 168, one over the other: by the estimated width of the text; to be seen on a Mac | all alerts |
+| A sheet in the smallest window (460) | 470, wider than the window | 444: 8 are kept beside it | group A, on purpose |
 
 Contents that were missing, found this way and mended: a new item's form said nowhere what it is for (now "Card", "Edit Wi-Fi"); the setup key's sheet has the Swift's title, label and error; Import codes offers Import only once there is something to import.
 Still missing on our pages: "Show in decoy" (group A's 138); "Let an agent change them" on the health page (group D); the title of a page is cut in the smallest window ("Password…") where the Swift's has the whole width.

@@ -1,0 +1,10 @@
+browse from 18:06:23
+Browsing for _vbharness._tcp
+DATE: ---Sun 27 Dec 2026---
+18:06:23.695  ...STARTING...
+Timestamp     A/R    Flags  if Domain               Service Type         Instance Name
+18:06:24.959  Add        3   1 local.               _vbharness._tcp.     fcf9a2b817f9072b
+18:06:24.959  Add        2  15 local.               _vbharness._tcp.     fcf9a2b817f9072b
+18:06:26.473  Rmv        1   1 local.               _vbharness._tcp.     fcf9a2b817f9072b
+18:06:26.473  Rmv        0  15 local.               _vbharness._tcp.     fcf9a2b817f9072b
+browse to 18:06:28

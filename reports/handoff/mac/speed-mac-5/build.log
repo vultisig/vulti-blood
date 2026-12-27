@@ -1,0 +1,12 @@
+== Sun Dec 27 18:01:21 +04 2026 18:01  up 3 days, 11:28, 4 users, load averages: 3.22 3.46 2.94
+build: SCRATCH/mac3/e27/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+gathered 181 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> SCRATCH/mac3/e81/lib/libvulti_blood.a
+SCRATCH/mac3/e81/lib/vb_mac.h: the same 331 functions
+built 331 functions, 9177768 bytes, sha256 73499d1707e996d9
+    Finished `release` profile [optimized] target(s) in 1m 28s
+
+thread 'main' (74579040) panicked at examples/speed.rs:172:36:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

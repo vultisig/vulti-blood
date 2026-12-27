@@ -1,0 +1,63 @@
+       1  at 227312817 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 16:46:33.136 Vulti Blood[47528:74358175] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPRESULT	0	launch: window on the screen (window server)	142.19
+[vulti] 12:46:33.218 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:46:33.219 auto browser ready
+     174  ok   wait locked  45 ms    [locked]
+     710  ok   axout AXEnhancedUserInterface  536 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     935  ok   press Unlock  225 ms  AXButton Unlock  [keyopen]
+     935  ok   wait keyopen  0 ms    [keyopen]
+[vulti] 12:46:34.277 auto: not one of this device's hosts
+[vulti] 12:46:34.277 auto: locked: connection dropped: closed
+    1242  ok   sleep 0.3  307 ms    [keyopen]
+    1320  ok   drop picture.png  77 ms    [working]
+    1502  ok   wait emergencyopen  182 ms    [emergencyopen]
+    1920  ok   sleep 0.4  418 ms    [emergencyopen]
+    2032  ok   type Vault name  112 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 12:46:35.154 unlock: files levelled, 5 ms
+[vulti] 12:46:35.154 unlock: inbox taken in, 0 ms
+[vulti] 12:46:35.164 unlock start: vault opened, 9 ms
+[vulti] 12:46:35.164 unlock start: quick memo loaded, 0 ms
+    2193  ok   press Open  161 ms  AXButton Open  [working]
+[vulti] 12:46:35.282 auto browser cancelled
+[vulti] 12:46:35.284 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:46:35.294 unlock: device started, 140 ms
+[vulti] 12:46:35.294 auto browser ready
+    2403  ok   wait unlocked  211 ms    [unlocked]
+    2403  ok   waitquick 10  0 ms    [unlocked]
+    3018  ok   sleep 0.6  614 ms    [unlocked]
+[vulti] 12:46:36.163 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:46:36.214 host: tailcat address not there; this code is for the local network only
+[vulti] 12:46:36.215 host: code without a tailcat address
+    3217  ok   press Add device  199 ms  AXButton Add device  [showqr]
+    3217  ok   wait showqr  0 ms    [showqr]
+    3226  ok   savekey pair.png  9 ms  18453 bytes  [showqr]
+[vulti] 12:46:36.745 advertising Test\032Mac\032Swift._vbtesta._tcp.local.
+[vulti] 12:46:37.052 <- confirmed, 41 bytes
+[vulti] 12:46:37.052 -> assigned, 30 bytes
+[vulti] 12:46:37.053 -> roster, 7365 bytes
+[vulti] 12:46:37.056 -> dealings, 1955 bytes
+[vulti] 12:46:37.056 -> share, 425 bytes
+[vulti] 12:46:37.056 -> share, 429 bytes
+[vulti] 12:46:37.061 <- ready, 160 bytes
+[vulti] 12:46:37.079 -> log, 67389 bytes
+[vulti] 12:46:37.079 -> vault, 18339 bytes
+[vulti] 12:46:37.369 <- saved, 1302 bytes
+[vulti] 12:46:37.391 -> done, 3646 bytes
+[vulti] 12:46:37.400 auto browser cancelled
+[vulti] 12:46:37.401 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:46:37.412 auto browser ready
+[vulti] 12:46:37.440 reader stopped: closed
+[vulti] 12:46:37.442 mailbox failed: closed
+[vulti] 12:46:37.443 unlock: files levelled, 26 ms
+[vulti] 12:46:37.443 unlock: inbox taken in, 0 ms
+[vulti] 12:46:37.481 unlock start: vault opened, 37 ms
+[vulti] 12:46:37.481 unlock start: quick memo loaded, 0 ms
+[vulti] 12:46:37.600 auto browser cancelled
+[vulti] 12:46:37.602 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:46:37.612 unlock: device started, 168 ms
+[vulti] 12:46:37.612 auto browser ready
+    4547  ok   wait emergencyformtrue  1321 ms    [emergencyformtrue]
+    5148  ok   sleep 0.6  601 ms    [emergencyformtrue]
+    5149  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+    5149  DONE
+exit 0

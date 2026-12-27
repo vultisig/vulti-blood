@@ -75,6 +75,10 @@ COPIES = [
     ("engine.blood", "if a.fd6 is .Some(f) { hear_one(f, mut buf, mut got, true) }", "", "deaf by IPv6", "six"),
     ("engine.blood", "for a in places(n) { out.push(end_at(a.with_port(port))) }", "for a in places(n) { if a is .V4 { .. } { out.push(end_at(a.with_port(port))) } }", "STUN by IPv4 alone", "six"),
     ("../tailcat/node.blood", "if n.own.asked.len() > 1 {", "if false {", "an answer waited for from where nothing goes", "six"),
+    ("nearest.blood", "built_in = map.len() == 0 && url == relaymap.DEFAULT_MAP", "built_in = url == relaymap.DEFAULT_MAP", "the copy used though a newer map came", "builtin"),
+    ("nearest.blood", "built_in = map.len() == 0 && url == relaymap.DEFAULT_MAP", "built_in = map.len() == 0", "the copy used for another's map", "builtin"),
+    ("nearest.blood", "built_in = map.len() == 0 && url == relaymap.DEFAULT_MAP", "built_in = false", "the copy never used", "builtin"),
+    ("nearest.blood", "if built_in && relaymap.nearest(all) is .None { map = [] }", "", "any relay taken without a network", "builtin"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))

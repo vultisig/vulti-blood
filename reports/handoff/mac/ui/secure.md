@@ -173,6 +173,20 @@ memory (`footprint <pid>`). `appkit.swift` was never compiled: no Mac here.
 Reveal a test password in the app. Cover the window with another program's, let it lock by itself, bring it back, and film the first moments: does the password show, for however short? The same with the window minimised, and
 look at its small picture in the Dock and in Mission Control after the lock. Then the same in the Swift app.
 
+## 11. Whose is the copy on `com.apple.NSEventThread`? (after secure-mac-3.md)
+
+A password that ONE event brings leaves a UTF-16 copy on that thread's stack. Made-up passwords only. With `secure-mac-3/post.m` (mode `all`), `field.m` of `secure-mac-2/` and `blood/ui_secure/left.c` with
+`secure-mac-3/left-thread.diff`: search before, while held, and 2 s and 25 s after the field was emptied, three runs each. For every hit the thread's name.
+
+| | Program | What gets the event | What it tells |
+|---|---|---|---|
+| a | `field.m`, an `NSSecureTextField` alone in a window | that field; then empty it (`cleartext`) | whether Apple's own field leaves the same |
+| b | the secure probe | nothing: no field has the focus | whether it is there before any code of ours has the text |
+| c | the secure probe | the secret field, by Cmd+V from the probe's own test pasteboard | whether a paste leaves one (a paste is no event with a text) |
+| d | the secure probe | as in run 3; then, before the search, 20 more keys of one letter each, and once more one event with 20 spaces | whether later keys, or only a later long one, write over it |
+
+The Swift app's own field, as asked: the experiment's build with a test vault, never an installed app; `left.c` refuses those.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program

@@ -1,0 +1,69 @@
+#### a, run 1
+-- before anything is posted
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 0 as UTF-16
+417 MiB looked through, 0 KiB could not be read
+posted as all: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, 17 UTF-16 units; as expected: NO; key window yes, secure input ON
+    a stack with a text: thread 3 of 7, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 4 as UTF-16
+    password, UTF-16, memory of kind 2: 3
+    password, UTF-16, memory of kind 30: 1
+417 MiB looked through, 0 KiB could not be read
+-- 2 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+419 MiB looked through, 0 KiB could not be read
+-- 25 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+414 MiB looked through, 0 KiB could not be read
+#### a, run 2
+-- before anything is posted
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 0 as UTF-16
+413 MiB looked through, 0 KiB could not be read
+posted as all: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, 17 UTF-16 units; as expected: NO; key window yes, secure input ON
+    a stack with a text: thread 3 of 7, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 4 as UTF-16
+    password, UTF-16, memory of kind 2: 3
+    password, UTF-16, memory of kind 30: 1
+413 MiB looked through, 0 KiB could not be read
+-- 2 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+415 MiB looked through, 0 KiB could not be read
+-- 25 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+410 MiB looked through, 0 KiB could not be read
+#### a, run 3
+-- before anything is posted
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 0 as UTF-16
+409 MiB looked through, 0 KiB could not be read
+posted as all: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, 17 UTF-16 units; as expected: NO; key window yes, secure input ON
+    a stack with a text: thread 3 of 8, name "com.apple.NSEventThread"
+password: 0 as UTF-8, 4 as UTF-16
+    password, UTF-16, memory of kind 2: 3
+    password, UTF-16, memory of kind 30: 1
+409 MiB looked through, 0 KiB could not be read
+-- 2 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+411 MiB looked through, 0 KiB could not be read
+-- 25 s after it was emptied
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: yes; key window yes, secure input ON
+password: 0 as UTF-8, 1 as UTF-16
+    password, UTF-16, memory of kind 2: 1
+408 MiB looked through, 0 KiB could not be read

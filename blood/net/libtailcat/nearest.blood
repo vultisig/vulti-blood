@@ -372,6 +372,7 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
     let said = relaymap.Said.Nothing
     let map: Vec<relaymap.Candidate> = []
     let near: u64 = 0
+    let built_in = false
     let kept_ms: Option<u64> = .None
     let near_ms: Option<u64> = .None
     let used = ""
@@ -396,9 +397,14 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
                     // Not trusted more than one read here: the same limit, the same reading.
                     if m.len() <= relaymap.MAX_MAP { map = relaymap.candidates(std.bytes.of_str(m)) catch { _ => [] } }
                 } else { map = read_map(url, t)? }
+                // None that can be used came: the one from the day this was written, for tailcat's own map alone.
+                built_in = map.len() == 0 && url == relaymap.DEFAULT_MAP
+                if built_in { map = relaymap.candidates(relaymap.BUILT_IN) catch { _ => [] } }
                 let all = times(map, t)?
                 near_ms = .None
                 said = .Nearest(.None)
+                // Nobody of the copy answers: there is no network. None is taken by chance and kept then; the next start tries again.
+                if built_in && relaymap.nearest(all) is .None { map = [] }
                 if relaymap.nearest(all) is .Some(i) {
                     near = i
                     near_ms = all[i]
@@ -429,7 +435,7 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
             },
             .Done(why) => {
                 let word = match why { .Kept => "kept", .Switched => "switched", .Chosen => "chosen", .FellBack => "fell back" }
-                return Got { n: h, text: "{\"region\":$used,\"region_map\":${js(url)},\"why\":\"$word\",\"kept_ms\":${whole(kept_ms)},\"near_ms\":${whole(near_ms)},\"silent\":${silence_text(if why is .Kept { quiet } else { relaymap.Silence {} })}}" }
+                return Got { n: h, text: "{\"region\":$used,\"region_map\":${js(url)},\"why\":\"$word\",\"kept_ms\":${whole(kept_ms)},\"near_ms\":${whole(near_ms)},\"built_in\":$built_in,\"silent\":${silence_text(if why is .Kept { quiet } else { relaymap.Silence {} })}}" }
             },
             .GiveUp => fail why_not.clone(),
         }

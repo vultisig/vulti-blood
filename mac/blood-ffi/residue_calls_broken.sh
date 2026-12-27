@@ -15,7 +15,7 @@ while read -r fn file edit; do
     [ $((n % ${JOBS:-3})) -ne 0 ] || wait
 done <<L
 new_login imports s/^    defer [a-z.]*cover_[a-z]*()$//;s/vault.text.of_bytes(password)/text(password)/
-normalize_vault_name slots
+normalize_vault_name slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut n)$//
 vault_slot_derive_finish slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [a-z]*)$//
 qr_with_vault pairing_calls
 qr_with_tailcat pairing_calls
@@ -24,9 +24,10 @@ quick_store_find_begin quick_calls
 quick_store_find_with_files_begin quick_calls
 quick_store_passkeys_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
 quick_store_upsert_edit_begin quick_calls
-totp_from_secret mac s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [ia])$//
+totp_from_secret mac s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut [ia])$//
 activity_event activity
+pending_password entries s/let .Some(same) = i.text_is(saved) else { return NONE }/let .Some(p) = i.text() else { return NONE }; let same = std.bytes.eq(std.bytes.of_str(p), saved)/
 is_emergency_key emergency /^pub fn vb_mac_is_emergency_key(/,/^}/s/^    defer .*$//
-vault_slot_derive_begin slots /^pub fn vb_mac_vault_slot_derive_begin(/,/^}/s/^    defer .*$//
+vault_slot_derive_begin slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [a-z]*)$//
 L
 wait; cat "$t"/*.said; ! grep -hq "MISSED\|NOT BUILT" "$t"/*.said

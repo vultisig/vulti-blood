@@ -1,0 +1,148 @@
+    note: start look dark=false
+ok    native view: attached
+ok    menu bar: the app's five menus, no others
+    note: lock
+ok    menu bar: Cmd+L reaches the app
+    note: german true
+ok    menu bar: Cmd+G, an item of the app's in the Edit menu, while Blood has the keyboard
+ok    menu bar: titles follow the app's language
+ok    menu bar: the tick is on
+    note: german false
+ok    menu bar: an item chosen with the mouse path
+    note: status
+    date field: 78 by 21, reads "Date of birth"
+ok    date field: shown in its own size, with its label and the app's day
+    note: picked 2028-2-29
+ok    date field: the app hears the day picked, and it stays
+    note: picked 1999-1-2
+ok    date field: a day the app refuses goes back
+    note: native 8 true
+ok    date field: Blood hears that it has the keyboard
+    note: native 8 false
+ok    date field: Tab at its end gives the keyboard back to Blood
+ok    status item: there, and an item of it reaches the app
+    searched 479 MB
+ok    memory: nothing of the pictures' mark before a picture came
+    6 pieces at 0xc4dc00000, 4096 KB, region kind 2, share mode 2
+    searched 479 MB
+    note: picture over
+ok    a picture that is no file, over a view that takes it: the pointer may say so
+ok    dropped picture: taken
+    note: picture png 70000 33290
+ok    dropped picture: the app reads every byte
+ok    import menu: the system's item is there
+    6 pieces at 0xc4dc00000, 4096 KB, region kind 2, share mode 2
+    searched 491 MB
+    pieces of the pictures' mark left: 6 by AppKit alone, 6 after Blood's drop
+ok    dropped picture: Blood leaves no more of it in memory than one read by AppKit does
+ok    picture dragged to a folder: one file, named, every byte, nothing beside it
+    Blood's provider: written 1, types com.apple.NSFilePromiseItemMetaData com.apple.pasteboard.promised-file-name com.apple.pasteboard.promised-suggested-file-name com.apple.pasteboard.promised-file-content-type dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu Apple files promise pasteboard type com.apple.pasteboard.NSFilePromiseID public.png Apple PNG pasteboard type public.tiff NeXT TIFF v4.0 pasteboard type; read in this process: every byte
+    a plain item that gives when asked: written 1, types public.png Apple PNG pasteboard type public.tiff NeXT TIFF v4.0 pasteboard type; read in this process: every byte
+    another program got: from Blood's provider every byte, from a plain item every byte
+ok    picture dragged to a program: another process gets every byte
+    note: menu row=2
+    pop-up menu: NSPopupMenuWindow from 580 to 638, the click at 609 (its second item belongs there)
+ok    pop-up menu: a disabled item is disabled
+    note: copy row=2
+    note: menu closed
+ok    right-click: names the row under it
+ok    pop-up menu: the choice reaches the app, then the closing
+    note: look dark=true motion=false contrast=false
+    note: look dark=false motion=false contrast=false
+ok    look: a change is reported
+ok    look: the window follows
+    note: link sysprobe://pair?x=1
+    note: file /etc/hosts
+ok    opened link reaches the app whole
+ok    opened file reaches the app
+    note: over
+ok    files dragged over a view that takes them: the pointer may say so
+    note: away
+ok    files dragged elsewhere: refused, and the view is told
+    note: over
+    note: dropped 2 /etc/hosts
+ok    dropped files: both paths, in order
+    the page alone: AppKit asks UiMetalView about files there
+    note: over
+    note: dropped 2 /etc/hosts
+ok    dropped files: taken too when let go at once
+ok    native view: shown in its slot, 90 points high
+    native view moved 30.0 points for a wheel step of 30
+ok    native view: scrolls with the page
+ok    native view: hidden when scrolled away
+ok    native view: back, and as wide as the resized page
+ok    native view: takes the keyboard
+ok    native view: Tab gives it back to Blood
+    note: native 7 true
+    note: native 7 false
+ok    native view: Blood hears that it took the keyboard, and gave it back
+    note: link sysprobe://sheet
+    the sheet's native view while it came: 0.16 to 1.00 opaque, 34 points of way
+ok    sheet: its native view comes with it, fading and moving
+    under a sheet: AppKit asks UiOverlayMetalView about files there
+    native view at 60 84, 780 by 120; page 2, overlay 4, native view 5 of 6
+ok    sheet: its native view is shown, 120 points high
+ok    sheet: the page's native view lies under Blood's overlay, the sheet's own above it
+ok    sheet: a click on the native view reaches it, one beside it Blood
+    note: native 7 true
+ok    sheet: the native view gets what is typed
+FAIL  sheet: its layer hands files on, and where no view takes them they are refused
+    note: link sysprobe://gone
+    note: native 7 false
+    the sheet's native view while it went: 0.00 to 0.83 opaque
+ok    sheet: its native view goes with it, fading, out of the reach of keys and clicks
+    note: link sysprobe://page
+ok    sheet: closed, the native view is back in the page and the overlay's layer is gone
+    note: link sysprobe://ask
+    alert: 260 by 162, buttons "Cancel" at 16 16, 110 by 28; "Delete" at 134 16, 110 by 28; field 204 by 24
+ok    alert: the system's, on the window, Cancel at the left, Delete not to be pressed yet
+    note: alert text DELETE
+ok    alert: a click on the page behind it does nothing
+ok    alert: the app hears what is typed, and lets Delete be pressed
+    note: alert text DELETE
+    note: alert deleted
+ok    alert: its answer comes once, and it does not come back
+    note: link sysprobe://error
+FAIL  alert: Return presses its only button
+    note: link sysprobe://ask
+    note: link sysprobe://page
+ok    alert: the app takes one down, and hears no answer
+    note: link sysprobe://code
+    countdown: ring off by 0.0000 of a turn at most, 3 numbers seen in 3 s, 9.2 MB of graphics memory
+ok    countdown: macOS runs it, not Blood
+ok    countdown: the ring is where the clock is
+ok    countdown: its number changes each second
+ok    countdown: ticks each second keep no drawing memory
+    note: link sysprobe://page
+ok    countdown: gone with the page's own
+    note: name 1
+    caret: NSTextInsertionIndicator at 35.1 233.9, 1.5 by 20.0, mode 1, window key 0, 187.4 MB of graphics memory
+ok    caret: at rest it is the system's
+    note: name 2
+ok    caret: Blood's while letters come
+ok    caret: the system's again, further on
+    note: chip over
+    note: chip put
+    note: chip ended
+    note: idle known=true
+ok    carried inside the window: over the box, dropped there, then ended
+ok    idle time: known
+ok    menu bar: the system knows the Help menu
+    note: help
+ok    second window: Cmd+? opens it, 640 by 760
+ok    second window: its smallest size is 480 by 520
+ok    second window: the first is still there
+    note: help closed
+ok    second window: closes alone, and the app hears it
+    note: help
+ok    second window: comes back where it was left
+    note: main closed
+    note: help closed
+ok    no window: the app stays
+    note: reopen visible=false
+ok    no window: a click on the Dock icon opens it again
+    note: main closed
+    note: quit
+ok    quit with no window open: the app hears of it first
+70 ok, 2 failed
+exit 1

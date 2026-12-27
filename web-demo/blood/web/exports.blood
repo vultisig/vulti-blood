@@ -219,6 +219,30 @@ pub fn vd_scan(w: u64, dev: u32, other: u32) -> u32 {
 @export("vd_drop")
 pub fn vd_drop(w: u64, dev: u32, bytes: [u8]) { on_world(w, ()) { mut x => if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].send(.Image { bytes: bytes.to_vec() }) } } }
 
+/// A file of the visitor's that is to be dropped on the device, at the `path` the app will ask for. SECRET. Without a path those of the last drop go.
+@export("vd_given")
+pub fn vd_given(w: u64, dev: u32, path: [u8], bytes: [u8]) {
+    on_world(w, ()) { mut x =>
+        if dev.to_u64() >= x.kits.len() { return }
+        let p = std.text.from_utf8_lossy(path)
+        if !p.is_empty() { std.sync.Shared.with_mutex<app.device.Files, ()>(x.kits[dev.to_u64()].files, |mut f: app.device.Files| f.set("given$p", bytes)); return }
+        provide { app.device.Memory(x.kits[dev.to_u64()].files) } { for k in app.device.Disk.names("given") { app.device.Disk.remove("given/$k") } }
+    }
+}
+
+/// Files held over the window (0), away again (1), or dropped (2): what the toolkit hears of a drag on a Mac. `paths`: a line for each.
+@export("vd_files")
+pub fn vd_files(w: u64, dev: u32, phase: u32, px: f32, py: f32, paths: [u8]) {
+    on_world(w, ()) { mut x =>
+        let d = dev.to_u64()
+        if d >= x.devs.len() { return }
+        let all: Vec<str> = []
+        for l in std.text.from_utf8_lossy(paths).split("\n") { if !l.is_empty() { all.push(l.clone()) } }
+        let how: ui.FilePhase = if phase == 0 { .Over } else if phase == 2 && !all.is_empty() { .Dropped } else { .Leave }
+        x.devs[d].win.input_with(mut x.devs[d].s, .Files { phase: how, x: px, y: py, paths: move all }, app.draw, heard)
+    }
+}
+
 /// The panel `ticket` of the device: the file that was chosen, or (`chosen` 0) it was closed. 1: it was still open.
 @export("vd_chose")
 pub fn vd_chose(w: u64, dev: u32, ticket: u32, chosen: u32, name: [u8], bytes: [u8]) -> u32 {

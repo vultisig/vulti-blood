@@ -1,0 +1,7 @@
+ok: built ui.frames.main -> SCRATCH/mac3/e80/r/new/ui-frames
+built SCRATCH/mac3/e80/r/new/ui-frames
+built SCRATCH/mac3/e80/r/new/swift-frames
+ok: built ui.firstl.main -> SCRATCH/mac3/e80/r/new/firstl
+ok: built ui.firstq.main -> SCRATCH/mac3/e80/r/new/firstq
+ok: built ui.sec.main -> SCRATCH/mac3/e80/r/new/sec
+ok: built ui.swipe.main -> SCRATCH/mac3/e80/r/new/swipe

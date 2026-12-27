@@ -69,8 +69,10 @@ fn App.item_can_save(s: App) -> bool {
         if !blank(s, at) { any = true }
         if !k.fields[f].date || s.typed[at].is_empty() { continue }
         let x = s.typed[at].text()
+        defer std.text.zeroize(mut x)
         if app.b.day_of(x).is_some() { continue }
         let was = ""
+        defer std.text.zeroize(mut was)
         if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = it.fields.get_cloned(k.fields[f].key) ?? "" } }
         if x != was { return false }
     }
@@ -108,18 +110,22 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
         e.id = new_id()?
         e.created_at = s.now
     }
-    let it = if e.item is .Some(had) { had.clone() } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
+    let it = if std.mem.replace(mut e.item, .None) is .Some(had) { had } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
     // Other kinds are named from their fields: a name an older version gave goes.
     if !k.titled { it.title = "" } else if !s.untouched(SITE, it.title) { it.title = s.fields[SITE].value.trim().clone() }
     for f in 0..k.fields.len() {
         if ITEM + f >= TYPED { break }
         let v = s.typed[ITEM + f].text()
-        if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
+        // `insert` would let go of the old value as it is.
+        if move it.fields.remove(k.fields[f].key) is .Some(x) { let y = move x; std.text.zeroize(mut y) }
+        if !v.is_empty() { it.fields.insert(k.fields[f].key.clone(), v) }
     }
     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
     // The network of a card is told by its number, unless it was chosen.
     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
-        if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
+        let number = it.fields.get_cloned("number") ?? ""
+        defer std.text.zeroize(mut number)
+        if item.card_network(number) is .Some(n) { it.fields.insert("network", n) }
     }
     app.system.ssh_saves(mut s, mut it)
     e.item = .Some(it)
