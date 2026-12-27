@@ -1,4 +1,5 @@
 wait	locked	8
+axout	AXEnhancedUserInterface
 press	Unlock
 wait	namefalse	3
 type	Vault name	blood test one

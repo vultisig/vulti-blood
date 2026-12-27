@@ -250,6 +250,43 @@ test "a code is read back from its image, of every length up to a key's, and not
     }
 }
 
+/// Data and check bytes as a code of level M, 21 modules a side.
+fn code_m(words: [u8], mask: u64) -> app.qr.Code {
+    let g = app.qr.blank(1)
+    let places = app.qr.path(g)
+    for i in 0..places.len() {
+        let (x, y) = places[i]
+        g.dark[y * g.n + x] = (i / 8 < words.len() && (words[i / 8] >> (7 - i % 8).to_u8()) & 1 == 1) != app.qr.masked(mask, x, y)
+    }
+    app.qr.format_as(mut g, 0, mask)
+    app.qr.Code { n: g.n, dark: g.dark.clone() }
+}
+
+test "a code as Core Image makes one is read: level M, letters, digits and bytes one after another; what is no code is none" {
+    // The published examples: letters ("HELLO WORLD"), and ISO/IEC 18004's annex I, digits. Data, then checks.
+    let letters: [u8; 26] = [32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17, 196, 35, 39, 119, 235, 215, 231, 226, 93, 23]
+    let digits: [u8; 26] = [0x10, 0x20, 0x0C, 0x56, 0x61, 0x80, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xEC, 0x11, 0xA5, 0x24, 0xD4, 0xC1, 0xED, 0x36, 0xC7, 0x87, 0x2C, 0x55]
+    for m in 0..8 {
+        for (words, text) in [(letters, "HELLO WORLD"), (digits, "01234567")] {
+            let q = code_m(words, m)
+            assert app.qr.format_of(q) == .Some((0, m)) && std.text.from_utf8_lossy(app.qr.decode(q) ?? []) == text
+            q.dark[12 * q.n + 12] = !q.dark[12 * q.n + 12]
+            assert app.qr.decode(q).is_none()
+        }
+    }
+    // By an image, as the walk reads one.
+    let .Some(p) = app.device.png_of(code_m(letters, 3).pixels(5)) else { assert false; return }
+    assert provide { app.device.Png } { app.device.Pictures.code_in(p) } == .Some("HELLO WORLD")
+    // Bytes "a:", letters "B-7", digits "07": 0100 00000010 'a' ':', 0010 000000011 11*45+41 7, 0001 0000000010 07, end.
+    let bits = "01000000001001100001001110100010000000011010000110000001110001000000001000001110000"
+    let b: Vec<u8> = Vec.filled((bits.len() + 7) / 8, 0)
+    for i in 0..bits.len() { if bits.byte(i) == '1' { b[i / 8] = b[i / 8] | (1u8 << (7 - i % 8).to_u8()) } }
+    assert std.text.from_utf8_lossy(app.qr.text_of(b, 1) ?? []) == "a:B-707"
+    // Cut off, out of range, another kind (kanji), and nothing.
+    assert app.qr.text_of(b[0..5], 1).is_none() && app.qr.text_of([0x20, 0x17, 0xFF, 0xF0], 1).is_none() && app.qr.text_of([0x10, 0x0F, 0xFF, 0xF0], 1).is_none() && app.qr.text_of([0x80, 0, 0], 1).is_none()
+    assert app.qr.text_of([], 1) == .Some([]) && app.qr.text_of([0], 40) == .Some([])
+}
+
 test "a code of another encoder is read, and made again the same" {
     // npm's qrcode-terminal, level Q; qr-check.sh compares many more.
     let bits = "111111100011001001010101101111111100000100001100111011110001000001101110101011010010011011001011101101110100010000101101100101011101101110101100011110111100101011101100000101011101010010110001000001111111101010101010101010101111111000000000101011011100111000000000010010101111101010010110110110100101100000100100100110001010001111000100101011110011001111010001010111101011100101011110101101000010001101110011011000111000101011010001100001100110000010110010100000111110101101110011110000011110110010111001110101100111100111111000001110100010111110101111001011010111010011111010010001111000001111011101111000011011001001010101010110010010101001011010011101100000111000101000010000010011101111001100011000100111100111000110000110001101101111101101001011010110010000001001011110111100110001111001111011110110110001011110111111011000000001000001011100000100010101111111100010011011001110101011010100000100010101011011100100010000101110101110001010101000111111000101110100010110111110011101110010101110100100011011110000011111100100000101111110100111101100001000111111100101011111001101101001001"

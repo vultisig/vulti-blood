@@ -27,6 +27,10 @@ DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
 a plural is not looked up~app/core/words.blood~s/if t is .Some(x) { x } else { plain(en) }/plain(en)/~another language
+a code of another level is not read~app/core/qr.blood~s/for k in 0..32 {/for k in 24..32 {/~a code as Core Image makes one
+letters are counted in pairs of 46~app/core/qr.blood~s/LETTERS.byte(x \/ 45)/LETTERS.byte(x \/ 46)/~a code as Core Image makes one
+digits lose their noughts~app/core/qr.blood~s/if k >= 2 { out.push/if x >= 10 { out.push/~a code as Core Image makes one
+a part that is cut off is taken~app/core/qr.blood~s/if at + n > 8 \* b.len() { return .None }/if at + n > 8 * b.len() { return .Some(0) }/~a code as Core Image makes one
 the code's mask is wrong~app/core/qr.blood~s/4 => (x \/ 3 + y \/ 2)/4 => (x \/ 2 + y \/ 2)/~a code of another
 a stranger's answer is taken~app/flow.blood~s/peers(s.flow.stored, s.flow.adding)/peers(s.flow.stored, true)/; s/s.flow.peer == 0 || s.flow.peer == s.flow.stored.device/false/~a run that is left
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device

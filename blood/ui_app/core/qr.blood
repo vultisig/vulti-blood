@@ -1,7 +1,6 @@
 // QR codes: the Swift app has Core Image make and read them. Here one is made
-// (byte mode, error correction Q, any version), and read back from a clean image
-// of its own kind alone: upright, whole, no noise. A photo or the camera needs
-// the Mac's reader (`app.device.Pictures`).
+// (byte mode, error correction Q, any version), and one of any level, of digits, letters or bytes, is read back from a
+// clean image alone: upright, whole, no noise. The app itself reads by the Mac (`ui_shell.jobs.Job.Code`), which takes photos too.
 // ISO/IEC 18004. The sums are over GF(256) with 0x11D; nothing here is secret work.
 namespace app.qr
 
@@ -11,6 +10,22 @@ pub fn Code.at(q: Code, x: u64, y: u64) -> bool { q.dark[y * q.n + x] }
 /// Of level Q, by version from 1: check bytes a block, and blocks.
 const CHECKS: [u8; 40] = [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
 const BLOCKS: [u8; 40] = [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68]
+
+/// The other levels, which are read alone.
+const CHECKS_L: [u8; 40] = [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+const BLOCKS_L: [u8; 40] = [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25]
+const CHECKS_M: [u8; 40] = [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28]
+const BLOCKS_M: [u8; 40] = [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49]
+const CHECKS_H: [u8; 40] = [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+const BLOCKS_H: [u8; 40] = [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]
+
+/// The levels, by the two bits that name them.
+const Q: u64 = 3
+fn table(level: u64, v: u64) -> (u64, u64) {
+    let i = v - 1
+    let (a, b) = match level { 0 => (CHECKS_M[i], BLOCKS_M[i]), 1 => (CHECKS_L[i], BLOCKS_L[i]), 2 => (CHECKS_H[i], BLOCKS_H[i]), _ => (CHECKS[i], BLOCKS[i]) }
+    (a.to_u64(), b.to_u64())
+}
 
 /// Modules that hold data and checks.
 fn raw_modules(v: u64) -> u64 {
@@ -110,16 +125,16 @@ fn blank(v: u64) -> Grid {
     g
 }
 
-fn format_bits(mask: u64) -> u64 {
-    // Level Q is 3.
-    let data = 3 << 3 | mask
+fn format_bits(level: u64, mask: u64) -> u64 {
+    let data = level << 3 | mask
     let r = data
     for _ in 0..10 { r = (r << 1) ^ ((r >> 9) * 0x537) }
     (data << 10 | r) ^ 0x5412
 }
 
-fn format(mut g: Grid, mask: u64) {
-    let bits = format_bits(mask)
+fn format(mut g: Grid, mask: u64) { format_as(mut g, Q, mask) }
+fn format_as(mut g: Grid, level: u64, mask: u64) {
+    let bits = format_bits(level, mask)
     let n = g.n
     for i in 0..15 {
         let on = (bits >> i.to_u32()) & 1 == 1
@@ -238,15 +253,15 @@ pub fn encode_with(text: [u8], only: Option<u64>) -> Option<Code> {
 }
 
 /// How the bytes are cut: how many short blocks, and a short one's data.
-fn cut(v: u64) -> (u64, u64, u64, u64) {
-    let blocks = BLOCKS[v - 1].to_u64()
-    let ecc = CHECKS[v - 1].to_u64()
+fn cut(v: u64, level: u64) -> (u64, u64, u64, u64) {
+    let (ecc, blocks) = table(level, v)
     let raw = raw_modules(v) / 8
     (blocks, blocks - raw % blocks, raw / blocks - ecc, ecc)
 }
 
-fn interleaved(data: [u8], v: u64) -> Vec<u8> {
-    let (blocks, short, len, ecc) = cut(v)
+fn interleaved(data: [u8], v: u64) -> Vec<u8> { interleaved_as(data, v, Q) }
+fn interleaved_as(data: [u8], v: u64, level: u64) -> Vec<u8> {
+    let (blocks, short, len, ecc) = cut(v, level)
     let parts: Vec<Vec<u8>> = []
     let sums: Vec<Vec<u8>> = []
     let at: u64 = 0
@@ -262,14 +277,15 @@ fn interleaved(data: [u8], v: u64) -> Vec<u8> {
     out
 }
 
-/// Its mask, by its format bits.
-pub fn mask_of(q: Code) -> Option<u64> {
+/// Its mask, by its format bits; and its level.
+pub fn mask_of(q: Code) -> Option<u64> { .Some(format_of(q)?.1) }
+pub fn format_of(q: Code) -> Option<(u64, u64)> {
     let bits: u64 = 0
     for i in 0..15 {
         let on = if i < 6 { q.at(8, i) } else if i < 8 { q.at(8, i + 1) } else if i == 8 { q.at(7, 8) } else { q.at(14 - i, 8) }
         if on { bits |= 1u64 << i.to_u32() }
     }
-    for m in 0..8 { if format_bits(m) == bits { return .Some(m) } }
+    for k in 0..32 { if format_bits(k / 8, k % 8) == bits { return .Some((k / 8, k % 8)) } }
     .None
 }
 
@@ -277,14 +293,14 @@ pub fn mask_of(q: Code) -> Option<u64> {
 pub fn decode(q: Code) -> Option<Vec<u8>> {
     if q.n < 21 || q.n > 177 || q.n % 4 != 1 || q.dark.len() != q.n * q.n { return .None }
     let v = (q.n - 17) / 4
-    let m = mask_of(q)?
+    let (level, m) = format_of(q)?
     let places = path(blank(v))
     let all: Vec<u8> = Vec.filled(raw_modules(v) / 8, 0)
     for i in 0..places.len() {
         let (x, y) = places[i]
         if i / 8 < all.len() && q.at(x, y) != masked(m, x, y) { all[i / 8] = all[i / 8] | (1u8 << (7 - i % 8).to_u8()) }
     }
-    let (blocks, short, len, ecc) = cut(v)
+    let (blocks, short, len, ecc) = cut(v, level)
     let data: Vec<Vec<u8>> = []
     for b in 0..blocks { data.push(Vec.with_capacity(len + 1)); let _ = b }
     let at: u64 = 0
@@ -295,18 +311,57 @@ pub fn decode(q: Code) -> Option<Vec<u8>> {
         for i in 0..ecc { if all[at + i * blocks + b] != want[i] { return .None } }
         for c in data[b] { flat.push(c) }
     }
-    if flat[0] >> 4 != 4 { return .None }
-    let wide: u64 = if v < 10 { 1 } else { 2 }
-    let n: u64 = 0
-    for i in 0..wide { n = n << 8 | nibbles(flat, i).to_u64() }
-    if n + wide + 1 > flat.len() { return .None }
-    let out: Vec<u8> = Vec.with_capacity(n)
-    for i in 0..n { out.push(nibbles(flat, wide + i)) }
-    .Some(out)
+    text_of(flat, v)
 }
 
-/// The byte that starts four bits into byte `i`.
-fn nibbles(b: [u8], i: u64) -> u8 { (b[i] & 15) << 4 | b[i + 1] >> 4 }
+/// The bits of `b` from the bit `at`, the first the highest. None: past its end.
+fn bits_at(b: [u8], mut at: u64, n: u64) -> Option<u64> {
+    if at + n > 8 * b.len() { return .None }
+    let x: u64 = 0
+    for i in at..at + n { x = x << 1 | (b[i / 8] >> (7 - i % 8).to_u8() & 1).to_u64() }
+    at += n
+    .Some(x)
+}
+
+const LETTERS: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+
+/// The parts of the data in their order, each of digits, of those 45 letters, or of bytes. None: of anything else.
+pub fn text_of(b: [u8], v: u64) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity(b.len())
+    let at: u64 = 0
+    let size: u64 = if v < 10 { 0 } else if v < 27 { 1 } else { 2 }
+    while 8 * b.len() - at >= 4 {
+        match bits_at(b, mut at, 4)? {
+            0 => break
+            1 => {
+                let n = bits_at(b, mut at, 10 + 2 * size)?
+                while n > 0 {
+                    let k = std.num.min(n, 3)
+                    let x = bits_at(b, mut at, 3 * k + 1)?
+                    if x >= [1u64, 10, 100, 1000][k] { return .None }
+                    if k == 3 { out.push('0' + (x / 100).to_u8()) }
+                    if k >= 2 { out.push('0' + (x / 10 % 10).to_u8()) }
+                    out.push('0' + (x % 10).to_u8())
+                    n -= k
+                }
+            }
+            2 => {
+                let n = bits_at(b, mut at, 9 + 2 * size)?
+                while n > 0 {
+                    let k = std.num.min(n, 2)
+                    let x = bits_at(b, mut at, if k == 2 { 11 } else { 6 })?
+                    if x >= (if k == 2 { 45 * 45 } else { 45 }) { return .None }
+                    if k == 2 { out.push(LETTERS.byte(x / 45)) }
+                    out.push(LETTERS.byte(x % 45))
+                    n -= k
+                }
+            }
+            4 => for _ in 0..bits_at(b, mut at, if v < 10 { 8 } else { 16 })? { out.push(bits_at(b, mut at, 8)?.to_u8()) }
+            _ => return .None
+        }
+    }
+    .Some(out)
+}
 
 /// The code as pixels, `scale` a module and a border of four, dark on white.
 pub fn Code.pixels(q: Code, scale: u64) -> app.keys.Pixels {

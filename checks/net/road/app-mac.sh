@@ -27,7 +27,7 @@ wait $a || bad=1; wait $b || bad=1; said "automatic sync" "$out/sync"
 export VULTI_KIND=_vultiblood._tcp VULTI_PORT=47833
 # One device by the Blood app, the other by the Swift one. $1: whose side Blood has. The pictures of codes pass through one folder.
 blood() { VULTI_XFER="$x" VULTI_NAME="Test Mac $1" timeout 90 "$app" walk "$out/$d/blood" "$2" >"$l/$3-$1-blood.log" 2>&1; }
-swift() { sed "s|/[^	]*/xfer/|$x/|; s|/x/|$x/|" "$2" >"$l/$3-$1.txt"; "$a3/probe/run.sh" "road-$d-$3-$1" "road-$d" "$l/$3-$1.txt" "$1" 90 >"$l/$3-$1-swift.log" 2>&1; }
+swift() { sed "s|/[^	]*/xfer/|$x/|; s|	/x/|	$x/|" "$2" >"$l/$3-$1.txt"; "$a3/probe/run.sh" "road-$d-$3-$1" "road-$d" "$l/$3-$1.txt" "$1" 90 >"$l/$3-$1-swift.log" 2>&1; }
 both() { # NAME SCRIPT_A SCRIPT_B
     if [ "$d" = blood-first ]; then blood A "$2" "$1" & a=$!; swift B "$3" "$1" & b=$!; else swift A "$2" "$1" & a=$!; blood B "$3" "$1" & b=$!; fi
     wait $a || bad=1; wait $b || bad=1

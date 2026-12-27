@@ -61,11 +61,12 @@ fn codes(path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     let (good, bad) = (0u64, 0u64)
     for line in text.lines() {
         let p = line.split(" ")
-        if p.len() != 2 { continue }
+        if p.len() != 3 { continue }
         let q = app.qr.Code { n: std.num.parse_u64(p[0]) ?? 0, dark: [] }
         for i in 0..p[1].len() { q.dark.push(p[1].byte(i) == '1') }
         let same = if app.qr.decode(q) is .Some(t) {
-            if app.qr.encode_with(t, app.qr.mask_of(q)) is .Some(r) { r.dark == q.dark } else { false }
+            // Level Q is what is made here; the others are read alone.
+            if (std.text.from_utf8_slice(t) ?? "") != p[2] { false } else if app.qr.format_of(q) is .Some(f) && f.0 != 3 { true } else if app.qr.encode_with(t, app.qr.mask_of(q)) is .Some(r) { r.dark == q.dark } else { false }
         } else { false }
         if same { good += 1 } else { bad += 1 }
     }

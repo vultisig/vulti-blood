@@ -1,4 +1,5 @@
 wait	locked	8
+axout	AXEnhancedUserInterface
 waitfile	/x/sync.png	30
 drop	/x/sync.png
 wait	unlocked	20
