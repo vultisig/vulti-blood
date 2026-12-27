@@ -25,7 +25,7 @@ fn written(new: [app.stored.Sealed]) -> bool needs { app.device.Disk, key_shares
 /// How many rounds there were.
 fn waits(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> u64 { std.sync.Shared.with_mutex<Vec<str>, u64>(said, |mut s: Vec<str>| -> u64 { let n: u64 = 0; for x in s { if x == "slots is on the medium" { n += 1 } }; n }) }
 /// How often what was written was written, and all is forgotten: -1 when not every slot was written the same number of times, else that number; and the log's copy.
-/// Get's store is the third number of `three`.
+/// Get's store is the third number of `three`: once in each round, and once when it is made.
 fn rounds(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64) needs { app.device.Disk } { let (a, b, _) = three(said); (a, b) }
 fn three(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64, u64) needs { app.device.Disk } {
     let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { std.mem.replace(mut s, []) })
@@ -77,8 +77,8 @@ test "a save writes every slot once and the log's copy once, whether the decoy c
         // And no more than the vault's own, when nothing of the decoy changes.
         was = bytes(b.files)
         o.reconcile(T0 + 40)?
-        // The log is as it was: its copy is not written again.
-        assert rounds(said) == (1, 0) && differ(was, bytes(b.files)) == 1
+        // The log is as it was; its copy is written again all the same, as each file that a round has.
+        assert rounds(said) == (1, 1) && differ(was, bytes(b.files)) == 1
         // What is on the disk is what the vault holds, and the decoy has the one login.
         let v = app.stored.find("blood test one")?
         let .Some(s) = move v.vault else { assert false; return }
@@ -111,19 +111,19 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
         w.settle()
         let id = ""
         for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
-        assert !id.is_empty() && three(said) == (1, 1, 1)
+        assert !id.is_empty() && three(said) == (1, 1, 2)
         // Its use is in the vault, for the other devices.
         let used = false
         for u in w.s.open.contents.last_used { if u.0 == id { used = true } }
         assert used
         w.send(.Open { id: id.clone() })
         w.settle()
-        // Within the hour nothing of it is new to the others, and Get's store would be the same.
-        assert three(said) == (0, 0, 0)
+        // Within the hour nothing of it is new to the others, and Get's store would be the same: no round, and its file with the same bytes.
+        assert three(said) == (0, 0, 1)
         // One that was not used today: its use is a round, and Get's store is made once, after it.
         for e in w.s.open.contents.entries { if e.host == "amber.example" { w.s.path = []; w.send(.Open { id: e.id.clone() }); break } }
         w.settle()
-        assert three(said) == (1, 1, 1)
+        assert three(said) == (1, 1, 2)
         w.send(.Lock)
         w.settle()
         assert w.s.screen == .Locked && rounds(said) == (0, 0)
@@ -231,7 +231,7 @@ test "with no random order nothing is written and the save is refused; and one t
         assert rounds(said) == (0, 0) && differ(was, bytes(b.files)) == 0
         assert provide { Unsettled(b.files) } { refused(o.stored) }
         o.stored.save()?
-        assert rounds(said) == (1, 0)
+        assert rounds(said) == (1, 1)
     }
 }
 

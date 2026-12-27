@@ -273,7 +273,7 @@ pub fn again(mut s: app.App, synced: Option<(u8, str)>) {
 }
 
 /// In `App.saved`: the vault shows what it holds now.
-pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk } {
+pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk, key_shares.Vc } {
     match then {
         .Imported { n } => {
             s.sharing.busy = false

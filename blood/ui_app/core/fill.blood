@@ -450,7 +450,7 @@ fn upsert(s: u64, host: str, was: Option<str>, c: [u8]) needs { app.device.Disk,
     defer a.zeroize()
     let _ = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_save_finish(w, a, mut out))?
     let b = app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(s, mut out))?
-    if !app.device.Disk.write(app.quick.STORE, b) { fail app.call.Fault { tag: app.call.OTHER, why: "not written" } }
+    if !app.places.put(app.quick.STORE, b) { fail app.call.Fault { tag: app.call.OTHER, why: "not written" } }
 }
 
 /// The answer of `f`'s task.
