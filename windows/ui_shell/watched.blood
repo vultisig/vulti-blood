@@ -21,10 +21,10 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
             }
         }
     }
-    let code = provide { app.host.Win32 } {
+    let code = provide { app.host.Win32, app.browsers_win.Registry } {
         let told = app.host.Win32.lock_watch(raw) == 1
-        let code = provide { app.host.Windows(folder.clone(), table, panels, raw) } {
-            if told { provide { Session } { window(bell, .Some(d), "") } } else { provide { app.notices.Silent } { window(bell, .Some(d), "") } }
+        let code = provide { app.host.Windows(folder.clone(), table, panels, raw, if there { programs.replace("\\", "/") } else { "" }) } {
+            if told { provide { Session } { window(bell, .Some(d), folder.replace("\\", "/")) } } else { provide { app.notices.Silent } { window(bell, .Some(d), folder.replace("\\", "/")) } }
         }
         app.host.Win32.lock_end()
         code

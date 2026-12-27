@@ -2,4 +2,6 @@
 # installer.sh VULTI.EXE SYMBOLS.OTF OUT.exe [VERSION]      the installer, by NSIS 3.09 on Linux. Unsigned.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); exe=$(realpath "$1") sym=$(realpath "$2") out=$(realpath -m "$3") v=${4:-$(sed -n 's/^pub const VERSION: str = "\(.*\)"$/\1/p' "$here/../ui_shell/host_win.blood")}
 w=$(mktemp -d); cp "$exe" "$w/vulti.exe"; cp "$sym" "$w/symbols.otf"; cp "$here/vulti.ico" "$w/vulti.ico"; cp "${HELPERS:?the folder of windows/ui_shell/helpers.sh}"/vulti-{native-host,mcp}.exe "$w/"; cp "${LICENSE:?the text of the licence}" "$w/LICENSE.txt"
+grep -qx "pub const HOST: str = \"$(sed -n 's/^!define HOST "\(.*\)"$/\1/p' "$here/installer.nsi")\"" "$here/../../blood/ui_app/core/own_name.blood" || { echo "the host has another name now" >&2; exit 1; }
+python3 "$here/../../mac/ui-shell/extension/own.py" make "${EXTENSION:?the folder extension/ of the released app}" "$w/extension"
 makensis -V2 -NOCD "-DFROM=$w" "-DICON=$w/vulti.ico" "-DOUT=$out" "-DVERSION=$v" "$here/installer.nsi"; ls -l "$out"

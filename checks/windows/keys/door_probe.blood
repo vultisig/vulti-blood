@@ -12,11 +12,13 @@ pub fn run(folder: str) -> u8 needs { std.sys.Stdio, std.os.Libc, std.sys.Clock,
     app.say("stopped; another process had a socket: ${app.doors.was_taken(d)}")
     0
 }
-fn answer(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { std.sys.Clock } {
+fn answer(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { std.sys.Clock, std.sys.Stdio } {
     let began = std.sys.Clock.now()
-    while std.sys.Clock.now() - began < 90000000000 {
+    while std.sys.Clock.now() - began < 400000000000 {
         let .Some(a) = move app.doors.take(d) else { std.sys.Clock.sleep(std.time.Duration { ns: 2000000 }); continue }
         let ask = move a
+        // What is asked here is this test's own.
+        app.say("heard ${if ask.from == .Browser { "browser" } else { "agent" }}${if ask.from_browser { "+" } else { "-" }} ${if ask.message.len() < 1000 { std.text.from_utf8_lossy(ask.message) } else { "${ask.message.len()} bytes" }}")
         let over = ask.message.view_of() == std.bytes.of_str("stop")
         let b = std.bytes.Bytes.new()
         b.push_str(if ask.from == .Browser { "browser" } else { "agent" })
@@ -26,4 +28,12 @@ fn answer(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { std.sys.C
         app.doors.answer(d, ask.n, move b)
         if over { std.sys.Clock.sleep(std.time.Duration { ns: 300000000 }); return }
     }
+}
+
+/// keys-port.exe browsers FOLDER      what the app tells the browsers (browsers_win.blood), with the extension and the helper in FOLDER; and which are here.
+pub fn browsers(folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, app.browsers_win.Registry } {
+    let f = folder.replace("\\", "/")
+    app.say("replaced: ${app.browsers_win.install("$f/extension", f, "$f/vulti-native-host.exe")}")
+    for b in ui_shell.open.BROWSERS { app.say("${b.name}: ${app.browsers_win.has(b.id)}") }
+    0
 }
