@@ -307,6 +307,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let wide = std.num.min(400.0, s.w - 24.0)
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 28.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(p.host)
             v.key(.Escape, ui.Mods {}, .Items { msg: .CloseCode })
             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
                 app.look.middle(mut v, "site", app.look.fit(mut v, p.host, app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), wide - 64.0), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)

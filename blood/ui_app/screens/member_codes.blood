@@ -227,9 +227,10 @@ pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let wide = std.num.min(360.0, s.w - 24.0)
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 16.0 }) { mut v =>
             v.describe_dialog()
+            let line = if a.theirs.is_some() && a.member_id.is_empty() { "Share the 2FA code with {0}?" } else if !a.agent.is_empty() { "{0}'s agent asks for the 2FA code" } else { "{0} asks for the 2FA code" }
+            v.describe_name(s.words.with(line, [a.member.clone()]))
             v.key(.Escape, ui.Mods {}, .Items { msg: .CloseMember })
             v.col("what", ui.Box { gap: 4.0 }) { mut v =>
-                let line = if a.theirs.is_some() && a.member_id.is_empty() { "Share the 2FA code with {0}?" } else if !a.agent.is_empty() { "{0}'s agent asks for the 2FA code" } else { "{0} asks for the 2FA code" }
                 v.text_box("line", s.words.with(line, [a.member.clone()]), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
                 v.describe_heading()
                 app.look.wrap(mut v, "login", if a.username.is_empty() { a.host.clone() } else { "${a.host} · ${a.username}" }, app.look.CALLOUT, c.primary)

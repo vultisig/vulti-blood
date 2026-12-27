@@ -170,6 +170,7 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
     let .Some(f) = s.open.contents.entries[all[at]].file else { return }
     v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.col("sheet", ui.Box { style: v.style(ui.Style { overlay: true, bg: .Some(black), color: .Some(white) }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
         v.describe_dialog()
+        v.describe_name(s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"]))
         v.key(.Escape, ui.Mods {}, .Cancel)
         v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
         v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
