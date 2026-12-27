@@ -195,7 +195,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .RemoveCosigner { id } => if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) { s.sheet = .None; remove_cosigner(mut s, id, mut c) }
         .Breach { on } => s.todo.push(.System { work: .Breach { on } })
         .KeyForm => key_form(mut s, 0, mut c)
-        .KeyKind { picture } => { s.system.keys.picture = picture; if !picture { c.focus(s.field_id(app.PHRASE)) } }
+        .KeyKind { picture } => { s.system.keys.picture = picture; if !picture { s.enter(app.PHRASE, mut c) } }
         .ExportKey => if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
         .Account { msg } => on_account(mut s, msg)
         .NewKeys => s.todo.push(.System { work: .NewKeys { removing: 0 } })

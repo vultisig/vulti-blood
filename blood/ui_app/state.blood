@@ -948,7 +948,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // A page may be opened with nothing else changed.
     if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
-    if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
+    if here != s.begun { s.begun = here; if here != 0 { s.enter(at, mut c) } }
 }
 
 /// The toolkit keeps by its id how far a page is scrolled, and has no word to put it back. So each page and each sheet that is
@@ -1037,7 +1037,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         } },
         .Erase { at } => if at < TYPED { s.typed[at].back() },
         .All { at } => if at < TYPED { s.typed[at].all = true },
-        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
+        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; s.enter(at, mut c) },
         .Next { at } => next(mut s, at, mut c),
         .Edit { at, change } => {
             if at >= FIELDS { return }
@@ -1262,13 +1262,16 @@ fn cancel(mut s: App) {
     else { s.close_form() }
 }
 
+/// Puts the person in a field. The toolkit says nothing to a field that the app chose, so its ring is lit here.
+pub fn App.enter(mut s: App, at: u64, mut c: ui.Cmds<Msg>) { s.items.typing = .Some(at); c.focus(s.field_id(at)) }
+
 /// Return in a field: the next one, or the screen's button.
 fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
-    if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
-    else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
-    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
+    if at == NAME && s.screen == (Screen.VaultName { create: true }) { s.enter(AGAIN, mut c) }
+    else if at == PHRASE && s.screen == .EmergencyForm { s.enter(PHRASE_AGAIN, mut c) }
+    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { s.enter(NAME, mut c) }
     // VaultViews.swift:2075, 2077
-    else if s.screen == .Unlocked && at == NAME { c.focus(s.field_id(AGAIN)) }
+    else if s.screen == .Unlocked && at == NAME { s.enter(AGAIN, mut c) }
     else if s.screen == .Unlocked && at == AGAIN { turned(mut s, .Sharing { msg: .Rename }, mut c) }
     else if app.system.key_next(mut s, at, mut c) { }
     else if at == NOTES { let _ = s.typed[NOTES].push("\n") }
