@@ -26,9 +26,13 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
     }
 }
 
+/// How high a page's row is, without the line of 1 under it: one of text alone, and one with signs (the Mac's reference, card.tsv, file.tsv).
+const PLAIN_ROW: f32 = 36.0
+const VALUE_ROW: f32 = 37.5
+
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+    v.row(key, ui.Box { min_h: VALUE_ROW, gap: 10.0, align: .Center }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
@@ -39,15 +43,15 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
         std.text.zeroize(mut text)
-        if hidden { app.look.icon(mut v, "eye", s.t(if masked { "Reveal" } else { "Hide" }), if masked { "eye" } else { "eye.slash" }, c.primary, .Reveal { key: key.clone() }) }
+        if hidden { app.look.eye(mut v, s.t(if masked { "Reveal" } else { "Hide" }), !masked, c, .Reveal { key: key.clone() }) }
         let done = s.copied == "$id/$key"
-        app.look.icon(mut v, "copy", s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
+        app.look.copy(mut v, s.words.with("Copy {0}", [if s.words.language == "de" { label.clone() } else { list_model.text.key(label) }]), done, c, .Copy { id: id.clone(), key: key.clone() })
     }
     if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
 }
 
 fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {
-    v.row(key, ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+    v.row(key, ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.soft)
@@ -242,7 +246,7 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .Login { id } => sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, 612.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) },
         .Item { kind, .. } => sheet(s, mut v, s.item_form_title(), item_high(kind), c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => item_rows(s, mut v, kind, c) },
         // VaultViews.swift:1713
-        .SetupKey => sheet(s, mut v, s.t("One-time code"), 0.0, c, { mut v => sheet_buttons(s, mut v, "Add", s.can_save(), c, .AddKey) }) { mut v =>
+        .SetupKey => sheet(s, mut v, s.t("One-time code"), 265.0, c, { mut v => sheet_buttons(s, mut v, "Add", s.can_save(), c, .AddKey) }) { mut v =>
             titled(mut v, "main", "", "", c) { mut v => secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", LINE, false, true, c) }
             if !s.code_error.is_empty() { app.look.wrap(mut v, "why", s.code_error, app.look.SMALL, c.error) }
         },

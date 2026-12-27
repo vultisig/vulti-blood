@@ -162,11 +162,15 @@ pub fn capsule<Msg>(mut v: ui.View<Msg>, key: str, label: str, deletes: bool, on
 /// A symbol to press, with the name a screen reader says.
 pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg) }
 
+/// The two signs of a row with a value, as wide as the Swift app's: the eye 20, the copy 16 (reports/handoff/mac/ui/reference/frames).
+pub fn eye<Msg>(mut v: ui.View<Msg>, name: str, open: bool, c: Ink, move msg: Msg) { icon_as(mut v, "eye", name, if open { "eye.slash" } else { "eye" }, c.primary, .Button, move msg, "", 20.0) }
+pub fn copy<Msg>(mut v: ui.View<Msg>, name: str, done: bool, c: Ink, move msg: Msg) { icon_as(mut v, "copy", name, if done { "checkmark" } else { "doc.on.doc" }, c.primary, .Button, move msg, "", 16.0) }
+
 /// A symbol that opens a menu (`Menu`): a pop-up button.
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
 
-fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "") {
-    v.stack(key, ui.Box.fixed(28.0, 28.0)) { mut v =>
+fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "", wide: f32 = 28.0) {
+    v.stack(key, ui.Box.fixed(wide, 28.0)) { mut v =>
         let st = v.style(ui.Style {
             radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear())
             hover_bg: .Some(color.with_alpha(0.12)), pressed_bg: .Some(color.with_alpha(0.2))

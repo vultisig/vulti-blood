@@ -105,8 +105,8 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
-            v.row("one", ui.Box { h: .Fixed { pt: PILLS }, gap: 10.0, align: .Center }) { mut v =>
-                draw_pills(s, mut v, c)
+            v.row("one", ui.Box { h: .Fixed { pt: if s.pills_two() { PILLS } else { s.pills_high() } }, gap: 10.0, align: .Center }) { mut v =>
+                if s.items.files { files_where(s, mut v, c) } else { draw_pills(s, mut v, c) }
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 if !s.pills_two() { with_me_pill(s, mut v, c) }
                 mode_switch(s, mut v, c)

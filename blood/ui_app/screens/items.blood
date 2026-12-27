@@ -42,12 +42,15 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
             for f in k.fields { if it.fields.get_cloned(f.key).is_some() { some = true } }
             if some {
                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
+                    let first = true
                     for f in k.fields {
                         let x = it.fields.get_cloned(f.key) ?? ""
                         defer std.text.zeroize(mut x)
                         if x.is_empty() { continue }
                         let shown = s.item_shown(it.kind, f, x)
                         defer std.text.zeroize(mut shown)
+                        if !first { app.look.rule(mut v, "r-${f.key}", c) }
+                        first = false
                         if f.multiline { lines_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) } else { copy_row(s, mut v, e.id, f.key, s.t(f.label), shown, f.secret, c) }
                     }
                 }
@@ -65,6 +68,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
         if !other.is_empty() {
             app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
                 for key in other {
+                    if key != other[0] { app.look.rule(mut v, "r-$key", c) }
                     let x = it.fields.get_cloned(key) ?? ""
                     copy_row(s, mut v, e.id, key, key, x, true, c)
                     std.text.zeroize(mut x)
@@ -88,12 +92,12 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
 /// lines of one that is no secret.
 fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink) {
     let open = s.reveal == key
-    v.col(key, ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+    v.col(key, ui.Box { gap: 1.0, pad: ui.Insets { left: 0.0, top: 5.0, right: 0.0, bottom: 10.0 } }) { mut v =>
         v.row("head", ui.Box { h: .Fixed { pt: 28.0 }, gap: 10.0, align: .Center }) { mut v =>
             app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            if hidden { app.look.icon(mut v, "eye", s.t(if open { "Hide" } else { "Reveal" }), if open { "eye.slash" } else { "eye" }, c.primary, .Reveal { key: key.clone() }) }
-            app.look.icon(mut v, "copy", s.words.with("Copy {0}", [app.b.inline(s.words, label)]), if s.copied == "$id/$key" { "checkmark" } else { "doc.on.doc" }, c.primary, .Copy { id: id.clone(), key: key.clone() })
+            if hidden { app.look.eye(mut v, s.t(if open { "Hide" } else { "Reveal" }), open, c, .Reveal { key: key.clone() }) }
+            app.look.copy(mut v, s.words.with("Copy {0}", [app.b.inline(s.words, label)]), s.copied == "$id/$key", c, .Copy { id: id.clone(), key: key.clone() })
         }
         if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.soft); return }
         if hidden {

@@ -36,7 +36,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if p.weak == 0 { plain_row(mut v, "weak", s.t("Weak"), s.t("None"), c) }
             else { link_row(s, mut v, "weak", s.t("Weak"), s.words.count(p.weak, "{0} logins", []), c.text, c, .Items { msg: .Page { page: .Weak } }) }
             app.look.rule(mut v, "r2", c)
-            v.row("change", ui.Box { min_h: 38.0, gap: 10.0, align: .Center }) { mut v =>
+            v.row("change", ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
                 app.look.say(mut v, "label", s.t("To change"), app.look.BODY, ui.FACE_REGULAR, c.text)
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 app.look.say(mut v, "value", s.words.with("{0} of {1} logins", ["${p.change}", "${r.checked}"]), app.look.BODY, ui.FACE_REGULAR, if p.change > 0 { c.error } else { c.soft })

@@ -18,10 +18,10 @@ fn App.file_size(s: App, bytes: u64) -> str {
 
 /// Passwords | Files (`ModeSwitch`): two segments, the one that is on in gold.
 fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let back = v.style(ui.Style { bg: .Some(c.raised), radius: 7.0, pad: ui.Insets.all(2.0) })
-    v.row("mode", ui.Box { style: back, w: .Fixed { pt: 76.0 }, h: .Fixed { pt: 28.0 } }) { mut v =>
+    let back = v.style(ui.Style { bg: .Some(c.raised), radius: 6.0, pad: ui.Insets.all(1.0) })
+    v.row("mode", ui.Box { style: back, w: .Fixed { pt: 53.0 }, h: .Fixed { pt: 24.0 } }) { mut v =>
         for (key, name, sign, on) in [("passwords", "Passwords", "key.fill", !s.items.files), ("files", "Files", "folder.fill", s.items.files)] {
-            v.stack(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fill }) { mut v =>
+            v.stack(key, ui.Box { w: .Fixed { pt: 25.5 }, h: .Fill }) { mut v =>
                 let st = v.style(ui.Style { radius: 5.0, bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.3)) })
                 v.button_box("do", s.t(name), .Fill, .Fill, st, .Items { msg: .Files { on: key == "files" } })
                 v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
@@ -35,31 +35,42 @@ fn mode_switch(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// How many rows of a folder are drawn at most (the Swift draws them all).
 const FILES_MOST: u64 = 500
 
+/// Where in the files this is, and the way back up: what stands in the pills' place beside `mode_switch`.
+fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.row("where", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, gap: 8.0, align: .Center }) { mut v =>
+        let name = if s.items.folder.is_empty() { s.t("Files") } else { app.b.leaf(s.items.folder) }
+        if !s.items.folder.is_empty() {
+            let up = app.b.parent(s.items.folder)
+            let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
+            let lit = s.items.rows.over == .Some(up.clone())
+            v.stack("upto", ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), w: .Hug, h: .Hug }) { mut v => app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up.clone() } }) }
+            v.on_input { move e => folder_hears(e.kind, .Some(up.clone())) }
+            v.no_tab_stop()
+        }
+        let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
+        app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+        v.describe_heading()
+    }
+}
+
 /// The Files side, in place of the list's lines.
 fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let side = s.side()
-    v.scroll("files", ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
-        v.row("where", ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
-            let name = if s.items.folder.is_empty() { s.t("Files") } else { app.b.leaf(s.items.folder) }
-            if !s.items.folder.is_empty() {
-                let up = app.b.parent(s.items.folder)
-                let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
-                let lit = s.items.rows.over == .Some(up.clone())
-                v.stack("upto", ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), w: .Hug, h: .Hug }) { mut v => app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up.clone() } }) }
-                v.on_input { move e => folder_hears(e.kind, .Some(up.clone())) }
-                v.no_tab_stop()
-            }
-            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
-            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-            v.describe_heading()
-        }
+    v.scroll("files", ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
         app.look.section(mut v, "rows", "", c) { mut v =>
             let t = s.items.tree
             if t.folders.is_empty() && t.files.is_empty() {
                 plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
             }
-            for n in 0..std.num.min(t.folders.len(), FILES_MOST) { folder_row(s, mut v, n, c) }
-            for n in 0..std.num.min(t.files.len(), FILES_MOST) { if t.files[n] < s.open.contents.entries.len() { file_row(s, mut v, t.files[n], c) } }
+            for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
+                if n > 0 { app.look.rule(mut v, "over-folder$n", c) }
+                folder_row(s, mut v, n, c)
+            }
+            for n in 0..std.num.min(t.files.len(), FILES_MOST) {
+                if t.files[n] >= s.open.contents.entries.len() { continue }
+                if n > 0 || !t.folders.is_empty() { app.look.rule(mut v, "over-file${t.files[n]}", c) }
+                file_row(s, mut v, t.files[n], c)
+            }
         }
     }
 }
@@ -68,8 +79,8 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     let (path, held) = s.items.tree.folders[n]
     let name = app.b.leaf(path)
     let count = s.words.count(held, "{0} items", [])
-    v.row("folder$n", ui.Box { h: .Fixed { pt: 38.0 }, gap: 4.0, align: .Center }) { mut v =>
-        menu_row(s, mut v, "open", "$name, $count", 38.0, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
+    v.row("folder$n", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
+        menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)

@@ -170,3 +170,9 @@ form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32
 form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
 form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
 form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
+value rows: as high as before~app/screens/entry.blood~s/^const VALUE_ROW: f32 = 37.5/const VALUE_ROW: f32 = 38.0/~rows with values, as on a Mac
+value rows: no line between the fields of a card~app/screens/items.blood~s/if !first { app.look.rule(mut v, .r-..f.key.., c) }//~rows with values, as on a Mac
+value rows: the copy sign as wide as any~app/screens/look.blood~s/"", 16.0) }/"", 28.0) }/~rows with values, as on a Mac
+value rows: the code's name in the middle~app/screens/codes.blood~s/top: 10.0/top: 17.0/~rows with values, as on a Mac
+files: no line between folders and files~app/screens/folders.blood~/over-file/d~rows with values, as on a Mac
+files: a folder's box as high as another~app/state.blood~s/PILLS + 4.0/PILLS/~rows with values, as on a Mac
