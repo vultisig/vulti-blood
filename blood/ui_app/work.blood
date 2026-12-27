@@ -248,7 +248,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             s.main_one = app.stored.main_one_device()
             s.rest()
         }
-        .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut t) }
+        .CopyPlain { text } => { let t = move text; app.device.Board.copy(t, false); std.text.zeroize(mut s.plain); s.plain = vault.text.own(t); std.text.zeroize(mut t) }
         .Generate => {
             let b = app.call.checked(256, |mut out| mac.vb_mac_generate_password(s.style.words.to_u64(), if s.style.digits { 1 } else { 0 }, if s.style.special { 1 } else { 0 }, mut out))?
             defer b.zeroize()

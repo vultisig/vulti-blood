@@ -375,6 +375,8 @@ pub struct App {
     /// What `list` was laid out for.
     list_high: f32 = 0.0
     copies: u64 = 0
+    /// Copied, no secret, and not on the clipboard yet: the loop has the window that puts it there.
+    plain: str = ""
     health: Option<health.Report> = .None
 
     todo: Vec<Do> = []

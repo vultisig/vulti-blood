@@ -1,0 +1,75 @@
+// The app as a person starts it, in the place of core/real_app.blood in a Mac's workspace: its files in its own folder and the app group's, its keys in the
+// keychain and the Secure Enclave, other devices by the network. All of its names are core/own_name's. Compiled, not run: it needs a Mac.
+// `vulti-ui window FOLDER` stays the same app over a test folder, with test keys.
+namespace app
+
+const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+
+/// The experiment's own, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
+const NEARBY: str = "_vultiblood._tcp"
+
+fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    let at = try { std.os.self_path()? } catch { _ => "" }
+    // Outside a bundle the keychain and the group's folder would be another program's to give.
+    if !at.contains(".app/Contents/MacOS/") { say(USAGE); return 2 }
+    let home = std.sys.Env.var("HOME") ?? ""
+    if home.is_empty() { say("no home folder"); return 3 }
+    provide {
+        objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.words.Cf
+        ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Swift, ui_keys.Keys.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, app.keys_mac.Touch
+    } {
+        // As `watched` asks, but before a key or a file is touched.
+        if !app.own_name.may_start(ui_shell.app.identifier()) { say("this program is for a bundle of the identifier ${app.own_name.ID}: it does not start"); return 3 }
+        if ui_shell.app.another_runs(app.own_name.ID) { say("it runs already: that one is in front now"); return 0 }
+        let (own, group) = app.keys_mac.folders(home)
+        let bell = ui_shell.bell.Bell.new()
+        let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
+        defer std.sync.Shared.release_mutex<app.device_keys.All>(move all)
+        defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.places.Two(own.clone(), group), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System } {
+            let called = ui_shell.words.Words.computer() ?? "Mac"
+            let store = app.keys_mac.own()
+            let held = app.net_identity.read(store)
+            defer held.wipe()
+            match move (try open_road(road.Options {
+                name: called.clone(), bell: if bell is .Some(b) { b.raw() } else { -1 }, local: true, tailcat: true, relay_only: false,
+                kind: NEARBY.clone(), port: 47823, identity: held.text.clone(), area: "", roots: "",
+            })) {
+                .Ok(way) => {
+                    let r = move way
+                    let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }
+                    r.close()
+                    code
+                }
+                // It opens all the same, with no other device in reach.
+                .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(own, bell, all) } }
+            }
+        }
+    }
+}
+
+/// `beside`, with this device's keys: each thread has the person's checks of its own.
+fn on_threads(own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
+    let jobs = std.sync.Channel.new<(u64, Job)>(0)
+    let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let (first, second, drawn) = (std.sync.Shared.new_mutex<u64>(0), std.sync.Shared.new_mutex<u64>(0), std.sync.Shared.new_mutex<u64>(0))
+    // What the bundle says is asked on this thread alone.
+    let (mine, both) = (app.keys_mac.own(), app.keys_mac.shared())
+    let code: u8 = 0
+    scope {
+        let one = fork { provide { app.host.Quiet, app.device_keys.Real(all, first, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve(jobs, answers, bell) } }
+        let two = fork { provide { app.host.Quiet, app.device_keys.Real(all, second, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve(jobs, answers, bell) } }
+        code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Threads(jobs, answers) } { watched(bell, own) }
+        std.sync.Channel.close(jobs)
+        std.tasks.Task.join_ok(move one)
+        std.tasks.Task.join_ok(move two)
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move answers)
+    std.sync.Shared.release_mutex<u64>(move first)
+    std.sync.Shared.release_mutex<u64>(move second)
+    std.sync.Shared.release_mutex<u64>(move drawn)
+    code
+}

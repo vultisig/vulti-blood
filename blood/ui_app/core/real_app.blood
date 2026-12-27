@@ -1,0 +1,5 @@
+// The program with nothing said to it: on a Mac the app itself (on_mac/real_app.blood). Here there is none.
+namespace app
+
+const USAGE: str = "vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } { say(USAGE); 2 }
