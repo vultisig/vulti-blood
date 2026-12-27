@@ -133,13 +133,14 @@ fn agent_pick(s: app.App, mut v: ui.View<app.Msg>, wides: [f32], c: app.look.Ink
     } }
 }
 
-/// How AppKit shares a row among segments that are not all as wide as the widest: each has its words and 10 on both sides, and those that need less than
+/// How AppKit shares a row among segments that are not all as wide as the widest: each has its words, 10 on both sides and, but for the first, a line, and those that need less than
 /// an even share of the rest have that share.
 fn shares(mut v: ui.View<app.Msg>, s: app.App, font: ui.Font) -> Vec<f32> {
     let wants: Vec<f32> = []
-    for n in SETUPS { wants.push(std.f32.ceil(v.measure_text(n.name(), font) * 2.0) / 2.0 + 20.0) }
+    for n in SETUPS { wants.push(std.f32.ceil(v.measure_text(n.name(), font) * 2.0) / 2.0 + if wants.is_empty() { 20.0 } else { 21.0 }) }
     let own: Vec<bool> = [false, false, false, false]
-    let rest = s.room(0.0)
+    // From edge to edge of what is in the box.
+    let rest = s.room(0.0) + 4.0
     let left: f32 = 4.0
     for _ in 0..4u64 {
         let even = rest / std.num.max(left, 1.0)
