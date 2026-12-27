@@ -1,0 +1,284 @@
+// What the app asks of an Android phone: its keys (`app.device.Keys`) and the rest (`app.host.Host`), through phone.c and Phone.java. What a
+// phone has nothing for, or what is not written yet, goes on to the stand-in `app.host.Desk`; the README says which that is.
+namespace app.phone
+
+shareable extern service Java {
+    fn load(vm: u64) -> i32 = "vulti_phone_load"
+    priv fn ask(what: i32, a: [u8], b: [u8]) -> i64 = "vulti_phone_ask"
+    priv fn take(mut out: [u8]) = "vulti_phone_take"
+    priv fn boot() -> u64 = "vulti_phone_boot"
+}
+
+// Phone.java has the same numbers.
+const KEYS: i32 = 1
+const AGREE: i32 = 2
+const SIGN: i32 = 3
+const PERSON: i32 = 4
+const QUICK: i32 = 5
+const SITE: i32 = 7
+const MAIL: i32 = 8
+const WHEN: i32 = 9
+const SIZE: i32 = 10
+const NUMBER: i32 = 11
+const NAME: i32 = 12
+const REMIND: i32 = 13
+const VERSION: i32 = 14
+const WAKE: i32 = 16
+const RING: i32 = 17
+const SETTINGS: i32 = 18
+const START: i32 = 20
+const ANSWER: i32 = 21
+const LEAVE: i32 = 22
+const AWAKE: i32 = 23
+const ASSET: i32 = 24
+
+/// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front.
+pub const RANG: i32 = 1
+pub const WOKE: i32 = 2
+pub const HIDDEN: i32 = 3
+
+/// SECRET, some of it: the caller wipes it. None: no.
+fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
+    let n = Java.ask(what, a, b)
+    if n < 0 { return .None }
+    let out = std.Vec.zeroed_u8(n.to_u64())
+    Java.take(mut out)
+    .Some(out)
+}
+fn told(what: i32, a: [u8], b: [u8]) -> app.host.Said needs { Java } {
+    let .Some(b) = asked(what, a, b) else { return .No }
+    let t = std.text.from_utf8_lossy(b)
+    if t.is_empty() { .No } else { .Text { text: t } }
+}
+fn yes(b: bool) -> app.host.Said { if b { .Yes } else { .No } }
+fn big(n: u64) -> Vec<u8> { let b: Vec<u8> = []; for i in 0..8u64 { b.push(((n >> (56 - 8 * i)) & 255).to_u8()) }; b }
+fn big4(n: u64) -> Vec<u8> { big(n)[4..8].to_vec() }
+/// None of these is before 1970.
+fn whole(n: i64) -> u64 { if n < 0 { 0 } else { n.to_u64() } }
+fn len4(b: [u8], at: u64) -> u64 { if at + 4 > b.len() { return 0 }; (b[at].to_u64() << 24) | (b[at + 1].to_u64() << 16) | (b[at + 2].to_u64() << 8) | b[at + 3].to_u64() }
+
+/// The view is told `RANG`, from any thread: there is an answer to look at.
+pub fn ring() needs { Java } { let _ = asked(RING, [], []) }
+/// A file that was packed with the app.
+pub fn asset(name: str) -> Option<Vec<u8>> needs { Java } { asked(ASSET, std.bytes.of_str(name), []) }
+/// And `WOKE` after so many milliseconds.
+pub fn wake(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), []) }
+/// The screen stays on, or no more.
+pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
+pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
+
+// ------------------------------------------------------------- the keys
+
+/// SECRET: the seed. `wipe` it at the end. `kept`: the vault is open, by a check that was given for it. `refused`: the person was asked again since, and said
+/// no. `why`: what they are asked then ("Update quick access").
+pub struct Held { ready: bool = false, soft: bool = false, point: Vec<u8> = [], identity: Vec<u8> = [], quick: Vec<u8> = [], seed: Vec<u8> = [], kept: bool = false, refused: bool = false, why: str = "" }
+pub fn Held.wipe(mut h: Held) { h.seed.zeroize() }
+
+fn held<R>(h: std.sync.Shared<std.sync.Mutex<Held>>, f: |mut Held| -> R) -> R { std.sync.Shared.with_mutex<Held, R>(h, f) }
+
+/// The device's keys, in Android's keystore (DeviceKeys.java). `mine`: one for each thread, false at first: whether the check that its own
+/// `person` gave still holds. The keystore holds it for 15 seconds and no longer, whatever is said here: with an open vault past that, a job
+/// that needs the quick key (a new site for Get) has the person asked again, once until the next lock, as the Kotlin app does. `waits`: this thread
+/// may wait for a person; the one that draws may not.
+pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Shared<std.sync.Mutex<bool>>, waits: bool): app.device.Keys needs { Java, key_shares.Vc } {
+    fn begin(vault_here: bool) -> app.device.Loaded {
+        if held(all, |mut h: Held| -> bool { h.ready }) { return .Ready }
+        let fresh = std.Vec.zeroed_u8(32)
+        defer fresh.zeroize()
+        try { key_shares.fill_bytes(mut fresh)? } catch { _ => return .Unavailable { status: 1 } }
+        let .Some(b) = asked(KEYS, [if vault_here { 1 } else { 0 }], fresh) else { return .Unavailable { status: 1 } }
+        defer b.zeroize()
+        if b.len() > 1 && b[0] == 1 {
+            let missing: Vec<str> = []
+            for x in std.text.from_utf8_lossy(b[1..]).split("\n") { if !x.is_empty() { missing.push(x.clone()) } }
+            return .Lost { missing }
+        }
+        if b.len() < 99 || b[0] != 0 { return .Unavailable { status: 2 } }
+        let identity = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(b[2..67], b[67..99], mut out)) ?? []
+        if identity.is_empty() { return .Unavailable { status: 3 } }
+        held(all, |mut h: Held| {
+            if h.ready { return }
+            h.ready = true
+            h.soft = b[1] != 0
+            h.point = b[2..67].to_vec()
+            h.seed = b[67..99].to_vec()
+            h.quick = b[99..].to_vec()
+            h.identity = identity.clone()
+        })
+        .Ready
+    }
+
+    fn person(reason: str) -> bool {
+        // Outside of any lock: it waits for the person.
+        let ok = asked(PERSON, std.bytes.of_str(reason), []).is_some()
+        std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = ok })
+        ok
+    }
+    fn done() { std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
+    fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { held(all, |mut h: Held| { h.kept = true }) } }
+    fn let_go() { held(all, |mut h: Held| { h.kept = false; h.refused = false }) }
+
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        if !std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) && !held(all, |mut h: Held| -> bool { h.kept }) { return false }
+        let .Some(first) = asked(AGREE, peer, []) else { return false }
+        let x = move first
+        defer x.zeroize()
+        if x.len() == 1 && waits {
+            let (kept, why) = held(all, |mut h: Held| -> (bool, str) { (h.kept && !h.refused, h.why.clone()) })
+            if !kept { return false }
+            if asked(PERSON, std.bytes.of_str(why), []).is_none() { held(all, |mut h: Held| { h.refused = true }); return false }
+            x = asked(AGREE, peer, []) ?? { return false }
+        }
+        // The phone's lock was removed, and the key went with it: the next one is another.
+        if x.is_empty() { held(all, |mut h: Held| { h.quick = [] }) }
+        x.len() == 32 && out.len() >= 32 && std.slice.copy_bytes(mut out, x) == 32
+    }
+    /// A phone that had no lock when the app began may have one now.
+    fn public() -> Vec<u8> {
+        let had = held(all, |mut h: Held| -> Vec<u8> { h.quick.clone() })
+        if !had.is_empty() { return had }
+        let now = asked(QUICK, [], []) ?? []
+        held(all, |mut h: Held| { h.quick = now.clone() })
+        now
+    }
+    fn identity() -> Vec<u8> { held(all, |mut h: Held| -> Vec<u8> { h.identity.clone() }) }
+    fn identity_key() -> Vec<u8> { held(all, |mut h: Held| -> Vec<u8> { h.point.clone() }) }
+    fn sign(message: [u8]) -> Vec<u8> { asked(SIGN, message, []) ?? [] }
+    fn seed() -> Vec<u8> { held(all, |mut h: Held| -> Vec<u8> { h.seed.clone() }) }
+    fn enclave() -> bool { held(all, |mut h: Held| -> bool { h.ready && !h.soft }) }
+    // The Kotlin app keeps no SSH keys of the device's own.
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { true }
+}
+
+// ------------------------------------------------------------- the rest
+
+/// Tickets of Phone.java's, and those of `codes` as well: an image in which a QR code is looked for here.
+pub struct Desk { codes: Vec<u64> = [] }
+
+/// `root`: the app's folder. `table`: of the stand-in.
+pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let codes = job is .Code { .. }
+        let n = started(move job)
+        if codes && n != 0 { std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.push(n)) }
+        n
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        let .Some(b) = asked(ANSWER, big(ticket), []) else { return .None }
+        defer b.zeroize()
+        let code = std.sync.Shared.with_mutex<Desk, bool>(desk, |mut d: Desk| -> bool { let was = d.codes.len(); d.codes.retain { x => x != ticket }; d.codes.len() != was })
+        let a = answered(b)
+        .Some(if code { code_of(move a) } else { a })
+    }
+    fn leave(ticket: u64) { let _ = asked(LEAVE, big(ticket), []); std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.retain { x => x != ticket }) }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
+            .Mail { url } => yes(url.lower().starts_with("mailto:") && asked(MAIL, std.bytes.of_str(url), []).is_some())
+            .CameraSettings => yes(asked(SETTINGS, [], []).is_some())
+            .Ago { at, now } => told(WHEN, moment(0, at, now), [])
+            .Day { at } => told(WHEN, moment(1, at, 0), [])
+            .DayAndTime { at } => told(WHEN, moment(2, at, 0), [])
+            .Time { at } => told(WHEN, moment(3, at, 0), [])
+            .When { at, now } => told(WHEN, moment(4, at, now), [])
+            .Size { bytes } => told(SIZE, big(bytes), [])
+            .Number { n, language } => told(NUMBER, big(whole(n)), std.bytes.of_str(language))
+            .Device => told(NAME, [], [])
+            // Android tells no app who the person is.
+            .Person => .No
+            .Remind { oldest, body, .. } => yes(asked(REMIND, big(whole(oldest ?? 0)), std.bytes.of_str(body)).is_some())
+            .Version => told(VERSION, [], [])
+            .Boot => .Text { text: "${Java.boot()}" }
+            .CameraView { .. } | .CameraSees { .. } | .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
+            _ => { provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) } }
+        }
+    }
+}
+
+fn moment(how: u8, at: i64, now: i64) -> Vec<u8> { let b: Vec<u8> = [how]; b.push_bytes(big(whole(at))); b.push_bytes(big(whole(now))); b }
+
+/// Asks for a job; `a` and `b` are wiped.
+fn begin(what: u8, move a: Vec<u8>, move b: Vec<u8>) -> u64 needs { Java } {
+    let (x, y) = (move a, move b)
+    defer { x.zeroize(); y.zeroize() }
+    let all: Vec<u8> = Vec.with_capacity(x.len() + 1)
+    all.push(what)
+    all.push_bytes(x)
+    defer all.zeroize()
+    let .Some(n) = asked(START, all, y) else { return 0 }
+    (len4(n, 0) << 32) | len4(n, 4)
+}
+
+fn started(move job: ui_shell.jobs.Job) -> u64 needs { Java } {
+    match move job {
+        .Open { ask, most } => begin(1, big(most), std.bytes.of_str(match ask.kind { .Image => "image/*", _ => "" }))
+        .Save { name, bytes } => begin(2, std.bytes.of_str(name), move bytes)
+        .Folder { .. } => begin(3, [], [])
+        .Photos { most } => begin(4, big(most), [])
+        .Share { what, at: _ } => match move what {
+            .Text { text } => { let t = text; let b = std.bytes.of_str(t); std.text.zeroize(mut t); begin(5, [], move b) }
+            x => { x.wipe(); 0 }
+        }
+        .Pixels { image, side } => begin(6, big(side), move image)
+        .Page { pdf, side } => begin(7, big(side), move pdf)
+        .Png { pixels } => { let p = move pixels; begin(8, size_of(p), std.mem.replace(mut p.rgba, [])) }
+        .Jpeg { pixels } => { let p = move pixels; begin(9, size_of(p), std.mem.replace(mut p.rgba, [])) }
+        .Photo { image, most } => begin(10, big(most), move image)
+        .Write { bookmark, name, bytes } => { let a = big4(bookmark.len()); a.push_bytes(bookmark); a.push_bytes(std.bytes.of_str(name)); begin(11, move a, move bytes) }
+        .Where { bookmark } => begin(12, [], move bookmark)
+        .Fetch { url, accept, most } => { if !ui_shell.fetch.is_public(url) { return 0 }; let a = big(most); a.push_bytes(std.bytes.of_str(accept)); begin(13, move a, std.bytes.of_str(url)) }
+        // Five digits of the hash are all that ever leaves the phone.
+        .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
+        .AskToNotify => begin(15, [], [])
+        // The camera's own scanner is not here yet; a code in a picture is.
+        .Code { image } => begin(16, big(CODE_SIDE), move image)
+        x => { app.host.spent(move x); 0 }
+    }
+}
+fn size_of(p: ui_shell.picture.Pixels) -> Vec<u8> { let a = big4(p.width); a.push_bytes(big4(p.height)); a }
+/// The longest side a QR code is looked for at.
+const CODE_SIDE: u64 = 1600
+
+/// Phone.java's answer: a kind, and what that has.
+fn answered(b: [u8]) -> ui_shell.jobs.Answer {
+    if b.is_empty() { return .Failed }
+    let n = std.num.min(len4(b, 1), if b.len() > 5 { b.len() - 5 } else { 0 })
+    let name = if b.len() > 5 { std.text.from_utf8_lossy(b[5..5 + n]) } else { "" }
+    match b[0] {
+        1 => .Yes
+        2 => .No
+        3 => .Cancelled
+        5 => .TooLarge { path: if b.len() > 5 { name } else { "" } }
+        6 => .Saved { path: name }
+        7 => .File { path: name, bytes: b[5 + n..].to_vec() }
+        8 => .Folder { path: name, bookmark: b[5 + n..].to_vec() }
+        9 => .Text { text: name }
+        10 => .Bytes { bytes: b[5 + n..].to_vec() }
+        11 => if b.len() > 9 { .Pixels { pixels: ui_shell.picture.Pixels { width: len4(b, 1), height: len4(b, 5), rgba: b[9..].to_vec() } } } else { .No }
+        12 => {
+            let files: Vec<Vec<u8>> = []
+            let at: u64 = 5
+            while at + 4 <= b.len() { let k = len4(b, at); if at + 4 + k > b.len() { break }; files.push(b[at + 4..at + 4 + k].to_vec()); at += 4 + k }
+            .Photos { photos: ui_shell.show.Photos { files: move files, missed: len4(b, 1) } }
+        }
+        _ => .Failed
+    }
+}
+
+/// The text of the QR code in the picture, or that there is none. SECRET.
+fn code_of(move a: ui_shell.jobs.Answer) -> ui_shell.jobs.Answer {
+    match move a {
+        .Pixels { pixels } => {
+            let x = move pixels
+            let p = app.keys.Pixels { width: x.width, height: x.height, rgba: std.mem.replace(mut x.rgba, []) }
+            defer p.rgba.zeroize()
+            let .Some(q) = app.qr.found(p) else { return .No }
+            let .Some(t) = app.qr.decode(q) else { return .No }
+            .Bytes { bytes: t }
+        }
+        x => { app.host.plain(move x); .No }
+    }
+}
