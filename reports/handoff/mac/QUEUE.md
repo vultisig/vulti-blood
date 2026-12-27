@@ -553,6 +553,25 @@ Next: 13, 15, 11 with 16, 17, 12. Was running: 19 and 14.
 06:15 +04): results and what needs the owner are in `QUEUE-mac-night-27.md` beside this file; the reports it names
 are pushed with it. Running now: 12 with 28. Then 29 to 32.
 
+**36. Render, third run** (Mac, 27 Dec, toolkit `vulti/ui-render` `0c65b09f`, upstream compiler): `ui/render-mac-3.md` and
+`ui/render-mac-3/`. The four deciding answers are met. (1) Compiles as written: 0 errors, 0 warnings for macOS, the iOS
+simulator and the iPhone SDK; tests 43 of 43, 130 of 130, 7 of 7. (2) Double arcs with the window in sight: 0 in 119
+of 120 first launches; one film (no. 33 of the first 60) cannot be judged (one picture with a whole ring; the owner
+was at the Mac, the raw film was overwritten); 60 more with every film kept: 0 of 60; "before" (`5f311d57`) today 9 of
+20. (3) Late frames in `push`: 0, 0, 0 in `all` and 1, 1, 1 alone (before 5, 6, 5 and 7, 5, 6; Swift 13, 11, 12 and
+10, 10, 11). (4) `ring`: 120 pictures a second in all three recordings (before 54, Swift 120).
+**One fault left: the double arc still comes when the probe's window is wholly covered by another window as the
+spinner starts**: 8 of 8 (before 2 of 8); in front but beside it 0 of 8. Nobody sees it on the display; it shows in a
+picture of the window alone and is gone at the next redraw. Likely, not tested: a covered window gets no refreshes.
+Hand-over: both arcs show for about 117 ms, Blood's tail lagging by a median of 5.9 degrees (at most 10.2).
+CPU % app / window server, new, before, Swift: `ring` 0.1/18.4, 5.0/12.2, 5.2/19.9; `type` 4.9/5.9, 4.7/6.1, 10.8/5.8;
+`spin` 0.1/19.8, 0.1/19.3, 0.6/7.2; `push` 10.9/21.4, 9.8/18.7, 26.1/31.9. The two system dialogs are gone, so window
+server figures are not to be compared with run 2's. Loses: `spin`'s window server time against Swift; memory 362 MB
+in `ring` and 226 to 230 MB in `spin` (Swift about 18). Step 7, the 60 Hz cap for `spin`: window server 19.4 to
+13.1 % (Swift 7.0), showing about 76 pictures a second, not 60 (not looked into). Not run: the ring's first hand-over
+in a covered window; `push` with `UI_HOLD_AWAKE_S`; typing 300 letters.
+The owner has said to stop after this entry: 35, 33, 37 and 29 to 32 are NOT started until the owner says so.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

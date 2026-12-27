@@ -1,0 +1,10 @@
+--- DEV/blood-fork-wt/render-3/pkg/ui/mac/system_mac.inc	2026-12-27 07:05:15
++++ src-new/pkg/ui/mac/system_mac.inc	2026-12-27 08:33:59
+@@ -849,6 +849,7 @@
+     turn.toValue = fills ? @1.0 : @((sp->rad_per_s < 0.0f ? -2.0 : 2.0) * M_PI * (double)way);
+     turn.duration = whole;
+     turn.repeatCount = HUGE_VALF;
++    if (!fills) turn.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);
+     turn.removedOnCompletion = NO;
+     turn.beginTime = [arc convertTime:floor(CACurrentMediaTime() / whole) * whole fromLayer:nil];
+     [v.layer addSublayer:arc];

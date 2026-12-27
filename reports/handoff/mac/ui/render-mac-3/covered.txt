@@ -1,0 +1,42 @@
+new beside 1 | inactive one arc 1049,inactive one arc 1050,inactive one arc 1052,inactive one arc 1048, | at the still: 
+before beside 1 | inactive RING 1426,inactive one arc 1046,inactive one arc 1050,inactive one arc 1047, | at the still: 
+new over 1 | inactive RING 1427,inactive one arc 1049,active one arc 1048,active one arc 1051, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 1 | inactive one arc 1049,inactive one arc 1051,active one arc 1053,active one arc 1052, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 2 | inactive one arc 1048,inactive one arc 1046,inactive one arc 1046,inactive one arc 1046, | at the still: 
+before beside 2 | inactive one arc 1053,inactive one arc 1050,inactive one arc 1047,inactive one arc 1051, | at the still: 
+new over 2 | inactive RING 1425,inactive one arc 1051,active one arc 1049,active one arc 1050, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 2 | inactive one arc 1048,inactive one arc 1048,active one arc 1048,active one arc 1052, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 3 | inactive one arc 1056,inactive one arc 1047,inactive one arc 1050,inactive one arc 1046, | at the still: 
+before beside 3 | inactive one arc 1048,inactive one arc 1046,inactive one arc 1051,inactive one arc 1053, | at the still: 
+new over 3 | inactive RING 1423,inactive one arc 1051,active one arc 1053,active one arc 1051, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 3 | inactive one arc 1050,inactive one arc 1052,active one arc 1047,active one arc 1054, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 4 | inactive one arc 1047,inactive one arc 1057,inactive one arc 1052,inactive one arc 1048, | at the still: 
+before beside 4 | inactive one arc 1050,inactive one arc 1047,inactive one arc 1054,inactive one arc 1051, | at the still: 
+new over 4 | inactive RING 1426,inactive one arc 1049,active one arc 1052,active one arc 1051, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 4 | inactive one arc 1047,inactive one arc 1051,active one arc 1052,active one arc 1048, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 5 | inactive one arc 1051,inactive one arc 1046,inactive one arc 1048,inactive one arc 1050, | at the still: 
+before beside 5 | inactive one arc 1057,inactive one arc 1048,inactive one arc 1047,inactive one arc 1052, | at the still: 
+new over 5 | inactive RING 1427,inactive one arc 1045,active one arc 1053,active one arc 1049, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 5 | inactive one arc 1048,inactive one arc 1048,active one arc 1054,active one arc 1053, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 6 | inactive one arc 1052,inactive one arc 1051,inactive one arc 1049,inactive one arc 1050, | at the still: 
+before beside 6 | inactive one arc 1051,inactive one arc 1051,inactive one arc 1050,inactive one arc 1049, | at the still: 
+new over 6 | inactive RING 1425,inactive one arc 1048,active one arc 1049,active one arc 1050, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 6 | inactive one arc 1051,inactive one arc 1052,active one arc 1043,active one arc 1044, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 7 | inactive one arc 1047,inactive one arc 1052,inactive one arc 1051,inactive one arc 1053, | at the still: 
+before beside 7 | inactive one arc 1052,inactive one arc 1052,inactive one arc 1050,inactive one arc 1047, | at the still: 
+new over 7 | inactive RING 1425,inactive one arc 1047,active one arc 1054,active one arc 1053, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 7 | inactive RING 1427,inactive one arc 1050,active one arc 1053,active one arc 1052, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new beside 8 | inactive one arc 1050,inactive one arc 1049,inactive one arc 1049,inactive one arc 1046, | at the still: 
+before beside 8 | inactive RING 1427,inactive one arc 1057,inactive one arc 1052,inactive one arc 1053, | at the still: 
+new over 8 | inactive RING 1423,inactive one arc 1051,active one arc 1046,active one arc 1047, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+before over 8 | inactive RING 1424,inactive one arc 1050,active one arc 1054,active one arc 1046, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+
+covered, then uncovered with nothing else happening (cov.sh):
+new 1: whole ring in 0 of 6 pictures while covered, 0 of 56 in the first 0.5 s after, 0 of 505 later; last 0.00 s after uncovering
+befp 1: whole ring in 0 of 7 pictures while covered, 0 of 56 in the first 0.5 s after, 0 of 506 later; last 0.00 s after uncovering
+new 2: whole ring in 0 of 7 pictures while covered, 0 of 56 in the first 0.5 s after, 0 of 503 later; last 0.00 s after uncovering
+befp 2: whole ring in 7 of 9 pictures while covered, 54 of 55 in the first 0.5 s after, 368 of 507 later; last 5.06 s after uncovering
+new 3: whole ring in 0 of 7 pictures while covered, 0 of 56 in the first 0.5 s after, 0 of 506 later; last 0.00 s after uncovering
+befp 3: whole ring in 0 of 7 pictures while covered, 0 of 55 in the first 0.5 s after, 0 of 507 later; last 0.00 s after uncovering
+new 4: whole ring in 0 of 8 pictures while covered, 0 of 55 in the first 0.5 s after, 0 of 509 later; last 0.00 s after uncovering
+befp 4: whole ring in 0 of 7 pictures while covered, 0 of 56 in the first 0.5 s after, 0 of 506 later; last 0.00 s after uncovering

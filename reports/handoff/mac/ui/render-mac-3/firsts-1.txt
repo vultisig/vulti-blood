@@ -1,0 +1,121 @@
+film new 1: pictures 134, whole ring in 0, most px 1055, most in the first 0.12 s 1055, mean 975, load 3.81 4.54 3.41, locked 0
+film new 2: pictures 133, whole ring in 0, most px 1056, most in the first 0.12 s 1056, mean 974, load 3.59 4.48 3.40, locked 0
+film new 3: pictures 133, whole ring in 0, most px 1077, most in the first 0.12 s 1077, mean 977, load 3.38 4.42 3.39, locked 0
+film before 1: pictures 133, whole ring in 0, most px 1037, most in the first 0.12 s 1037, mean 970, load 3.19 4.36 3.37, locked 0
+film new 4: pictures 134, whole ring in 0, most px 1062, most in the first 0.12 s 1062, mean 976, load 3.09 4.32 3.36, locked 0
+film new 5: pictures 133, whole ring in 0, most px 1060, most in the first 0.12 s 1060, mean 983, load 2.84 4.25 3.34, locked 0
+film new 6: pictures 135, whole ring in 0, most px 1052, most in the first 0.12 s 1052, mean 975, load 3.18 4.30 3.36, locked 0
+film before 2: pictures 135, whole ring in 92, most px 1288, most in the first 0.12 s 1146, mean 1207, load 3.08 4.26 3.36, locked 0
+film new 7: pictures 136, whole ring in 0, most px 1058, most in the first 0.12 s 1058, mean 983, load 2.92 4.20 3.34, locked 0
+film new 8: pictures 135, whole ring in 0, most px 1058, most in the first 0.12 s 1058, mean 975, load 2.84 4.17 3.33, locked 0
+film new 9: pictures 133, whole ring in 0, most px 1058, most in the first 0.12 s 1058, mean 977, load 2.69 4.11 3.32, locked 0
+film before 3: pictures 135, whole ring in 95, most px 1304, most in the first 0.12 s 1179, mean 1230, load 2.48 4.04 3.30, locked 0
+film new 10: pictures 133, whole ring in 0, most px 1063, most in the first 0.12 s 1063, mean 983, load 2.36 3.99 3.29, locked 0
+film new 11: pictures 133, whole ring in 0, most px 1065, most in the first 0.12 s 1065, mean 983, load 2.41 3.98 3.28, locked 0
+film new 12: pictures 133, whole ring in 0, most px 1052, most in the first 0.12 s 1052, mean 973, load 2.62 3.99 3.29, locked 0
+film before 4: pictures 134, whole ring in 94, most px 1290, most in the first 0.12 s 1162, mean 1219, load 2.49 3.94 3.28, locked 0
+film new 13: pictures 133, whole ring in 0, most px 1063, most in the first 0.12 s 1063, mean 983, load 2.37 3.90 3.27, locked 0
+film new 14: pictures 133, whole ring in 0, most px 1059, most in the first 0.12 s 1059, mean 983, load 2.18 3.83 3.25, locked 0
+film new 15: pictures 136, whole ring in 0, most px 1040, most in the first 0.12 s 1040, mean 961, load 2.00 3.77 3.23, locked 0
+film before 5: pictures 135, whole ring in 0, most px 1046, most in the first 0.12 s 1046, mean 963, load 1.92 3.72 3.21, locked 0
+film new 16: pictures 135, whole ring in 0, most px 1057, most in the first 0.12 s 1057, mean 983, load 1.93 3.69 3.21, locked 0
+film new 17: pictures 133, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 977, load 1.85 3.65 3.19, locked 0
+film new 18: pictures 134, whole ring in 0, most px 1050, most in the first 0.12 s 1050, mean 982, load 1.79 3.60 3.18, locked 0
+film before 6: pictures 133, whole ring in 0, most px 1046, most in the first 0.12 s 1046, mean 975, load 2.04 3.62 3.19, locked 0
+film new 19: pictures 133, whole ring in 0, most px 1047, most in the first 0.12 s 1047, mean 976, load 2.04 3.60 3.18, locked 0
+film new 20: pictures 133, whole ring in 0, most px 1053, most in the first 0.12 s 1053, mean 975, load 1.96 3.55 3.17, locked 0
+film new 21: pictures 134, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 977, load 1.96 3.53 3.16, locked 0
+film before 7: pictures 132, whole ring in 0, most px 977, most in the first 0.12 s 976, mean 969, load 1.80 3.47 3.15, locked 0
+film new 22: pictures 133, whole ring in 0, most px 1061, most in the first 0.12 s 1061, mean 978, load 1.90 3.46 3.14, locked 0
+film new 23: pictures 131, whole ring in 0, most px 1058, most in the first 0.12 s 1058, mean 973, load 1.91 3.44 3.14, locked 0
+film new 24: pictures 133, whole ring in 0, most px 1066, most in the first 0.12 s 1066, mean 983, load 1.83 3.40 3.12, locked 0
+film before 8: pictures 133, whole ring in 0, most px 978, most in the first 0.12 s 974, mean 969, load 1.77 3.36 3.11, locked 0
+film new 25: pictures 133, whole ring in 0, most px 1056, most in the first 0.12 s 1056, mean 974, load 1.62 3.30 3.09, locked 0
+film new 26: pictures 134, whole ring in 0, most px 1070, most in the first 0.12 s 1070, mean 984, load 1.49 3.25 3.07, locked 0
+film new 27: pictures 133, whole ring in 0, most px 1056, most in the first 0.12 s 1056, mean 967, load 1.45 3.21 3.06, locked 0
+film before 9: pictures 135, whole ring in 0, most px 1039, most in the first 0.12 s 1039, mean 958, load 1.50 3.19 3.06, locked 0
+film new 28: pictures 135, whole ring in 0, most px 1045, most in the first 0.12 s 1045, mean 969, load 1.62 3.18 3.06, locked 0
+film new 29: pictures 135, whole ring in 0, most px 1048, most in the first 0.12 s 1048, mean 965, load 1.65 3.16 3.05, locked 0
+film new 30: pictures 135, whole ring in 0, most px 1043, most in the first 0.12 s 1043, mean 965, load 1.76 3.16 3.05, locked 0
+film before 10: pictures 136, whole ring in 94, most px 1291, most in the first 0.12 s 1150, mean 1211, load 1.62 3.11 3.03, locked 0
+film new 31: pictures 136, whole ring in 0, most px 1048, most in the first 0.12 s 1048, mean 981, load 1.57 3.07 3.02, locked 0
+film new 32: pictures 134, whole ring in 0, most px 1049, most in the first 0.12 s 1049, mean 981, load 1.52 3.04 3.01, locked 0
+film new 33: pictures 154, whole ring in 1, most px 1289, most in the first 0.12 s 0, mean 8, load 1.80 3.07 3.02, locked 0
+film before 11: pictures 129, whole ring in 57, most px 1290, most in the first 0.12 s 1179, mean 705, load 1.89 3.07 3.02, locked 0
+film new 34: pictures 96, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 981, load 1.90 3.05 3.01, locked 0
+film new 35: pictures 133, whole ring in 0, most px 1055, most in the first 0.12 s 1055, mean 982, load 1.75 3.00 2.99, locked 0
+film new 36: pictures 135, whole ring in 0, most px 1047, most in the first 0.12 s 1047, mean 974, load 1.69 2.97 2.98, locked 0
+film before 12: pictures 82, whole ring in 0, most px 976, most in the first 0.12 s 972, mean 970, load 1.71 2.95 2.98, locked 0
+film new 37: pictures 23, whole ring in 0, most px 1058, most in the first 0.12 s 1058, mean 982, load 1.74 2.93 2.97, locked 0
+film new 38: pictures 136, whole ring in 0, most px 1057, most in the first 0.12 s 1057, mean 968, load 1.92 2.95 2.98, locked 0
+film new 39: pictures 135, whole ring in 0, most px 1053, most in the first 0.12 s 1053, mean 962, load 2.00 2.95 2.98, locked 0
+film before 13: pictures 137, whole ring in 0, most px 981, most in the first 0.12 s 981, mean 954, load 1.92 2.92 2.96, locked 0
+film new 40: pictures 71, whole ring in 0, most px 1046, most in the first 0.12 s 1046, mean 987, load 2.17 2.95 2.98, locked 0
+film new 41: pictures 135, whole ring in 0, most px 1040, most in the first 0.12 s 1040, mean 961, load 2.40 2.99 2.99, locked 0
+film new 42: pictures 132, whole ring in 0, most px 1063, most in the first 0.12 s 1063, mean 978, load 2.28 2.95 2.98, locked 0
+film before 14: pictures 83, whole ring in 68, most px 1291, most in the first 0.12 s 1167, mean 1246, load 2.26 2.94 2.97, locked 0
+film new 43: pictures 133, whole ring in 0, most px 1067, most in the first 0.12 s 1067, mean 984, load 2.32 2.94 2.97, locked 0
+film new 44: pictures 65, whole ring in 0, most px 1049, most in the first 0.12 s 1049, mean 991, load 2.45 2.96 2.98, locked 0
+film new 45: pictures 134, whole ring in 0, most px 1062, most in the first 0.12 s 1062, mean 983, load 2.34 2.92 2.96, locked 0
+film before 15: pictures 134, whole ring in 95, most px 1305, most in the first 0.12 s 1179, mean 1227, load 2.71 2.99 2.99, locked 0
+film new 46: pictures 31, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 973, load 2.89 3.02 3.00, locked 0
+film new 47: pictures 133, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 977, load 3.06 3.06 3.01, locked 0
+film new 48: pictures 136, whole ring in 0, most px 1048, most in the first 0.12 s 1048, mean 965, load 3.06 3.06 3.01, locked 0
+film before 16: pictures 135, whole ring in 0, most px 1049, most in the first 0.12 s 1049, mean 968, load 3.45 3.14 3.04, locked 0
+film new 49: pictures 133, whole ring in 0, most px 1059, most in the first 0.12 s 1059, mean 983, load 3.42 3.14 3.04, locked 0
+film new 50: pictures 100, whole ring in 0, most px 1038, most in the first 0.12 s 1038, mean 964, load 3.94 3.32 3.11, locked 0
+film new 51: pictures 111, whole ring in 0, most px 1047, most in the first 0.12 s 1047, mean 969, load 3.70 3.28 3.10, locked 0
+film before 17: pictures 92, whole ring in 68, most px 1302, most in the first 0.12 s 1149, mean 1237, load 3.95 3.41 3.15, locked 0
+film new 52: pictures 16, whole ring in 0, most px 1055, most in the first 0.12 s 1055, mean 985, load 3.84 3.42 3.16, locked 0
+film new 53: pictures 20, whole ring in 0, most px 1052, most in the first 0.12 s 1052, mean 982, load 3.69 3.40 3.15, locked 0
+film new 54: pictures 28, whole ring in 0, most px 1045, most in the first 0.12 s 1045, mean 910, load 3.72 3.41 3.16, locked 0
+film before 18: pictures 134, whole ring in 0, most px 1043, most in the first 0.12 s 1043, mean 970, load 3.82 3.43 3.17, locked 0
+film new 55: pictures 134, whole ring in 0, most px 1050, most in the first 0.12 s 1050, mean 982, load 3.91 3.46 3.18, locked 0
+film new 56: pictures 86, whole ring in 0, most px 1037, most in the first 0.12 s 1036, mean 977, load 3.92 3.47 3.18, locked 0
+film new 57: pictures 134, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 977, load 3.77 3.44 3.17, locked 0
+film before 19: pictures 134, whole ring in 0, most px 1039, most in the first 0.12 s 1039, mean 965, load 3.78 3.45 3.18, locked 0
+film new 58: pictures 134, whole ring in 0, most px 1048, most in the first 0.12 s 1048, mean 982, load 3.72 3.44 3.18, locked 0
+film new 59: pictures 132, whole ring in 0, most px 1053, most in the first 0.12 s 1053, mean 973, load 3.58 3.42 3.17, locked 0
+film new 60: pictures 135, whole ring in 0, most px 1054, most in the first 0.12 s 1054, mean 982, load 3.54 3.41 3.17, locked 0
+film before 20: pictures 131, whole ring in 93, most px 1295, most in the first 0.12 s 1172, mean 1225, load 3.57 3.42 3.17, locked 0
+still new 1: load 3.77 3.46 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 1: load 3.55 3.42 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 2: load 3.98 3.52 3.21, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 2: load 3.98 3.52 3.21, 20-shown.png 22-shown-with-new-text.png 
+still new 3: load 3.89 3.52 3.22, 22-shown-with-new-text.png 
+still before 3: load 3.66 3.48 3.20, 22-shown-with-new-text.png 
+still new 4: load 3.61 3.47 3.20, 22-shown-with-new-text.png 
+still before 4: load 3.32 3.41 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 5: load 3.29 3.41 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 5: load 3.59 3.46 3.20, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 6: load 3.38 3.42 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 6: load 3.27 3.40 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 7: load 3.25 3.39 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 7: load 3.39 3.42 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 8: load 3.44 3.43 3.20, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 8: load 3.32 3.40 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 9: load 3.30 3.40 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 9: load 3.27 3.39 3.19, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 10: load 3.17 3.37 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 10: load 3.16 3.36 3.18, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 11: load 3.86 3.51 3.23, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 11: load 3.79 3.50 3.23, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 12: load 3.73 3.49 3.23, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 12: load 3.59 3.47 3.22, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 13: load 3.46 3.44 3.21, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 13: load 3.35 3.42 3.21, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 14: load 3.24 3.40 3.20, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 14: load 3.54 3.46 3.22, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 15: load 3.50 3.45 3.22, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 15: load 3.38 3.42 3.21, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 16: load 3.27 3.40 3.21, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 16: load 3.96 3.54 3.26, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 17: load 3.73 3.50 3.24, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 17: load 3.59 3.48 3.24, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 18: load 3.94 3.68 3.33, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 18: load 3.94 3.68 3.33, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 19: load 3.87 3.67 3.33, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 19: load 3.80 3.66 3.33, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still new 20: load 3.98 3.70 3.34, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+still before 20: load 3.82 3.67 3.34, 20-shown.png 22-shown-with-new-text.png 23-on.png 
+done

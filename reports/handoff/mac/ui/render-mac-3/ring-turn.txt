@@ -1,0 +1,2 @@
+film-ringp-new.txt pictures 3882 end off the even run, deg: median 9.3, p1 7.2, p99 146.6 | centre 35.83 333.81 radius 14.09 | pixels = 51 + 1400 x fraction
+film-ringp-befp.txt pictures 2464 end off the even run, deg: median 10.1, p1 7.5, p99 139.2 | centre 35.86 333.81 radius 14.11 | pixels = 52 + 1431 x fraction

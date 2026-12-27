@@ -1,0 +1,17 @@
+| ring | before | 5.0 (rounds 5.1, 5.3, 4.8) | 12.2 (rounds 12.2, 12.3, 11.9) | 1, 0, 0 |
+| ring | new | 0.1 (rounds 0.1, 0.1, 0.1) | 18.4 (rounds 18.8, 17.9, 18.1) | 0, 0, 0 |
+| ring | swift | 5.2 (rounds 5.2, 5.0, 5.5) | 19.9 (rounds 19.9, 19.4, 20.0) | 9, 6, 1 |
+| type | before | 4.7 (rounds 4.9, 4.7, 4.7) | 6.1 (rounds 6.0, 6.0, 6.3) | 0, 3, 1 |
+| type | new | 4.9 (rounds 4.9, 4.6, 5.1) | 5.9 (rounds 5.9, 5.9, 5.9) | 0, 2, 0 |
+| type | swift | 10.8 (rounds 10.7, 10.8, 11.2) | 5.8 (rounds 6.1, 5.6, 5.9) | 0, 6, 3 |
+| spin | before | 0.1 (rounds 0.1, 0.1, 0.1) | 19.3 (rounds 20.1, 18.8, 19.2) | 0, 0, 0 |
+| spin | new | 0.1 (rounds 0.1, 0.1, 0.1) | 19.8 (rounds 19.8, 19.3, 20.8) | 0, 0, 0 |
+| spin | swift | 0.6 (rounds 0.6, 0.6, 0.6) | 7.2 (rounds 7.3, 7.0, 7.2) | 4, 0, 0 |
+| push | before | 9.8 (rounds 9.6, 10.0, 9.9) | 18.7 (rounds 18.4, 18.5, 18.7) | 6, 4, 2 |
+| push | new | 10.9 (rounds 11.3, 11.3, 10.8) | 21.4 (rounds 21.7, 21.7, 21.0) | 0, 0, 1 |
+| push | swift | 26.1 (rounds 25.7, 26.4, 26.1) | 31.9 (rounds 32.5, 30.6, 31.2) | 0, 0, 0 |
+
+step 7, three rounds more:
+| spin | cap | 0.1 (rounds 0.1, 0.1, 0.1) | 13.1 (rounds 12.8, 13.1, 13.5) | 0, 0, 0 |
+| spin | new | 0.1 (rounds 0.1, 0.1, 0.1) | 19.4 (rounds 19.6, 19.4, 19.1) | 0, 0, 0 |
+| spin | swift | 0.7 (rounds 0.7, 0.7, 0.6) | 7.0 (rounds 6.9, 7.6, 7.1) | 0, 1, 0 |

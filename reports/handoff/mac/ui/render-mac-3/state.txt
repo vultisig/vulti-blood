@@ -1,0 +1,55 @@
+07:42:22 before before.txt run 1 | load: 2.61 2.90 3.30 | locked=0 | AC Power 80% | idle=1238s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  32.8 XprotectService , 2.6 syspolicyd , 2.5 trustd , 2.4 WindowServer ,
+   rc 0 after 66s
+07:43:28 after  before.txt run 1 | load: 2.25 2.73 3.21 | locked=0 | AC Power 80% | idle=1305s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  29.8 WindowServer , 9.9 BiomeAgent , 9.8 amsengagementd , 9.5 App Store ,
+07:43:34 before new.txt run 1 | load: 2.15 2.70 3.20 | locked=0 | AC Power 80% | idle=1310s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  2.5 WindowServer , 2.2 Vulti , 0.9 DeviceHub , 0.8 Finder ,
+   rc 0 after 67s
+07:44:41 after  new.txt run 1 | load: 2.16 2.57 3.11 | locked=0 | AC Power 80% | idle=1378s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  2.9 WindowServer , 1.4 DeviceHub , 1.4 Claude , 1.1 fseventsd ,
+07:44:47 before swift.txt run 1 | load: 2.15 2.56 3.10 | locked=0 | AC Power 80% | idle=1383s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.4 WindowServer , 2.2 Vulti , 1.9 ch.protonvpn.mac, 1.4 DeviceHub ,
+   rc 0 after 60s
+07:45:47 after  swift.txt run 1 | load: 2.12 2.47 3.03 | locked=0 | AC Power 80% | idle=1444s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  33.4 WindowServer , 10.8 runningboardd , 8.3 App Store , 7.8 BiomeAgent ,
+07:45:52 before before.txt run 2 | load: 2.19 2.48 3.03 | locked=0 | AC Power 80% | idle=1449s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  16.2 sysmond , 1.9 notifyd , 1.7 launchd , 1.7 Vulti ,
+   rc 0 after 67s
+07:47:00 after  before.txt run 2 | load: 5.36 3.11 3.20 | locked=0 | AC Power 80% | idle=1517s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  25.5 WindowServer , 20.2 facetimemessages, 6.5 BiomeAgent , 4.6 Spotlight ,
+07:47:31 before new.txt run 2 | load: 3.93 2.97 3.15 | locked=0 | AC Power 80% | idle=1547s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.6 WindowServer , 3.2 Vulti , 1.2 notifyd , 0.8 DeviceHub ,
+   rc 0 after 68s
+07:48:39 after  new.txt run 2 | load: 3.06 2.92 3.12 | locked=0 | AC Power 80% | idle=1616s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  27.9 WindowServer , 7.9 BiomeAgent , 5.3 PerfPowerService, 5.2 WindowManager ,
+07:48:45 before swift.txt run 2 | load: 2.81 2.87 3.10 | locked=0 | AC Power 80% | idle=1621s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.1 WindowServer , 4.6 Vulti , 1.3 bash , 1.1 notifyd ,
+   rc 0 after 60s
+07:49:45 after  swift.txt run 2 | load: 3.03 2.90 3.09 | locked=0 | AC Power 80% | idle=1682s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  32.5 WindowServer , 9.3 runningboardd , 7.3 BiomeAgent , 6.4 amsengagementd ,
+07:49:50 before before.txt run 3 | load: 2.95 2.89 3.08 | locked=0 | AC Power 80% | idle=1687s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  3.3 diagnosticd , 2.4 Vulti , 2.0 nsurlsessiond , 1.9 diagnosticd ,
+   rc 0 after 67s
+07:50:58 after  before.txt run 3 | load: 2.69 2.83 3.05 | locked=0 | AC Power 80% | idle=1755s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  30.2 WindowServer , 17.5 amsengagementd , 10.1 BiomeAgent , 8.6 runningboardd ,
+07:51:04 before new.txt run 3 | load: 2.55 2.80 3.03 | locked=0 | AC Power 80% | idle=1760s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  2.5 Vulti , 1.8 WindowServer , 1.2 loginwindow , 1.1 DeviceHub ,
+   rc 0 after 67s
+07:52:11 after  new.txt run 3 | load: 1.93 2.63 2.95 | locked=0 | AC Power 80% | idle=1828s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  30.4 WindowServer , 10.9 BiomeAgent , 8.8 App Store , 7.3 runningboardd ,
+07:52:17 before swift.txt run 3 | load: 1.86 2.60 2.94 | locked=0 | AC Power 80% | idle=1833s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.1 WindowServer , 2.0 Vulti , 1.2 notifyd , 1.2 DeviceHub ,
+   rc 0 after 60s
+07:53:17 after  swift.txt run 3 | load: 1.98 2.49 2.87 | locked=0 | AC Power 80% | idle=1894s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  33.0 WindowServer , 14.2 amsengagementd , 9.2 runningboardd , 6.8 BiomeAgent ,
+07:53:22 before push-before.txt run 1 | load: 1.90 2.46 2.86 | locked=0 | AC Power 80% | idle=1899s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  1.0 DeviceHub , 0.9 loginwindow , 0.8 WindowServer , 0.8 launchd_sim ,
+   rc 0 after 7s
+07:53:30 after  push-before.txt run 1 | load: 1.91 2.46 2.86 | locked=0 | AC Power 80% | idle=1906s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  99.2 duetexpertd , 9.1 WindowServer , 6.3 Vulti , 2.4 fseventsd ,
+07:53:35 before push-new.txt run 1 | load: 1.84 2.43 2.85 | locked=0 | AC Power 80% | idle=1911s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  6.3 WindowServer , 5.2 Vulti , 1.2 cfprefsd , 1.1 notifyd ,
+   rc 0 after 7s
+07:53:42 after  push-new.txt run 1 | load: 2.09 2.47 2.85 | locked=0 | AC Power 80% | idle=1919s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  3.3 WindowServer , 1.2 bluetoothd , 0.9 DeviceHub , 0.7 amsengagementd ,
+07:53:47 before push-swift.txt run 1 | load: 2.00 2.44 2.84 | locked=0 | AC Power 80% | idle=1924s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  1.3 duetexpertd , 0.9 Finder , 0.9 DeviceHub , 0.6 WindowServer ,
+   rc 0 after 7s
+07:53:54 after  push-swift.txt run 1 | load: 2.24 2.48 2.85 | locked=0 | AC Power 80% | idle=1931s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  8.2 WindowServer , 5.2 Vulti , 1.1 DeviceHub , 0.9 bash ,
+07:53:59 before push-before.txt run 2 | load: 2.30 2.49 2.85 | locked=0 | AC Power 80% | idle=1936s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  95.7 Brave Browser He, 6.9 WindowServer , 6.3 Vulti , 2.7 SpringBoard ,
+   rc 0 after 7s
+07:54:07 after  push-before.txt run 2 | load: 2.48 2.52 2.86 | locked=0 | AC Power 80% | idle=1943s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  6.1 WindowServer , 3.1 Vulti , 1.3 DeviceHub , 0.9 bash ,
+07:54:12 before push-new.txt run 2 | load: 2.84 2.60 2.89 | locked=0 | AC Power 80% | idle=1948s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  45.6 diagnosticd , 42.8 locationd , 41.3 diagnosticd , 25.1 com.apple.MapKit,
+   rc 0 after 7s
+07:54:19 after  push-new.txt run 2 | load: 2.78 2.59 2.88 | locked=0 | AC Power 80% | idle=1955s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  3.2 WindowServer , 1.6 fseventsd , 1.0 DeviceHub , 0.9 sysmond ,
+07:54:24 before push-swift.txt run 2 | load: 2.63 2.56 2.87 | locked=0 | AC Power 80% | idle=1961s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  4.1 WindowServer , 2.6 Brave Browser He, 1.2 Proton Drive , 1.0 PerfPowerService,
+   rc 0 after 7s
+07:54:31 after  push-swift.txt run 2 | load: 2.68 2.58 2.87 | locked=0 | AC Power 80% | idle=1968s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  8.3 WindowServer , 4.4 Vulti , 1.2 DeviceHub , 1.2 spotlightknowled,
+07:54:36 before push-before.txt run 3 | load: 2.54 2.55 2.86 | locked=0 | AC Power 80% | idle=1973s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  7.4 WindowServer , 6.7 Vulti , 1.3 Brave Browser , 1.1 DeviceHub ,
+   rc 0 after 7s
+07:54:43 after  push-before.txt run 3 | load: 2.34 2.51 2.84 | locked=0 | AC Power 80% | idle=1980s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.4 WindowServer , 4.0 Vulti , 2.4 runningboardd , 1.0 notifyd ,
+07:54:49 before push-new.txt run 3 | load: 2.23 2.48 2.83 | locked=0 | AC Power 80% | idle=1985s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  32.5 Brave Browser He, 7.7 Vulti , 3.1 WindowServer , 1.9 ch.protonvpn.mac,
+   rc 0 after 7s
+07:54:56 after  push-new.txt run 3 | load: 2.29 2.49 2.83 | locked=0 | AC Power 80% | idle=1992s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  5.1 WindowServer , 1.5 diagnosticd , 1.3 amsengagementd , 1.3 Vulti ,
+07:55:01 before push-swift.txt run 3 | load: 2.35 2.50 2.83 | locked=0 | AC Power 80% | idle=1997s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  7.7 Brave Browser He, 4.3 Brave Browser He, 3.3 Brave Browser , 2.8 Brave Browser He,
+   rc 0 after 7s
+07:55:08 after  push-swift.txt run 3 | load: 2.75 2.58 2.86 | locked=0 | AC Power 80% | idle=2005s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded  | top:  4.4 WindowServer , 1.9 Vulti , 1.3 amsengagementd , 1.0 runningboardd ,
+done

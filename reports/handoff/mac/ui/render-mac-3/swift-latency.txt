@@ -1,0 +1,6 @@
+swift-push-1 n 546 commit begin->display 32.81 41.14 41.17 | commit end->display 23.31 24.15 32.45 | commit length 9.05 17.38 20.16
+swift-push-2 n 546 commit begin->display 24.50 41.13 41.16 | commit end->display 23.25 24.16 32.09 | commit length 3.09 16.94 20.25
+swift-push-3 n 550 commit begin->display 24.48 32.84 41.15 | commit end->display 23.25 24.16 32.16 | commit length 1.32 13.39 18.57
+swift-ring-1 n 622 commit begin->display 32.82 32.85 49.48 | commit end->display 32.45 32.75 48.87 | commit length 0.38 0.78 2.05
+swift-ring-2 n 623 commit begin->display 32.82 32.85 41.15 | commit end->display 32.45 32.75 40.67 | commit length 0.38 0.73 1.86
+swift-ring-3 n 623 commit begin->display 32.82 32.84 41.14 | commit end->display 32.43 32.76 40.60 | commit length 0.40 0.76 1.36

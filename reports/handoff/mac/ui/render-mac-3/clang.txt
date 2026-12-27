@@ -1,0 +1,17 @@
+== macOS shell_mac
+rc 0
+== macOS metal_mac
+rc 0
+BloodViewController.h
+BloodViewController.m
+surface.blood
+== iphonesimulator mac/metal_mac.m 17.4
+rc 0
+== iphoneos mac/metal_mac.m 17.4
+rc 0
+== iphonesimulator mac/metal_mac.m 18.0
+rc 0
+== iphoneos mac/metal_mac.m 18.0
+rc 0
+27.2
+Apple clang version 21.0.0 (clang-2100.4.1.1)

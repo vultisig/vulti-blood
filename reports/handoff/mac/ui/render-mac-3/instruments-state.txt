@@ -1,0 +1,32 @@
+08:20:21 before-ring-1 load: 2.27 2.33 2.32 locked=0
+08:20:50 new-ring-1 load: 3.44 2.59 2.42 locked=0
+08:21:24 swift-ring-1 load: 3.92 2.80 2.50 locked=0
+08:21:51 before-push-1 load: 3.28 2.75 2.49 locked=0
+08:22:26 new-push-1 load: 3.85 2.99 2.59 locked=0
+08:23:17 swift-push-1 load: 3.82 3.15 2.67 locked=0
+08:23:51 before-spin-1 load: 3.77 3.22 2.72 locked=0
+08:24:22 new-spin-1 load: 3.95 3.34 2.78 locked=0
+08:24:51 swift-spin-1 load: 2.87 3.13 2.72 locked=0
+08:25:17 before-ring-2 load: 2.71 3.07 2.71 locked=0
+08:25:44 new-ring-2 load: 3.88 3.32 2.81 locked=0
+08:26:13 swift-ring-2 load: 3.95 3.44 2.87 locked=0
+08:26:41 before-push-2 load: 3.50 3.38 2.87 locked=0
+08:27:09 new-push-2 load: 3.96 3.49 2.92 locked=0
+08:27:39 swift-push-2 load: 3.27 3.38 2.90 locked=0
+08:28:07 before-spin-2 load: 3.63 3.44 2.94 locked=0
+08:28:40 new-spin-2 load: 3.26 3.36 2.93 locked=0
+08:29:09 swift-spin-2 load: 2.86 3.26 2.90 locked=0
+08:29:35 before-ring-3 load: 3.77 3.45 2.98 locked=0
+08:30:02 new-ring-3 load: 3.21 3.35 2.96 locked=0
+08:30:32 swift-ring-3 load: 2.50 3.15 2.90 locked=0
+08:30:59 before-push-3 load: 2.71 3.15 2.91 locked=0
+08:31:28 new-push-3 load: 3.26 3.22 2.94 locked=0
+08:32:00 swift-push-3 load: 3.10 3.19 2.94 locked=0
+08:32:28 before-spin-3 load: 3.16 3.19 2.95 locked=0
+08:32:57 new-spin-3 load: 3.31 3.22 2.96 locked=0
+08:33:28 swift-spin-3 load: 3.38 3.25 2.98 locked=0
+done
+08:38:27 cap-spin-1 load: 2.01 2.65 2.81 locked=0
+08:40:11 cap-spin-2 load: 3.77 4.00 3.40 locked=0
+08:40:39 cap-spin-3 load: 3.45 3.92 3.38 locked=0
+done

@@ -1,0 +1,40 @@
+st/new-1/23-on.png active one arc 1050
+st/new-2/23-on.png active one arc 1049
+st/new-3/23-on.png no picture
+st/new-4/23-on.png no picture
+st/new-5/23-on.png inactive RING 1430
+st/new-6/23-on.png inactive RING 1427
+st/new-7/23-on.png active one arc 1048
+st/new-8/23-on.png inactive RING 1425
+st/new-9/23-on.png inactive RING 1426
+st/new-10/23-on.png active one arc 1053
+st/new-11/23-on.png inactive one arc 1051
+st/new-12/23-on.png inactive RING 1426
+st/new-13/23-on.png inactive RING 1423
+st/new-14/23-on.png active one arc 1045
+st/new-15/23-on.png inactive RING 1426
+st/new-16/23-on.png inactive RING 1425
+st/new-17/23-on.png inactive one arc 1051
+st/new-18/23-on.png inactive one arc 1049
+st/new-19/23-on.png active one arc 1051
+st/new-20/23-on.png active one arc 1049
+st/before-1/23-on.png active one arc 1046
+st/before-2/23-on.png no picture
+st/before-3/23-on.png no picture
+st/before-4/23-on.png active none 0
+st/before-5/23-on.png inactive one arc 1051
+st/before-6/23-on.png inactive RING 1424
+st/before-7/23-on.png active one arc 1053
+st/before-8/23-on.png active one arc 1050
+st/before-9/23-on.png inactive one arc 1052
+st/before-10/23-on.png active RING 1426
+st/before-11/23-on.png inactive one arc 1047
+st/before-12/23-on.png inactive one arc 1046
+st/before-13/23-on.png inactive one arc 1052
+st/before-14/23-on.png active one arc 1048
+st/before-15/23-on.png inactive RING 1424
+st/before-16/23-on.png active RING 1427
+st/before-17/23-on.png inactive RING 1426
+st/before-18/23-on.png inactive one arc 1051
+st/before-19/23-on.png active one arc 1048
+st/before-20/23-on.png active one arc 1052

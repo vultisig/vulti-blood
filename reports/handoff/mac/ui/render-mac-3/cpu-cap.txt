@@ -1,0 +1,100 @@
+== cap spin 08:34:40 load: 3.50 3.43 3.08
+413    WindowServer 12.2 276891 12.2 
+79898  ui-frames    0.0  0      0.0  
+413    WindowServer 13.9 276891 13.9 
+79898  ui-frames    0.1  0      0.1  
+413    WindowServer 14.6 276891 14.6 
+79898  ui-frames    0.1  0      0.1  
+413    WindowServer 10.9 276892+ 11.0 
+79898  ui-frames    0.1  0       0.1  
+413    WindowServer 12.8 276892  12.8 
+79898  ui-frames    0.1  0       0.1  
+== new spin 08:35:06 load: 3.15 3.35 3.06
+413    WindowServer 20.6 276897+ 20.7 
+80013  ui-frames    0.0  0       0.0  
+413    WindowServer 19.6 276897  19.6 
+80013  ui-frames    0.1  0       0.1  
+413    WindowServer 19.6 276900+ 19.7 
+80013  ui-frames    0.1  0       0.1  
+413    WindowServer 18.7 276900  18.7 
+80013  ui-frames    0.1  0       0.1  
+413    WindowServer 21.0 276900  21.0 
+80013  ui-frames    0.1  0       0.1  
+== swift spin 08:35:32 load: 2.95 3.29 3.04
+413    WindowServer 6.7  276915+ 6.8  
+80120  swift-frames 0.5  7+      0.5  
+413    WindowServer 7.0  276915  7.0  
+80120  swift-frames 0.7  7       0.7  
+413    WindowServer 6.9  276915  6.9  
+80120  swift-frames 0.7  7       0.7  
+413    WindowServer 7.3  276915  7.3  
+80120  swift-frames 0.7  7       0.7  
+413    WindowServer 6.9  276916+ 6.9  
+80120  swift-frames 0.7  7       0.7  
+== cap spin 08:35:57 load: 2.26 3.10 2.98
+413    WindowServer 12.9 276929+ 13.0 
+80213  ui-frames    0.0  0       0.0  
+413    WindowServer 14.1 276929  14.1 
+80213  ui-frames    0.1  0       0.1  
+413    WindowServer 13.1 276929  13.1 
+80213  ui-frames    0.1  0       0.1  
+413    WindowServer 13.1 276930+ 13.1 
+80213  ui-frames    0.1  0       0.1  
+413    WindowServer 11.9 276930  11.9 
+80213  ui-frames    0.1  0       0.1  
+== new spin 08:36:23 load: 1.85 2.93 2.92
+413    WindowServer 20.3 276935+ 20.3 
+80308  ui-frames    0.1  0       0.1  
+413    WindowServer 19.2 276935  19.2 
+80308  ui-frames    0.1  0       0.1  
+413    WindowServer 19.2 276935  19.2 
+80308  ui-frames    0.1  0       0.1  
+413    WindowServer 21.3 276938+ 21.3 
+80308  ui-frames    0.1  0       0.1  
+413    WindowServer 19.4 276938  19.4 
+80308  ui-frames    0.1  0       0.1  
+== swift spin 08:36:49 load: 1.97 2.87 2.90
+413    WindowServer 6.6  276980+ 6.8  
+80415  swift-frames 0.5  11+     0.6  
+413    WindowServer 7.6  276982+ 7.7  
+80415  swift-frames 0.7  12+     0.7  
+413    WindowServer 7.7  276982  7.7  
+80415  swift-frames 0.7  12      0.7  
+413    WindowServer 6.9  276982  6.9  
+80415  swift-frames 0.7  12      0.7  
+413    WindowServer 8.0  276982  8.0  
+80415  swift-frames 0.7  12      0.7  
+== cap spin 08:37:14 load: 2.16 2.85 2.89
+413    WindowServer 13.6 276985 13.6 
+80519  ui-frames    0.1  0      0.1  
+413    WindowServer 12.2 276985 12.2 
+80519  ui-frames    0.1  0      0.1  
+413    WindowServer 13.5 276985 13.5 
+80519  ui-frames    0.1  0      0.1  
+413    WindowServer 12.8 276985 12.8 
+80519  ui-frames    0.1  0      0.1  
+413    WindowServer 14.5 276986+ 14.5 
+80519  ui-frames    0.1  0       0.1  
+== new spin 08:37:40 load: 2.18 2.79 2.87
+413    WindowServer 18.7 276991 18.7 
+80618  ui-frames    0.1  0      0.1  
+413    WindowServer 19.1 276991 19.1 
+80618  ui-frames    0.1  0      0.1  
+413    WindowServer 19.9 276991 19.9 
+80618  ui-frames    0.1  0      0.1  
+413    WindowServer 18.7 276994+ 18.8 
+80618  ui-frames    0.1  0       0.1  
+413    WindowServer 19.4 276995+ 19.4 
+80618  ui-frames    0.1  0       0.1  
+== swift spin 08:38:06 load: 2.11 2.71 2.84
+413    WindowServer 7.1  277004 7.1  
+80710  swift-frames 0.5  4      0.5  
+413    WindowServer 6.9  277004 6.9  
+80710  swift-frames 0.7  4      0.7  
+413    WindowServer 6.9  277004 6.9  
+80710  swift-frames 0.6  4      0.6  
+413    WindowServer 7.5  277004 7.5  
+80710  swift-frames 0.7  4      0.7  
+413    WindowServer 7.6  277004 7.6  
+80710  swift-frames 0.6  4      0.6  
+done
