@@ -320,6 +320,8 @@ pub enum Job {
     WithMe { reason: str, words: app.words.Words }
     /// SECRET: the picture key as a PNG, for the other devices; and whether what came from one is a picture of `key`.
     KeyPng { picture: app.keys.Pixels }
+    /// A small picture of the gallery.
+    KeyThumb { i: u64 }
     KeyCame { n: u64, key: u64, pixels: Option<app.keys.Pixels>, file: Vec<u8> }
 }
 
@@ -380,6 +382,7 @@ pub enum Answer {
     WithMe { yes: bool, names: Option<Vec<str>> }
     /// SECRET. Empty: it could not be made; none: no picture of this key.
     KeyCopy { file: Vec<u8> }
+    KeyThumb { i: u64, picture: app.keys.Pixels }
     KeyCame { n: u64, pixels: Option<app.keys.Pixels> }
 }
 
@@ -631,9 +634,10 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move r { .Ok(a) => a, .Err(e) => .Failed { fault: e } }
 }
 
-fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm } fails { app.call.Fault } {
+fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move j {
         .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
+        .KeyThumb { i } => .KeyThumb { i, picture: app.keys.gallery(i, 192)? }
         .KeyPng { picture } => { let p = move picture; defer p.rgba.zeroize(); .KeyCopy { file: app.device.png_of(p) ?? [] } }
         .KeyCame { n, key, pixels, file } => .KeyCame { n, pixels: app.read_key_picture(key, move pixels, move file) }
         .Count { entries } => { let (n, size) = app.backup.held(entries); .Counted { n, size } }
@@ -716,6 +720,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 /// The answer of a job that is still wanted.
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if a is .Inbox { .. } { if move a is .Inbox { inbox, locked } { s.inbox_opened(move inbox, locked) }; return }
+    if a is .KeyThumb { .. } { if move a is .KeyThumb { i, picture } { app.thumb_made(mut s, i, move picture) }; return }
     if a is .KeyCopy { .. } { if move a is .KeyCopy { file } { s.picture_done(move file) }; return }
     if a is .KeyCame { .. } { if move a is .KeyCame { n, pixels } { s.key_read_back(n, move pixels) }; return }
     if a is .Person { .. } {
@@ -795,7 +800,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } | .KeyThumb { .. } => (),
     }
 }
 
@@ -813,6 +818,7 @@ pub fn drop_answer(move a: Answer) {
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .SharedFile { data, .. } => { let d = move data; d.zeroize() }
         .KeyCopy { file } => { let d = move file; d.zeroize() }
+        .KeyThumb { .. } => (),
         .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
         .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
@@ -867,6 +873,7 @@ fn leave(mut s: app.App) {
 pub fn tend(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, app.Worker, key_shares.Vc } {
     s.poll_setup()
     s.poll_pictures()
+    app.want_thumbs(mut s)
     s.poll_adding()
     s.poll_renaming()
     app.system.poll_export(mut s)

@@ -430,8 +430,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             for r in 0..(n + across - 1) / across {
                 v.row_ix(r, ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
                     for i in r * across..std.num.min(n, (r + 1) * across) {
-                        let st = v.style(ui.Style { bg: .Some(c.card), hover_bg: .Some(c.high), radius: 8.0, border_w: 1.0, border: .Some(c.line), color: .Some(c.soft), font: ui.Font.aligned(app.look.SMALL, ui.FACE_REGULAR, .Center), pad: ui.Insets.xy(4.0, 40.0) })
-                        v.button_box("p$i", s.words.with("{0} picture {1}", [s.t(app.keys.gallery_style(i)), "${i + 1}"]), .Fixed { pt: 96.0 }, .Fixed { pt: 96.0 }, st, .Hide { picture: i })
+                        draw_thumb(s, mut v, i, c)
                     }
                 }
             }

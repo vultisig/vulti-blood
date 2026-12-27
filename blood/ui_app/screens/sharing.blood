@@ -8,8 +8,9 @@ namespace app
 
 /// A row of a kind's page: a login's site and username, or a title.
 pub struct ShareRow { id: str, one: str, two: str }
-/// A row of it, and the line over the first one while the whole kind is on.
-const SHARE_ROW: f32 = 42.0
+/// A row of it with the line under it.
+const SHARE_ROW: f32 = 52.0
+fn ShareRow.high(r: ShareRow) -> f32 { if r.two.is_empty() { 37.0 } else { SHARE_ROW } }
 
 pub fn member_of(s: App, id: str) -> Option<mac.sharing.Member> {
     let all = s.open.contents.shared?
@@ -49,7 +50,7 @@ pub fn share_rows(mut s: App, anew: bool) {
 pub fn share_fit(mut s: App, anew: bool) {
     if s.sharing.share_rows.is_empty() { s.sharing.share_list = .None; return }
     let was = if anew { 0i64 } else if s.sharing.share_list is .Some(l) { l.offset() } else { 0i64 }
-    let heights: Vec<i64> = [ui.engine.units(SHARE_ROW) for _r in s.sharing.share_rows]
+    let heights: Vec<i64> = [ui.engine.units(r.high()) for r in s.sharing.share_rows]
     let heads: Vec<bool> = [false for _r in s.sharing.share_rows]
     let l = ui.VList.from(std.num.max(s.sharing.share_rows.len(), 1), 0, heights, heads, s.share_high(), 96.0)
     let _ = l.scroll_to(was)
@@ -62,7 +63,14 @@ fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0
 
 /// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
 fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
-    v.stack(key, ui.Box { h: .Fixed { pt: SHARE_ROW } }) { mut v =>
+    if two.is_empty() {
+        v.stack(key, ui.Box { h: .Fixed { pt: 36.0 }, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
+            if !live { v.describe(ui.DISABLED, "") }
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick })
+        }
+        return
+    }
+    v.stack(key, ui.Box { h: .Fixed { pt: TWO_LINES } }) { mut v =>
         let said = if two.is_empty() { one.clone() } else { "$one, $two" }
         v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.text } else { c.soft }, c) }
         share_switch(s, mut v, said, on, live, move msg)
@@ -114,6 +122,7 @@ fn App.share_summary(s: App) -> str {
 }
 
 pub fn settings_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    apart(mut v, "before share")
     app.look.section(mut v, "share", "", c) { mut v => opens(mut v, "open", "person.2", s.t("Sharing"), s.share_summary(), c, .Sharing { msg: .Page { page: .Share } }) }
 }
 
@@ -132,7 +141,7 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
                 let count = if s.sharing.given.is_none() { "" } else if m == 0 { s.t("None yet") } else { s.words.with("{0} of {1} shared", ["$n", "$m"]) }
                 let on = app.shares.is_on(state, k.kind)
                 app.look.rule(mut v, "r${k.kind}", c)
-                v.row(k.kind, ui.Box { h: .Fixed { pt: 46.0 }, align: .Center }) { mut v =>
+                v.row(k.kind, ui.Box { h: .Fixed { pt: if count.is_empty() { 36.0 } else { TWO_LINES } }, align: .Center }) { mut v =>
                     v.col("open", ui.Box {}) { mut v => opens(mut v, "in", "", s.t(k.many), count, c, .Sharing { msg: .Page { page: .ShareKind { kind: k.kind.clone(), member: member.clone() } } }) }
                     v.col("turn", ui.Box { w: .Fixed { pt: 62.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
                 }
@@ -151,10 +160,10 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
         app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, !s.sharing.busy, c, .Sharing { msg: .ShareCode }) }
         app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
-            if state.members.is_empty() { plain_row(mut v, "none", s.t("Not shared with anyone yet"), "", c) }
+            if state.members.is_empty() { words_row(mut v, "none", s.t("Not shared with anyone yet"), c.soft) }
             for i in 0..state.members.len() {
                 let m = state.members[i]
-                v.col_ix(i, ui.Box {}) { mut v => opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
+                v.col_ix(i, ui.Box {}) { mut v => if i > 0 { app.look.rule(mut v, "r", c) }; opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
             }
         }
         app.system.accounts_section(s, mut v, state, c)
@@ -174,16 +183,19 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
         let all = s.sharing.share_rows
         if whole && live && !all.is_empty() { footer(mut v, "off", s.words.with("Turn off {0} to choose one by one", [title.clone()]), c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
-            if all.is_empty() { plain_row(mut v, "none", s.t("None yet"), "", c); return }
+            if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.soft); return }
             let .Some(l) = s.sharing.share_list else { return }
             let at = l.shown()
-            let h = std.num.min(s.share_high(), all.len().to_f32() * SHARE_ROW)
+            let h: f32 = 0.0
+            for r in all { h += r.high() }
+            h = std.num.min(s.share_high(), h)
             v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
                 v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
                     for i in at.first..std.num.min(at.end, all.len()) {
                         let on = whole || state.ids.contains(all[i].id)
-                        v.row_ix(i, ui.Box { h: .Fixed { pt: SHARE_ROW } }) { mut v =>
+                        v.col_ix(i, ui.Box { h: .Fixed { pt: all[i].high() } }) { mut v =>
                             switch_row(s, mut v, "r", all[i].one, all[i].two, on, live && !whole, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: all[i].id.clone(), on: !on } } })
+                            if i + 1 < all.len() { app.look.rule(mut v, "r", c) }
                         }
                     }
                 }

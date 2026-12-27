@@ -430,3 +430,31 @@ test "messages that do not belong: no form, no other picture and no check where 
     w.s.sharing.pics.made_on = "Other device"
     assert w.press("Check key") == "" && w.s.screen == (app.Screen.CheckKey { code: false }) && has(app.screens_tests.seen(mut w), "AXHeading Check your emergency key")
 }
+
+@timeout(ms: 60000)
+test "the gallery to choose from has its pictures: made beside the window, each once, kept while the choice is on, and gone with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let p = pair()?
+        let all = app.keys.gallery_count()
+        assert p.a.w.press("Make key") == ""
+        for _ in 0..all { p.a.turn(p.wire) }
+        assert p.a.w.s.items.pictures.fresh.len() == all && p.a.w.s.sharing.pics.thumbs == all
+        // The window takes them, but for one, which it will not have.
+        let id: u32 = 1
+        loop {
+            let .Some(f) = move app.next_picture(mut p.a.w.s) else { break }
+            let x = move f
+            assert x.w == 192 && x.h == 192 && x.rgba.len() == 192 * 192 * 4 && x.key.starts_with("gallery/")
+            app.picture_in(mut p.a.w.s, x.key, x.w, x.h, if id == 3 { ui.ImageId.none() } else { ui.ImageId { raw: id } })
+            id += 1
+        }
+        for _ in 0..3 { p.a.turn(p.wire) }
+        assert p.a.w.s.items.pictures.fresh.is_empty() && p.a.w.s.items.pictures.have.len() == all - 1 && app.pictures_gone(mut p.a.w.s).is_empty()
+        // Each is still a button by its name, the missing one too.
+        let t = p.a.seen()
+        for i in 0..3 { assert t.contains(" picture ${i + 1}\n") }
+        assert say(app.layout.everywhere(mut p.a.w)) && p.a.w.press("Not now") == ""
+        assert app.pictures_gone(mut p.a.w.s).len() == all - 1 && p.a.w.s.items.pictures.have.is_empty()
+        p.end()
+    } catch { e => why(e) } }
+}

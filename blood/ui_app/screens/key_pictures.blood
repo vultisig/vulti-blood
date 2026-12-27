@@ -23,6 +23,8 @@ pub struct KeyPictures {
     fresh: Option<app.keys.Pixels> = .None
     /// A guest of an export, in a vault on two: a picture that is made here is checked here (`checkIfMade`).
     check_if_made: bool = false
+    /// The gallery's small pictures: how many were asked for.
+    thumbs: u64 = 0
     /// The number of the picture that the window has.
     seen: u64 = 0
 }
@@ -263,6 +265,42 @@ fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         say_button(s, mut v, "go", "Make key", .Primary, true, c, .Submit)
         say_button(s, mut v, "other", "Saved on my other device", .Quiet, true, c, .SavedElsewhere)
+    }
+}
+
+/// A picture of the gallery as its button shows it: 96 points, twice as many pixels (`KeyGallery.thumbnail`).
+const THUMB: f32 = 96.0
+fn thumb_key(i: u64) -> str { "gallery/$i" }
+
+/// They are drawn beside the window, two at a time, while the choice is on.
+pub fn want_thumbs(mut s: App) {
+    if s.screen != .EmergencyPicture || s.picture.is_some() || s.hiding { return }
+    // Kept in the window until the choice is left (`pictures_gone`).
+    // Gone with a choice that was left: drawn anew. Not when the window would not have one: it would be asked for ever.
+    if s.sharing.pics.thumbs > 0 && s.items.pictures.none.is_empty() && s.items.pictures.have.is_empty() && s.items.pictures.fresh.is_empty() && !s.is_running("sharing") { s.sharing.pics.thumbs = 0 }
+    let running: u64 = 0
+    for r in s.running { if r.what == "sharing" { running += 1 } }
+    while running < 2 && s.sharing.pics.thumbs < app.keys.gallery_count() {
+        let _ = s.start(.Run, .Sharing { job: .KeyThumb { i: s.sharing.pics.thumbs } })
+        s.sharing.pics.thumbs += 1
+        running += 1
+    }
+}
+pub fn thumb_made(mut s: App, i: u64, move p: app.keys.Pixels) {
+    let x = move p
+    if s.screen != .EmergencyPicture || s.picture.is_some() || x.rgba.is_empty() { return }
+    s.items.pictures.fresh.push(Fresh { key: thumb_key(i), w: x.width, h: x.height, rgba: std.mem.replace(mut x.rgba, []) })
+}
+
+/// One of them, to press. Its name is heard, and is there to read until the picture is.
+fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let name = s.words.with("{0} picture {1}", [s.t(app.keys.gallery_style(i)), "${i + 1}"])
+    v.stack("p$i", ui.Box.fixed(THUMB, THUMB)) { mut v =>
+        v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0 }) }) { mut v =>
+            v.decorative()
+            for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: THUMB, h: THUMB }, x.id) } }
+        }
+        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.3)) }), .Hide { picture: i })
     }
 }
 

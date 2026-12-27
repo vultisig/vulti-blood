@@ -45,6 +45,8 @@ def one(state, small, ours):
     a, b = read(MAC / f"{name}.tsv"), read(ours / f"{name}.tsv")
     sheet = a[0][0] == "AXSheet"
     fa, fb = frame(a, sheet), frame(b, sheet)
+    # A sheet of the Mac's that is a page here: by their boxes.
+    if sheet and fa and not fb: fa, fb = frame(a, False), frame(b, False)
     print(f"\n## {name}: " + ("sheet" if sheet else "column"))
     if fa and fb: print(f"   Mac {n(fa[2])}" + (f" x {n(fa[3])}" if sheet else f" from {n(fa[0])}") + f", ours {n(fb[2])}" + (f" x {n(fb[3])}" if sheet else f" from {n(fb[0])}"))
     ta = [r for r in a if r[1] and r[1] not in CHROME and r[0] not in ("AXWindow", "AXValueIndicator", "AXScrollBar", "AXCheckBox")]

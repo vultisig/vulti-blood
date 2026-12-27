@@ -1,0 +1,59 @@
+/// Group C's pages as the Mac's reference has them (reports/handoff/mac/ui/reference), written as tables for `frames.py` as
+/// `frames_b_tests` does: VULTI_FRAMES=<folder> blood test app -k "group C's pages of the Mac's reference".
+namespace app.frames_c_tests
+
+const T0: u64 = 1766700000
+
+/// The page or sheet of `state`; false for one that is not known.
+fn go(mut w: app.walk.Walk, state: str) -> bool {
+    w.send(.Cancel)
+    w.s.path = []
+    w.s.step = .None
+    w.s.screen = .Unlocked
+    w.s.sharing.plan = .None
+    w.s.fill()
+    match state {
+        "settings" => w.send(.Settings)
+        "backup-export" | "export-csv-ask" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Backup } }) }
+        "import-passwords" => { w.send(.Settings); w.send(.Sharing { msg: .PickImport }) }
+        "rename-vault" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Rename } }) }
+        "sharing" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Share } }) }
+        "sharing-logins" => { w.send(.Settings); w.send(.Sharing { msg: .Page { page: .Share } }); w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } }) }
+        "check-key" => { w.s.step = .CheckCode; w.s.screen = .CheckKey { code: false } }
+        "emergency-form" => { w.s.step = .Code; w.s.screen = .EmergencyForm }
+        _ => return false
+    }
+    true
+}
+
+const STATES: [str; 9] = ["settings", "backup-export", "export-csv-ask", "import-passwords", "rename-vault", "sharing", "sharing-logins", "check-key", "emergency-form"]
+
+test "group C's pages of the Mac's reference, in its two windows: each is there, with something on it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.filer.Clerk(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let to = std.sys.Env.var("VULTI_FRAMES") ?? ""
+        let w = app.items_tests.opened()?
+        // The reference's vault: twelve logins by their sites.
+        let all: Vec<vault.entry.Entry> = []
+        for x in [("aldergrove-bank", "ada.example"), ("briargames", "ada_plays"), ("cedarclub", "ada"), ("fernmail", "ada@example.com"), ("larktravel", "ada@example.com"), ("mossvideo", "ada"), ("oakshop", "ada@example.com"), ("pineforum", "ada"), ("reedmusic", "ada"), ("willownews", "ada.reader")] {
+            all.push(app.core_tests.login("${x.0}.example", x.1, "Test-${x.0.len()}${x.0}!word", "", T0 + 1)?)
+        }
+        w.s.open.save_all(all, T0 + 6)?
+        w.settle()
+        let _ = app.device.Disk.write("files/import.csv", std.bytes.of_str("URL,Username,Password\r\nbirchpost.example,ada,Test-1!a\r\nflintbooks.example,ada,Test-2!b\r\n"))
+        let _ = app.device.Disk.write("panel/csv", std.bytes.of_str("import.csv"))
+        for (across, down, name) in [(900.0f32, 652.0f32, ""), (460.0, 652.0, "-small")] {
+            w.resize(across, down)
+            for state in STATES {
+                assert go(mut w, state)
+                w.settle()
+                if state == "export-csv-ask" { w.send(.Sharing { msg: .AskCsv }) }
+                w.draw()
+                assert w.outside().is_empty() && w.tree().len() > 4
+                if !to.is_empty() { std.sys.Fs.write("$to/$state$name.tsv", std.bytes.of_str(app.frames_b_tests.table(w)))? }
+            }
+        }
+        w.s.close()
+    }
+}

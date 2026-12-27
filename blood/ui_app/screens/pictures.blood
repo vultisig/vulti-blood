@@ -90,8 +90,8 @@ pub fn picture_in(mut s: App, key: str, w: u64, h: u64, id: ui.ImageId) {
 
 /// The window's copies to let go: those of pages that were left, and all of them once the vault is locked.
 pub fn pictures_gone(mut s: App) -> Vec<ui.ImageId> {
-    // The key's picture is on no page: it stays while its screens are on.
-    if s.path.is_empty() && s.sheet == .None && s.picture.is_none() { forget_pictures(mut s.items.pictures) }
+    // The key's picture is on no page, nor is the gallery to choose from: they stay while their screens are on.
+    if s.path.is_empty() && s.sheet == .None && s.picture.is_none() && (s.screen != .EmergencyPicture || s.hiding) { forget_pictures(mut s.items.pictures) }
     move std.mem.replace(mut s.items.pictures.gone, [])
 }
 
