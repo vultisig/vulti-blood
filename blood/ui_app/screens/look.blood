@@ -163,7 +163,7 @@ pub fn row_sign_wide(name: str, pt: f32) -> f32 {
 
 /// `Guide`: one line saying what to do now, and a smaller one of help.
 pub fn guide<Msg>(mut v: ui.View<Msg>, title: str, hint: str, c: Ink) {
-    v.col("guide", ui.Box { gap: 6.0, max_w: 520.0 }) { mut v =>
+    v.col("guide", ui.Box { gap: 6.0 }) { mut v =>
         if !title.is_empty() {
             middle(mut v, "title", title, TITLE, ui.FACE_SEMIBOLD, c.word)
             v.describe_heading()
