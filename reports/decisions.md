@@ -684,3 +684,14 @@ Asked whether the Linux package may ship with wgpu-native (upstream's
 renderer for Linux, Rust, MIT or Apache-2.0, 5.99 MB stripped) as its
 one foreign library for now, the owner: "yes go". A renderer of our
 own is costed in the Linux plan and may replace it later.
+
+## 63. No crash reports; testing instead (2026-12-27)
+
+The owner: "all good, no crash reports, will be a selling point, let's
+just make sure this thing is completely bug free with massive amounts
+of testing". So the apps send no crash report of any kind and write
+none of their own; system dumps that could carry the vault's memory are
+switched off where the platform lets us. Symbol files are kept per
+build for our own testing only. In its place: fuzzing of every parser,
+long random walks through the app with a model beside it, upgrade and
+mixed-version runs.
