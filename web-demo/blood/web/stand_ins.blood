@@ -7,18 +7,26 @@ namespace app.web
 /// The page's clock.
 pub layer Clock: app.device.Now needs { page.Page } { fn seconds() -> u64 { page.Page.seconds().to_u64() } }
 
-/// Jobs, one in a turn, and only in a turn that `open` says: the screen that says "Working" is drawn before the page stands
-/// still for one. A browser gives wasm one thread.
+/// Jobs, one in a turn, and only in a turn that `open` says: the screen that says "Working" is drawn before one begins. A browser
+/// gives wasm one thread. One job is given away: a key hidden in a picture takes most of a minute, and only pixels come of it. Another
+/// worker of the page does it on a copy of this module's memory (`vd_hide`), while the app here goes on; `done` holds what came back.
+/// `alone`: there is no such worker.
 /// `touched`: how often the person's check was asked for since the page looked.
-pub struct Queue { jobs: Vec<(u64, app.Job)> = [], open: bool = false, touched: u32 = 0 }
+pub struct Queue { jobs: Vec<(u64, app.Job)> = [], open: bool = false, touched: u32 = 0, done: Vec<(u64, app.Answer)> = [], alone: bool = false }
+/// The next job for this thread.
+pub fn Queue.next(q: Queue) -> Option<u64> { for i in 0..q.jobs.len() { if q.alone || !(q.jobs[i].1 is .Hide { .. }) { return .Some(i) } }; .None }
+pub fn Queue.away(q: Queue) -> Option<u64> { if q.alone { return .None }; for i in 0..q.jobs.len() { if q.jobs[i].1 is .Hide { .. } { return .Some(i) } }; .None }
 
 pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Queue, ()>(waiting, |mut w: Queue| w.jobs.push((id, move job))) }
     fn take() -> Option<(u64, app.Answer)> {
+        let came = std.sync.Shared.with_mutex<Queue, Option<(u64, app.Answer)>>(waiting, |mut w: Queue| -> Option<(u64, app.Answer)> { if w.done.is_empty() { return .None }; try { .Some(w.done.remove(0)?) } catch { _ => .None } })
+        if move came is .Some(a) { return .Some(move a) }
         let next = std.sync.Shared.with_mutex<Queue, Option<(u64, app.Job)>>(waiting, |mut w: Queue| -> Option<(u64, app.Job)> {
-            if !w.open || w.jobs.is_empty() { return .None }
+            if !w.open { return .None }
+            let at = w.next()?
             w.open = false
-            try { .Some(w.jobs.remove(0)?) } catch { _ => .None }
+            try { .Some(w.jobs.remove(at)?) } catch { _ => .None }
         })
         let .Some(n) = move next else { return .None }
         let (id, job) = move n

@@ -29,7 +29,7 @@ main { flex: 1; padding: 0 20px; }
 #stage { display: flex; justify-content: center; align-items: center; gap: 34px; padding: 22px 0 6px; min-height: 420px; position: relative; }
 #loading { color: var(--muted); }
 .device { position: relative; flex: none; }
-figcaption { text-align: center; font-size: 13px; color: var(--muted); margin-top: 9px; }
+figcaption { text-align: center; font-size: 13px; color: var(--muted); }
 figcaption em { font-style: normal; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
 .screen { position: relative; overflow: hidden; touch-action: none; }
 .screen canvas { display: block; width: 100%; height: 100%; }
@@ -47,9 +47,8 @@ figcaption em { font-style: normal; border: 1px solid var(--line); border-radius
 .strap { height: 46px; margin: 0 16%; background: #3b3026; }
 .strap:first-child { border-radius: 14px 14px 0 0; } .strap:nth-of-type(3) { border-radius: 0 0 14px 14px; }
 .lid, .shell, .case { box-shadow: 0 0 0 1px var(--line); }
-.note { position: absolute; left: 50%; transform: translateX(-50%); bottom: 22px; z-index: 3; display: flex; align-items: center; gap: 8px; white-space: nowrap; background: var(--panel); color: var(--text); border: 1px solid var(--gold); border-radius: 99px; padding: 7px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
-figure > button.note { bottom: 44px; }
-span.note { max-width: calc(100% - 20px); white-space: normal; width: max-content; }
+.under { height: 46px; margin-top: 8px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.note { display: flex; align-items: center; gap: 8px; white-space: nowrap; background: var(--panel); color: var(--text); border: 1px solid var(--gold); border-radius: 99px; padding: 7px 14px; font-size: 13px; font-weight: 600; }
 button.note { background: var(--gold); color: var(--bg); }
 .note svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .point { box-shadow: 0 0 0 3px var(--gold); border-radius: 16px; }

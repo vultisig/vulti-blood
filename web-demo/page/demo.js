@@ -1,5 +1,5 @@
 // The page: three frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
-import { EV, start } from './machine.js'
+const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
 const sleep = ms => new Promise(r => setTimeout(r, ms))
@@ -8,51 +8,88 @@ const PRESS = new Set([7, 9, 12, 64, 65, 66, 69, 73]), FIELD = new Set([8, 72])
 // The size of each screen in the app's points: as a window of the app, a phone and a watch have them.
 const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], watch: () => [198, 242] }
 
-let machine = null, all = {}, run = 0, wasm = null, guiding = true, seen = {}, busy = false
-const marks = window.demoMarks = { begun: performance.now() }
+let worker = null, all = {}, run = 0, guiding = true, seen = {}, busy = false
+const marks = window.demoMarks = {}
+
+// ---- the module, in its worker
+
+const asked = new Map()
+let asks = 0
+function ask(to, call, args, move = []) {
+  return new Promise((done, not) => { const n = ++asks; asked.set(n, [done, not]); worker.postMessage({ n, to, call, args }, move) })
+}
+const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'lock', 'act', 'told', 'anew']
+/// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
+function remote(key) {
+  const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
+  for (const call of STEADY) d[call] = (...args) => ask(key, call, args).catch(stopped)
+  return d
+}
+let dead = false
+function stopped(e) {
+  if (e.message === 'restarted') return
+  dead = true
+  console.error(e)
+  $('loading').hidden = false
+  $('loading').textContent = 'The demo stopped. Press Restart demo.'
+}
 
 async function open() {
   const mine = ++run
   try {
-    wasm ||= await fetch('demo.wasm').then(async r => { if (!r.ok) throw Error('demo.wasm: ' + r.status); return r.arrayBuffer() })
-    marks.loaded ||= performance.now()
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches
-    const m = await start(wasm)
-    if (mine !== run) return m.close()
-    machine = m
-    marks.compiled ||= performance.now()
-    for (const [id, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) {
-      const box = $(id), canvas = box.querySelector('canvas'), [w, h] = SIZE[id](small.matches)
-      const d = name ? machine.device(name, canvas, w, h, dark, still.matches) : machine.watch(canvas)
-      all[id] = Object.assign(d, { key: id, box, canvas, screen: box.querySelector('.screen') })
-      box.hidden = false
-      hands(d)
+    worker ||= new Worker('worker.js', { type: 'module' })
+    worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
+    worker.onmessage = ({ data: m }) => {
+      const d = all[m.key]
+      if (m.what === 'did') { asked.get(m.n)?.[0](m.value); asked.delete(m.n) }
+      else if (m.what === 'failed') { asked.get(m.n)?.[1](Error(m.why)); asked.delete(m.n) }
+      else if (!d) return
+      else if (m.what === 'state') { const { tree, ...state } = m.state; Object.assign(d, state); if (tree) d.said = tree; soon() }
+      else if (m.what === 'clip') copied(d, m.text, m.ms)
+      else if (m.what === 'touch') note(d, 'Fingerprint: yes', 1500, '<path d="M6 11a6 6 0 0 1 12 0v2M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3"/>')
     }
+    const sizes = {}, canvases = {}
+    for (const id of ['laptop', 'phone', 'watch']) {
+      // A canvas is given to a worker once: each run has new ones.
+      const old = $(id).querySelector('canvas'), c = document.createElement('canvas')
+      old.replaceWith(c)
+      canvases[id] = c.transferControlToOffscreen()
+      sizes[id] = SIZE[id](small.matches)
+      all[id] = Object.assign(remote(id), { width: sizes[id][0], height: sizes[id][1] })
+    }
+    await ask(null, 'open', { dark: matchMedia('(prefers-color-scheme: dark)').matches, still: still.matches, sizes, canvases }, Object.values(canvases))
+    if (mine !== run) return
+    marks.started ||= performance.now()
+    for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
     $('loading').hidden = true
     $('guide').hidden = !guiding
     seen = {}
-    fit()
+    await fit()
+    if (mine !== run) return
     marks.first ||= performance.now()
+    window.demo.ready = true
     look()
   } catch (e) {
+    if (mine !== run) return
     console.error(e)
     $('loading').hidden = false
-    $('loading').textContent = 'This browser could not start the demo. It needs WebAssembly with SIMD.'
+    $('loading').textContent = 'This browser could not start the demo. It needs WebAssembly with SIMD, and a canvas that a worker may draw on.'
   }
 }
 
 function fit() {
-  if (!machine) return
-  const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 70)
+  if (!all.watch || !worker) return
+  const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110)
   const k = Math.min(1.1, (wide - 34 * 2 - 100) / (820 + 390 + 198), high / 800)
-  for (const id in all) {
+  return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches)
     const z = small.matches ? Math.min(id === 'watch' ? 1.3 : 1.1, (wide - 24) / w) : Math.max(.5, k)
     d.screen.style.width = w * z + 'px'
     d.screen.style.height = h * z + 'px'
     if (id === 'laptop') d.box.querySelector('.lights').style.transform = `scale(${z})`
-    d.resize(z * Math.min(3, devicePixelRatio || 1), w, h)
-  }
+    d.width = w; d.height = h
+    return d.resize(z * Math.min(3, devicePixelRatio || 1), w, h)
+  }))
 }
 let fitting = 0
 addEventListener('resize', () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fit) })
@@ -91,6 +128,9 @@ function hands(d) {
       if (!scrolling && Math.abs(dy) < 8) return
       if (!scrolling) { scrolling = true; d.step(EV.blur) }
       down.y = e.clientY
+      // A device that is higher than the window: the page comes along first, until its edge is there.
+      const r = screen.getBoundingClientRect()
+      if ((dy < 0 && r.bottom > innerHeight - 8) || (dy > 0 && r.top < 8)) { scrollBy(0, -dy); return }
       d.step(EV.scroll, 0, 0, Math.round(dy * 16 * d.width / screen.clientWidth))
     } else if (e.isPrimary) d.point(EV.move, ...p)
   }
@@ -99,12 +139,11 @@ function hands(d) {
     const p = at(e)
     down = null
     if (scrolling) return
-    d.point(EV.up, ...p)
-    if (e.pointerType !== 'mouse') d.step(EV.move, 0, -160, -160)
-    place()
-    // On a touch screen the keyboard comes only for a field.
-    if (e.pointerType === 'mouse' || d.focus?.field) pen.focus({ preventScroll: true }); else pen.blur()
-    look()
+    // On a touch screen the keyboard comes only for a field, and only at once: before the worker has answered.
+    const mouse = e.pointerType === 'mouse', field = d.said.fields.some(([x, y, w, h]) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h)
+    if (mouse || field) pen.focus({ preventScroll: true }); else pen.blur()
+    d.point(EV.up, ...p).then(place)
+    if (!mouse) d.step(EV.move, 0, -160, -160)
   }
   screen.onpointercancel = () => { down = null; d.step(EV.blur) }
   screen.onpointerleave = () => { if (!down) d.step(EV.move, 0, -160, -160) }
@@ -115,7 +154,7 @@ function hands(d) {
     const n = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? d.height : 1
     d.step(EV.scroll, 0, Math.round(-e.deltaX * n * 16), Math.round(-e.deltaY * n * 16))
   }
-  const send = (key, mods) => { d.step(EV.key, mods, key); place(); look() }
+  const send = (key, mods) => { d.step(EV.key, mods, key).then(place) }
   pen.onfocus = () => screen.classList.toggle('focus', pen.matches(':focus-visible') && !down)
   pen.onblur = () => { screen.classList.remove('focus'); composing = false }
   pen.onkeydown = e => {
@@ -140,20 +179,33 @@ function hands(d) {
     look()
   }
   pen.onpaste = e => { e.preventDefault(); const t = e.clipboardData.getData('text/plain'); if (t) d.type(t); look() }
-  d.onclip = t => { navigator.clipboard?.writeText(t).catch(() => {}); note(d, 'Copied', 1400) }
-  d.ontouch = () => note(d, 'Fingerprint: yes', 1500, '<path d="M6 11a6 6 0 0 1 12 0v2M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3"/>')
-  // One thread: while the key is hidden in a picture nothing here can move. Said before it begins.
-  d.onhide = on => { d.box.querySelector('.slow')?.remove(); if (on) { const n = note(d, 'This takes a browser up to a minute, and the page stands still', 0); n.classList.add('slow') } }
-  d.onframe = () => soon()
 }
 
+/// To the visitor's clipboard. What the app wants there for a time only is taken out again then, but never what somebody copied
+/// meanwhile elsewhere: the page may not look, so it leaves the clipboard alone once the visitor has been away from the page.
+let copies = 0, leftPage = false
+addEventListener('blur', () => { leftPage = true })
+document.addEventListener('copy', () => { copies++ })
+async function copied(d, text, ms) {
+  const mine = ++copies
+  try { await navigator.clipboard.writeText(text) } catch { note(d, 'The browser did not let it copy', 1800); return }
+  note(d, ms ? `Copied, for ${Math.round(ms / 1000)} seconds` : 'Copied', 1600)
+  if (!ms) return
+  leftPage = false
+  await sleep(ms)
+  if (mine !== copies || leftPage || !document.hasFocus()) return
+  try { await navigator.clipboard.writeText(''); note(d, 'Taken off the clipboard', 1600) } catch {}
+}
+
+/// The page's own words and buttons stand under a device, never on its screen.
+const under = d => d.box.querySelector('.under')
 function note(d, text, ms, picture) {
   d.box.querySelector('span.note')?.remove()
   const n = document.createElement('span')
   n.className = 'note'; n.setAttribute('role', 'status')
   if (picture) n.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${picture}</svg>`
   n.append(text)
-  d.screen.append(n)
+  under(d).append(n)
   if (ms) setTimeout(() => n.remove(), ms)
   return n
 }
@@ -161,11 +213,11 @@ function note(d, text, ms, picture) {
 // ---- the camera: a code on one screen, and another device held up to it
 
 const pairOf = () => { for (const [a, b] of [['laptop', 'phone'], ['phone', 'laptop']]) if (all[a]?.code && all[b] && !all[b].code && !all[b].open) return [all[a], all[b]]; return null }
-function hold([shows, reads]) { const ok = reads.scan(shows.id); note(reads, ok ? 'Code seen' : 'No code there', 1200); front(reads.key); look(); return ok }
+async function hold([shows, reads]) { const ok = await reads.scan(shows.key === 'laptop' ? 0 : 1); note(reads, ok ? 'Code seen' : 'No code there', 1200); front(reads.key); look(); return ok }
 
 $('phone').onpointerdown = e => {
   const box = $('phone'), pair = pairOf()
-  if (!pair || pair[1].key !== 'phone' || e.target.closest('.screen')) return
+  if (!pair || pair[1].key !== 'phone' || e.target.closest('.screen, .under')) return
   e.preventDefault()
   const from = [e.clientX, e.clientY]
   box.setPointerCapture(e.pointerId); box.classList.add('held')
@@ -187,7 +239,7 @@ function camera() {
       b.type = 'button'; b.className = 'note'; b.textContent = `Hold up to the ${pair[0].key}'s code`
       b.onpointerdown = e => e.stopPropagation()
       b.onclick = () => { const p = pairOf(); if (p) hold(p) }
-      $(id).append(b)
+      $(id).querySelector('.under').append(b)
     } else if (!want) had?.remove()
   }
   $('phone').classList.toggle('lift', !!pair && pair[1].key === 'phone')
@@ -207,16 +259,18 @@ async function press(d, text, most = 12000) {
   for (;;) {
     if (mine !== run) throw Error('restarted')
     const n = named(d, text, PRESS)
-    if (n) { await sleep(still.matches ? 40 : 380); d.act(named(d, text, PRESS)?.id ?? n.id, false); return sleep(60) }
+    if (n) { await sleep(still.matches ? 40 : 380); await d.act(named(d, text, PRESS)?.id ?? n.id, false); return sleep(60) }
     if (performance.now() > until) throw Error(`no "${text}" on the ${d.key}`)
     await sleep(60)
   }
 }
 async function write(d, field, text) {
-  const n = named(d, field, FIELD)
+  const end = performance.now() + 4000
+  let n
+  while (!(n = named(d, field, FIELD)) && performance.now() < end) await sleep(60)
   if (!n) throw Error(`no field "${field}" on the ${d.key}`)
-  d.act(n.id, true)
-  for (const c of text) { d.type(c); if (!still.matches) await sleep(24) }
+  await d.act(n.id, true)
+  for (const c of text) { await d.type(c); if (!still.matches) await sleep(24) }
 }
 async function until(what, most = 20000) { const mine = run, end = performance.now() + most; while (!what()) { if (mine !== run) throw Error('restarted'); if (performance.now() > end) throw Error('it took too long'); await sleep(80) } }
 
@@ -236,13 +290,13 @@ const STEPS = [
     async show(l) { await press(l, 'Add vault'); await press(l, 'This computer, a phone'); await write(l, 'Vault name', 'Demo'); await write(l, 'Vault name again', 'Demo'); await press(l, 'Create vault'); await until(() => l.code) } },
   { title: 'Add the phone', at: 'phone', say: 'The laptop shows a code. Hold the phone up to it: drag the phone by its edge onto the laptop, or press the button on it.',
     done: s => s.both,
-    async show(l, p) { await until(() => l.code); hold([l, p]); await until(() => seen.both) } },
+    async show(l, p) { await until(() => l.code); await hold([l, p]); await until(() => seen.both) } },
   { title: 'Keep an emergency key', at: 'laptop', say: 'It opens the vault with one device, if the other is lost. Make one here as a <b>QR code</b> (save it, and <b>Choose image</b> gives it back for the check), or press <b>Saved on my other device</b> on both to skip it.',
     done: s => s.opened,
     async show(l, p) { for (const d of [p, l]) if (d.at !== 'unlocked') await press(d, 'Saved on my other device'); await until(() => seen.opened) } },
   { title: 'Let a watch help', at: 'watch', say: 'A watch can help the phone unlock. It never gets the vault. This one is only a sketch: press the tick.',
     done: s => s.watch,
-    async show(l, p, w) { w.told(1); front('watch'); await sleep(700); await press(w, 'Be a co-signer'); await until(() => w.open) } },
+    async show(l, p, w) { await w.told(1); front('watch'); await sleep(700); await press(w, 'Be a co-signer'); await until(() => w.open) } },
   { title: 'Add logins', at: 'laptop', say: 'Press <b>+</b>, <b>Login</b>, fill it in and save. Give one a 2FA code with <b>Enter setup key</b>: JBSWY3DPEHPK3PXP is a made-up one. Watch it arrive on the phone.',
     done: s => s.logins >= 2,
     async show(l) { for (const x of LOGINS.slice(Math.min(1, l.entries))) await login(l, x); await until(() => all.phone.entries >= 2) } },
@@ -259,11 +313,11 @@ const STEPS = [
     done: s => s.again,
     async show(l, p) {
       if (named(p, 'Done', PRESS)) await press(p, 'Done')
-      if (p.open) p.lock()
+      if (p.open) { await p.lock(); await until(() => !p.open) }
       // What Get found steps aside when its field is empty.
       const f = named(l, 'Site, App or File', FIELD)
-      if (f && !named(l, 'Unlock', PRESS)) { l.act(f.id, true); l.step(EV.key, 1, 97); l.step(EV.key, 0, 127) }
-      await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); hold([l, p]); await until(() => l.open)
+      if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
+      await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
 ]
 const DONE = { title: 'That is the path', say: 'Go on as you like: notes, cards, files, <b>Password health</b>, <b>Settings</b>. Restart demo begins anew with nothing kept.' }
@@ -294,12 +348,11 @@ function learn() {
 const at = () => { const i = STEPS.findIndex(s => !s.done(seen)); return i < 0 ? STEPS.length : i }
 let drawn = ''
 function look() {
-  if (!machine) return
+  if (!all.watch?.said.nodes.length || !all.phone.said.screen) return
   learn(); camera()
   const i = at(), s = STEPS[i] || DONE
   const key = i + ' ' + busy
   if (key !== drawn) {
-    if (drawn.split(' ')[0] !== String(i) && s.at && small.matches && !busy) front(s.at)
     drawn = key
     $('count').textContent = i < STEPS.length ? `Step ${i + 1} of ${STEPS.length}` : 'Done'
     $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; return l }))
@@ -352,11 +405,15 @@ $('show').onclick = async () => {
 $('skip').onclick = () => { guiding = false; $('guide').hidden = true; fit() }
 $('tabs').onclick = e => { if (e.target.dataset.to) { front(e.target.dataset.to); drawn = drawn && drawn + '.'; look() } }
 $('restart').onclick = () => {
-  for (const id in all) { all[id].stop(); all[id].box.hidden = true; all[id].box.querySelectorAll('.note').forEach(n => n.remove()); all[id].box.querySelector('.reader')?.replaceChildren() }
-  machine?.close(); machine = null; all = {}; busy = false; drawn = ''; guiding = true
+  // The worker closes the devices and begins anew. One that stopped, or does not answer, is ended with everything in it.
+  if (dead || asked.size > 200) { worker?.terminate(); worker = null; dead = false }
+  for (const [, not] of asked.values()) not(Error('restarted'))
+  asked.clear()
+  for (const id in all) { all[id].box.hidden = true; under(all[id]).replaceChildren(); all[id].box.querySelector('.reader')?.remove() }
+  all = {}; busy = false; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
 }
-window.demo = { get all() { return all }, get machine() { return machine }, get seen() { return seen } }
+window.demo = { ready: false, get all() { return all }, get seen() { return seen }, ask: (call, args) => ask(null, call, args) }
 front('laptop')
 open()

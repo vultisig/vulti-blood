@@ -2,9 +2,9 @@
 
 2026-12-27, decision 49. A page with a laptop, a phone and a watch. The laptop and the phone each run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
-Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`.
+Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`.
 
-**Built from** main at `b194b8d` and the toolkit at `e63e3896`. No patch of the app is in it.
+**Built from** main at `deccb83` and the toolkit at `e63e3896`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -17,29 +17,33 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is, two copies in one module |
 | The core's cryptography | as it is, not changed; random bytes from `crypto.getRandomValues` |
 | `sin`, `cos`, `exp`, `pow` and the like, for the picture key | the browser's `Math`. Not compared with a Mac's: a picture made here was read here, not elsewhere |
-| Files, clipboard | STAND-IN: the app's own for its tests (`Memory`, `Scrap`). What is copied also goes to the visitor's clipboard, and is **not** cleared after 60 seconds |
+| Files, clipboard | STAND-IN: the app's own for its tests (`Memory`, `Scrap`). What is copied goes to the visitor's clipboard too; see "The clipboard" |
 | Device keys, Touch ID | STAND-IN: keys in the page's memory; the check always says yes and shows a small picture |
 | The network | STAND-IN: `bus.blood`, written after `Road`'s contract; frames as the app seals them |
 | Camera | STAND-IN: the other device's code is drawn as a PNG by the app and read out of its pixels by the app. Photos, sharing, breach check, help from the web: not there |
 | Panels | STAND-IN: Save keeps the file in memory, Choose image gives the last one back |
-| Jobs | one at a time on the page's only thread |
+| Jobs | one at a time on the module's only thread, but for the key hidden in a picture |
 | Text | the visitor's system font. Where the app measures a text itself the toolkit guesses 7.8 points a letter, so some are cut too early ("amber.e…") |
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
 | The watch | A SKETCH after the Swift watch app at `3f6bfc16`: help the phone unlock, Ready, Unlocked, Code sent. No key, no message, nothing waits for it. That app never shows a code, so the sketch does not |
 
-One module holds all three devices: a second copy would be another 8 MB of code to compile, and they share the bus.
+**The module runs in a worker,** one for all three devices: they share the bus and the memory, and three would take three times the 69 MiB. It draws on canvases that belong to it, so the page itself is never held up. A key hidden in a picture is computed in a second worker, on a copy of the module's memory that is let go of afterwards (`helper.js`): it returns pixels and nothing else, so nothing has to be put together again. The app goes on meanwhile and shows its own progress.
+
+The faint grid behind the first page is the app's own (`lattice`, `way_in.blood`), as in the Swift app: no seams of the drawing.
 
 The phone shows the **Mac** app's screens at 390 by 760 points, not the iPhone app. The page says so.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 51 checks, 0 bad. Three visits:
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 65 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Six visits:
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **By "Show me"**, all nine steps, wide and dark; and on a phone's screen (390 by 844, touch).
-- In each: 6 requests while loading, all to its own folder, **none afterwards**; nothing in the browser's storage; no error. The page's content policy forbids other addresses as well.
+- **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
+- **A key hidden in a picture**, and it is on the phone too. **Copy password:** on the clipboard for its minute, then gone.
+- In each: 10 requests while loading, all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
 
-By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without an error, and the picture key was made, saved and checked. xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
+By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without an error, and a picture key was saved and checked. xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 ## Size and speed
 
@@ -47,43 +51,61 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,134,298 bytes; gzip 3,162,542; **brotli 2,194,316** |
-| the other five files | 54,769 bytes, 20,555 with gzip |
-| page start to first picture of all three | 136 to 156 ms, 5 visits (no network in it) |
-| all three made and drawn anew | median 1.7 ms, 95 % 2.3, worst 5.3 |
+| `demo.wasm` | 8,141,601 bytes; gzip 3,165,352; **brotli 2,196,422** |
+| the seven files of the page | 63,739 bytes, 24,192 with gzip |
+| page start to first picture of all three | 146 to 167 ms, 5 visits (no network in it) |
+| all three made and drawn anew | median 1.7 ms, 95 % 2.2, worst 3.1 |
 | that at each refresh, 3 s | 60 frames a second |
 | at rest | 0 frames; 2 % of one core, from looking for the other device 5 times a second |
-| memory of the module | 69 MiB after five steps; 357 MiB after a picture key |
+| memory of the module | 69 MiB after five steps; 224 MiB after a picture key, and a copy beside it while it is made |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
-**Where it stands still** (one thread):
-- about 0.95 s on each device after the first login, about 0.5 s after an unlock. I take it for the build of the store that Get uses, by when it comes; not profiled.
-- **about 43 s for a key hidden in a picture** (32 at `--opt 3`). The page says so before it begins, and the guide takes the QR code. A browser may offer to stop the page. Cure: the module in a worker; not done.
+**What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
+- A key in a picture: 54 s here, beside another visit. The app shows its progress, 20 frames a second. The Mac needed 5 s (`screens-mac.md`).
+- The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
+
+## The clipboard
+
+The app asks that a secret be taken off again after 60 seconds, and the page does it (seen in Chromium). It leaves the clipboard alone when something else was copied in the page since, or when the visitor was away from the page meanwhile: the page may not look what is there, and it may be theirs. **So a visitor who copies and goes to another window keeps the made-up password on the clipboard.** Where a browser refuses to write without a press, as Safari and Firefox may, it stays too; not seen.
 
 ## Faults of the app seen here
 
-Not changed here, and in main's source at the time of the build. **No picture of the Blood app on a Mac was found in this repository** (those under `reference/` are the Swift app's), so they are judged by the source and by the toolkit's frame records, which are made before anything is drawn and are the same for a Mac.
+Not changed here, and in main's source at the time of the build. **No picture of the Blood app on a Mac exists to compare with:** those under `reference/` are the Swift app's, `frames.py` compares with those too, and `screens-mac.md` says that the window is kept out of captures and none was tried. So they are judged by the app's source, by the toolkit's frame records, which are made before anything is drawn, and by the Metal host's source.
 
 | | Why it is not the demo's drawing |
 |---|---|
-| 1. Locked home: neither the Get field's hint nor what is typed is seen | `way_in.blood:62`, `get_field`: no `h`, so the toolkit's 34 points, less 18 above and 18 below. The text's box in the record is 0 high and its clip empty. The Swift's text there is 20 high, its Get button 60 (`frames/home-locked.tsv`) |
+| 1. Locked home: neither the Get field's hint nor what is typed is seen | `way_in.blood:62`, `get_field`: no `h`, so the toolkit's 34 points, less 18 above and 18 below. The text's box in the record is 0 high and its clip empty, and the Metal host leaves out a text whose box is not over 1 high (`metal_mac.m:3736`). The Swift's text there is 20 high, its Get button 60 (`frames/home-locked.tsv`) |
 | 2. The same page: Get, disabled, has no capsule | `look.button` makes it with `text_box`; the toolkit paints no ground for a text (`gpu/encode.blood`, `has_surface`) |
-| 3. The list's round Add button has no plus | `list.blood:79`: the button is `overlay`, the sign is not. The Metal host draws all that is not overlay first, as the demo does |
+| 3. The list's round Add button has no plus | `list.blood:79`: the button is `overlay`, the sign is not. The Metal host draws all that is not overlay in a pass before it (`encode_frame_passes`), as the demo does |
 | 4. An entry's page: "Shared" twice, over itself | `sharing.blood:81`, `share_switch`: a clear colour is set round the switch, but the toolkit's switch writes its name in its own colour |
 
 Sent to the sessions whose files they are. Mended there, they go with the next build.
 
 ## Not checked
 
-Safari, Firefox, a real phone, a real keyboard on glass, input methods, a screen reader (each device has its controls as real buttons beside the canvas, not tried with one), slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
+A screen reader (each device has its controls as real buttons beside the canvas, not tried with one), input methods, slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
+
+## Needs a Mac
+
+Safari, Firefox and a real phone. Nothing is installed but, if wanted, Playwright's own browsers.
+
+1. `cd web-demo/page && python3 -m http.server 8088 --bind 127.0.0.1`, then http://127.0.0.1:8088/ in Safari and in Firefox. A phone needs https or `localhost`: random numbers and clipboard are there only then.
+2. By eye, in each: three devices within a second or two; text sharp and whole, none over its button; "Show me" through all nine steps; the phone dragged by its edge onto the laptop's code; typing, Backspace, arrows, Command-A and paste in a field; the wheel in Settings; light and dark; a narrow window shows one device.
+3. "Make key", "Picture", any picture: the app says "Hiding the key in your picture", the ring turns, "Restart demo" answers meanwhile. Note the time.
+4. Copy password on an entry's page: does it say "Copied, for 60 seconds"? Paste elsewhere at once; again, stay on the page for a minute, then paste: is it gone?
+5. In the developer tools' network list, "disable cache" on: 10 requests while loading, none later, Restart demo included.
+6. With Playwright's browsers there: `BROWSER=webkit node web-demo/test.cjs /tmp/webkit` and `BROWSER=firefox node web-demo/test.cjs /tmp/firefox` (make the folders first). Written for them, **run in Chromium alone so far**: a failure may be the test's.
+7. VoiceOver: can the laptop's vault be made by it alone?
+
+If it says "This browser could not start the demo", send the console's line.
 
 ## Build it
 
 ```sh
 . <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
-node web-demo/test.cjs [folder for pictures]
+node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes
 ```
 
 `web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.

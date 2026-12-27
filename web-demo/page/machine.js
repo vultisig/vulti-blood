@@ -4,9 +4,11 @@ import { advance, drawFrame, missing } from './draw.js'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 export const EV = { tick: 1, resize: 2, move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
+const lines = all => all.filter(l => l && !l.startsWith('200\t'))
 const PLANES = [['quads', 80, 0], ['runs', 64, 1], ['icons', 48, 2], ['strokes', 64, 3], ['images', 64, 4], ['clips', 32, 5]]
 
-export async function start(bytes) {
+/// `module`: compiled; `copy`: the memory of another instance, which this one goes on from (helper.js).
+export async function start(module, copy) {
   let e
   const mem = () => new Uint8Array(e.memory.buffer)
   const own = {
@@ -19,11 +21,16 @@ export async function start(bytes) {
   // The toolkit's calls to a window of the system: there is none here (`Window.headless`), so none may be reached.
   const reached = new Set()
   const imports = {}
-  const module = await (bytes instanceof Response ? WebAssembly.compileStreaming(bytes) : WebAssembly.compile(bytes))
   for (const i of WebAssembly.Module.imports(module)) {
     (imports[i.module] ||= {})[i.name] = own[i.name] || (() => { reached.add(i.name); return 0 })
   }
   e = (await WebAssembly.instantiate(module, imports)).exports
+  if (copy) {
+    const more = copy.byteLength - e.memory.buffer.byteLength
+    if (more > 0) e.memory.grow(more / 65536)
+    new Uint8Array(e.memory.buffer).set(new Uint8Array(copy))
+    return { exports: e }
+  }
   e.__wasm_call_ctors?.()
 
   const room = new Map()
@@ -60,7 +67,7 @@ export async function start(bytes) {
   function device(id, canvas, width, height, dark) {
     const c = canvas.getContext('2d')
     const pictures = new Map()
-    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onframe: null, ontouch: null }
+    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, away: false }
     let alive = true, timer = 0, raf = 0, shown = ''
     const f = { back: dark ? '#120D08' : '#FFF8F4', text: null }
 
@@ -74,7 +81,8 @@ export async function start(bytes) {
       d.open = !!w[12]; d.entries = w[13]; d.code = !!w[14]; d.vault = !!w[15]
       d.focus = w[16] ? { x: r[17], y: r[18], w: r[19], h: r[20], field: !!w[22] } : null
       if (w[23]) d.ontouch?.()
-      if (!!w[24] !== !!d.hiding) { d.hiding = !!w[24]; d.onhide?.(d.hiding) }
+      d.hiding = !!w[24]
+      if (w[26] && !d.away) { d.away = true; setTimeout(() => d.onaway?.(e.memory.buffer.slice(0), world), 0) }
       // Room first for all of it: asking for more moves the module's memory.
       for (const [name, size, at] of PLANES) block(name, w[at] * size || 1)
       block('text', w[6] || 1)
@@ -89,7 +97,7 @@ export async function start(bytes) {
       f.text = new Uint8Array(e.memory.buffer, block('text', 1), e.vd_text(world, id, block('text', 1), w[6]))
       mix(f.text)
       for (let left = w[10]; left > 0; left--) picture()
-      if (w[11]) { const p = block('clip', w[11]), n = e.vd_clip(world, id, p, w[11]); d.onclip?.(dec.decode(new Uint8Array(e.memory.buffer, p, n))); mem().fill(0, p, p + n) }
+      if (w[11]) { const p = block('clip', w[11]), n = e.vd_clip(world, id, p, w[11]); d.onclip?.(dec.decode(new Uint8Array(e.memory.buffer, p, n)), w[25]); mem().fill(0, p, p + n) }
       const key = `${same} ${d.scale} ${pictures.size}`
       if (key !== shown) {
         // The planes are looked at anew: a picture may have moved the memory.
@@ -98,10 +106,10 @@ export async function start(bytes) {
         drawFrame(c, f, width, height, d.scale, pictures)
         shown = key
         d.frames++
-        d.onframe?.()
       }
       d.last = performance.now() - t0
       d.ms += d.last
+      d.onstep?.()
       plan()
     }
     function picture() {
@@ -110,8 +118,7 @@ export async function start(bytes) {
       const p = block('pixels', n)
       e.vd_picture(world, id, s, 3, p, n)
       const [no, w, h] = new Uint32Array(e.memory.buffer, s, 3)
-      const pic = document.createElement('canvas')
-      pic.width = w; pic.height = h
+      const pic = new OffscreenCanvas(w, h)
       pic.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(e.memory.buffer, p, n).slice(), w, h), 0, 0)
       pictures.set(no, pic)
       mem().fill(0, p, p + n)
@@ -129,6 +136,8 @@ export async function start(bytes) {
     return Object.assign(d, {
       planes: f,
       step,
+      /// What the other worker made of the job that was given to it; nothing: it is done here after all.
+      hidden(id, w, h, rgba) { const n = rgba ? rgba.byteLength : 0, p = block('pixels', n || 1); if (n) mem().set(new Uint8Array(rgba), p); d.away = false; e.vd_hidden(world, d.id, id, w, h, p, n); mem().fill(0, p, p + n); step() },
       told(what) { e.vd_watch(world, what); step() },
       resize(scale, w = width, h = height) {
         if (w !== width || h !== height) { d.width = width = w; d.height = height = h; step(EV.resize, 0, Math.round(w * 16), Math.round(h * 16)) }
@@ -146,7 +155,7 @@ export async function start(bytes) {
         let n = e.vd_tree(world, id, block('tree', 1 << 16), 1 << 16)
         if (n > 1 << 16) { const m = n; n = Math.min(m, e.vd_tree(world, id, block('tree', m), m)) }
         const [screen, ...rest] = dec.decode(new Uint8Array(e.memory.buffer, block('tree', 1), n)).split('\n')
-        return { screen, nodes: rest.filter(Boolean).map(l => { const p = l.split('\t'); return { role: +p[0], flags: +p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]), text: p.slice(7).join('\t') } }) }
+        return { screen, nodes: lines(rest).map(l => { const p = l.split('\t'); return { role: +p[0], flags: +p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]), text: p.slice(7).join('\t') } }), fields: rest.filter(l => l.startsWith('200\t')).map(l => l.split('\t').slice(2, 6).map(Number)) }
       },
       stop() { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
     })

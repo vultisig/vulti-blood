@@ -48,6 +48,9 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
             provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) }
         }
         x.devs[i].head(mut head)
+        if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.next().is_some() || !q.done.is_empty() }) { head[7] = head[7] | 16 }
+        // A job for the other worker.
+        if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.away().is_some() }) { head[26] = 1 }
         head[23] = std.sync.Shared.with_mutex<Queue, u32>(x.kits[i].waiting, |mut q: Queue| -> u32 { let n = q.touched; q.touched = 0; n })
     }
     std.hot.box_put<World>(w, move x)
@@ -84,7 +87,8 @@ fn Dev.head(d: Dev, mut h: [u32]) {
     h[24] = if d.s.hiding { 1 } else { 0 }
     // The cursor stands in a field: a phone shows its keyboard.
     for x in d.win.slab.v.fields { if x.id == f && !x.read_only { h[22] = 1 } }
-    if !d.s.running.is_empty() || !d.s.jobs.is_empty() || !d.s.todo.is_empty() { h[7] = h[7] | 16 }
+    if !d.s.jobs.is_empty() || !d.s.todo.is_empty() { h[7] = h[7] | 16 }
+    h[25] = d.clip_for.to_u32()
 }
 
 // The planes of the frame, each as many as there is room for.
@@ -233,6 +237,8 @@ fn tree_of<M>(win: ui.Scene<M>, screen: str) -> str {
         let text = (if a.is_empty() || a == v { v } else if v.is_empty() { a } else { "$a / $v" }).replace("\n", " ")
         out.push("${n.role}\t${n.flags}\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t${n.id}\t$text\n")
     }
+    // Where a finger brings up a keyboard.
+    for f in win.slab.v.fields { if !f.read_only { if win.rect_of(f.id) is .Some(r) { out.push("200\t0\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t0\t\n") } } }
     out
 }
 
@@ -251,3 +257,44 @@ pub fn vd_act(w: u64, dev: u32, id: u64, focus: u32) {
 /// The sketch of a watch is told what its phone did (`Watch.told`).
 @export("vd_watch")
 pub fn vd_watch(w: u64, what: u32) { on_world(w, ()) { mut x => x.watch.told(what) } }
+
+/// In the OTHER worker, on a copy of the module's memory: does the job that hides a key in a picture. `size`: the job's number, the
+/// picture's width and height. The bytes `vd_made` has then; 0: it failed.
+@export("vd_hide")
+pub fn vd_hide(w: u64, dev: u32, mut size: [u32]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let i = dev.to_u64()
+    let job = if i < x.kits.len() && size.len() >= 3 { std.sync.Shared.with_mutex<Queue, Option<(u64, app.Job)>>(x.kits[i].waiting, |mut q: Queue| -> Option<(u64, app.Job)> { let at = q.away()?; try { .Some(q.jobs.remove(at)?) } catch { _ => .None } }) } else { Option<(u64, app.Job)>.None }
+    let n: u64 = 0
+    if move job is .Some(j) {
+        let (id, what) = move j
+        let a = provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), Desktop(x.kits[i].table, x.kits[i].files) } { app.run(move what) }
+        if move a is .Hidden { picture } {
+            let p = move picture
+            size[0] = id.to_u32()
+            size[1] = p.width.to_u32()
+            size[2] = p.height.to_u32()
+            n = p.rgba.len()
+            x.made = .Some(move p)
+        }
+    }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+
+@export("vd_made")
+pub fn vd_made(w: u64, mut out: [u8]) -> u32 { on_world(w, 0u32) { mut x => if x.made is .Some(p) { std.slice.copy_bytes(mut out, p.rgba).to_u32() } else { 0 } } }
+
+/// Back in the first worker: the answer to the job `id`. No bytes: the other worker is not there, and this one does it.
+@export("vd_hidden")
+pub fn vd_hidden(w: u64, dev: u32, id: u32, width: u32, height: u32, rgba: [u8]) {
+    on_world(w, ()) { mut x =>
+        if dev.to_u64() >= x.kits.len() { return }
+        let whole = rgba.len() > 0 && rgba.len() == width.to_u64() * height.to_u64() * 4
+        std.sync.Shared.with_mutex<Queue, ()>(x.kits[dev.to_u64()].waiting, |mut q: Queue| {
+            if !whole { q.alone = true; return }
+            q.jobs.retain { j => j.0 != id.to_u64() }
+            q.done.push((id.to_u64(), app.Answer.Hidden { picture: app.keys.Pixels { width: width.to_u64(), height: height.to_u64(), rgba: rgba.to_vec() } }))
+        })
+    }
+}

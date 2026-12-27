@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <!-- Nothing but this folder's own files is ever asked for. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Vulti: a demo in your browser</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="demo.css">
@@ -29,9 +29,9 @@
   </nav>
   <section id="stage" aria-label="Devices">
     <p id="loading" role="status">Loading the demo…</p>
-    <figure id="laptop" class="device" hidden><div class="lid"><div class="screen"><canvas></canvas><i class="lights" aria-hidden="true"></i></div></div><div class="base" aria-hidden="true"></div><figcaption>Laptop</figcaption></figure>
-    <figure id="phone" class="device" hidden><div class="shell"><div class="screen"><canvas></canvas></div></div><figcaption>Phone</figcaption></figure>
-    <figure id="watch" class="device" hidden><div class="strap" aria-hidden="true"></div><div class="case"><div class="screen"><canvas></canvas></div></div><div class="strap" aria-hidden="true"></div><figcaption>Watch <em>a sketch</em></figcaption></figure>
+    <figure id="laptop" class="device" hidden><div class="lid"><div class="screen"><canvas></canvas><i class="lights" aria-hidden="true"></i></div></div><div class="base" aria-hidden="true"></div><div class="under"></div><figcaption>Laptop</figcaption></figure>
+    <figure id="phone" class="device" hidden><div class="shell"><div class="screen"><canvas></canvas></div></div><div class="under"></div><figcaption>Phone</figcaption></figure>
+    <figure id="watch" class="device" hidden><div class="strap" aria-hidden="true"></div><div class="case"><div class="screen"><canvas></canvas></div></div><div class="strap" aria-hidden="true"></div><div class="under"></div><figcaption>Watch <em>a sketch</em></figcaption></figure>
   </section>
 </main>
 <footer>
