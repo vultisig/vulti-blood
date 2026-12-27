@@ -254,7 +254,7 @@ keypic: an earlier picture takes a later one's place~app/core/picture_link.blood
 keypic: the code's words stay in their fields~app/screens/key_pictures.blood~s/^                    s.typed\[PHRASE\].wipe()$//~the screens while a picture
 keypic: a JPEG is called a PNG~app/screens/key_pictures.blood~s/else { "Picture.jpg" }/else { "Picture.png" }/~the screens while a picture
 keypic: the check of the other device is not kept~app/screens/key_pictures.blood~s/^    s.key_is_kept()?$/    s.stop()/~the screens while a picture
-keypic: the device it came to can change it~app/screens/key_pictures.blood~s/ \&\& s.picture.is_some() \&\& s.sharing.pics.live.makes() != 0 }/ \&\& s.picture.is_some() }/~the screens while a picture
+keypic: the device it came to can change it~app/screens/key_pictures.blood~s/if s.on_shared_key() { s.sharing.pics.live.makes() != 0 }/if s.on_shared_key() { true }/~the screens while a picture
 keypic: the choice stays when the host is gone~app/screens/key_pictures.blood~s/if !made \&\& s.screen == .EmergencyPicture/if made \&\& s.screen == .EmergencyPicture/~the host is gone before
 keypic: the sessions close with the setup~app/screens/key_pictures.blood~s/^    s.sharing.pics.live = app.picture_link.begin/    let _ = app.picture_link.begin/~the host is gone before
 keypic: a picture is offered without a key~app/screens/key_pictures.blood~s/s.step == .Setup \&\& s.sharing.pics.live.on }$/s.step == .Setup }/~messages that do not belong: no form
