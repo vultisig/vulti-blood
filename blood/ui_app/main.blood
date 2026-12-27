@@ -36,7 +36,8 @@ fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env, app.host.Host } {
     let end = t.find("\n") ?? t.len()
     let folder = std.sys.Env.var("VULTI_WORDS") ?? if end == 0 { "words" } else { "${t[0..end]}/words" }
     let language = std.sys.Env.var("VULTI_LANGUAGE") ?? app.words.pick(if end < t.len() { t[end + 1..].clone() } else { "" })
-    let json = try { std.sys.Fs.read("$folder/$language.json")? } catch { _ => return app.words.Words.english() }
+    // The bundle holds words.pack and, for English's few plurals, en.json (bundle.sh): a language's own file is taken first.
+    let json = try { std.sys.Fs.read("$folder/$language.json")? } catch { _ => try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() } }
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 

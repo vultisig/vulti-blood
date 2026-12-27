@@ -6,7 +6,7 @@
 
 - **The Mac app's translations: 1,281,158 bytes → 221,339** (83% less). The program grows 7,232 bytes.
 - Same text for every key in every language; loaded no slower (below).
-- Built as `app.patch` (`core/words.blood`, `main.blood`, `bundle.sh`), **not applied**. AutoFill's own copy (another 1,277,839) is untouched.
+- Built as `app.patch` (`core/words.blood`, `main.blood`, `bundle.sh`), **applied** by Screens A, with a test of the way from the bundle to the pack. AutoFill's own copy (another 1,277,839) is untouched.
 
 ## Today
 
@@ -119,7 +119,7 @@ App Store, by reading the [review guidelines](https://developer.apple.com/app-st
 
 ## For the Mac
 
-1. Apply the patch; `mac/ui-shell/bundle.sh --screens … --words <vulti>/i18n/words` (needs `python3` at build time, as `workspace.sh` does).
+1. `mac/ui-shell/bundle.sh --screens … --words <vulti>/i18n/words` (needs `python3` at build time, as `workspace.sh` does).
 2. Start in German, Japanese and English (`defaults` or System Settings' per-app language): the same words as before, a plural among them.
 3. Time `words()` or the start, before and after.
 4. For sharing: whether the extension can read the app's `Resources`.

@@ -87,6 +87,7 @@ Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_e
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
+the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
