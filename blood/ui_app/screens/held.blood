@@ -120,7 +120,8 @@ fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
 /// `en` with the start of a text, its first three lines at most.
 fn held_text(s: App, en: str, text: str) -> str {
     let (n, at, rows) = (0u64, 0u64, 0u64)
-    for b in std.bytes.of_str(text) {
+    for i in 0..text.len() {
+        let b = text.byte(i)
         // Never inside a character.
         if b & 0xC0 != 0x80 {
             if n == HELD_CHARS || (b == 10 && rows == 2) { break }

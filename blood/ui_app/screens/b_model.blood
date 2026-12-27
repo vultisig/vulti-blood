@@ -317,7 +317,9 @@ pub fn groups(r: health.Report, all: [health.vault.Entry]) -> Vec<Vec<str>> {
     for h in r.logins {
         if h.reused == 0 { continue }
         let .Some(i) = at.lookup(h.id) else { continue }
-        let key = std.hash.fnv1a(std.bytes.of_str(all[i].password))
+        let word = std.bytes.of_str(all[i].password)
+        let key = std.hash.fnv1a(word)
+        word.zeroize()
         let mine: Option<u64> = .None
         if known.get_view(key) is .Some(same) { for k in 0..same.len() { if all[made[same[k]].0].password == all[i].password { mine = .Some(same[k]) } } }
         if mine is .Some(g) { made[g].1.push(h.id.clone()) }

@@ -113,7 +113,10 @@ fn read_pending(mut i: mac.wire.In) -> Option<Pending> {
 
 /// `pendingPassword(save:current:)`.
 fn password_of(p: Pending, e: vault.entry.Entry) -> Was fails { app.call.Fault } {
-    let b = std.bytes.Bytes.new()
+    // All of its room at once: a block that grows leaves the smaller one behind, passwords and all.
+    let room: u64 = 4
+    for h in e.password_history { room += 12 + h.password.len() }
+    let b = std.bytes.Bytes.with_capacity(room)
     defer b.zeroize()
     b.push_u32_le(e.password_history.len().to_u32())
     for h in e.password_history { mac.wire.put_text(mut b, h.password); b.push_u64_le(h.replaced_at) }
@@ -213,10 +216,6 @@ fn sealed(unlocked: u64, v: u64, e: vault.entry.Entry) -> Vec<u8> needs { key_sh
 
 pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.flag(|mut out| mac.log.vb_mac_vault_log_add(log, record, mut out))? }
 
-/// How often the vault is read again when the core could not hold its list: another thread
-/// had the session at that moment (mac/blood-ffi/reconcile.blood, `list_number`: 0 is none).
-const AGAIN: u64 = 200
-
 /// Reads the vault again, puts what it shows in `o`, and writes it to the disk. The write does
 /// not wait for the reading: a change is in the log before this, so whatever fails here, it is on
 /// the disk or the caller is told that it is not.
@@ -235,18 +234,12 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device
 
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
-    let tries: u64 = 0
-    loop {
-        let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
-        defer b.zeroize()
-        if read_contents(b.view_of()[1..], mut c).is_none() {
-            c.wipe()
-            fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
-        }
-        tries += 1
-        if c.list != 0 || tries == AGAIN { break }
+    let b = app.call.checked(65536, |mut out| mac.reconcile.vb_mac_unlocked_vault_reconcile(o.unlocked, o.stored.vault, o.stored.log, now, mut out))?
+    defer b.zeroize()
+    // The list is made in the same call: an object in use is waited for there, and nothing comes half.
+    if read_contents(b.view_of()[1..], mut c).is_none() || c.list == 0 {
         c.wipe()
-        c = Contents {}
+        fail app.call.Fault { tag: app.call.BROKEN, why: "contents" }
     }
     for p in mut c.pending {
         if p.matches.is_empty() { continue }

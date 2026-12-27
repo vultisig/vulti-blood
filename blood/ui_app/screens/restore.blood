@@ -76,6 +76,8 @@ fn App.restore_with(mut s: App, key: u64, picture: bool) fails { app.call.Fault 
 /// The vault is open in memory, with a new code and key: a first vault's key screens follow.
 fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
     s.stop()
+    // The new vault is written with this check (`Commit`).
+    s.keep_check()
     s.sharing.after = file
     s.alone = move alone
     s.step = .Code

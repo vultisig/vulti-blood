@@ -1,0 +1,590 @@
+== g5-usual-1
+start 9.68 the app's first question
+start 9.97 the system's look, asked by the app
+start 10.08 the app asked for a window
+start 38.47 the application object
+start 41.25 Blood's own menus
+start 44.92 launching finished
+start 45.03 which program was in front
+start 45.25 the system's look, and watching it
+start 69.53 the window
+start 69.67 the vibrancy view
+start 70.13 the page's view
+start 70.32 Metal: the device
+start 70.78 Metal: the queue
+start 70.79 Metal: before the shaders
+start 70.82 Metal: the shaders' hash
+start 70.88 Metal: the shaders
+start 71.41 Metal: the first pipeline
+start 76.45 accessibility and the display's clock
+start 77.21 the window where it was left
+start 77.66 the first font
+start 78.83 first frame: laid out
+start 81.74 first frame: its letters
+start 82.45 first frame: a picture to draw into
+start 82.89 first frame: the other pipelines
+start 91.22 first frame: handed over
+start 102.79 the window is ordered front
+start 102.86 the app's own menus are asked for
+== g5-usual-10
+start 15.40 the app's first question
+start 15.67 the system's look, asked by the app
+start 15.77 the app asked for a window
+start 42.70 the application object
+start 45.42 Blood's own menus
+start 49.10 launching finished
+start 49.22 which program was in front
+start 49.41 the system's look, and watching it
+start 73.94 the window
+start 74.10 the vibrancy view
+start 74.56 the page's view
+start 74.75 Metal: the device
+start 75.22 Metal: the queue
+start 75.23 Metal: before the shaders
+start 75.25 Metal: the shaders' hash
+start 75.31 Metal: the shaders
+start 75.82 Metal: the first pipeline
+start 80.93 accessibility and the display's clock
+start 81.89 the window where it was left
+start 82.76 the first font
+start 83.96 first frame: laid out
+start 86.92 first frame: its letters
+start 87.69 first frame: a picture to draw into
+start 88.12 first frame: the other pipelines
+start 96.51 first frame: handed over
+start 107.40 the window is ordered front
+start 107.44 the app's own menus are asked for
+== g5-usual-2
+start 25.19 the app's first question
+start 25.75 the system's look, asked by the app
+start 25.98 the app asked for a window
+start 63.41 the application object
+start 66.71 Blood's own menus
+start 70.69 launching finished
+start 70.81 which program was in front
+start 71.04 the system's look, and watching it
+start 97.58 the window
+start 97.74 the vibrancy view
+start 98.19 the page's view
+start 98.37 Metal: the device
+start 98.83 Metal: the queue
+start 98.84 Metal: before the shaders
+start 98.86 Metal: the shaders' hash
+start 98.92 Metal: the shaders
+start 99.41 Metal: the first pipeline
+start 106.21 accessibility and the display's clock
+start 107.16 the window where it was left
+start 107.71 the first font
+start 108.90 first frame: laid out
+start 111.87 first frame: its letters
+start 112.50 first frame: a picture to draw into
+start 112.93 first frame: the other pipelines
+start 121.46 first frame: handed over
+start 131.94 the window is ordered front
+start 131.99 the app's own menus are asked for
+== g5-usual-3
+start 24.48 the app's first question
+start 24.95 the system's look, asked by the app
+start 25.15 the app asked for a window
+start 62.65 the application object
+start 65.90 Blood's own menus
+start 69.97 launching finished
+start 70.10 which program was in front
+start 70.32 the system's look, and watching it
+start 97.74 the window
+start 97.89 the vibrancy view
+start 98.33 the page's view
+start 98.52 Metal: the device
+start 98.98 Metal: the queue
+start 98.99 Metal: before the shaders
+start 99.02 Metal: the shaders' hash
+start 99.07 Metal: the shaders
+start 99.59 Metal: the first pipeline
+start 103.93 accessibility and the display's clock
+start 104.66 the window where it was left
+start 105.09 the first font
+start 106.25 first frame: laid out
+start 109.36 first frame: its letters
+start 110.16 first frame: a picture to draw into
+start 110.57 first frame: the other pipelines
+start 119.02 first frame: handed over
+start 130.19 the window is ordered front
+start 130.25 the app's own menus are asked for
+== g5-usual-4
+start 24.48 the app's first question
+start 25.05 the system's look, asked by the app
+start 25.26 the app asked for a window
+start 62.26 the application object
+start 65.49 Blood's own menus
+start 69.45 launching finished
+start 69.58 which program was in front
+start 69.79 the system's look, and watching it
+start 96.47 the window
+start 96.64 the vibrancy view
+start 97.10 the page's view
+start 97.31 Metal: the device
+start 97.81 Metal: the queue
+start 97.81 Metal: before the shaders
+start 97.84 Metal: the shaders' hash
+start 97.90 Metal: the shaders
+start 98.43 Metal: the first pipeline
+start 103.01 accessibility and the display's clock
+start 103.96 the window where it was left
+start 104.76 the first font
+start 105.89 first frame: laid out
+start 108.94 first frame: its letters
+start 109.67 first frame: a picture to draw into
+start 110.10 first frame: the other pipelines
+start 118.42 first frame: handed over
+start 129.29 the window is ordered front
+start 129.41 the app's own menus are asked for
+== g5-usual-5
+start 16.11 the app's first question
+start 16.45 the system's look, asked by the app
+start 16.59 the app asked for a window
+start 49.27 the application object
+start 52.31 Blood's own menus
+start 56.14 launching finished
+start 56.26 which program was in front
+start 56.48 the system's look, and watching it
+start 81.88 the window
+start 82.05 the vibrancy view
+start 82.51 the page's view
+start 82.70 Metal: the device
+start 83.17 Metal: the queue
+start 83.18 Metal: before the shaders
+start 83.20 Metal: the shaders' hash
+start 83.26 Metal: the shaders
+start 83.77 Metal: the first pipeline
+start 89.01 accessibility and the display's clock
+start 89.95 the window where it was left
+start 90.80 the first font
+start 92.04 first frame: laid out
+start 95.06 first frame: its letters
+start 95.81 first frame: a picture to draw into
+start 96.22 first frame: the other pipelines
+start 104.73 first frame: handed over
+start 115.75 the window is ordered front
+start 115.80 the app's own menus are asked for
+== g5-usual-6
+start 24.43 the app's first question
+start 24.91 the system's look, asked by the app
+start 25.14 the app asked for a window
+start 62.26 the application object
+start 65.31 Blood's own menus
+start 69.35 launching finished
+start 69.47 which program was in front
+start 69.68 the system's look, and watching it
+start 97.02 the window
+start 97.19 the vibrancy view
+start 97.64 the page's view
+start 97.84 Metal: the device
+start 98.33 Metal: the queue
+start 98.33 Metal: before the shaders
+start 98.36 Metal: the shaders' hash
+start 98.42 Metal: the shaders
+start 98.91 Metal: the first pipeline
+start 102.22 accessibility and the display's clock
+start 102.96 the window where it was left
+start 103.39 the first font
+start 104.59 first frame: laid out
+start 107.58 first frame: its letters
+start 108.34 first frame: a picture to draw into
+start 108.78 first frame: the other pipelines
+start 117.10 first frame: handed over
+start 127.81 the window is ordered front
+start 127.87 the app's own menus are asked for
+== g5-usual-7
+start 19.76 the app's first question
+start 20.19 the system's look, asked by the app
+start 20.31 the app asked for a window
+start 53.15 the application object
+start 56.25 Blood's own menus
+start 60.33 launching finished
+start 60.45 which program was in front
+start 60.69 the system's look, and watching it
+start 88.48 the window
+start 88.65 the vibrancy view
+start 89.13 the page's view
+start 89.36 Metal: the device
+start 89.88 Metal: the queue
+start 89.88 Metal: before the shaders
+start 89.91 Metal: the shaders' hash
+start 89.98 Metal: the shaders
+start 90.52 Metal: the first pipeline
+start 94.13 accessibility and the display's clock
+start 94.92 the window where it was left
+start 95.44 the first font
+start 96.76 first frame: laid out
+start 100.10 first frame: its letters
+start 100.84 first frame: a picture to draw into
+start 101.35 first frame: the other pipelines
+start 110.28 first frame: handed over
+start 122.67 the window is ordered front
+start 122.71 the app's own menus are asked for
+== g5-usual-8
+start 25.21 the app's first question
+start 25.69 the system's look, asked by the app
+start 25.89 the app asked for a window
+start 64.06 the application object
+start 67.35 Blood's own menus
+start 71.33 launching finished
+start 71.46 which program was in front
+start 71.66 the system's look, and watching it
+start 99.02 the window
+start 99.18 the vibrancy view
+start 99.66 the page's view
+start 99.87 Metal: the device
+start 100.37 Metal: the queue
+start 100.38 Metal: before the shaders
+start 100.40 Metal: the shaders' hash
+start 100.46 Metal: the shaders
+start 100.97 Metal: the first pipeline
+start 104.79 accessibility and the display's clock
+start 105.54 the window where it was left
+start 105.99 the first font
+start 107.14 first frame: laid out
+start 110.20 first frame: its letters
+start 110.79 first frame: a picture to draw into
+start 111.24 first frame: the other pipelines
+start 119.62 first frame: handed over
+start 129.47 the window is ordered front
+start 129.51 the app's own menus are asked for
+== g5-usual-9
+start 24.68 the app's first question
+start 25.19 the system's look, asked by the app
+start 25.39 the app asked for a window
+start 63.75 the application object
+start 67.00 Blood's own menus
+start 71.07 launching finished
+start 71.20 which program was in front
+start 71.41 the system's look, and watching it
+start 98.57 the window
+start 98.72 the vibrancy view
+start 99.18 the page's view
+start 99.38 Metal: the device
+start 99.87 Metal: the queue
+start 99.87 Metal: before the shaders
+start 99.90 Metal: the shaders' hash
+start 99.96 Metal: the shaders
+start 100.50 Metal: the first pipeline
+start 105.77 accessibility and the display's clock
+start 106.76 the window where it was left
+start 107.61 the first font
+start 108.79 first frame: laid out
+start 111.67 first frame: its letters
+start 112.45 first frame: a picture to draw into
+start 112.86 first frame: the other pipelines
+start 121.06 first frame: handed over
+start 131.94 the window is ordered front
+start 132.03 the app's own menus are asked for
+== g5-early-1
+start 24.38 Metal: begun on another thread
+start 24.51 the app's first question
+start 25.06 the system's look, asked by the app
+start 25.25 the app asked for a window
+start 34.85 beside: the device
+start 35.46 Metal: before the shaders
+start 35.50 Metal: the shaders' hash
+start 35.59 Metal: the shaders
+start 36.24 Metal: the first pipeline
+start 36.59 beside: a page's other pipelines
+start 59.76 the application object
+start 62.98 Blood's own menus
+start 67.07 launching finished
+start 67.19 which program was in front
+start 67.40 the system's look, and watching it
+start 90.61 the window
+start 90.78 the vibrancy view
+start 91.26 the page's view
+start 91.27 Metal: the device
+start 91.27 Metal: the queue
+start 95.81 accessibility and the display's clock
+start 96.55 the window where it was left
+start 97.02 the first font
+start 98.21 first frame: laid out
+start 101.19 first frame: its letters
+start 101.82 first frame: a picture to draw into
+start 102.13 first frame: the other pipelines
+start 110.75 first frame: handed over
+start 122.78 the window is ordered front
+start 122.83 the app's own menus are asked for
+== g5-early-10
+start 24.96 Metal: begun on another thread
+start 25.11 the app's first question
+start 25.64 the system's look, asked by the app
+start 25.83 the app asked for a window
+start 36.21 beside: the device
+start 36.83 Metal: before the shaders
+start 36.87 Metal: the shaders' hash
+start 36.95 Metal: the shaders
+start 37.55 Metal: the first pipeline
+start 37.86 beside: a page's other pipelines
+start 61.11 the application object
+start 64.39 Blood's own menus
+start 68.61 launching finished
+start 68.73 which program was in front
+start 68.95 the system's look, and watching it
+start 91.29 the window
+start 91.47 the vibrancy view
+start 92.01 the page's view
+start 92.03 Metal: the device
+start 92.03 Metal: the queue
+start 97.18 accessibility and the display's clock
+start 98.08 the window where it was left
+start 98.89 the first font
+start 100.13 first frame: laid out
+start 103.20 first frame: its letters
+start 103.99 first frame: a picture to draw into
+start 104.29 first frame: the other pipelines
+start 112.82 first frame: handed over
+start 123.53 the window is ordered front
+start 123.58 the app's own menus are asked for
+== g5-early-2
+start 25.66 Metal: begun on another thread
+start 25.81 the app's first question
+start 26.33 the system's look, asked by the app
+start 26.56 the app asked for a window
+start 36.46 beside: the device
+start 37.10 Metal: before the shaders
+start 37.13 Metal: the shaders' hash
+start 37.22 Metal: the shaders
+start 37.84 Metal: the first pipeline
+start 38.17 beside: a page's other pipelines
+start 63.73 the application object
+start 66.93 Blood's own menus
+start 70.85 launching finished
+start 70.98 which program was in front
+start 71.19 the system's look, and watching it
+start 94.08 the window
+start 94.23 the vibrancy view
+start 94.72 the page's view
+start 94.73 Metal: the device
+start 94.74 Metal: the queue
+start 99.31 accessibility and the display's clock
+start 100.19 the window where it was left
+start 100.94 the first font
+start 102.12 first frame: laid out
+start 105.08 first frame: its letters
+start 105.90 first frame: a picture to draw into
+start 106.20 first frame: the other pipelines
+start 114.52 first frame: handed over
+start 126.22 the window is ordered front
+start 126.28 the app's own menus are asked for
+== g5-early-3
+start 25.02 Metal: begun on another thread
+start 25.17 the app's first question
+start 25.69 the system's look, asked by the app
+start 25.88 the app asked for a window
+start 35.60 beside: the device
+start 36.23 Metal: before the shaders
+start 36.27 Metal: the shaders' hash
+start 36.36 Metal: the shaders
+start 36.96 Metal: the first pipeline
+start 37.26 beside: a page's other pipelines
+start 61.15 the application object
+start 64.36 Blood's own menus
+start 68.53 launching finished
+start 68.65 which program was in front
+start 68.86 the system's look, and watching it
+start 91.95 the window
+start 92.10 the vibrancy view
+start 92.59 the page's view
+start 92.61 Metal: the device
+start 92.61 Metal: the queue
+start 96.47 accessibility and the display's clock
+start 97.23 the window where it was left
+start 97.66 the first font
+start 98.84 first frame: laid out
+start 101.89 first frame: its letters
+start 102.50 first frame: a picture to draw into
+start 102.81 first frame: the other pipelines
+start 111.36 first frame: handed over
+start 122.04 the window is ordered front
+start 122.09 the app's own menus are asked for
+== g5-early-4
+start 25.03 Metal: begun on another thread
+start 25.24 the app's first question
+start 25.76 the system's look, asked by the app
+start 25.97 the app asked for a window
+start 36.70 beside: the device
+start 37.29 Metal: before the shaders
+start 37.32 Metal: the shaders' hash
+start 37.40 Metal: the shaders
+start 38.01 Metal: the first pipeline
+start 38.30 beside: a page's other pipelines
+start 65.24 the application object
+start 68.42 Blood's own menus
+start 73.68 launching finished
+start 73.80 which program was in front
+start 74.02 the system's look, and watching it
+start 96.82 the window
+start 96.97 the vibrancy view
+start 97.44 the page's view
+start 97.46 Metal: the device
+start 97.47 Metal: the queue
+start 101.92 accessibility and the display's clock
+start 102.86 the window where it was left
+start 103.57 the first font
+start 104.89 first frame: laid out
+start 107.83 first frame: its letters
+start 108.59 first frame: a picture to draw into
+start 108.91 first frame: the other pipelines
+start 117.39 first frame: handed over
+start 127.78 the window is ordered front
+start 127.83 the app's own menus are asked for
+== g5-early-5
+start 25.75 Metal: begun on another thread
+start 25.90 the app's first question
+start 26.42 the system's look, asked by the app
+start 26.62 the app asked for a window
+start 36.79 beside: the device
+start 37.42 Metal: before the shaders
+start 37.46 Metal: the shaders' hash
+start 37.55 Metal: the shaders
+start 38.21 Metal: the first pipeline
+start 38.49 beside: a page's other pipelines
+start 62.64 the application object
+start 65.94 Blood's own menus
+start 70.03 launching finished
+start 70.17 which program was in front
+start 70.39 the system's look, and watching it
+start 93.49 the window
+start 93.66 the vibrancy view
+start 94.15 the page's view
+start 94.17 Metal: the device
+start 94.17 Metal: the queue
+start 97.33 accessibility and the display's clock
+start 98.08 the window where it was left
+start 98.55 the first font
+start 99.78 first frame: laid out
+start 102.86 first frame: its letters
+start 103.46 first frame: a picture to draw into
+start 103.77 first frame: the other pipelines
+start 112.44 first frame: handed over
+start 124.73 the window is ordered front
+start 124.78 the app's own menus are asked for
+== g5-early-6
+start 25.03 Metal: begun on another thread
+start 25.18 the app's first question
+start 25.72 the system's look, asked by the app
+start 25.93 the app asked for a window
+start 35.04 beside: the device
+start 35.66 Metal: before the shaders
+start 35.69 Metal: the shaders' hash
+start 35.79 Metal: the shaders
+start 36.44 Metal: the first pipeline
+start 36.75 beside: a page's other pipelines
+start 60.99 the application object
+start 64.19 Blood's own menus
+start 68.24 launching finished
+start 68.36 which program was in front
+start 68.57 the system's look, and watching it
+start 91.04 the window
+start 91.21 the vibrancy view
+start 91.69 the page's view
+start 91.71 Metal: the device
+start 91.71 Metal: the queue
+start 96.55 accessibility and the display's clock
+start 97.53 the window where it was left
+start 98.88 the first font
+start 100.10 first frame: laid out
+start 103.12 first frame: its letters
+start 103.88 first frame: a picture to draw into
+start 104.19 first frame: the other pipelines
+start 112.59 first frame: handed over
+start 124.66 the window is ordered front
+start 124.77 the app's own menus are asked for
+== g5-early-7
+start 24.61 Metal: begun on another thread
+start 24.75 the app's first question
+start 25.35 the system's look, asked by the app
+start 25.55 the app asked for a window
+start 35.30 beside: the device
+start 35.93 Metal: before the shaders
+start 35.96 Metal: the shaders' hash
+start 36.05 Metal: the shaders
+start 36.69 Metal: the first pipeline
+start 37.03 beside: a page's other pipelines
+start 60.11 the application object
+start 63.28 Blood's own menus
+start 67.38 launching finished
+start 67.52 which program was in front
+start 67.73 the system's look, and watching it
+start 90.33 the window
+start 90.50 the vibrancy view
+start 90.96 the page's view
+start 90.98 Metal: the device
+start 90.98 Metal: the queue
+start 95.10 accessibility and the display's clock
+start 97.00 the window where it was left
+start 97.48 the first font
+start 98.81 first frame: laid out
+start 101.88 first frame: its letters
+start 102.49 first frame: a picture to draw into
+start 102.81 first frame: the other pipelines
+start 111.19 first frame: handed over
+start 122.04 the window is ordered front
+start 122.14 the app's own menus are asked for
+== g5-early-8
+start 25.12 Metal: begun on another thread
+start 25.29 the app's first question
+start 25.75 the system's look, asked by the app
+start 25.95 the app asked for a window
+start 35.65 beside: the device
+start 36.26 Metal: before the shaders
+start 36.30 Metal: the shaders' hash
+start 36.39 Metal: the shaders
+start 37.04 Metal: the first pipeline
+start 37.38 beside: a page's other pipelines
+start 62.80 the application object
+start 66.19 Blood's own menus
+start 70.42 launching finished
+start 70.55 which program was in front
+start 70.80 the system's look, and watching it
+start 93.95 the window
+start 94.13 the vibrancy view
+start 94.64 the page's view
+start 94.65 Metal: the device
+start 94.66 Metal: the queue
+start 99.28 accessibility and the display's clock
+start 100.66 the window where it was left
+start 101.50 the first font
+start 102.72 first frame: laid out
+start 105.85 first frame: its letters
+start 106.63 first frame: a picture to draw into
+start 106.95 first frame: the other pipelines
+start 115.63 first frame: handed over
+start 127.28 the window is ordered front
+start 127.33 the app's own menus are asked for
+== g5-early-9
+start 24.13 Metal: begun on another thread
+start 24.27 the app's first question
+start 24.84 the system's look, asked by the app
+start 25.04 the app asked for a window
+start 34.52 beside: the device
+start 35.13 Metal: before the shaders
+start 35.17 Metal: the shaders' hash
+start 35.26 Metal: the shaders
+start 35.89 Metal: the first pipeline
+start 36.24 beside: a page's other pipelines
+start 59.60 the application object
+start 62.91 Blood's own menus
+start 67.11 launching finished
+start 67.24 which program was in front
+start 67.46 the system's look, and watching it
+start 89.67 the window
+start 89.83 the vibrancy view
+start 90.32 the page's view
+start 90.33 Metal: the device
+start 90.33 Metal: the queue
+start 95.64 accessibility and the display's clock
+start 96.63 the window where it was left
+start 97.47 the first font
+start 98.73 first frame: laid out
+start 101.84 first frame: its letters
+start 102.62 first frame: a picture to draw into
+start 102.92 first frame: the other pipelines
+start 111.22 first frame: handed over
+start 122.57 the window is ordered front
+start 122.62 the app's own menus are asked for

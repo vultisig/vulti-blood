@@ -1,0 +1,7 @@
+typed, another program's word of 4 on the board: board: 4 characters, types: public.utf8-plain-text NSStringPboardType   | holds 10 characters
+behind dots, all selected, Cmd+C: board: 4 characters, types: public.utf8-plain-text NSStringPboardType   | holds 10 characters
+behind dots, Cmd+X: board: 4 characters, types: public.utf8-plain-text NSStringPboardType   | holds 10 characters
+revealed, all selected, Cmd+C: board: 10 characters, types: public.utf8-plain-text NSStringPboardType org.nspasteboard.ConcealedType org.nspasteboard.TransientType MARK   | holds 10 characters
+4.2 s later: board: 0 characters, types:   | holds 10 characters
+revealed, all selected, Cmd+X: board: 10 characters, types: public.utf8-plain-text NSStringPboardType org.nspasteboard.ConcealedType org.nspasteboard.TransientType MARK   | holds 0 characters
+4.2 s later: board: 0 characters, types:   | holds 0 characters

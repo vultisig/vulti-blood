@@ -327,7 +327,13 @@ static int32_t string(int32_t got, reply *r, char **out, char **error) {
 
 uint32_t tc_abi_version(void) { return 1; }
 
-void tc_free(void *p) { free(p); }
+/* Only texts are given out, and keys and addresses are among them. */
+void tc_free(void *p) {
+    if (!p) return;
+    memset(p, 0, strlen(p));
+    __asm__ volatile("" : : "r"(p) : "memory");
+    free(p);
+}
 
 int32_t tc_build_info(char **out, char **error) {
     if (!out) return invalid(error);

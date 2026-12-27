@@ -86,6 +86,8 @@ pub enum Event {
 pub fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); let v = m.b.view_of().to_vec(); m.b.zeroize(); v }
 
 /// `TotpWire.json`
+/// The most `put_totp` writes: into room that is there, since a block that grows leaves the smaller one behind, secret and all.
+pub fn room_of_totp(t: vault.entry.Totp) -> u64 { 192 + 6 * (t.secret.len() + t.issuer.len() + t.account.len()) }
 pub fn put_totp(mut b: std.bytes.Bytes, t: vault.entry.Totp) {
     b.push_str("{\"secret\":")
     std.json.push_str(mut b, t.secret)
@@ -174,7 +176,7 @@ pub fn Model.post(mut m: Model, id: str, host: str, username: str, t: vault.entr
     o.text("id", id)
     o.text("host", host)
     o.text("username", username)
-    let b = std.bytes.Bytes.new()
+    let b = std.bytes.Bytes.with_capacity(room_of_totp(t))
     put_totp(mut b, t)
     o.raw("totp", b)
     b.zeroize()

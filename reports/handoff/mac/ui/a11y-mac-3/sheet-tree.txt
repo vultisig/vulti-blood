@@ -1,0 +1,29 @@
+-- start
+AXWindow "Notes editor"
+  AXButton "Open the sheet", 0 characters
+  AXStaticText "" value of 7 units, 0 characters "edits 0"
+  AXScrollArea "", 0 characters
+    AXTextArea "Text" value of 504 units, 504 characters
+press Open the sheet: 0
+-- open
+AXWindow "Notes editor"
+  AXButton "Close the sheet", 0 characters
+press Close the sheet: 0
+-- closed
+AXWindow "Notes editor"
+  AXButton "Open the sheet", 0 characters
+  AXStaticText "" value of 7 units, 0 characters "edits 0"
+  AXScrollArea "", 0 characters
+    AXTextArea "Text" value of 504 units, 504 characters
+-- after one letter
+AXWindow "Notes editor"
+  AXButton "Open the sheet", 0 characters
+  AXStaticText "" value of 7 units, 0 characters "edits 1"
+  AXScrollArea "", 0 characters
+    AXTextArea "Text" value of 505 units, 505 characters
+-- after a second letter
+AXWindow "Notes editor"
+  AXButton "Open the sheet", 0 characters
+  AXStaticText "" value of 7 units, 0 characters "edits 2"
+  AXScrollArea "", 0 characters
+    AXTextArea "Text" value of 506 units, 506 characters

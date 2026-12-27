@@ -1,0 +1,34 @@
+== 12 ASCII, by units
+posted as units: 12 UTF-16 units
+holds 12 characters, 12 bytes, 12 UTF-16 units; as expected: yes; key window yes, secure input ON
+== 20 ASCII, by all
+posted as all: 20 UTF-16 units
+holds 20 characters, 20 bytes, 20 UTF-16 units; as expected: yes; key window yes, secure input ON
+== accents and symbols, 9, by units
+posted as units: 9 UTF-16 units
+holds 9 characters, 17 bytes, 9 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, by units
+posted as units: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, by chars
+posted as chars: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, again, by units
+posted as units: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with U+F8FF, 10, by units
+posted as units: 10 UTF-16 units
+holds 10 characters, 12 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with U+E000, 10, by units
+posted as units: 10 UTF-16 units
+holds 10 characters, 12 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with U+F716, 10, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 9 bytes, 9 UTF-16 units; as expected: NO; key window yes, secure input ON
+== a first half alone between letters: lamp, D83D, amber, by a unit each
+posted as 6C,61,6D,70,D83D,61,6D,62,65,72: 0 UTF-16 units
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: NO; key window yes, secure input ON
+== a second half alone between letters: lamp, DD11, amber, by a unit each
+posted as 6C,61,6D,70,DD11,61,6D,62,65,72: 0 UTF-16 units
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: NO; key window yes, secure input ON
+sec/p5/run.sh:25: character not in range

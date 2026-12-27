@@ -1,0 +1,14 @@
+15:53  up 3 days,  9:20, 4 users, load averages: 1.82 2.42 2.29
+new over 1 | active one arc 1051,active one arc 1048,active one arc 1050,active one arc 1051, | at the still: 
+old over 1 | inactive RING 1425,inactive one arc 1046,active one arc 1052,active one arc 1047, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 2 | inactive RING 1426,inactive one arc 1049,active one arc 1050,active one arc 1052, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+old over 2 | inactive RING 1429,inactive one arc 1054,active one arc 1054,active one arc 1048, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 3 | inactive RING 1427,inactive one arc 1052,active one arc 1047,active one arc 1049, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+old over 3 | inactive RING 1427,inactive one arc 1054,active one arc 1055,active one arc 1046, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 4 | inactive RING 1428,inactive one arc 1049,active one arc 1048,active one arc 1049, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+old over 4 | inactive RING 1427,inactive one arc 1055,active one arc 1050,active one arc 1051, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 5 | inactive RING 1426,inactive one arc 1052,active one arc 1052,active one arc 1052, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 6 | inactive RING 1423,inactive one arc 1052,active one arc 1049,active one arc 1051, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 7 | inactive RING 1425,inactive one arc 1053,active one arc 1050,active one arc 1053, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 8 | inactive RING 1427,inactive one arc 1048,active one arc 1056,active one arc 1047, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;
+new over 9 | inactive RING 1423,inactive one arc 1048,active one arc 1045,active one arc 1045, | at the still:  above: front layer 0 alpha 1.0 (560.0, 88.0, 640.0, 672.0) covers 100 %;

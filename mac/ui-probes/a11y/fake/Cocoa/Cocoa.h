@@ -168,11 +168,15 @@ extern id g_view_parent;
 void NSAccessibilityPostNotification(id element, NSString *name);
 void NSAccessibilityPostNotificationWithUserInfo(id element, NSString *name, NSDictionary *info);
 extern unsigned g_posted;  // notifications so far
+extern id g_focus_told;  // the last one that was told to have the focus
 
 @class NSCursor;
 @interface NSWindow : NSObject
 - (NSRect)convertRectToScreen:(NSRect)r;
 - (void)invalidateCursorRectsForView:(id)v;
+// A sheet over it: none here (since the alerts of the system).
+- (NSWindow *)attachedSheet;
+@property (readonly) NSWindow *attachedSheet;
 @end
 @interface NSView : NSObject { NSWindow *_window; }
 @property (nonatomic, retain) NSWindow *window;

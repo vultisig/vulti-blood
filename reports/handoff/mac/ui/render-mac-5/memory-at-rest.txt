@@ -1,0 +1,24 @@
+pages 1 moving Physical footprint:         230.1M
+pages 1 still for some 2 s Physical footprint:         52.1M
+pages 1 still for some 5 s Physical footprint:         52.0M
+sheet 1 moving Physical footprint:         229.4M
+sheet 1 still for some 2 s Physical footprint:         56.4M
+sheet 1 still for some 5 s Physical footprint:         56.3M
+sheet 1 moving Physical footprint:         229.6M
+sheet 1 still for some 2 s Physical footprint:         51.4M
+sheet 1 still for some 5 s Physical footprint:         51.3M
+sheet 1 moving Physical footprint:         229.6M
+sheet 1 still for some 2 s Physical footprint:         51.3M
+sheet 1 still for some 5 s Physical footprint:         51.3M
+lock 1 moving Physical footprint:         229.8M
+lock 1 still for some 2 s Physical footprint:         51.5M
+lock 1 still for some 5 s Physical footprint:         51.5M
+pages 2 moving Physical footprint:         235.5M
+pages 2 still for some 2 s Physical footprint:         57.5M
+pages 2 still for some 5 s Physical footprint:         57.5M
+sheet 2 moving Physical footprint:         229.5M
+sheet 2 still for some 2 s Physical footprint:         51.3M
+sheet 2 still for some 5 s Physical footprint:         51.3M
+lock 2 moving Physical footprint:         229.8M
+lock 2 still for some 2 s Physical footprint:         51.6M
+lock 2 still for some 5 s Physical footprint:         51.5M

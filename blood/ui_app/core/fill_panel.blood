@@ -107,20 +107,30 @@ fn wait_parts(f: Flow, w: Waiting, mut out: Vec<Part>) {
     out.push(foot_cancel(f))
 }
 
+fn part(mut b: std.bytes.Bytes, name: str, value: str) {
+    if value.is_empty() { return }
+    b.push_str(",\"$name\":")
+    std.json.push_str(mut b, value)
+}
+
 /// A list of objects, in JSON: what is empty, 0 or false is left out. The names are the ones AutoFill.m reads.
 pub fn panel_json(all: [Part]) -> std.bytes.Bytes {
-    let b = std.bytes.Bytes.new()
+    // All of its room at once: a block that grows leaves the smaller one behind, a shown password and all.
+    let room: u64 = 8
+    for p in all { room += 192 + 6 * (p.text.len() + p.two.len() + p.value.len() + p.sign.len()) }
+    let b = std.bytes.Bytes.with_capacity(room)
     b.push_str("[")
     for k in 0..all.len() {
         let p = all[k]
         if k > 0 { b.push_str(",") }
         b.push_str("{\"shape\":\"${match p.shape { .Head => "head", .Text => "text", .Field => "field", .Row => "row", .Group => "group", .Pair => "pair", .Step => "step", .Wait => "wait", .Button => "button", .Foot => "foot" }}\",\"text\":")
         std.json.push_str(mut b, p.text)
-        for (name, value) in [("two", p.two), ("value", p.value), ("sign", p.sign), ("tone", match p.tone { .Plain => "", .Soft => "soft", .Review => "review", .Error => "error" }), ("size", match p.size { .Body => "", .Caption => "caption", .Callout => "callout", .Title => "title" })] {
-            if value.is_empty() { continue }
-            b.push_str(",\"$name\":")
-            std.json.push_str(mut b, value)
-        }
+        // `value` may be a password: written from where it is, no copy of it in a list.
+        part(mut b, "two", p.two)
+        part(mut b, "value", p.value)
+        part(mut b, "sign", p.sign)
+        part(mut b, "tone", match p.tone { .Plain => "", .Soft => "soft", .Review => "review", .Error => "error" })
+        part(mut b, "size", match p.size { .Body => "", .Caption => "caption", .Callout => "callout", .Title => "title" })
         if p.what != 0 { b.push_str(",\"what\":${p.what},\"i\":${p.i}") }
         if p.off { b.push_str(",\"off\":true") }
         if p.clock { b.push_str(",\"clock\":true") }

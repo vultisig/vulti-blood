@@ -1,0 +1,70 @@
+== push
+frames 661 lost 0 unchanged 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.379 24.603 24.642
+work 0.465 0.665 1.835
+update 0.007 0.021 0.026
+draw 0.068 0.081 0.084
+layout 0.149 0.287 0.624
+encode 0.050 0.062 0.088
+submit 0.190 0.295 1.076
+gpu 0.614 0.804 0.812
+allocations: most in a frame 6, frames with any 2
+== pages
+frames 550 lost 0 unchanged 0 intervals 546 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.601 24.728 24.746
+work 0.256 0.824 0.957
+update 0.003 0.046 0.053
+draw 0.000 0.045 0.065
+layout 0.052 0.502 0.623
+encode 0.038 0.053 0.067
+submit 0.163 0.261 0.271
+gpu 0.657 0.773 0.794
+allocations: most in a frame 4, frames with any 1
+== sheet
+frames 417 lost 0 unchanged 0 intervals 410 (display)
+over-8.3ms 6 over-16.7ms 0
+interval 8.333 16.667 16.667
+judder 0.000 8.333 8.333
+latency 24.595 32.877 32.993
+work 0.306 1.043 1.229
+update 0.004 0.059 0.083
+draw 0.000 0.066 0.083
+layout 0.074 0.598 0.630
+encode 0.042 0.055 0.058
+submit 0.184 0.819 1.100
+gpu 0.907 1.114 1.125
+allocations: most in a frame 2, frames with any 1
+== rows
+frames 550 lost 0 unchanged 0 intervals 546 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.563 24.763 24.841
+work 0.283 1.029 1.089
+update 0.004 0.045 0.064
+draw 0.000 0.053 0.070
+layout 0.066 0.641 0.758
+encode 0.038 0.049 0.054
+submit 0.174 0.294 0.418
+gpu 0.634 0.795 0.837
+allocations: most in a frame 4, frames with any 1
+== lock
+frames 434 lost 0 unchanged 0 intervals 424 (display)
+over-8.3ms 6 over-16.7ms 0
+interval 8.333 16.667 16.667
+judder 0.000 8.333 8.333
+latency 24.693 32.970 33.078
+work 0.219 0.940 1.028
+update 0.003 0.063 0.075
+draw 0.000 0.052 0.067
+layout 0.030 0.481 0.508
+encode 0.015 0.045 0.060
+submit 0.150 0.844 0.900
+gpu 0.636 0.877 0.954
+allocations: most in a frame 0, frames with any 0

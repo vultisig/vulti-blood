@@ -50,7 +50,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=15f7e58a', { type: 'module' })
+    worker ||= new Worker('worker.js?v=172e8695', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -67,7 +67,7 @@ async function open() {
       canvases[id] = fresh(id)
       sizes[id] = SIZE[id](small.matches)
     }
-    await ask(null, 'open', { dark: matchMedia('(prefers-color-scheme: dark)').matches, still: still.matches, sizes, canvases }, Object.values(canvases))
+    await ask(null, 'open', { dark: matchMedia('(prefers-color-scheme: dark)').matches, still: still.matches, few: matchMedia('(pointer: coarse)').matches, sizes, canvases }, Object.values(canvases))
     if (mine !== run) return
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
@@ -78,6 +78,8 @@ async function open() {
     await fit()
     if (mine !== run) return
     marks.first ||= performance.now()
+    await ask(null, 'helpers')
+    if (mine !== run) return
     window.demo.ready = true; tabs()
     look()
   } catch (e) {

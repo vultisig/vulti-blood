@@ -172,12 +172,12 @@ priv fn die(mut c: Conn, why: State) {
     c.end = why
     quiet(mut c)
     c.pieces = []
-    if c.owner is .Nobody || c.inn.len == 0 { c.inn = ring() }
+    if c.owner is .Nobody || c.inn.len == 0 { ring_end(mut c.inn) }
 }
 
 /// Nothing more to send or wait for.
 priv fn quiet(mut c: Conn) {
-    c.out = ring()
+    ring_end(mut c.out)
     c.sacked = []
     c.start.clocks = []
     c.work = false

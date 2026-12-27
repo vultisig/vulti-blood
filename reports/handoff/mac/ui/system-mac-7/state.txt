@@ -1,0 +1,134 @@
+14:44:46 check waited 120 s, load 2.24 2.76 2.99, idle 121 s
+14:46:10 check untouched
+14:46:10 resize waited 0 s, load 2.07 2.59 2.90, idle 205 s
+14:46:21 resize untouched
+14:46:56 resize2 waited 0 s, load 1.97 2.50 2.85, idle 251 s
+14:47:07 resize2 untouched
+14:47:07 start1 waited 0 s, load 1.74 2.43 2.82, idle 263 s
+14:47:28 start1 untouched
+14:47:55 start2 waited 27 s, load 1.94 2.41 2.79, idle 311 s
+14:48:16 start2 untouched
+14:48:37 real waited 21 s, load 1.95 2.37 2.76, idle 353 s
+14:49:28 real TOUCHED
+14:51:30 g5 waited 6 s, load 2.04 2.18 2.60, idle 123 s
+14:52:31 g5 untouched
+14:52:31 g5m waited 0 s, load 2.14 2.13 2.55, idle 184 s
+14:53:45 g5m untouched
+14:53:45 checkearly waited 0 s, load 1.58 1.98 2.46, idle 258 s
+14:54:26 checkearly untouched
+14:54:26 motion1 waited 0 s, load 1.64 1.94 2.42, idle 299 s
+14:54:57 motion1 untouched
+14:54:57 letters1 waited 0 s, load 1.75 1.93 2.39, idle 330 s
+14:55:09 letters1 untouched
+14:55:09 motion2 waited 0 s, load 1.94 1.96 2.40, idle 342 s
+14:55:40 motion2 untouched
+14:55:40 letters2 waited 0 s, load 2.40 2.06 2.42, idle 373 s
+14:55:52 letters2 untouched
+14:55:52 motion3 waited 0 s, load 2.68 2.14 2.44, idle 385 s
+14:56:23 motion3 untouched
+14:56:23 letters3 waited 0 s, load 2.92 2.24 2.46, idle 416 s
+14:56:35 letters3 untouched
+14:56:35 lock1 waited 0 s, load 3.16 2.31 2.49, idle 428 s
+14:56:43 lock1 untouched
+14:56:43 lock2 waited 0 s, load 3.06 2.32 2.49, idle 436 s
+14:56:50 lock2 untouched
+14:56:50 lock3 waited 0 s, load 2.89 2.30 2.48, idle 443 s
+14:56:58 lock3 untouched
+14:56:58 mempush1 waited 0 s, load 2.45 2.22 2.45, idle 451 s
+14:57:04 mempush1 untouched
+14:57:04 mempages1 waited 0 s, load 2.41 2.22 2.45, idle 457 s
+14:57:10 mempages1 untouched
+14:57:11 mempush2 waited 0 s, load 2.46 2.23 2.45, idle 463 s
+14:57:17 mempush2 untouched
+14:57:17 mempages2 waited 0 s, load 2.26 2.19 2.43, idle 470 s
+14:57:23 mempages2 untouched
+ALLDONE
+14:58:18 csvsheet waited 0 s, load 1.78 2.10 2.38, idle 531 s
+14:58:24 csvsheet untouched
+14:58:24 csvlock waited 0 s, load 1.88 2.11 2.38, idle 537 s
+14:58:30 csvlock untouched
+14:58:30 csvpages waited 0 s, load 1.81 2.09 2.38, idle 543 s
+14:58:37 csvpages untouched
+14:58:37 stoppages1 waited 0 s, load 1.91 2.11 2.38, idle 550 s
+14:59:42 stoppages1 untouched
+14:59:42 stopsheet1 waited 0 s, load 1.99 2.08 2.35, idle 615 s
+15:00:06 stopsheet1 TOUCHED
+15:10:39 stopsheet1 waited 531 s, load 1.99 2.59 2.65, idle 120 s
+15:11:25 stopsheet1 TOUCHED
+15:14:10 stopsheet1 waited 162 s, load 1.77 2.24 2.48, idle 121 s
+15:15:14 stopsheet1 untouched
+15:15:14 stoplock1 waited 0 s, load 1.65 2.09 2.41, idle 185 s
+15:16:18 stoplock1 untouched
+15:16:18 stoppages2 waited 0 s, load 1.88 2.04 2.36, idle 249 s
+15:17:22 stoppages2 untouched
+15:17:22 stopsheet2 waited 0 s, load 1.46 1.90 2.28, idle 314 s
+15:18:26 stopsheet2 untouched
+15:18:26 stoplock2 waited 0 s, load 1.33 1.77 2.21, idle 378 s
+15:19:30 stoplock2 untouched
+15:19:30 pause1 waited 0 s, load 1.04 1.60 2.11, idle 442 s
+15:20:05 pause1 untouched
+15:20:05 ixpause1 waited 0 s, load 1.17 1.57 2.08, idle 476 s
+15:21:12 ixpause1 untouched
+15:21:12 pause2 waited 0 s, load 1.63 1.61 2.05, idle 543 s
+15:21:46 pause2 untouched
+15:21:46 ixpause2 waited 0 s, load 1.49 1.57 2.02, idle 577 s
+15:22:55 ixpause2 untouched
+15:22:55 pause3 waited 0 s, load 2.04 1.71 2.03, idle 646 s
+15:23:29 pause3 untouched
+15:23:29 ixpause3 waited 0 s, load 1.66 1.65 2.00, idle 681 s
+15:24:35 ixpause3 untouched
+15:24:35 cov1 waited 0 s, load 1.71 1.66 1.97, idle 746 s
+15:24:47 cov1 untouched
+15:24:47 cov2 waited 0 s, load 1.85 1.69 1.98, idle 759 s
+15:24:59 cov2 untouched
+15:24:59 cov3 waited 0 s, load 1.86 1.70 1.98, idle 770 s
+15:25:11 cov3 untouched
+15:25:11 cov4 waited 0 s, load 1.81 1.70 1.97, idle 782 s
+15:25:22 cov4 untouched
+15:25:22 cov5 waited 0 s, load 2.00 1.74 1.98, idle 794 s
+15:25:34 cov5 untouched
+15:25:34 cov6 waited 0 s, load 1.77 1.70 1.97, idle 806 s
+15:25:46 cov6 untouched
+15:25:46 cov7 waited 0 s, load 1.82 1.71 1.97, idle 817 s
+15:25:58 cov7 untouched
+15:25:58 cov8 waited 0 s, load 1.70 1.69 1.96, idle 829 s
+15:26:09 cov8 untouched
+15:26:09 film1 waited 0 s, load 1.59 1.67 1.94, idle 841 s
+15:26:59 film1 untouched
+15:26:59 unc1 waited 0 s, load 2.71 1.86 1.99, idle 890 s
+15:27:43 unc1 untouched
+15:27:43 film2 waited 0 s, load 2.63 1.94 2.02, idle 934 s
+15:28:31 film2 untouched
+15:28:31 unc2 waited 0 s, load 2.21 1.91 2.00, idle 982 s
+15:29:15 unc2 untouched
+ALLDONE2
+15:29:18 seccheck1 waited 0 s, load 2.50 1.99 2.02, idle 1029 s
+15:30:15 seccheck2 waited 0 s, load 2.15 2.01 2.03, idle 1087 s
+15:31:12 p5ours waited 0 s, load 1.42 1.84 1.96, idle 1143 s
+15:33:42 p5apple waited 120 s, load 1.25 1.61 1.84, idle 122 s
+15:34:50 p5bours load 1.29 1.57 1.81 idle 46 (my own posted keys count as input)
+15:35:02 p5bapple load 1.43 1.59 1.81 idle 1 (my own posted keys count as input)
+15:35:12 left1 load 1.32 1.56 1.80 idle 0 (my own posted keys count as input)
+15:35:46 left2 load 1.56 1.60 1.81 idle 29 (my own posted keys count as input)
+15:36:20 left3 load 1.83 1.66 1.82 idle 29 (my own posted keys count as input)
+15:36:54 leftu load 1.65 1.63 1.80 idle 29 (my own posted keys count as input)
+15:37:29 p10cover load 1.84 1.67 1.81 idle 29 (my own posted keys count as input)
+15:37:46 p10min load 1.88 1.69 1.81 idle 14 (my own posted keys count as input)
+15:38:02 p10cover load 1.62 1.64 1.79 idle 13 (my own posted keys count as input)
+15:38:18 p10min load 2.29 1.78 1.84 idle 13 (my own posted keys count as input)
+15:38:34 a11yrun load 2.35 1.82 1.85 idle 13 (my own posted keys count as input)
+15:38:59 notes load 2.00 1.78 1.84 idle 3 (my own posted keys count as input)
+15:39:04 sheet load 2.08 1.80 1.84 idle 8 (my own posted keys count as input)
+15:39:12 settable load 2.23 1.84 1.85 idle 2 (my own posted keys count as input)
+15:39:19 swipeshort1 load 2.27 1.86 1.86 idle 2 (my own posted keys count as input)
+15:39:24 swipeshort2 load 2.33 1.88 1.87 idle 2 (my own posted keys count as input)
+15:39:27 swipelong1 load 2.33 1.88 1.87 idle 2 (my own posted keys count as input)
+15:39:31 swipelong2 load 2.14 1.85 1.86 idle 2 (my own posted keys count as input)
+15:39:35 swipeback1 load 2.05 1.83 1.85 idle 2 (my own posted keys count as input)
+15:39:40 swipeback2 load 2.05 1.84 1.85 idle 2 (my own posted keys count as input)
+15:39:44 swipethrow1 load 1.96 1.82 1.85 idle 2 (my own posted keys count as input)
+15:39:47 swipethrow2 load 1.96 1.82 1.85 idle 1 (my own posted keys count as input)
+15:39:50 swipedown1 load 2.21 1.87 1.86 idle 1 (my own posted keys count as input)
+15:39:53 swipedown2 load 2.21 1.87 1.86 idle 2 (my own posted keys count as input)
+ALLDONE3
+ALLDONE4

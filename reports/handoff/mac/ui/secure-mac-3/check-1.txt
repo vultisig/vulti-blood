@@ -1,0 +1,50 @@
+PASS no other program holds secure input before the start
+PASS nothing of the secret before it is typed
+PASS a plain field leaves secure input off
+PASS the secure field turns it on
+PASS other programs see it
+PASS typed letters arrive
+PASS a secure text field in the tree, with its name
+PASS one copy in memory while it is held
+PASS an arrow and a deletion
+     (next: an accent by a dead key; needs a layout with one on Option+E, as ABC has)
+PASS a dead key and a letter make one character
+PASS another window: secure input off
+PASS back again: on
+PASS leaving the field: off
+PASS a lock leaves nothing in memory
+PASS a lock empties the field
+PASS a shown secret is read as its label
+PASS shown: still the one copy
+PASS hidden: still the one copy
+PASS revealed in the field: secure input stays on
+PASS revealed: still a secure field
+PASS revealed: still the one copy
+PASS typing goes on while revealed
+PASS dots again: still the one copy
+PASS Enter breaks the line in the editor
+PASS the editor: secure input on
+PASS the editor: a secure field, no text in the tree
+PASS the editor: still the one copy
+PASS back in the field of one line
+PASS the test text is back
+     flood: 300 letters in 2498 ms
+PASS 300 letters at once arrive, and the Tab behind them
+PASS all 300 are there
+PASS typed right behind a Tab
+PASS typed right behind a Tab: the one copy
+PASS typed by a program, with no key codes
+PASS typed by a program: the one copy
+PASS the copy is there, whole
+PASS it is concealed, transient and marked
+PASS it is gone after its time
+PASS something copied since is left alone
+PASS cleared on demand
+PASS before the trap: secure input on
+PASS before the trap: a copy
+PASS the trap ends the program
+PASS after the trap: no copy
+PASS after the trap: secure input off
+PASS no guard process is left
+all passed
+exit 0

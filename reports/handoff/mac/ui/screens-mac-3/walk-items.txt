@@ -1,0 +1,176 @@
+== SCRATCH/mac3/e69/vb/reports/handoff/mac/first-build-probe-3/scripts/items.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   nav item:card    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   type #3    [unlocked]
+ok   type #4    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   nav item:wifi    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.7    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   press Enter setup key    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   type #0    [unlocked]
+ok   press Add    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   press Save    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   openentry reuse.example    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Back
+    AXHeading reuse.example
+    AXButton Open site
+    AXButton Edit
+    AXStaticText Username
+    AXStaticText carl
+    AXButton Copy username
+    AXStaticText Password
+    AXStaticText ••••••••••
+    AXButton Reveal
+    AXButton Copy password
+    AXStaticText One-time code
+    AXStaticText 962 389
+    AXStaticText 26 seconds left
+    AXButton Copy code
+    AXStaticText Label
+    AXStaticText No label
+    AXButton Also used on 1 other logins
+    AXButton Change password on site
+    AXStaticText After changing it on the site, Edit this login to save the new password.
+    AXHeading Use
+    AXStaticText Used once
+    AXStaticText 1 in the last 90 days
+    AXStaticText Uses per month, last 12 months: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1
+    AXStaticText Added 27 Dec 2026 · Last used today 10:38
+    AXCheckBox Shared
+    AXCheckBox Show in decoy
+    AXStaticText The decoy vault opens when any other vault name is typed.
+    AXButton Retire
+    AXButton Delete  [unlocked]
+ok   shot 42-totp    [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   nav newnote    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Back
+    AXHeading Note
+    AXButton Heading
+    AXButton Bold
+    AXButton Italic
+    AXButton Strikethrough
+    AXButton Checklist
+    AXButton Bulleted list
+    AXButton Numbered list
+    AXButton Quote
+    AXButton Code
+    AXButton Link
+    AXButton Table
+    AXButton Picture
+    AXTextField Text  [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   rows   amber.example|ada@mail.example, login.bridge.example|bob, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   nav query:4111    [unlocked]
+ok   sleep 0.3    [unlocked]
+ok   rows     | query "4111"  [unlocked]
+ok   nav query:    [unlocked]
+ok   press Password health    [unlocked]
+ok   sleep 1.5    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Back
+    AXHeading Password health
+    AXHeading Reused and weak passwords
+    AXButton Reused, 2 logins · 1 passwords
+    AXStaticText Weak
+    AXStaticText None
+    AXStaticText To change
+    AXStaticText 2 of 3 logins
+    AXStaticText Click Reused or Weak to see those logins.
+    AXHeading Estimated time to change
+    AXStaticText By hand
+    AXStaticText About 8 minutes
+    AXStaticText With an agent
+    AXStaticText About 4 minutes, mostly unattended  [unlocked]
+ok   nav back    [unlocked]
+ok   openentry login.bridge.example    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   press Retire    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Lock
+    AXHeading Vulti
+    AXPopUpButton Sort
+    AXPopUpButton Show
+    AXButton Inbox
+    AXButton Settings
+    AXTextField Search
+    AXRadioButton blood test one
+    AXRadioButton shared
+    AXRadioButton decoy
+    AXButton Help: Your vault
+    AXRadioButton Passwords
+    AXRadioButton Files
+    AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.
+    AXButton Back up
+    AXButton Not now
+    AXButton Password health
+    AXHeading Recent
+    AXButton reuse.example, carl
+    AXButton TestNet, Wi-Fi
+    AXButton Test Bank Visa •• 1111, Card
+    AXButton amber.example, ada@mail.example
+    AXHeading A
+    AXButton amber.example, ada@mail.example
+    AXHeading R
+    AXButton reuse.example, carl
+    AXHeading T
+    AXPopUpButton Add
+    AXStaticText Opened with your key
+    AXButton Add device  [unlocked]
+ok   nav back    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   rows   amber.example|ada@mail.example, reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet  | query ""  [unlocked]
+ok   nav settings    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   press Activity    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Back
+    AXHeading Activity
+    AXStaticText Nothing yet
+    AXStaticText The last 100 events. Something you did not do here may mean someone else has one of your devices.
+    AXButton Done  [unlocked]
+ok   shot 41-activity    [unlocked]
+ok   end     [unlocked]
+

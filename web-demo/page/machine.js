@@ -1,36 +1,32 @@
 // The wasm module and its devices: events in, frames out. What the module asks of a system is given here, and nothing leaves
 // the page: random bytes are crypto.getRandomValues, the clock is Date, files and messages stay in the module's memory.
-import { advance, drawFrame, missing } from './draw.js?v=15f7e58a'
+import { advance, drawFrame, missing } from './draw.js?v=172e8695'
 
 const enc = new TextEncoder(), dec = new TextDecoder()
 export const EV = { tick: 1, resize: 2, move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 const lines = all => all.filter(l => l && !l.startsWith('200\t'))
 const PLANES = [['quads', 80, 0], ['runs', 64, 1], ['icons', 48, 2], ['strokes', 64, 3], ['images', 64, 4], ['clips', 32, 5]]
 
-/// `module`: compiled; `copy`: the memory of another instance, which this one goes on from (helper.js).
-export async function start(module, copy) {
-  let e
-  const mem = () => new Uint8Array(e.memory.buffer)
+/// What a module asks of the page. `x`: its exports, once they are there. `reached`: gets the name of a call for a system's window:
+/// there is none here (`Window.headless`), so none may be reached.
+export function given(module, x, reached = new Set()) {
   const own = {
-    getentropy(p, n) { crypto.getRandomValues(new Uint8Array(e.memory.buffer, p >>> 0, n >>> 0)); return 0 },
+    getentropy(p, n) { crypto.getRandomValues(new Uint8Array(x().memory.buffer, p >>> 0, n >>> 0)); return 0 },
     pg_seconds: () => Date.now() / 1000,
     pg_advance: advance,
     sin: Math.sin, cos: Math.cos, exp: Math.exp, pow: Math.pow,
     cosf: Math.cos, expf: Math.exp, logf: Math.log, powf: Math.pow, hypotf: Math.hypot,
   }
-  // The toolkit's calls to a window of the system: there is none here (`Window.headless`), so none may be reached.
-  const reached = new Set()
   const imports = {}
-  for (const i of WebAssembly.Module.imports(module)) {
-    (imports[i.module] ||= {})[i.name] = own[i.name] || (() => { reached.add(i.name); return 0 })
-  }
-  e = (await WebAssembly.instantiate(module, imports)).exports
-  if (copy) {
-    const more = copy.byteLength - e.memory.buffer.byteLength
-    if (more > 0) e.memory.grow(more / 65536)
-    new Uint8Array(e.memory.buffer).set(new Uint8Array(copy))
-    return { exports: e }
-  }
+  for (const i of WebAssembly.Module.imports(module)) (imports[i.module] ||= {})[i.name] = own[i.name] || (() => { reached.add(i.name); return 0 })
+  return imports
+}
+
+/// `module`: compiled.
+export async function start(module) {
+  let e
+  const mem = () => new Uint8Array(e.memory.buffer), reached = new Set()
+  e = (await WebAssembly.instantiate(module, given(module, () => e, reached))).exports
   e.__wasm_call_ctors?.()
 
   const room = new Map()
@@ -84,7 +80,7 @@ export async function start(module, copy) {
       d.wants = w[29]; d.ticket = w[30]
       const outs = w[31]
       d.hiding = !!w[24]
-      if (w[26] && !d.away) { d.away = true; setTimeout(() => d.onaway?.(e.memory.buffer.slice(0), world), 0) }
+      if (w[26] && !d.away) { d.away = true; setTimeout(giveAway, 0) }
       // Room first for all of it: asking for more moves the module's memory.
       for (const [name, size, at] of PLANES) block(name, w[at] * size || 1)
       block('text', w[6] || 1)
@@ -126,6 +122,18 @@ export async function start(module, copy) {
       pictures.set(no, pic)
       mem().fill(0, p, p + n)
     }
+    /// A key to be hidden in a picture: the job goes to the helpers, with that key alone.
+    function giveAway() {
+      if (!alive || !world) return
+      const s = block('size', 16), k = block('secret', 16)
+      let n = e.vd_away(world, id, s, 4, k, 16, 0, 0)
+      const [no, gallery, w, h] = new Uint32Array(e.memory.buffer, s, 4), own = gallery === 0xffffffff
+      if (own) { const p = block('pixels', w * h * 4); n = e.vd_away(world, id, block('size', 16), 4, block('secret', 16), 16, p, w * h * 4) }
+      const take = (name, n) => { const a = new Uint8Array(e.memory.buffer, block(name, 1), n), c = a.slice(); a.fill(0); return c }
+      const secret = take('secret', 16), rgba = own && n ? take('pixels', w * h * 4).buffer : null
+      if (!n) { d.away = false; return }
+      d.onaway?.({ no, gallery, w, h, rgba, secret })
+    }
     /// A file or a text of the app for the visitor: its bytes leave the module here.
     function handOut() {
       const s = block('size', 12), at = (p, n) => new Uint8Array(e.memory.buffer, p, n)
@@ -149,7 +157,7 @@ export async function start(module, copy) {
     return Object.assign(d, {
       planes: f,
       step,
-      /// What the other worker made of the job that was given to it; nothing: it is done here after all.
+      /// What the helpers made of the job; `h` 0: no picture can hold the key; `rgba` null as well: they failed, and it is done here after all.
       hidden(id, w, h, rgba) { const n = rgba ? rgba.byteLength : 0, p = block('pixels', n || 1); if (n) mem().set(new Uint8Array(rgba), p); d.away = false; e.vd_hidden(world, d.id, id, w, h, p, n); mem().fill(0, p, p + n); step() },
       told(what) { e.vd_watch(world, what); step() },
       resize(scale, w = width, h = height) {

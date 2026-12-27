@@ -1,0 +1,21 @@
+# tree 11e2873
+unchanged: passes
+card-without-number-kept: caught by device-fc0e9dd33a6a2133 (72 mismatches)
+file-key-kept: caught by device-fc0e9dd33a6a2133 (458 mismatches)
+empty-fields-kept: caught by device-fc0e9dd33a6a2133 (289 mismatches)
+fields-not-trimmed: caught by device-fc0e9dd33a6a2133 (220 mismatches)
+note-text-left-out: caught by device-fc0e9dd33a6a2133 (184 mismatches)
+card-whole-code: caught by device-fc0e9dd33a6a2133 (7 mismatches)
+login-any-code: caught by device-fc0e9dd33a6a2133 (93 mismatches)
+no-other-sites: caught by device-fc0e9dd33a6a2133 (463 mismatches)
+trim-only-the-front: caught by device-fc0e9dd33a6a2133 (219 mismatches)
+same-second-is-news: caught by device-fc0e9dd33a6a2133 (89 mismatches)
+own-saves-counted: caught by device-fc0e9dd33a6a2133 (113 mismatches)
+another-label: caught by device-fc0e9dd33a6a2133 (347 mismatches)
+title-cloned: caught by device-fc0e9dd33a6a2133 (failed)
+13 of 13 caught
+device/none: passes
+device/label: caught by each_side_opens_what_the_other_seals random_cases too_little_room_is_said_so vectors
+device/own: caught by each_side_opens_what_the_other_seals random_cases too_little_room_is_said_so vectors
+device/retired: caught by random_cases vectors
+device/seen: caught by random_cases vectors

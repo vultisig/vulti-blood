@@ -2,11 +2,12 @@
 # The one way to push a change of this folder: what is pushed is what was tested, on top of what is on main now.
 #   push.sh <a workspace of its own; it is made anew>
 # Rebases the commits of this checkout on origin/main, builds the program, for this system and for a Mac (a check alone misses what only a build
-# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass.
+# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass. Beside them the fork's next compiler looks at
+# the same sources (next.sh): what it refuses and 0.0.23 lets through is not pushed, but for the functions in next.known.
 # When main moved meanwhile: ours was green and theirs was, so only the two together are new. Rebased, both builds and AutoFill's library again, and of the
 # tests those in the files that either side changed: less than a minute, then pushed. ALL tests run right after, on what was pushed. If those are red (exit 4),
 # whoever pushed mends or reverts it AT ONCE, before anything else.
-# Never forces. The slow tests are test.sh's.
+# Never forces. The slow tests are slow.sh's: whoever has pushed runs it after this.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace to make}
 root=$(git -C "$here" rev-parse --show-toplevel)
@@ -16,7 +17,7 @@ export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@u
 tested= commit= short=
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
-out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices"' EXIT
+out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next"' EXIT
 # The files of both workspaces, this system's and a Mac's, as one number.
 files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done; find "$fill" -type f -exec cat {} +) | sha256sum; }
 # The tests in the files that changed on either side since both began, by their names.
@@ -57,6 +58,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     rm -rf "$ws.mac"; VB_FOR=macos "$here/workspace.sh" "$ws.mac" > /dev/null
     (cd "$ws.mac" && blood build app.main --target macos-arm64 --emit ir -o "$ws.mac/ir") > "$out" 2>&1 & mac=$!
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
+    # Once: when main moved, what came was looked at by whoever pushed it.
+    next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     good=1
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
     # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed.
@@ -67,7 +70,8 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh); nothing is pushed" >&2; good=0; }; fi
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
-    rm -rf "$ws.mac" "$ws.fill"
+    if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi
+    rm -rf "$ws.mac" "$ws.fill" "$ws.next" "$ws.next.said"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
     if git -C "$root" push -q origin HEAD:main; then

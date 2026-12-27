@@ -1,0 +1,8 @@
+Package {
+    name: "hide"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["expf", "cos", "sin", "cosf", "logf", "powf", "hypotf", "pow", "exp", "hd_*"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

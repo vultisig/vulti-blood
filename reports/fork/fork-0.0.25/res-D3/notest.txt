@@ -1,2 +1,3 @@
 # no test for this machine (rc 2)
 compiler/asm/x64_tests.blood
+compiler/dev_arm64/verify_tests.blood

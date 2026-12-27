@@ -221,7 +221,7 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
         secrets.retain { x => x != NAME }
         let segments: u64 = 0
         for n in app.a11y.read(mut w) {
-            for t in [n.label, n.value, n.help, n.tag] {
+            for t in [n.label.clone(), n.value.clone(), n.help.clone(), n.tag.clone()] {
                 if app.a11y.role(n.role) == "radio button" && t == NAME { segments += 1; continue }
                 // Cut short it is still the name.
                 if t.contains(NAME) || (t.ends_with("…") && t.len() > 3 && NAME.starts_with(t[0..t.len() - 3])) { out.push("secret: a ${app.a11y.role(n.role)} says the vault's name") }

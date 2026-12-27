@@ -1,0 +1,43 @@
+/// Group D's pages as the Mac's reference has them, like frames_b_tests.blood: `frames.py` compares what VULTI_FRAMES asks to be written.
+namespace app.frames_d_tests
+
+const T0: u64 = 1766700000
+
+fn go(mut w: app.walk.Walk, state: str) -> bool {
+    w.send(.Cancel)
+    w.send(.System { msg: .HelpClose { got: false } })
+    w.s.path = []
+    match state {
+        "note" => w.send(.Open { id: "0c05" }), "note-new" => w.send(.AddItem { kind: item.NOTE })
+        "settings" => w.send(.Settings)
+        "help" => w.send(.System { msg: .Help { topic: .Vault } })
+        "ssh-new" => { w.send(.AddItem { kind: item.SECRET }); w.send(.Items { msg: .Tab { name: "SSH key" } }) }
+        _ => return false
+    }
+    true
+}
+
+const STATES: [str; 5] = ["note", "note-new", "settings", "help", "ssh-new"]
+
+test "group D's pages of the Mac's reference, in its two windows: each is there, with something on it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let to = std.sys.Env.var("VULTI_FRAMES") ?? ""
+        let w = app.items_tests.opened()?
+        w.s.open.save_all([app.frames_b_tests.thing("0c05", item.NOTE, "Meeting notes", [], "bring the lamp")], T0 + 6)?
+        w.settle()
+        w.s.fill()
+        for (across, down, name) in [(900.0f32, 652.0f32, ""), (460.0, 652.0, "-small")] {
+            w.resize(across, down)
+            for state in STATES {
+                assert go(mut w, state)
+                w.settle()
+                w.draw()
+                assert w.outside().is_empty() && w.tree().len() > 4
+                if !to.is_empty() { std.sys.Fs.write("$to/$state$name.tsv", std.bytes.of_str(app.frames_b_tests.table(w)))? }
+            }
+        }
+        w.s.close()
+    }
+}

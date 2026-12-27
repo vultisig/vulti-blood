@@ -34,7 +34,13 @@ pub enum End {
     /// `listed`: what the system lists for it from now on.
     Saved { credential_id: Vec<u8>, attestation: Vec<u8>, listed: Key }
 }
-pub fn End.wipe(mut e: End) { if e is .Password { password, .. } { let p = password.clone(); std.text.zeroize(mut p) }; e = .Cancel }
+pub fn End.wipe(mut e: End) {
+    match move std.mem.replace(mut e, .Cancel) {
+        .Password { password, .. } => { let p = move password; std.text.zeroize(mut p) }
+        .Code { code } => { let c = move code; std.text.zeroize(mut c) }
+        _ => ()
+    }
+}
 
 /// A login picked whose code needs another device. `id`: the piece's, for the app; "": none was left.
 pub struct Waiting { site: str, username: str, id: str, since: u64, late: bool = false, declined: bool = false }
@@ -497,12 +503,12 @@ const KEEP_FOR: u64 = 600
 /// This device's half of a code, left for the app to send to the vault's other devices: `SharedContainer.addedCodesOut`.
 /// `back`: a sheet waits for the code. Its id; "": it was not left.
 fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.device.Disk, key_shares.Vc } {
-    let t = l.totp ?? { return "" }
+    let .Some(t) = l.totp else { return "" }
     if t.piece == 0 { return "" }
     let id = app.ssh.uuid()
     if id.is_empty() { return "" }
     let host = if t.fixed { l.site.clone() } else { (provide { mac.files.List } { sites.rules.site_of_login(sites.clean(l.site)) }) ?? l.site.clone() }
-    let b = std.bytes.Bytes.new()
+    let b = std.bytes.Bytes.with_capacity(128 + 6 * (host.len() + l.username.len()) + app.pieces.room_of_totp(t))
     defer b.zeroize()
     b.push_str("{\"id\":\"$id\",\"host\":")
     std.json.push_str(mut b, host)
@@ -523,11 +529,13 @@ fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.devi
     app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }
     if left { id } else { "" }
 }
+/// The room of `{"v":1,"codes":[…]}` with these and one more: a block that grows leaves the smaller one behind, unwiped.
+fn room_of_all(all: [Vec<u8>], more: [u8]) -> u64 { let n = 32 + more.len(); for x in all { n += 1 + x.len() }; n }
 /// One more in the file, which is read and written again: `alone`, or what the other of app and extension does meanwhile is lost.
 fn add_piece(b: [u8], now: u64) -> bool needs { app.device.Disk } {
     let all = pieces_left(now)
     defer wipe_all(mut all)
-    let whole = std.bytes.Bytes.new()
+    let whole = std.bytes.Bytes.with_capacity(room_of_all(all, b))
     defer whole.zeroize()
     whole.push_str("{\"v\":1,\"codes\":[")
     for i in std.u64.saturating_sub(all.len() + 1, MOST_CODES)..all.len() { whole.push_bytes(all[i]); whole.push_byte(',') }
@@ -564,7 +572,7 @@ pub fn has_left() -> bool needs { app.device.Disk } { app.device.Disk.read(CODES
 
 /// For the app: the code that came back for a sheet's half (`SharedContainer.addCodeIn`), ten at most. No code: declined.
 pub fn leave_code(id: str, code: str, next: str, until: u64, now: u64) needs { app.device.Disk } {
-    let b = std.bytes.Bytes.new()
+    let b = std.bytes.Bytes.with_capacity(128 + 6 * id.len() + code.len() + next.len())
     defer b.zeroize()
     b.push_str("{\"id\":")
     std.json.push_str(mut b, id)
@@ -580,7 +588,7 @@ pub fn leave_code(id: str, code: str, next: str, until: u64, now: u64) needs { a
                 while it.next(list) is .Some(x) { if (text(x, "id") ?? id.clone()) != id && now < (seconds(x, "until") ?? 0) + 60 { old.push(x.raw().to_vec()) } }
             } } }
         }
-        let whole = std.bytes.Bytes.new()
+        let whole = std.bytes.Bytes.with_capacity(room_of_all(old, b))
         defer { whole.zeroize(); wipe_all(mut old) }
         whole.push_str("{\"v\":1,\"codes\":[")
         for i in std.u64.saturating_sub(old.len() + 1, MOST_CODES)..old.len() { whole.push_bytes(old[i]); whole.push_byte(',') }
@@ -648,7 +656,7 @@ fn code_logins(entries: [vault.entry.Entry]) -> Vec<(str, str)> {
     let had = std.BTreeSet.new<str>()
     for e in entries {
         if !e.quick || e.deleted || e.host.is_empty() { continue }
-        let t = e.totp ?? continue
+        let .Some(t) = e.totp else { continue }
         if t.fixed || (t.secret.is_empty() && t.piece == 0) { continue }
         let host = sites.clean(e.host)
         if host.is_empty() { continue }

@@ -91,6 +91,21 @@ Panels, the Trash, a kept folder, Photos, text or a code in a picture, a PDF's p
 - A list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, or its rows out of view cannot be reached (`draw_lines` in `screens/list.blood`). Roles for links, check boxes, tabs, menus and more: `reports/ui/a11y.md`.
 - Secrets: `reports/ui/secure-for-screens.md`. Menus, windows, drops, links, the status item: `reports/ui/system-rows.md`.
 
+## Wiping a secret
+
+A wipe of a copy leaves the secret where it was, and nothing says so. What 0.0.23 does, found by searching a process's memory:
+
+| Wipes the one there is | Copies, so the first one stays |
+|---|---|
+| `if std.mem.replace(mut o, .None) is .Some(t) { let x = t; … }` | `if o is .Some(t) { let x = t; … }`, `match p { .A { x, .. } => { let y = x; … } }`, on something borrowed |
+| `for b in move v { let c = move b; … }`, `for b in mut v { b.zeroize() }` | `for b in v { let c = b; … }`, also over an owned `v`; `let x = v[0]` |
+| `let .Some(t) = e.totp else { … }`, `if o is .Some(t) { … t … }`, to read | `let t = e.totp ?? …`; `if o is .Some(t) { t } else { "" }`, `match o { .Some(t) => t, … }` as a value |
+| `word(mut b, e.notes)`, a field at a time | `for t in [e.notes, e.label] { … }`, `[(…, p.value)]`, `std.bytes.of_str(s)`, `.clone()`, `.to_vec()`: wipe those |
+| `Bytes.with_capacity(all it will need)` | `Bytes.new()` that grows: each smaller block is given back as it is |
+
+- 0.0.25 refuses the loops, lists and matches of the right side. It takes `v[0]`, `??`, `if … { t } else …`, `of_str` and a block that grows: those only a search finds.
+- What you wipe gets a case in `tests/wipes_tests.blood`, which searches this process's memory after each, and a line in `broken.sh` with the copy put back. `leftovers.py` searches the app after Lock, but only what its walk goes through: a page of the vault, Reveal, Copy, the forms, a save. Not the extension, agents, AutoFill's panel, a save while locked, another device's events.
+
 ## Tests, before each push
 
 ```sh
@@ -101,6 +116,7 @@ git clone -b vulti/ui-all https://github.com/vultisig/blood <src>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test
+VB_MADE=1 blood/ui_app/slow.sh $W                 # the slow ones alone, a line for each
 blood/ui_app/walk.sh $OUT <new folder>            # the Mac agent's scripts: 486 good, 4 known (reports/ui/screens-plan.md)
 blood/ui_app/leftovers.py $OUT <that folder>       # what a locked app still has in memory: no password
 blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
@@ -113,6 +129,8 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.
+- `push.sh` also asks the fork's 0.0.25 (`next.sh`), which refuses what 0.0.23 lets through: `for b in all { let x = b; x.zeroize() }` wipes a copy, and the secret stays; so does a `match` or `if .. is` over a value that is borrowed or used later. Write `for b in mut all { b.zeroize() }`, or `match move ..`. `let x = all[0]; x.zeroize()` is wrong too; no compiler says so, `next.sh` looks for it as text. `next.known` names the functions known on the day this began; take yours out as you mend it, and add none.
+- Landed: `push.sh` runs no slow test, so whoever has pushed under `blood/` runs `slow.sh <a workspace of its own>` on what is on main then (four minutes on 4 idle cores), and says within the hour what it said: "slow: 11 tests, 0 failed", or which failed. A red one is mended or reported before anything else of yours.
 
 ## The window
 

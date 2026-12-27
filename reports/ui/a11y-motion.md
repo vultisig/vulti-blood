@@ -56,7 +56,7 @@ without tracks for the tree alone: `commit` may not allocate, so that needs its 
 ## For the screens
 
 - **Escape:** `v.sheet` has none of its own; `kit.dialog` has. The body needs `v.on_key(.Escape, ..)`.
-- **After a sheet closes nothing has the focus**, as before. The app asks for it with the message that closes.
+- **After a sheet closes, the field or button that the keyboard was on before it has the focus again** (on `vulti/ui-a11y`, not yet in `ui-all`). Three exceptions, where nothing has it: a page that was replaced meanwhile; a password field that had the focus when the sheet went, unless what is below is a password field too; and an app that took the focus away itself. Tab then goes to the first control and Shift+Tab to the last, and the Mac is told that the focus is on the window's view. Where VoiceOver's cursor lands then has to be heard on a Mac.
 - **Nothing is announced when a page changes.** The Mac is told that the layout changed, and the focus if one was asked for. A page without a field asks for none: whether VoiceOver then begins at the new page's
   top is a question for the 20 minutes with VoiceOver.
 

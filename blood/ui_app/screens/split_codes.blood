@@ -146,7 +146,9 @@ fn code_here(s: App, p: app.pieces.Piece) -> Option<vault.entry.Totp> {
 }
 /// A CVV as a code (`totpFixedValue`).
 fn fixed_totp(cvv: str) -> Option<vault.entry.Totp> {
-    let r = try { app.call.answer(512, |mut out| mac.vb_mac_totp_fixed_value(std.bytes.of_str(cvv), mut out))? } catch { app.call.Fault { .. } => return .None }
+    let b = std.bytes.of_str(cvv)
+    defer b.zeroize()
+    let r = try { app.call.answer(512, |mut out| mac.vb_mac_totp_fixed_value(b, mut out))? } catch { app.call.Fault { .. } => return .None }
     defer r.zeroize()
     let i = mac.wire.In.new(r)
     i.totp()

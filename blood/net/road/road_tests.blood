@@ -13,3 +13,13 @@ test "who is asked again: one that did not know the code does not speak for othe
         assert asked_already(x, 1) == stays
     }
 }
+
+test "a session that ends wipes its frames themselves: a wipe that needs new memory wiped a copy" {
+    let x = session(1, "aa01", false, 0)
+    for n in [1u64, 5_000, 1 << 20] { x.got.push_back(Vec.filled<u8>(n, 7)) }
+    x.hello = Vec.filled<u8>(300, 7)
+    x.refusal = Vec.filled<u8>(300, 7)
+    let before = std.perf.heap_allocs()
+    forget(mut x)
+    assert std.perf.heap_allocs() == before && x.got.len() == 0
+}

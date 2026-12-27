@@ -261,7 +261,12 @@ fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
-        if !wanted { drop_answer(move answer); continue }
+        if !wanted {
+            // Its check was kept for a run the person has left. A newer run's stays: that is let go of as it ends.
+            if answer.kept() && !s.open.there() && s.screen == .Locked && !s.running.any({ r => r.span == .Run }) { app.device.Keys.let_go() }
+            drop_answer(move answer)
+            continue
+        }
         let went: Result<(), app.call.Fault> = try s.land(move answer)
         if went is .Err(e) { s.trouble(e) }
         s.version += 1
@@ -307,6 +312,11 @@ fn drop_answer(move a: Answer) {
         .Sharing { answer } => app.sharing.drop_answer(move answer),
         .System { answer } => app.system.drop_answer(move answer),
     }
+}
+
+/// Its job had `Keys.keep`.
+fn Answer.kept(a: Answer) -> bool {
+    match a { .Entered { .. } => true, .Sharing { answer } => answer is .Person { yes: true, .. } || answer is .Renewed { .. }, _ => false }
 }
 
 /// One job to its end, on whatever thread this is.

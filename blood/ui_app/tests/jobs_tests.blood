@@ -313,8 +313,13 @@ test "the window closes: the vault locks and the app ends, but for the SSH agent
                 forgot = false
                 loop { let e = c.pop() ?? break; if e is .ForgetCopied { forgot = true } }
                 assert forgot
-                provide { app.screens_tests.Full(b.files) } { app.work(mut s) }
+                let keys = [s.open.unlocked, s.open.stored.share, s.open.stored.vault, s.open.stored.log]
+                for h in keys { assert mac.patient.state(h) == .Free }
+                // The job too: it has the disk that was there when its workers were given.
+                provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { app.work(mut s); s.settle() } }
                 assert !s.open.there() && s.screen == .Locked
+                // The last write was refused, and what opens the vault is gone from memory all the same.
+                for h in keys { assert mac.patient.state(h) == .Gone }
                 // A click on the Dock's picture brings it back, locked.
                 app.on(mut s, .Sys { ev: .Reopen { visible: false } }, mut c)
                 assert s.window && !s.open.there()

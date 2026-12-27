@@ -710,7 +710,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             if !app.device.Keys.person(reason) { return .NotRenewed { restoring: move r, fault: .None } }
             let made: Result<app.keys.Alone, app.call.Fault> = try app.renew.restore(r.file, r.first, other, r.name, now)
             match move made {
-                .Ok(alone) => { let file = std.mem.replace(mut r.file, []); r.end(); .Renewed { alone: move alone, file } }
+                .Ok(alone) => { app.device.Keys.keep(); let file = std.mem.replace(mut r.file, []); r.end(); .Renewed { alone: move alone, file } }
                 .Err(fault) => .NotRenewed { restoring: move r, fault: .Some(fault) }
             }
         }
@@ -759,7 +759,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if a is .Boxes { .. } {
         if move a is .Boxes { unlocked, events } {
             let changed = false
-            for b in events { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; let c = b; c.zeroize() }
+            for b in move events { let c = move b; if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, c, s.now) { changed = true }; c.zeroize() }
             if changed { s.fill() }
         }
         return
@@ -820,7 +820,7 @@ pub fn drop_answer(move a: Answer) {
         .KeyCopy { file } => { let d = move file; d.zeroize() }
         .KeyThumb { .. } => (),
         .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
-        .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
+        .Boxes { events, .. } => for b in move events { let c = move b; c.zeroize() },
         .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
     }
 }

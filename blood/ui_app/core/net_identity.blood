@@ -42,8 +42,12 @@ fn is_whole(b: [u8]) -> bool {
 /// Keeps `text`, which the road has just given. What went wrong, for the person: the address then changes at the next
 /// start, and the other devices have to hear the new one.
 pub fn keep(s: ui_shell.keychain.Store, h: Held, text: str) -> Option<str> needs { ui_shell.keychain.Items } {
-    if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }
-    s.set(ACCOUNT, std.bytes.of_str(text)).error()
+    if !h.may_keep { return .None }
+    // `of_str` is a copy, and the private key is in it.
+    let b = std.bytes.of_str(text)
+    defer b.zeroize()
+    if !is_whole(b) { return .None }
+    s.set(ACCOUNT, b).error()
 }
 
 /// STAND-IN for the keychain, for a program of test vaults: a file in its folder, as its other keys are. Never a real vault's.

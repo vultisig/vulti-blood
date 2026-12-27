@@ -1,27 +1,8 @@
 diff --git a/blood/ui_app/core/agent_host.blood b/blood/ui_app/core/agent_host.blood
-index 08090756..783bbcb5 100644
+index 5e5d4d4d..26f9843c 100644
 --- a/blood/ui_app/core/agent_host.blood
 +++ b/blood/ui_app/core/agent_host.blood
-@@ -74,7 +74,8 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
-     word(mut b, "$n")
-     for e in c.entries {
-         if e.deleted { continue }
--        for t in [e.id, e.host, e.username, e.notes, e.label] { word(mut b, t) }
-+        // Each by its name: `for t in [e.id, ..]` makes copies that nobody wipes.
-+        word(mut b, e.id); word(mut b, e.host); word(mut b, e.username); word(mut b, e.notes); word(mut b, e.label)
-         word(mut b, letters([(e.second_factor.is_some(), "2"), (e.login_url.is_some(), "u"), (e.file.is_some(), "f"), (e.item.is_some(), "i"), (e.passkey.is_some(), "k"), (!e.password.is_empty(), "p"), (e.totp.is_some(), "c"), (e.quick, "q")]))
-         if e.second_factor is .Some(f) { word(mut b, f.method); word(mut b, f.detail) } else { word(mut b, ""); word(mut b, "") }
-         word(mut b, if e.login_url is .Some(u) { u } else { "" })
-@@ -85,7 +86,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
-     }
-     word(mut b, "${c.pending.len()}")
-     for p in c.pending {
--        for t in [p.record, p.host, p.username] { word(mut b, t) }
-+        word(mut b, p.record); word(mut b, p.host); word(mut b, p.username)
-         word(mut b, letters([(p.edit, "e"), (p.retire, "r"), (p.agent_change, "a"), (!p.password.is_empty(), "p")]))
-         word(mut b, "${p.saved_at}")
-         word(mut b, "${p.matches.len()}")
-@@ -94,7 +95,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
+@@ -102,7 +102,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
      b
  }
  
@@ -30,34 +11,10 @@ index 08090756..783bbcb5 100644
  
  /// Whether one more password would push one out of the login's history: decision 34, the user's own must stay. The history
  /// does not say who set which, so an agent changes no login whose history is full. `new`: a password it had before pushes
-@@ -148,7 +149,7 @@ fn Lent.answer(mut l: Lent, a: Vec<str>) -> std.bytes.Bytes needs { std.tasks.Ta
-         "code" => {
-             let e = l.entry(a[1]) ?? { return good() }
-             defer e.wipe()
--            let t = e.totp ?? { return good() }
-+            let .Some(t) = e.totp else { return good() }
-             // Half of a code is none.
-             if t.piece != 0 { return good() }
-             if app.code_now(t, number(a[2])) is .Some(c) { some(.Some(c.text)) } else { good() }
 diff --git a/blood/ui_app/core/browse.blood b/blood/ui_app/core/browse.blood
-index 035183b0..3017370b 100644
+index d19118fe..8169ce51 100644
 --- a/blood/ui_app/core/browse.blood
 +++ b/blood/ui_app/core/browse.blood
-@@ -18,12 +18,12 @@ pub enum Put {
-     Code { site: str, username: str, code: vault.entry.Totp }
- }
- pub fn Put.wipe(mut p: Put) {
--    match p {
-+    // The value itself is taken out: `match p` would give copies, and those would be wiped.
-+    match move std.mem.replace(mut p, .Add { site: "", username: "", password: "" }) {
-         .Add { password, .. } => { let x = password; std.text.zeroize(mut x) }
-         .Edit { password, .. } => { let x = password; std.text.zeroize(mut x) }
-         .Code { code, .. } => { let x = code; std.text.zeroize(mut x.secret) }
-     }
--    p = .Add { site: "", username: "", password: "" }
- }
- /// What came of it. `Gone`: there is no such login here. `Pick`: several, by their usernames.
- pub enum Came { Not, Saved, Gone, Pick { usernames: Vec<str> }, Code { username: str } }
 @@ -50,7 +50,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
              defer app.quick.wipe(mut all)
              app.fill.note("get", l.query, all, now)
@@ -106,19 +63,10 @@ index 035183b0..3017370b 100644
              e.edit_of = .Some(all[k].username.clone())
              e.keeps_password = true
 diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
-index 1ca2113e..8d6247ba 100644
+index 72f1eb60..de5e28f1 100644
 --- a/blood/ui_app/core/fill.blood
 +++ b/blood/ui_app/core/fill.blood
-@@ -34,7 +34,7 @@ pub enum End {
-     /// `listed`: what the system lists for it from now on.
-     Saved { credential_id: Vec<u8>, attestation: Vec<u8>, listed: Key }
- }
--pub fn End.wipe(mut e: End) { if e is .Password { password, .. } { let p = password.clone(); std.text.zeroize(mut p) }; e = .Cancel }
-+pub fn End.wipe(mut e: End) { if move std.mem.replace(mut e, .Cancel) is .Password { password, .. } { let p = password; std.text.zeroize(mut p) } }
- 
- /// A login picked whose code needs another device. `id`: the piece's, for the app; "": none was left.
- pub struct Waiting { site: str, username: str, id: str, since: u64, late: bool = false, declined: bool = false }
-@@ -353,7 +353,7 @@ fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
+@@ -359,7 +359,7 @@ fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
  
  fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.device.Disk, key_shares.Vc } {
      let all: Vec<(str, str, str)> = []
@@ -127,24 +75,6 @@ index 1ca2113e..8d6247ba 100644
      let _ = if all.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record(kind, site, "", all, now) }
      for x in mut all { std.text.zeroize(mut x.2) }
  }
-@@ -497,7 +497,7 @@ const KEEP_FOR: u64 = 600
- /// This device's half of a code, left for the app to send to the vault's other devices: `SharedContainer.addedCodesOut`.
- /// `back`: a sheet waits for the code. Its id; "": it was not left.
- fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.device.Disk, key_shares.Vc } {
--    let t = l.totp ?? { return "" }
-+    let .Some(t) = l.totp else { return "" }
-     if t.piece == 0 { return "" }
-     let id = app.ssh.uuid()
-     if id.is_empty() { return "" }
-@@ -648,7 +648,7 @@ fn code_logins(entries: [vault.entry.Entry]) -> Vec<(str, str)> {
-     let had = std.BTreeSet.new<str>()
-     for e in entries {
-         if !e.quick || e.deleted || e.host.is_empty() { continue }
--        let t = e.totp ?? continue
-+        let .Some(t) = e.totp else { continue }
-         if t.fixed || (t.secret.is_empty() && t.piece == 0) { continue }
-         let host = sites.clean(e.host)
-         if host.is_empty() { continue }
 diff --git a/blood/ui_app/core/lockbox.blood b/blood/ui_app/core/lockbox.blood
 index 5c15a772..162414e3 100644
 --- a/blood/ui_app/core/lockbox.blood
@@ -172,10 +102,10 @@ index f3b109e2..b9620000 100644
      app.backup.framed(all)
  }
 diff --git a/blood/ui_app/core/session.blood b/blood/ui_app/core/session.blood
-index 7e255a4d..0316923f 100644
+index ee9ffc03..7f1b39f2 100644
 --- a/blood/ui_app/core/session.blood
 +++ b/blood/ui_app/core/session.blood
-@@ -292,7 +292,7 @@ pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
+@@ -285,7 +285,7 @@ pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
  
  /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
  pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -184,7 +114,7 @@ index 7e255a4d..0316923f 100644
      defer x.wipe()
      x.updated_at = std.num.max(now, e.updated_at + 1)
      let record = sealed(o.unlocked, o.stored.vault, x)?
-@@ -399,7 +399,7 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
+@@ -392,7 +392,7 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
      b.push_u32_le(wanted)
      for e in o.contents.entries {
          if !state.shown.contains(e.id) || e.deleted || e.file.is_some() { continue }
@@ -240,7 +170,7 @@ index 41d930b5..89c629a2 100644
          let signer = it.fields.get_cloned(sshroot.ssh.SIGNER) ?? continue
          let two = signer == sshroot.ssh.SIGNER_TWO
 diff --git a/blood/ui_app/groups/sharing.blood b/blood/ui_app/groups/sharing.blood
-index 7be17cdd..a1ebe5d3 100644
+index e9233a3a..fa75f3a6 100644
 --- a/blood/ui_app/groups/sharing.blood
 +++ b/blood/ui_app/groups/sharing.blood
 @@ -517,7 +517,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
@@ -252,25 +182,6 @@ index 7be17cdd..a1ebe5d3 100644
              return
          }
          .Take => {
-@@ -759,7 +759,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
-     if a is .Boxes { .. } {
-         if move a is .Boxes { unlocked, events } {
-             let changed = false
--            for b in events { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; let c = b; c.zeroize() }
-+            let all = move events
-+            for b in mut all { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; b.zeroize() }
-             if changed { s.fill() }
-         }
-         return
-@@ -820,7 +821,7 @@ pub fn drop_answer(move a: Answer) {
-         .KeyCopy { file } => { let d = move file; d.zeroize() }
-         .KeyThumb { .. } => (),
-         .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
--        .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
-+        .Boxes { events, .. } => { let all = move events; for b in mut all { b.zeroize() } }
-         .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
-     }
- }
 diff --git a/blood/ui_app/groups/system.blood b/blood/ui_app/groups/system.blood
 index 0cef5d03..d04fc915 100644
 --- a/blood/ui_app/groups/system.blood
@@ -288,73 +199,6 @@ index 0cef5d03..d04fc915 100644
      }
  }
  /// The answer of a job that is still wanted.
-diff --git a/blood/ui_app/leftovers.py b/blood/ui_app/leftovers.py
-index 2f9e68b4..81a04ca3 100755
---- a/blood/ui_app/leftovers.py
-+++ b/blood/ui_app/leftovers.py
-@@ -7,7 +7,7 @@ Opens a copy of the walk's vault with its picture, looks at a login in every way
- and searches the whole process: once held open, to show that the search finds, and once after Lock. The script that works
- the app never has the password in it. Prints counts and places, never what lies there. Ends with 1 if a secret is
- still there after Lock."""
--import os, re, shutil, signal, subprocess, sys, tempfile, time
-+import json, os, re, shutil, signal, subprocess, sys, tempfile, time
- from pathlib import Path
- 
- app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
-@@ -21,7 +21,13 @@ SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\
- # Written so that neither this file nor the search has them in one piece.
- FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
-         "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
--        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
-+        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line",
-+        "browser's password": "Sent-2? wicker " + "boat 71", "browser's setup key": "KRSXG5CTMVRX" + "EZLUKRSXG5CTMVRXEZLU"}
-+# What the browser's extension asks, each in a file beside the vault: the step has only the file's name.
-+ASKS = {"query": {"type": "query", "host": "amber.example"}, "find": {"type": "find", "query": "amber"},
-+        "save": {"type": "save", "host": "birch.example", "username": "kim", "password": FIND["browser's password"], "url": "https://birch.example/new"},
-+        "edit": {"type": "edit", "host": "amber.example", "username": FIND["username"], "new_username": FIND["username"], "password": FIND["browser's password"]},
-+        "code": {"type": "add-code", "host": "amber.example", "username": FIND["username"], "text": "otpauth://totp/a?secret=" + FIND["browser's setup key"]}}
- 
- def places(pid):
-     out = {k: [] for k in FIND}
-@@ -42,6 +48,7 @@ def run(name, script):
-     with tempfile.TemporaryDirectory(prefix="leftovers") as t:
-         at = Path(t) / "v"; shutil.copytree(made, at)
-         (Path(t) / "s.txt").write_text(script)
-+        for k, v in ASKS.items(): (at / f"{k}.json").write_text(json.dumps(v))
-         p = subprocess.Popen([app, "walk", at, Path(t) / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-         end = time.time() + 60
-         while not (at / "held").exists():
-@@ -71,20 +78,26 @@ first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND
- well("the login", subprocess.run([app, "walk", made, first], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
- 
- VERBOSE = len(sys.argv) > 3
-+def ask(*names): return "".join(f"browser\t{n}.json\n" for n in names)
- COPY = "press\tCopy password\n"
--missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
-+HOLD = "hold\t4\nend\n"
-+once = [run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\n" + HOLD), run("open, and the browser asked", OPEN + ask("code", "edit") + HOLD)]
-+missed = [k for k in FIND if not any(f[k] for f in once) and k != "its bytes"]  # decoded for each code, and never kept
- if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
- bad = 0
- # The note is written in again, and stands under a sheet when it locks.
- NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
--for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
--    f = run(name, OPEN + what + ("lock\n" if what == NOTE else "press\tLock\n") + "wait\tlocked\t5\nhold\t4\nend\n")
-+for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
-+                   ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
-+    after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)
-+    f = run(name, OPEN + what + ("lock\n" if what == NOTE or "browser" in what else "press\tLock\n") + "wait\tlocked\t5\n" + after + HOLD)
-     for k, v in f.items() if VERBOSE else []:
-         for where, at in v: print(f"    {k}: {where} {at:x}")
-     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
-     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
-     # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
--    left = [k for k in f if len(f[k]) > (6 if k in ("username", "file name") else 0)]
-+    # What the browser asks of a locked app ends there: no later work covers it, and as many as 20 were counted.
-+    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k in ("username", "file name") else 0)]
-     known = [f"{k} {len(f[k])}" for k in ("username", "file name") if f[k] and k not in left]
-     if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
-     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 diff --git a/blood/ui_app/screens/add_code.blood b/blood/ui_app/screens/add_code.blood
 index 7afadee4..403d24b5 100644
 --- a/blood/ui_app/screens/add_code.blood
@@ -376,10 +220,10 @@ index 7afadee4..403d24b5 100644
  
  /// "New login with this code": the login's form, with what the link says.
 diff --git a/blood/ui_app/screens/b_model.blood b/blood/ui_app/screens/b_model.blood
-index 5b9dba08..f555b48d 100644
+index 5a4d18ce..9f8ea55f 100644
 --- a/blood/ui_app/screens/b_model.blood
 +++ b/blood/ui_app/screens/b_model.blood
-@@ -462,11 +462,23 @@ pub fn head_of(data: [u8]) -> str {
+@@ -464,11 +464,23 @@ pub fn head_of(data: [u8]) -> str {
      let part = data[0..std.num.min(data.len(), PEEK_BYTES)]
      let t = std.text.from_utf8_lossy(part)
      let lines = t.split("\n")
@@ -408,19 +252,6 @@ index 5b9dba08..f555b48d 100644
  }
  
  /// The middle of a picture, as wide to its height as `a` to `b`: its size and its pixels (`scaledToFill`).
-diff --git a/blood/ui_app/screens/d_bots.blood b/blood/ui_app/screens/d_bots.blood
-index 95b991bc..b09daeab 100644
---- a/blood/ui_app/screens/d_bots.blood
-+++ b/blood/ui_app/screens/d_bots.blood
-@@ -95,7 +95,7 @@ pub fn bot_code(s: app.App, member: str, host: str, username: str) -> Option<u64
-     for i in 0..s.open.contents.entries.len() {
-         let e = s.open.contents.entries[i]
-         if e.deleted || e.retired_at != 0 || e.host != host || e.username != username { continue }
--        let t = e.totp ?? continue
-+        let .Some(t) = e.totp else { continue }
-         if t.piece != 0 || t.fixed { continue }
-         if s.system.bots.model.changing(member, e.id, s.now) { return .Some(i) }
-     }
 diff --git a/blood/ui_app/screens/d_browser.blood b/blood/ui_app/screens/d_browser.blood
 index 6e94bce5..ec605c1f 100644
 --- a/blood/ui_app/screens/d_browser.blood
@@ -623,7 +454,7 @@ index b1ed71fa..8160742d 100644
  
  /// The form of the file that a job had: open, and nothing else picked since.
 diff --git a/blood/ui_app/screens/held.blood b/blood/ui_app/screens/held.blood
-index 82fabbc1..f45c74b8 100644
+index bdd6d906..0e361517 100644
 --- a/blood/ui_app/screens/held.blood
 +++ b/blood/ui_app/screens/held.blood
 @@ -89,7 +89,7 @@ fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
@@ -705,34 +536,6 @@ index 62cfd953..33173354 100644
          }
          s.fields[SITE].set(it.title)
          s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
-diff --git a/blood/ui_app/walk.blood b/blood/ui_app/walk.blood
-index eaff1ffb..dba376af 100644
---- a/blood/ui_app/walk.blood
-+++ b/blood/ui_app/walk.blood
-@@ -308,6 +308,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk,
-             w.settle()
-             (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
-         }
-+        // browser FILE: one request of the browser's extension, by the helpers' door. Asked and answered as it is there; the reply itself is not said.
-+        "browser" => {
-+            let b = try { std.sys.Fs.read("${w.dir}/${last(part(a, 1))}")? } catch { _ => return (false, "no file") }
-+            let d = app.doors.desk()
-+            let there = app.system.open_front(mut w.s, d)
-+            let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(b))
-+            let r: Option<std.bytes.Bytes> = .None
-+            for _ in 0..64 { app.work(mut w.s); w.settle(); r = app.doors.answer_of(d, n); if r.is_some() { break } }
-+            app.system.close_front(mut w.s)
-+            app.doors.end(move d)
-+            let .Some(x) = move r else { return (false, if there { "no answer" } else { "no door" }) }
-+            let reply = x
-+            defer reply.zeroize()
-+            // A refusal has no secret in it.
-+            let ok = reply.view_of().starts_with(std.bytes.of_str("{\"ok\":true"))
-+            (ok, if ok { "answered" } else { std.text.from_utf8_lossy(reply) })
-+        }
-         // addmany COUNT PREFIX: one save of that many made logins.
-         "addmany" => {
-             let all: Vec<vault.entry.Entry> = []
 diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
 index a1ff7d69..a1f3821d 100644
 --- a/blood/ui_app/work.blood
@@ -860,6 +663,24 @@ index 16c77b7d..ce607894 100644
  }
  
  /// Where Open site and Change password on site go (`openSiteUrl`); none for a login with no site.
+diff --git a/mac/blood-ffi/entries.blood b/mac/blood-ffi/entries.blood
+index f565d0a8..3850a984 100644
+--- a/mac/blood-ffi/entries.blood
++++ b/mac/blood-ffi/entries.blood
+@@ -140,11 +140,11 @@ pub fn vb_mac_pending_password(saved: [u8], keeps_password: u64, saved_at: u64,
+     let first: Option<u64> = .None
+     let earlier: Option<u64> = .None
+     for _ in 0..n {
+-        let .Some(p) = i.text() else { return NONE }
++        let .Some(p) = i.secret() else { return NONE }
+         defer std.text.zeroize(mut p)
+         let .Some(at) = i.u64() else { return NONE }
+         if first.is_none() { first = .Some(at) }
+-        if earlier.is_none() && std.bytes.eq(std.bytes.of_str(p), saved) { earlier = .Some(at) }
++        if earlier.is_none() && std.bytes.eq(p, saved) { earlier = .Some(at) }
+     }
+     if !i.done() { return NONE }
+     let b = std.bytes.Bytes.new()
 diff --git a/mac/blood-ffi/imports.blood b/mac/blood-ffi/imports.blood
 index 2a9a7bdd..b91b12c0 100644
 --- a/mac/blood-ffi/imports.blood

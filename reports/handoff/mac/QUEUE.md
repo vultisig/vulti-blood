@@ -755,6 +755,14 @@ render; VoiceOver over the motion waits for those.
     IPv6); (b) entry 75(b), a change of network is heard; (c) the
     two Swift patches from main as they are NOW (`Tailcat.swift.patch`,
     `Link-no-wait.swift.patch`): compile, time; patches only.
+**77. Drag and drop, from the owner: "I noticed drag and drop didn't work (off and on)" (2026-12-27).**
+The owner did not say where. In the Blood app on the Mac, by hand, 10 times each, and say works / nothing / wrong:
+a file from Finder onto the locked home (row 40), onto the list, onto a folder and onto the Dock icon (104); a file or
+folder dragged to another folder inside the app (114); a picture onto the Scan and Choose image pages (17, 133); the
+key image dragged OUT to Finder (127, known: not built). Try it right after launch, right after unlock, while a sync
+runs, with the window in the back, and from a second screen. If one is off and on, say what differs when it fails
+(`ui-shell-probe` output, Console lines of the app). Do the same once in the released Swift app for comparison.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1056,6 +1064,32 @@ marks those frames never shown).
 expects the old copy pass. The Mac was in use at times: runs waited two minutes without input and were repeated.
 Not run: `firstq`, Instruments for `push`, 5e, 5f. Next: the one build at `c5cf4a80`.
 
+**ONE BUILD: 69(a), 73 (what a script can), 52, 58, 62, 65, 66, 67, 74** (Mac, 27 Dec, toolkit `vulti/ui-motion` `d07d9792`,
+main `ba87df64`; `workspace.sh` still pins `4b4cde86`, built with `UI_REV`): `ui/screens-mac-3.md`, `ui/system-mac-7.md`,
+`ui/render-mac-5.md`, `ui/secure-mac-3.md`, `ui/a11y-mac-3.md` and folders. Both compile on the Mac with nothing mended.
+TO ACT ON: (1) **the real app draws every second while a one-time code is on the page**: 74 and 59 pictures a minute
+handed over (2 or 3 wanted), 448 MB then 367 MB held (the list 89 MB, the locked home 63 MB): it uses its own
+`look.ring` (`screens/look.blood`), not the toolkit's countdown. (2) `BLOOD_UI_METAL_EARLY=1` misses 5g's 5 ms bar: the
+real app gains 4.3 ms (middle of ten, 127.8 to 123.5); in `sysprobe` a program never run before is 24 to 28 ms slower
+(3 starts a column). (3) `sheet` and `lock`: 6 late frames in each of 3 runs (bar 0 or 1), always the second picture
+after a short rest. (4) a password sent as ONE event: one UTF-16 copy still on the stack of `com.apple.NSEventThread`
+after Lock, 4 of 4; an event a letter: nothing. (5) Password says its selection is settable (should say no; setting
+does nothing). (6) swipe back: once let go the leaving page turns see-through and a darker strip shows at the right
+edge. (7) `motion.sh broken`: "forgets-too-late: not noticed" (the other 7 noticed).
+69(a), 73: all yes: Get's typed text and gold caret, the pale disabled Get, the plus on Add, "Shared" once, Settings as
+one sheet, the delete alert, "Unlock to open"; after unlocking from a found file you land on the list, not the file.
+Walks 56, 57, 75 ok, 0 FAIL. System: `check` 70 ok, 0 failed twice (and once with early Metal); `resize` 11 ok, 0 failed
+twice; `start` twice, until seen: 145.5 and 147.9 ms as usual, 139.4 and 144.9 with Metal beside, 505.8 and 503.0
+never run, 537.5 and 528.1 never run and beside; `mac_smoke_tests` 8 of 9 (`glyph_budget`). Motion: `push`, `pages`,
+`rows` 0 late; at Lock no letter, row or picture in any filmed picture (9 locks; films catch about 80 of 120 a
+second); the swipe follows 1 to 1, past half or thrown goes back. Secure: `probe.sh check` 46 of 46 twice; split
+emoji, U+F8FF, U+E000 kept; copy and cut of a revealed password concealed and gone in time, behind dots refused
+(a private test pasteboard; the clipboard not read); lock while covered or minimised: 0 of 2,501 pictures show the
+password. a11y: `run.sh` 24 yes, 0 NO; selection settable on Name and the note (asked 1+2, the note gave 2+1); the
+note whole right after a sheet; `***both***` still drawn wrong. Run 4's findings here: covered double arc still 8 of
+8; first letter after a rest late by 5.0, 6.6, 6.1 ms; old text in a film not seen in 2 films (nor in the old build
+today). Not run: Reduce Motion (a system setting), secure part 9, input methods.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
@@ -1078,3 +1112,7 @@ Not run: `firstq`, Instruments for `push`, 5e, 5f. Next: the one build at `c5cf4
 - **Shell probes** (`ui/shell-mac.md`): Touch ID with Cancel; the camera allowed and refused; the login item (needs a yes:
   it turns "open at login" on and off); the two test extensions switched on in Safari and in AutoFill.
 - **System probe** (`ui/system.md` step 5): its eight points with a person.
+- From the one build (27 Dec): the real bundle over the test vault unlocked with Touch ID; a revealed password copied
+  by hand (also with a clipboard manager, and after quitting); the Dock's and Mission Control's pictures after a lock,
+  also in the Swift app; VoiceOver on a page change and in the note; how the swipe feels; Reduce Motion on;
+  Option+Shift+K by hand.

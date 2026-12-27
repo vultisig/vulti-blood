@@ -52,6 +52,7 @@ if [ "$kind" != blood ]; then
 ' '' "$run" "$hit"
     try "a selection past the end is sent as it is" $h '    if (place > units) place = units;
 ' '' "sed -i 's/(range.length < left ? range.length : left)/range.length/' $m; $run" "$hit"
+    try "nobody is told that the focus is gone" $m 'if (did_focus_change) {' 'if (did_focus_change && next_focus_el) {' "$run" "$hit"
     s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
     try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {
         *out' '    if (false) {

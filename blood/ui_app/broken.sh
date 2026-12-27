@@ -55,15 +55,13 @@ whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouch
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
 layout: Save scrolls out of view~app/screens/entry.blood~s/h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, /h: .Hug, /~a form is a sheet
 layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + HEALTH }/+ GAP + HEALTH }/~the pill
-beside a job: the vault is read once~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/~a hundred saves beside
-beside a job: a change that is not read is not written~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/; s/^    o.stored.save()?$/    if failed.is_none() { o.stored.save()? }/~a hundred saves beside
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/o.stored.save()?/~the window closes
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
-closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.quit() }/c.quit()/~the window closes
+closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
 the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
 the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.lock(); s.heeding = true; return }/~the Mac sleeps
 a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
@@ -86,7 +84,7 @@ what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is 
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); .*$/.Busy => return false,/~an object in use
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
-a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
+a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
@@ -123,7 +121,7 @@ a question over another sheet~app/screens/d_agent.blood~s/if a.since == 0 \&\& s
 the agent's save drops the rest of the login~app/core/agent_host.blood~s/let e = l.entry(a\[1\]) ?? { return no("failed") }/let e = vault.entry.Entry { id: a[1].clone() }/~an agent sorts logins
 the person's no is a yes~app/screens/d_agent.blood~s/if w.0 == 1 { "1" } else { "0" }/if true { "1" } else { "0" }/~a password goes to a site
 more is shown as at risk before the report~app/screens/d_agent.blood~s/\&\& says_risk(s.system.messages\[0\].1) { break }/\&\& false { break }/~a question waits
-the agent is told a login's password as its notes~app/core/agent_host.blood~s/for t in \[e.id, e.host, e.username, e.notes, e.label\] { word(mut b, t) }/for t in [e.id.clone(), e.host.clone(), e.username.clone(), e.password.clone(), e.label.clone()] { word(mut b, t) }/~an agent asks for access
+the agent is told a login's password as its notes~app/core/agent_host.blood~s/^        word(mut b, e.notes)$/        word(mut b, e.password)/~an agent asks for access
 an agent's access is not said~app/screens/list.blood~s/^        app.system.draw_banner(s, mut v, c)$//~way to stop it
 the agent's door takes the browser's helper~app/screens/d_sockets.blood~s|programs/vulti-mcp|programs/vulti-native-host|~helpers' places
 an SSH signature with nobody asked~app/screens/d_ssh.blood~s/if !app.device.Keys.person(reason) { return .Signed { n, signature: \[\] } }//~a key made on this Mac
@@ -335,10 +333,9 @@ the addresses stay after Lock~app/state.blood~s/^    for x in mut s.ways { x.wip
 a store that takes long is not told~app/screens/list.blood~s/s.now >= s.quick_at + 2 }/false }/~a store that takes longer
 the settings are a page of the window~app/state.blood~s/^    if s.path.is_empty() || !(s.path\[0\] == .Settings/    if true || !(s.path[0] == .Settings/~Settings is a sheet
 Done goes back one page alone~app/state.blood~s/.PageDone => { while !s.path.is_empty() { s.up() } }/.PageDone => { s.up() }/~Settings is a sheet
-Return deletes~app/screens/entry.blood~s/^    over_all(mut v) { mut v =>$/&\n        v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
-a sheet higher than the window~app/screens/entry.blood~s/std.num.min(high, most)/high/~a form is a sheet
+Return deletes~app/screens/entry.blood~s/^            v.describe_name(title)$/            v.describe_name(title); v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
 the line on the key has a button that does nothing~app/screens/list.blood~s/.Hug, st, .System { msg: .KeyForm })/.Hug, st, .Up)/~a vault on two devices: a new code
-"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/false }/~others share with this device
+"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/s.column() < 0.0 }/~beside a vault of its own
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told
@@ -382,6 +379,23 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+wipe: a save's password, a copy of it~app/core/browse.blood~s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/; s/let x = move password/let x = password/; s/let x = move code/let x = code/~a wipe leaves nothing
+wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
+wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
+wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
+wipe: an agent's code is copied~app/core/agent_host.blood~s/let .Some(t) = e.totp else { return good() }/let t = e.totp ?? { return good() }/~a wipe leaves nothing
+wipe: an agent's notes go through a list~app/core/agent_host.blood~s/^        word(mut b, e.notes)$/        for t in [e.notes] { word(mut b, t) }/~a wipe leaves nothing
+wipe: a word for an agent goes by a copy~app/core/agent_host.blood~s/fn word(mut b: std.bytes.Bytes, s: str) { room(mut b, s.len()); b.push_str(s) }/fn word(mut b: std.bytes.Bytes, s: str) { field(mut b, std.bytes.of_str(s)) }/~a wipe leaves nothing
+wipe: an agent's address is copied~app/core/agent_host.blood~s/if e.login_url is .Some(u) { word(mut b, u) } else { word(mut b, "") }/word(mut b, if e.login_url is .Some(u) { u } else { "" })/~a wipe leaves nothing
+wipe: an agent's login keeps its file's name~app/core/agent_host.blood~s/defer app.session.wipe_entry(mut e)/defer e.wipe()/~a wipe leaves nothing
+wipe: the panel's password goes through a list~app/core/fill_panel.blood~s/part(mut b, "value", p.value)/for x in [p.value.clone()] { part(mut b, "value", x) }/~a wipe leaves nothing
+wipe: an event nobody waits for, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; c.zeroize() }/for b in events { let c = b; c.zeroize() }/~a wipe leaves nothing
+wipe: an event that landed, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; if/for b in events { let c = b; if/~a wipe leaves nothing
+wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
+check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left
+check: a yes after Cancel is kept~app/jobs.blood~s/if answer.kept() \&\& /if false \&\& /~a check that comes at once
+wipe: the panel's bytes grow~app/core/fill_panel.blood~s/let b = std.bytes.Bytes.with_capacity(room)/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
+wipe: the half that is left grows~app/core/fill.blood~s/let b = std.bytes.Bytes.with_capacity(128 + 6 \* (host.*$/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

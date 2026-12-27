@@ -295,6 +295,22 @@ async function picture(t) {
   await shot('hidden')
 }
 
+/// The helpers make of a picture what the port's own `hide` makes on one thread, byte for byte.
+const same = (gallery, seed) => async ({ p }) => {
+  const r = await p.evaluate(async ([gallery, seed]) => {
+    const v = document.querySelector('script[src]').src.split('?')[1], { gather, hide } = await import('./hiding.js?' + v), module = await WebAssembly.compileStreaming(fetch('hide.wasm?' + v))
+    await gather(module)
+    const key = () => Uint8Array.from({ length: 16 }, (_, i) => i * 37 + seed & 255), t0 = performance.now()
+    const a = await hide({ gallery, w: 2048, h: 1536, rgba: null, secret: key() }, () => true), t1 = performance.now()
+    const one = new Worker('helper.js?' + v, { type: 'module' }), ask = (call, args) => new Promise(r => { one.onmessage = e => r(e.data.value); one.postMessage({ n: 1, call, args }) })
+    await ask('module', module); await ask('begin', { secret: key() })
+    const t2 = performance.now(), src = await ask('picture', { gallery, w: 2048, h: 1536, rgba: null }), b = await ask('whole', src), t3 = performance.now(), x = new Uint8Array(a.rgba), y = new Uint8Array(b.rgba)
+    let differ = Math.abs(x.length - y.length); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) differ++
+    return { rung: a.rung, step: b.step, differ, many: Math.round(t1 - t0), one: Math.round(t3 - t2) }
+  }, [gallery, seed])
+  check(`gallery ${gallery}: the helpers' picture is the port's own`, r.differ === 0, `step ${r.rung} and ${r.step}, ${r.differ} bytes differ; ${r.many} ms by the helpers, ${r.one} ms on one thread`)
+}
+
 /// What is copied goes to the browser's clipboard, a secret for its 60 seconds.
 async function clip(t) {
   const { p } = t
@@ -333,6 +349,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp })
   const touch = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }
   const chromium = NAME === 'chromium'
   const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
+  if (process.env.SAME) for (const x of process.env.SAME.split(',')) { const [g, s] = x.split(':').map(Number), c = await browser.newContext(), p = await c.newPage(); await p.goto(base + '/index.html'); await p.waitForFunction(() => window.demo?.ready); try { await same(g, s)({ p }) } catch (e) { check('the same', false, e.message) } await c.close() }
   const all = [
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
@@ -346,7 +363,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp })
   if (process.env.ONLY) all.splice(0, all.length, ...all.filter(x => process.env.ONLY.split(',').some(n => x.called === n || String(x).includes(`'${n}'`))))
   // At most five at a time: each has a thread that computes, and this machine has four.
   const run = async (list, wide) => { const left = [...list]; await Promise.all(Array.from({ length: wide }, async () => { while (left.length) await left.shift()() })) }
-  if (process.env.LONG !== 'only' && process.env.KEYS !== 'only') await run(all, 5)
+  if (process.env.LONG !== 'only' && !process.env.SAME && process.env.KEYS !== 'only') await run(all, 5)
   // The long ones, a minute each, only when asked for: LONG=1, or LONG=only for these alone.
   if (process.env.LONG) await Promise.all([
     visit(browser, base, 'picture', { ...wide, reducedMotion: 'no-preference' }, picture),

@@ -172,7 +172,7 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         if n.role == 11 && !n.label.is_empty() { for b in all { if b.id != n.id && b.name() == n.label { out.push("twice: the native view is called '${n.label}', as a ${role(b.role)} there"); break } } }
         // Higher than a field of one line.
         if (n.role == 72 || n.flags & ui.SECURE != 0) && n.h > 44.0 && !alone(all, n) { out.push("secret: '${n.label}' of several lines has no scroll of its own") }
-        for t in [n.label, n.value, n.help, n.tag] {
+        for t in [n.label.clone(), n.value.clone(), n.help.clone(), n.tag.clone()] {
             for x in secrets { if !x.is_empty() && t.contains(x) { out.push("secret: a ${role(n.role)} says a secret's text") } }
             let d = dots(t)
             // A shown secret that is told on purpose (`SecretTextSpec.spoken`) is dots here and the text on the Mac.

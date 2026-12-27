@@ -1,0 +1,44 @@
+# tree 11e2873
+unchanged: passes
+gf-polynomial: caught by totp-7ae131c6dddea7ef (301 mismatches)
+gf-seven-bits: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (241 mismatches)
+gf-tail-left: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (274 mismatches)
+piece-without-secret: caught by totp-7ae131c6dddea7ef (301 mismatches)
+join-other-way: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (279 mismatches)
+block-not-counted: caught by totp-7ae131c6dddea7ef (53 mismatches)
+letter-off-by-one: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (1,019 mismatches)
+plain-takes-any-byte: caught by totp-7ae131c6dddea7ef (97 mismatches), wipe-ab46fe5b594a0ac1 (failed)
+encode-z-is-a-digit: caught by totp-7ae131c6dddea7ef (318 mismatches), wipe-ab46fe5b594a0ac1 (failed)
+encode-one-letter-short: caught by totp-7ae131c6dddea7ef (200 mismatches)
+encode-middle-lost: caught by totp-7ae131c6dddea7ef (322 mismatches), wipe-ab46fe5b594a0ac1 (failed)
+typed-zero: caught by totp-7ae131c6dddea7ef (9 mismatches)
+dash-in-a-stored-one: caught by totp-7ae131c6dddea7ef (11 mismatches)
+wide-space-is-no-space: caught by totp-7ae131c6dddea7ef (265 mismatches)
+written-number-with-a-zero: caught by totp-7ae131c6dddea7ef (18 mismatches)
+written-number-past-its-range: caught by totp-7ae131c6dddea7ef (19 mismatches)
+written-name-with-an-escape: caught by totp-7ae131c6dddea7ef (2 mismatches)
+written-and-more-after: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (6 mismatches)
+written-fixed-is-alone: caught by totp-7ae131c6dddea7ef (2 mismatches)
+trim-at-the-front-alone: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (9 mismatches)
+last-slash-in-either-case: caught by totp-7ae131c6dddea7ef (2 mismatches)
+slashes-in-either-case: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (4 mismatches)
+capitals-not-a-link: caught by totp-7ae131c6dddea7ef (168 mismatches)
+steam-link-taken: caught by escaped-a9275a49e0baeb70 (failed), totp-7ae131c6dddea7ef (17 mismatches)
+empty-encoder-refused: caught by totp-7ae131c6dddea7ef (14 mismatches)
+label-not-wiped: caught by wipe-ab46fe5b594a0ac1 (failed)
+value-not-wiped: caught by wipe-ab46fe5b594a0ac1 (failed)
+query-not-wiped: caught by wipe-ab46fe5b594a0ac1 (failed)
+query-copied-twice: caught by wipe-ab46fe5b594a0ac1 (failed)
+bytes-not-utf-8-not-wiped: caught by wipe-ab46fe5b594a0ac1 (failed)
+lossy-text-not-wiped: caught by wipe-ab46fe5b594a0ac1 (failed)
+31 of 31 caught
+| Fault | Mismatches: stored vectors, random cases |
+|---|---|
+| gf-polynomial | 806, 620 |
+| gf-seven-bits | 475, 389 |
+| gf-tail-left | 747, 567 |
+| piece-without-secret | 559, 341 |
+| join-other-way | 337, 279 |
+| block-not-counted | 69, 53 |
+| letter-off-by-one | 3337, 1919 |
+| plain-takes-any-byte | 307, 157 |

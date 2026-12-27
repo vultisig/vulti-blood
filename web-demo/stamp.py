@@ -5,9 +5,9 @@
 import hashlib, re, sys, time
 from pathlib import Path
 P = Path(__file__).resolve().parent / "page"
-NAMES = ["index.html", "demo.css", "demo.js", "worker.js", "helper.js", "machine.js", "draw.js", "demo.wasm"]
+NAMES = ["index.html", "demo.css", "demo.js", "worker.js", "hiding.js", "helper.js", "machine.js", "draw.js", "hide.wasm", "demo.wasm"]
 V, LINE = re.compile(r"\?v=[0-9a-f]*"), re.compile(r'(<p id="build">)(.*?)(</p>)')
-texts = {n: (P / n).read_text() for n in NAMES if n != "demo.wasm"}
+texts = {n: (P / n).read_text() for n in NAMES if not n.endswith(".wasm")}
 h = hashlib.sha256()
 for n in NAMES:
     h.update(n.encode() + b"\0")

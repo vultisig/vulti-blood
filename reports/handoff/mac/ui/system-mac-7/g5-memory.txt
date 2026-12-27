@@ -1,0 +1,42 @@
+== usual 1
+Physical footprint:         62.8M
+Physical footprint (peak):  369.1M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         4208K    2160K    2160K       0K       0K       0K       0K       11 
+== early 1
+Physical footprint:         62.8M
+Physical footprint (peak):  369.2M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         52.1M    50.1M    2160K       0K       0K       0K       0K       17 
+== usual 2
+Physical footprint:         62.8M
+Physical footprint (peak):  369.2M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         52.1M    50.1M    2160K       0K       0K       0K       0K       17 
+== early 2
+Physical footprint:         62.9M
+Physical footprint (peak):  369.2M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         52.1M    50.1M    2160K       0K       0K       0K       0K       17 
+== usual 3
+Physical footprint:         62.7M
+Physical footprint (peak):  369.1M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         4208K    2160K    2160K       0K       0K       0K       0K       11 
+== early 3
+Physical footprint:         62.9M
+Physical footprint (peak):  369.3M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          9392K    6976K    6976K       0K       0K    6976K       0K       39 
+IOSurface                         22.8M    22.6M    22.6M       0K       0K    22.6M       0K       15 
+owned unmapped (graphics)         4208K    2160K    2160K       0K       0K       0K       0K       11 

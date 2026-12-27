@@ -1,0 +1,19 @@
+    note: start look dark=false
+ok    native view: attached
+    less motion: 0
+    zoomed: 40 sizes, 40 drawn before AppKit went on, longest wait 9.5 ms; now 1728 by 1084
+ok    zoomed: each size is drawn before the window shows it
+ok    zoomed: the native view is where the page has it
+    zoomed back: 40 sizes, 40 drawn before AppKit went on, longest wait 9.9 ms; now 700 by 560
+ok    zoomed back: each size is drawn before the window shows it
+ok    zoomed back: the native view is where the page has it
+ok    full screen: on
+    into full screen: 1 sizes, 1 drawn before AppKit went on, longest wait 0.5 ms; now 1728 by 1084
+ok    into full screen: each size is drawn before the window shows it
+ok    into full screen: the native view is where the page has it
+ok    full screen: off
+    out of full screen: 1 sizes, 1 drawn before AppKit went on, longest wait 1.0 ms; now 700 by 560
+ok    out of full screen: each size is drawn before the window shows it
+ok    out of full screen: the native view is where the page has it
+11 ok, 0 failed
+exit 0

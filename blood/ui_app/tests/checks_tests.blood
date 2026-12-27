@@ -148,6 +148,20 @@ test "a check that comes at once is not taken for the last run's: the keys work 
         assert s.is_running("sharing") && b.keys.with_mutex { mut k => k.kept }
         provide { app.locked_tests.Later(b.waiting) } { app.work(mut s) }
         assert b.keys.with_mutex { mut k => k.kept }
+        // The person leaves while they are asked, and says yes all the same: no run has that check, so it is let go of.
+        s.stop()
+        s.rest()
+        provide { app.Inline(b.waiting) } { app.work(mut s) }
+        assert !b.keys.with_mutex { mut k => k.kept }
+        let _ = s.typed[app.NAME].set(NAME)
+        s.todo.push(.ShowCode)
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut s); app.work(mut s) }
+        assert s.is_running("sharing")
+        s.stop()
+        s.rest()
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut s) }
+        provide { app.Inline(b.waiting) } { app.work(mut s) }
+        assert !s.is_running("sharing") && !b.keys.with_mutex { mut k => k.kept }
         s.close()
     }
 }

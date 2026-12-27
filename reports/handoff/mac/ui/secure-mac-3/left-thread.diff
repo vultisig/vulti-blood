@@ -1,0 +1,14 @@
+0a1
+> #include <stdbool.h>
+87a89,99
+>             bool hit = false; for (int t = 0; t < count; t++) for (int k = 0; k < 2; k++) hit |= texts[t].found[k] > before[t][k];
+>             if (hit && e.user_tag == 30) { // whose stack: the thread whose stack pointer lies in this region; its number (0 is the first) and name
+>                 thread_act_array_t th; mach_msg_type_number_t nt = 0; bool named = false;
+>                 if (task_threads(task, &th, &nt) == KERN_SUCCESS) for (mach_msg_type_number_t j = 0; j < nt; j++) {
+>                     arm_thread_state64_t s; mach_msg_type_number_t sc = ARM_THREAD_STATE64_COUNT; if (thread_get_state(th[j], ARM_THREAD_STATE64, (thread_state_t)&s, &sc) != KERN_SUCCESS) continue;
+>                     uint64_t sp = arm_thread_state64_get_sp(s); if (sp < at || sp >= at + n) continue;
+>                     thread_extended_info_data_t x = {0}; mach_msg_type_number_t xc = THREAD_EXTENDED_INFO_COUNT; thread_info(th[j], THREAD_EXTENDED_INFO, (thread_info_t)&x, &xc);
+>                     printf("    a stack with a text: thread %u of %u, name \"%s\"\n", j, nt, x.pth_name); named = true;
+>                 }
+>                 if (!named) puts("    a stack with a text: of no thread that runs now");
+>             }
