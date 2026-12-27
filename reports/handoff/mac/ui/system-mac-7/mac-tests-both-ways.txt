@@ -1,0 +1,24 @@
+== usual mac_a11y
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+== usual mac_shell
+ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0
+== usual mac_smoke
+query-v2 test scope=reaching
+ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG#6e8dbb724126 (pkg/ui/mac_smoke_tests.blood:85)
+1 != 0
+
+  rerun: blood test 'ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG' --engine native
+listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
+== early mac_a11y
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+== early mac_shell
+ok listed=0 picked=28 executed=23 passed=28 failed=0 skipped=0 refused=0 cached=5
+== early mac_smoke
+query-v2 test scope=reaching
+ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG#6e8dbb724126 (pkg/ui/mac_smoke_tests.blood:85)
+1 != 0
+
+  rerun: blood test 'ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG' --engine native
+listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0

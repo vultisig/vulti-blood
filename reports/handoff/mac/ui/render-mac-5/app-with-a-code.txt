@@ -1,0 +1,7 @@
+code frames 74 handed over 74 at s [5.96, 5.97, 6.96, 6.97, 7.96, 7.97, 8.96, 8.97, 9.96, 9.97, 10.96, 10.97, 11.96, 11.97]
+reveal frames 59 handed over 59 at s [5.92, 6.92, 7.92, 8.92, 9.92, 10.92, 11.92, 12.92, 13.92, 14.92, 15.44, 15.92, 16.92, 17.92]
+code page 223820.434
+Physical footprint:         448.3M
+reveal 223883.483
+Physical footprint:         367.2M
+end 223946.188

@@ -1,0 +1,10 @@
+1: whole ring in 0 of 132 pictures while covered, 0 of 53 in the first 0.5 s after, 0 of 282 later; last 0.00 s after uncovering
+2: whole ring in 0 of 8 pictures while covered, 0 of 52 in the first 0.5 s after, 0 of 275 later; last 0.00 s after uncovering
+3: whole ring in 0 of 7 pictures while covered, 0 of 51 in the first 0.5 s after, 0 of 280 later; last 0.00 s after uncovering
+4: whole ring in 0 of 8 pictures while covered, 0 of 54 in the first 0.5 s after, 0 of 283 later; last 0.00 s after uncovering
+5: whole ring in 0 of 7 pictures while covered, 0 of 52 in the first 0.5 s after, 0 of 282 later; last 0.00 s after uncovering
+6: whole ring in 0 of 8 pictures while covered, 0 of 51 in the first 0.5 s after, 0 of 274 later; last 0.00 s after uncovering
+7: whole ring in 0 of 7 pictures while covered, 0 of 52 in the first 0.5 s after, 0 of 283 later; last 0.00 s after uncovering
+8: whole ring in 0 of 8 pictures while covered, 0 of 52 in the first 0.5 s after, 0 of 280 later; last 0.00 s after uncovering
+6b9e8120, 1: whole ring in 0 of 119 pictures while covered, 0 of 54 in the first 0.5 s after, 0 of 282 later
+6b9e8120, 2: whole ring in 0 of 8 pictures while covered, 0 of 54 in the first 0.5 s after, 0 of 280 later

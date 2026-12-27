@@ -1,0 +1,10 @@
+short 1: 200 points sideways, 0 down when let go; at rest 0.49 s later: r0
+short 2: 200 points sideways, 0 down when let go; at rest 0.50 s later: r0
+long 1: 360 points sideways, 0 down when let go; at rest 0.35 s later: g0 -589
+long 2: 360 points sideways, 0 down when let go; at rest 0.31 s later: g0
+back 1: 100 points sideways, 0 down when let go; at rest 0.46 s later: r0 -589
+back 2: 100 points sideways, 0 down when let go; at rest 0.45 s later: r0
+throw 1: 185 points sideways, 0 down when let go; at rest 0.38 s later: g0 -589
+throw 2: 185 points sideways, 0 down when let go; at rest 0.38 s later: g0 -589
+down 1: 0 points sideways, 200 down when let go; at rest -223523.19 s later: r0
+down 2: 0 points sideways, 200 down when let go; at rest -223526.79 s later: r0 -589

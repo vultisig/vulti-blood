@@ -1,0 +1,5 @@
+diff -r ws/app/main.blood ws-pic/app/main.blood
+182c182
+<                 theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
+---
+>                 theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: false

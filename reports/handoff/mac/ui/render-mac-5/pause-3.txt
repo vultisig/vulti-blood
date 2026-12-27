@@ -1,0 +1,4 @@
+== pause
+after-rest letters 0 latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11 latency 22.424 26.899 26.899 work 0.924 gpu 0.407
+after-60ms letters 11 latency 23.879 33.450 33.450 work 0.805 gpu 0.405

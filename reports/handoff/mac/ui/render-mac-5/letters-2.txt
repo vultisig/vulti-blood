@@ -1,0 +1,28 @@
+== letters
+frames 660 lost 0 unchanged 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.314 24.638 24.699
+work 0.514 0.765 0.874
+update 0.008 0.020 0.021
+draw 0.052 0.063 0.064
+layout 0.179 0.406 0.459
+encode 0.066 0.078 0.092
+submit 0.187 0.351 0.443
+gpu 0.393 0.497 0.505
+allocations: most in a frame 0, frames with any 0
+== secret
+frames 660 lost 0 unchanged 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.334
+judder 0.000 0.000 0.000
+latency 24.269 24.666 24.739
+work 0.575 0.806 0.842
+update 0.007 0.020 0.027
+draw 0.057 0.070 0.082
+layout 0.175 0.363 0.396
+encode 0.073 0.086 0.091
+submit 0.246 0.369 0.462
+gpu 0.395 0.500 0.528
+allocations: most in a frame 8, frames with any 660

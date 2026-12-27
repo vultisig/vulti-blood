@@ -1,0 +1,24 @@
+/// Three pages of plain colour that two fingers take back. For a film: red over green over blue.
+namespace ui.swipe
+@derive(Eq, Copy) enum Nav { In, Out }
+struct Way { depth: u64 = 2, outs: u64 = 0 }
+fn ground(d: u64) -> ui.Color { if d == 0 { ui.Color.srgb(20, 20, 220, 1.0) } else if d == 1 { ui.Color.srgb(20, 200, 20, 1.0) } else { ui.Color.srgb(220, 20, 20, 1.0) } }
+fn draw(s: Way, mut v: ui.View<Nav>) {
+    let st = v.style(ui.Style { bg: .Some(ground(s.depth)) })
+    v.stack("root", ui.Box.fill(), |mut v| {
+        if s.depth == 0 {
+            v.pages("main", "d0", ui.Page { style: st }, |mut v| { v.text("t", "depth 0, back ${s.outs}", ui.StyleId.none()) })
+        } else {
+            v.pages_back("main", "d${s.depth}", ui.Page { depth: s.depth.to_i32(), style: st }, "d${s.depth - 1u64}", .Out, |mut v, under| {
+                let d = if under { s.depth - 1u64 } else { s.depth }
+                let g = v.style(ui.Style { bg: .Some(ground(d)) })
+                v.col("ground", ui.Box { style: g, w: .Fill, h: .Fill }) { mut v => v.text("t", "depth ${d}, back ${s.outs}", ui.StyleId.none()) }
+            })
+        }
+    })
+}
+fn on(mut s: Way, move m: Nav, move cmds: ui.Cmds<Nav>) -> ui.Cmds<Nav> {
+    match move m { .In => s.depth += 1, .Out => { s.outs += 1; s.depth -= 1 } }
+    cmds
+}
+pub fn main() -> u8 { provide { ui.WindowHost } { ui.run("Swipe probe", 600.0, 300.0, Way {}, draw, on) } }

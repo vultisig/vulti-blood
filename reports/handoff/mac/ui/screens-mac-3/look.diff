@@ -1,0 +1,52 @@
+diff --git a/blood/ui_app/core/own_name.blood b/blood/ui_app/core/own_name.blood
+index 1d390161..6248302b 100644
+--- a/blood/ui_app/core/own_name.blood
++++ b/blood/ui_app/core/own_name.blood
+@@ -6,14 +6,14 @@
+ // first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
+ namespace app.own_name
+ 
+-pub const NAME: str = "Vulti Blood Screens"
+-pub const ID: str = "org.vulti.blood.screens"
+-pub const SHARED: str = "org.vulti.blood.screens.shared"
++pub const NAME: str = "Vulti Blood Look"
++pub const ID: str = "org.vulti.blood.look"
++pub const SHARED: str = "org.vulti.blood.look.shared"
+ /// The extension in Safari.
+-pub const SAFARI: str = "org.vulti.blood.screens.safari"
++pub const SAFARI: str = "org.vulti.blood.look.safari"
+ /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+-pub const HOST: str = "com.vulti.blood.screens.host"
++pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Look"
++pub const HOST: str = "com.vulti.blood.look.host"
+ 
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+diff --git a/blood/ui_app/core/way_out.blood b/blood/ui_app/core/way_out.blood
+index 15f4dba2..4bfd8fdf 100644
+--- a/blood/ui_app/core/way_out.blood
++++ b/blood/ui_app/core/way_out.blood
+@@ -26,7 +26,7 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
+ /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+-        name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+-        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
++        name: called.clone(), bell, local: true, tailcat: false, relay_only: false, reads_map: false,
++        kind: TESTS.clone(), port: 0, identity: vault.text.own(identity), area: "", roots: "",
+     }
+ }
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index fcbeb2e4..f14c90ee 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -179,7 +179,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
+             // VultiMacApp.swift:38; the first size is the system's choice there.
+             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
+                 kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
+-                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
++                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: false
+             })
+             sh.remember_frame("main")
+             sh.on_change { info => .Size { info } }

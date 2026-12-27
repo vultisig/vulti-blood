@@ -1,0 +1,34 @@
+milliseconds since the process was made, and since the step before; the middle of 9, 9, 3 and 3 starts
+                                                               as usual       Metal beside          never run  never run, beside
+the program's own first code                               4.7     +4.7       4.9     +4.9     278.7   +278.7     325.5   +325.5
+the app's first question                                   5.2     +0.6       5.5     +0.6     279.8     +1.1     326.8     +1.3
+Metal: begun on another thread                                        -       5.5     -0.0                  -     326.6     -0.2
+the system's look, asked by the app                        8.5     +3.2       8.4     +2.9     317.4    +37.6     348.4    +21.8
+beside: the device                                                    -      13.1     +4.7                  -     375.6    +27.2
+beside: a page's other pipelines                                      -      14.8     +1.7                  -     377.2     +1.6
+the app asked for a window                                45.7    +37.2      49.5    +34.8     402.2    +84.8     430.6    +53.4
+the application object                                    49.1     +3.5      53.0     +3.4     404.8     +2.6     433.3     +2.7
+Blood's own menus                                         52.6     +3.5      57.0     +4.1     408.6     +3.8     436.9     +3.5
+launching finished                                        61.0     +8.4      65.7     +8.7     416.6     +8.0     445.2     +8.4
+which program was in front                                61.2     +0.1      65.8     +0.1     416.8     +0.1     445.3     +0.1
+the system's look, and watching it                        61.4     +0.2      66.1     +0.3     417.0     +0.2     445.6     +0.2
+the window                                                88.8    +27.4      86.2    +20.1     442.2    +25.3     465.8    +20.2
+the vibrancy view                                         88.9     +0.1      86.3     +0.1     442.3     +0.1     465.9     +0.1
+the page's view                                           89.4     +0.5      86.8     +0.5     442.8     +0.5     466.4     +0.5
+Metal: the device                                         89.6     +0.2      86.8     +0.0     443.0     +0.2     466.4     +0.0
+Metal: the queue                                          90.0     +0.4      86.8     +0.0     443.5     +0.4     466.4     +0.0
+Metal: before the shaders                                 90.0     +0.0      13.6    -73.2     443.5     +0.0     376.1    -90.3
+Metal: the shaders' hash                                  90.1     +0.0      13.7     +0.0     443.5     +0.1     376.1     +0.1
+Metal: the shaders                                        90.1     +0.1      13.7     +0.1     443.6     +0.1     376.2     +0.1
+Metal: the first pipeline                                 90.7     +0.5      14.5     +0.7     444.2     +0.5     376.8     +0.6
+accessibility and the display's clock                     94.3     +3.6      90.5    +76.1     448.3     +4.1     472.8    +95.9
+the first font                                            94.7     +0.4      91.0     +0.4     449.0     +0.7     473.4     +0.6
+first frame: laid out                                     95.3     +0.6      91.7     +0.7     449.7     +0.7     474.1     +0.7
+first frame: its letters                                  96.3     +1.0      92.7     +1.0     450.7     +1.0     475.1     +1.0
+first frame: a picture to draw into                       97.0     +0.7      93.3     +0.6     451.3     +0.6     475.7     +0.6
+first frame: the other pipelines                          97.2     +0.2      93.3     +0.0     451.5     +0.2     475.8     +0.0
+first frame: handed over                                 102.4     +5.2      98.5     +5.1     457.0     +5.5     481.3     +5.5
+the window is ordered front                              114.5    +12.2     110.4    +11.9     468.4    +11.5     492.8    +11.5
+the app's own menus are asked for                        114.5     +0.0     110.4     +0.0     468.5     +0.0     492.8     +0.0
+SEEN: the window server shows the window                 147.9    +33.4     144.9    +34.5     503.0    +34.5     528.1    +35.3
+exit 0

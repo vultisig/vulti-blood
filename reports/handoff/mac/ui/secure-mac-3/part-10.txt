@@ -1,0 +1,4 @@
+cover-a: last picture with the password 52 ms after Lock, first without 61 ms; pictures after coming back 716, with the password 0
+cover-b: last picture with the password 57 ms after Lock, first without 66 ms; pictures after coming back 559, with the password 0
+min-a: last picture with the password 52 ms after Lock, first without 61 ms; pictures after coming back 590, with the password 0
+min-b: last picture with the password 68 ms after Lock, first without 77 ms; pictures after coming back 636, with the password 0

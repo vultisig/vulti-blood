@@ -1,0 +1,14 @@
+== with U+F716, 10, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 9 bytes, 9 UTF-16 units; as expected: NO; key window yes, secure input ON
+== a first half alone between letters: lamp, D83D, amber, by a unit each
+posted hex:6C,61,6D,70,D83D,61,6D,62,65,72, a unit each
+holds 10 characters, 0 bytes, 10 UTF-16 units; as expected: NO; key window yes, secure input ON
+== a second half alone between letters: lamp, DD11, amber, by a unit each
+posted hex:6C,61,6D,70,DD11,61,6D,62,65,72, a unit each
+holds 10 characters, 0 bytes, 10 UTF-16 units; as expected: NO; key window yes, secure input ON
+== e and a combining accent, 9, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 11 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== after Cmd+A, Delete
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: NO; key window yes, secure input ON
