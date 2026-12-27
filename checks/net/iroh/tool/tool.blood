@@ -197,9 +197,10 @@ fn dial(seed: [u8; 32], relay: str, server: [u8; 32], port: u16, size: u64) need
     let l = if relay.is_empty() { open_line(0)? } else { open_relay(relay, seed, random)? }
     defer close_line(move l)
     if !relay.is_empty() { l.relay[0].peers.push(server) }
+    let fresh = std.sys.Random.bytes(64)?
     let config = bquic.ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: [ALPN] }
     let start = now()
-    let c = bquic.Connection.client(move config, if relay.is_empty() { std.sys.SocketAddr.localhost(port) } else { made_up(0) }, random, start, std.time.Timestamp { ns: 0 }, .None, .Some(bquic.tls.RawClient.new(seed, server))) catch { e => fail Oops { why: "$e" } }
+    let c = bquic.Connection.client(move config, if relay.is_empty() { std.sys.SocketAddr.localhost(port) } else { made_up(0) }, random, start, std.time.Timestamp { ns: 0 }, .None, .Some(bquic.tls.RawClient.new(seed, server, fresh.view_of()))) catch { e => fail Oops { why: "$e" } }
     defer c.wipe()
     let (heard, out) = (bquic.Batch.new(), bquic.Batch.new())
     let stream: Option<bquic.Stream> = .None
@@ -296,6 +297,7 @@ fn serve(seed: [u8; 32], relay: str, port: u16, seconds: u64) needs { std.sys.Ne
         }
         if over { return }
         hear(mut l, e.deadline(), mut heard)?
+        if !heard.items.is_empty() && e.wants_random() > 0 { e.add_random(std.sys.Random.bytes(e.wants_random())?.view_of()) }
         e.receive(mut heard, now())
         e.expire(now())
     }

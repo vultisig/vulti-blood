@@ -31,6 +31,8 @@ pub struct ServerConfig {
     pub alpn: Vec<str>
     /// VULTI: raw public keys in place of certificates, on both sides: see `bquic.tls.ServerConfig`. There are no tickets then,
     /// whatever `ticket_lifetime` says.
+    ///
+    /// Each connection then takes 64 bytes of the system's randomness: see `Endpoint.add_random`.
     pub raw_keys: bool = false
     /// How long nothing may arrive before a connection ends, at least 1 ms. The client can shorten it, and
     /// it is never less than three probe timeouts (RFC 9000 section 10.1).
@@ -111,6 +113,8 @@ priv struct ServerSecrets {
     pub id: bquic.tls.ConnectionId
     pub reset_token: [u8; 16]
     pub seed: [u8; 32]
+    /// VULTI: with raw public keys, ML-KEM's 32 random bytes.
+    pub fresh: Vec<u8> = []
 }
 
 /// A connection for a client that is yet to be heard. Hand it the datagram that `first` is from: if there
@@ -124,7 +128,7 @@ priv fn server_connection(
     max_datagram: u64,
     connect_by: std.time.Instant,
     first: FirstPacket,
-    secrets: ServerSecrets,
+    move secrets: ServerSecrets,
     move keys: FirstKeys,
     now: std.time.Instant,
 ) -> Connection fails { bquic.tls.ParameterError } {
@@ -147,10 +151,12 @@ priv fn server_connection(
         initial_source_connection_id: secrets.id,
         ..parameters
     }
+    defer std.mem.volatile_zero(mut secrets.seed)
+    defer std.mem.volatile_zero_slice(mut secrets.fresh)
     let tls_seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut tls_seed)
     tls.hkdf_expand(.Sha256, secrets.seed, "tls", mut tls_seed)
-    let handshake = bquic.tls.ServerHandshake.new(config, own, tls_seed) catch { fault => {
+    let handshake = bquic.tls.ServerHandshake.new(config, own, tls_seed, std.mem.replace(mut secrets.fresh, [])) catch { fault => {
         wipe_first_keys(move keys)
         fail fault
     } }

@@ -1,0 +1,83 @@
+/// VULTI: an `Endpoint` with raw public keys, and where the randomness of its connections comes from.
+namespace bquic
+
+priv fn raw_endpoint() -> Endpoint fails { BadServerConfig } {
+    Endpoint.new(ServerConfig { identities: [bquic.tls.raw_identity([0x51; 32])], alpn: ["echo"], raw_keys: true }, [5; 32])?
+}
+
+priv fn raw_connection(seed: u8) -> Connection fails { BadClientConfig } {
+    let config = ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: ["echo"] }
+    Connection.client(move config, std.sys.SocketAddr.localhost(4433), [seed; 32], at_ms(0), std.time.Timestamp { ns: 0 }, .None,
+        .Some(bquic.tls.RawClient.new([0x52; 32], std.crypto.ed25519_public([0x51; 32]), [seed; 64])))?
+}
+
+/// Passes datagrams between the two until neither has any.
+priv fn talk(mut c: Connection, mut e: Endpoint, port: u16, ms: u64) {
+    let (out, moved) = (Batch.new(), Batch.new())
+    for _ in 0..50 {
+        let quiet = true
+        while c.transmit(mut out, at_ms(ms)) {
+            for i in 0..out.items.len() { moved.push(datagram_bytes(out, i), std.sys.SocketAddr.localhost(port)) }
+            c.sent(mut out, out.items.len(), at_ms(ms))
+            e.receive(mut moved, at_ms(ms))
+            quiet = false
+        }
+        while e.transmit(mut out, at_ms(ms)) {
+            for i in 0..out.items.len() { moved.push(datagram_bytes(out, i), std.sys.SocketAddr.localhost(4433)) }
+            e.sent(mut out, out.items.len(), at_ms(ms))
+            c.receive(mut moved, at_ms(ms))
+            quiet = false
+        }
+        if quiet { return }
+    }
+}
+
+test "each connection takes 64 bytes of its own, and none begins without" {
+    let e = raw_endpoint()?
+    defer e.wipe()
+    assert e.wants_random() == 4096
+    // Nobody brought any: the client hears nothing, and no place is taken for good.
+    let c = raw_connection(1)?
+    defer c.wipe()
+    talk(mut c, mut e, 5001, 0)
+    assert e.connection_count() == 0 && c.event() is .None && !c.connected
+    // Half of what one takes isn't enough either.
+    e.add_random(Vec.filled(32, 7u8).view_of())
+    let half = raw_connection(2)?
+    defer half.wipe()
+    talk(mut half, mut e, 5002, 0)
+    assert e.connection_count() == 0 && !half.connected
+    e.add_random(Vec.filled(4096, 9u8).view_of())
+    let before = e.random.len()
+    let d = raw_connection(3)?
+    defer d.wipe()
+    talk(mut d, mut e, 5003, 0)
+    assert d.connected && e.connection_count() == 1 && e.random.len() == before - 64
+    assert e.event() is .Some((id, .Connected)) && e.connection(id) is .Some(s) && s.client_info() is .Some(i) && i.key is .Some(k) && std.bytes.eq(k.bytes, std.crypto.ed25519_public([0x52; 32]))
+    // More packets of the same client take no more.
+    talk(mut d, mut e, 5003, 10)
+    assert e.random.len() == before - 64
+}
+
+test "what an endpoint keeps doesn't lead to a connection's keys" {
+    // Two endpoints from the same seed, which got different bytes: all they send after the client's hello differs. Were the
+    // connection's seed made from the endpoint's, ServerHello's random would be the same.
+    let first: Vec<Vec<u8>> = []
+    for fill in [1u8, 2] {
+        let e = raw_endpoint()?
+        defer e.wipe()
+        e.add_random(Vec.filled(4096, fill).view_of())
+        let c = raw_connection(3)?
+        defer c.wipe()
+        let (out, moved) = (Batch.new(), Batch.new())
+        while c.transmit(mut out, at_ms(0)) {
+            for i in 0..out.items.len() { moved.push(datagram_bytes(out, i), std.sys.SocketAddr.localhost(5001)) }
+            c.sent(mut out, out.items.len(), at_ms(0))
+        }
+        e.receive(mut moved, at_ms(0))
+        first.push(ring_run(e.slots[0].connection[0].output[0].ring, ByteRange { start: 0, end: 1200 }).to_vec())
+    }
+    // Type, length and version, then the random.
+    assert first[0].len() >= 38 && first[1].len() == first[0].len() && std.bytes.eq(first[0].view_of()[..6], first[1].view_of()[..6])
+    assert !std.bytes.eq(first[0].view_of()[6..38], first[1].view_of()[6..38])
+}

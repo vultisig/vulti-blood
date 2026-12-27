@@ -75,6 +75,7 @@ priv linear struct Slot {
 /// What an endpoint derives from its seed.
 priv struct EndpointKeys {
     /// For connection IDs, the seeds of connections and the noise in a Stateless Reset.
+    /// VULTI: not the seeds with raw public keys. Those are `Endpoint.random`.
     priv making: [u8; 32] = [0; 32]
     /// For Stateless Reset tokens (RFC 9000 section 10.3.2).
     priv resets: [u8; 32] = [0; 32]
@@ -152,6 +153,8 @@ pub linear struct Endpoint {
     priv stray_cores: Vec<u64> = []
     /// Lent to the connection that reads or builds packets, so that the others don't each need one.
     priv lent: LentBuffers = LentBuffers {}
+    /// VULTI: random bytes from the system, taken from the end and zeroed as they go.
+    priv random: Vec<u8> = []
 }
 
 /// The most parts that `Endpoint.split` makes.
@@ -456,6 +459,7 @@ pub fn Endpoint.wipe(move e: Endpoint) {
     std.mem.volatile_zero(mut e.keys.resets)
     std.mem.volatile_zero(mut e.keys.retries)
     std.mem.volatile_zero(mut e.keys.cores)
+    std.mem.volatile_zero_slice(mut e.random)
     for i in 0..e.slots.len() { if !e.slots[i].connection.is_empty() { leave_slot(e, i) } }
     let Endpoint { tls: shared, slots, places, .. } = e
     release_places(move places)
@@ -565,6 +569,41 @@ priv fn remove_connection(mut e: Endpoint, i: u64) {
 }
 
 /// Bytes that nobody can guess without the seed, different each time.
+/// VULTI: how many bytes of the system's randomness each connection takes with `ServerConfig.raw_keys`: half for its seed, half
+/// for ML-KEM.
+priv const RANDOM_EACH: u64 = 64
+
+/// VULTI: how many bytes `add_random` should bring before the next `receive`, so that all clients in a batch can be taken. 0
+/// without raw public keys.
+///
+/// Without raw keys the seeds of connections all come from the endpoint's own seed, which stays for as long as it runs: whoever
+/// got hold of it could work out the keys of every connection that there was. iroh draws new ones for each, and so it is here.
+pub fn Endpoint.wants_random(e: Endpoint) -> u64 {
+    if !bquic.tls.has_raw_keys(e.tls) { return 0 }
+    (64 * RANDOM_EACH).saturating_sub(e.random.len())
+}
+
+/// VULTI: brings random bytes from the system. The caller wipes its own copy. A client for whom there are none left is ignored, and
+/// tries again.
+pub fn Endpoint.add_random(mut e: Endpoint, bytes: [u8]) {
+    // In a new buffer, or a growing one would leave a copy behind.
+    let all: Vec<u8> = Vec.with_capacity(e.random.len() + bytes.len())
+    for b in e.random { all.push(b) }
+    for b in bytes { all.push(b) }
+    std.mem.volatile_zero_slice(mut e.random)
+    e.random = all
+}
+
+/// Takes 32 of them into `out`. False if there aren't as many.
+priv fn take_random(mut e: Endpoint, mut out: [u8]) -> bool requires out.len == 32 {
+    if e.random.len() < 32 { return false }
+    let at = e.random.len() - 32
+    let _ = std.slice.copy_bytes(mut out, e.random.view_of()[at..])
+    std.mem.volatile_zero_slice(mut e.random[at..at + 32])
+    e.random.truncate(at)
+    true
+}
+
 priv fn make_secret(mut e: Endpoint) -> [u8; 32] {
     e.made += 1
     let count: [u8; 8] = [0; 8]
