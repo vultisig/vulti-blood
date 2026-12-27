@@ -13,7 +13,7 @@ iroh gets a TLS handshake of its own under `blood/net/iroh/`, over `CRYPTO` byte
 |---|---|
 | Key schedule, labels, transcript | `tls.KeySchedule` (`early`, `enter_handshake`, `enter_master`, `derive`, `wipe`), `tls.hkdf_extract`, `tls.hkdf_expand_label` (QUIC's `quic key`, `quic iv`, `quic hp`, `quic ku` too), `tls.Sha2` (`fork` for a transcript) |
 | The hybrid group's secret | **new: `KeySchedule.enter_handshake_hybrid(both)`**, ML-KEM's 32 bytes, then X25519's. RAN: a test against HKDF by hand; 224 of 224 in `blood/net` |
-| ML-KEM, both sides | `blood/mlkem`: `keygen_internal`, `encaps`, `decaps_internal`; `check_ek` before `encaps`. X25519 from `std.crypto`; a secret of zero is refused by the caller. How the client's side is done: `tls/hybrid.blood` |
+| ML-KEM, both sides | `blood/mlkem`: `keygen_internal`, `encaps`, `decaps_internal`; `check_ek` before `encaps`. X25519 from `std.crypto`; a secret of zero is refused by the caller. How the client's side is done: `tls/hybrid.blood`, with 64 random bytes of its own since 27 Dec |
 | Packets | `tls.AeadKey.seal` and `open`, three suites. The nonce is the caller's: with multipath it has the path's number in it (`iroh-wire.md` section 2) |
 | Ed25519 | `tls.ServerKey.ed25519` signs; `std.crypto.ed25519_verify_bytes` verifies and refuses S out of range, encodings that are not canonical and keys outside the prime-order group. iroh uses dalek's `verify_strict`: hold the two against each other, small orders included |
 | The key's 44 bytes (SPKI) | a fixed prefix of 12 and the key, compared whole: no DER reader |

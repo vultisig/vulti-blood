@@ -36,25 +36,25 @@ const MAX_EARLY: u64 = 65_536
 /// One connection. Linear: end it with `close`, which wipes its keys.
 pub linear struct Channel { phase: Phase, rx: std.bytes.Bytes, outside: bool, hybrid: bool, relay: Option<[u8; 32]> }
 
-/// For the relay `host`; `cert` and `insecure` as the map or address has them. `seed`: 32 new random
-/// bytes, for this connection alone; the caller wipes its copy.
-pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
-    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(move roots), false, seed, now)?
+/// For the relay `host`; `cert` and `insecure` as the map or address has them. `random`: 96 new random
+/// bytes, for this connection alone, the last 64 ML-KEM's; the caller wipes its copy.
+pub fn Channel.new(host: str, cert: str, insecure: bool, move roots: tls.TrustStore, random: [u8; 96], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(move roots), false, random, now)?
 }
 
 /// The same with roots that others use as well: this reference to them is the channel's.
-pub fn Channel.shared(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
-    make(host, cert, insecure, move roots, false, seed, now)?
+pub fn Channel.shared(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, random: [u8; 96], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, move roots, false, random, now)?
 }
 
 /// The same where the system does not tell its roots (iOS), but judges a chain it is shown: once the handshake is through,
 /// `question` has the server's chain and `ready` stays false, nothing is sent or read, until `verdict`. What Blood can check
 /// it still does: the certificate's name, time and use, and that the server has its key.
-pub fn Channel.judged(host: str, cert: str, insecure: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
-    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(tls.TrustStore.new()), true, seed, now)?
+pub fn Channel.judged(host: str, cert: str, insecure: bool, random: [u8; 96], now: std.time.Timestamp) -> Channel fails { Error } {
+    make(host, cert, insecure, std.sync.Shared.new<tls.TrustStore>(tls.TrustStore.new()), true, random, now)?
 }
 
-fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, outside: bool, seed: [u8; 32], now: std.time.Timestamp) -> Channel fails { Error } {
+fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.TrustStore>, outside: bool, random: [u8; 96], now: std.time.Timestamp) -> Channel fails { Error } {
     if insecure || (!cert.is_empty() && cert != host) {
         roots.release()
         fail .NotSupported
@@ -63,18 +63,22 @@ fn make(host: str, cert: str, insecure: bool, move roots: std.sync.Shared<tls.Tr
         roots.release()
         fail Error.BadHost
     } }
+    let seed: [u8; 32] = [0; 32]
+    let fresh: [u8; 64] = [0; 64]
+    defer { std.mem.volatile_zero_slice(mut seed); std.mem.volatile_zero_slice(mut fresh) }
+    let _ = std.slice.copy_bytes(mut seed, random[0..32])
+    let _ = std.slice.copy_bytes(mut fresh, random[32..96])
     let hs = if outside {
         roots.release()
-        tls.TlsHandshake.client(tls.ClientConfig { server_name, roots: tls.TrustStore.new(), judged_outside: true, hybrid: true }, seed, now)
+        tls.TlsHandshake.client(tls.ClientConfig { server_name, roots: tls.TrustStore.new(), judged_outside: true }, seed, now)
     } else {
         let c = tls.Client.from_shared(server_name, move roots, [], [])
-        c.offer_hybrid()
         c.tell_certs()
         let h = c.handshake(seed, now)
         c.close()
         h
     }
-    Channel { phase: .Shaking { hs }, rx: std.bytes.Bytes.new(), outside, hybrid: false, relay: .None }
+    Channel { phase: .Shaking { hs: hs.offer_hybrid(fresh) }, rx: std.bytes.Bytes.new(), outside, hybrid: false, relay: .None }
 }
 
 /// Whether the keys come from X25519 and ML-KEM-768 together, once the handshake is through; if not, from a group the server knew.

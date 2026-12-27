@@ -264,8 +264,8 @@ priv fn hs_accept(mut st: HelloSent, suite: CipherSuite, key_share: Option<HsRea
     if st.group is .X25519Mlkem768 {
         let both: [u8; 64] = [0; 64]
         defer zeroize_bytes(mut both)
-        hybrid_shared(st.plan.seed, msg[share.at..share.end], mut both)?
-        zeroize_bytes(mut st.plan.seed)
+        hybrid_shared(st.plan.seed, st.plan.fresh, msg[share.at..share.end], mut both)?
+        hs_wipe_plan(mut st.plan)
         st.transcript.push_bytes(msg)
         let schedule = KeySchedule.early(suite.hash())
         hybrid_enter(mut schedule, mut both)
@@ -283,7 +283,7 @@ priv fn hs_accept(mut st: HelloSent, suite: CipherSuite, key_share: Option<HsRea
         }
     }
     // The seed's last use: every private key and random byte of this handshake came from it.
-    zeroize_bytes(mut st.plan.seed)
+    hs_wipe_plan(mut st.plan)
     st.transcript.push_bytes(msg)
     let schedule = KeySchedule.early(suite.hash())
     hs_enter_handshake(mut schedule, mut shared)
