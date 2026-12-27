@@ -59,7 +59,10 @@ static NSData *marked(void) {
 uint64_t probe_search(void) {
     enum { STEP = 1 << 20 };
     static uint8_t buf[STEP + 7];
-    const uint64_t mine = (uint64_t)buf, hide = 0x0101010101010101ull * HIDE;
+    const uint64_t mine = (uint64_t)buf;
+    // Read anew each time: else the compiler turns the comparison round and keeps the mark itself on the stack, where the
+    // search then finds it.
+    static volatile uint64_t hide = 0x0101010101010101ull * HIDE;
     uint64_t want[6], found = 0, seen = 0;
     memcpy(want, HIDDEN, 48);
     mach_vm_address_t at = 0;
@@ -290,20 +293,6 @@ static bool written_alone(NSData *bytes) {
     return ok;
 }
 
-// The same provider with the bytes handed over at once, not when asked for: whether that is what fails.
-static NSFilePromiseProvider *eager_provider(NSData *bytes) {
-    NSFilePromiseProvider *p = picture_provider(bytes);
-    Class base = object_getClass(p), c = NSClassFromString(@"ProbeEager");
-    if (!c) {
-        c = objc_allocateClassPair(base, "ProbeEager", 0);
-        SEL sel = @selector(writingOptionsForType:pasteboard:);
-        IMP now = imp_implementationWithBlock(^NSPasteboardWritingOptions(id me, NSPasteboardType t, NSPasteboard *b) { (void)me; (void)t; (void)b; return 0; });
-        class_addMethod(c, sel, now, method_getTypeEncoding(class_getInstanceMethod(base, sel)));
-        objc_registerClassPair(c);
-    }
-    object_setClass(p, c);
-    return p;
-}
 @interface ProbeGiver : NSObject <NSPasteboardItemDataProvider>
 @property(strong) NSData *bytes;
 @end
@@ -422,7 +411,7 @@ static void plan_check(void) {
     step(^{ verdict(@"date field: Tab at its end gives the keyboard back to Blood", window().firstResponder == canvas() && noted(@"native 8 false")); });
     static FakeDrag *picture;
     static uint64_t appkit_left;
-    static NSTask *asked, *eager, *plain;
+    static NSTask *asked, *plain;
     step(^{
         verdict(@"status item: there, and an item of it reaches the app", noted(@"status"));
         picture = fake(100, 150);
@@ -462,13 +451,12 @@ static void plan_check(void) {
         NSPasteboardItem *it = [[NSPasteboardItem alloc] init];
         [it setDataProvider:giver forTypes:@[ NSPasteboardTypePNG ]];
         asked = offer(@"Blood's provider", picture_provider(bytes), bytes);
-        eager = offer(@"the same, bytes at once", eager_provider(bytes), bytes);
         plain = offer(@"a plain item that gives when asked", it, bytes);
     });
     step(^{});
     step(^{});
     step(^{
-        printf("    another program got: from Blood's provider %s, with bytes at once %s, from a plain item %s\n", came(asked), came(eager), came(plain));
+        printf("    another program got: from Blood's provider %s, from a plain item %s\n", came(asked), came(plain));
         verdict(@"picture dragged to a program: another process gets every byte", asked && !asked.isRunning && asked.terminationStatus == 0);
     });
     step(^{

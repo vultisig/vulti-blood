@@ -8,6 +8,7 @@ xcrun clang -fobjc-arc -O2 -Wall "$here/parts.m" -framework Cocoa -framework Met
 xcrun clang -fobjc-arc -O2 -Wall "$here/bare.m" -framework Cocoa -framework Metal -framework QuartzCore -o "$out/bare"
 echo "== one after another, the copy pass first"; "$out/parts" "$lib" ladder first=copy
 echo "== one after another, the pipelines first"; "$out/parts" "$lib" ladder first=pipelines
+echo "== the glyph upload"; "$out/parts" "$lib" upload
 for d in nothing pipelines queue; do echo "== let go: $d"; "$out/parts" "$lib" letgo=$d; done
 sizes() { # name, pid: how large the driver's blocks are, and how many of each
   echo "== blocks of owned unmapped (graphics): $1"

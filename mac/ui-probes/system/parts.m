@@ -1,6 +1,7 @@
 // What Blood's own graphics memory is made of. A bare Metal window, without Blood, takes on what Blood's renderer has, one thing at a
 // time, and says what each costs. Shaders and blending are Blood's own; what is drawn is one full-window rectangle a pipeline.
 //   parts <shaders.metallib> ladder [first=copy|pipelines]     one after another, then still, then at ever slower rates
+//   parts <shaders.metallib> upload                             a glyph atlas filled by a copy pass, and by a render pass in its place
 //   parts <shaders.metallib> letgo=nothing|pipelines|queue     all at once, then still after dropping that much
 #import <Cocoa/Cocoa.h>
 #include "gputrace.h"
@@ -15,11 +16,11 @@ static id<MTLCommandQueue> g_queue;
 static id<MTLLibrary> g_lib;
 static CAMetalLayer *g_layer;
 static id<MTLRenderPipelineState> g_pipe[PIPES];
-static bool g_use[PIPES], g_copy, g_second;
+static bool g_use[PIPES], g_copy, g_second, g_fill;
 static id<MTLTexture> g_atlas;
 static id<MTLBuffer> g_inst, g_uni, g_stage;
 static double g_took_ms = -1;
-static dispatch_source_t g_timer;
+static dispatch_source_t g_timer, g_once;
 
 static NSString *option(NSString *name, NSString *otherwise) {
     for (NSString *a in NSProcessInfo.processInfo.arguments)
@@ -73,6 +74,13 @@ static void draw(void) {
             [b copyFromBuffer:g_stage sourceOffset:0 sourceBytesPerRow:64 sourceBytesPerImage:64 * 64 sourceSize:MTLSizeMake(64, 64, 1)
                     toTexture:g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
             [b endEncoding];
+        }
+        if (g_fill) { // what an upload by drawing would need: the atlas as it is, drawn into, kept
+            MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
+            p.colorAttachments[0].texture = g_atlas;
+            p.colorAttachments[0].loadAction = MTLLoadActionLoad;
+            p.colorAttachments[0].storeAction = MTLStoreActionStore;
+            [[cb renderCommandEncoderWithDescriptor:p] endEncoding];
         }
         for (int pass = 0; pass < (g_second ? 2 : 1); pass++) {
             MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -135,7 +143,7 @@ static void step_pipes(void) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc < 3) { fprintf(stderr, "parts <shaders.metallib> ladder | letgo=nothing|pipelines|queue\n"); return 2; }
+        if (argc < 3) { fprintf(stderr, "parts <shaders.metallib> ladder | upload | letgo=nothing|pipelines|queue\n"); return 2; }
         NSString *drop = option(@"letgo", @"");
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -177,6 +185,27 @@ int main(int argc, char **argv) {
                 if ([drop isEqual:@"queue"]) g_queue = nil;
             });
             for (int k = 0; k < 8; k++) step(@"  half a second later", 0.5, ^{});
+        } else if ([NSProcessInfo.processInfo.arguments containsObject:@"upload"]) {
+            step(@"quads and glyphs drawn, 20 frames a second", 1.5, ^{ make_atlas(); make_pipe(0); make_pipe(2); g_use[0] = g_use[2] = true; every(0.05); });
+            step(@"a render pass into the atlas in each frame", 1.5, ^{ g_fill = true; });
+            step(@"a copy pass in its place", 1.5, ^{ g_fill = false; g_copy = true; });
+            step(@"no upload any more, drawing goes on", 0.5, ^{ g_copy = false; });
+            for (int k = 0; k < 5; k++) step(@"  half a second later", 0.5, ^{});
+            step(@"one copy pass a second", 3.0, ^{
+                g_once = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+                dispatch_source_set_timer(g_once, DISPATCH_TIME_NOW, NSEC_PER_SEC, NSEC_PER_MSEC);
+                dispatch_source_set_event_handler(g_once, ^{ g_copy = true; draw(); g_copy = false; });
+                dispatch_resume(g_once);
+            });
+            step(@"still", 3.0, ^{ dispatch_source_cancel(g_once); every(0); });
+            for (int k = 0; k < 3; k++) {
+                step(@"one frame after a rest, no upload", 0.4, ^{ draw(); });
+                step(@"  still", 3.0, ^{});
+                step(@"one frame after a rest, a copy pass in it", 0.4, ^{ g_copy = true; draw(); g_copy = false; });
+                step(@"  still", 3.0, ^{});
+                step(@"one frame after a rest, a render pass into the atlas in it", 0.4, ^{ g_fill = true; draw(); g_fill = false; });
+                step(@"  still", 3.0, ^{});
+            }
         } else {
             step(@"an empty pass, 20 frames a second", 1.5, ^{ every(0.05); });
             if ([option(@"first", @"copy") isEqual:@"copy"]) { step_copy(); step_pipes(); }

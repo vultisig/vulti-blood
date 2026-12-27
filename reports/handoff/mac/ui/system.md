@@ -1,14 +1,13 @@
 # For the Mac agent: menus, look, files, links and native views (topic system)
 
-Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. Mac runs so far: `system-mac.md` (24 checks passed) and `system-mac-2.md`
-(41 of 42, one test failed). **Next: steps 1 and 2 again; they answer what the second run left open:**
+Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. Mac runs so far: `system-mac.md`, `system-mac-2.md`, `system-mac-3.md`
+(tests 37 of 37 and 94 of 94, checks 47 of 49, memory and menu words read). **Next: step 2, and in step 4 the short run of `parts`.**
 
-| Second run | Cause | Now |
+| Third run | Cause | Now |
 |---|---|---|
-| The quit test ends with 68 | a fault of the toolkit's, found by reading and shown on Linux only for the queue itself: a system event nobody reads ended every wait at once, so the run loop, and the quit in it, got no turn. It takes a program that never reads system events and has no window; an app on `ui.app` reads them | mended; step 1 must pass whole |
-| 30,720 lines about colour spaces | the probe's own test picture, painted with a named system colour. No picture of Blood's | mended; there should be none |
-| 18 pieces of the mark in memory | not yet known. One copy (6) was the probe's own, made just before it searched. The mark is 48 made-up bytes behind the test picture's end; the search looks for them in six pieces | the probe wipes its copy, first lets AppKit read the picture without Blood, and says where in memory each piece lies |
-| "dragged to a program: it can take the bytes" fails | not yet known, and not to be told from Linux | another process now takes the bytes, as a real receiver does, from three kinds of offer |
+| "nothing of the pictures' mark before a picture came": 6 pieces in the stack | the probe's search kept the mark in the clear itself: the compiler had turned the comparison round | mended |
+| "dragged to a program: another process gets every byte": nothing | a fault of the toolkit's: the bytes were only promised, and AppKit never asks a file promise's writer for a type of ours. With the bytes given at once, every byte came | mended so |
+| 12 pieces left by AppKit alone, 12 after Blood's drop | 6 of them the search's own; so AppKit keeps one copy of what it read, and Blood adds none | settled |
 
 **Safe to run:** the probe opens a window of its own, takes the front for some 30 seconds, adds one item to the menu bar while it runs and
 reads `/etc/hosts` by name only. It uses no network, no vault and no keychain, and does not touch the clipboard. It keeps one window frame in its own settings and removes it at the end. It starts itself four times as a second process: one puts a made-up picture on a pasteboard of its own, three take it from one. It writes that picture once into a new temporary folder that it deletes. It changes no system setting: light and dark are switched
@@ -39,10 +38,8 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 It must end with **`49 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
-- `N pieces at ..., region kind K`: where the picture's mark lies. Kinds 1 to 12 are malloc. 6 pieces are one copy.
-- `pieces of the pictures' mark left: A by AppKit alone, B after Blood's drop`.
-- `Blood's provider: written .., types ..; read in this process: ..`, the two lines like it, and `another program got: ..`. If only "bytes at once" arrives, the
-  promise is the fault and I change it; if none does, not even the plain item's, it is the probe.
+- `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
+- `Blood's provider: ...; read in this process: ..` and `another program got: ..`: every byte.
 
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
 
@@ -77,37 +74,29 @@ From the second run (`system-mac-2.md`, section 3), and one more to run: what Bl
   50 blocks against 32.
 - **Not the cause:** the see-through canvas, the views behind it, a history of frames. Nor the number of drawables: the 12.3 MB of IOSurface are exactly two of this window's
   (1400 by 1120 pixels, 4 bytes each, 6.3 MB), so at two frames a second the third is never made, and forbidding it changes nothing.
-- **Not shown:** what the 141 MB are for.
 - **What follows for the app:** let a window that shows nothing new stand still. One code that ticks keeps all of it in use (`system-audit.md`, first line).
 
-**To run**, after step 2, some 3 minutes, windows come and go:
+- **What Blood's own part is** (third run): **128 to 132 MB come with the copy pass** that carries new glyphs into the atlas. 8 come with the first pipeline, 4 with the glyphs', 16
+  with the blur's, which only frosted glass needs. Nothing else costs anything to speak of. 173 MB come with any first pass, Blood or not.
+- **Everything goes 1 to 1.5 s after its last use**, by the driver itself. One frame a second keeps it; one every 2 s lets it go in between. Dropping the queue frees it at once, which gains
+  a second and no more. **The first frame after a rest takes 16 to 20 ms, others 1 to 3.**
+
+**To run**, half a minute:
 
 ```sh
-mac/ui-probes/system/parts.sh ~/blood-ui /tmp/sysprobe-out 2>&1 | tee /tmp/parts.txt     # send the whole of it
+xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -framework Metal -framework QuartzCore -o /tmp/parts
+/tmp/parts ~/blood-ui/pkg/ui/mac/shaders.metallib upload        # send the whole of it
 ```
 
-A bare Metal window takes on what Blood's renderer has, one thing at a time, with Blood's own compiled shaders, and says what each adds while it draws 20 frames a second.
-Then Blood's own window, saying what it makes and how the memory follows. The figures come from the process itself (`task_info`, the graphics it is charged for). Before reading
-on, compare one with `vmmap`: Blood's highest should be near the 311 MB of the second run. If not, the ledger counts something else, and only the blocks at the end hold.
-
-| Question | Where it shows | What would follow (the render session's to mend) |
-|---|---|---|
-| Is it the pipelines? | "pipeline .. made" and "and drawn with" add a like amount each, in both orders | fewer pipelines, or one shader for several kinds |
-| Is it the copy pass? Blood uploads glyphs with one, a bare window has none | "a copy pass into it" adds a large step, in both orders | upload glyphs without a copy pass, or only in frames that have new ones |
-| Is it a fixed cost of the first new kind of work? | the large step comes with whatever is first, and moves when the order is turned round | little to gain by removing any one thing |
-| How long until it goes, and does letting go of pipelines or the queue hasten it? | the three "let go" runs, half a second a line | if dropping them helps: let go when a window has stood still. If not: nothing to do, the driver does it |
-| How often may a still window draw? | "one frame every ..": the slowest rate at which the lowest figure falls | the rate a ticking code should keep to |
-| What does it cost to come back? | "last frame" of "one frame after that" | whether letting go would be seen |
-
-What this cannot say: the rectangle it draws is empty, so a cost that comes only with much to draw is missed. Blood's own trace would show that.
+| Question | Where it shows |
+|---|---|
+| Would drawing new glyphs into the atlas cost less than copying them? | "a render pass into the atlas" adds little, "a copy pass in its place" adds 130 |
+| Does the copy pass's part go while drawing goes on? | "no upload any more, drawing goes on" falls by 130 |
+| Is the slow first frame the copy pass's? | "one frame after a rest": the three kinds, three times each |
 
 ## 4b. The words of the standard menus
 
-```sh
-mac/ui-probes/system/menuwords.sh /tmp/sysprobe-out      # half a minute, a window comes and goes eleven times
-```
-
-Send `/tmp/sysprobe-out/menu-words.tsv` whole and what the command prints: some 30 lines for each of 11 languages. If a count is 0, or all languages read alike, say so.
+Read in the third run; they are in `blood/ui_app/screens/d_menus.blood`. `menutable.py <menu-words.tsv> <that file>` compares them again after a new macOS.
 
 ## 5. With a person
 
@@ -138,8 +127,8 @@ Send `/tmp/sysprobe-out/menu-words.tsv` whole and what the command prints: some 
 
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at 14f06bb7: 2,078 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 47 of 47 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 44739c6f: 2,083 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 48 of 48 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
