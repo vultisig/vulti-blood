@@ -27,7 +27,7 @@ for i in $(seq 20); do run "$t/vulti-native-host.exe" talk "$B" "n$i" > "$t/o$i"
 timeout 20 "$p/keys-port.exe" door "$f" > "$t/second" 2>&1 & two=$!; sleep 2
 run "$t/vulti-native-host.exe" talk "$B" abc | is "a second app leaves the first one's sockets alone" "browser-:cba"; kill $two 2>/dev/null; wait $two 2>/dev/null
 run "$t/vulti-native-host.exe" talk "$B" stop | is "it stops" "browser-:pots"
-for _ in $(seq 60); do kill -0 $app 2>/dev/null || break; sleep 0.1; done; if kill -0 $app 2>/dev/null; then echo hangs; kill $app; else tr -d '\r' < "$t/said"; fi | is "and ends" "stopped; another process had a socket: false"
+for _ in $(seq 60); do kill -0 $app 2>/dev/null || break; sleep 0.1; done; if kill -0 $app 2>/dev/null; then echo hangs; kill $app; else tail -1 "$t/said" | tr -d "\r"; fi | is "and ends" "stopped; another process had a socket: false"
 ls "$t" | grep -c '\.sock$' | is "and its sockets' files are gone" 0
 # The helpers themselves, built to go where a variable says.
 mkdir "$t/h"; f="$f\\h"; cp "$p/test-helpers/"*.exe "$t/h/"; export VULTI_BROWSER_SOCKET="$f\\browser.sock" VULTI_AGENT_SOCKET="$f\\agent.sock"

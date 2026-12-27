@@ -33,4 +33,6 @@ ok "the shortcuts are gone" no test -e "$menu"; ok "and the desktop's" no test -
 ok "Windows' list has it no more" test -z "$(reg DisplayVersion)"
 ok "a file that is not ours stays" test -s "$D/mine.txt"
 ok "the vault's folder stays" test "$(cat "$L/$N/slots/a")" = vault
+# What this test made, by name.
+rm "$L/$N/slots/a" "$D/mine.txt"; rmdir "$L/$N/slots" "$L/$N" "$D" 2>/dev/null
 echo "$good went well, $bad did not"; [ $bad = 0 ]
