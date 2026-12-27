@@ -1,0 +1,177 @@
+namespace masks
+
+fn step(x: u64) -> u64 { let a = x ^ (x << 13u64); let b = a ^ (a >> 7u64); b ^ (b << 17u64) }
+
+@inline(never)
+fn slow16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8, how: u8) -> u64 {
+    let r: u64 = 0u64
+    for i in 0..16u64 {
+        let x = a[at + i] == c1
+        let y = b[at + i] == c2
+        let z = if how == 0u8 { x && y } else if how == 1u8 { x || y } else if how == 2u8 { x != y } else { x }
+        if z { r = r | (1u64 << i) }
+    }
+    r
+}
+@inline(never)
+fn and16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x16.load(a, at) == c1) & (std.simd.u8x16.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn or16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x16.load(a, at) == c1) | (std.simd.u8x16.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn xor16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x16.load(a, at) == c1) ^ (std.simd.u8x16.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn one16(a: [u8], at: u64, c1: u8) -> u64 { (std.simd.u8x16.load(a, at) == c1).bitmask().to_u64() }
+@inline(never)
+fn first16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 {
+    let m = ((std.simd.u8x16.load(a, at) == c1) & (std.simd.u8x16.load(b, at) == c2)).bitmask()
+    if m == 0u32 { 99u64 } else { m.trailing_zeros().to_u64() }
+}
+@inline(never)
+fn any16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x16.load(a, at) == c1) & (std.simd.u8x16.load(b, at) == c2)).any() }
+@inline(never)
+fn all16(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x16.load(a, at) == c1) & (std.simd.u8x16.load(b, at) == c2)).all() }
+
+@inline(never)
+fn slow32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8, how: u8) -> u64 {
+    let r: u64 = 0u64
+    for i in 0..32u64 {
+        let x = a[at + i] == c1
+        let y = b[at + i] == c2
+        let z = if how == 0u8 { x && y } else if how == 1u8 { x || y } else if how == 2u8 { x != y } else { x }
+        if z { r = r | (1u64 << i) }
+    }
+    r
+}
+@inline(never)
+fn and32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x32.load(a, at) == c1) & (std.simd.u8x32.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn or32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x32.load(a, at) == c1) | (std.simd.u8x32.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn xor32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x32.load(a, at) == c1) ^ (std.simd.u8x32.load(b, at) == c2)).bitmask().to_u64() }
+@inline(never)
+fn one32(a: [u8], at: u64, c1: u8) -> u64 { (std.simd.u8x32.load(a, at) == c1).bitmask().to_u64() }
+@inline(never)
+fn first32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 {
+    let m = ((std.simd.u8x32.load(a, at) == c1) & (std.simd.u8x32.load(b, at) == c2)).bitmask()
+    if m == 0u32 { 99u64 } else { m.trailing_zeros().to_u64() }
+}
+@inline(never)
+fn any32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x32.load(a, at) == c1) & (std.simd.u8x32.load(b, at) == c2)).any() }
+@inline(never)
+fn all32(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x32.load(a, at) == c1) & (std.simd.u8x32.load(b, at) == c2)).all() }
+
+@inline(never)
+fn slow64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8, how: u8) -> u64 {
+    let r: u64 = 0u64
+    for i in 0..64u64 {
+        let x = a[at + i] == c1
+        let y = b[at + i] == c2
+        let z = if how == 0u8 { x && y } else if how == 1u8 { x || y } else if how == 2u8 { x != y } else { x }
+        if z { r = r | (1u64 << i) }
+    }
+    r
+}
+@inline(never)
+fn and64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x64.load(a, at) == c1) & (std.simd.u8x64.load(b, at) == c2)).bitmask() }
+@inline(never)
+fn or64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x64.load(a, at) == c1) | (std.simd.u8x64.load(b, at) == c2)).bitmask() }
+@inline(never)
+fn xor64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 { ((std.simd.u8x64.load(a, at) == c1) ^ (std.simd.u8x64.load(b, at) == c2)).bitmask() }
+@inline(never)
+fn one64(a: [u8], at: u64, c1: u8) -> u64 { (std.simd.u8x64.load(a, at) == c1).bitmask() }
+@inline(never)
+fn first64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> u64 {
+    let m = ((std.simd.u8x64.load(a, at) == c1) & (std.simd.u8x64.load(b, at) == c2)).bitmask()
+    if m == 0u64 { 99u64 } else { m.trailing_zeros() }
+}
+@inline(never)
+fn any64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x64.load(a, at) == c1) & (std.simd.u8x64.load(b, at) == c2)).any() }
+@inline(never)
+fn all64(a: [u8], b: [u8], at: u64, c1: u8, c2: u8) -> bool { ((std.simd.u8x64.load(a, at) == c1) & (std.simd.u8x64.load(b, at) == c2)).all() }
+
+/// `find` of a needle, a byte at a time
+@inline(never)
+fn slow_find(h: [u8], n: [u8]) -> u64 {
+    let i: u64 = 0u64
+    while i + n.len() <= h.len() {
+        let same = true
+        for j in 0..n.len() { if h[i + j] != n[j] { same = false } }
+        if same { return i }
+        i += 1u64
+    }
+    h.len()
+}
+@export("mk_run")
+pub fn run(seed: u64, mut out: [u64]) -> u64 {
+    let s: u64 = seed
+    let bad: u64 = 0u64
+    let n: u64 = 0u64
+    let some: u64 = 0u64
+    let hits: u64 = 0u64
+    for round in 0..30000u64 {
+        // letters out of `kinds`: few give many hits, one gives a full mask
+        s = step(s)
+        let kinds = 1u64 + (s >> 40u64) % 6u64
+        let a: Vec<u8> = Vec.new()
+        let b: Vec<u8> = Vec.new()
+        for i in 0..80u64 {
+            s = step(s)
+            a.push(97u8 + ((s >> 20u64) % kinds).to_u8())
+            b.push(97u8 + ((s >> 33u64) % kinds).to_u8())
+        }
+        let at = round % 16u64
+        let c1: u8 = 97u8
+        let c2: u8 = 97u8 + (kinds - 1u64).to_u8()
+        let x: [u8] = a.view_of()
+        let y: [u8] = b.view_of()
+        let k16 = slow16(x, y, at, c1, c2, 0u8)
+        if and16(x, y, at, c1, c2) != k16 { bad += 1u64 }
+        if or16(x, y, at, c1, c2) != slow16(x, y, at, c1, c2, 1u8) { bad += 1u64 }
+        if xor16(x, y, at, c1, c2) != slow16(x, y, at, c1, c2, 2u8) { bad += 1u64 }
+        if one16(x, at, c1) != slow16(x, y, at, c1, c2, 3u8) { bad += 1u64 }
+        if first16(x, y, at, c1, c2) != (if k16 == 0u64 { 99u64 } else { k16.trailing_zeros() }) { bad += 1u64 }
+        if any16(x, y, at, c1, c2) != (k16 != 0u64) { bad += 1u64 }
+        if all16(x, y, at, c1, c2) != (k16 == 0xffffu64) { bad += 1u64 }
+        n += 7u64
+        if k16 != 0u64 { some += 1u64 }
+        let k32 = slow32(x, y, at, c1, c2, 0u8)
+        if and32(x, y, at, c1, c2) != k32 { bad += 1u64 }
+        if or32(x, y, at, c1, c2) != slow32(x, y, at, c1, c2, 1u8) { bad += 1u64 }
+        if xor32(x, y, at, c1, c2) != slow32(x, y, at, c1, c2, 2u8) { bad += 1u64 }
+        if one32(x, at, c1) != slow32(x, y, at, c1, c2, 3u8) { bad += 1u64 }
+        if first32(x, y, at, c1, c2) != (if k32 == 0u64 { 99u64 } else { k32.trailing_zeros() }) { bad += 1u64 }
+        if any32(x, y, at, c1, c2) != (k32 != 0u64) { bad += 1u64 }
+        if all32(x, y, at, c1, c2) != (k32 == 0xffff_ffffu64) { bad += 1u64 }
+        n += 7u64
+        if k32 != 0u64 { some += 1u64 }
+        let k64 = slow64(x, y, at, c1, c2, 0u8)
+        if and64(x, y, at, c1, c2) != k64 { bad += 1u64 }
+        if or64(x, y, at, c1, c2) != slow64(x, y, at, c1, c2, 1u8) { bad += 1u64 }
+        if xor64(x, y, at, c1, c2) != slow64(x, y, at, c1, c2, 2u8) { bad += 1u64 }
+        if one64(x, at, c1) != slow64(x, y, at, c1, c2, 3u8) { bad += 1u64 }
+        if first64(x, y, at, c1, c2) != (if k64 == 0u64 { 99u64 } else { k64.trailing_zeros() }) { bad += 1u64 }
+        if any64(x, y, at, c1, c2) != (k64 != 0u64) { bad += 1u64 }
+        if all64(x, y, at, c1, c2) != (k64 == 0xffff_ffff_ffff_ffffu64) { bad += 1u64 }
+        n += 7u64
+        if k64 != 0u64 { some += 1u64 }
+    }
+    for round in 0..6000u64 {
+        s = step(s)
+        let kinds = 2u64 + (s >> 40u64) % 24u64
+        let len = (s >> 12u64) % 700u64
+        let h: Vec<u8> = Vec.new()
+        for i in 0..len { s = step(s); h.push(97u8 + ((s >> 20u64) % kinds).to_u8()) }
+        s = step(s)
+        let m = 1u64 + (s >> 9u64) % 20u64
+        let d: Vec<u8> = Vec.new()
+        for i in 0..m { s = step(s); d.push(97u8 + ((s >> 20u64) % kinds).to_u8()) }
+        // half of them taken from the text itself
+        if round % 2u64 == 0u64 && len > m { s = step(s); let p = (s >> 11u64) % (len - m); for i in 0..m { d[i] = h[p + i] } }
+        let want = slow_find(h.view_of(), d.view_of())
+        if std.bytes.find(h.view_of(), 0u64, h.len(), d.view_of()) != want { bad += 1u64 }
+        n += 1u64
+        if want < len { hits += 1u64 }
+    }
+    if out.len() >= 3u64 { out[0] = n; out[1] = some; out[2] = hits }
+    bad
+}

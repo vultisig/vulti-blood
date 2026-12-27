@@ -1,4 +1,4 @@
-Title: [compiler] arm64: `bitmask()` of two combined 32-lane compares is built a lane at a time
+Title: [compiler] arm64: `bitmask()` of two combined 32-lane compares, taken after a branch, is built a lane at a time
 Labels: bug, compiler
 
 **Version**
@@ -40,8 +40,10 @@ As for one compare: `and` with the weights, `addp`, `fmov`.
 `pairs_mask` has 259 instructions, 64 of them `umov` and 60 `mov v.b[i], w`: both masks go through general registers a byte at a time. With clang 257, 64 and 60. The answers are right.
 
 `emit_lane_movemask` in `compiler/llvm/simd/movemask.blood` writes, for 32 and 64 lanes, `trunc <32 x i8>` to `<32 x i1>`, `sext` back, and then the `shufflevector` into 16-lane chunks. When the
-input is itself an `and` of compares that has another use, LLVM keeps it as a `<32 x i1>`, for which NEON has no register. With the `shufflevector` first and `trunc` and `sext` on each
-`<16 x i8>` chunk, as the wasm32 path does, the same function has 134 instructions and no `umov`.
+input is itself an `and` of compares and its exact mask is taken in a later block than the compares, as `lo` and `hi` are here, LLVM carries a `<32 x i1>` into that block, and NEON has no register for it.
+Without the `if` the same masks are fine. With the `shufflevector` first and then
+`(x & 1) << (i % 8)` on the bytes of each `<16 x i8>` chunk in place of `trunc`, `sext` and the `and` with the weights, the same function has 129 instructions and no `umov`. The price is about 3
+instructions for a 32-lane mask that is fine today (one compare pair, used once: 94 now, 97 then); `trunc` and `sext` on each chunk would cost 5.
 
 The block scan of `std.bytes.find` for needles of 4 to 8 bytes (`scan_pair128`) has this shape, so each hit there pays for it.
 

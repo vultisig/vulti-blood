@@ -4,7 +4,7 @@
 # Afterwards:  . <output folder>/env.sh
 set -eu
 seed=$1 src=$(cd "$2" && pwd); mkdir -p "$3"; out=$(cd "$3" && pwd); here=$(cd "$(dirname "$0")" && pwd)
-want=0236ff9a93e51378d030e6e6fc9da5fd278be712
+want=ee53718285427d23b6ed0186e4393b4339b2b2a2
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU 2>/dev/null || true
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 case "$("$seed" --version)" in "blood 0.0.23 "*) ;; *) echo "the seed must be blood 0.0.23, this is: $("$seed" --version)" >&2; exit 1 ;; esac

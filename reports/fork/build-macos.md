@@ -3,7 +3,7 @@
 For the Mac session (decision 27). 2026-12-26. **No Mac was at hand:** what is marked *here* was run on Linux x86-64, the rest is read from upstream's sources
 and release job. Nothing ships and no cryptographer has reviewed it.
 
-**What:** `vultisig/blood`, branch `vulti/all-0.0.23`, commit `0236ff9a93e51378d030e6e6fc9da5fd278be712`: upstream v0.0.23 and ten commits.
+**What:** `vultisig/blood`, branch `vulti/all-0.0.23`, commit `ee53718285427d23b6ed0186e4393b4339b2b2a2`: upstream v0.0.23 and eleven commits. The eleventh, of 27 December, makes arm64 masks faster; a build of the ten before it (`0236ff9a`) is still right, only slower there.
 
 ## You need
 
@@ -22,7 +22,7 @@ echo "f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355  blood-0.
 tar -xzf blood-0.0.23-macos-arm64.tar.gz -C seed && seed/blood --version                                    # blood 0.0.23 (...)
 
 # 2. The source.
-git clone --branch vulti/all-0.0.23 https://github.com/vultisig/blood src && git -C src rev-parse HEAD      # 0236ff9a...
+git clone --branch vulti/all-0.0.23 https://github.com/vultisig/blood src && git -C src rev-parse HEAD      # ee537182...
 
 # 3. The compiler, its standard library, and the checks. No network.
 <vulti-blood>/reports/fork/build-macos/build.sh ~/blood23/seed/blood ~/blood23/src ~/blood23/fork
@@ -48,7 +48,7 @@ in the `PATH` and prints its hash. **Compare that hash with the fork's:** the st
 **The library needs macOS 14.4.** Blood ignores `MACOSX_DEPLOYMENT_TARGET` below 14.4 without a word and builds for 15.0 (shown here), since its locks use a macOS call that came with 14.4. The script sets 14.4. The app's own
 floor is 14.0 (`apple/project.yml`): **set the app to 14.4 too for this experiment,** or the linker will warn that the library is newer, and the app may not start on 14.0 to 14.3.
 
-## What in our ten commits depends on the platform
+## What in our eleven commits depends on the platform
 
 | Commit | On a Mac |
 |---|---|
@@ -62,6 +62,7 @@ floor is 14.0 (`apple/project.yml`): **set the app to 14.4 too for this experime
 | a50c2e79 inline-copies | nothing special |
 | 78dbe08c scrub warning, `RELEASE_CC` | **the warning for unmarked functions is Linux only.** On a Mac a forgotten mark is silent |
 | 0236ff9a | tests |
+| ee537182 arm64 masks | **arm64 alone.** `bitmask()` of 32 or 64 lanes from the bytes, not from a `<32 x i1>`. `std.bytes.find` had 248 lane moves in its block scan. Here, under qemu: 1,908,000 comparisons of masks and of `std.bytes.find` with plain loops, 0 wrong; lane moves in that archive 618 before, 2 now. A mask that was fine takes about 3 instructions more for 32 lanes. The two SIMD test files with clang 18: 42 tests, 28 fail as they do without the change (most want clang 23), the new one passes, and fails on the old code. **Not timed on arm64** |
 
 *Here,* p256, mldsa and keys, a `@scrub` function and a trap-wiped `Secret` were compiled for `macos-arm64` up to Apple's `libtool`, which Linux lacks. The wipes are in the assembly. The compiler itself
 compiles whole for `macos-arm64` too, and stops where Linux's linker is started in place of Apple's. The script was run on Linux: the compiler it makes is the one built here before, byte for byte (`4f233e4b272e2e36...`), its library seals, and both marks
