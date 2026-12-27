@@ -8,7 +8,7 @@ page.on("clientError", () => {}); const v6 = http.createServer(page.listeners("r
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "p-")); let child;
 if (which === "firefox") {
   const port = 4567; child = spawn(path.join(process.env.GECKOWEBDRIVER ?? "", "geckodriver.exe"), ["--port", String(port)], { stdio: ["ignore", "inherit", "inherit"] });
-  const call = async (p, b) => { const r = await fetch(`http://127.0.0.1:${port}${p}`, { method: "POST", body: JSON.stringify(b) }); const j = await r.json(); if (j.value?.error) { console.log(p, JSON.stringify(j.value).slice(0, 400)); throw new Error(j.value.error); } return j.value; };
+  const call = async (p, b) => { const r = await fetch(`http://127.0.0.1:${port}${p}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json(); if (j.value?.error) { console.log(p, JSON.stringify(j.value).slice(0, 400)); throw new Error(j.value.error); } return j.value; };
   let s; for (let i = 0; i < 4 && !s; i++) { await sleep(3000); s = await call("/session", { capabilities: { alwaysMatch: { "moz:firefoxOptions": { args: ["-headless"], binary: path.join(PF, "Mozilla Firefox/firefox.exe") } } } }).catch((e) => { if (i > 2) throw e; }); }
   console.log("loaded", await call(`/session/${s.sessionId}/moz/addon/install`, { path: ext, temporary: true })); await call(`/session/${s.sessionId}/url`, { url });
 } else {
