@@ -60,6 +60,8 @@ pub fn Screen.kind(s: Screen) -> str {
 /// A page over the list.
 @derive(Eq) pub enum Page {
     Entry { id: str }, Site { name: str }, Settings, Health
+    /// The saves that wait to be approved.
+    Held
     Items { page: app.items.Page }
     Sharing { page: app.sharing.Page }
     System { page: app.system.Page }
@@ -148,6 +150,9 @@ pub enum Msg {
     Site { name: str }
     Settings
     Health
+    /// The saves that wait, and what becomes of one.
+    Held
+    Settle { record: str, how: app.session.Settled }
     Up
     Find
     Escape
@@ -226,6 +231,7 @@ pub enum Do {
     /// Recent is written when the vault locks.
     Lock
     Health
+    Settle { record: str, how: app.session.Settled }
     Get
     AddDevice
     ShowCode
@@ -560,6 +566,7 @@ pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - s.over_li
 pub fn App.over_list(s: App) -> f32 {
     let h = app.sharing.over_list(s) + app.system.over_list(s)
     if s.key_unsaved() { h += s.unsaved_high() }
+    if !s.open.contents.pending.is_empty() { h += HELD_HIGH }
     std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
 }
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
@@ -572,6 +579,8 @@ fn lines_high(text: str, room: f32, pt: f32) -> f32 { ((text.len().to_f32() * pt
 /// The list for the vault, search, sort and kind as they are now.
 pub fn App.fill(mut s: App) {
     if !s.open.there() { return }
+    // Nothing left to review: back to the list.
+    if s.open.contents.pending.is_empty() && !s.path.is_empty() && s.path[0] == .Held { s.path = [] }
     let query = s.fields[SEARCH].value.clone()
     s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
     s.lay_out()
@@ -825,6 +834,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Site { name } => { s.path.push(.Site { name }) }
         .Settings => { s.path = [.Settings] }
         .Health => { s.path = [.Health]; s.todo.push(.Health) }
+        .Held => if !s.open.contents.pending.is_empty() { s.path = [.Held] }
+        .Settle { record, how } => s.todo.push(.Settle { record: move record, how: move how })
         .Up => { s.up() }
         .Find => { s.path = []; c.focus(search_id()) }
         .Escape => {

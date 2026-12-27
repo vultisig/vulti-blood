@@ -17,7 +17,23 @@ pub struct Pending {
     retire: bool = false
     /// An agent's new password, which the site may not have.
     agent_change: bool = false
+    /// The fields an edit sets, by the core's names for them.
+    changes: Vec<str> = []
+    /// SECRET.
+    notes: str = "", note_line: str = ""
+    second_factor: Option<vault.entry.SecondFactor> = .None
+    /// Of a member's Edit of a shared note: its title.
+    title: Option<str> = .None
+    /// The login it is for among the entries, and its password beside that one's.
+    login: Option<u64> = .None
+    was: Was = .Same
 }
+
+/// `PendingPassword`: the same; the login's until then; older than the login's change on that day; a new one.
+@derive(Copy, Eq) pub enum Was { Same, Earlier { until: u64 }, Older { changed: u64 }, New }
+
+/// What becomes of a save that waits (`SaveResolution`).
+@derive(Eq) pub enum Settled { Update { id: str }, AddAsNew, Reject }
 
 pub struct Seen { id: u8, name: str, synced_at: u64, watermark: u64 }
 
@@ -64,7 +80,12 @@ pub fn wipe_entries(mut all: Vec<vault.entry.Entry>) { for e in mut all { wipe_e
 
 pub fn Contents.wipe(mut c: Contents) {
     wipe_entries(mut c.entries)
-    for p in mut c.pending { std.text.zeroize(mut p.password); std.text.zeroize(mut p.host); std.text.zeroize(mut p.username) }
+    for p in mut c.pending {
+        std.text.zeroize(mut p.password); std.text.zeroize(mut p.host); std.text.zeroize(mut p.username)
+        std.text.zeroize(mut p.notes); std.text.zeroize(mut p.note_line)
+        if std.mem.replace(mut p.second_factor, .None) is .Some(f) { let x = f; std.text.zeroize(mut x.detail) }
+        if std.mem.replace(mut p.title, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) }
+    }
     for a in mut c.activity { std.text.zeroize(mut a.site); std.text.zeroize(mut a.name) }
     c = Contents {}
 }
@@ -72,23 +93,35 @@ pub fn Contents.wipe(mut c: Contents) {
 fn read_pending(mut i: mac.wire.In) -> Option<Pending> {
     let p = Pending { record: i.text()?, host: i.text()?, username: i.text()? }
     p.password = i.secret()?
-    let notes = i.secret()?
-    std.text.zeroize(mut notes)
+    p.notes = i.secret()?
     p.edit = i.optional_text()?.is_some()
-    if i.flag()? { let _ = i.text()?; let _ = i.text()? }
+    if i.flag()? { p.second_factor = .Some(vault.entry.SecondFactor { method: i.text()?, detail: i.text()? }) }
     p.keeps_password = i.flag()?
     p.saved_at = i.u64()?
     p.matches = i.texts()?
     p.retire = i.flag()?
-    let _ = i.texts()?
-    let line = i.secret()?
-    std.text.zeroize(mut line)
+    p.changes = i.texts()?
+    p.note_line = i.secret()?
     if i.flag()? {
-        let it = i.item()?
-        it.fields.clear()
+        let e = vault.entry.Entry { id: "", created_at: 0, updated_at: 0, item: .Some(i.item()?) }
+        if e.item is .Some(it) { p.title = .Some(it.title.clone()) }
+        e.wipe()
     }
     p.agent_change = i.flag()?
     .Some(p)
+}
+
+/// `pendingPassword(save:current:)`.
+fn password_of(p: Pending, e: vault.entry.Entry) -> Was fails { app.call.Fault } {
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    b.push_u32_le(e.password_history.len().to_u32())
+    for h in e.password_history { mac.wire.put_text(mut b, h.password); b.push_u64_le(h.replaced_at) }
+    // Its first byte is the answer itself.
+    let r = app.call.answer(256, |mut out| mac.entries.vb_mac_pending_password(p.password, if p.keeps_password { 1 } else { 0 }, p.saved_at, e.password, b, mut out))?
+    let i = mac.wire.In.new(r.view_of())
+    let (what, at) = (i.byte() ?? 0, i.u64() ?? 0)
+    match what { 1 => .Earlier { until: at }, 2 => .Older { changed: at }, 3 => .New, _ => .Same }
 }
 
 fn read_contents(b: [u8], mut c: Contents) -> Option<()> {
@@ -214,6 +247,15 @@ fn Open.read(mut o: Open, now: u64) needs { key_shares.Vc } fails { app.call.Fau
         if c.list != 0 || tries == AGAIN { break }
         c.wipe()
         c = Contents {}
+    }
+    for p in mut c.pending {
+        if p.matches.is_empty() { continue }
+        for i in 0..c.entries.len() {
+            if c.entries[i].id != p.matches[0] { continue }
+            p.login = .Some(i)
+            p.was = try { password_of(p, c.entries[i])? } catch { x => { c.wipe(); fail x } }
+            break
+        }
     }
     // The new list first: the old index goes only once there is another.
     let words: [u8] = [0, 0, 0, 0]
@@ -404,8 +446,13 @@ pub fn Open.propose(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.dev
 
 /// Settles a save that waits: as the password (and what else it changes) of the entry `keep`, or thrown away (`VaultOps.resolve`).
 pub fn Open.resolve(mut o: Open, record: str, keep: Option<str>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    o.settle(record, if keep is .Some(id) { .Update { id: id.clone() } } else { .Reject }, now)?
+}
+
+/// The same, or as an entry of its own.
+pub fn Open.settle(mut o: Open, record: str, what: Settled, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let how = std.bytes.Bytes.new()
-    if keep is .Some(id) { how.push_byte(0); mac.wire.put_text(mut how, id) } else { how.push_byte(2) }
+    match what { .Update { id } => { how.push_byte(0); mac.wire.put_text(mut how, id) }, .AddAsNew => how.push_byte(1), .Reject => how.push_byte(2) }
     let _ = app.call.checked(256, |mut out| mac.reconcile.vb_mac_unlocked_vault_resolve(o.unlocked, o.stored.vault, o.stored.log, record, how, now, mut out))?
     o.reconcile(now)?
     o.keep_decoy(now)?

@@ -23,6 +23,8 @@ pub enum Then {
     Gone { key: Option<Vec<u8>> }
     /// `Import codes`, with how many.
     Codes { turn: u64, n: u64 }
+    /// A save that waited is settled (`PendingList`).
+    Held { record: str, how: app.session.Settled }
     /// A helper asked for it, and is told what became of it (`app.system.saved`); the person is not. 0: nobody is.
     Told { n: u64 }
     Sharing { then: app.sharing.After }
@@ -68,7 +70,7 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
 /// On a job's thread.
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
-    let went: Result<(), app.call.Fault> = if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
+    let went: Result<(), app.call.Fault> = if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0
@@ -92,7 +94,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         s.frames = x
     } else { s.open.behind = true; s.behind_at = s.now }
     match then {
-        .Nothing => ()
+        .Nothing | .Held { .. } => ()
         .Form { turn, id, opens } => {
             let here = turn == s.items.scan_turn
             if fault.is_some() { if here { now_an_edit(mut s, id) } }

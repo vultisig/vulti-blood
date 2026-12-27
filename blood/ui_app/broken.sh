@@ -259,6 +259,13 @@ browser: a refusal in the app's language~app/screens/d_work.blood~s/app.throttle
 ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error = s.t(KEY_STAYS)/let _ = 0u64/~
 a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.clone(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
+a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
+Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
+settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told
+an empty page of waiting saves stays~app/state.blood~/s.path\[0\] == .Held { s.path = \[\] }/d~saves that wait are told
+a settled save tells the password's age wrong~app/core/session.blood~s/3 => .New, _ => .Same/_ => .Same/~saves that wait are told
+an edit tells what it does not set~app/screens/held.blood~s/if p.changes.contains("note_line")/if true/~what a save that waits says
+a long note is shown whole~app/screens/held.blood~s/if n == HELD_CHARS ||/if/~what a save that waits says
 a change: what touches the vault does not wait~app/work.blood~s/^        if s.saving() .*continue }$//~a save beside the window
 a change: other answers do not wait~app/jobs.blood~s/^        if s.saving() \&\& !answer.beside() .*$//~a save and a form
 a change: an item's key goes though the item stayed~app/saves.blood~s/if fault.is_none() { app.system.ssh_gone/if true { app.system.ssh_gone/~a save and a form

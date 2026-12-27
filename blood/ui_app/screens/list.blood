@@ -41,6 +41,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
             app.sharing.draw_over_list(s, mut v, c)
             app.system.draw_banner(s, mut v, c)
+            if !s.open.contents.pending.is_empty() { held_line(s, mut v, c) }
         } }
         if s.sharing.with_me_on { draw_with_me(s, mut v, c) }
         else if s.items.files { explorer(s, mut v, c) }

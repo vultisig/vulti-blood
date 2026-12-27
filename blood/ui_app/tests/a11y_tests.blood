@@ -12,12 +12,12 @@ const NAME: str = "blood test one"
 fn key_lines() -> str { let t = ""; for n in 0..40u64 { t.push("test key line $n of forty, no key at all\n") }; t }
 
 /// The screens, by name: whose they are and in which file.
-pub const SCREENS: [(str, str, str); 79] = [
+pub const SCREENS: [(str, str, str); 80] = [
     ("home", "A", "way_in"), ("home of a vault", "A", "way_in"), ("Get, one login", "A", "way_in"), ("Get, one login, revealed", "A", "way_in"), ("Get, several", "A", "way_in"), ("Get, one card", "A", "way_in")
     ("Choose your setup", "A", "way_in"), ("Add vault", "A", "way_in"), ("Add vault, typed", "A", "way_in"), ("Unlock vault", "A", "way_in"), ("no vault", "A", "way_in"), ("working", "A", "way_in"), ("scanning", "A", "way_in"), ("Open with your key", "A", "way_in")
     ("a passphrase", "A", "way_in"), ("a passphrase, typed", "A", "way_in"), ("the QR code", "A", "way_in"), ("a picture to choose", "A", "way_in"), ("the picture key", "A", "way_in"), ("check the QR code", "A", "way_in"), ("check the QR code's passphrase", "A", "way_in")
     ("Emergency key", "A", "way_in"), ("a second device", "A", "way_in"), ("a backup to keep", "A", "way_in"), ("failed", "A", "way_in"), ("finished", "A", "way_in"), ("a code, joining", "A", "way_in")
-    ("the list", "A", "list"), ("the list, none found", "A", "list"), ("the list by username", "A", "list"), ("the list by username, folded", "A", "list"), ("a long list", "A", "list"), ("a long list, a letter", "A", "list"), ("a menu to add", "A", "list"), ("a menu to sort", "A", "list"), ("a menu to show", "A", "list")
+    ("the list", "A", "list"), ("the list, none found", "A", "list"), ("the list by username", "A", "list"), ("the list by username, folded", "A", "list"), ("a long list", "A", "list"), ("a long list, a letter", "A", "list"), ("saves to review", "A", "held"), ("a menu to add", "A", "list"), ("a menu to sort", "A", "list"), ("a menu to show", "A", "list")
     ("a login", "A", "entry"), ("a login, revealed", "A", "entry"), ("a site's logins", "A", "entry"), ("a login to edit", "A", "entry"), ("a login to edit, generated", "A", "entry"), ("a setup key", "A", "entry"), ("Delete a login", "A", "entry"), ("Delete vault", "D", "settings")
     ("a card", "B", "items"), ("a card to edit", "B", "items"), ("an ID to edit", "B", "items"), ("a key of several lines", "B", "items"), ("a key of several lines, revealed", "B", "items"), ("a key of several lines to edit", "B", "items"), ("a network's code", "B", "items")
     ("the files", "B", "folders"), ("a folder", "B", "folders"), ("a new folder", "B", "folders"), ("Move to", "B", "folders"), ("a file", "B", "files"), ("a file to edit", "B", "files"), ("Import codes", "B", "import_codes"), ("Remove a passkey", "B", "passkeys"), ("Password health", "B", "health"), ("Activity", "B", "activity")
@@ -114,6 +114,16 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "the list by username" => w.send(.Sort { by: list_model.USERNAME })
         "the list by username, folded" => { w.send(.Sort { by: list_model.USERNAME }); return w.press("ada@mail.example, 1") }
         "a long list, a letter" => return w.press("S, ")
+        "saves to review" => {
+            let at = w.s.entry(login)
+            w.s.open.contents.pending = [
+                app.session.Pending { record: "r1", host: "amber.example", username: "ada2@mail.example", edit: true, matches: [login.clone()], login: at, was: .New, changes: ["username", "password", "notes"], notes: "a longer note of the login, which goes on for some words more\nand another line" }
+                app.session.Pending { record: "r2", host: "amber.example", username: "ada@mail.example", matches: [login.clone()], login: at, was: .New, agent_change: true }
+                app.session.Pending { record: "r3", host: "amber.example", username: "ada@mail.example", matches: [login.clone()], login: at, retire: true }
+            ]
+            w.settle()
+            return w.press("3 saved logins to review")
+        }
         "a menu to add" => return w.press("Add")
         "a menu to sort" => return w.press("Sort")
         "a menu to show" => return w.press("Show")

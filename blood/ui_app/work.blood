@@ -258,6 +258,8 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .OpenSite { id } => app.items.work(mut s, .OpenSite { id })?,
         .Lock => s.lock(),
         .Health => ask_report(mut s),
+        // One pressed twice, or settled on another device meanwhile, is not there any more.
+        .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
         .Get => s.look_up(),
         .AddDevice => s.add_device()?,
         .ShowCode => s.show_code()?,

@@ -1,0 +1,124 @@
+/// "N saved logins to review" (screens/held.blood): what was saved while the vault was locked and would change a login
+/// it has waits there, with what it would change; and Update, Keep both and Discard do that to the vault on the disk.
+namespace app.held_tests
+
+const T0: u64 = 1766700000
+const PASS: str = "Test-1!amber, \"lamp\""
+
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+
+/// Saved on the locked home: an edit of ada's name, then ada's login again with another password. Then the vault is open.
+fn waiting() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let (w, o) = app.locked_tests.home()?
+    let _ = w.type_into("Site, App or File", "amber.example")
+    w.send(.Get)
+    w.settle()
+    let _ = w.press("Edit")
+    w.s.fields[app.USER].set("ada2@mail.example")
+    let _ = w.press("Save")
+    w.settle()
+    let _ = w.press("Add")
+    let _ = w.press("Login")
+    let _ = w.type_into("Site", "amber.example")
+    let _ = w.type_into("Username", "ada@mail.example")
+    let _ = w.type_into("Password", "Newer-7?tin gate")
+    let _ = w.press("Save")
+    w.settle()
+    let _ = app.inbox.take(mut o, T0 + 200)?
+    w.s.now = T0 + 300
+    w.s.open = move o
+    w.s.screen = .Unlocked
+    w.s.fill()
+    w.settle()
+    move w
+}
+fn named(s: app.App, user: str) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if e.host == "amber.example" && e.username == user && !e.deleted { out.push(e.clone()) } }; out }
+
+test "saves that wait are told over the list, each with what it would change; Update and Keep both do it, and the page goes with the last" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 300) } {
+        let w = waiting()?
+        assert w.s.open.contents.pending.len() == 2 && has(seen(mut w), "AXButton 2 saved logins to review")
+        assert w.press("2 saved logins to review") == ""
+        let t = seen(mut w)
+        assert has(t, "AXHeading 2 saved logins to review") && has(t, "AXHeading amber.example")
+        assert has(t, "AXStaticText ada@mail.example → ada2@mail.example") && has(t, "AXStaticText New password")
+        // Never the password itself.
+        assert !t.contains("Newer-7") && !t.contains(PASS)
+        for x in ["Update", "Keep both", "Discard"] { assert has(t, "AXButton $x") }
+        let fit = app.layout.everywhere(mut w)
+        if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
+        assert fit.is_empty()
+        // One of them in, once, though it is pressed twice: a login of its own. The other waits, and the page stays.
+        let (edit, add) = if w.s.open.contents.pending[0].edit { (0u64, 1u64) } else { (1u64, 0u64) }
+        let (record, login) = (w.s.open.contents.pending[add].record.clone(), w.s.open.contents.pending[edit].matches[0].clone())
+        w.send(.Settle { record: record.clone(), how: .AddAsNew })
+        w.send(.Settle { record, how: .Update { id: login.clone() } })
+        w.settle()
+        assert w.s.error.is_empty() && w.s.open.contents.pending.len() == 1 && w.s.path == [app.Page.Held]
+        let two = named(w.s, "ada@mail.example")
+        assert two.len() == 2 && two[0].password != two[1].password && w.s.entry(login) is .Some(i) && w.s.open.contents.entries[i].password == PASS
+        // The edit names its login by site and user: of two, the core's first. Its password stays that login's.
+        login = w.s.open.contents.pending[0].matches[0].clone()
+        let had = if w.s.entry(login) is .Some(i) { w.s.open.contents.entries[i].password.clone() } else { "" }
+        assert w.press("Update") == ""
+        w.settle()
+        assert w.s.error.is_empty() && w.s.open.contents.pending.is_empty() && w.s.path.is_empty() && !seen(mut w).contains("to review")
+        let ada = named(w.s, "ada2@mail.example")
+        assert ada.len() == 1 && ada[0].id == login && ada[0].password == had && named(w.s, "ada@mail.example").len() == 1
+        w.s.close()
+        w.settle()
+    }
+}
+
+test "Discard leaves the login as it was; a disk that refuses is told, and the save still waits" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 300) } {
+        let w = waiting()?
+        assert w.press("2 saved logins to review") == "" && w.press("Discard") == ""
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert !w.s.error.is_empty() && w.press("OK") == ""
+        for _ in 0..2 { if !w.s.open.contents.pending.is_empty() { assert w.press("Discard") == ""; w.settle() } }
+        assert w.s.error.is_empty() && w.s.open.contents.pending.is_empty() && w.s.path.is_empty()
+        let ada = named(w.s, "ada@mail.example")
+        assert ada.len() == 1 && ada[0].password == PASS && named(w.s, "ada2@mail.example").is_empty()
+        w.s.close()
+        w.settle()
+    }
+}
+
+test "what a save that waits says: each field it sets, a shared note, a member's Retire, an agent's password" {
+    let s = app.App.new(app.words.Words.english())
+    let e = vault.entry.Entry { id: "a", host: "amber.example", username: "ada", password: PASS, notes: "old", created_at: T0, updated_at: T0 }
+    s.open.contents.entries = [e, vault.entry.Entry { id: "n", created_at: T0, updated_at: T0, notes: "same", item: .Some(vault.entry.Item { kind: "note", title: "Shed", fields: std.BTreeMap.new(), folder: "" }) }]
+    let p = app.session.Pending { record: "r", host: "amber.example", username: "bob", login: .Some(0), matches: ["a"] }
+    // Not an edit: the login's name, and the password beside the login's.
+    p.changes = ["username", "notes", "totp"]
+    p.was = .Earlier { until: T0 }
+    let day = s.words.day(T0)
+    assert app.held_lines(s, p, p.login) == ["ada", "Earlier password, used until $day"]
+    p.was = .Older { changed: T0 }
+    assert app.held_lines(s, p, p.login)[1] == "Older password, saved before the change on $day"
+    p.edit = true
+    p.was = .Same
+    assert app.held_lines(s, p, p.login) == ["ada → bob", "Notes removed", "2FA code added"]
+    p.changes = ["notes", "note_line", "second_factor"]
+    p.notes = "1\n2\n3\n4"
+    p.note_line = "code 7"
+    p.second_factor = .Some(vault.entry.SecondFactor { method: "sms", detail: "ends 12" })
+    assert app.held_lines(s, p, p.login) == ["ada", "Notes: 1\n2\n3…", "Note added: code 7", "Other two-factor: Text message · ends 12"]
+    // The login is gone.
+    assert app.held_lines(s, p, .None) == ["bob"]
+    p.retire = true
+    assert app.held_lines(s, p, p.login) == ["bob", "Asked to retire: no longer used"] && app.held_no(p) == "Keep it"
+    let n = app.session.Pending { record: "r", host: "", username: "", title: .Some("Barn"), notes: "same", changes: ["title", "notes"], matches: ["n"], login: .Some(1) }
+    assert app.held_name(s, n, n.login) == "Shed" && app.held_lines(s, n, n.login) == ["Shared note edited", "Title: Barn"]
+    n.notes = " \n"
+    assert app.held_lines(s, n, n.login)[2] == "Text removed"
+    n.notes = "é".repeat(300)
+    let t = app.held_lines(s, n, n.login)[2]
+    assert t.starts_with("Text: é") && t.ends_with("é…") && t.len() == 6 + 2 * 240 + 3
+}

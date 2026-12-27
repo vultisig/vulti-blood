@@ -255,6 +255,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 .Site { name } => draw_site(s, mut v, name, c),
                 .Settings => draw_settings(s, mut v, c),
                 .Health => draw_health(s, mut v, c),
+                .Held => draw_held(s, mut v, c),
                 .Items { page } => app.items.draw_page(s, mut v, page, c),
                 .Sharing { page } => app.sharing.draw_page(s, mut v, page, c),
                 .System { page } => app.system.draw_page(s, mut v, page, c),

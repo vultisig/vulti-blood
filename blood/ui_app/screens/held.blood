@@ -1,0 +1,135 @@
+// "N saved logins to review" (VaultViews.swift, `PendingList`): the saves that wait for the user, each with what it
+// would change, and Update, Keep both or Discard.
+namespace app
+
+/// The line over the list that opens the page.
+const HELD_HIGH: f32 = 40.0
+fn held_title(s: App) -> str { s.words.count(s.open.contents.pending.len(), "{0} saved logins to review", []) }
+
+fn held_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let t = held_title(s)
+    v.stack("held", ui.Box { h: .Fixed { pt: HELD_HIGH } }) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", t, .Fill, .Fill, st, .Held)
+        v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v =>
+            app.look.symbol(mut v, "s", "exclamationmark.circle.fill", app.look.BODY, c.review)
+            app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_REGULAR, c.review)
+            v.decorative()
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.symbol(mut v, "go", "chevron.right", 11.0, c.soft)
+        }
+    }
+}
+
+/// As many are drawn at once: a helper can leave thousands. The next come as these are settled.
+const HELD_AT_ONCE: u64 = 40
+/// Of a text that can be a whole note, three lines are shown.
+const HELD_CHARS: u64 = 240
+
+fn draw_held(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    over(s, mut v, held_title(s), c, { _v => () }) { mut v =>
+        let all = s.open.contents.pending
+        for i in 0..std.num.min(all.len(), HELD_AT_ONCE) { held_card(s, mut v, i, all[i], c) }
+        if all.len() > HELD_AT_ONCE { app.look.hint(mut v, "more", s.words.with("Show {0} more", ["${all.len() - HELD_AT_ONCE}"]), c) }
+    }
+}
+
+fn held_card(s: App, mut v: ui.View<Msg>, i: u64, p: app.session.Pending, c: app.look.Ink) {
+    let now = p.login
+    v.col_ix(i, ui.Box { style: v.style(ui.Style { bg: .Some(c.card), radius: 12.0, pad: ui.Insets.xy(16.0, 14.0) }), gap: 6.0 }) { mut v =>
+        app.look.say(mut v, "name", app.look.fit(mut v, held_name(s, p, now), app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), std.num.min(s.w - 72.0, 600.0)), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+        v.describe_heading()
+        let lines = held_lines(s, p, now)
+        for k in 0..lines.len() { v.col_ix(k, ui.Box {}) { mut v => app.look.wrap(mut v, "t", lines[k], app.look.BODY, c.soft) } }
+        for t in mut lines { std.text.zeroize(mut t) }
+        if p.agent_change { app.look.wrap(mut v, "agent", s.t(BY_AGENT), app.look.BODY, c.error) }
+        // Each button by its words, its message and its colour; under one another where the window is too narrow.
+        let words = ""
+        if !p.matches.is_empty() { words.push(s.t(held_yes(p, c).0)) }
+        if !p.retire && !p.agent_change { words.push(s.t("Keep both")) }
+        words.push(s.t(held_no(p)))
+        let long = v.measure_text(words, ui.Font.sized(app.look.BODY, ui.FACE_MEDIUM)) + 3.0 * 24.0 + 24.0
+        let pad = ui.Insets { left: 0.0, top: 6.0, right: 0.0, bottom: 0.0 }
+        if long > s.w - 72.0 { v.col("do", ui.Box { gap: 8.0, align: .Start, pad }) { mut v => held_buttons(s, mut v, p, c) } }
+        else { v.row("do", ui.Box { gap: 8.0, align: .Center, pad }) { mut v => held_buttons(s, mut v, p, c) } }
+    }
+}
+fn held_buttons(s: App, mut v: ui.View<Msg>, p: app.session.Pending, c: app.look.Ink) {
+    if !p.matches.is_empty() {
+        let (label, ink, on) = held_yes(p, c)
+        held_button(s, mut v, "update", label, ink, on, c, p.record, .Update { id: p.matches[0].clone() })
+    }
+    if !p.retire && !p.agent_change { held_button(s, mut v, "both", "Keep both", c.text, false, c, p.record, .AddAsNew) }
+    held_button(s, mut v, "no", held_no(p), if p.retire { c.green } else { c.error }, false, c, p.record, .Reject)
+}
+fn held_yes(p: app.session.Pending, c: app.look.Ink) -> (str, ui.Color, bool) { if p.agent_change { ("The site took it", c.text, false) } else if p.retire { ("Retire", c.review, true) } else { ("Update", c.primary, true) } }
+fn held_no(p: app.session.Pending) -> str { if p.retire { "Keep it" } else { "Discard" } }
+const BY_AGENT: str = "An agent's new password that the site has not been seen to take. Keep it only if you saw the site accept it; otherwise the site still has the old one."
+
+/// `.borderedProminent` in a colour, or `.bordered` in it. Several pressed in a row are settled one after another.
+fn held_button(s: App, mut v: ui.View<Msg>, key: str, label: str, ink: ui.Color, filled: bool, c: app.look.Ink, record: str, move how: app.session.Settled) {
+    let st = v.style(ui.Style {
+        corners: .Capsule, font: ui.Font.aligned(app.look.BODY, ui.FACE_MEDIUM, .Center), pad: ui.Insets.xy(12.0, 5.0)
+        color: .Some(if filled { c.on_primary } else { ink }), bg: .Some(if filled { ink } else { ink.with_alpha(0.12) })
+        hover_bg: .Some(if filled { ui.Color.over_srgb(ink, c.on_primary, 0.08) } else { ink.with_alpha(0.2) })
+    })
+    v.button_box(key, s.t(label), .Hug, .Fixed { pt: 26.0 }, st, .Settle { record: record.clone(), how: move how })
+}
+
+/// The site, or for a member's Edit of a shared note the note's title now.
+fn held_name(s: App, p: app.session.Pending, now: Option<u64>) -> str {
+    let title = p.title ?? { return p.host.clone() }
+    if now is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { return it.title.clone() } }
+    title.clone()
+}
+
+/// What it would change, against the login it is for. SECRET: a note's text.
+fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
+    if p.title is .Some(title) {
+        let out: Vec<str> = [s.t("Shared note edited")]
+        let (was, notes) = if now is .Some(i) { let e = s.open.contents.entries[i]; (if e.item is .Some(it) { it.title.clone() } else { "" }, e.notes == p.notes) } else { ("", false) }
+        if p.changes.contains("title") && (now.is_none() || was != title) { out.push(s.words.with("Title: {0}", [if title.is_empty() { s.t("(none)") } else { title.clone() }])) }
+        if p.changes.contains("notes") && !notes { out.push(if p.notes.trim().is_empty() { s.t("Text removed") } else { held_text(s, "Text: {0}", p.notes) }) }
+        return out
+    }
+    if p.retire { return [p.username.clone(), s.t("Asked to retire: no longer used")] }
+    let i = now ?? { return [p.username.clone()] }
+    let e = s.open.contents.entries[i]
+    let out: Vec<str> = [if !p.edit || !p.changes.contains("username") || e.username == p.username { e.username.clone() } else { "${e.username} → ${p.username}" }]
+    match p.was {
+        .Same => ()
+        .Earlier { until } => out.push(s.words.with("Earlier password, used until {0}", [s.words.day(until)]))
+        .Older { changed } => out.push(s.words.with("Older password, saved before the change on {0}", [s.words.day(changed)]))
+        .New => out.push(s.t("New password"))
+    }
+    if !p.edit { return out }
+    // Only what Update sets: the login keeps the rest.
+    if p.changes.contains("notes") && e.notes != p.notes { out.push(if p.notes.is_empty() { s.t("Notes removed") } else { held_text(s, "Notes: {0}", p.notes) }) }
+    if p.changes.contains("note_line") { out.push(held_text(s, "Note added: {0}", p.note_line)) }
+    if p.changes.contains("totp") { out.push(s.t(if e.totp.is_some() { "New 2FA code" } else { "2FA code added" })) }
+    if p.changes.contains("second_factor") && p.second_factor is .Some(f) && e.second_factor != p.second_factor {
+        let label = try { let b = app.call.plain(256, |mut out| mac.entries.vb_mac_second_factor_label(f.method, mut out))?; std.text.from_utf8_slice(b)? } catch { _ => f.method.clone() }
+        let both: Vec<str> = []
+        if !label.is_empty() { both.push(s.t(label)) }
+        if !f.detail.is_empty() { both.push(f.detail.clone()) }
+        out.push(s.words.with("Other two-factor: {0}", [std.text.join(both, " · ")]))
+    }
+    out
+}
+
+/// `en` with the start of a text, its first three lines at most.
+fn held_text(s: App, en: str, text: str) -> str {
+    let (n, at, rows) = (0u64, 0u64, 0u64)
+    for b in std.bytes.of_str(text) {
+        // Never inside a character.
+        if b & 0xC0 != 0x80 {
+            if n == HELD_CHARS || (b == 10 && rows == 2) { break }
+            if b == 10 { rows += 1 }
+            n += 1
+        }
+        at += 1
+    }
+    let all = [if at < text.len() { "${text[0..at]}…" } else { text.clone() }]
+    defer std.text.zeroize(mut all[0])
+    s.words.with(en, all)
+}
