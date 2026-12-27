@@ -123,14 +123,16 @@ fn App.show_line(mut s: App, i: u64) {
 /// A row that can be pressed: what a reader says of it, and what it does. The
 /// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
 @inline
-fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> (), of: Option<RowOf> = .None) {
     v.stack_ix(i, ui.Box { h: .Fixed { pt: h } }) { mut v =>
         let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
+        if of is .Some(x) { v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: x.clone(), x: 60.0, y: 160.0 } } }) }
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => body(mut v) }
     }
+    if of is .Some(x) { row_hears(mut v, x, .None); return }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
     v.no_tab_stop()
 }
@@ -223,13 +225,13 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
     if s.has_passkey(row) { said.push(", ${s.t("Passkey")}") }
     if s.is_shared(e.id) { said.push(", ${s.t("Shared")}") }
     if s.is_decoy(e.id) { said.push(", ${s.t("In decoy")}") }
-    pressed_row(mut v, i, of_list, said, "", ROW, c, .Open { id: e.id.clone() }) { mut v =>
+    pressed_row(mut v, i, of_list, said, "", ROW, c, .Open { id: e.id.clone() }, { mut v =>
         if e.item is .Some(it) { app.look.symbol(mut v, "sign", item_symbol(it.kind), 14.0, c.soft) } else if e.file.is_some() { app.look.symbol(mut v, "sign", "doc", 14.0, c.soft) }
         two_lines(mut v, one, two, s.w - 240.0, c, recent)
         if s.has_passkey(row) { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
         if s.is_shared(e.id) { app.look.say(mut v, "shared", s.t("shared"), app.look.SMALL, ui.FACE_REGULAR, c.green); v.decorative() }
         if s.is_decoy(e.id) { app.look.say(mut v, "decoy", s.t("decoy"), app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }
-    }
+    }, .Some(.Entry { id: e.id.clone() }))
 }
 
 /// The menus the app draws itself: STAND-IN for the `system` session's native ones.

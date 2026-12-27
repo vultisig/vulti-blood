@@ -147,7 +147,8 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "the files" => return w.press("Files")
         "a folder" => return "${w.press("Files")}${w.press("Taxes, ")}"
         "a new folder" => return "${w.press("Files")}${w.press("Add")}${w.press("New Folder")}"
-        "Move to" => return "${w.press("Files")}${w.press("Move to")}"
+        // The row's own menu is the system's, which a walk does not open.
+        "Move to" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .Move { id: "0b0b0b02" } } }); return why }
         "a file" | "a file to edit" => {
             // On this device, as far as its page can tell.
             let _ = app.device.Disk.write("blobs/${std.text.repeat("ab", 32)}", [1])

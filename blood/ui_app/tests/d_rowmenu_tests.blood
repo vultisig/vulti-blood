@@ -1,0 +1,191 @@
+/// A row's own menu and a file dragged onto a folder: what the menu holds, that the right button and a screen reader open it, and where a file goes.
+namespace app.d_rowmenu_tests
+
+const T0: u64 = 1766700000
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn row(mut w: app.walk.Walk, move m: app.RowMsg) { w.send(.Items { msg: .Row { msg: move m } }) }
+/// "Share · Move to(Files Taxes*)": a star is one that cannot be chosen.
+fn menu(s: app.App) -> str {
+    let out: Vec<str> = []
+    for x in app.row_choices(s) {
+        let more: Vec<str> = []
+        for y in x.more { more.push(if y.on { y.name.clone() } else { "${y.name}*" }) }
+        out.push(if more.is_empty() { x.name.clone() } else { "${x.name}(${std.text.join(more, " ")})" })
+    }
+    std.text.join(out, " · ")
+}
+fn choose(mut w: app.walk.Walk, name: str, under: str) -> bool {
+    for x in app.row_choices(w.s) {
+        if x.name != name { continue }
+        if under.is_empty() { if x.msg is .Some(m) { w.send(m.clone()); row(mut w, .Gone); return true } }
+        for y in x.more { if y.name == under && y.on { if y.msg is .Some(m) { w.send(m.clone()); row(mut w, .Gone); return true } } }
+    }
+    false
+}
+/// The middle of the element whose text begins so.
+fn middle(mut w: app.walk.Walk, text: str) -> (f32, f32) {
+    w.draw()
+    for n in w.tree() { if n.text.starts_with(text) { if w.scene.rect_of(ui.Id { bits: n.id }) is .Some(r) { return (r.x + r.w / 2.0, r.y + r.h / 2.0) } } }
+    (-1.0, -1.0)
+}
+fn input(mut w: app.walk.Walk, e: ui.Input) { w.scene.input_with(mut w.s, e, app.draw, app.walk.on); w.draw() }
+/// The right button goes down there. `Scene.input_with` knows the left one alone.
+fn right(mut w: app.walk.Walk, x: f32, y: f32) {
+    w.draw()
+    let (drv, first) = ui.engine.InputDriver.begin_input_with_meta(mut w.scene, .Down { x, y }, 0u64, ui.engine.InputMeta { button: ui.Button.Right })
+    let pump = first
+    loop {
+        match move pump {
+            .Done => break
+            .Draw => { app.draw(w.s, mut w.scene.draft); pump = drv.after_draw(mut w.scene) }
+            .On { msg } => { let c = ui.dispatch_prepare(mut w.scene); let d = app.walk.on(mut w.s, move msg, move c); ui.dispatch_commit(mut w.scene, move d); pump = .Draw }
+        }
+    }
+    w.draw()
+}
+fn folder(s: app.App, id: str) -> str { if s.entry(id) is .Some(i) { app.folder_of(s.open.contents.entries[i]) ?? "none" } else { "gone" } }
+
+test "a row's menu: Move to with the folder it is in shut, Share when others may have it, Rename and Delete of a folder; opened by the right button and by a screen reader" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        // A row has what the Swift's has: no signs of its own for the menu's things.
+        let t = seen(mut w)
+        for x in ["AXButton Rename…", "AXButton Move to", "AXButton Delete"] { assert !has(t, x) }
+        let (x, y) = middle(mut w, "Passport")
+        right(mut w, x, y)
+        assert w.s.items.rows.menu == .Some(.Entry { id: "0b0b0b02" }) && std.f32.abs(w.s.items.rows.x - x) < 1.0 && std.f32.abs(w.s.items.rows.y - y) < 1.0
+        assert menu(w.s).ends_with("Move to(Files* Taxes Taxes/2025)")
+        // Pressed with the right button, it did not open.
+        assert w.s.path.is_empty()
+        assert !choose(mut w, "Move to", "Files") && choose(mut w, "Move to", "Taxes")
+        w.settle()
+        assert folder(w.s, "0b0b0b02") == "Taxes" && w.s.items.rows.menu.is_none()
+        // A folder.
+        let (x, y) = middle(mut w, "Taxes, ")
+        right(mut w, x, y)
+        assert menu(w.s) == "Rename… · Delete" && choose(mut w, "Rename…", "")
+        assert has(seen(mut w), "AXHeading Rename Folder") && w.s.items.name.value == "Taxes"
+        // Under a sheet no menu opens.
+        row(mut w, .Open { of: .Folder { path: "Taxes" }, x: 1.0, y: 1.0 })
+        assert w.s.items.rows.menu.is_none()
+        w.send(.Cancel)
+        row(mut w, .Open { of: .Folder { path: "Taxes" }, x: 1.0, y: 1.0 })
+        assert choose(mut w, "Delete", "") && has(seen(mut w), "AXHeading Delete folder “Taxes”?")
+        w.send(.Cancel)
+        // A screen reader's, on a file and on a folder.
+        for (name, want) in [("Taxes, ", app.RowOf.Folder { path: "Taxes" })] {
+            w.draw()
+            let id: u64 = 0
+            for n in w.tree() { if n.text.starts_with(name) { id = n.id } }
+            input(mut w, .Act { id: ui.Id { bits: id }, act: ui.ACT_SHOW_MENU })
+            assert w.s.items.rows.menu == .Some(want.clone())
+            row(mut w, .Gone)
+        }
+        // On the Passwords side: a login may be shared, and goes in no folder; a note does.
+        w.send(.Items { msg: .Files { on: false } })
+        w.settle()
+        let id = app.items_tests.id_of(w.s, "weak.example")
+        row(mut w, .Open { of: .Entry { id: id.clone() }, x: 1.0, y: 1.0 })
+        let m = menu(w.s)
+        assert m == "Share" || m.is_empty()
+        if m == "Share" {
+            assert choose(mut w, "Share", "")
+            w.settle()
+            assert app.shares.state(w.s.open).ids.contains(id)
+            row(mut w, .Open { of: .Entry { id: id.clone() }, x: 1.0, y: 1.0 })
+            assert menu(w.s) == "Stop sharing" && choose(mut w, "Stop sharing", "")
+            w.settle()
+            assert !app.shares.state(w.s.open).ids.contains(id)
+        }
+        // What is not there has none.
+        for of in [app.RowOf.Entry { id: "none" }, .Entry { id: "" }] { row(mut w, .Open { of: of.clone(), x: 1.0, y: 1.0 }); assert w.s.items.rows.menu.is_none() }
+        w.s.close()
+        assert w.s.items.rows.menu.is_none()
+    }
+}
+
+test "a file dragged onto a folder, and onto the way up: the folder lights up, the file goes there and nowhere else; a login is not dragged" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert w.press("Files") == ""
+        w.settle()
+        let (x, y) = middle(mut w, "Passport")
+        let (fx, fy) = middle(mut w, "Taxes, ")
+        // A press that hardly moves is a press.
+        input(mut w, .Down { x, y })
+        input(mut w, .Move { x: x + 2.0, y })
+        assert w.s.items.rows.carry.is_empty()
+        input(mut w, .Move { x: fx, y: fy })
+        assert w.s.items.rows.carry == "0b0b0b02" && w.s.items.rows.at_x == fx && w.s.items.rows.at_y == fy
+        // The system's part: what is carried is over the folder.
+        input(mut w, .Files { phase: .Over, x: fx, y: fy, item: "vulti-file:0b0b0b02" })
+        assert w.s.items.rows.over == .Some("Taxes") && !w.s.items.drops.over
+        // Its name is at the pointer, and nothing is over the edge.
+        let r = app.items_tests.frame(w, ["carried", "label"])
+        assert r.h == 32.0 && std.f32.abs(r.x + r.w / 2.0 - fx) < 1.0 && std.f32.abs(r.y + 16.0 - fy) < 1.0
+        input(mut w, .Files { phase: .Dropped, x: fx, y: fy, item: "vulti-file:0b0b0b02" })
+        input(mut w, .Up { x: fx, y: fy })
+        w.settle()
+        assert folder(w.s, "0b0b0b02") == "Taxes" && w.s.items.rows.carry.is_empty() && w.s.items.rows.over.is_none() && w.s.path.is_empty() && w.s.items.folder.is_empty()
+        // Into the folder, and back up.
+        assert w.press("Taxes, ") == ""
+        w.settle()
+        let (ux, uy) = middle(mut w, "Back to Files")
+        input(mut w, .Files { phase: .Over, x: ux, y: uy, item: "vulti-file:0b0b0b02" })
+        assert w.s.items.rows.over == .Some("")
+        input(mut w, .Files { phase: .Leave, x: ux, y: uy, item: "vulti-file:0b0b0b02" })
+        assert w.s.items.rows.over.is_none()
+        input(mut w, .Files { phase: .Dropped, x: ux, y: uy, item: "vulti-file:0b0b0b02" })
+        w.settle()
+        assert folder(w.s, "0b0b0b02").is_empty()
+        // Elsewhere, something of another's, a login, one that is there already: nothing.
+        let before = w.s.open.version
+        let id = app.items_tests.id_of(w.s, "weak.example")
+        for item in ["vulti-file:none", "0b0b0b02", "", "vulti-file:$id", "vulti-file:0b0b0b02"] { row(mut w, .Drop { item: item.clone(), path: "" }) }
+        row(mut w, .Drop { item: "vulti-file:$id", path: "Taxes" })
+        row(mut w, .Drop { item: "0b0b0b02", path: "Taxes" })
+        row(mut w, .Carry { id, x: 1.0, y: 1.0 })
+        assert w.s.items.rows.carry.is_empty()
+        input(mut w, .Files { phase: .Dropped, x: 500.0, y: 650.0, item: "vulti-file:0b0b0b02" })
+        w.settle()
+        assert w.s.open.version == before && w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+test "an ID's date in the desktop's own field: it has the day, what is chosen there is the form's, and nothing lies under it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.items.day_size = .Some(.Some((96.0, 24.0)))
+        w.send(.AddItem { kind: item.IDENTITY })
+        assert w.press("Add date of birth") == ""
+        let t = seen(mut w)
+        // No stand-in beside it.
+        assert has(t, "AXButton Date of birth, 25 Dec 2025") && !t.contains("AXButton 25 −") && !t.contains("AXTextField Date of birth")
+        let .Some(p) = w.scene.surface(app.DAY_SLOT) else { assert false; return }
+        assert p.rect.w == 96.0 && p.rect.h == 24.0 && p.visible
+        assert app.day_open(w.s) == .Some(ui.Day { year: 2025, month: 12, day: 25 }) && app.layout.wrong(w) == ""
+        let c = ui.Cmds.new<app.Msg>()
+        app.items.heard_system(mut w.s, .DatePicked { slot: app.DAY_SLOT, day: ui.Day { year: 1990, month: 2, day: 28 } }, mut c)
+        assert has(seen(mut w), "AXButton Date of birth, 28 Feb 1990")
+        // Another slot's, and days that are none.
+        for (slot, y, m, d) in [(3u32, 1991u32, 1u32, 1u32), (app.DAY_SLOT, 1991, 2, 30), (app.DAY_SLOT, 0, 1, 1), (app.DAY_SLOT, 12000, 1, 1)] { app.items.heard_system(mut w.s, .DatePicked { slot, day: ui.Day { year: y, month: m, day: d } }, mut c) }
+        assert has(seen(mut w), "AXButton Date of birth, 28 Feb 1990")
+        // Cleared, closed: it goes.
+        assert w.press("Clear date of birth") == ""
+        w.draw()
+        assert w.scene.surface(app.DAY_SLOT).is_none() && w.s.items.date.is_none()
+        app.items.heard_system(mut w.s, .DatePicked { slot: app.DAY_SLOT, day: ui.Day { year: 1990, month: 2, day: 28 } }, mut c)
+        assert has(seen(mut w), "AXButton Add date of birth")
+        w.s.close()
+    }
+}

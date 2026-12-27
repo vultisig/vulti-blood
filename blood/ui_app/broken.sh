@@ -214,6 +214,18 @@ help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || pat
 help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
 help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
 help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
+drops: a hidden file comes too~app/core/drops.blood~s/if e.hidden || e.name.starts_with(".") { continue }//~a folder brings the files
+drops: a package is opened~app/core/drops.blood~s/if !package(e.name) { inside/if true { inside/~a folder brings the files
+drops: no end to one drop~app/groups/items.blood~s/app.drops.expand(paths, app.drops.LIMIT)/app.drops.expand(paths, 100000)/~dropped on an open vault
+drops: kept while locked without a check~app/core/drops.blood~s/^    if !app.device.Keys.person(reason) { return .None }$//~dropped on the locked home
+drops: a locked home takes none~app/groups/items.blood~s/ \&\& !(msg is .Over { .. } || msg is .Dropped { .. }) { return }/ { return }/~dropped on the locked home
+drops: the window's sign is in the way~app/screens/d_drops.blood~s/ui.Style { pad: ui.Insets.all(16.0), fade_enter: true }/ui.Style { pad: ui.Insets.all(16.0), overlay: true, blocks_input: true }/~dropped on the locked home
+drops: what waits is lost at the next unlock~app/state.blood~s/^    offer_held(mut s)$//~without a vault they wait
+rows: Move to offers where it is~app/screens/d_rowmenu.blood~s/on: p != here, msg/on: true, msg/; s/on: !here.is_empty(), msg/on: true, msg/~a row's menu
+rows: a press is a drag~app/screens/d_rowmenu.blood~s/^const DRAG_FROM: f32 = 4.0$/const DRAG_FROM: f32 = 0.5/~a file dragged onto a folder
+rows: any text moves a file~app/screens/d_rowmenu.blood~s/if item.starts_with(CARRIED) { item\[CARRIED.len()..\].clone() } else { "" }/if item.starts_with(CARRIED) { item[CARRIED.len()..].clone() } else { item.clone() }/~a file dragged onto a folder
+rows: a screen reader finds no menu~app/screens/d_rowmenu.blood~s/^        v.on_action(ui.ACT_SHOW_MENU.*$//~a row's menu
+date: a day there is not is taken~app/screens/d_date.blood~s/ || !day.is_real() || / || /~an ID's date in the desktop's
 activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record

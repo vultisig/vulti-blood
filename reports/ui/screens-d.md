@@ -1,6 +1,6 @@
 # Screens D: SSH agent, browser, AutoFill, agents and bots, settings and help
 
-Group D's 47 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
+Group D's 51 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
 ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are two states in one program; no run has gone over a network.
 
 ## What is there
@@ -18,26 +18,30 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs with the site's screenshots (fetched when their page is on; no real one was), Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
 | 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is typed in a stand-in |
+| 104 Files from other apps | built: dropped on the window or the Dock icon, or opened with the app. One is its form; a folder comes with its folders, 200 at most, hidden files, links and packages left out; locked, one check for all and each waits in the inbox; without a vault they wait in memory |
+| 111, 114 A row's menu, dragging | built but for "Add to decoy": the system's menu by the right button or a screen reader's action (Share, Move to, Rename, Delete); a file dragged onto a folder or the way up. The signs that stood on the rows in its place are gone |
+| 91 An ID's dates | built: the system's own date field (`sh.date_field`), and where there is none the stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
 
 ## The count
 
-47 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 107-110, 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
+51 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 91, 104, 107-111, 114, 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
 
 | | Rows | Number |
 |---|---|---|
-| Built | 175-188, 190-196, 198-205, 211, 213, 215-218, 220, 221 | 37 |
-| In part | 107-110, 189, 197, 206, 207, 219 | 9 |
+| Built | 91, 104, 114, 175-188, 190-196, 198-205, 211, 213, 215-218, 220, 221 | 40 |
+| In part | 107-111, 189, 197, 206, 207, 219 | 10 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
 |---|---|
-| 107-110 Notes | the Mac's own text view (`NSTextView`). In its place is a cursor that the arrows move: no click into the text, no selection but all of it, no undo, no input methods or spelling, no bold or italic inside a line. "Show in decoy" in the note's menu is missing, as no page of this app has it. No picture was seen in a window |
+| 111 A note's and a row's menu | "Show in decoy" and "Add to decoy": no page of this app sets it yet (row 139) |
+| 107-110 Notes | an editor with looks for stretches of the text, which the toolkit gets (`notes-editor.md`). In its place is a cursor that the arrows move: no click into the text, no selection but all of it, no undo, no input methods or spelling, no bold or italic inside a line. "Show in decoy" in the note's menu is missing, as no page of this app has it. No picture was seen in a window |
 | 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
 | 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
 | 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
-| 219 Eleven languages | the menus' standard words are provisional in ten languages, one text is in English alone |
+| 219 Eleven languages | one menu word is from memory, one text is in English alone, days are counted in UTC |
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.
 
@@ -97,7 +101,10 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
   fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
-- The menus' words in ten languages are from memory and provisional. `mac/ui-probes/system/menuwords.sh` has the Mac's.
+- The menus' words in ten languages are the Mac's own, read on one; "Enter Full Screen" alone is from memory.
+- Which folders are packages (`app.drops.package`) goes by the name's ending, a list of 46; the Swift asks macOS, which also knows those of the programs that are installed.
+- Under Open With and on the Dock icon the app takes files only once its bundle names their types (`CFBundleDocumentTypes`; the Swift's are in apple/Mac/Info.plist). `bundle.sh` has none yet.
+- The system's own menu, the drag and the date field were not seen: on Linux the tests stand in for the window's side of them.
 
 ## For the owner
 

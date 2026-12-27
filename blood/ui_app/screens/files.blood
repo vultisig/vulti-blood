@@ -20,6 +20,8 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             plain_row(mut v, "file", s.t("File"), short, c)
             plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
             secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+            // FileViews.swift:39
+            if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.soft) }
         }
         sheet_buttons(s, mut v, "Save", .Link, s.items_ready(), c, .Items { msg: .Go })
     }

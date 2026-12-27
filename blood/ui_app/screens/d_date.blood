@@ -1,0 +1,34 @@
+// The Mac's own date field in an ID's form (`DatePicker` in `.field` style, ItemViews.swift 429 to 440): the system's, so its order, its keys and what a
+// screen reader says are the person's. It holds the day in memory that is not wiped, as in the Swift.
+namespace app
+
+pub const DAY_SLOT: u32 = 12
+
+/// Its size, when the field of `at` is open and shows in it. Under a menu of the app's own it is not there: it would lie over it.
+fn own_day(s: App, at: u64) -> Option<(f32, f32)> {
+    if s.items.date != .Some(at) || !date_field(s, at) || s.menu != 0 || !s.error.is_empty() { return .None }
+    let size = (s.items.day_size ?? .None)?
+    day_open(s)?
+    .Some(size)
+}
+/// The day that is in the open field; none that the system's cannot show.
+fn day_open(s: App) -> Option<ui.Day> {
+    let at = s.items.date?
+    let d = app.b.day_of(s.typed[at].text())?
+    let x = ui.Day { year: d.y.to_u32(), month: d.m.to_u32(), day: d.d.to_u32() }
+    if x.is_real() { .Some(x) } else { .None }
+}
+
+pub fn day_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    let at = s.items.date ?? { return }
+    if own_day(s, at).is_none() { return }
+    let .Item { kind, .. } = s.sheet else { return }
+    let kinds = item.KINDS
+    if item.kind(kinds, kind) is .Some(k) { if day_open(s) is .Some(d) { sh.date_field(DAY_SLOT, s.t(k.fields[at - ITEM].label), d) } }
+}
+
+fn day_picked(mut s: App, slot: u32, day: ui.Day) {
+    let at = s.items.date ?? { return }
+    if slot != DAY_SLOT || !day.is_real() || !date_field(s, at) { return }
+    let _ = s.typed[at].set(app.b.day_text(app.b.Day { y: day.year.to_u64(), m: day.month.to_u64(), d: day.day.to_u64() }))
+}

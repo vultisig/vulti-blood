@@ -1,0 +1,140 @@
+// What a drop or Open With hands the app, as files to keep (DroppedFiles.swift): files as they are, and a folder as the files in it, each with the
+// folder path it sits at under the dropped folder's name. Their paths are the person's: none is for a log. On a job's thread.
+namespace app.drops
+
+/// At most this many files from one drop; the rest are left out.
+pub const LIMIT: u64 = 200
+/// Held in memory where there is no vault to queue them into (`AppModel.receiveFiles`).
+pub const HELD: u64 = 20
+
+/// `folder`: "" for a file on its own, "Taxes/2025" for one in the dropped folder Taxes' folder 2025.
+pub struct Item { path: str, folder: str }
+
+/// The files of `paths`, folders opened, in name order within each; and how many were past `limit`.
+pub fn expand(paths: [str], limit: u64) -> (Vec<Item>, u64) needs { app.device.Disk } {
+    let (out, skipped): (Vec<Item>, u64) = ([], 0)
+    for p in paths {
+        let path = tidy(p)
+        let folder = app.device.Disk.given(path) is .Folder { .. } && !package(app.filer.last(path))
+        if !folder { if out.len() < limit { out.push(Item { path, folder: "" }) } else { skipped += 1 }; continue }
+        let name = app.filer.last(path)
+        let all: Vec<str> = []
+        inside(path, "", 0, mut all)
+        all.sort_by { (a: str, b: str) -> std.Ordering => order(a, b) }
+        for f in all {
+            if out.len() >= limit { skipped += 1; continue }
+            let at = f.rfind("/") ?? 0
+            out.push(Item { path: "$path/$f", folder: if at == 0 { name.clone() } else { "$name/${f[0..at]}" } })
+        }
+    }
+    (out, skipped)
+}
+
+/// The regular files under `root`/`at`, by their paths from `root`: hidden ones, links and the insides of packages are left out.
+fn inside(root: str, at: str, depth: u64, mut out: Vec<str>) needs { app.device.Disk } {
+    if depth > 64 { return }
+    let .Folder { entries } = app.device.Disk.given(if at.is_empty() { root.clone() } else { "$root/$at" }) else { return }
+    for e in entries {
+        if e.hidden || e.name.starts_with(".") { continue }
+        let here = if at.is_empty() { e.name.clone() } else { "$at/${e.name}" }
+        match e.kind { .File => out.push(here), .Folder => if !package(e.name) { inside(root, here, depth + 1, mut out) }, .Other => () }
+    }
+}
+
+/// Without a slash at its end; "/" itself is no file.
+fn tidy(p: str) -> str { let t = p.clone(); while t.len() > 1 && t.ends_with("/") { t = t[0..t.len() - 1].clone() }; t }
+
+/// A folder that the Finder shows as a file. By its name: macOS also asks the program that made it, which Blood does not.
+const PACKAGES: [str; 46] = ["app", "appex", "aplibrary", "band", "bundle", "component", "docset", "download", "dsym", "fcpbundle", "framework", "graffle", "idml", "imovielibrary", "kext", "key", "logicx", "mdimporter", "mpkg", "musiclibrary", "numbers", "oo3", "pages", "photoslibrary", "pkg", "playground", "plugin", "prefpane", "qlgenerator", "rtfd", "saver", "scptd", "service", "sketch", "sparsebundle", "tvlibrary", "vst", "vst3", "wdgt", "workflow", "xcarchive", "xcdatamodeld", "xcframework", "xcodeproj", "xcworkspace", "xpc"]
+pub fn package(name: str) -> bool { let x = app.b.extension(name); for p in PACKAGES { if p == x { return true } }; false }
+
+/// `folder` under `parent`, "" for the top.
+pub fn join(parent: str, folder: str) -> str { if parent.is_empty() { folder.clone() } else if folder.is_empty() { parent.clone() } else { "$parent/$folder" } }
+
+/// As the Finder orders names: without case, and a number by what it counts.
+pub fn order(a: str, b: str) -> std.Ordering {
+    let (x, y) = (a.lower(), b.lower())
+    let (i, j) = (0u64, 0u64)
+    while i < x.len() && j < y.len() {
+        let (c, d) = (x.byte(i), y.byte(j))
+        if digit(c) && digit(d) {
+            let (p, q) = (run(x, i), run(y, j))
+            let (m, n) = (bare(x[i..p]), bare(y[j..q]))
+            if m.len() != n.len() { return if m.len() < n.len() { .Less } else { .Greater } }
+            if m != n { return if m < n { .Less } else { .Greater } }
+            i = p; j = q
+            continue
+        }
+        if c != d {
+            // A folder's name ends before one that goes on.
+            if c == '/' { return .Less }
+            if d == '/' { return .Greater }
+            return if c < d { .Less } else { .Greater }
+        }
+        i += 1; j += 1
+    }
+    if i < x.len() { return .Greater }
+    if j < y.len() { return .Less }
+    if a == b { .Equal } else if a < b { .Less } else { .Greater }
+}
+fn digit(c: u8) -> bool { c >= '0' && c <= '9' }
+fn run(s: str, at: u64) -> u64 { let i = at; while i < s.len() && digit(s.byte(i)) { i += 1 }; i }
+fn bare(s: str) -> str { let i: u64 = 0; while i + 1 < s.len() && s.byte(i) == '0' { i += 1 }; s[i..].clone() }
+
+/// One file, whole. SECRET.
+pub fn read(path: str) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
+    if app.device.Disk.given(path) is .File { size } { if size > blob.MAX_FILE { fail app.blobs.too_large() } }
+    app.device.Disk.given_bytes(path, blob.MAX_FILE) ?? { fail app.failed() }
+}
+
+/// SECRET. A file that waits in memory for a vault.
+pub struct Held { name: str, folder: str, data: Vec<u8> }
+pub fn wipe(mut all: Vec<Held>) { for h in mut all { h.data.zeroize() }; all.clear() }
+
+/// What came of several: `files` are in the blob store, their entries are not made yet.
+pub struct Sealed { files: Vec<vault.entry.FileRef> = [], saved: u64 = 0, failed: u64 = 0, why: str = "", skipped: u64 = 0 }
+
+fn one(data: [u8], name: str, folder: str) -> vault.entry.FileRef needs { app.device.Disk, std.sys.Random } fails { app.call.Fault } {
+    let f = app.blobs.seal(data, name, app.b.mime_of(name))?
+    f.label = app.b.default_label(name)
+    f.folder = folder.clone()
+    f
+}
+
+/// Each read and sealed in its turn, so that a big folder is never all in memory. `here`: the folder the explorer shows.
+pub fn seal(items: [Item], here: str, skipped: u64) -> Sealed needs { app.device.Disk, std.sys.Random } {
+    let out = Sealed { skipped }
+    for x in items {
+        try {
+            let d = read(x.path)?
+            defer d.zeroize()
+            out.files.push(one(d, app.filer.last(x.path), join(here, x.folder))?)
+        } catch { e => { out.failed += 1; out.why = e.why.clone() } }
+    }
+    out
+}
+/// The same of what was held.
+pub fn seal_held(held: [Held], here: str) -> Sealed needs { app.device.Disk, std.sys.Random } {
+    let out = Sealed {}
+    for h in held { try { out.files.push(one(h.data, h.name, join(here, h.folder))?) } catch { e => { out.failed += 1; out.why = e.why.clone() } } }
+    out
+}
+
+/// While locked: one user check for all of it, then each is a save that waits in the inbox (`fileDropCheck`, `lockedAddFile`). None: the person said no.
+pub fn keep(items: [Item], reason: str, skipped: u64, now: u64) -> Option<Sealed> needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+    if !app.device.Keys.person(reason) { return .None }
+    let to = app.device.Keys.public()
+    let out = Sealed { skipped }
+    for x in items {
+        try {
+            let d = read(x.path)?
+            defer d.zeroize()
+            let e = vault.entry.Entry { created_at: now, updated_at: now, file: .Some(one(d, app.filer.last(x.path), x.folder)?) }
+            defer app.session.wipe_entry(mut e)
+            let id = if e.file is .Some(f) { f.blob.clone() } else { "" }
+            try { let _ = app.inbox.add(e, to, now)? } catch { why => { app.blobs.remove(id); fail why } }
+            out.saved += 1
+        } catch { e => { out.failed += 1; out.why = e.why.clone() } }
+    }
+    .Some(out)
+}

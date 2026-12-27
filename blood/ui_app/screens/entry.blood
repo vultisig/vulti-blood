@@ -228,7 +228,10 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
         draw_code_ask(s, mut v, c)
         draw_member_ask(s, mut v, c)
         app.system.draw_over(s, mut v, c)
+        draw_carried(s, mut v, c)
+        drop_target(s, mut v, c)
     }
+    hears_drops(mut v)
 }
 
 fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

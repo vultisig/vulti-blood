@@ -1,0 +1,199 @@
+/// Files from other apps: what a drop brings, and what becomes of it with the vault open, locked, and where there is none (AppModel.swift 2499 to 2603).
+namespace app.d_drops_tests
+
+const T0: u64 = 1766700000
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+/// A file of the person's own.
+fn lay(path: str, bytes: str) needs { app.device.Disk } { assert app.device.Disk.write("given$path", std.bytes.of_str(bytes)) }
+/// The system holds files over the middle of the window, or lets them go there.
+fn files(mut w: app.walk.Walk, phase: ui.FilePhase, paths: Vec<str>) {
+    w.draw()
+    w.scene.input_with(mut w.s, .Files { phase, x: w.scene.vp().w / 2.0, y: w.scene.vp().h / 2.0, paths: paths.clone() }, app.draw, app.walk.on)
+}
+fn drop(mut w: app.walk.Walk, paths: Vec<str>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { files(mut w, .Dropped, paths); w.settle() }
+/// "folder/label name size" of every live file.
+fn kept(all: Vec<vault.entry.Entry>) -> str {
+    let out: Vec<str> = []
+    for e in all { if e.file is .Some(f) { if !e.deleted { out.push("${f.folder}|${f.label}|${f.name}|${f.mime}|${f.size}") } } }
+    out.sort()
+    std.text.join(out, "\n")
+}
+
+test "a folder brings the files in it, each with its folder; hidden ones, links and packages stay out; names in the Finder's order; 200 at most" {
+    provide { std.sys.Host, std.os.Libc } {
+        let root = "${std.sys.Env.var("TMPDIR") ?? "/tmp"}/vulti-drops-${std.sys.Clock.now()}"
+        let _ = try std.sys.Fs.remove_tree(root)
+        defer { let _ = try std.sys.Fs.remove_tree(root) }
+        for f in ["Taxes/b10.pdf", "Taxes/b9.pdf", "Taxes/A.txt", "Taxes/.hidden", "Taxes/2025/return.pdf", "Taxes/2025/.git/x", "Taxes/2025/more/deep.txt", "Taxes/Tool.app/Contents/MacOS/tool", "Taxes/notes.pages/index", "one.txt", "Empty/.DS_Store"] {
+            std.sys.Fs.make_dir_all(std.path.parent("$root/$f") ?? root)?
+            std.sys.Fs.write("$root/$f", std.bytes.of_str(f))?
+        }
+        std.os.symlink("$root/one.txt", "$root/Taxes/link.txt")?
+        std.os.symlink("$root/Taxes", "$root/Taxes/2025/round")?
+        provide { app.device.Folder("$root/app") } {
+            let (all, skipped) = app.drops.expand(["$root/one.txt", "$root/Taxes/", "$root/Empty", "$root/none.txt"], 200)
+            let said: Vec<str> = []
+            for x in all { said.push("${x.folder}|${x.path[root.len()..]}") }
+            assert std.text.join(said, "\n") == "|/one.txt\nTaxes/2025/more|/Taxes/2025/more/deep.txt\nTaxes/2025|/Taxes/2025/return.pdf\nTaxes|/Taxes/A.txt\nTaxes|/Taxes/b9.pdf\nTaxes|/Taxes/b10.pdf\n|/none.txt"
+            assert skipped == 0 && app.drops.expand(["$root/Empty"], 200).0.is_empty()
+            let (few, more) = app.drops.expand(["$root/Taxes", "$root/one.txt"], 2)
+            assert few.len() == 2 && more == 4
+            // Read whole; a folder, one that is not there and one too large are not.
+            assert app.drops.read("$root/one.txt")? == std.bytes.of_str("one.txt")
+            for p in ["$root/Taxes", "$root/none.txt"] { let r: Result<Vec<u8>, app.call.Fault> = try app.drops.read(p); assert r is .Err(_) }
+            assert app.device.Disk.given_bytes("$root/one.txt", 6).is_none()
+        }
+    }
+    for (a, b, w) in [("a2", "a10", "<"), ("a10", "a2", ">"), ("A", "b", "<"), ("b", "A", ">"), ("a01", "a1", "<"), ("x", "x", "="), ("", "a", "<"), ("a/b", "a b", "<"), ("a99999999999999999999999", "a100000000000000000000000", "<")] {
+        assert "$a $b ${match app.drops.order(a, b) { .Less => "<", .Greater => ">", .Equal => "=" }}" == "$a $b $w"
+    }
+    assert app.drops.join("", "a") == "a" && app.drops.join("a", "") == "a" && app.drops.join("a", "b/c") == "a/b/c" && app.drops.package("Tool.APP") && !app.drops.package("app")
+}
+
+test "dropped on an open vault: one file is its form; a folder and more are saved as they are, under the folder that is shown; what is wrong is told" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        lay("/d/Tax return.pdf", "%PDF tax")
+        lay("/d/Taxes/b.txt", "b"); lay("/d/Taxes/2025/a.txt", "aa")
+        let before = kept(w.s.open.contents.entries)
+        // Held over it and away again: nothing, and an open vault shows nothing of it.
+        files(mut w, .Over, [])
+        assert w.s.items.drops.over && !seen(mut w).contains("Drop to save")
+        files(mut w, .Leave, [])
+        assert !w.s.items.drops.over
+        drop(mut w, ["/d/Tax return.pdf"])
+        assert w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.name.value == "Tax return"
+        // Under a sheet the window takes none (the Swift's sheet is a window of its own); one opened with the app waits till the form has gone.
+        drop(mut w, ["/d/Taxes/2025/a.txt"])
+        assert w.s.items.drops.held.is_empty()
+        let c = ui.Cmds.new<app.Msg>()
+        app.items.heard_system(mut w.s, .OpenFile { path: "/d/Taxes/b.txt" }, mut c)
+        w.settle()
+        assert w.s.items.name.value == "Tax return" && w.s.items.drops.held.len() == 1
+        assert w.press("Save") == ""
+        w.settle()
+        w.send(.Now { at: T0 + 100 })
+        assert w.s.items.name.value == "b" && w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.drops.held.is_empty()
+        w.send(.Cancel)
+        assert kept(w.s.open.contents.entries) != before && kept(w.s.open.contents.entries).contains("|Tax return|Tax return.pdf|application/pdf|8")
+        // Two of them opened from the Dock icon come one by one, and are one drop.
+        w.s.path = []
+        w.send(.Items { msg: .Files { on: true } })
+        w.send(.Items { msg: .Folder { path: "Taxes" } })
+        app.items.heard_system(mut w.s, .OpenFile { path: "/d/Taxes" }, mut c)
+        app.items.heard_system(mut w.s, .OpenFile { path: "/d/gone.txt" }, mut c)
+        w.settle()
+        let t = kept(w.s.open.contents.entries)
+        assert t.contains("Taxes/Taxes|b|b.txt|text/plain|1") && t.contains("Taxes/Taxes/2025|a|a.txt|text/plain|2")
+        assert w.s.notice == "2 files added." && w.s.error == "1 files were not added"
+        w.s.error = ""
+        for e in w.s.open.contents.entries { if e.file is .Some(f) { if f.name == "a.txt" { assert app.blobs.open(f)? == std.bytes.of_str("aa") } } }
+        // Nothing in it.
+        lay("/d/None/.DS_Store", "x")
+        drop(mut w, ["/d/None"])
+        assert w.s.notice == "Nothing to add: the folder is empty."
+        // Too large, by its size.
+        let big: Vec<u8> = []
+        for _ in 0..blob.MAX_FILE + 1 { big.push(0) }
+        assert app.device.Disk.write("given/d/big.bin", big)
+        drop(mut w, ["/d/big.bin"])
+        assert w.s.error == "Too large. 16 MB at most" && w.s.sheet == .None
+        w.s.error = ""
+        // More than 200.
+        for n in 0u64..203 { lay("/d/Many/f$n.txt", "$n") }
+        w.send(.Items { msg: .Folder { path: "" } })
+        drop(mut w, ["/d/Many"])
+        assert w.s.notice == "200 files added. 3 more left out: 200 at most at a time." && w.s.error.is_empty()
+        // The disk is full: told, and nothing half.
+        let n = w.s.open.contents.entries.len()
+        lay("/d/Two/x.txt", "x"); lay("/d/Two/y.txt", "y")
+        files(mut w, .Dropped, ["/d/Two"])
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert w.s.open.contents.entries.len() == n && !w.s.error.is_empty()
+        w.s.error = ""
+        w.s.close()
+    }
+}
+
+test "dropped on the locked home: the window says so while they are over it; one check for all; no is no; the next unlock has them" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, o) = app.locked_tests.home()?
+        defer o.end()
+        w.settle()
+        lay("/d/Taxes/b.txt", "b"); lay("/d/Taxes/2025/a.txt", "aa"); lay("/d/one.txt", "one")
+        files(mut w, .Over, [])
+        for (x, y) in app.walk.SIZES {
+            w.resize(x, y)
+            let t = seen(mut w)
+            assert has(t, "AXStaticText Drop to save in your vault") && has(t, "AXStaticText Joins the vault at next unlock")
+            // Held over any part of it, it stays.
+            files(mut w, .Over, [])
+            assert w.s.items.drops.over
+            // 16 from every edge (RootView.swift 2104).
+            let r = app.items_tests.frame(w, ["drop", "target"])
+            assert r.x == 16.0 && r.y == 16.0 && r.w == x - 32.0 && r.h == y - 32.0
+        }
+        let blobs = app.device.Disk.names("blobs").len()
+        app.locked_tests.yes(b.keys, false)
+        drop(mut w, ["/d/Taxes"])
+        assert !seen(mut w).contains("Drop to save") && app.locked_tests.waits() == 0 && w.s.notice.is_empty() && w.s.error.is_empty() && app.device.Disk.names("blobs").len() == blobs
+        app.locked_tests.yes(b.keys, true)
+        drop(mut w, ["/d/Taxes", "/d/gone.txt"])
+        assert app.locked_tests.waits() == 2 && w.s.notice == "2 files saved. They join the vault at next unlock." && w.s.error == "1 files were not added"
+        w.s.error = ""
+        // One alone: its form, which says where it goes.
+        drop(mut w, ["/d/one.txt"])
+        assert w.s.form_locked() && has(seen(mut w), "AXStaticText Joins the vault at next unlock")
+        assert w.press("Save") == ""
+        w.settle()
+        assert app.locked_tests.waits() == 3 && w.s.sheet == .None
+        assert app.inbox.take(mut o, T0 + 200)? == 3
+        assert kept(o.contents.entries).contains("Taxes/2025|a|a.txt|text/plain|2") && kept(o.contents.entries).contains("Taxes|b|b.txt|text/plain|1") && kept(o.contents.entries).contains("|one|one.txt|text/plain|3")
+        w.s.close()
+    }
+}
+
+test "without a vault they wait in memory for one; where a code is read, the first is the picture" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let s = app.App.new(app.words.Words.english())
+        s.now = T0 + 100
+        s.load()
+        let w = app.screens_tests.walk(move s)
+        w.settle()
+        assert !w.s.has_main
+        files(mut w, .Over, [])
+        assert !seen(mut w).contains("Drop to save")
+        lay("/d/one.txt", "one"); lay("/d/two.txt", "two")
+        drop(mut w, ["/d/one.txt"])
+        assert w.s.notice == "Unlock to add the file." && w.s.items.drops.held.len() == 1 && w.s.sheet == .None
+        drop(mut w, ["/d/two.txt", "/d/one.txt"])
+        assert w.s.notice == "Unlock to add the files." && w.s.items.drops.held.len() == 3
+        // A vault opens.
+        let v = app.items_tests.opened()?
+        v.s.items.drops.held = move std.mem.replace(mut w.s.items.drops.held, [])
+        v.send(.Now { at: T0 + 100 })
+        v.settle()
+        assert v.s.items.drops.held.is_empty() && v.s.notice == "3 files added." && kept(v.s.open.contents.entries).contains("|two|two.txt|text/plain|3")
+        // A code: the picture is what is dropped, not a file to keep.
+        w.s.screen = .Scanning
+        let code = app.device.code_png("not a vault's") ?? []
+        assert app.device.Disk.write("given/d/code.png", code)
+        files(mut w, .Dropped, ["/d/code.png", "/d/one.txt"])
+        w.settle()
+        // As when it is chosen.
+        let x = app.screens_tests.at(.Scanning)
+        x.send(.Image { bytes: code })
+        x.settle()
+        assert w.s.items.drops.held.is_empty() && w.s.sheet == .None && w.s.screen.kind() == x.s.screen.kind() && !(w.s.screen is .Scanning)
+        v.s.close()
+        w.s.close()
+    }
+}

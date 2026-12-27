@@ -1,0 +1,177 @@
+// Files from other apps (AppModel.swift 2499 to 2603; RootView.swift 21 to 24, 115 to 137, 2086 to 2108): dropped on the window or the Dock icon, or
+// opened with the app. One on its own opens the file form; more are saved as they are; where there is no vault yet they wait for one.
+namespace app
+
+pub struct Drops {
+    /// Files are held over the window.
+    over: bool = false
+    /// Paths that came in this turn: a file opened with the app comes alone, each in a message of its own.
+    paths: Vec<str> = []
+    /// SECRET.
+    held: Vec<app.drops.Held> = []
+}
+
+/// Where a dropped picture is a code or a key to read.
+fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } }
+
+fn files_given(mut s: App, paths: [str]) {
+    s.items.drops.over = false
+    if paths.is_empty() { return }
+    let first = s.items.drops.paths.is_empty()
+    for p in paths { s.items.drops.paths.push(p.clone()) }
+    if first { s.todo.push(.Items { work: .Given }) }
+}
+
+/// The turn's work: what they are is looked at beside the window.
+fn take_given(mut s: App) {
+    let paths = std.mem.replace(mut s.items.drops.paths, [])
+    if paths.is_empty() { return }
+    if s.reads_images() { let _ = s.start(.App, .Items { job: .ReadImage { path: paths[0].clone() } }); return }
+    let _ = s.start(.App, .Items { job: .Gather { paths, hold: !(s.open.there() || s.has_main) } })
+}
+
+/// For a code or a key: as if it was chosen.
+fn image_read(mut s: App, move data: Option<Vec<u8>>) {
+    if move data is .Some(b) { if s.reads_images() { s.check_error = ""; s.todo.push(.Image { bytes: move b }) } else { let d = move b; d.zeroize() } }
+}
+
+/// `one`: the file when it is one on its own, read; `held`: they were read to wait.
+fn gathered(mut s: App, move items: Vec<app.drops.Item>, skipped: u64, move held: Vec<app.drops.Held>, fault: Option<app.call.Fault>) needs { app.device.Keys } fails { app.call.Fault } {
+    let h = move held
+    if items.is_empty() { s.notice = s.t("Nothing to add: the folder is empty."); return }
+    if !h.is_empty() {
+        let n = h.len()
+        for x in move h { s.items.drops.held.push(move x) }
+        if !s.open.there() && !s.has_main { s.notice = s.t(if n == 1 { "Unlock to add the file." } else { "Unlock to add the files." }) }
+        offer_held(mut s)
+        return
+    }
+    if fault is .Some(e) { fail e.clone() }
+    if s.open.there() {
+        let here = if s.items.files { s.items.folder.clone() } else { "" }
+        let _ = s.start(.Vault, .Items { job: .SealGiven { items: move items, here, skipped } })
+    } else if s.has_main {
+        // Without the quick key nothing can be kept while locked: the Swift holds them then, which one key press later comes to the same.
+        let name = app.filer.last(items[0].path)
+        let reason = if items.len() == 1 { s.words.with("Add {0}", [name]) } else { s.words.count(items.len(), "Add {0} files", []) }
+        let _ = s.start(.App, .Items { job: .KeepGiven { items: move items, reason, skipped, now: s.now } })
+    }
+}
+
+/// What waits, once a form may open or the vault has: one file as its form, more as they are. After each message.
+fn offer_held(mut s: App) {
+    if s.items.drops.held.is_empty() || s.sheet != .None || s.items.busy { return }
+    let one = s.items.drops.held.len() == 1 && s.items.drops.held[0].folder.is_empty()
+    if one && (s.open.there() || s.at_locked_home()) {
+        let h = try { s.items.drops.held.remove(0)? } catch { _ => return }
+        s.close_form()
+        s.items.picked_size = h.data.len()
+        s.items.name.set(app.b.default_label(h.name))
+        s.items.picked = h.name.clone()
+        s.items.draft = move h.data
+        s.sheet = .Items { sheet: .File { id: "" } }
+        return
+    }
+    if !s.open.there() { return }
+    let here = if s.items.files { s.items.folder.clone() } else { "" }
+    let _ = s.start(.Vault, .Items { job: .SealHeld { held: std.mem.replace(mut s.items.drops.held, []), here } })
+}
+
+/// Sealed: an entry for each, in one save.
+fn given_sealed(mut s: App, move sealed: app.drops.Sealed) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let g = move sealed
+    let all: Vec<vault.entry.Entry> = []
+    defer app.session.wipe_entries(mut all)
+    if !s.open.there() { forget_sealed(mut g.files); return }
+    for f in g.files { all.push(vault.entry.Entry { id: try { new_id()? } catch { e => { forget_sealed(mut g.files); fail e } }, created_at: s.now, updated_at: s.now, file: .Some(f.clone()) }) }
+    for x in mut g.files { app.session.wipe_file(mut x) }
+    let n = all.len()
+    if n == 0 { given_told(mut s, 0, g.failed, g.why, g.skipped, true)?; return }
+    s.change(std.mem.replace(mut all, []), .Given { n, failed: g.failed, why: g.why.clone(), skipped: g.skipped })
+}
+
+/// Kept for the next unlock, or not: the person said no.
+fn given_kept(mut s: App, kept: Option<app.drops.Sealed>) fails { app.call.Fault } {
+    let .Some(g) = kept else { return }
+    if g.saved > 0 { s.todo.push(.Sharing { work: .Unsynced }) }
+    given_told(mut s, g.saved, g.failed, g.why, g.skipped, false)?
+}
+
+/// "12 files added." and what was not (`saveDropped`).
+pub fn given_told(mut s: App, saved: u64, failed: u64, why: str, skipped: u64, open: bool) fails { app.call.Fault } {
+    let l = s.words.language.clone()
+    if saved > 0 {
+        let line = if open { sentence(s.words.count(saved, "{0} files added", []), l) } else { s.words.count(saved, "{0} files saved. They join the vault at next unlock.", []) }
+        if skipped > 0 { line.push(" "); line.push(sentence(s.words.count(skipped, "{0} more left out: {1} at most at a time", ["${app.drops.LIMIT}"]), l)) }
+        s.notice = line
+    }
+    if failed > 0 {
+        let t = s.words.count(failed, "{0} files were not added", [])
+        fail app.call.Fault { tag: app.call.OTHER, why: if why.is_empty() { t } else { "$t: ${s.t(why)}" } }
+    }
+}
+
+// ---------------------------------------------------------------- the window
+
+/// On the whole window: anything that is dropped on it is taken, as in the Swift.
+fn hears_drops(mut v: ui.View<Msg>) {
+    v.on_input { move e =>
+        match e.kind {
+            .FilesOver => ui.Reply.Send(.Items { msg: .Over { on: true } })
+            .FilesLeave => ui.Reply.Send(.Items { msg: .Over { on: false } })
+            .FilesDropped { paths } => ui.Reply.Send(.Items { msg: .Dropped { paths: paths.clone() } })
+            _ => ui.Reply.Pass
+        }
+    }
+    v.no_tab_stop()
+}
+
+const DROP_RADIUS: f32 = 20.0
+
+/// `LockedDropTarget`: over the locked home while files are held over it. No layer of its own, or what is held would be over it and no more over the window.
+fn drop_target(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if !s.items.drops.over || !s.at_locked_home() { return }
+    let (w, h) = (s.w - 32.0, s.h - 32.0)
+    v.stack("drop", ui.Box { style: v.style(ui.Style { pad: ui.Insets.all(16.0), fade_enter: true }), w: .Fill, h: .Fill }) { mut v =>
+        v.stack("target", ui.Box { style: v.style(ui.Style { radius: DROP_RADIUS, bg: .Some(c.container.with_alpha(0.92)) }), w: .Fill, h: .Fill }) { mut v =>
+            v.canvas_static("edge", ui.Size { w, h }) { mut g => dashes(mut g, w, h, c.primary) }
+            v.decorative()
+            v.col("words", ui.Box { w: .Fill, h: .Fill, gap: 12.0, align: .Center, justify: .Center }) { mut v =>
+                app.look.symbol(mut v, "sign", "tray.and.arrow.down.fill", 52.0, c.primary)
+                app.look.middle(mut v, "one", s.t("Drop to save in your vault"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+                app.look.middle(mut v, "two", s.t("Joins the vault at next unlock"), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            }
+        }
+    }
+}
+
+/// A line 3 wide inside the edge, 10 on and 8 off, round the corners too.
+fn dashes(mut g: ui.canvas.Ctx, w: f32, h: f32, ink: ui.Color) {
+    let st = ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(ink) }
+    let walked: f32 = 0.0
+    let pts = edge(w, h)
+    for i in 1..pts.len() {
+        let (a, b) = (pts[i - 1], pts[i])
+        let len = std.f32.sqrt((b.0 - a.0) * (b.0 - a.0) + (b.1 - a.1) * (b.1 - a.1))
+        let at: f32 = 0.0
+        while at < len {
+            let into = walked + at - 18.0 * std.f32.floor((walked + at) / 18.0)
+            let step = std.num.max(std.num.min(if into < 10.0 { 10.0 - into } else { 18.0 - into }, len - at), 0.01)
+            if into < 10.0 { g.line(ui.canvas.Pt.new(a.0 + (b.0 - a.0) * at / len, a.1 + (b.1 - a.1) * at / len), ui.canvas.Pt.new(a.0 + (b.0 - a.0) * (at + step) / len, a.1 + (b.1 - a.1) * (at + step) / len), st) }
+            at += step
+        }
+        walked += len
+    }
+}
+/// The middle of that line, clockwise from the top left corner's end; each corner in eight steps.
+fn edge(w: f32, h: f32) -> Vec<(f32, f32)> {
+    // The sine of each eighth of a quarter turn.
+    let sines: [f32; 9] = [0.0, 0.19509, 0.38268, 0.55557, 0.70711, 0.83147, 0.92388, 0.98079, 1.0]
+    let (r, i) = (DROP_RADIUS - 1.5, 1.5f32)
+    let out: Vec<(f32, f32)> = [(i + r, i)]
+    for k in 0..9 { out.push((w - i - r + r * sines[k], i + r - r * sines[8 - k])) }
+    for k in 0..9 { out.push((w - i - r + r * sines[8 - k], h - i - r + r * sines[k])) }
+    for k in 0..9 { out.push((i + r - r * sines[k], h - i - r + r * sines[8 - k])) }
+    for k in 0..9 { out.push((i + r - r * sines[8 - k], i + r - r * sines[k])) }
+    out
+}

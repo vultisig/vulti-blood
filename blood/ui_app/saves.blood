@@ -17,6 +17,8 @@ pub enum Then {
     Nothing
     /// Several of `Choose from Photos`, with how many.
     Photos { n: u64 }
+    /// Files that were dropped, with how many; how many were not, why, and how many were too many.
+    Given { n: u64, failed: u64, why: str, skipped: u64 }
     /// A form: the entry it saved, and which form it was. `opens`: its page comes on.
     Form { turn: u64, id: str, opens: bool }
     /// An item is deleted: the key it had in this device's hardware goes too, and only once the disk has it so.
@@ -104,6 +106,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             }
         }
         .Gone { key } => if fault.is_none() { app.system.ssh_gone(mut s, key.clone()) }
+        .Given { n, failed, why, skipped } => if fault.is_none() { s.fill(); given_told(mut s, n, failed, why, skipped, true)? }
         .Photos { n } => if fault.is_none() { s.notice = s.words.count(n, "{0} photos added", []) }
         .Codes { turn, n } => if turn == s.items.codes.turn && fault.is_none() {
             s.items.codes.wipe()

@@ -40,6 +40,11 @@ namespace app.items
 
 pub enum Msg {
     Note { msg: app.NoteMsg }
+    /// A row's menu, and a file that is dragged (screens/d_rowmenu.blood).
+    Row { msg: app.RowMsg }
+    // Files from other apps.
+    Over { on: bool }
+    Dropped { paths: Vec<str> }
     // The two sides of the list, and the folders.
     Files { on: bool }
     Folder { path: str }
@@ -102,6 +107,12 @@ pub enum Job {
     SealNotePicture { photos: Vec<Vec<u8>>, now: u64 }
     /// The new photos of a card or an ID.
     SealPhotos { turn: u64, photos: Vec<Vec<u8>>, now: u64 }
+    /// Files that were dropped on the app or opened with it: which they are, and one on its own read. `hold`: they are to wait in memory.
+    Gather { paths: Vec<str>, hold: bool }
+    ReadImage { path: str }
+    SealGiven { items: Vec<app.drops.Item>, here: str, skipped: u64 }
+    SealHeld { held: Vec<app.drops.Held>, here: str }
+    KeepGiven { items: Vec<app.drops.Item>, reason: str, skipped: u64, now: u64 }
     /// For Export, or for Quick Look.
     ExportFile { file: vault.entry.FileRef, look: bool }
     /// `there`: the vault's entries, framed.
@@ -125,6 +136,10 @@ pub enum Answer {
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8>, look: bool, of: str }
     NotOut { fault: app.call.Fault }
+    Gathered { items: Vec<app.drops.Item>, skipped: u64, held: Vec<app.drops.Held>, fault: Option<app.call.Fault> }
+    ImageRead { data: Option<Vec<u8>> }
+    GivenSealed { sealed: app.drops.Sealed }
+    GivenKept { kept: Option<app.drops.Sealed> }
     CodesRead { turn: u64, codes: Vec<vault.entry.Totp>, skipped: Vec<app.Skipped>, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
     CodesPlaced { turn: u64, save: bool, plan: Vec<app.Place>, fault: Option<app.call.Fault> }
 }
@@ -139,6 +154,8 @@ pub enum Do {
     KeepNote
     LeaveNote { note: app.Note }
     NoteLink { url: str }
+    /// Files came in this turn.
+    Given
     Move { from: str, to: str }
     Place { id: str, folder: str }
     Retire { id: str }
@@ -221,6 +238,10 @@ pub struct State {
     /// When each event of the activity was, as the system says it; of which list.
     times: Vec<str> = []
     times_of: u64 = 0
+    drops: app.Drops = app.Drops {}
+    rows: app.Rows = app.Rows {}
+    /// The size of the desktop's own date field, once it was asked: none where there is none (screens/d_date.blood).
+    day_size: Option<Option<(f32, f32)>> = .None
     /// The note that is open (screens/d_note.blood). SECRET.
     note: app.Note = app.Note {}
     /// Halves of codes between this vault's devices, and the ask of another that is up. SECRET. They outlive a Lock.
@@ -284,7 +305,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         _ => ()
     }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
-    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) { return }
+    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
         .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
@@ -295,6 +316,9 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             s.sheet = .Items { sheet }
         }
         .Note { msg } => app.on_note(mut s, move msg, mut c),
+        .Row { msg } => app.on_row(mut s, move msg),
+        .Over { on } => s.items.drops.over = on,
+        .Dropped { paths } => app.files_given(mut s, paths),
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
         .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
@@ -348,6 +372,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Used { site, username } => if app.fill.used(site, username, s.now) { app.used_lately(mut s, site, username) }
         .LinkTo { id } => app.link_to(mut s, id),
         .OfferLink => app.offer_link(mut s),
+        .Given => app.take_given(mut s),
         .Shown => s.version += 1,
         .ShowCode { share } => app.show_code(mut s, share),
         .CloseCode => app.close_code(mut s),
@@ -408,6 +433,17 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             app.wipe_photos(mut p)
             match move r { .Ok(files) => .ManySealed { files: move files, folder, fault: .None }, .Err(e) => .ManySealed { files: [], folder, fault: .Some(e) } }
         }
+        .Gather { paths, hold } => {
+            let (all, skipped) = app.drops.expand(paths, app.drops.LIMIT)
+            if !hold && !(all.len() == 1 && all[0].folder.is_empty()) { return .Gathered { items: all, skipped, held: [], fault: .None } }
+            let (held, fault): (Vec<app.drops.Held>, Option<app.call.Fault>) = ([], .None)
+            for x in all[0..std.num.min(all.len(), app.drops.HELD)] { try { held.push(app.drops.Held { name: app.filer.last(x.path), folder: x.folder.clone(), data: app.drops.read(x.path)? }) } catch { e => { if fault.is_none() { fault = .Some(e) } } } }
+            .Gathered { items: all, skipped, held: move held, fault }
+        }
+        .ReadImage { path } => .ImageRead { data: try { .Some(app.drops.read(path)?) } catch { _ => .None } }
+        .SealGiven { items, here, skipped } => .GivenSealed { sealed: app.drops.seal(items, here, skipped) }
+        .SealHeld { held, here } => { let h = move held; let r = app.drops.seal_held(h, here); app.drops.wipe(mut h); .GivenSealed { sealed: move r } }
+        .KeepGiven { items, reason, skipped, now } => .GivenKept { kept: app.drops.keep(items, reason, skipped, now) }
         .PeekFile { file } => {
             let f = move file
             defer app.session.wipe_file(mut f)
@@ -458,6 +494,10 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .CodeJoined { theirs, share, got } => app.joined_code(mut s, move theirs, share, move got),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
         .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
+        .Gathered { items, skipped, held, fault } => app.gathered(mut s, move items, skipped, move held, fault)?,
+        .ImageRead { data } => app.image_read(mut s, move data),
+        .GivenSealed { sealed } => app.given_sealed(mut s, move sealed)?,
+        .GivenKept { kept } => app.given_kept(mut s, kept)?,
         .Peek { blob, text } => {
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
@@ -482,6 +522,10 @@ pub fn drop_answer(move a: Answer) {
         .MemberCode { got, .. } => { let g = move got; if g.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .CodeJoined { theirs, got, .. } => { let (p, j) = (move theirs, move got); p.wipe(); if j.code is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
         .ManySealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
+        .Gathered { held, .. } => { let h = move held; app.drops.wipe(mut h) }
+        .ImageRead { data } => if move data is .Some(b) { let d = move b; d.zeroize() }
+        .GivenSealed { sealed } => { let g = move sealed; for x in mut g.files { app.session.wipe_file(mut x) } }
+        .GivenKept { .. } => ()
         .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
@@ -569,7 +613,10 @@ pub fn close(mut s: app.App) {
     app.leave_file(mut s)
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
-    s.items = State { photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn }
+    // What waits for a vault still does.
+    let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
+    let day = s.items.day_size
+    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
@@ -629,13 +676,21 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
 
 /// Declares what is the group's of the window: menus, drops, timers.
-pub fn shell<Win>(_s: app.App, mut _sh: ui.app.Shell<Win, app.Msg>) {  }
+pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
+    if !s.window { return }
+    sh.accept_files()
+    app.row_shell(s, mut sh)
+    app.day_shell(s, mut sh)
+}
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
     if ev is .OpenLink { link } { app.setup_link(mut s, link) }
+    if ev is .DatePicked { slot, day } { app.day_picked(mut s, slot, day) }
+    if ev is .OpenFile { path } { app.files_given(mut s, [path.clone()]) }
 }
 /// After the turn's work, with the window itself: pictures go in here.
 pub fn window(mut s: app.App, mut w: ui.Window) needs { ui.WindowHost } {
+    if s.items.day_size.is_none() { s.items.day_size = .Some(ui.date_field_size()) }
     for id in app.pictures_gone(mut s) { w.release_image(id) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { return }

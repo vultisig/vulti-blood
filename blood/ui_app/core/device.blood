@@ -17,6 +17,31 @@ pub service Disk {
     fn alone(_name: str, f: || -> ()) { f() }
     /// Gives these files and folders, of those that are there, one time: what was written last is not to be seen (`app.places.even`). On a real disk alone.
     fn one_time(_names: [str]) { }
+    /// A file or folder of the person's own that they gave the app by its whole path (a drop, Open With): what is there; and a file, whole, if it
+    /// has at most `most` bytes. Nothing is ever written there. SECRET.
+    fn given(_path: str) -> Given { .Nothing }
+    fn given_bytes(_path: str, _most: u64) -> Option<Vec<u8>> { .None }
+}
+
+/// What is at a path the person gave (`Disk.given`). A link in a folder is none of these.
+pub enum Given { Nothing, File { size: u64 }, Folder { entries: Vec<Inside> } }
+@derive(Copy, Eq) pub enum Kind { File, Folder, Other }
+pub struct Inside { name: str, kind: Kind, hidden: bool = false }
+
+pub fn given_there(path: str) -> Given needs { std.sys.Fs } {
+    let st = try { std.sys.Fs.stat(path)? } catch { _ => return .Nothing }
+    match st.kind {
+        .File => .File { size: st.len }
+        .Dir => {
+            let out: Vec<Inside> = []
+            try { for e in std.sys.Fs.list(path)? { out.push(Inside { name: e.name.clone(), kind: match e.kind { .File => .File, .Dir => .Folder, _ => .Other }, hidden: e.hidden }) } } catch { _ => () }
+            .Folder { entries: out }
+        }
+        _ => .Nothing
+    }
+}
+pub fn given_whole(path: str, most: u64) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    try { let b = std.sys.Fs.read_regular_bounded(path, most)?; let out = b.view_of().to_vec(); b.zeroize(); .Some(move out) } catch { _ => .None }
 }
 
 /// This device's keys. On the Mac: the Secure Enclave's, behind Touch ID.
@@ -91,6 +116,8 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         out.sort()
         out
     }
+    fn given(path: str) -> Given { given_there(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { given_whole(path, most) }
     fn changed(name: str) -> u64 {
         let ns = try { std.sys.Fs.stat("$root/$name")?.modified.ns } catch { _ => return 0 }
         if ns <= 0 { 0 } else { (ns / 1000000000).to_u64() }
@@ -128,6 +155,23 @@ pub layer Memory(files: std.sync.Shared<std.sync.Mutex<Files>>): Disk {
             out
         })
     }
+    /// The person's own lie under "given": `given/Users/ada/a.pdf`.
+    fn given(path: str) -> Given {
+        std.sync.Shared.with_mutex<Files, Given>(files, |mut f: Files| -> Given {
+            if f.get("given$path") is .Some(b) { return .File { size: b.len() } }
+            let out: Vec<Inside> = []
+            f.at.for_each { (k: str, _v: Vec<u8>) -> () => if k.starts_with("given$path/") {
+                let rest = k["given$path/".len()..].clone()
+                let at = rest.find("/") ?? rest.len()
+                let name = rest[0..at].clone()
+                let had = false
+                for x in out { if x.name == name { had = true } }
+                if !had { out.push(Inside { name, kind: if at < rest.len() { .Folder } else { .File } }) }
+            } }
+            if out.is_empty() { .Nothing } else { .Folder { entries: out } }
+        })
+    }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { let b = std.sync.Shared.with_mutex<Files, Option<Vec<u8>>>(files, |mut f: Files| -> Option<Vec<u8>> { f.get("given$path") }) ?? { return .None }; if b.len() > most { .None } else { .Some(b) } }
     fn changed(name: str) -> u64 {
         std.sync.Shared.with_mutex<Files, u64>(files, |mut f: Files| -> u64 {
             if f.get(name).is_none() { return 0 }

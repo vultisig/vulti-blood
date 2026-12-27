@@ -44,7 +44,10 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !s.items.folder.is_empty() {
                 let up = app.b.parent(s.items.folder)
                 let to = if up.is_empty() { s.t("Files") } else { app.b.leaf(up) }
-                app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up } })
+                let lit = s.items.rows.over == .Some(up.clone())
+                v.stack("upto", ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), w: .Hug, h: .Hug }) { mut v => app.look.icon(mut v, "up", s.words.with("Back to {0}", [to]), "chevron.left", c.primary, .Items { msg: .Folder { path: up.clone() } }) }
+                v.on_input { move e => folder_hears(e.kind, .Some(up.clone())) }
+                v.no_tab_stop()
             }
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
@@ -66,7 +69,7 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     let name = app.b.leaf(path)
     let count = s.words.count(held, "{0} items", [])
     v.row("folder$n", ui.Box { h: .Fixed { pt: 38.0 }, gap: 4.0, align: .Center }) { mut v =>
-        press_row(mut v, "open", "$name, $count", 38.0, c, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
+        menu_row(s, mut v, "open", "$name, $count", 38.0, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
@@ -76,9 +79,6 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
             v.decorative()
             app.look.symbol(mut v, "chevron", "chevron.right", 10.0, c.soft)
         }
-        // STAND-IN for the row's own menu (right-click), which is the `system` session's.
-        app.look.icon(mut v, "rename", s.t("Rename…"), "pencil", c.soft, .Items { msg: .Ask { sheet: .Rename { path: path.clone() } } })
-        app.look.icon(mut v, "delete", s.t("Delete"), "trash", c.soft, .Items { msg: .Ask { sheet: .AskFolder { path: path.clone() } } })
     }
 }
 
@@ -86,12 +86,11 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
     v.row("file$i", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
-        press_row(mut v, "open", "$one, $two", ROW, c, .Open { id: e.id.clone() }) { mut v =>
+        menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
             app.look.symbol(mut v, "sign", sign, 14.0, c.soft)
             two_lines(mut v, one, two, s.room(130.0), c)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         }
-        app.look.icon(mut v, "move", s.t("Move to"), "folder", c.soft, .Items { msg: .Ask { sheet: .Move { id: e.id.clone() } } })
     }
 }
 

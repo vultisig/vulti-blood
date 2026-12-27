@@ -205,6 +205,12 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
         if !x.is_empty() { app.look.icon(mut v, "clear", s.words.with("Clear {0}", [word]), "xmark.circle.fill", c.soft, .Items { msg: .NoDate { at } }) }
     }
     if !open { return }
+    if own_day(s, at) is .Some((w, h)) {
+        // `.labelsHidden()`, `.datePickerStyle(.field)`: at the row's end.
+        v.row("day$at", ui.Box { h: .Fixed { pt: std.num.max(h + 8.0, 34.0) }, align: .Center, justify: .End }) { mut v => v.surface("field", DAY_SLOT, .Fixed { pt: w }, .Fixed { pt: h }) }
+        return
+    }
+    // STAND-IN where the desktop has no date field.
     secret(s, mut v, at, label, "", 34.0, false, false, c)
     let .Some(d) = app.b.day_of(x) else { return }
     let parts: [str; 3] = ["${d.d}", if s.words.language == "en" { app.b.SHORT[d.m - 1].clone() } else { "${d.m}" }, "${d.y}"]
