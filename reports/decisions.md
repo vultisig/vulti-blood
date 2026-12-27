@@ -654,3 +654,14 @@ vectors): official source, pinned version, only what the task needs,
 written in its report with source, version and SHA-256. Unchanged: no
 new dependency goes into what the app ships without the owner; a host
 the environment refuses is not worked round.
+
+## 60. Linux and Windows too (2026-12-27)
+
+The owner: "get linux and windows 100% blood apps done as well, full
+commit". The released desktop apps for Linux and Windows are the bar,
+as decision 58 sets it for the other platforms. Linux is proven on the
+cloud machines, which are the target. Windows has no machine yet: what
+runs under Wine is said to be Wine, and a list of what needs a real
+Windows machine is kept for the owner. The Linux desktop's packages
+(D-Bus; PDF reading to be costed) are in scope for the packages
+session.
