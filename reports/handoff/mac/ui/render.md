@@ -162,12 +162,13 @@ counts, no text.
 `reports/handoff/mac/ui/render-mac.md`, with the text files under `render-mac/`: the display and its Hz, the three runs' tables, what compiled only after a mend, and a plain
 answer to the question at the top. A case where Swift is better is the most useful result.
 
-## 5f. Motion (branch `vulti/ui-motion`, `c1ee2292`; after entry 50, not in its place)
+## 5f. Motion (branch `vulti/ui-motion`, `5bdff386`; after entry 50, not in its place)
 
-No Objective-C is new. What only a Mac can say:
+Motion itself has no Objective-C of its own; the branch also holds `vulti/ui-system` c2c29570, which has. What only a Mac can say:
 
 1. `blood build ui.frames.main --release -o ui-frames`, then `./ui-frames --seconds 6 push pages sheet rows lock` three times, hands off. **Bar: 0 or 1 late frames in each scene.** Send the whole output.
 2. `BLOOD_UI_FRAMES` as in 5a while looking at `pages`: does the badge of the third row travel without a flicker, are the old page's words sharp as they go, does anything jump where the third turn interrupts?
 3. System settings, "Reduce motion" on: the pages fade where they stand, no travel.
 4. `lock`: take the screen at 60 frames a second and look at the first three frames after the list goes: one plain box, no letter and no row.
 5. Memory a second and a half after the last frame of `pages`: back where `push` ends?
+6. A password shown with `v.secret_text`: its letters look and stand as before. Their runs are now marked as a secret's, so the host sets each anew instead of keeping it: does the frame's work grow visibly while one is shown and something moves?

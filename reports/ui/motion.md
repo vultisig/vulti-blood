@@ -76,9 +76,9 @@ Times are of the spring, bounce 0 unless said. All are springs, so all can be tu
 
 **The first locked frame holds nothing of the vault: no letter, no symbol, no picture, not even as dots, and no row.** The page says `private: true`; when it goes, one plain box in its own colour shrinks to 0.96 and fades (decided by the coordinator, so that the locked frames tell
 neither how many rows there were nor where). A page or sheet that was still leaving at that moment is gone at once. It is the same with and without `Scene.forget_drawn` in that frame; with Reduce Motion the box only fades.
-**For secure to look at:** `leaves_bare` and `leave_turns` in `slab/turns.blood`, and the test "a locked window shows one empty shape of what was open".
+**Secure's review (`motion-secure.md`) found that this was not so in four cases without `forget_drawn`; mended in `5bdff386` with secure's patch and tests:** the place gone with its page, a private page inside an ordinary one that leaves, a page that keeps its key and only loses `private`, and a frame no message caused. The app still calls `forget_drawn`: it empties the memory.
 
-## 5. Built (vultisig/blood, branch `vulti/ui-motion`, on top of `83610231`)
+## 5. Built (vultisig/blood, branch `vulti/ui-motion`, tip `5bdff386`, with `vulti/ui-all` 7de2d60d and `vulti/ui-system` c2c29570 in it)
 
 | | Where | Test |
 |---|---|---|
@@ -89,10 +89,10 @@ neither how many rows there were nor where). A page or sheet that was still leav
 | `Style.press` | `routing/projection.blood` | in, out, let go on the way in |
 | `Style.moves()` | `pages.blood` | order turned and turned back midway, a row gone and back |
 
-A page that leaves is drawn from what the last frame showed of it: boxes, texts, symbols and pictures. **Canvases, triangles and hosted views in it are gone at once** (a one-time code's ring, a chart): they are not copied.
+A page that leaves is drawn from what the last frame showed of it: boxes, texts, symbols and pictures. Native views go with it. **Canvases and triangles in it are gone at once** (a one-time code's ring, a chart): they are not copied.
 It lies above the page that comes, so at `travel: 1.0` the two stand side by side; the iPhone's overlap, where the old page goes only a third of the way beneath the new one, is not built.
 
-**Checked here at `c1ee2292`:** 2,188 of 2,189 tests of `pkg/ui` pass, in four runs (the compiler ran out of this machine's 15 GB on all at once; the one that fails needs clang 19, as before); 14 of 14 new broken copies are caught; the older ones were not run again.
+**Checked here at `5bdff386`:** 2,220 of 2,221 tests of `pkg/ui` pass, in four runs (the compiler ran out of this machine's 15 GB on all at once; the one that fails needs clang 19, as before); all 107 broken copies are caught. The times below are of `c1ee2292`, before the merges and secure's mend.
 
 Work of the app and the toolkit for one frame, without a window, 120 Hz, release build, on this Linux machine. It says nothing of the display or the GPU:
 
