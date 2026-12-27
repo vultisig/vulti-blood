@@ -14,6 +14,10 @@ priv const ACK_DELAY: u64 = 40
 priv const FIRST_WINDOW: u64 = 10
 /// Up to this window, in segments, slow start does not ask whether it was used: what a relay of Tailscale's keeps for one device.
 priv const FREE_WINDOW: u64 = 32
+/// To a peer farther than this, in 1/1000 ms there and back, no more new segments than that in one ms: a window that leaves at once
+/// overflows the 32 places a relay has for a device, and there and back is then lost again.
+priv const FAR: u64 = 10_000
+priv const MOST_AT_ONCE: u64 = 16
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).
@@ -133,6 +137,10 @@ priv struct Conn {
     probed: u64,
     ack_at: u64,
     end_at: u64,
+    /// New segments that went in the ms `burst_at`, and when more may.
+    burst: u64,
+    burst_at: u64,
+    more_at: u64,
 
     // ACKs to segments that prove nothing: 10 a second (RFC 5961 section 7).
     told_at: u64,
@@ -152,7 +160,7 @@ priv fn conn(owner: Owner, phase: Phase, peer: [u8; 16], peer_port: u16, port: u
         recover: iss.wrapping_add(1), again: false, sacks: true, sacked: [], high: iss, rescue: iss, mark: iss, sent_at: now, spoke_at: now,
         srtt: 0, rttvar: 0, rto: FIRST_RTO, timed: .None, tries: 0, since: now,
         rnxt: 0, edge: 0, inn: ring(), pieces: [], came: 0, fin_at: .None, peer_fin: false, first: false, scales: true, own_shift: 0, unacked: 0, longest: 0, heard: now,
-        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, ack_at: NEVER, end_at: NEVER,
+        ack_now: false, work: true, resend_at: NEVER, probe_at: NEVER, probes: 0, probed: 0, ack_at: NEVER, end_at: NEVER, burst: 0, burst_at: 0, more_at: NEVER,
         told_at: 0, told: 0,
     }
 }
@@ -179,12 +187,13 @@ priv fn quiet(mut c: Conn) {
     c.probe_at = NEVER
     c.ack_at = NEVER
     c.end_at = NEVER
+    c.more_at = NEVER
 }
 
 /// When it wants to be looked at.
 priv fn due(c: Conn) -> u64 {
     if c.work { return 0 }
-    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(c.ack_at, c.end_at))
+    std.num.min(std.num.min(c.resend_at, c.probe_at), std.num.min(std.num.min(c.ack_at, c.end_at), c.more_at))
 }
 
 // ---- segments
@@ -309,6 +318,10 @@ priv fn clock(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
     if c.end_at <= now {
         die(mut c, .Closed)
         return
+    }
+    if c.more_at <= now {
+        c.more_at = NEVER
+        c.work = true
     }
     if c.ack_at <= now {
         c.ack_now = true
@@ -479,6 +492,17 @@ priv fn transmit(mut c: Conn, l: Limits, now: u64, mut to: Vec<Vec<u8>>) {
         if at >= may { break }
         let .Some(n) = fitting(c, at, may - at) else { break }
         if c.sacked.len() > 0 && before(c.nxt, end) { n = std.num.min(n, past(end, c.nxt)) }
+        if c.srtt > FAR {
+            if c.burst_at != now {
+                c.burst_at = now
+                c.burst = 0
+            }
+            if c.burst >= MOST_AT_ONCE {
+                c.more_at = now + 1
+                break
+            }
+            c.burst = c.burst + 1
+        }
         let sent = send(mut c, l, now, at, n, mut to)
         at = at + sent
         c.nxt = plus(c.una, at)

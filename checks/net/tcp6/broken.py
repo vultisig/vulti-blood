@@ -141,6 +141,10 @@ COPIES = [
     # Small messages in slow start.
     (I, "c.cwnd < FREE_WINDOW * c.mss || ", "", "small messages hold the window for what comes after them"),
     (I, "c.cwnd < FREE_WINDOW * c.mss || ", "true || ", "an unused window grows without end"),
+    (C, "if c.srtt > FAR {", "if false {", "a whole window at once to a peer far away"),
+    (C, "if c.srtt > FAR {", "if true {", "a peer near by waits too"),
+    (C, "                c.more_at = now + 1\n", "", "what waits for the next ms goes with the timeout"),
+    (C, "            if c.burst_at != now {\n", "            if c.burst_at + 5 < now {\n", "more waits longer than a ms"),
 ]
 
 

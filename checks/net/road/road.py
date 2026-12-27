@@ -373,8 +373,15 @@ def sync_both():
     m = d("met 5000").split()
     ok("a code on the host's screen: nobody is let in", a("met 1000") == "nobody" and (m[0] == "nobody" or d(f"over {m[1]} 3000") == "over"))
     d("keep"), a("keep")
-    x, y, how = pair(a, d, 12000)
-    ok("  the code gone: soon again", how == "host guest 0", how)
+    # One that got through just before the code went is let go of by the host, though the guest was told of it: then the next one.
+    for _ in range(2):
+        g = d("met 12000").split()
+        if g[0] == "met" and d(f"over {g[1]} 1000") == "over":
+            d("keep")
+            continue
+        break
+    h = a("met 3000").split()
+    ok("  the code gone: soon again", g[0] == "met" and h[0] == "met" and (h[2], *g[2:]) == ("host", "guest", "0"), (h, g))
     ok("  all close", [r.end()[0] for r in (a, b, c, d)] == [0, 0, 0, 0])
 
 

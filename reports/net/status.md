@@ -60,7 +60,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 
 1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **All of it is done**, once also through a public relay: `tls.md`, `tailcat.md`, `relaymap.md`. Upstream's `tls` resolves offline once the package mirror under `/opt/blood23/use/23rel/v1/pkgs/git` holds all of v0.0.23: fetch it there from a full clone with `--refetch --no-filter`, and unset `remote.origin.promisor` and `partialclonefilter`.
-2. **Stage 2**: SACK and CUBIC: **done here** (`tcp6.md`); packets that change order stay slower than gVisor, and bursts denser.
+2. **Stage 2**: SACK and CUBIC: **done here** (`tcp6.md`); packets that change order stay slower than gVisor; large windows leave spread out, 250 kB over a far relay in half of Go's time.
 3. **Stage 3**: direct paths and moving between networks: **done here** (`direct.md`); a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
 4. iroh is **parked** (owner, 2026-12-26).
 

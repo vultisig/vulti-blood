@@ -43,7 +43,7 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 | Sequence numbers, ports | RFC 6528: 4 us clock + SipHash-2-4 of both ends; RFC 6056 algorithm 3 | |
 | Kept per connection | 1 MiB each way at most, 256 pieces out of order; 4096 connections, backlog 64 | 8 and 6 MiB |
 
-**Six places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
+**Seven places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
 
 1. *A segment that begins exactly at the end of the window is looked at* (RFC 9293 3.10.7.4 drops it). When both sides have filled the other's
    window and something is lost, each side's ACKs begin there, and with the RFC's test they refuse each other's for ever: a transfer with 4 KiB buffers
@@ -62,20 +62,24 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 6. *In slow start a window that was not used grows all the same, up to 32 segments* (RFC 2861 and Linux want half of it used; gVisor never asks, READ `reno.go:42`, `cubic.go:186`). The
    Mac found it (`../handoff/mac/relay-again.md`): after a few small messages 25 kB took two round trips where Go took one. 32 is what Tailscale's relay keeps for a client; above
    that half has to be used, as before. RAN: `far.py ... 76 app` (10 kB, five of 2 kB, 25 kB; 304 ms there and back): the 25 kB in 0.61 s before and 0.31 s now, 5 of 5 each, in all
-   three pairs with Blood, Go with Go 0.31. Without the limit the relay of 32 packets loses more (a broken copy, caught). Counting small segments as whole ones, as Linux does, was tried and is not enough.
-   **Why not gVisor's rule whole:** it is, up to 32. Beyond, a window that only grew by small messages would leave as one burst into a relay that keeps 32: with no limit "100 kB through a relay that
-   keeps 32 packets" fails here (RAN, broken copy 128).
+   three pairs with Blood, Go with Go 0.31. Counting small segments as whole ones, as Linux does, was tried and is not enough.
+   **Why not gVisor's rule whole:** it is, up to 32. Beyond, a window grown by small messages alone would say nothing about what the way can take.
+7. *To a peer more than 10 ms away, there and back, at most 16 new segments leave in one ms.* No RFC asks for it (RFC 9002 section 7.7 does, for QUIC) and gVisor does not do it. Tailscale's relay keeps 32 packets
+   for a client; a window that left at once lost what came after them, and then a round trip or more. What is sent again is not held back. A near peer is not: nothing changes there.
 
-   One way, 152 ms, `far.py ... 76 one`, seconds, 8 runs each, there and back:
+One way over a relay, 152 ms (304 there and back), `far.py ... 76 one`, seconds; "all" is every run, both directions:
 
-   | | 25 kB | 250 kB, middle | 250 kB, all |
-   |---|---:|---:|---|
-   | Go with Go | 0.154 | 1.69 there, 1.85 back | 1.69 to 3.32 |
-   | Blood with Blood | 0.154 | **2.00** | 1.996 to 1.999 |
-   | Blood to Go (before / now) | 0.154 / 0.154 | 1.85 / 1.69 | 1.69 to 3.37 / 1.39 to 3.03 |
+| | 25 kB | 250 kB, middle | 250 kB, all | Relay dropped, a run |
+|---|---:|---:|---|---|
+| **Blood with Blood**, 32 | 0.154 | **0.770** | 0.769 to 0.775 | none in 16 |
+| Go with Go, 32 | 0.154 | 1.688 | 1.684 to 3.000 | 0 to 9 |
+| Blood sends to Go, 12 | 0.154 | 0.773 | 0.769 to 0.775 | |
+| Go sends to Blood, 12 | 0.154 | 1.689 | 1.687 to 3.061 | |
+| Blood with Blood, only 6 above, 16 | 0.154 | 1.998 | 1.996 to 1.999 | mostly 25 to 30, once 147 |
+| Blood with Blood, before both, 6 | **0.461** | 1.999 | 1.694 to 2.038 | 8 to 94 |
 
-   **25 kB is level. 250 kB is not accepted yet** (decision 13): one round trip more than Go in the middle, though never the 3 s Go sometimes takes; before the change it was the same. In the runs looked at the relay dropped
-   25 to 30 packets with Blood at both ends (once 147) and 5 to 7 with Go. Bursts are the likely cause, not a proven one; spreading them out ("For the owner", 1) is what is left to try.
+0.77 is the floor here: 250 kB are three flights after what the window is by then. 10 MB there and back, three in one run, two runs: at 16 ms there and back 0.80 to 1.66 (Go 2.09 to 3.46, before
+7.13 to 7.73); at 80 ms 2.6 to 22.6 (Go 11.5 to 18.5, before 30.0 to 36.7): once something is lost there it is as slow as Go. Loopback alone, a held-back relay; **the Mac has not run it**.
 
 ## Run
 
@@ -184,7 +188,7 @@ over a second 6 of 72 with Blood (2.3 at worst) and 3 of 24 for Go with Go (2.1)
 
 ## For the owner
 
-1. Bursts: a whole window can leave at once, and Tailscale's relay keeps 32 packets for a client. Spreading them out ("pacing") would lose fewer; Go does not do it either. Not begun.
+1. Bursts: spread out since (6 and 7 above), 16 segments a ms. A relay whose way to the device takes less than 20 MB/s can still lose some of a large window.
 2. At 20 % loss and 400 ms a round trip, 2 of 1000 transfers were given up after 5 minutes: the last segment was lost some 11 times running (traced, seed 170). That is the
    60 s longest timeout of RFC 6298 and the 5 minutes, not a fault.
 3. With TIME-WAIT at 5 s, as tailcat, and much loss, the side that closes last can get a reset after everything has arrived. The Blood tells that as `Closed`; gVisor tells it as a reset.
@@ -197,7 +201,6 @@ over a second 6 of 72 with Blood (2.3 at worst) and 3 of 24 for Go with Go (2.1)
 - Timestamps, RACK (off in tailcat too), telling of copies (RFC 2883), ECN, urgent data (read as data), IPv4, UDP, ICMP, extension headers, fragments, path MTU: the packets are dropped, the options passed over.
 - Both dialling at once against gVisor: only against segments made by hand.
 - The real tailcat, WireGuard and relay beneath; macOS, iOS, Android; more than one connection sharing a congested path.
-- Pacing: a window may leave in one burst, and a relay with 32 places then drops some.
 - The sequence number key: SipHash has no branch or table on it (READ, upstream's source); the machine code was not read and no residue scan was done.
   `Stack.close` wipes the key; the copies in the map and on the stack are not wiped. It guards against guessing from outside the tunnel, nothing else.
 
