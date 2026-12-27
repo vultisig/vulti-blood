@@ -101,10 +101,6 @@ mac	103	linux	yes	blood/ui_app/tests/files_tests.blood	test "files: an edit chan
 mac	104	linux	part	blood/ui_app/tests/d_drops_tests.blood	test "dropped on an open vault: one file is its form; a folder and more are saved as they are, under the folder that is shown; wha	list and folder drop; Dock and Open With only as app messages
 mac	105	linux	part	blood/ui_app/tests/pictures_tests.blood	test "from Photos: one opens the form, several are saved at once in the folder that is open, those that cannot be read are counted	Photos stubbed; iPhone camera in camera_tests:209
 mac	106	linux	yes	blood/ui_app/tests/pictures_tests.blood	test "pictures: a card's tiles are cut to four by three, once each; the gallery goes by arrows and Escape; Lock gives all of it ba	
-mac	107	linux	part	blood/ui_app/tests/d_note_tests.blood	test "a new note: typed, saved when typing stops and when it is left, in the folder that was open; an empty one is none, and one e	stand-in editor, not the Mac's text view
-mac	108	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the keys and the bar, by hand: lists go on and end, marks come and go, a letter of two units stays whole"	stand-in editor, not the Mac's text view
-mac	109	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the bar, its keys, a box that is ticked and a link that opens; Delete asks and takes the note"	stand-in editor, not the Mac's text view
-mac	110	linux	part	blood/ui_app/tests/d_note_tests.blood	test "a note's pictures: from Photos, sealed among the files, drawn in place of their line; one taken out, and those of a deleted 	stand-in editor, not the Mac's text view
 mac	111	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the bar, its keys, a box that is ticked and a link that opens; Delete asks and takes the note"	Move to and Delete; decoy in decoy_tests; shared not checked
 mac	112	linux	yes	blood/ui_app/tests/items_tests.blood	folders: in and out, a new one, a name that is taken, renamed with what is in it, deleted	
 mac	113	linux	yes	blood/ui_app/tests/items_tests.blood	folders: in and out, a new one, a name that is taken	Back to Files; two levels by path
@@ -187,7 +183,6 @@ mac	194	linux	part	blood/ui_app/tests/d_settings_tests.blood	Settings and the st
 mac	195	linux	part	blood/ui_app/tests/d_fill_tests.blood	AutoFill: a site's one login after one check; several, a like name	Flow only; fill/fill_test.c drives the library; no system sheet
 mac	196	linux	part	blood/ui_app/tests/d_fill_tests.blood	// None of this site, one of a like name: shown with a warning and never filled at once.	Flow only; no system sheet
 mac	197	linux	part	mac/ui-shell/extensions/fill/fill_test.c	// A code that needs the other device: the app is told, the panel waits	Over stand-ins; no system sheet
-mac	198	linux	part	blood/ui_app/helpers-check.py	check(len(a.ask("tools/list")["result"]["tools"]) == 20, "20 tools")	Real vulti-mcp; the Health prompt to copy does not exist
 mac	199	linux	yes	blood/ui_app/tests/d_agent_tests.blood	an agent asks for access: the sheet names every login, and only the ticked	How long in the kept-duration test
 mac	200	linux	yes	blood/ui_app/tests/d_agent_tests.blood	while an agent has access the list says so, with its end and a way to stop it	
 mac	201	linux	yes	blood/ui_app/tests/d_agent_tests.blood	an agent changes a password it never sees: held, filled once	Page is played; abort in helpers-check.py
@@ -382,8 +377,6 @@ mac	180	mac	part	reports/handoff/mac/ui/screens-mac-2.md	| `account-door` | 2 of
 mac	182	looks	no	reports/handoff/mac/ui/parity-mac.md	**Missing:** Help: Unlocking on home-no-vault; Copy prompt	"Filling in browsers" help in Settings
 mac	182	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| Settings | the Safari row has a "Settings" button where the Swift has help	rows seen in Settings; steps not opened
 mac	193	mac	part	reports/handoff/mac/ui/shell-mac.md	- **Caller checks: right in all five.** One let in, four refused.	shell probe, not the app with its helpers
-mac	198	looks	no	reports/handoff/mac/ui/parity-mac.md	| 13 | health | "Let an agent change them" |	
-mac	198	mac	no	reports/handoff/mac/ui/parity-mac.md	| 13 | health | "Let an agent change them" |	prompt to connect an agent is not in the app; helper not run
 mac	208	looks	no	reports/handoff/mac/ui/parity-mac.md	| health | yes | 22.73 | 22.84 | 23.00 | 23.23 | 54 | 19.5: text "Reused and weak password	
 mac	208	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXButton Reused, 2 logins · 1 passwords	walk
 mac	212	looks	no	reports/handoff/mac/ui/parity-mac.md	| activity | yes | 2.96 | 23.59 | 5.03 | 23.64 | 24 | 14.5: text "Activity", ink right edg	
@@ -452,7 +445,6 @@ android	81	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds 
 android	88	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	89	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	91	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	93	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	94	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	95	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	96	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; clipboard is the app's own
@@ -489,8 +481,6 @@ android	215	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds
 android	217	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	218	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	219	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-safari	192	built	part	mac/ui-shell/extensions/Safari.m	class that can answer. Blood (blood/ui_ext) carries the message to the app's socket. A test	probe: relays one message to its own socket; not the popup; never switched on
-safari	192	linux	part	blood/ui_ext/ui_ext_tests.blood	test "the message goes out whole and the answer comes back"	relay framing only; no Safari, no popup
 autofill	33	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	library and panel logic exist; never switched on in macOS
 autofill	33	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	lookup limit inside AutoFill only, on stand-ins
 autofill	86	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	library and panel logic exist; never switched on in macOS
@@ -508,36 +498,17 @@ autofill	197	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a 
 autofill	197	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a code's field, and half a code that another device sends"	code and waiting on stand-ins; no system, no second device
 chrome	182	built	part	blood/ui_app/core/extension.blood	// The browser extension, put where a browser can load it with no download	folders and host files; never run with a browser
 chrome	182	linux	part	blood/ui_app/tests/d_settings_tests.blood	test "the extension's two copies are exactly the bundle's, written when they differ alone	extension copies and host files in a temp dir
-chrome	183	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side and native host only; never run with a browser
-chrome	183	linux	part	blood/ui_app/helpers-check.py	check([x["username"] for x in c] == ["ada", "bob"] and c[0]["password"]	real native host asks the app side; no page, no fill
 chrome	184	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
 chrome	184	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"find","query":"  bank "}"#	reply to find, stub app; no popup
-chrome	185	built	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	app side only; never run with a browser
-chrome	185	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	requests to the app; no popup
-chrome	186	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side of save only; the "Save?" offer is the extension's; never run with a browser
-chrome	187	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
-chrome	187	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"generate","style":{"words":4,"digits":false	request and reply with a stub app
-chrome	188	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
-chrome	188	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"cards","host":"bank.com"}"#	reply with a stub app
-chrome	189	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
-chrome	189	linux	part	blood/ui_app/tests/d_browser_tests.blood	test "a login for the page: its code now and next, a half and an owner's only named"	reply only; no page field
-chrome	190	built	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	app side only; never run with a browser
-chrome	190	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	setup key as text; no page QR
-chrome	191	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: the browser's lookups beside a locked app count with its own	app side only; never run with a browser
-chrome	191	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: the browser's lookups beside a locked app count with its own	"used on" adds the address at next unlock
 chrome	193	built	part	blood/helpers/native_host/native_host.blood	// vulti-native-host: the browser's native-messaging host for Vulti, a port of	host built; signature check of a browser needs macOS
 chrome	193	linux	part	blood/ui_app/helpers-check.py	check(r.get("ok") is False and "credentials" not in r	a copy elsewhere is refused by path; no signatures on Linux
 chrome	201	built	part	blood/ui_app/tests/d_browser_tests.blood	test "an agent's fill only to a helper that a browser started	only the page-fill messages; never run with a browser
-chrome	201	linux	part	blood/ui_app/tests/d_browser_tests.blood	test "an agent's fill only to a helper that a browser started	fill request only, stub app
-android	15	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	unlocked with the emergency code; the picture key not seen on the emulator
-android	15	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	unlocked with the emergency code; the picture key not seen on the emulator
 android	44	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
 android	44	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
 android	59	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
 android	59	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
 mac	65	built	part	blood/ui_app/screens/list.blood	menu_item(mut v, "none", s.t("No label"), s.label.is_empty()	no label of one's own can be given
 mac	62	built	part	blood/ui_app/screens/list.blood	if e.retired_at != 0 { said.push(	the list row says 'Retired' to a screen reader, shows no tag
-mac	198	built	part	blood/ui_app/screens/health.blood	s.t("With an agent"), s.words.with(	the helper is there; health has no connect prompt
 mac	192	built	no	mac/ui-shell/extensions/Safari.m	and its socket is its own (safari-probe.sock).	a probe only; the app opens no Safari socket
 mac	20	built	yes	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings	camera stubbed on Linux
 mac	4	built	yes	blood/ui_app/tests/camera_tests.blood	test "a key's check has the camera on a page of its own	camera stubbed on Linux
@@ -550,205 +521,13 @@ mac	156	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has 
 mac	127	mac	part	reports/handoff/mac/ui/system-mac-9.md	- **The key's picture and the code can be dragged out: 40 of 40 each, at the first try.**	by script with a stand-in drag session; no real drag
 mac	126	mac	part	reports/handoff/mac/ui/system-mac-9.md	- **A picture dropped on "Choose a picture to hide it in" is taken, 10 of 10.**	the drop into the chooser only
 mac	127	mac	part	reports/handoff/mac/QUEUE.md	**The owner by hand on the new bundle (main `183e155f` + `93b6799b`)	the owner dragged it by hand; file and full screen not said
-linux	1	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	2	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	3	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	4	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	5	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	6	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	7	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	8	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	9	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	10	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	11	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	12	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	13	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	14	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	no camera: a picture or dropped image only
-linux	15	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	17	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	18	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	19	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	Scan page only; no camera
-linux	21	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	22	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	23	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	24	built	part	linux/ui_shell/on_linux/watched.blood	the window, with what the desktop tells of the computer	logind/screen saver listened for; no run of the app recorded
-linux	25	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	26	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	27	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	28	built	part	linux/ui_shell/on_linux/keys_linux.blood	each use of the quick key after the person's check by polkit	software keys in the keyring; no TPM yet
-linux	29	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	30	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	31	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	32	built	part	linux/ui_shell/on_linux/real_app.blood	The app as a person starts it on Linux	copy by the toolkit guard; not seen in the app
-linux	33	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	34	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	35	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	36	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	37	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	38	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	39	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	40	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	41	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	43	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	44	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	45	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	46	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	47	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	48	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	50	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	51	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	52	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	53	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	54	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	55	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	56	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	57	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	58	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	59	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	60	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	61	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	62	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	63	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	64	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	65	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	66	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	67	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	68	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	69	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	70	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	71	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	72	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	73	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	74	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	75	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	76	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	77	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	78	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	79	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	80	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	81	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	82	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	83	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	84	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	85	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	88	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	89	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	91	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	92	built	part	reports/linux/plan.md	| A code or text in a picture |	picture text reading is a stand-in
-linux	93	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	94	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	95	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	96	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	97	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	98	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	99	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	100	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	101	built	part	reports/linux/plan.md	| PDF preview | none | PDFBox. The packages session advises against a port	no PDF preview; Open and Export by stand-ins
-linux	102	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	103	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	104	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	105	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	106	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	107	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	108	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	109	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	110	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	111	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	112	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	113	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	114	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	115	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	117	built	part	linux/ui_shell/on_linux/trash_linux.blood	The Trash of the XDG desktops (Trash specification 1.0)	written; another disk refused; not run
-linux	119	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	120	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	121	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	122	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	123	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	124	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	125	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	126	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	127	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	128	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	129	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	130	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	131	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	132	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	133	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	134	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	135	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	136	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	137	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	138	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	139	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	140	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	141	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	142	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	143	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	144	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	145	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	146	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	147	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	148	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
 linux	149	built	no	reports/linux/plan.md	| Accounts on one computer | none |	no shared folder on Linux
-linux	150	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	151	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	152	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	153	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	154	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	155	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	156	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	158	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	159	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	161	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	162	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	163	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	164	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	165	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	166	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	167	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	168	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	169	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	170	built	part	linux/ui_shell/on_linux/host_linux.blood	The notice of saves that wait, shown while the app runs	only while the app runs; no systemd timer
-linux	171	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	179	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	182	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	183	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	184	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	185	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	186	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	187	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	188	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	189	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	190	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	191	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	193	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	198	built	no	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	no helper door: extension/agent cannot reach the app
-linux	199	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	200	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	201	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	202	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	203	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	204	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	205	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	206	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	207	built	part	reports/linux/plan.md	| Browser and agent helpers | no door is opened on Linux |	shared screens only; no agent can reach the app
-linux	208	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	209	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	210	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	211	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	212	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	213	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	215	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	216	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	217	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	218	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	219	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	220	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	221	built	part	reports/linux/plan.md	The screens and the core run on Linux today only as the test platform	shared screens run on Linux; Linux app row not yet checked
-linux	1	linux	part	blood/ui_app/tests/d_help_tests.blood	test "the two sheets that show themselves do so once, and never over something else; what was read is kept"	shared screens' test; Linux host and services stood in
-linux	2	linux	part	blood/ui_app/tests/screens_tests.blood	test "add a vault: a setup, the name twice, and never the name in the tree"	shared screens' test; Linux host and services stood in
-linux	3	linux	part	blood/ui_app/tests/screens_tests.blood	test "add a vault: a setup, the name twice, and never the name in the tree"	shared screens' test; Linux host and services stood in
-linux	4	linux	part	blood/ui_app/walk.sh	# The vault is made once and copied, so that the scenarios run beside one another.	shared screens' test; Linux host and services stood in
 linux	5	linux	part	blood/ui_app/tests/setup_screens_tests.blood	test "two devices by their screens: both come to the emergency key's"	shared screens' test; Linux host and services stood in
 linux	6	linux	part	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	shared screens' test; Linux host and services stood in
 linux	7	linux	part	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	shared screens' test; Linux host and services stood in
@@ -759,21 +538,13 @@ linux	11	linux	part	blood/ui_app/tests/own_keys_tests.blood	test "a lost key is 
 linux	12	linux	part	blood/ui_app/tests/list_keys_tests.blood	test "the search has the cursor on Cmd-F also while the foot says who may sign, and under a line on this device's keys"	shared screens' test; Linux host and services stood in
 linux	13	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	shared screens' test; Linux host and services stood in
 linux	14	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	shared screens' test; Linux host and services stood in
-linux	15	linux	part	blood/ui_app/walk.sh	run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt"	shared screens' test; Linux host and services stood in
-linux	17	linux	part	blood/ui_app/tests/late_tests.blood	test "Choose image: what is chosen is read as a dropped one; closed, nothing happens; from another screen it opens nothing"	shared screens' test; Linux host and services stood in
 linux	18	linux	part	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up: a passkey code is only told of, another is no Vulti code, a key's asks for its 	shared screens' test; Linux host and services stood in
 linux	19	linux	part	blood/ui_app/tests/scan_asks_tests.blood	test "two devices, both locked, with a session: Unlock on one opens Scan on the other, and Cancel closes it; not while something i	shared screens' test; Linux host and services stood in
 linux	21	linux	part	blood/ui_app/tests/link_code_tests.blood	test "a third device opens by the open vault's code: the vault stays open, both links stay, a change reaches both; Cancel and a st	shared screens' test; Linux host and services stood in
-linux	22	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	shared screens' test; Linux host and services stood in
 linux	23	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time"	shared screens' test; Linux host and services stood in
-linux	24	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the Mac sleeps, its screen locks or another account comes: the vault is locked before macOS is asked again"	shared screens' test; Linux host and services stood in
-linux	25	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	shared screens' test; Linux host and services stood in
 linux	27	linux	part	blood/ui_app/tests/checks_tests.blood	test "the user check of Add device, Rename, Unlock and a scan: the window goes on, Cancel and no change nothing, yes goes on"	shared screens' test; Linux host and services stood in
-linux	28	linux	part	blood/ui_app/tests/locked_tests.blood	test "Get runs beside the window: it says so, is asked once, counts, and what came too late is not shown"	shared screens' test; Linux host and services stood in
 linux	29	linux	part	blood/ui_app/tests/locked_tests.blood	test "None found: Add starts with the site; what is no site is refused with the form as it was"	shared screens' test; Linux host and services stood in
 linux	30	linux	part	blood/ui_app/tests/get_held_tests.blood	test "Get held finds what the decoy shows alone, a retired login too; let go it finds the vault's own; let go beside it, nothing"	shared screens' test; Linux host and services stood in
-linux	31	linux	part	blood/ui_app/tests/screens_tests.blood	test "Get while locked: one login's card, masked; several as rows; none, and what to try"	shared screens' test; Linux host and services stood in
-linux	32	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	shared screens' test; Linux host and services stood in
 linux	33	linux	part	blood/ui_app/tests/throttle_tests.blood	test "throttle: five misses, then one every ten minutes; a find gives none back; a restart refills nothing; thirty finds"	shared screens' test; Linux host and services stood in
 linux	34	linux	part	blood/ui_app/tests/locked_tests.blood	test "Edit of a found login: its site stays, only what changed is taken, and it waits to be approved"	shared screens' test; Linux host and services stood in
 linux	35	linux	part	blood/ui_app/tests/get_held_tests.blood	test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found"	shared screens' test; Linux host and services stood in
@@ -797,9 +568,6 @@ linux	54	linux	part	blood/ui_app/tests/pills_tests.blood	test "the pill: the who
 linux	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing to save at first; a card's own fields, its network a menu"	shared screens' test; Linux host and services stood in
 linux	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	shared screens' test; Linux host and services stood in
 linux	57	linux	part	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	shared screens' test; Linux host and services stood in
-linux	58	linux	part	blood/ui_app/tests/screens_tests.blood	test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached"	shared screens' test; Linux host and services stood in
-linux	59	linux	part	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	shared screens' test; Linux host and services stood in
-linux	60	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	shared screens' test; Linux host and services stood in
 linux	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	shared screens' test; Linux host and services stood in
 linux	62	linux	part	blood/ui_app/tests/saves_tests.blood	test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes	shared screens' test; Linux host and services stood in
 linux	63	linux	part	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	shared screens' test; Linux host and services stood in
@@ -808,7 +576,6 @@ linux	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LA
 linux	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	shared screens' test; Linux host and services stood in
 linux	67	linux	part	blood/ui_app/tests/d_work_tests.blood	assert e.notes == "note" && e.password_history.len() == 1 && e.password_history[0].password == SECRET	shared screens' test; Linux host and services stood in
 linux	68	linux	part	blood/ui_app/tests/uses_tests.blood	test "a login's page shows its uses; the menu to add has How to import"	shared screens' test; Linux host and services stood in
-linux	69	linux	part	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	shared screens' test; Linux host and services stood in
 linux	70	linux	part	blood/ui_app/tests/factor_tests.blood	test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays"	shared screens' test; Linux host and services stood in
 linux	71	linux	part	blood/ui_app/tests/held_tests.blood	test "saves that wait are told over the list, each with what it would change; Update and Keep both do it, and the page goes with t	shared screens' test; Linux host and services stood in
 linux	72	linux	part	blood/ui_app/tests/whole_tests.blood	test "a password that cannot be edited: Clear and Generate stand beside it, and Generate takes its place"	shared screens' test; Linux host and services stood in
@@ -821,7 +588,6 @@ linux	79	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, bot
 linux	80	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	shared screens' test; Linux host and services stood in
 linux	81	linux	part	blood/ui_app/tests/pieces_tests.blood	test "Show code there shows it here too, for the Get that asked and for no other device; it runs out with its next"	shared screens' test; Linux host and services stood in
 linux	82	linux	part	blood/ui_app/tests/asks_tests.blood	test "this device as the member: it asks its owner's device by name, open and locked, and the code comes to its Get; nothing else 	shared screens' test; Linux host and services stood in
-linux	83	linux	part	blood/ui_app/tests/add_code_tests.blood	test "a setup link: the login that looks like it first, then the others; its code goes on the one picked and nothing else changes"	shared screens' test; Linux host and services stood in
 linux	84	linux	part	blood/ui_app/tests/camera_tests.blood	test "transfer codes one after another: the sheet stays, a code held still is taken once, and what is none is said"	shared screens' test; Linux host and services stood in
 linux	85	linux	part	blood/ui_app/tests/import_codes_tests.blood	test "import codes: from the menu; each goes to its login, or a new one; one that fits two is asked; nothing else of a login chang	shared screens' test; Linux host and services stood in
 linux	88	linux	part	blood/ui_app/tests/items_tests.blood	test "a passkey of a login: told on its page and in the list, and removed only after the question"	shared screens' test; Linux host and services stood in
@@ -858,9 +624,6 @@ linux	121	linux	part	blood/ui_app/tests/keep_tests.blood	a backup: made, opened 
 linux	122	linux	part	blood/ui_app/tests/backup_tests.blood	the page: a backup, a restore of it, a file that is none, and the folder	shared screens' test; Linux host and services stood in
 linux	123	linux	part	blood/ui_app/tests/backup_tests.blood	Not now hides the line until the next unlock	shared screens' test; Linux host and services stood in
 linux	124	linux	part	blood/ui_app/tests/restore_tests.blood	a vault restored from its backup, its code and its picture, by the screens	shared screens' test; Linux host and services stood in
-linux	125	linux	part	blood/ui_app/tests/d_export_tests.blood	a vault on two devices: a new code by both; both end open	shared screens' test; Linux host and services stood in
-linux	126	linux	part	blood/ui_app/tests/images_tests.blood	a key hidden in a picture of one's own is found in it again	shared screens' test; Linux host and services stood in
-linux	127	linux	part	blood/ui_app/tests/key_drag_tests.blood	the key is held and pulled: its file is made once	shared screens' test; Linux host and services stood in
 linux	128	linux	part	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	shared screens' test; Linux host and services stood in
 linux	129	linux	part	blood/ui_app/tests/setup_screens_tests.blood	two devices by their screens: both come to the emergency key	shared screens' test; Linux host and services stood in
 linux	130	linux	part	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	shared screens' test; Linux host and services stood in
@@ -873,7 +636,6 @@ linux	136	linux	part	blood/ui_app/tests/adding_tests.blood	Replace device with t
 linux	137	linux	part	blood/ui_app/tests/d_export_tests.blood	in the decoy a new key takes the same steps and looks the same	shared screens' test; Linux host and services stood in
 linux	138	linux	part	blood/ui_app/tests/decoy_tests.blood	Show in decoy: on a page and in a row	shared screens' test; Linux host and services stood in
 linux	139	linux	part	blood/ui_app/tests/decoy_tests.blood	assert !x.s.decoy_retired() && !x.s.is_decoy(was)	shared screens' test; Linux host and services stood in
-linux	140	linux	part	blood/ui_app/tests/decoy_tests.blood	// It looks like any vault: the switch is there, and works.	shared screens' test; Linux host and services stood in
 linux	141	linux	part	blood/ui_app/tests/activity_tests.blood	the decoy sees the lookups of logins it shows, and no other	shared screens' test; Linux host and services stood in
 linux	142	linux	part	blood/ui_app/tests/core_tests.blood	Delete vault in the decoy: every vault of the device goes	shared screens' test; Linux host and services stood in
 linux	143	linux	part	blood/ui_app/tests/share_tests.blood	Sharing: a kind at once, one by one, Everything and back	shared screens' test; Linux host and services stood in
@@ -899,7 +661,6 @@ linux	165	linux	part	checks/net/road/app.sh	# network, `t` tailcat, `tr` tailcat
 linux	166	linux	part	blood/ui_app/tests/two_tests.blood	a second device: added, both open; its new code checked; an unlock by the other	shared screens' test; Linux host and services stood in
 linux	167	linux	part	blood/ui_app/tests/auto_tests.blood	files: of a save on a locked device, to an open one and to a locked one	shared screens' test; Linux host and services stood in
 linux	169	linux	part	blood/ui_app/tests/inbox_screens_tests.blood	the Inbox of an open vault: what the other devices used	shared screens' test; Linux host and services stood in
-linux	170	linux	part	blood/ui_app/tests/inbox_screens_tests.blood	the reminder: asked once, from the oldest save	shared screens' test; Linux host and services stood in
 linux	171	linux	part	blood/ui_app/tests/locked_tests.blood	a login added while locked: Get finds it at once	shared screens' test; Linux host and services stood in
 linux	179	linux	part	blood/ui_app/tests/d_ssh_tests.blood	a key made on this Mac goes with its item; another device's and a pasted one	shared screens' test; Linux host and services stood in
 linux	182	linux	part	blood/ui_app/tests/d_settings_tests.blood	the extension's two copies are exactly the bundle's	shared screens' test; Linux host and services stood in
@@ -923,11 +684,7 @@ linux	218	linux	part	blood/ui_app/tests/d_help_tests.blood	what went wrong is on
 linux	219	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in every language: no New, no item without words	shared screens' test; Linux host and services stood in
 linux	220	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in every language: no New, no item without words	shared screens' test; Linux host and services stood in
 linux	221	linux	part	blood/ui_app/tests/return_tests.blood	Return: Save from a form's field, but a line in notes	shared screens' test; Linux host and services stood in
-linux	32	linux	part	checks/linux/host.py	ok("a secret goes when its time is over"	toolkit's Linux host by a probe, not the app
 linux	40	linux	part	checks/linux/host.py	ok("the files of this computer, decoded, and no others"	toolkit's drop by a probe, not the app
-linux	24	linux	part	linux/ui_shell/shell/shell_tests.blood	test "what locks the vault, and what does not"	signal meanings only
-linux	24	linux	part	checks/linux/services.py	ok("the screen locks (Super+L sets the hint)"	probe against stand-in logind, not the app
-linux	170	linux	part	checks/linux/services.py	ok("shown, and the second in the first one's place"	notice by probe against a stand-in service
 windows	1	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	2	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	3	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -941,11 +698,9 @@ windows	10	built	part	reports/windows/plan.md	**links**, the screens unchanged; 
 windows	11	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	12	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	13	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	14	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	no camera on Windows yet
 windows	15	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	17	built	part	reports/windows/plan.md	| Windows' file dialogs, links, the Recycle Bin, dates, sizes, names	picture chosen in the dialog under Wine; no drop
 windows	18	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	19	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	no camera on Windows yet
 windows	21	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	22	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	23	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -965,7 +720,6 @@ windows	36	built	part	reports/windows/plan.md	**links**, the screens unchanged; 
 windows	37	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	38	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	39	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	40	built	no	reports/windows/plan.md	| Files dropped on the window; a file dragged out | none |	no drop target on Windows
 windows	41	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	43	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	44	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1012,7 +766,6 @@ windows	85	built	part	reports/windows/plan.md	**links**, the screens unchanged; 
 windows	88	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	89	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	91	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	92	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	no codes/text from photos yet
 windows	93	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	94	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	95	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1021,10 +774,8 @@ windows	97	built	part	reports/windows/plan.md	**links**, the screens unchanged; 
 windows	98	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	99	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	100	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	101	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	no PDF preview
 windows	102	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	103	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	104	built	no	reports/windows/plan.md	| Files dropped on the window; a file dragged out | none |	no drop target on Windows
 windows	105	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	106	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	107	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1045,7 +796,6 @@ windows	123	built	part	reports/windows/plan.md	**links**, the screens unchanged;
 windows	124	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	125	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	126	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	127	built	part	reports/windows/plan.md	| Files dropped on the window; a file dragged out | none |	no drag out
 windows	128	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	129	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	130	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1067,7 +817,6 @@ windows	145	built	part	reports/windows/plan.md	**links**, the screens unchanged;
 windows	146	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	147	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	148	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	149	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
 windows	150	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	151	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	152	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1086,30 +835,9 @@ windows	166	built	part	reports/windows/plan.md	**links**, the screens unchanged;
 windows	167	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	168	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	169	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	170	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
 windows	171	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	179	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	182	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	183	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	184	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	185	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	186	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	187	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	188	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	189	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	190	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	191	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	193	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	198	built	no	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	not begun on Windows
-windows	199	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	200	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	201	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	202	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	203	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	204	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	205	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	206	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
-windows	207	built	part	reports/windows/plan.md	Reminder, helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun	shared screens only; no helper door
 windows	208	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	209	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	210	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1153,13 +881,11 @@ ios	20	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds,
 ios	21	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	22	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	23	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
-ios	24	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	27	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	28	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	29	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	30	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	31	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
-ios	32	built	part	reports/handoff/ios/host-1.md	Copy password: 11 bytes on the board (length only read), 0 bytes 100 s later	simulator; time not measured
 ios	33	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	34	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	35	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
@@ -1330,12 +1056,7 @@ watch	80	built	part	reports/handoff/ios/watch-1.md	**The watch app builds on the
 watch	80	linux	part	checks/watch/swift.sh	# The watch's Swift, compiled and run on Linux: its nine engine files as they are	code piece: engine over Blood; link, keychain, radios stood in
 watch	16	faster	part	reports/handoff/ios/watch-1.md	| cosignUnlock | 1038.24 | 319.12 | 0.31 |	core call in simulator, under load; no unlock on a watch
 watch	174	faster	part	reports/handoff/ios/watch-1.md	| enrollCosigner | 1091.70 | 388.07 | 0.36 |	core call in simulator only
-wear	16	built	part	reports/wear/plan.md	loads; 377,174 of the library's cases so far	arm64 core only, under qemu; app not run with it; no armv7
 wear	80	built	part	reports/wear/plan.md	loads; 377,174 of the library's cases so far	arm64 core only, under qemu; app not run with it; no armv7
-wear	173	built	part	reports/wear/plan.md	loads; 377,174 of the library's cases so far	arm64 core only, under qemu; app not run with it; no armv7
-wear	174	built	part	reports/wear/plan.md	loads; 377,174 of the library's cases so far	arm64 core only, under qemu; app not run with it; no armv7
-wear	16	linux	part	checks/wear/engine.sh	# PART: cosign (default) is the co-signer's tests and the watch's	engine test script; no report of a run on Blood
-wear	174	linux	part	checks/wear/engine.sh	# PART: cosign (default) is the co-signer's tests and the watch's	engine test script; no report of a run on Blood
 mac	212	linux	yes	blood/actlog/activity_tests.blood	test "what is dated more than a day past its record comes last, and at most 100 are kept"	page lines in items_tests; decoy count in decoy_tests
 mac	78	linux	part	blood/ui_app/tests/reach_tests.blood	("78", "?coded>coded.example>Edit", "Remove code")	control reached; not pressed
 mac	209	linux	part	blood/ui_app/tests/reach_tests.blood	// 209: the core tells of a login that is not used once it has counted for half a year.	Retire pressed; "unused" is forced in the test
@@ -1344,3 +1065,319 @@ mac	22	built	part	checks/walks/faults/full_disk_tests.blood	test "a disk that re
 mac	82	built	part	reports/ui/screens-b.md	| 82, both sides |	v26.9 differs: ask carries the vault mark; subdomain match; Decline
 mac	86	built	part	reports/ui/screens-b.md	| 86 | A passkey that comes from a member or a bot is refused (V-04)	v26.9 differs: refuses a passkey from a member or bot; per-vault list
 mac	87	built	part	reports/ui/screens-b.md	| 86, 87 | Only the vault in front is listed with the system	v26.9 differs: per-vault passkey list with the system
+linux	1	linux	part	checks/linux/vault.py	d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY)	sheet is closed; that it shows once only is not asserted
+linux	2	linux	part	checks/linux/vault.py	d.reader(); a = d.app(APP); d.tap("Got it"); d.tap("Add vault"); d.tap(WAY)	one device only
+linux	3	linux	part	checks/linux/vault.py	d.type(NAME); d.tap("Vault name again"); d.type(NAME); d.tap("Create vault")	the warning is not asserted
+linux	4	linux	yes	checks/linux/vault.py	d.tap("Check both"); files(d, W + "/keys/code.png"); d.tap("Choose image")	dialogs by a stand-in portal
+linux	15	linux	part	checks/linux/vault.py	def unlock(d, name=NAME, key="picture.png"): d.tap("Unlock")	picture key only
+linux	17	linux	part	checks/linux/vault.py	d.tap("Check both"); files(d, W + "/keys/code.png"); d.tap("Choose image")	the app's own PNG only, no photo
+linux	22	linux	yes	checks/linux/vault.py	d.tap("Back"); d.tap("Lock"); says(d, "Unlock"); unlock(d)	
+linux	24	linux	part	checks/linux/vault.py	d.login.EmitSignal("org.freedesktop.login1.Manager", "PrepareForSleep", "b", [True])	lock and sleep by stand-in logind; account switch not run
+linux	25	linux	part	checks/linux/vault.py	d.close_window(); r = a.wait(8); ok("closed: the app ends well"	not with the SSH agent on
+linux	26	linux	yes	checks/linux/once.py	ok("the second start ends by itself, well", r == 0, r)	X11 only
+linux	28	linux	yes	checks/linux/vault.py	n = d.asked(); d.tap("Site, App or File"); d.type("amber"); d.tap("Get"); ok("get: the login, while locked"	polkit stood in
+linux	31	linux	part	checks/linux/vault.py	ok("get: the password is not told", PASS not in repr(d.tree()))	copy from a found card; Reveal is never pressed on it
+linux	32	linux	yes	checks/linux/vault.py	ok("get: gone from the clipboard after a minute", 50 < time.time() - t < 66	
+linux	58	linux	yes	checks/linux/vault.py	d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example")	
+linux	59	linux	part	checks/linux/vault.py	unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy username")	
+linux	60	linux	yes	checks/linux/vault.py	d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob"); d.tap("Save")	
+linux	69	linux	yes	checks/linux/vault.py	d.tap("Open site"); d.wait(lambda: os.path.exists(d.T + "/opened"), "the opener")	xdg-open stood in
+linux	83	linux	part	checks/linux/once.py	n = d.there("Unlock to finish adding the code.", t=6)	link arrives; not added to a login
+linux	125	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	both forms made; limit of 8 not tried
+linux	126	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	gallery picture only
+linux	127	linux	part	checks/linux/vault.py	files(d, W + "/keys/picture.png"); d.tap("Dunes picture 3"); d.tap("Save to Files", t=90)	to a file; drag out not built
+linux	140	linux	yes	checks/linux/vault.py	ok("wrong: another name opens the decoy, without the login"	
+linux	170	linux	part	checks/linux/reminder.py	ok("more than twelve hours: one notice, after ten alone"	own note, stand-in notices, no systemd timer
+linux	1	mac	yes	reports/linux/rows.tsv	How Vulti works sheet on the first start	real app under X11/Wayland; services partly stood in
+linux	2	mac	part	reports/linux/rows.tsv	Choose how many devices the vault gets: one, two or three (three recommended)	real app under X11/Wayland; services partly stood in
+linux	3	mac	yes	reports/linux/rows.tsv	Name the vault, typed twice, with a warning that the name can't be recovered	real app under X11/Wayland; services partly stood in
+linux	4	mac	yes	reports/linux/rows.tsv	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	real app under X11/Wayland; services partly stood in
+linux	12	mac	part	reports/linux/rows.tsv	Software key mark when the Mac has no Secure Enclave key	mark always there: no TPM key yet
+linux	15	mac	part	reports/linux/rows.tsv	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	real app under X11/Wayland; services partly stood in
+linux	17	mac	part	reports/linux/rows.tsv	A code read from a picture or a dropped image instead of the camera	real app under X11/Wayland; services partly stood in
+linux	22	mac	yes	checks/linux/vault.py	d.tap("Back"); d.tap("Lock"); says(d, "Unlock"); unlock(d)	real app under X11/Wayland; services partly stood in
+linux	24	mac	part	reports/linux/rows.tsv	Locks when the Mac sleeps, the screen locks or the account switches	lock and sleep run; account switch not run
+linux	25	mac	part	reports/linux/rows.tsv	Locks when the window closes, and quits unless the SSH agent is on	real app under X11/Wayland; services partly stood in
+linux	26	mac	yes	reports/linux/rows.tsv	A second copy of the app brings the first to the front and quits	X11 only
+linux	28	mac	yes	reports/linux/rows.tsv	Get: type a site, app or file, one device check, see the login	real app under X11/Wayland; services partly stood in
+linux	31	mac	part	reports/linux/rows.tsv	Reveal and copy from a found card	rows.tsv says works; its scene never presses Reveal on a found card
+linux	32	mac	yes	reports/linux/rows.tsv	A copied secret leaves the clipboard after 60 s, and at quit	real app under X11/Wayland; services partly stood in
+linux	58	mac	yes	checks/linux/vault.py	d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example")	real app under X11/Wayland; services partly stood in
+linux	59	mac	part	reports/linux/rows.tsv	checks/linux/vault.py opened: username, password, site, notes	real app under X11/Wayland; services partly stood in
+linux	60	mac	yes	checks/linux/vault.py	d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob"); d.tap("Save")	real app under X11/Wayland; services partly stood in
+linux	69	mac	yes	reports/linux/rows.tsv	xdg-open is a stand-in that notes the address	real app under X11/Wayland; services partly stood in
+linux	83	mac	part	reports/linux/rows.tsv	Add a code from an otpauth link opened on the Mac	real app under X11/Wayland; services partly stood in
+linux	125	mac	part	reports/linux/rows.tsv	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	real app under X11/Wayland; services partly stood in
+linux	126	mac	part	reports/linux/rows.tsv	Hide the key in a gallery picture or one of your own	real app under X11/Wayland; services partly stood in
+linux	127	mac	part	reports/linux/rows.tsv	Save the key image: file, drag out, or full screen	real app under X11/Wayland; services partly stood in
+linux	140	mac	yes	reports/linux/rows.tsv	Any other valid name opens the decoy vault; it looks like a real one	real app under X11/Wayland; services partly stood in
+linux	170	mac	part	reports/linux/rows.tsv	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	real app under X11/Wayland; services partly stood in
+linux	193	linux	part	checks/linux/doors.py	ok("a copy of the helper elsewhere is not"	running app; account and program file, no signatures
+linux	193	mac	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	no browser ever started the helper
+linux	1	built	yes	reports/linux/rows.tsv	How Vulti works sheet on the first start	run in the Linux app
+linux	2	built	part	reports/linux/rows.tsv	Choose how many devices the vault gets: one, two or three (three recommended)	run in the Linux app
+linux	3	built	yes	reports/linux/rows.tsv	Name the vault, typed twice, with a warning that the name can't be recovered	run in the Linux app
+linux	4	built	yes	reports/linux/rows.tsv	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	run in the Linux app
+linux	5	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	6	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	7	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	8	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera
+linux	9	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	10	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	11	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	12	built	part	reports/linux/rows.tsv	Software key mark when the Mac has no Secure Enclave key	run in the Linux app
+linux	13	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	14	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera: a picture or dropped image only
+linux	15	built	part	reports/linux/rows.tsv	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	run in the Linux app
+linux	17	built	part	reports/linux/rows.tsv	A code read from a picture or a dropped image instead of the camera	run in the Linux app
+linux	18	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera: pictures only
+linux	19	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	Scan page only; no camera
+linux	21	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	22	built	yes	checks/linux/vault.py	d.tap("Back"); d.tap("Lock"); says(d, "Unlock"); unlock(d)	run in the Linux app
+linux	23	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	25	built	part	reports/linux/rows.tsv	Locks when the window closes, and quits unless the SSH agent is on	run in the Linux app
+linux	26	built	yes	reports/linux/rows.tsv	A second copy of the app brings the first to the front and quits	run in the Linux app
+linux	27	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	29	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	30	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	31	built	yes	reports/linux/rows.tsv	Reveal and copy from a found card	run in the Linux app
+linux	33	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	34	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	35	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	36	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	37	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	38	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	39	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	40	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	41	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	43	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	44	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	45	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	46	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	47	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	48	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	50	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	51	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	52	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	53	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	54	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	55	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	56	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	57	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	58	built	yes	checks/linux/vault.py	d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example")	run in the Linux app
+linux	59	built	part	reports/linux/rows.tsv	checks/linux/vault.py opened: username, password, site, notes	run in the Linux app
+linux	60	built	yes	checks/linux/vault.py	d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob"); d.tap("Save")	run in the Linux app
+linux	61	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	62	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	63	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	64	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	65	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	66	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	67	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	68	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	69	built	yes	checks/linux/vault.py	d.tap("Open site"); d.wait(lambda: os.path.exists(d.T + "/opened"), "the opener")	run in the Linux app
+linux	70	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	71	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	72	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	73	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	74	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	75	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	76	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera; only the app's own PNG is read
+linux	77	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	78	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	79	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	80	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	81	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	82	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	83	built	part	reports/linux/rows.tsv	Add a code from an otpauth link opened on the Mac	run in the Linux app
+linux	84	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera; only the app's own PNG is read
+linux	85	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	88	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	89	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	91	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	93	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera; no photos of codes
+linux	94	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	95	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	96	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	97	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	98	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	only the app's own PNG pictures
+linux	99	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	100	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	102	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	103	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	104	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	105	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	only the app's own PNG pictures
+linux	106	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	107	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	108	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	109	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	110	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	111	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	112	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	113	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	114	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	115	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	119	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	120	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	121	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	122	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	123	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	124	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	125	built	part	reports/linux/rows.tsv	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	run in the Linux app
+linux	126	built	part	reports/linux/rows.tsv	Hide the key in a gallery picture or one of your own	run in the Linux app
+linux	127	built	part	reports/linux/rows.tsv	Save the key image: file, drag out, or full screen	run in the Linux app
+linux	128	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	129	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	130	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	131	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	132	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	133	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	134	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	135	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	136	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	137	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	138	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	139	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	140	built	yes	reports/linux/rows.tsv	Any other valid name opens the decoy vault; it looks like a real one	run in the Linux app
+linux	141	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	142	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	143	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	144	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	145	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	146	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	147	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	148	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no camera
+linux	150	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	151	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	152	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	153	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	154	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	155	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	156	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	158	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	159	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	161	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	no TPM: keyring only
+linux	162	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	163	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	164	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	165	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	166	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	167	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	168	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	169	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	170	built	part	reports/linux/rows.tsv	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	run in the Linux app
+linux	171	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	179	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	182	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	browser registration owed
+linux	208	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	209	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	210	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	211	built	no	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	breach check (web) not in yet
+linux	212	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	213	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	215	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	216	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	217	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	help pages (web) not in yet
+linux	218	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	219	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	220	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+linux	221	built	part	reports/linux/plan.md	The other rows are the shared screens' and have not been tried here	shared screens; not tried in the Linux app
+windows	14	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
+windows	19	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no camera on Windows yet
+windows	40	built	part	reports/windows/plan.md	| Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE	drop code there; drop on the locked home not tried
+windows	92	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no codes/text from photos yet
+windows	101	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	no PDF preview
+windows	104	built	part	reports/windows/plan.md	| Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE	files and folders on the open vault; Open With not said
+windows	127	built	part	reports/windows/plan.md	| A file dragged out | none | not planned: the released app has none here |	no drag out
+windows	149	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	170	built	yes	reports/windows/plan.md	| The daily reminder | the tray message, once a day after 10:00.	says "on this Mac"
+windows	183	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	184	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	185	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	186	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	187	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	188	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	189	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	190	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	191	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	193	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	198	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
+windows	199	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	200	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	201	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	202	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	203	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	204	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	205	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	206	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	207	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
+windows	104	linux	part	reports/windows/plan.md	the folder came into the vault with the one inside it	drop seen under Wine; not Windows
+windows	170	linux	part	checks/windows/reminder.sh	# reminder.sh VULTI N      when the daily reminder is shown	rule against Reminder.kt under Wine; not Windows
+windows	24	linux	part	reports/windows/plan.md	and the message that Win+L sends locks it	Wine; lock message only, not Windows
+windows	32	linux	part	reports/windows/plan.md	another program reads the password with the three marks beside it	Wine: gone at close; timed clearing not seen in the app
+chrome	183	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
+chrome	183	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
+chrome	186	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
+chrome	186	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
+chrome	187	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
+chrome	187	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
+chrome	188	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
+chrome	188	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
+chrome	191	built	yes	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	
+chrome	191	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	real Chromium, Blood app, made-up sites; run used patches not on main
+chrome	185	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	edit driven; adding in the popup not shown
+chrome	185	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	edit driven; adding in the popup not shown
+chrome	189	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	owner's code needs a patch not on main
+chrome	189	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	owner's code needs a patch not on main
+chrome	190	built	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	QR on a page needs a patch not on main
+chrome	190	linux	part	checks/ext/chrome/run.py	rest += [f"s{n:03}" for n in range(1, 173)]	QR on a page needs a patch not on main
+chrome	201	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
+chrome	202	linux	part	checks/ext/chrome/blood_app.mjs	const got = await this.tool("check_signin", { login_id:	agent asks, fills and checks in real Chromium
+safari	192	linux	part	blood/ext/safari/safari_tests.blood	test "a message goes out whole and its answer comes back	socket framing only; no Safari, no popup
+safari	192	built	part	reports/ext/mac.md	Nothing here has run on a Mac: the Mac's sources were compiled on Linux	compiled to the linker only; door patch not on main
+wear	16	linux	part	reports/wear/linux.md	| The released app's own engine tests, part `cosign`	engine tests 151/151 on Blood, Linux x86; app not run
+wear	16	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	arm64 core only; not run on a watch; no armv7
+wear	173	linux	part	reports/wear/linux.md	| The released app's own engine tests, part `cosign`	engine tests 151/151 on Blood, Linux x86; app not run
+wear	173	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	arm64 core only; not run on a watch; no armv7
+wear	174	linux	part	reports/wear/linux.md	| The released app's own engine tests, part `cosign`	engine tests 151/151 on Blood, Linux x86; app not run
+wear	174	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	arm64 core only; not run on a watch; no armv7
+wear	16	faster	part	reports/wear/linux.md	| `cosign_unlock` | 8 | 20,100.7 | 7,155.9 | 0.36 |	core instructions under qemu, not time
+ios	32	built	yes	reports/handoff/ios/stage-2.md	a copied password (11 bytes) was gone **60.0 s**	measured in the simulator
+ios	24	built	part	reports/handoff/ios/stage-2.md	- **Lock in the background**: `first.txt` now ends with `out away`	locks on leaving the front; simulator
+android	15	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
+android	15	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
+android	17	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
+android	17	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
+android	76	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
+android	76	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
+android	93	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
+android	93	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
+android	92	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a licence's barcode, upright and sideways" {	licence barcode reader only
+mac	107	linux	yes	reports/ui/screens-d.md	| 107-110 Notes | built, against difference 17 (spelling	toolkit's rich editor; d_note_tests; no system menu
+mac	108	linux	yes	reports/ui/screens-d.md	| 107-110 Notes | built, against difference 17 (spelling	toolkit's rich editor; d_note_tests; no system menu
+mac	109	linux	yes	reports/ui/screens-d.md	| 107-110 Notes | built, against difference 17 (spelling	toolkit's rich editor; d_note_tests; no system menu
+mac	110	linux	yes	reports/ui/screens-d.md	| 107-110 Notes | built, against difference 17 (spelling	toolkit's rich editor; d_note_tests; no system menu
+mac	198	built	yes	reports/ui/screens-d.md	- Password health, "Let an agent change them" (`screens/d_setup.blood`)	prompt and helper
+mac	198	linux	yes	blood/ui_app/tests/d_setup_tests.blood	test "the health page: an agent is chosen, its text is there and copied whole	
+mac	116	linux	yes	blood/ui_app/tests/exchange_tests.blood	test "an export while the vault is locked: only the token waits	exchange stood in
+mac	118	linux	yes	blood/ui_app/tests/exchange_tests.blood	test "an export from another app: shown, imported in one save	exchange stood in; Swift file never compiled
+linux	183	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	184	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	185	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	186	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	187	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	188	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	189	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	190	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	191	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; browsers not registered
+linux	193	built	yes	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there, caller checked
+linux	198	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	199	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	200	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	201	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	202	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	203	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	204	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	205	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	206	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+linux	207	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
