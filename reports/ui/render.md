@@ -226,6 +226,25 @@ Both scenes ask the app for a message at every refresh. In `type` most of the 0.
 - **And measure the effect itself:** the scene `pause` in both benchmark programs (`render.md` of the handoff, 5d, point 11).
 - **One list with the system probe:** `parts .. floor` asks the first, second and fourth of these already; two drawables changed nothing before.
 
+## 2h. The 173 MB are the queue's: do not drop it, send no needless frame
+
+From the Mac's `parts .. floor`, as told by the coordinator (the raw file was not on main when this was written): an empty pass 173.1 MB; a picture of 64 x 64 and room for 2 command buffers no less; frames without any pass 0.0; the queue
+dropped after each frame, one a second, 1.7 MB in place of 172.1, at 14.5 ms a frame (12.6 the kernel's) in place of 1.4.
+
+**Dropping the queue after N seconds at rest gains next to nothing**, as the driver lets go by itself 1 to 1.5 s after the last frame (`system-mac-3.md`), and the frame after that pays the same 12 ms either way:
+
+| Dropped | Gained | Paid |
+|---|---|---|
+| after 1.5 s or more | nothing: it is gone already | nothing |
+| after 0.5 s | up to a second of 173 MB after each burst of frames | 12 ms on each frame that comes 0.5 to 1.5 s after another: letters typed slowly, steps through a list by key |
+| after each frame | 171 MB while frames come one a second | 13 ms on every one, and the first letters of every word |
+
+So the only case it helps is a page that sends a frame every second or so though nobody touches it. That is better mended by not sending them, which costs no time at all: the spinner, a running ring, the dots of the wire and the seconds left of a
+code are macOS's now, and a tick that changes nothing is not handed over, with a secret on the page too.
+
+**Proposed in its place, a measure for the real app:** `BLOOD_UI_FRAMES=/tmp/x.csv`, one minute with a login and its code open and nobody at the Mac. Wanted: frames that are not `unchanged` only when the code itself changes, so 2 or 3, and
+memory as at rest in between. Every other frame in that file is a fault to find. If one turns up that cannot be avoided, dropping the queue for that page alone is worth another look.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,

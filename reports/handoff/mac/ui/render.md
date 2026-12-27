@@ -145,6 +145,12 @@ Before: `0c65b09f`. After: **`6b9e8120`** (`vulti/ui-render`, second and third s
      Leave out the first two seconds.
    - Wanted: `after-rest` no later than `after-0.3s`, by less than half a refresh (4 ms). Then there is nothing to mend. If it is later: by how much, and does Swift have it too? The step from 0.3 s to 60 ms is the display waking up and belongs to neither program.
 
+## 5e. The real app at rest (3 minutes; once the app stands on the toolkit with the countdown)
+
+Test vault only. Start the app with `BLOOD_UI_FRAMES=/tmp/x.csv`, open a login with a one-time code, take the hands off for a minute, quit with Cmd+Q; again with its password shown. In the file, column `shown_ns` 18446744073709551614 means "nothing new,
+not handed over". Count the others after the first five seconds: 2 or 3 wanted, at the code's changes. More: the times of the first ten, in seconds from one to the next. `vmmap -summary` twenty seconds in: as at rest. The file holds times and
+counts, no text.
+
 ## 6. Two facts to read for me
 
 - `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.
