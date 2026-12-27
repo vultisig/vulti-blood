@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""A first corpus for the network targets, made by hand from the protocols: seeds.py CORPUS [REPO]"""
+import json, os, re, struct, sys
+out, repo = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../..")
+def put(t, *all):
+    os.makedirs(f"{out}/{t}", exist_ok=True)
+    for i, b in enumerate(all): open(f"{out}/{t}/hand-{i:03}", "wb").write(b)
+def step(k, b=b""): return bytes([k]) + struct.pack(">H", len(b)) + b
+def name(s): return b"".join(bytes([len(l)]) + l.encode() for l in s.split(".")) + b"\0"
+def rr(n, kind, data, cls=0x8001, ttl=120): return name(n) + struct.pack(">HHIH", kind, cls, ttl, len(data)) + data
+def msg(flags, q=(), an=(), au=(), ad=()): return struct.pack(">6H", 0, flags, len(q), len(an), len(au), len(ad)) + b"".join([*q, *an, *au, *ad])
+T, I = "_vulti._tcp.local", "Bob's Mac._vulti._tcp.local"
+q = lambda n, k, c=1: name(n) + struct.pack(">HH", k, c)
+found = msg(0x8400, an=[rr(T, 12, name(I), 1, 4500), rr(I, 33, struct.pack(">HHH", 0, 0, 47823) + name("bob.local")), rr(I, 16, b"\x06auto=1")], ad=[rr("bob.local", 1, b"\x0a\0\0\2"), rr("bob.local", 28, b"\xfe\x80" + bytes(14))])
+squeezed = struct.pack(">6H", 0, 0x8400, 0, 2, 0, 0) + rr(T, 12, b"\x03Bob\xc0\x0c", 1) + b"\x03Bob\xc0\x0c" + struct.pack(">HHIH", 16, 1, 9, 1) + b"\0"
+probe = msg(0, q=[q("Ann's Mac._vulti._tcp.local", 255), q("ann.local", 255)], au=[rr("ann.local", 1, b"\x0a\0\0\3", 1)])
+taken = msg(0x8400, an=[rr("ann.local", 1, b"\x0a\0\0\3"), rr("Ann's Mac._vulti._tcp.local", 33, bytes(6) + name("x.local"))])
+nsec = msg(0x8400, an=[rr("bob.local", 47, name("bob.local") + b"\0\4\x40\0\0\x08")])
+bye = msg(0x8400, an=[rr(T, 12, name(I), 1, 0)])
+ask = msg(0, q=[q(T, 12), q("ann.local", 1, 0x8001)])
+dns = [found, squeezed, probe, taken, nsec, bye, ask, msg(0x8400, an=[b"\xc0\x0c" + bytes(10)])]
+put("dns", *dns); put("bonjour", *[step(0, d) for d in dns], b"".join(step(0x20, d) for d in dns), b"".join(step(0xf0, d) for d in dns), step(0xf0) * 4 + step(1, ask) + step(0, found) + step(0xf0, bye))
+info = b'{"version":2,"TokenBucketBytesPerSecond":1000,"TokenBucketBytesBurst":2000}'
+put("derp", step(1) + step(2, info), step(3, info) + step(4, b"\5" + bytes(32) + b"hello") + step(4, b"\x12" + b"12345678") + step(4, b"\x08" + bytes(32) + b"\1") + step(4, b"\x14bad") + step(4, b"\x15" + struct.pack(">II", 5, 9)) + step(4, b"\x06"),
+    step(0, b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nX: y\r\n\r\n"), step(0, b"HTTP/1.0 403 No\r\n\r\n"), step(0xf9) + step(0x82, info))
+stun = bytes.fromhex("010100102112a442") + bytes(12) + bytes.fromhex("002000080001a147e112a643")
+ping, pong = b"\1\0" + bytes(range(12)) + b"\x33" * 32, b"\2\0" + bytes(range(12)) + bytes(10) + b"\xff\xff\x0a\0\0\2" + b"\x0f\xa0"
+call = b"\3\0" + bytes(10) + b"\xff\xff\x0a\0\0\2\x0f\xa0"
+put("disco", stun, ping, pong, call, b"\1\0", b"\4\0")
+ip6 = b"\x60\0\0\0\0\4\6\x40" + bytes(32) + b"data"
+put("wireguard", step(0, ip6) + step(3) + step(5) + step(0, ip6) + step(3) + step(11) + step(1, ip6) + step(13), step(0, ip6) + step(3, b"\0\x70\1") + step(5, b"\0\x20\1") + step(7, b"12345") + step(3), step(1, ip6) + step(5) + step(3) + step(7, bytes(200)) + step(0, ip6),
+    step(2, b"\1\0\0\0" + bytes(144)) + step(2, b"\4\0\0\0" + bytes(28)) + step(2, b"\3\0\0\0" + bytes(60)))
+seg = lambda flags, *r, data=b"": bytes([flags, 0, 255, *r]) + data
+put("tcp", step(1, seg(2, 0, 0, 0)) + step(1, seg(16, 0, 0, 0)) + step(4) + step(1, seg(24, 0, 0, 0, data=b"hello")) + step(5, b"answer") + step(1, seg(17, 0, 0, 3)) + step(6),
+    step(1 | 1 << 4, seg(2, 0, 0, 0, data=b"\2\4\5\0\4\2\1\1")) + step(1, seg(16, 0, 0, 0)) + step(4) + step(3, seg(24, 9, 0, 0, data=b"later")) + step(1, seg(24, 0, 0, 0, data=b"012345678")) + step(5, bytes(3000)) + step(7, bytes(40)) + step(1, seg(4, 0, 0, 0)), step(0, ip6))
+put("node", b"".join(step(12, b"hello")for _ in range(3)) + step(8, ping) + step(8, call) + step(9, b"\1\0\1\0") + step(9, b"\2\0\x90\1") + step(10, b"12") + step(11, b"1"),
+    step(1, stun) + step(2, b"\4\0\0\0" + bytes(40)) + step(3, b"meow" + b"\1" + bytes(range(64))) + step(4, b"meow\1" + bytes(32) + b"\7" * 32) + step(5, b"meow\2") + step(7, b"\x15" + bytes(8)), step(14) + step(11, bytes(9)) + step(15), step(6, b"\5\0\0\0\x24" + bytes(36)) + step(12))
+region = {"Regions": {"1": {"RegionID": 1, "RegionCode": "nyc", "RegionName": "New York", "Nodes": [{"Name": "1a", "RegionID": 1, "HostName": "derp1.example.com", "IPv4": "192.0.2.1", "IPv6": "2001:db8::1", "STUNPort": 3478, "DERPPort": 443}]}, "2": {"RegionID": 2, "Avoid": True, "Nodes": None}}}
+m = json.dumps(region).encode(); one = json.dumps(region["Regions"]["1"]).encode()
+put("relaymap", m, one, b'{"regions":{}}', b'{"Regions":{"900":{"RegionID":900,"Nodes":[{"HostName":"a","InsecureForTests":true}]}}}')
+put("fetch", b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(m) + m, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;x=y\r\nhello\r\n0\r\nA: b\r\n\r\n", b"HTTP/1.0 200 OK\r\n\r\nto the end", b"https://user@host.example:8443/a/b?c", b"http://[::1]:80/", b"HTTP/1.1 204 No Content\r\n\r\n")
+texts = [open(os.path.join(r, f), errors="ignore").read() for d in ("blood/net", "checks/net", "reports/net") for r, _, fs in os.walk(f"{repo}/{d}") for f in fs if f.endswith((".blood", ".go", ".md", ".txt"))]
+put("tcaddr", *[a.encode() for a in sorted(set(re.findall(r"\btc[A-Za-z0-9_-]{80,}", "\n".join(texts))))[:60]])
+certs = [bytes.fromhex(h) for h in sorted(set(re.findall(r'"(3082[0-9a-f]{200,})"', "\n".join(texts))))]
+leaf = [c for c in certs if b"example.test" in c][:1] or certs[:1]; root = [c for c in certs if c not in leaf][:1]
+long = lambda c: len(c).to_bytes(3, "big") + c
+put("cert", *certs[:40], *[long(c) for c in certs[:20]], b"".join(map(long, leaf + root)))
+hs = lambda k, b: bytes([k]) + long(b)
+ee, cert = hs(8, b"\0\0"), hs(11, b"\0" + long(b"".join(long(c) + b"\0\0" for c in leaf + root)))
+cv, fin = hs(15, b"\x08\x07\0\x40" + bytes(64)), hs(20, bytes(32))
+put("tls", step(1) + step(2, ee) + step(2, cert) + step(2, cv) + step(2, fin), step(1) + step(2, ee + cert + cv + fin), step(1) + step(2, hs(8, b"\0\x0c\0\x0a\0\4\0\2\0\x1d\0\x10\0\0") + hs(13, b"\0\0\x08\0\x0d\0\4\0\2\4\3")), step(1) + step(5, b"\2\x28"), step(0, b"\x15\3\3\0\2\2\x46"), step(1) + step(6, b"x"), step(7, hs(2, bytes(70))), step(1) + step(2, ee[:3]) + step(2, ee[3:] + cert[:200]) + step(2, cert[200:]))
+print(" ".join(f"{t}:{len(os.listdir(f'{out}/{t}'))}" for t in sorted(os.listdir(out))))

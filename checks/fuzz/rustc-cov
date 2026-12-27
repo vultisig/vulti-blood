@@ -1,0 +1,9 @@
+#!/bin/sh
+# RUSTC_WRAPPER: libFuzzer's coverage in Vulti's own crates and its JSON reader, not in the curves under them.
+r=$1; shift
+case " $* " in
+*" --crate-name vulti_core "*|*" --crate-name vulti_ffi "*|*" --crate-name serde_json "*)
+    set -- "$@" -Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=3 -Cllvm-args=-sanitizer-coverage-inline-8bit-counters \
+        -Cllvm-args=-sanitizer-coverage-pc-table -Cllvm-args=-sanitizer-coverage-trace-compares ;;
+esac
+exec "$r" "$@"

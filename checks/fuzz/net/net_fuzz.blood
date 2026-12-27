@@ -1,0 +1,488 @@
+// Each function takes what came from outside, and answers 1; another number says which promise did not hold (0 is a trap).
+// The bytes are cut into steps: a kind, two bytes of length, and what it carries, so that the fuzzer can add and move steps.
+namespace net_fuzz
+
+struct Steps { d: [u8], at: u64 }
+struct Step { kind: u8, b: [u8] }
+
+fn Steps.next(mut s: Steps) -> Option<Step> from { s } {
+    if s.d.len() - s.at < 3 { return .None }
+    let n = std.num.min(std.bytes.load_u16_be(s.d, s.at + 1).to_u64(), s.d.len() - s.at - 3)
+    let from = s.at + 3
+    s.at = from + n
+    .Some(Step { kind: s.d[from - 3], b: s.d[from..from + n] })
+}
+
+fn wall(now: u64) -> std.time.Timestamp { std.time.Timestamp { ns: (1_790_000_000_000 + now.to_i64()) * 1_000_000 } }
+
+// ------------------------------------------------------------- DNS
+
+fn from_of(kind: u8) -> std.sys.SocketAddr {
+    let port: u16 = if kind & 1 == 0 { 5353 } else { 40000 }
+    std.sys.SocketAddr.v4(std.sys.Ipv4Addr { addr: 0x0A00_0002 }, port)
+}
+
+@export("fz_dns")
+pub fn fz_dns(d: [u8]) -> i32 {
+    // What is read and written again reads as the same.
+    let m = try { bonjour.dns.decode(d)? } catch { std.Malformed { .. } => return 1 }
+    {
+        let again = bonjour.dns.encode(m)
+        let m2 = try { bonjour.dns.decode(again)? } catch { std.Malformed { .. } => return 2 }
+        if !std.bytes.eq(bonjour.dns.encode(m2), again) { return 3 }
+    }
+    1
+}
+
+@export("fz_bonjour")
+pub fn fz_bonjour(d: [u8]) -> i32 {
+    let now: u64 = 1_000_000
+    let ad = bonjour.responder.Advert { instance: "Ann's Mac", service: "_vulti._tcp", host: "ann", port: 47823, txt: bonjour.vulti.auto_txt(), v4: [[10, 0, 0, 1]], v6: [] }
+    let .Some(r) = bonjour.responder.Responder.new(move ad, now, 7) else { return 2 }
+    let .Some(b) = bonjour.browser.Browser.new("_vulti._tcp", now, 7) else { return 2 }
+    let events: Vec<bonjour.browser.Event> = []
+    let s = Steps { d, at: 0 }
+    while s.next() is .Some(x) {
+        now = now + (x.kind >> 4).to_u64() * 300
+        r.receive(x.b, from_of(x.kind), now, x.kind.to_u64())
+        b.receive(x.b, from_of(x.kind), now)
+        for o in r.poll(now) { if o.bytes.len() > 9000 { return 3 } }
+        for o in b.poll(now, mut events) { if o.len() > 9000 { return 4 } }
+        if b.next() < now || events.len() > 100000 { return 5 }
+        let _ = r.next()
+    }
+    1
+}
+
+// ------------------------------------------------------------- the relay
+
+const RELAY_KEY: [u8; 32] = [0x77; 32]
+const PSK: [u8; 32] = [0x22; 32]
+
+fn frame(mut to: std.bytes.Bytes, kind: u8, a: [u8], b: [u8]) {
+    to.push_byte(kind)
+    to.push_u32_be((a.len() + b.len()).to_u32())
+    to.push_bytes(a)
+    to.push_bytes(b)
+}
+
+fn greeting(mut to: std.bytes.Bytes) {
+    to.push_str("HTTP/1.1 101 Switching Protocols\r\nUpgrade: DERP\r\nConnection: Upgrade\r\n\r\n")
+    frame(mut to, 1, [0x44, 0x45, 0x52, 0x50, 0xf0, 0x9f, 0x94, 0x91], std.crypto.x25519_public(RELAY_KEY))
+}
+
+fn info(mut to: std.bytes.Bytes, client: [u8; 32], json: [u8]) {
+    let nonce: [u8; 24] = [9; 24]
+    frame(mut to, 3, nonce, nacl.seal(nacl.shared(RELAY_KEY, client) ?? [0u8; 32], nonce, json))
+}
+
+@export("fz_derp")
+pub fn fz_derp(d: [u8]) -> i32 {
+    let c = try { derp.Client.new("relay.example", [0x11; 32], "fuzz", [3; 24])? } catch { _ => return 2 }
+    defer c.close()
+    let tx = std.bytes.Bytes.new()
+    let events: Vec<derp.Event> = []
+    c.start(mut tx)
+    let s = Steps { d, at: 0 }
+    let me = c.public_key()
+    while s.next() is .Some(x) {
+        let b = std.bytes.Bytes.new()
+        match x.kind & 7 {
+            0 => b.push_bytes(x.b),
+            1 => greeting(mut b),
+            2 => info(mut b, me, x.b),
+            3 => { greeting(mut b); info(mut b, me, x.b) },
+            _ => if x.b.len() > 0 { frame(mut b, x.b[0], x.b[1..], []) },
+        }
+        let before = tx.len()
+        // Cut in two, as a network may.
+        let half = b.len() * (x.kind >> 3).to_u64() / 32
+        let v = b.view_of()
+        try { c.receive(v[0..half], mut tx, mut events)?; c.receive(v[half..], mut tx, mut events)? } catch { _ => return 1 }
+        // "At most one byte for each that came, but for the client info."
+        if tx.len() - before > b.len() + 400 { return 3 }
+    }
+    1
+}
+
+// ------------------------------------------------------------- the node: relay, disco, STUN, WireGuard and TCP together
+
+struct Side { up: std.bytes.Bytes, down: std.bytes.Bytes, key: [u8; 32] }
+
+/// The relay's side of what one node said: what is for the other is put before it.
+fn relayed(mut a: Side, mut b: Side) -> bool {
+    if a.up.len() > 0 && a.up.byte(0) == 'G' { a.up.truncate(0); greeting(mut a.down); return true }
+    let any = false
+    while a.up.len() >= 5 {
+        let n = std.bytes.load_u32_be(a.up.view_of(), 1).to_u64()
+        if a.up.len() < 5 + n { return any }
+        let kind = a.up.byte(0)
+        let body = a.up.view_range(5, 5 + n).to_vec()
+        a.up.consume(5 + n)
+        any = true
+        if kind == 2 { let k: [u8; 32] = [0; 32]; let _ = std.slice.copy_bytes(mut k, body[0..32]); info(mut a.down, k, "{\"version\":2}") }
+        else if kind == 4 && std.bytes.eq(body[0..32], b.key) { frame(mut b.down, 5, a.key, body[32..]) }
+    }
+    any
+}
+
+fn give(mut n: tailcat.Node, mut w: Side, now: u64) needs { std.sys.Random } {
+    let d = std.mem.replace(mut w.down, std.bytes.Bytes.new())
+    n.receive(d, now, wall(now), mut w.up)
+}
+
+@export("fz_node")
+pub fn fz_node(d: [u8]) -> i32 { provide { std.sys.Random.Live } { node(d) } }
+
+fn node(d: [u8]) -> i32 needs { std.sys.Random } {
+    let now: u64 = 1_000_000
+    let s = try { tailcat.Node.server([0x11; 32], PSK, "relay.example", now)? } catch { _ => return 2 }
+    defer s.close()
+    let a = tcaddr.Address { server: s.public_key(), disco: s.disco_key(), psk: PSK, regions: [tcaddr.Region { nodes: [tcaddr.Node { host: "relay.example" }] }], region_id: 0 }
+    let c = try { tailcat.Node.client(a, [0x33; 32], "relay.example", now)? } catch { _ => return 2 }
+    defer c.close()
+    s.listen(tailcat.QR_PORT)
+    let (ws, wc) = (Side { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), key: s.public_key() }, Side { up: std.bytes.Bytes.new(), down: std.bytes.Bytes.new(), key: c.public_key() })
+    let at: disco.End = disco.v4(10, 0, 0, 1, 4000)
+    let ct: disco.End = disco.v4(10, 0, 0, 2, 4000)
+    s.local([at], [disco.v4(1, 2, 3, 4, 3478)], now, mut ws.up)
+    c.local([ct], [disco.v4(1, 2, 3, 4, 3478)], now, mut wc.up)
+    s.start(mut ws.up)
+    c.start(mut wc.up)
+    let conn: Option<tcp6.Id> = .None
+    let steps = Steps { d, at: 0 }
+    // Real datagrams that were on their way, to be hurt and given.
+    let kept: Vec<tailcat.Datagram> = []
+    let turns: u64 = 0
+    while turns < 200 {
+        turns = turns + 1
+        // First they meet honestly, for as many turns as the input's first step says; then it speaks.
+        let x = if turns < 12 { Step { kind: 0, b: [] } } else if steps.next() is .Some(x) { x } else { break }
+        let far = disco.v4(10, 0, 0, (x.kind >> 5) + 1, 4000)
+        match x.kind & 15 {
+            0 => {},
+            // Any datagram, to either.
+            1 => s.datagram(far, x.b, now, wall(now), mut ws.up),
+            2 => c.datagram(far, x.b, now, wall(now), mut wc.up),
+            // By the relay: from a stranger, from the peer.
+            3 => frame(mut ws.down, 5, [0x55u8; 32], x.b),
+            4 => frame(mut ws.down, 5, c.public_key(), x.b),
+            5 => frame(mut wc.down, 5, s.public_key(), x.b),
+            // The relay's own words.
+            6 => ws.down.push_bytes(x.b),
+            7 => if x.b.len() > 0 { frame(mut wc.down, x.b[0], x.b[1..], []) },
+            // Disco, sealed as the client would.
+            8 => {
+                let k = disco_key()
+                let m = disco_sealed(k, c.disco_key(), s.disco_key(), x.b)
+                if x.kind & 16 == 0 { s.datagram(far, m, now, wall(now), mut ws.up) } else { frame(mut ws.down, 5, c.public_key(), m) }
+            },
+            // A real one, hurt: a place and what to turn there.
+            9 => if kept.len() > 0 && x.b.len() >= 4 {
+                let g = kept[x.b[0].to_u64() % kept.len()].data.clone()
+                if g.len() > 0 { let i = std.bytes.load_u16_be(x.b, 1).to_u64() % g.len(); g[i] = g[i] ^ x.b[3] }
+                if x.kind & 16 == 0 { s.datagram(far, g, now, wall(now), mut ws.up) } else { c.datagram(far, g, now, wall(now), mut wc.up) }
+            },
+            10 => now = now + 100 * x.b.len(),
+            11 => now = now + 5000 * (1 + x.b.len()),
+            12 => if conn is .Some(i) { let _ = c.write(i, x.b) } else { conn = c.connect(tailcat.QR_PORT, now) },
+            13 => if conn is .Some(i) { c.close_write(i); conn = .None },
+            14 => s.lost(now),
+            _ => c.call_again(now),
+        }
+        for _ in 0..8u64 {
+            s.poll(now, wall(now), mut ws.up)
+            c.poll(now, wall(now), mut wc.up)
+            let any = relayed(mut ws, mut wc)
+            if relayed(mut wc, mut ws) { any = true }
+            if ws.down.len() > 0 { give(mut s, mut ws, now); any = true }
+            if wc.down.len() > 0 { give(mut c, mut wc, now); any = true }
+            for g in s.outgoing() { if kept.len() < 60 { kept.push(tailcat.Datagram { to: g.to, data: g.data.clone() }) }; if g.to == ct { c.datagram(at, g.data, now, wall(now), mut wc.up); any = true } }
+            for g in c.outgoing() { if kept.len() < 60 { kept.push(tailcat.Datagram { to: g.to, data: g.data.clone() }) }; if g.to == at { s.datagram(ct, g.data, now, wall(now), mut ws.up); any = true } }
+            if !any { break }
+        }
+        while s.accept(tailcat.QR_PORT) is .Some(i) { let b = std.bytes.Bytes.new(); let _ = s.read(i, mut b, 65536) }
+        if s.next() is .Some(t) { if t + 60_000 < now { return 3 } }
+        now = now + 5
+    }
+    1
+}
+
+/// The client's disco private key, as tailcat.disco_public makes the public one: not told by the package, so a stand-in of
+/// the harness's own is used where the two do not agree, and the message is then refused.
+fn disco_key() -> [u8; 32] { [0x33; 32] }
+
+fn disco_sealed(private: [u8; 32], me: [u8; 32], to: [u8; 32], plain: [u8]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    out.push_bytes([0x54u8, 0x53, 0xf0, 0x9f, 0x92, 0xac])
+    out.push_bytes(me)
+    let nonce: [u8; 24] = [5; 24]
+    out.push_bytes(nonce)
+    out.push_bytes(nacl.seal(nacl.shared(private, to) ?? [0u8; 32], nonce, plain))
+    out
+}
+
+@export("fz_disco")
+pub fn fz_disco(d: [u8]) -> i32 {
+    let _ = disco.stun_answer(d)
+    let me = std.crypto.x25519_public([0x44; 32])
+    let to = std.crypto.x25519_public([0x45; 32])
+    let .Some(k) = disco.shared([0x45; 32], me) else { return 2 }
+    let _ = disco.open(k, d)
+    let m = disco_sealed([0x44; 32], me, to, d)
+    if disco.open(k, m) is .Some(x) {
+        // What was understood, sealed again, is understood the same.
+        if disco.open(k, disco.seal(k, me, [6; 24], x)) is .None { return 3 }
+    }
+    1
+}
+
+@export("fz_wireguard")
+pub fn fz_wireguard(d: [u8]) -> i32 { provide { std.sys.Random.Live } { wireguarded(d) } }
+
+fn wireguarded(d: [u8]) -> i32 needs { std.sys.Random } {
+    let (ka, kb): ([u8; 32], [u8; 32]) = ([0x61; 32], [0x62; 32])
+    let a = try { wireguard.Tunnel.new(ka, std.crypto.x25519_public(kb), PSK)? } catch { _ => return 2 }
+    defer a.wipe()
+    let b = try { wireguard.Tunnel.new(kb, std.crypto.x25519_public(ka), PSK)? } catch { _ => return 2 }
+    defer b.wipe()
+    let now: u64 = 1_000_000
+    let (oa, ob, got): (Vec<Vec<u8>>, Vec<Vec<u8>>, Vec<Vec<u8>>) = ([], [], [])
+    let steps = Steps { d, at: 0 }
+    while steps.next() is .Some(x) {
+        match x.kind & 7 {
+            0 => { let _ = a.send(x.b, now, wall(now), mut oa) },
+            1 => { let _ = b.send(x.b, now, wall(now), mut ob) },
+            2 => a.receive(x.b, now, wall(now), mut oa, mut got),
+            // A real one, hurt or whole.
+            3 | 4 => if oa.len() > 0 {
+                let m = oa[(x.kind >> 3).to_u64() % oa.len()].clone()
+                if x.b.len() >= 3 && m.len() > 0 { let i = std.bytes.load_u16_be(x.b, 0).to_u64() % m.len(); m[i] = m[i] ^ x.b[2] }
+                b.receive(m, now, wall(now), mut ob, mut got)
+            },
+            5 | 6 => if ob.len() > 0 {
+                let m = ob[(x.kind >> 3).to_u64() % ob.len()].clone()
+                if x.b.len() >= 3 && m.len() > 0 { let i = std.bytes.load_u16_be(x.b, 0).to_u64() % m.len(); m[i] = m[i] ^ x.b[2] }
+                a.receive(m, now, wall(now), mut oa, mut got)
+            },
+            _ => now = now + 1000 * (1 + x.b.len()),
+        }
+        a.poll(now, wall(now), mut oa)
+        b.poll(now, wall(now), mut ob)
+        if a.next() is .Some(t) { if t <= now { return 3 } }
+        if oa.len() + ob.len() > 5000 { return 4 }
+    }
+    1
+}
+
+@export("fz_tcp")
+pub fn fz_tcp(d: [u8]) -> i32 { provide { std.sys.Random.Live } { tcp(d) } }
+
+fn tcp(d: [u8]) -> i32 needs { std.sys.Random } {
+    let here: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
+    let there: [u8; 16] = [0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+    let s = try { tcp6.Stack.new(here, tcp6.Options { receive_buffer: 8192, send_buffer: 8192, connections: 4, backlog: 2 })? } catch { _ => return 2 }
+    defer s.close()
+    s.listen(80)
+    let now: u64 = 1_000_000
+    // The number each of our answers was at, so that the next hostile segment can fit it.
+    let (seq, ack): (u32, u32) = (1000, 0)
+    let ids: Vec<tcp6.Id> = []
+    let steps = Steps { d, at: 0 }
+    while steps.next() is .Some(x) {
+        match x.kind & 7 {
+            0 => s.receive(x.b, now),
+            1 | 2 | 3 => if x.b.len() >= 6 {
+                // Flags, port, two small steps from where it fits, the window; options and then data.
+                let o = std.num.min((x.kind >> 3).to_u64() / 2 * 4, x.b.len() - 6)
+                let h = tcp6.Header {
+                    src: there, dst: here, src_port: 1000 + (x.b[1] & 3).to_u16(), dst_port: 80, flags: x.b[0] & 0x3f, window: x.b[2].to_u16() << 8,
+                    seq: seq.wrapping_add(x.b[3].to_u32()).wrapping_sub(x.b[4].to_u32()), ack: ack.wrapping_add(x.b[5].to_u32()),
+                }
+                let data = x.b[6 + o..]
+                s.receive(tcp6.build(h, x.b[6..6 + o - o % 4], data, []), now)
+                if x.kind & 3 != 3 { seq = h.seq.wrapping_add(data.len().to_u32()).wrapping_add(if h.flags & 3 != 0 { 1 } else { 0 }) }
+            },
+            4 => if s.accept(80) is .Some(i) { ids.push(i) },
+            5 => for i in ids.clone() { let b = std.bytes.Bytes.new(); let _ = s.read(i, mut b, 100 * x.b.len()); let _ = s.write(i, x.b) },
+            6 => for i in ids.clone() { if x.b.len() == 0 { s.close_write(i) } else { s.release(i) } },
+            _ => now = now + 50 * (1 + x.b.len() * x.b.len()),
+        }
+        for p in s.poll(now) {
+            if p.len() > 1280 { return 3 }
+            let .Some(g) = tcp6.parse(p, there) else { return 4 }
+            ack = g.seq.wrapping_add(if g.flags & 2 != 0 { 1 } else { 0 })
+        }
+        if s.memory() > 4_000_000 { return 5 }
+    }
+    1
+}
+
+// ------------------------------------------------------------- addresses and the relay map
+
+@export("fz_tcaddr")
+pub fn fz_tcaddr(d: [u8]) -> i32 {
+    let a = try { tcaddr.decode(d)? } catch { _ => return 1 }
+    let t = tcaddr.encode(a)
+    let b = try { tcaddr.decode(std.bytes.of_str(t))? } catch { _ => return 2 }
+    if a != b || tcaddr.encode(b) != t { return 3 }
+    1
+}
+
+@export("fz_relaymap")
+pub fn fz_relaymap(d: [u8]) -> i32 {
+    let _ = try { relaymap.parse(d)?.len() } catch { _ => 0 }
+    let _ = try { relaymap.region_of(d)?.nodes.len() } catch { _ => 0 }
+    let _ = try { relaymap.candidates(d)?.len() } catch { _ => 0 }
+    let _ = try { let _ = relaymap.candidate(d)?; true } catch { _ => false }
+    1
+}
+
+@export("fz_fetch")
+pub fn fz_fetch(d: [u8]) -> i32 {
+    let _ = relaymap.place(std.text.from_utf8_lossy(d))
+    let tx = std.bytes.Bytes.new()
+    // Whole, and cut in small pieces: the same must come of it.
+    let one = relaymap.Fetch.new("a.example", "/map")
+    one.start(mut tx)
+    one.receive(d)
+    let two = relaymap.Fetch.new("a.example", "/map")
+    two.start(mut tx)
+    let at: u64 = 0
+    while at < d.len() { let n = std.num.min(1 + d[at].to_u64() % 7, d.len() - at); two.receive(d[at..at + n]); at = at + n }
+    if one.done() != two.done() { return 2 }
+    one.ended()
+    two.ended()
+    let (a, b) = (one.body(), two.body())
+    if a.is_some() != b.is_some() { return 3 }
+    if a is .Some(x) { if b is .Some(y) { if !std.bytes.eq(x, y) { return 4 } } }
+    let p = relaymap.Probe.new("a.example")
+    p.start(1000, mut tx)
+    p.receive(d, 1010, mut tx)
+    1
+}
+
+// ------------------------------------------------------------- TLS, the client's side
+
+fn seconds(s: i64) -> std.time.Timestamp { std.time.Timestamp { ns: s * 1_000_000_000 } }
+fn hex(s: str) -> Vec<u8> { std.text.from_hex(s) ?? [] }
+
+/// Upstream's published test certificates (blood/net/secure/channel_tests.blood), no one's.
+const LEAF: str = "308201443081f7a00302010202146445f627b57a94948f3c64131e6e214494fef625300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a30173115301306035504030c0c6578616d706c652e74657374302a300506032b65700321009da9a7e9e477a5c0f9dda42ba089c15e3c37b6d9fda81bf09f1aa0c904a2c073a34e304c30170603551d110410300e820c6578616d706c652e74657374300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070301300506032b6570034100d0ca78eaf02afe051646863b2688b30a07a7f6f2eca414957ada67647d2260bea69e1ebbe157661ca9ee736e763d033e3cb9b9db3e589c14c8e47c54714b530a"
+const ROOT: str = "3082013f3081f2a003020102021462cd07d49c852b7668efda18059855616aa4603d300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74302a300506032b657003210058c62fda4dfd055e3c2e597f4d5c9c6358c2eb6662cd0d73780363301e285f9aa3423040301d0603551d0e04160414076157fd2fba4741d3bb0cc313d07d5c6c430b4b300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106300506032b65700341009bdf2f5288f5744bd3286f127905bed991649367463a4c28f7fb678aedd9bcfc786a69fbcffe4c786514a66b0145b191b19e6642e3830e57f5be43ab44421a0c"
+const NOW: i64 = 1_800_000_000
+
+fn roots() -> tls.TrustStore {
+    let r = tls.TrustStore.new()
+    let _ = try { let _ = r.insert_der(hex(ROOT))?; true } catch { _ => false }
+    r
+}
+
+@export("fz_cert")
+pub fn fz_cert(d: [u8]) -> i32 {
+    let _ = try { let _ = tls.Cert.parse(d)?; true } catch { _ => false }
+    let _ = try { let _ = tls.Cert.parse_anchor(d)?; true } catch { _ => false }
+    let _ = try { let _ = tls.TrustStore.from_pem(d)?; true } catch { _ => false }
+    // As a chain: three bytes of length before each.
+    let r = roots()
+    let spans: Vec<std.bytes.Span> = []
+    let at: u64 = 0
+    while at + 3 <= d.len() && spans.len() < 12 {
+        let n = (d[at].to_u64() << 16 | d[at + 1].to_u64() << 8) | d[at + 2].to_u64()
+        n = std.num.min(n, d.len() - at - 3)
+        spans.push(std.bytes.Span { off: (at + 3).to_u32(), len: n.to_u32() })
+        at = at + 3 + n
+    }
+    let name = try { tls.ServerName.parse("example.test")? } catch { _ => return 2 }
+    if try { tls.verify_server_chain(r, d, spans, name, seconds(NOW))?; true } catch { _ => false } {
+        // Only the real leaf is signed by the root.
+        if spans.len() == 0 || !std.bytes.eq(d[spans[0].off.to_u64()..spans[0].off.to_u64() + spans[0].len.to_u64()], hex(LEAF)) { return 3 }
+    }
+    1
+}
+
+/// A server that has the handshake's keys, and says under them whatever the input says: so the client reads it as messages.
+@export("fz_tls")
+pub fn fz_tls(d: [u8]) -> i32 {
+    let name = try { tls.ServerName.parse("example.test")? } catch { _ => return 2 }
+    let hs = tls.TlsHandshake.client(tls.ClientConfig { server_name: name, roots: roots(), keep_certs: true }, [7; 32], seconds(NOW))
+    let (rx, tx) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    let state: Talk = .Shaking { hs }
+    defer state.over()
+    step(mut state, mut rx, mut tx)
+    // The hello as it went out, without the record's five bytes.
+    if tx.len() < 10 { return 3 }
+    let hello = tx.view_range(5, tx.len()).to_vec()
+    let held = std.bytes.Bytes.new()
+    let k = answer(hello, mut held)
+    defer k.wipe()
+    let told = false
+    let steps = Steps { d, at: 0 }
+    while steps.next() is .Some(x) {
+        match x.kind & 7 {
+            0 => rx.push_bytes(x.b),
+            // A server hello that is right, once; the client's share follows its group and length.
+            1 => if !told { told = true; rx.push_bytes(held) },
+            2 | 3 | 4 => if x.b.len() > 0 { k.seal(.Handshake, x.b, mut rx) },
+            5 => if x.b.len() > 0 { k.seal(.Alert, x.b, mut rx) },
+            6 => if x.b.len() > 0 { k.seal(.ApplicationData, x.b, mut rx) },
+            _ => if x.b.len() > 0 { tls.push_plain_record(.Handshake, 0x0303, x.b, mut rx) },
+        }
+        step(mut state, mut rx, mut tx)
+        if state is .Open { .. } { return 4 }
+    }
+    1
+}
+
+linear enum Talk {
+    Shaking { hs: tls.TlsHandshake }
+    Open { session: tls.Session }
+    Gone
+}
+
+fn Talk.over(move t: Talk) {
+    match move t {
+        .Shaking { hs } => { let _ = hs.abort() },
+        .Open { session } => session.abort(),
+        .Gone => {},
+    }
+}
+
+fn step(mut t: Talk, mut rx: std.bytes.Bytes, mut tx: std.bytes.Bytes) {
+    match std.mem.replace(mut t, Talk.Gone) {
+        .Shaking { hs } => {
+            let p = try { hs.step(mut rx, mut tx)? } catch { _ => return }
+            let next: Talk = match move p { .NeedMore { hs: h } => .Shaking { hs: h }, .Established { session, .. } => .Open { session } }
+            std.mem.replace(mut t, move next).over()
+        },
+        other => std.mem.replace(mut t, move other).over(),
+    }
+}
+
+fn answer(hello: [u8], mut rx: std.bytes.Bytes) -> tls.HalfConn {
+    // key_share: x25519, 32 bytes.
+    let share: [u8; 4] = [0, 0x1d, 0, 32]
+    let at = std.bytes.find(hello, 0, hello.len(), share)
+    let theirs = tls.array32(hello[at + 4..at + 36])
+    let mine: [u8; 32] = [0x51; 32]
+    let public = std.crypto.x25519_public(mine)
+    let z = std.crypto.x25519(mine, theirs)
+    let b = std.bytes.Bytes.new()
+    let id = hello[39..39 + hello[38].to_u64()]
+    b.push_bytes([2u8, 0, 0, (2 + 32 + 1 + id.len() + 2 + 1 + 2 + 6 + 40).to_u8(), 3, 3])
+    b.push_bytes([0x52u8; 32])
+    b.push_byte(id.len().to_u8())
+    b.push_bytes(id)
+    b.push_bytes([0x13u8, 0x01, 0, 0, 46, 0, 0x2b, 0, 2, 3, 4, 0, 0x33, 0, 36, 0, 0x1d, 0, 32])
+    b.push_bytes(public)
+    tls.push_plain_record(.Handshake, 0x0303, b, mut rx)
+    let h: std.crypto.Sha256 = std.crypto.Sha256.new()
+    h.update(hello)
+    h.update(b)
+    let ks = tls.KeySchedule.early(.Sha256)
+    ks.enter_handshake(tls.Secret32.from_array(z))
+    let secret: [u8; 32] = [0; 32]
+    ks.derive("s hs traffic", h.finish(), mut secret)
+    ks.wipe()
+    tls.HalfConn.from_secret(.Aes128GcmSha256, secret)
+}
