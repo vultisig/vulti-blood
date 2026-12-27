@@ -42,6 +42,13 @@ PyPI, pinned; its SHA-256 in the report), `blood/pkg_ocr` built as a library, ph
 first agent is not in a timing run, not at low priority (it is a timing itself): say what else was running. Every
 line back, in `reports/handoff/ios/ocr-1.md`. After entries 2 and 3.
 
+**5. Does a crash leave anything? (2026-12-27; decision 63: no crash reports).** From `reports/crash/plan.md` (main
+f7a3a098). A TEST build of the Blood Mac app and of the iPhone simulator app, test vault only, with a marked secret in
+memory: crash once by a bad pointer and once by a Swift `fatalError`, (a) as built today, (b) with `sigaction` handlers
+for SEGV, BUS, ILL, FPE, TRAP and ABRT that only `_exit`. Report for each: whether a new `.ips` file appears under
+`~/Library/Logs/DiagnosticReports` (or the simulator's), and what it holds as built (registers, stack words: search it
+for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
