@@ -28,6 +28,8 @@ pub enum Now {
     Number { n: i64, language: str }
     /// The time of day.
     Time { at: i64 }
+    /// "today" or "yesterday" by the calendar here, or No: neither.
+    When { at: i64, now: i64 }
     /// This computer's name, and the person's.
     Device
     Person
@@ -176,6 +178,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .LookGone => if app.looks.clear(root) { .Yes } else { .No }
             .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
             .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
+            .When { at, now } => if at / 86400 == now / 86400 { .Text { text: "today" } } else if at / 86400 + 1 == now / 86400 { .Text { text: "yesterday" } } else { .No }
             .Size { bytes } => .Text { text: "$bytes bytes" }
             .Time { at } => .Text { text: "${at / 3600 % 24}:${if at / 60 % 60 < 10 { "0" } else { "" }}${at / 60 % 60}" }
             .Flag { key } => if (try { std.sys.Fs.exists("$root/settings/$key")? } catch { _ => false }) { .Yes } else { .No }

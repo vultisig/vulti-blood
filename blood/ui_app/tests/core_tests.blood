@@ -75,7 +75,7 @@ test "made, saved, locked, opened with the picture's key and with the code" {
 }
 
 /// The vault that opens by that name with the key: the main one, or for any other name the decoy.
-fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
     let (u, share) = app.keys.unlock_with(v, code)?

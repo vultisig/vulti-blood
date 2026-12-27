@@ -200,8 +200,30 @@ test "a login opened is counted in the vault, once, and Lock forgets what was wr
     }
 }
 
-/// The system's days and times, in UTC.
-layer Days: app.host.Host {
+/// The offset of central Europe in 2026: summer time from 29 March to 25 October, 01:00 UTC. The rest is not asked.
+layer Berlin: ui_shell.words.Words {
+    fn date(at: i64, how: ui_shell.words.Style) -> str { "" }
+    fn ago(at: i64, now: i64) -> str { "" }
+    fn bytes(n: u64) -> str { "" }
+    fn number(n: i64, language: str) -> str { "" }
+    fn offset(at: i64) -> i64 { if at >= 1774746000 && at < 1792890000 { 7200 } else { 3600 } }
+    fn computer() -> Option<str> { .None }
+    fn account() -> str { "" }
+    fn full_name() -> str { "" }
+}
+layer Utc: ui_shell.words.Words {
+    fn date(at: i64, how: ui_shell.words.Style) -> str { "" }
+    fn ago(at: i64, now: i64) -> str { "" }
+    fn bytes(n: u64) -> str { "" }
+    fn number(n: i64, language: str) -> str { "" }
+    fn offset(at: i64) -> i64 { 0 }
+    fn computer() -> Option<str> { .None }
+    fn account() -> str { "" }
+    fn full_name() -> str { "" }
+}
+
+/// The system's days and times in UTC, but "today" and "yesterday" by the shell's own rule, as on_mac/host_mac.blood asks it.
+layer Days: app.host.Host needs { ui_shell.words.Words } {
     fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
     fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
     fn leave(_ticket: u64) { }
@@ -209,6 +231,7 @@ layer Days: app.host.Host {
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Day { at } => .Text { text: "day ${at / 86400}" }, .Time { at } => .Text { text: "${at / 3600 % 24} h" }, .DayAndTime { at } => .Text { text: "day ${at / 86400}, ${at / 3600 % 24} h" }
+            .When { at, now } => match ui_shell.words.when(at, now) { .Today => .Text { text: "today" }, .Yesterday => .Text { text: "yesterday" }, .Earlier => .No }
             _ => .No
         }
     }
@@ -218,7 +241,7 @@ test "the page says when a login was used before: never, today, yesterday, a day
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, Days, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.sys.Host, key_shares.Os, key_shares.System, Utc, Days, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
             let id = ""
             for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
@@ -247,6 +270,78 @@ test "the page says when a login was used before: never, today, yesterday, a day
             w.send(.Up)
             w.send(.Open { id: id.clone() })
             assert w.s.used_before.lookup(id) == .Some(noon + 30)
+        }
+    }
+}
+
+test "today and yesterday are days of the calendar where summer time begins and ends, not 24 hours" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System, Berlin, Days } {
+        let all: Vec<(u64, u64, str)> = [
+            // the long Sunday, 23:30: Saturday noon is yesterday.
+            (1792836000, 1792967400, "yesterday 10 h")
+            // its first minutes are today.
+            (1792879800, 1792967400, "today 22 h")
+            // Friday's last hour is not.
+            (1792791000, 1792967400, "")
+            // the Monday after the short Sunday, 00:30: that Sunday is yesterday.
+            (1774778400, 1774823400, "yesterday 10 h")
+            // and Saturday, 25 hours before, is not.
+            (1774733400, 1774823400, "")
+        ]
+        for x in all {
+            let s = app.App.new(app.words.Words.english())
+            s.now = x.1
+            s.uses = .Some(("one", app.uses.Uses {}))
+            s.used_before.insert("one", x.0)
+            s.say_used()
+            let day = if x.2.is_empty() { "day ${x.0 / DAY}, ${x.0 / 3600 % 24} h" } else { x.2.clone() }
+            assert s.used_said == .Some(("one", day))
+        }
+    }
+}
+
+test "in the decoy what was used is written into the decoy, and the vault it hides learns nothing of it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9000) } {
+            let f = app.stored.find("blood test one")?
+            let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+            let code = app.keys.open_code(a.seal_code("amber lamp violet comb harbour")?, "amber lamp violet comb harbour")?
+            defer app.call.end(code)
+            let o = a.commit(T0)?
+            a.end()
+            o.save(app.core_tests.login("main.example", "ada", "Test-1!amber lamp", "", T0 + 5)?, T0 + 5)?
+            o.end()
+
+            // Hours after the login was saved: within one its place in Recent would be as good as new, and only the count written.
+            let s = app.App.new(app.words.Words.english())
+            s.now = T0 + 9000
+            s.load()
+            s.open = app.core_tests.opens("some other name", code)?
+            assert s.open.stored.decoy
+            s.open.save(app.core_tests.login("decoy.example", "ada", "Test-2!amber lamp", "", T0 + 20)?, T0 + 20)?
+            s.fill()
+            s.screen = .Unlocked
+            let w = app.walk.Walk.new(move s, "")
+            w.settle()
+            let id = ""
+            for e in w.s.open.contents.entries { if e.host == "decoy.example" { id = e.id.clone() } }
+            assert !id.is_empty()
+            w.send(.Open { id: id.clone() })
+            w.settle()
+            w.s.close()
+
+            // Read again from the disk: the decoy has both records.
+            let d = app.core_tests.opens("some other name", code)?
+            assert d.stored.decoy && app.uses.of(d.contents, id, T0 + 9000)?.total == 1
+            assert d.contents.recent == [(id.clone(), T0 + 9000)]
+            d.end()
+            let m = app.core_tests.opens("blood test one", code)?
+            assert !m.stored.decoy && m.contents.entries.len() == 1
+            assert m.contents.usage.is_empty() && m.stored.recent.len() == 0
+            for u in m.contents.last_used { assert u.0 != id }
+            m.end()
         }
     }
 }
