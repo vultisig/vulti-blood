@@ -10,6 +10,12 @@ The app cannot open only what its first screen needs: `VaultSession.open` (`Vaul
 **A correction: `speed.sh` could time an older library.** Cargo does not see that a library built again into the same folder has changed, and ran the program linked to the one before. Mended in `b254c9b7`: the library's hash is part of the build. Every figure published here before that, and every run of the Mac's into a folder used before, is in doubt. All rows below are timed again, three runs on each back end.
 What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names in blocks of their own); `VaultLog.toBytes` at 10,000 is 0.59, not 0.64 to 1.28, and `deltaPartsFor` is under 1 too; the end of a session at 10,000 logins is 0.54, not 0.31 (6.5 ms; names are wiped too); "a" typed is 0.27, not 0.44.
 
+## Two calls for the app's save (2026-12-27)
+
+- **`vaultSlotSealLog`,** on main: a slot sealed from its JSON before the log, the log's bytes and the JSON after it. For a log of 30 MB 36 to 39 ms with the base64, where the seal of a JSON that is made already takes 35 to 37 (clang 50 to 53, 37 to 49). The app has no base64, no JSON of 40 MB and no wipe of either. The Swift app does not call it.
+- **`step7/names-points.patch`,** waiting for the ports' session (it touches `blood/quick`): the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
+  For the owner: site names are private, and the Rust's memo does not hold them. They are never in the sealed memo; they are wiped at a clear, at a lock and when their block grows (the search of memory finds one copy while the memo lives and none after). They are found by comparing bytes, whose time depends on them; an open vault compares the same names in its list and its log already.
+
 ## One save, and answers of 30 MB (2026-12-27)
 
 **A correction: the table below was too kind to three calls.** It gives every call 64 MB of room at once. Swift gives 1 MB first and four times as much each time that is too small, and a call that finds that out at its end is made again. Asked so, a log of 10,000 logins (30 MB) was written four times:
