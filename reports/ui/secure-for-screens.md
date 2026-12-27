@@ -143,7 +143,8 @@ It costs one frame of 0.46 to 0.49 ms instead of 0.21 (the app's list and lock s
 | the swap file and the sleep image | macOS encrypts both | nothing |
 | temporary strings of the app: `"${user} at ${site}"` in `draw`, texts of messages, the undo steps of a plain `ui.TextField` | until the block is used again | no secret in one; for notes and usernames, hold them in `ui.SecretText` or `std.text.zeroize` them |
 
-The Mac's and the Linux host's own text caches are dropped as well; the Windows host's are not yet. On Linux this is shown with the real HarfBuzz, FreeType and Fontconfig, without a window
+The Mac's and the Linux host's own text caches are dropped as well; **open: the Windows host drops no text caches yet** (its
+copy of a frame's text is wiped after the frame; that was only read, not built or run). On Linux this is shown with the real HarfBuzz, FreeType and Fontconfig, without a window
 (`linux.sh words`); on the Mac nothing has run.
 
 `s.secrets.close()` when the
