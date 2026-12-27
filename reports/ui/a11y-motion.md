@@ -8,6 +8,8 @@ All five faults below are mended; render took the patch and the 9 tests (`pkg/ui
 in between. 21 changes, some cut short after 4 or 5 frames: pages, a sheet, lock, reveal, rows that turn, go and come, a scrolled list, a box shown at 0.8; at travel 0.25 and 1.0, left to right and right to left, full and less motion; and a page taken by two fingers, kept and let go. **0 differences.**
 Six wrong copies of `push_rest`, all noticed. The first form of the test missed two of them, as the tree is not made anew at rest when nothing calls for it; so an error there would **stay**, and this test is worth having beside the toolkit's.
 
+**Both small things below are mended at d07d9792**, and the test is the toolkit's now (read, and six test files run: 98 of 98).
+
 Two small things, neither in the way:
 - **Text with a padding of its own in a box that grows** is told up to half a point off (default sheet, padding 10), and once more when all is at rest: `a11y_node_rect` takes the padding as it is shown now, not at rest.
 - **A page held by two fingers** is told where the fingers have it, so what they push out of the window leaves the tree ("Far" at the right edge) and comes back. Better where it stands at rest until it is let go: then nothing is told while the fingers move. That the page beneath is not told is right.
