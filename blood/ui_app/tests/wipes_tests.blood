@@ -1,0 +1,177 @@
+/// Whether a wipe wipes. Each case has a secret with a mark of its own at its end, is handed to what has to wipe it, and
+/// the memory of this whole process is searched for the marks afterwards: a wipe of a copy leaves the first one there, and
+/// no reading of the wiped value can tell. Linux: the search reads /proc/self/mem.
+///
+/// Of texts of more than 23 bytes, which have a block of their own. A shorter one lies in its struct, and its copies on the
+/// stack are `cover_stack`'s matter.
+namespace app.wipes_tests
+
+const T0: u64 = 1766700000
+/// The mark, each byte with this added, so that neither the program nor the search has it as it is.
+const OFF: u8 = 3
+const MARK: [u8; 5] = [35 + 3, 64 + 3, 113 + 3, 87 + 3, 55 + 3]
+
+/// 900 bytes, the mark all through them, in one block that never grows. What is given back is written over by whoever asks
+/// for a block of that size next: nothing else here does, so what a wipe missed is still there when the search comes.
+/// It asks the system for something: of a call that needs nothing the compiler may keep a value of its own, and copy it.
+const LONG: u64 = 900
+/// Of the 60 marks in one block, as many as show that it was left. Fewer are what registers held of a copy on its way and a
+/// later call put on the stack, 32 bytes at a time: `cover_stack`'s matter too, and none of a wipe's.
+const BLOCK: u64 = 20
+fn secret(n: u8) -> str needs { std.sys.Random } {
+    let b = std.bytes.Bytes.with_capacity(LONG)
+    let _ = try std.sys.Random.bytes(1)
+    while b.len() < LONG {
+        b.push_str("a secret ")
+        for x in MARK { b.push_byte(x - OFF) }
+        b.push_byte('A' + n)
+    }
+    try { b.into_str()? } catch { std.Malformed { .. } => "" }
+}
+fn bytes(n: u8) -> std.bytes.Bytes needs { std.sys.Random } { let s = secret(n); let b = std.bytes.Bytes.with_capacity(LONG); b.push_str(s); std.text.zeroize(mut s); b }
+
+/// How often each mark is in the memory this process can write to. None: it cannot be read here.
+fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
+    let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
+    let f = try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None }
+    let count: Vec<u64> = []
+    for _ in 0..cases { count.push(0) }
+    let room = 65536u64
+    let b: [u8; 65536] = [0; 65536]
+    for line in std.text.from_utf8_lossy(maps).split("\n") {
+        let w = line.split(" ")
+        if w.len() < 2 || !w[1].starts_with("rw") || line.contains("[v") { continue }
+        let ends = w[0].split("-")
+        let (from, to) = (hex(ends[0]), hex(ends[1]))
+        let at = from
+        while at < to {
+            let n = try { std.os.Libc.pread(f, mut b[0..if to - at < room { to - at } else { room }], at.to_i64())? } catch { std.os.Errno { .. } => 0i64 }
+            if n <= 6 { break }
+            let got = n.to_u64()
+            for i in 0..got - 5 {
+                if b[i] != MARK[0] - OFF || b[i + 1] != MARK[1] - OFF { continue }
+                if b[i + 2] != MARK[2] - OFF || b[i + 3] != MARK[3] - OFF || b[i + 4] != MARK[4] - OFF { continue }
+                let which = b[i + 5].to_u64()
+                // The search comes by its own block too.
+                b[i] = 0
+                if which >= 65 && which - 65 < cases { count[which - 65] += 1 }
+            }
+            // A mark across two reads is in the second.
+            at += if at + got >= to { got } else { got - 6 }
+        }
+    }
+    // (The descriptor goes with the process.)
+    .Some(count)
+}
+fn hex(s: str) -> u64 { let n: u64 = 0; for c in std.bytes.of_str(s) { n = n * 16 + (if c >= 'a' { c - 'a' + 10 } else { c - '0' }).to_u64() }; n }
+
+fn totp(n: u8) -> vault.entry.Totp needs { std.sys.Random } { vault.entry.Totp { secret: secret(n), issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
+fn found(n: u8) -> app.quick.Found needs { std.sys.Random } { app.quick.Found { site: "amber.example", username: "", password: secret(n), notes: secret(n), totp: .Some(totp(n)), fields: [("cvv", secret(n))] } }
+/// What is secret in an entry: its password, notes, code, passkey, item, file and earlier passwords.
+fn entry(n: u8) -> vault.entry.Entry needs { std.sys.Random } {
+    let e = vault.entry.Entry { id: "11", host: "amber.example", username: "ada", password: secret(n), notes: secret(n), quick: true, totp: .Some(totp(n)) }
+    e.passkey = .Some(passkey(n))
+    e.file = .Some(file(n))
+    e
+}
+fn passkey(n: u8) -> vault.entry.Passkey needs { std.sys.Random } {
+    let s = secret(n)
+    let k = std.bytes.of_str(s)
+    std.text.zeroize(mut s)
+    vault.entry.Passkey { rp_id: "", credential_id: [], user_handle: [], user_name: "", user_display_name: "", private_key: move k, created_at: 0 }
+}
+fn file(n: u8) -> vault.entry.FileRef needs { std.sys.Random } { vault.entry.FileRef { label: secret(n), name: secret(n), mime: "", size: 1, blob: "", key: secret(n), folder: "" } }
+
+/// The names of the cases, in the order of their marks. The first two are of the test itself: one that is never wiped has
+/// to be found, and one that is made and wiped in place must not be.
+const CASES: [str; 35] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
+    "the vault for an agent", "a login's code for an agent", "a panel's fields", "a dropped event", "a landed event", "an entry", "the open vault", "a waiting save", "Want.Save", "Want.Edit",
+    "Want.AddCode", "Fill", "a file that was sealed", "a member's code", "a joined code", "a code told", "what sign-in found", "a passkey's key", "a locked save", "a row of the Inbox",
+    "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device"]
+
+@inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
+    match k {
+        1 => { let s = secret(k); std.text.zeroize(mut s) }
+        2 => { let p = app.browse.Put.Add { site: "", username: "", password: secret(k) }; p.wipe() }
+        3 => { let p = app.browse.Put.Edit { site: "", before: "", username: "", password: secret(k) }; p.wipe() }
+        4 => { let p = app.browse.Put.Code { site: "", username: "", code: totp(k) }; p.wipe() }
+        5 => { let l = app.browse.Look { what: .Put, query: "", reason: "", put: .Some(.Add { site: "", username: "", password: secret(k) }) }; l.wipe() }
+        6 => { let e = app.fill.End.Password { username: "", password: secret(k) }; e.wipe() }
+        7 => { let e = app.fill.End.Code { code: secret(k) }; e.wipe() }
+        8 => { let all: Vec<app.quick.Found> = []; all.push(found(k)); all.push(found(k)); app.quick.wipe(mut all) }
+        9 => { let s = app.browse.Seen { logins: [app.browser.Login { username: "", password: secret(k), totp: .Some(totp(k)) }] }; s.wipe() }
+        10 => { let s = app.browse.Seen { found: [app.browser.Found { site: "", username: "", password: secret(k) }] }; s.wipe() }
+        12 => {
+            let l = app.agents.Lent { open: app.session.Open.none(), now: T0, unlock: 1, flags: std.Map.new() }
+            l.open.contents.entries = [entry(k), entry(k)]
+            let b = l.answer(["code", "11", "$T0"])
+            b.zeroize()
+            l.open.contents.wipe()
+        }
+        13 => {
+            // Many, so that what they are written into would grow on its way.
+            let all: Vec<app.fill.Part> = []
+            for _ in 0..12 { all.push(app.fill.Part { shape: .Field, text: "Password", value: secret(k) }) }
+            let b = app.fill.panel_json(all)
+            b.zeroize()
+            for p in mut all { std.text.zeroize(mut p.value) }
+        }
+        14 => app.sharing.drop_answer(.Boxes { unlocked: 1, events: [bytes(k), bytes(k)] })
+        16 => { let e = entry(k); app.session.wipe_entry(mut e) }
+        17 => { let c = app.session.Contents { entries: [entry(k), entry(k)] }; c.wipe() }
+        18 => { let c = app.session.Contents { pending: [app.session.Pending { record: "", host: "", username: "", password: secret(k), notes: secret(k), title: .Some(secret(k)), second_factor: .Some(vault.entry.SecondFactor { method: "sms", detail: secret(k) }) }] }; c.wipe() }
+        19 => { let w = app.browser.Want.Save { host: "", username: "", password: secret(k), url: "" }; w.wipe() }
+        20 => { let w = app.browser.Want.Edit { host: "", before: "", username: "", password: secret(k), site: "" }; w.wipe() }
+        21 => { let w = app.browser.Want.AddCode { code: totp(k), host: "", username: "" }; w.wipe() }
+        22 => { let f = app.browser.Fill { rotation: "", form: "", username: "", current: secret(k), new: .Some(secret(k)), code: .Some(secret(k)) }; f.wipe() }
+        23 => app.items.drop_answer(.FileSealed { data: [], file: file(k), notes: secret(k) })
+        24 => app.items.drop_answer(.MemberCode { id: "", open: false, got: app.MemberGot { yes: true, had: true, code: .Some(totp(k)) } })
+        25 => app.items.drop_answer(.CodeJoined { theirs: app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }, share: false, got: app.Joined { yes: true, had: true, code: .Some(totp(k)) } })
+        26 => { let t = totp(k); if app.code_now(t, T0) is .Some(c) { let x = c; std.text.zeroize(mut x.text) }; std.text.zeroize(mut t.secret) }
+        27 => { let g = app.fill.Got { found: [found(k)] }; g.wipe() }
+        28 => { let g = app.fill.Got { made: .Some(passkey(k)), keys: [passkey(k)] }; g.wipe() }
+        29 => { let w = app.locked.Save { e: entry(k), photos: [file(k), file(k)], reason: "", now: T0 }; w.wipe() }
+        30 => { let r = app.inbox.Row { site: .Some(secret(k)), username: secret(k) }; r.wipe() }
+        31 => { let p = app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }; p.wipe() }
+        32 => { let s = secret(k); let m = app.link.In { fields: [("a", std.bytes.of_str(s))] }; std.text.zeroize(mut s); m.wipe() }
+        34 => { let f = found(k); if f.totp is .Some(t) { let half = t.clone(); half.piece = 1; if std.mem.replace(mut f.totp, .Some(move half)) is .Some(o) { let x = o; std.text.zeroize(mut x.secret) } }; let _ = provide { app.screens_tests.Full(files) } { app.fill.leave_piece(f, false, T0) }; f.wipe() }
+        33 => { let e: Vec<vault.entry.Entry> = [entry(k), entry(k)]; let all = app.fill.code_logins(e); assert all.len() == 1; app.session.wipe_entries(mut e) }
+        _ => ()
+    }
+}
+
+@timeout(ms: 120000)
+test "a wipe leaves nothing of what it was given in this process's memory" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let stage = app.backup_tests.stage()?
+        let kept = secret(0)
+        let left_: Vec<str> = []
+        for k in 1..CASES.len() {
+            if k == 15 {
+                // What another device sent, landing while a vault is open.
+                stage.land(.Sharing { answer: .Boxes { unlocked: stage.w.s.open.unlocked, events: [bytes(15), bytes(15)] } })?
+            } else if k == 11 {
+                // Of an open vault alone: several logins, so that the reply grows on its way.
+                let l = app.agents.Lent { open: std.mem.replace(mut stage.w.s.open, app.session.Open.none()), now: T0, unlock: 1, flags: std.Map.new() }
+                let old = std.mem.replace(mut l.open.contents.entries, [entry(11), entry(11), entry(11), entry(11)])
+                l.open.contents.entries[1].login_url = .Some(secret(11))
+                let b = l.vault()
+                assert b.len() > 5 * LONG
+                b.zeroize()
+                for e in mut l.open.contents.entries { if move std.mem.replace(mut e.login_url, .None) is .Some(x) { let y = move x; std.text.zeroize(mut y) } }
+                let made = std.mem.replace(mut l.open.contents.entries, move old)
+                app.session.wipe_entries(mut made)
+                stage.w.s.open = std.mem.replace(mut l.open, app.session.Open.none())
+            } else { provide { app.device.Memory(stage.f) } { wiped(k.to_u8(), stage.f) } }
+            // After each: the next one's blocks would lie over what this one left.
+            let n = left(CASES.len()) ?? { std.sys.Stdio.eprintln("not looked at: no /proc here"); stage.end(); return }
+            // The search finds what is there.
+            assert n[0] >= 60 && !kept.is_empty()
+            if n[k] >= BLOCK { left_.push("${CASES[k]}: ${n[k]}") }
+        }
+        for x in left_ { std.sys.Stdio.eprintln("left: $x") }
+        assert left_.is_empty()
+        std.text.zeroize(mut kept)
+        stage.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

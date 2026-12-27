@@ -91,6 +91,21 @@ Panels, the Trash, a kept folder, Photos, text or a code in a picture, a PDF's p
 - A list answers `InputKind.RevealRow { row }` with `list.reveal(row)`, or its rows out of view cannot be reached (`draw_lines` in `screens/list.blood`). Roles for links, check boxes, tabs, menus and more: `reports/ui/a11y.md`.
 - Secrets: `reports/ui/secure-for-screens.md`. Menus, windows, drops, links, the status item: `reports/ui/system-rows.md`.
 
+## Wiping a secret
+
+A wipe of a copy leaves the secret where it was, and nothing says so. What 0.0.23 does, found by searching a process's memory:
+
+| Wipes the one there is | Copies, so the first one stays |
+|---|---|
+| `if std.mem.replace(mut o, .None) is .Some(t) { let x = t; … }` | `if o is .Some(t) { let x = t; … }`, `match p { .A { x, .. } => { let y = x; … } }`, on something borrowed |
+| `for b in move v { let c = move b; … }`, `for b in mut v { b.zeroize() }` | `for b in v { let c = b; … }`, also over an owned `v`; `let x = v[0]` |
+| `let .Some(t) = e.totp else { … }`, `if o is .Some(t) { … t … }`, to read | `let t = e.totp ?? …`; `if o is .Some(t) { t } else { "" }`, `match o { .Some(t) => t, … }` as a value |
+| `word(mut b, e.notes)`, a field at a time | `for t in [e.notes, e.label] { … }`, `[(…, p.value)]`, `std.bytes.of_str(s)`, `.clone()`, `.to_vec()`: wipe those |
+| `Bytes.with_capacity(all it will need)` | `Bytes.new()` that grows: each smaller block is given back as it is |
+
+- 0.0.25 refuses the loops, lists and matches of the right side. It takes `v[0]`, `??`, `if … { t } else …`, `of_str` and a block that grows: those only a search finds.
+- What you wipe gets a case in `tests/wipes_tests.blood`, which searches this process's memory after each, and a line in `broken.sh` with the copy put back. `leftovers.py` searches the app after Lock, but only what its walk goes through: a page of the vault, Reveal, Copy, the forms, a save. Not the extension, agents, AutoFill's panel, a save while locked, another device's events.
+
 ## Tests, before each push
 
 ```sh

@@ -18,12 +18,12 @@ pub enum Put {
     Code { site: str, username: str, code: vault.entry.Totp }
 }
 pub fn Put.wipe(mut p: Put) {
-    match p {
-        .Add { password, .. } => { let x = password; std.text.zeroize(mut x) }
-        .Edit { password, .. } => { let x = password; std.text.zeroize(mut x) }
-        .Code { code, .. } => { let x = code; std.text.zeroize(mut x.secret) }
+    // Taken out first: a name bound inside `p` is a copy, and the wipe would be the copy's.
+    match move std.mem.replace(mut p, .Add { site: "", username: "", password: "" }) {
+        .Add { password, .. } => { let x = move password; std.text.zeroize(mut x) }
+        .Edit { password, .. } => { let x = move password; std.text.zeroize(mut x) }
+        .Code { code, .. } => { let x = move code; std.text.zeroize(mut x.secret) }
     }
-    p = .Add { site: "", username: "", password: "" }
 }
 /// What came of it. `Gone`: there is no such login here. `Pick`: several, by their usernames.
 pub enum Came { Not, Saved, Gone, Pick { usernames: Vec<str> }, Code { username: str } }

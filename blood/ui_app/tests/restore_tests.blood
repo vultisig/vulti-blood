@@ -99,6 +99,8 @@ fn put(t: app.backup_tests.Stage, name: str, bytes: [u8]) { std.sync.Shared.with
 /// A device with no vault that has read `key` and is asked for the vault's name.
 fn fresh(n: u8, key: u64) -> app.backup_tests.Stage fails { app.call.Fault } {
     let k = app.core_tests.soft_of(n)?
+    // As real keys: they work under a check that is kept, and no longer.
+    k.strict = true
     let s = app.App.new(app.words.Words.english())
     s.screen = .EmergencyOpen { code: false }
     s.key = key
@@ -157,6 +159,13 @@ fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Rando
     assert t.w.s.screen == .Unlocked && t.w.s.has_main && t.w.s.open.contents.entries.len() == 3 && t.w.s.sharing.after.is_empty()
     assert provide { app.device.Memory(t.f) } { app.device.Disk.read("blobs/${had.blob}").is_some() }
     assert t.w.s.key_share != 0
+    // A login is saved in this first session too, under the check that was given for the restore.
+    assert t.w.s.error.is_empty()
+    t.w.send(.Add)
+    for (at, text) in [("#0", "elm.example"), ("#1", "eve"), ("#2", "Test-4!elm lamp")] { assert app.setup_screens_tests.say(t.w.type_into(at, text)) }
+    assert app.setup_screens_tests.say(t.w.press("Save"))
+    t.turn(103)
+    assert t.w.s.error.is_empty() && t.w.s.open.contents.entries.len() == 4
     t.end()
     other.end()
 }
@@ -209,6 +218,20 @@ test "a restore that is left forgets the key, the name and the backup" {
         assert t.w.s.screen == .Locked && t.w.s.sharing.restoring.is_none() && t.w.s.sharing.after.is_empty()
         // The key's object is gone from the core, and the backup's bytes from here.
         assert !mac.objects.ended(held)
+        // It went well: the check it was given stays for the new vault, until that is left.
+        let made = provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+            t.k.with_mutex { mut k => k.yes = true }
+            assert app.device.Keys.person("a restore")
+            app.device.Keys.keep()
+            let at = app.stored.find(NAME)?
+            app.keys.alone(NAME, at.slot, at.decoy_slot, T0)?
+        }
+        t.w.s.renewed(move made, [])
+        t.turn(101)
+        assert t.w.s.screen == .EmergencyForm && t.w.s.alone.there() && t.k.with_mutex { mut k => k.kept }
+        t.w.send(.Done)
+        t.turn(102)
+        assert t.w.s.screen == .Locked && !t.w.s.alone.there() && !t.k.with_mutex { mut k => k.kept }
         // At the new keys' screens too: nothing was saved, and nothing is left.
         t.w.s.sharing.after = [1, 2, 3]
         t.w.s.screen = .EmergencyForm

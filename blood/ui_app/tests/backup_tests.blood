@@ -51,6 +51,17 @@ pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, 
     }
 }
 
+/// An answer that came, landed.
+pub fn Stage.land(mut t: Stage, move a: app.Answer) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.filer.Clerk(t.f), app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+        t.w.s.land(move a)?
+    }
+}
+
 /// A login saved on this device `at`.
 pub fn Stage.save(mut t: Stage, site: str, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     provide { app.device.Memory(t.f) } { t.w.s.open.save(app.core_tests.login(site, "x", "Test-3!other", "", T0 + at)?, T0 + at)? }

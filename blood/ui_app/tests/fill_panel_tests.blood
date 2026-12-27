@@ -47,7 +47,7 @@ test "the panel as data has every word of the drawn one, in its order, and its b
         let said: Vec<str> = []
         for p in all {
             if p.shape == .Row { said.push(if p.sign.is_empty() { "${p.text}, ${p.two}" } else { "${p.text}, ${p.two}, ${p.sign}" }); continue }
-            for t in [p.text, p.two] { if !t.is_empty() { said.push(t.clone()) } }
+            for t in [p.text.clone(), p.two.clone()] { if !t.is_empty() { said.push(t.clone()) } }
         }
         let shown: Vec<str> = []
         for t in drawn { if !t.is_empty() { shown.push(t.clone()) } }

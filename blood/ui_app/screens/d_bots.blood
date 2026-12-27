@@ -95,7 +95,7 @@ pub fn bot_code(s: app.App, member: str, host: str, username: str) -> Option<u64
     for i in 0..s.open.contents.entries.len() {
         let e = s.open.contents.entries[i]
         if e.deleted || e.retired_at != 0 || e.host != host || e.username != username { continue }
-        let t = e.totp ?? continue
+        let .Some(t) = e.totp else { continue }
         if t.piece != 0 || t.fixed { continue }
         if s.system.bots.model.changing(member, e.id, s.now) { return .Some(i) }
     }

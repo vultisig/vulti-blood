@@ -71,8 +71,8 @@ link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device
 link: whoever has the number counts~app/flow.blood~s/^    id != 0 \&\& id == s.flow.peer$/    id == id/~what two devices of the vault
 link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })$/()/~what two devices of the vault
 identity: an unread one is written over~app/core/net_identity.blood~s/.Unavailable { .. } => Held { may_keep: false }/.Unavailable { .. } => Held {}/~the relay's identity
-identity: a refused write is not told~app/core/net_identity.blood~s/^    s.set(ACCOUNT, std.bytes.of_str(text)).error()$/    let _ = s.set(ACCOUNT, std.bytes.of_str(text)); .None/~the relay's identity
-identity: half of one is kept~app/core/net_identity.blood~s/if !h.may_keep || !is_whole(std.bytes.of_str(text)) { return .None }/if !h.may_keep { return .None }/~the relay's identity
+identity: a refused write is not told~app/core/net_identity.blood~s/^    s.set(ACCOUNT, b).error()$/    let _ = s.set(ACCOUNT, b); .None/~the relay's identity
+identity: half of one is kept~app/core/net_identity.blood~s/if !is_whole(b) { return .None }//~the relay's identity
 inbox page: opened though the person said no~app/core/inbox.blood~s/^    if !app.device.Keys.person(reason) { return .None }$/    let _ = app.device.Keys.person(reason)/~the Inbox of a locked
 inbox page: the oldest are listed, the newest counted~app/core/inbox.blood~s/let x = all\[all.len() - 1 - i\]/let x = all[i]/~one look opens fifty
 inbox page: no end to the notes~app/core/inbox.blood~s/ || out.len() >= LISTED { continue }/ { continue }/~one look opens fifty
