@@ -413,6 +413,21 @@ anywhere.
     If you run entry 35 at toolkit d494b014, use the probe at `eb417d50`
     there (49 ok); at 2782de82 the newer probe. `parts .. upload` is the
     same at either. Entry 41 can run at 2782de82 too.
+43. **Networking again** (main `542277ce` or later;
+    `reports/handoff/mac/relay-again.md` as before): (a) 25 kB one way
+    through the relay, Blood against Go (the cloud now measures 0.154 s
+    for both; you had 1418 against 597 ms); 250 kB too (not yet at Go's
+    time in the cloud: report what you see). (b) The relay map: take the
+    old `Tailcat.swift.patch` of first-mac-build-15 back first, apply the
+    new one (not compiled in the cloud: a compile error is a result),
+    then with NOTHING kept the app reads the map itself from its own
+    address and a second device joins through the relay. (c)
+    `partner-mac.md`: the `rm` is mended; what to do if the sandbox
+    refuses the dial is written there.
+**Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
+device that has just joined says "device key"; `pair.sh` 161 and 24
+fail). Entry 40 with ONE device is not touched by it; for anything with
+two Blood devices wait for the cloud to name the mended commit.
 
 ## Done
 
