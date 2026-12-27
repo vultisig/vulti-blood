@@ -384,6 +384,23 @@ s=$(mktemp -d)/s; $P account-door $s & sleep 1; SSH_AUTH_SOCK=$s ssh-add -l; wai
 `ssh-add` then says that the agent refused or closed: right, since the probe answers nothing. Another account's program is not tried here; if the Mac
 has a second account that you may use, `sudo -u <it> nc -U $s` must not come in (the socket's mode alone keeps it out, all but root).
 
+## 10. The app's device keys and its disk
+
+The layers the app will use, under names of their own: the keychain service `org.vulti.blood.probe.device` and a folder you give. The app itself does not use them yet.
+
+```sh
+export BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>
+mac/ui-shell/device/build.sh && D=target/ui-shell/device-probe
+$D keys                                  # Touch ID ONCE ("try its keys"), and yes on every line; "both are in the Secure Enclave" may be no on a Mac without one
+$D places /tmp/vulti-places              # a folder that is not there yet; takes 6 seconds
+stat -f '%SB %Sm %N' -t %s /tmp/vulti-places/own/slots /tmp/vulti-places/own/slots/* /tmp/vulti-places/group/*; rm -r /tmp/vulti-places
+security dump-keychain | grep -c org.vulti.blood.probe.device    # 0
+```
+
+- `keys`: **a second question, or a key that works unasked or after the lock, is the one thing to report first.** If a line is no and it stops, `$D clean` deletes what it made. Try it once more and refuse Touch ID: "you said yes" and what follows are no, and nothing is left.
+- `stat`: the two times of `slots`, `slots/a`, `slots/b`, `quick.bin` and `activity.bin` are one and the same number, all ten. Those of `vault.bin` are another, a second or more later.
+- The app's own build: `VB_FOR=macos blood/ui_app/workspace.sh <folder>` compiles the Swift file by itself on a Mac; then `blood build app.main` there must link. Send the linker's words if not.
+
 ## 8. What to send back
 
 1. The linker's words, if any, and the stripped size. The number to compare with is `shell-mac.md`'s.

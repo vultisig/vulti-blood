@@ -1,0 +1,267 @@
+/// The real keys' rules over a keychain, a CryptoKit and a Touch ID that are made up here: what is found at the start, what is made and what never is, and under
+/// whose check a key works. The loaders themselves are ui_keys' (keys_tests.blood).
+namespace app.device_keys_tests
+
+struct Item { service: str, account: str, value: Vec<u8> }
+struct Desk { items: Vec<Item> = [], refused: str = "", yes: bool = true, last: u64 = 0, asked: Vec<str> = [], made: u64 = 0, ops: u64 = 0, meanwhile: Vec<u64> = [] }
+
+layer Items(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_shell.keychain.Items {
+    fn copy(q: ui_shell.keychain.Query, mut into: std.bytes.Bytes) -> i32 {
+        let (status, b) = std.sync.Shared.with_mutex<Desk, (i32, Vec<u8>)>(d, |mut d: Desk| -> (i32, Vec<u8>) {
+            if d.refused == q.account || d.refused == "*" { return (ui_shell.keychain.LOCKED, []) }
+            if q.data_protection { for i in d.items { if i.service == q.service && i.account == q.account { return (0, i.value.clone()) } } }
+            (ui_shell.keychain.NOT_FOUND, [])
+        })
+        into.push_bytes(b)
+        status
+    }
+    fn made_at(_q: ui_shell.keychain.Query) -> Option<f64> { .None }
+    fn add(q: ui_shell.keychain.Query, value: [u8], _access: ui_shell.keychain.Access) -> i32 {
+        std.sync.Shared.with_mutex<Desk, i32>(d, |mut d: Desk| -> i32 {
+            if d.refused == "write" { return ui_shell.keychain.LOCKED }
+            for i in d.items { if i.service == q.service && i.account == q.account { return ui_shell.keychain.DUPLICATE } }
+            d.items.push(Item { service: q.service.clone(), account: q.account.clone(), value: value.to_vec() })
+            0
+        })
+    }
+    fn update(_q: ui_shell.keychain.Query, _value: [u8]) -> i32 { ui_shell.keychain.NOT_FOUND }
+    fn remove(q: ui_shell.keychain.Query) -> i32 {
+        std.sync.Shared.with_mutex<Desk, i32>(d, |mut d: Desk| -> i32 {
+            if d.refused == "delete" { return ui_shell.keychain.LOCKED }
+            let n = d.items.len()
+            d.items.retain { i => !(i.service == q.service && i.account == q.account) }
+            if d.items.len() < n { 0 } else { ui_shell.keychain.NOT_FOUND }
+        })
+    }
+}
+
+/// Software keys made by the core: 32 bytes each, another for each that is made.
+layer Kit(d: std.sync.Shared<std.sync.Mutex<Desk>>): ui_keys.Keys {
+    fn enclave() -> bool { false }
+    fn make(_kind: ui_keys.Kind, _place: ui_keys.Place, mut out: std.bytes.Bytes) -> bool {
+        let n = std.sync.Shared.with_mutex<Desk, u64>(d, |mut d: Desk| -> u64 { d.made += 1; d.made })
+        let b: [u8; 32] = [n.to_u8(); 32]
+        out.push_bytes(b)
+        true
+    }
+    fn public(_kind: ui_keys.Kind, _place: ui_keys.Place, stored: [u8], mut out: std.bytes.Bytes) -> bool {
+        if stored.len() != 32 { return false }
+        if stored.len() != 32 { return false }
+        out.push_bytes(whole_point(stored[0]))
+        true
+    }
+    fn sign(_kind: ui_keys.Kind, _place: ui_keys.Place, stored: [u8], _under: Option<ui_shell.cf.Ref>, message: [u8], mut out: std.bytes.Bytes) -> bool { out.push_bytes([stored[0], message.len().to_u8()]); true }
+    fn agree(_place: ui_keys.Place, stored: [u8], _under: Option<ui_shell.cf.Ref>, _peer: [u8], mut out: std.bytes.Bytes) -> bool {
+        std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.ops += 1 })
+        let b: [u8; 32] = [stored[0]; 32]
+        out.push_bytes(b)
+        true
+    }
+    fn seed(mut out: std.bytes.Bytes) -> bool { let b: [u8; 32] = [9; 32]; out.push_bytes(b); true }
+}
+
+/// X9.63, 65 bytes, as CryptoKit gives it.
+fn whole_point(n: u8) -> Vec<u8> {
+    let d: [u8; 32] = [n; 32]
+    let p: [u8; 65] = [0; 65]
+    try { let k = quick.SoftwareDeviceKey.from_bytes(d)?; let _ = k.public_key(false, mut p)?; k.wipe(); p.to_vec() } catch { _ => [] }
+}
+
+layer Touch(d: std.sync.Shared<std.sync.Mutex<Desk>>): app.device_keys.Check {
+    fn ask(reason: str) -> u64 { std.sync.Shared.with_mutex<Desk, u64>(d, |mut d: Desk| -> u64 { d.asked.push("ask $reason"); if !d.yes { return 0 }; d.last += 1; d.last }) }
+    fn context(check: u64) -> Option<ui_shell.cf.Ref> { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.asked.push("use $check")); .None }
+    fn end(check: u64) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.asked.push("end $check")) }
+}
+
+fn log(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_mutex<Desk, str>(d, |mut d: Desk| -> str { let t = std.text.join(d.asked, ", "); d.asked = []; t }) }
+/// What the keychain has, by service.
+fn kept(d: std.sync.Shared<std.sync.Mutex<Desk>>) -> str { std.sync.Shared.with_mutex<Desk, str>(d, |mut d: Desk| -> str { let all: Vec<str> = []; for i in d.items { all.push("${i.service}/${if i.account.starts_with("sshkey.") { "sshkey" } else { i.account.clone() }}") }; all.sort(); std.text.join(all, " ") }) }
+fn set(d: std.sync.Shared<std.sync.Mutex<Desk>>, refused: str, yes: bool) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| { d.refused = refused.clone(); d.yes = yes }) }
+fn drop_item(d: std.sync.Shared<std.sync.Mutex<Desk>>, account: str) { std.sync.Shared.with_mutex<Desk, ()>(d, |mut d: Desk| d.items.retain { i => i.account != account }) }
+fn store(name: str) -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: name.clone() } }
+fn shares() -> [u8; 65] { let p: [u8; 65] = [4; 65]; p }
+fn works() -> bool needs { app.device.Keys } { let x: [u8; 32] = [0; 32]; app.device.Keys.ecdh(shares(), mut x) && x[0] != 0 }
+
+struct Bench { desk: std.sync.Shared<std.sync.Mutex<Desk>>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, mine: std.sync.Shared<std.sync.Mutex<u64>>, other: std.sync.Shared<std.sync.Mutex<u64>> }
+fn bench() -> Bench { Bench { desk: std.sync.Shared.new_mutex<Desk>(Desk {}), all: std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new()), mine: std.sync.Shared.new_mutex<u64>(0), other: std.sync.Shared.new_mutex<u64>(0) } }
+/// As a new start of the app: the keychain stays.
+fn Bench.again(mut b: Bench) { std.sync.Shared.with_mutex<app.device_keys.All, ()>(b.all, |mut a: app.device_keys.All| { a.wipe() }) }
+fn Bench.end(move b: Bench) {
+    let Bench { desk, all, mine, other } = move b
+    std.sync.Shared.release_mutex<Desk>(move desk)
+    std.sync.Shared.release_mutex<app.device_keys.All>(move all)
+    std.sync.Shared.release_mutex<u64>(move mine)
+    std.sync.Shared.release_mutex<u64>(move other)
+}
+
+const WHOLE: str = "app/identity.pq app/identity.software group/quickkey.software"
+
+test "a new device makes its keys once, each in its store; the next start finds the same" {
+    let b = bench()
+    defer b.end()
+    provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+        assert app.device.Keys.identity().is_empty() && app.device.Keys.public().is_empty() && app.device.Keys.seed().is_empty() && app.device.Keys.sign([1]).is_empty()
+        assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE
+        let (i, q, p) = (app.device.Keys.identity(), app.device.Keys.public(), app.device.Keys.identity_key())
+        assert i.len() == 2017 && q.len() == 65 && p.len() == 65 && q != p && app.device.Keys.seed().len() == 32 && app.device.Keys.sign([1, 2, 3]).len() == 2 && !app.device.Keys.enclave()
+        assert app.device.Keys.begin(true) == .Ready
+        b.again()
+        assert app.device.Keys.identity().is_empty() && app.device.Keys.begin(true) == .Ready && app.device.Keys.identity() == i && app.device.Keys.public() == q
+        assert log(b.desk) == "" && kept(b.desk) == WHOLE
+    } }
+}
+
+test "the identity is the same whichever form the key's public half comes in" {
+    let d: [u8; 32] = [5; 32]
+    let seed: [u8; 32] = [9; 32]
+    let (whole, short) = (whole_point(5), app.device.point_of(d)?)
+    let of = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(whole, seed, mut out))?
+    assert whole.len() == 65 && short.len() == 33 && of.len() == 2017 && of == app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(short, seed, mut out))?
+}
+
+test "an identity that is lost, or a keychain that cannot be read: it is said, and nothing is made or changed" {
+    let b = bench()
+    defer b.end()
+    provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+        // With a vault here and an empty keychain: not even a quick key.
+        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: ["identity.enclave", "identity.software", "identity.pq"] }) && kept(b.desk) == ""
+        assert app.device.Keys.begin(false) == .Ready
+        for (gone, missing) in [("identity.pq", "identity.pq"), ("identity.software", "identity.enclave identity.software")] {
+            drop_item(b.desk, gone)
+            let left = kept(b.desk)
+            b.again()
+            assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: missing.split(" ") }) && kept(b.desk) == left
+            // No identity, and what is locked can still be looked up.
+            assert app.device.Keys.identity().is_empty() && app.device.Keys.seed().is_empty() && app.device.Keys.public().len() == 65
+            // The person asks for a new one: what is there stays.
+            assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE
+        }
+        // Any part that cannot be read, on a device with a vault or without.
+        for account in ["identity.enclave", "identity.software", "identity.pq", "*"] { for here in [true, false] {
+            b.again()
+            set(b.desk, account, true)
+            assert app.device.Keys.begin(here) == (app.device.Loaded.Unavailable { status: ui_shell.keychain.LOCKED }) && app.device.Keys.identity().is_empty() && app.device.Keys.public().is_empty()
+            set(b.desk, "", true)
+            assert kept(b.desk) == WHOLE
+        } }
+        assert app.device.Keys.begin(true) == .Ready
+        // The quick key alone cannot be read: no other is made in its place.
+        b.again()
+        set(b.desk, "quickkey.enclave", true)
+        assert app.device.Keys.begin(true) == .Ready && app.device.Keys.public().len() == 65
+        b.again()
+        drop_item(b.desk, "quickkey.software")
+        assert app.device.Keys.begin(true) == .Ready && app.device.Keys.public().is_empty() && kept(b.desk) == "app/identity.pq app/identity.software"
+        // And a keychain that takes nothing: no key that would be gone at the next start.
+        for a in ["identity.pq", "identity.software"] { drop_item(b.desk, a) }
+        b.again()
+        set(b.desk, "write", true)
+        assert app.device.Keys.begin(false) is .Unavailable { .. } && app.device.Keys.identity().is_empty() && kept(b.desk) == ""
+    } }
+}
+
+test "a key works under the check of its own thread, or the vault's that was kept, and under none that is over" {
+    let b = bench()
+    defer b.end()
+    provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+        assert app.device.Keys.begin(false) == .Ready && !works() && log(b.desk) == ""
+        // A no gives nothing, and takes what was there.
+        assert app.device.Keys.person("one") && works() && works() && log(b.desk) == "ask one, use 1, use 1"
+        set(b.desk, "", false)
+        assert !app.device.Keys.person("two") && !works() && log(b.desk) == "ask two, end 1"
+        set(b.desk, "", true)
+        assert app.device.Keys.person("three")
+        app.device.Keys.done()
+        app.device.Keys.done()
+        assert !works() && log(b.desk) == "ask three, end 2"
+        // Kept for the open vault: another thread has it, and one that asked for itself uses its own.
+        assert app.device.Keys.person("unlock")
+        app.device.Keys.keep()
+        app.device.Keys.done()
+        assert works() && log(b.desk) == "ask unlock, use 3"
+        provide { app.device_keys.Real(b.all, b.other, store("app"), store("group")) } {
+            assert works() && app.device.Keys.person("get") && works()
+            app.device.Keys.done()
+            assert works() && log(b.desk) == "use 3, ask get, use 4, end 4, use 3"
+            // An unlock anew: the old one goes.
+            assert app.device.Keys.person("again")
+            app.device.Keys.keep()
+            assert log(b.desk) == "ask again, end 3"
+        }
+        app.device.Keys.let_go()
+        assert !works() && log(b.desk) == "end 5"
+        app.device.Keys.let_go()
+        app.device.Keys.keep()
+        assert log(b.desk) == ""
+    } }
+}
+
+test "a lock while a key is at work: the check ends when that is through, once, and nobody begins with it any more" {
+    let a = app.device_keys.All.new()
+    a.open.push(app.device_keys.Open { check: 7, uses: 0, over: false })
+    a.vault = 7
+    assert a.take(0) == 7 && a.take(0) == 7 && a.take(9) == 0
+    // Over, but not to be ended yet.
+    assert !a.over(7) && a.take(0) == 0 && a.take(7) == 0
+    assert !a.give(7) && a.give(7) && a.open.is_empty() && !a.over(7) && !a.give(7)
+}
+
+test "many threads, a lock in the midst: every check that was asked for is ended once" {
+    let b = bench()
+    defer b.end()
+    provide { std.tasks.PoolTasks } { provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } {
+        provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } { assert app.device.Keys.begin(false) == .Ready }
+        for _ in 0..50 {
+            scope {
+                let one = fork { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } { if app.device.Keys.person("a") { app.device.Keys.keep() }; for _ in 0..20 { let _ = works() }; app.device.Keys.let_go() } }
+                let two = fork { provide { app.device_keys.Real(b.all, b.other, store("app"), store("group")) } { for _ in 0..20 { let _ = works() }; let _ = app.device.Keys.person("b"); assert works(); app.device.Keys.done(); app.device.Keys.let_go() } }
+                std.tasks.Task.join_ok(move one)
+                std.tasks.Task.join_ok(move two)
+            }
+        }
+        let (last, wrong) = std.sync.Shared.with_mutex<Desk, (u64, str)>(b.desk, |mut d: Desk| -> (u64, str) {
+            let ended: std.Map<str, u64> = std.Map.new()
+            let wrong = ""
+            for i in 0..d.asked.len() {
+                let l = d.asked[i]
+                if l.starts_with("end ") { let n = l[4..].clone(); if ended.get_cloned(n).is_some() { wrong = "$n ended twice" }; ended.insert(n, 1) }
+                if l.starts_with("use ") { if ended.get_cloned(l[4..].clone()).is_some() { wrong = "$l after its end" } }
+            }
+            for n in 1..d.last + 1 { if ended.get_cloned("$n").is_none() { wrong = "$n is open" } }
+            (d.last, wrong)
+        })
+        assert last == 100 && wrong == ""
+        let open = std.sync.Shared.with_mutex<app.device_keys.All, u64>(b.all, |mut a: app.device_keys.All| -> u64 { a.open.len() })
+        assert open == 0
+    } }
+}
+
+test "an SSH key: made and kept, signs under a check alone, and is told when it will not go" {
+    let b = bench()
+    defer b.end()
+    provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
+        let blob = app.device.Keys.ssh_make()
+        assert blob.len() > 65 && kept(b.desk) == "app/sshkey"
+        assert app.device.Keys.ssh_sign(blob, [1, 2]).is_empty() && app.device.Keys.person("sign") && app.device.Keys.ssh_sign(blob, [1, 2]) == [1, 2] && app.device.Keys.ssh_sign([1], [1]).is_empty()
+        set(b.desk, "delete", true)
+        assert !app.device.Keys.ssh_drop(blob) && kept(b.desk) == "app/sshkey"
+        set(b.desk, "", true)
+        assert app.device.Keys.ssh_drop(blob) && kept(b.desk) == "" && app.device.Keys.ssh_drop(blob)
+        set(b.desk, "write", true)
+        assert app.device.Keys.ssh_make().is_empty()
+    } }
+}
+
+test "whether a vault is here: anything of one counts" {
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { app.device.Memory(files) } {
+        assert !app.device_keys.vault_here()
+        for n in ["slots/ab", "main/vault.bin", "main/roster.json", "main/member/vault.bin"] {
+            let _ = app.device.Disk.write(n, [1])
+            assert app.device_keys.vault_here()
+            app.device.Disk.remove(n)
+        }
+        assert app.device.Disk.write("help.json", [1]) && !app.device_keys.vault_here()
+    }
+}

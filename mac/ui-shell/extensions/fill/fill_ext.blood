@@ -44,18 +44,18 @@ struct Ended { end: app.fill.End, coded: Option<(str, str)> }
 
 // ------------------------------------------------------------- over the shell's services
 
-/// The files that the app and this share. A piece of a code that is left is told to the app at once.
-layer Files(move folder: str): app.device.Disk needs { Mac, std.sys.Fs, std.os.Libc } {
-    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(folder.clone()) } { app.device.Disk.read(name) } }
+/// The files that the app and this share, by the app's own disk, of which this has the group's side alone. A piece of a code that is left is told to the app at once.
+layer Files(move folder: str): app.device.Disk needs { Mac, std.sys.Fs, std.os.Libc, ui_shell.times.Times } {
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.places.Two("", folder.clone()) } { app.device.Disk.read(name) } }
     fn write(name: str, bytes: [u8]) -> bool {
-        let ok = provide { app.device.Folder(folder.clone()) } { app.device.Disk.write(name, bytes) }
+        let ok = provide { app.places.Two("", folder.clone()) } { app.device.Disk.write(name, bytes) }
         if ok && name == app.fill.CODES_OUT { Mac.post() }
         ok
     }
-    fn remove(name: str) { provide { app.device.Folder(folder.clone()) } { app.device.Disk.remove(name) } }
-    fn names(of: str) -> Vec<str> { provide { app.device.Folder(folder.clone()) } { app.device.Disk.names(of) } }
-    fn changed(name: str) -> u64 { provide { app.device.Folder(folder.clone()) } { app.device.Disk.changed(name) } }
-    fn alone(name: str, f: || -> ()) { provide { app.device.Folder(folder.clone()) } { app.device.Disk.alone(name) { f() } } }
+    fn remove(name: str) { provide { app.places.Two("", folder.clone()) } { app.device.Disk.remove(name) } }
+    fn names(of: str) -> Vec<str> { provide { app.places.Two("", folder.clone()) } { app.device.Disk.names(of) } }
+    fn changed(name: str) -> u64 { provide { app.places.Two("", folder.clone()) } { app.device.Disk.changed(name) } }
+    fn alone(name: str, f: || -> ()) { provide { app.places.Two("", folder.clone()) } { app.device.Disk.alone(name) { f() } } }
 }
 
 /// The quick key alone. The identity and the SSH keys are the app's: this has no use for them, and cannot reach them.

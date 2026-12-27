@@ -1,0 +1,49 @@
+/// A file's creation, modification and access time, all three, as `FileManager.setAttributes` sets them for the vault's slots
+/// (apple/Shared/Core/Storage.swift:302-314). std has the last two alone.
+namespace ui_shell.times
+
+pub service Times {
+    /// Of a file or a folder, in nanoseconds since 1970; of a link its own. False: it was refused, or there is no such file.
+    fn set(path: str, ns: i64) -> bool
+}
+
+@target(os: "macos")
+pub shareable extern service Sys {
+    priv fn set(path: std.ffi.CStr, @ptr which: [u8], @ptr values: [u8], size: u64, options: u32) -> i32 = "setattrlist"
+}
+
+/// <sys/attr.h>: ATTR_BIT_MAP_COUNT, ATTR_CMN_CRTIME | ATTR_CMN_MODTIME | ATTR_CMN_ACCTIME, FSOPT_NOFOLLOW.
+const GROUPS: u32 = 5
+const THREE: u32 = 0x200 | 0x400 | 0x1000
+const NOFOLLOW: u32 = 1
+
+/// `struct attrlist`: 24 bytes.
+fn which() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(24)
+    b.push_u32_le(GROUPS)
+    b.push_u32_le(THREE)
+    for _ in 0..4 { b.push_u32_le(0) }
+    b
+}
+/// Three times a `struct timespec`, in the order of the bits.
+fn values(ns: i64) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(48)
+    let t = std.num.max(ns, 0).to_u64()
+    for _ in 0..3 { b.push_u64_le(t / 1000000000); b.push_u64_le(t % 1000000000) }
+    b
+}
+
+pub layer Times.Live: Times needs { Sys } {
+    fn set(path: str, ns: i64) -> bool {
+        let (w, v) = (which(), values(ns))
+        provide { std.mem.Arena } { try { Sys.set(std.ffi.CStr.from_str(path)?, w.view_of(), v.view_of(), 48, NOFOLLOW) == 0 } catch { std.Malformed { .. } => false } }
+    }
+}
+
+/// Elsewhere, and in tests: without the creation time, which no call sets there.
+pub layer Times.Plain: Times needs { std.sys.Fs } {
+    fn set(path: str, ns: i64) -> bool {
+        let t = std.time.Timestamp { ns }
+        try { std.sys.Fs.set_times_nofollow(path, .At { value: t }, .At { value: t })?; true } catch { _ => false }
+    }
+}

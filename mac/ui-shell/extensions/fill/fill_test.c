@@ -101,11 +101,11 @@ int main(void) {
     // A code that needs the other device: the app is told, the panel waits, and what comes back is filled.
     h = open_as(2, "half.example", "", 0, 0); CHECK(tell(h, 0, 0, "") == (HERE | WAITS));
     CHECK(says(h, "Waiting for the code") && strstr(asked(), "post\n") != 0);
-    const char *left = got("group/main/codes-out.json"), *id = strstr(left, "\"id\":\"");
+    const char *left = got("group/codes-out.json"), *id = strstr(left, "\"id\":\"");
     CHECK(id != 0 && strstr(left, "\"back\":true") != 0);
     if (id) {
         char in[400]; snprintf(in, sizeof in, "{\"v\":1,\"codes\":[{\"id\":\"%.36s\",\"until\":%ld,\"code\":\"123456\"}]}", id + 6, (long)time(0) + 20);
-        CHECK(tell(h, 0, 0, "") == (HERE | WAITS)); put("group/main/codes-in.json", in);
+        CHECK(tell(h, 0, 0, "") == (HERE | WAITS)); put("group/codes-in.json", in);
         CHECK(tell(h, 0, 0, "") == (HERE | ENDED)); e = vulti_fill_end(h); CHECK(!strcmp(part(e, 1), "123456"));
         // It was not filled from here, so nothing names it.
         vulti_fill_listed(e); CHECK(!*asked()); vulti_fill_forget(e);

@@ -2,7 +2,7 @@
 // there is a vault already it does nothing**, and it takes away only what it made itself: a file of its own says so.
 namespace app.fill_ext
 
-const MADE: str = "made-by-fill-stock"
+const MADE: str = "main/made-by-fill-stock"
 
 /// The quick key is this Mac's; the identity, which AutoFill never uses, is made up.
 layer Mixed(check: std.sync.Shared<std.sync.Mutex<u64>>, soft: view app.device.Soft): app.device.Keys needs { Mac } {
@@ -27,7 +27,7 @@ pub fn vulti_fill_stock(folder: [u8]) -> i64 {
     let (d, ec, seed): ([u8; 32], [u8; 32], [u8; 32]) = ([1; 32], [41; 32], [91; 32])
     let check = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move check)
-    provide { SYSTEM } { provide { app.device.Folder(text(folder)), key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { provide { app.places.Two("${text(folder)}/$SLOTS", text(folder)), key_shares.Os, key_shares.System } {
         if app.device.Disk.read(app.stored.MAIN).is_some() || app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(MADE).is_some() || !app.device.Disk.names("slots").is_empty() { return -2 }
         let s = shared()
         if s.group.is_empty() { return -3 }
@@ -51,7 +51,7 @@ pub fn vulti_fill_stock(folder: [u8]) -> i64 {
 pub fn vulti_fill_unstock(folder: [u8]) -> i64 {
     if folder.is_empty() { return GONE }
     let at = text(folder)
-    provide { SYSTEM } { provide { app.device.Folder(at.clone()) } {
+    provide { SYSTEM } { provide { app.places.Two("$at/$SLOTS", at.clone()) } {
         let .Some(b) = app.device.Disk.read(MADE) else { return -2 }
         let whole = true
         if text(b).contains("key") {
@@ -62,5 +62,7 @@ pub fn vulti_fill_unstock(folder: [u8]) -> i64 {
         if whole { HERE } else { -5 }
     } }
 }
-/// All that the app writes in its folder.
-const LEFT: [str; 5] = ["main", "slots", "blobs", "quick.bin", "quick-memo.bin"]
+/// The slots, which AutoFill never sees, beside the rest: the app's own folder stays as it is.
+const SLOTS: str = "made-by-fill-stock.app"
+/// All that `stock` and AutoFill write in the group's folder.
+const LEFT: [str; 13] = [SLOTS, "vault.bin", "roster.count", "roster.json", "main.log", "activity.bin", "inbox", "codes-out.json", "codes-out.lock", "codes-in.json", "quick.bin", "quick-memo.bin", "ssh-root.bin"]

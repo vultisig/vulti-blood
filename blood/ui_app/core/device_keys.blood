@@ -1,0 +1,177 @@
+// This device's real keys behind `app.device.Keys`: the identity, the quick key and the SSH keys as the Swift app has them, through ui_keys (CryptoKit in the one
+// Swift file, decision 36), each kept in the keychain under its names. Nothing about a key is decided here but WHEN it may be used: under a check of the person.
+//
+//     Real(all, mine, own, shared)      `all`: one for the app. `mine`: one for each thread, 0 at first
+//
+// Whose check: a thread uses the one that its own `person` gave, until its next one or `done`. `keep` makes it the open vault's: then every thread without one of
+// its own uses that, until `let_go` (`SessionGrant`, QuickTier.swift:995). With neither, no key operation runs. A check that is ended while another thread
+// still uses it ends when that is through, and nobody can begin with it any more.
+namespace app.device_keys
+
+/// Touch ID or the password. A check is a number, never 0.
+pub service Check {
+    /// Waits for the person. 0: no.
+    fn ask(reason: str) -> u64;
+    fn context(check: u64) -> Option<ui_shell.cf.Ref>;
+    fn end(check: u64);
+}
+
+struct Open { check: u64, uses: u64, over: bool }
+/// SECRET: the seed, and a key where this Mac has no Secure Enclave. `wipe` it at the app's end.
+pub struct All { ready: Option<Whole> = .None, quick: Option<ui_keys.Key> = .None, vault: u64 = 0, open: Vec<Open> = [] }
+struct Whole { key: ui_keys.Key, seed: std.bytes.Bytes, public: Vec<u8>, identity: Vec<u8> }
+fn Whole.wipe(mut w: Whole) { w.key.wipe(); w.seed.zeroize() }
+
+pub fn All.new() -> All { All {} }
+pub fn All.wipe(mut a: All) {
+    if move std.mem.replace(mut a.ready, .None) is .Some(w) { let x = w; x.wipe() }
+    if move std.mem.replace(mut a.quick, .None) is .Some(k) { let x = k; x.wipe() }
+}
+
+/// The check to use, counted: thread `mine`'s own, else the vault's. 0: neither.
+fn All.take(mut a: All, mine: u64) -> u64 {
+    let n = if mine != 0 { mine } else { a.vault }
+    for o in mut a.open { if o.check == n && !o.over { o.uses += 1; return n } }
+    0
+}
+/// True: it was the last use of a check that is over, and the caller ends it.
+fn All.give(mut a: All, n: u64) -> bool {
+    let last = false
+    for o in mut a.open { if o.check == n { o.uses -= 1; last = o.over && o.uses == 0 } }
+    if last { a.open.retain { o => o.check != n } }
+    last
+}
+/// The same for one that nobody uses now. False: it goes when the last use does, or it is none.
+fn All.over(mut a: All, n: u64) -> bool {
+    let now = false
+    for o in mut a.open { if o.check == n { o.over = true; now = o.uses == 0 } }
+    if now { a.open.retain { o => o.check != n } }
+    now
+}
+
+fn copy_of(k: Option<ui_keys.Key>) -> Option<ui_keys.Key> { match k { .Some(x) => .Some(x.clone()), .None => .None } }
+
+/// `own`: the app's store. `shared`: the one it shares with AutoFill, for the quick key alone; `own` again in a build without the group.
+pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<u64>>, move own: ui_shell.keychain.Store, move shared: ui_shell.keychain.Store): app.device.Keys needs { Check, ui_keys.Keys, ui_shell.keychain.Items } {
+    fn begin(vault_here: bool) -> app.device.Loaded {
+        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.ready.is_some() }) { return .Ready }
+        let (whole, said): (Option<Whole>, app.device.Loaded) = match move ui_keys.identity(own, vault_here) {
+            .Ready { key, seed } => match move whole_of(move key, move seed) {
+                .Some(w) => (.Some(w), .Ready)
+                // CryptoKit opened it and then gave no public half, or the core refused it: as one that cannot be read. It is left as it is.
+                .None => (.None, .Unavailable { status: UNUSABLE })
+            }
+            .Unavailable { status } => (.None, .Unavailable { status })
+            .Lost { missing } => (.None, .Lost { missing: move missing })
+        }
+        if whole.is_none() {
+            // Nothing is made. A quick key that is there is of use all the same: what is locked can be looked up.
+            if said is .Lost { .. } { put_quick(all, ui_keys.quick(shared, false)) }
+            return said
+        }
+        // Loaded where it is; where there is none it is made, as the Swift app does (AppModel.swift:1122). A keychain that cannot be read gives none, and none is made.
+        put_quick(all, ui_keys.quick(shared, true))
+        let late = std.sync.Shared.with_mutex<All, Option<Whole>>(all, |mut a: All| -> Option<Whole> { if a.ready.is_some() { return std.mem.replace(mut whole, .None) }; a.ready = std.mem.replace(mut whole, .None); .None })
+        if move late is .Some(w) { let x = w; x.wipe() }
+        .Ready
+    }
+
+    fn person(reason: str) -> bool {
+        // Outside of any lock: it waits for the person.
+        let new = Check.ask(reason)
+        if new != 0 { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| a.open.push(Open { check: new, uses: 0, over: false })) }
+        end_one(all, std.sync.Shared.with_mutex<u64, u64>(mine, |mut m: u64| -> u64 { std.mem.replace(mut m, new) }))
+        new != 0
+    }
+    fn done() { end_one(all, std.sync.Shared.with_mutex<u64, u64>(mine, |mut m: u64| -> u64 { std.mem.replace(mut m, 0) })) }
+    fn keep() {
+        let n = std.sync.Shared.with_mutex<u64, u64>(mine, |mut m: u64| -> u64 { std.mem.replace(mut m, 0) })
+        if n == 0 { return }
+        end_one(all, std.sync.Shared.with_mutex<All, u64>(all, |mut a: All| -> u64 { std.mem.replace(mut a.vault, n) }))
+    }
+    fn let_go() { end_one(all, std.sync.Shared.with_mutex<All, u64>(all, |mut a: All| -> u64 { std.mem.replace(mut a.vault, 0) })) }
+
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        let .Some(k) = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { copy_of(a.quick) }) else { return false }
+        defer k.wipe()
+        let b = std.bytes.Bytes.with_capacity(32)
+        defer b.zeroize()
+        let n = begun(all, mine)
+        if n == 0 { return false }
+        let ok = k.agree(Check.context(n), peer, mut b) && b.len() == 32 && out.len() >= 32
+        ended(all, n)
+        ok && std.slice.copy_bytes(mut out, b.view_of()) == 32
+    }
+    fn public() -> Vec<u8> {
+        let .Some(k) = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { copy_of(a.quick) }) else { return [] }
+        defer k.wipe()
+        let b = std.bytes.Bytes.new()
+        if k.public(mut b) { b.view_of().to_vec() } else { [] }
+    }
+
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.identity.clone(), .None => [] } }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.public.clone(), .None => [] } }) }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.seed.view_of().to_vec(), .None => [] } }) }
+    fn enclave() -> bool { std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { (if a.ready is .Some(w) { w.key.place == .SecureEnclave } else { false }) && (if a.quick is .Some(k) { k.place == .SecureEnclave } else { false }) }) }
+    /// The identity signs with no check: a device that connects while the vault is open asks nobody (`.privateKeyUsage` alone, Identity.swift:327).
+    fn sign(message: [u8]) -> Vec<u8> {
+        let .Some(k) = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { match a.ready { .Some(w) => .Some(w.key.clone()), .None => .None } }) else { return [] }
+        defer k.wipe()
+        let b = std.bytes.Bytes.new()
+        if k.sign(.None, message, mut b) { b.view_of().to_vec() } else { [] }
+    }
+
+    fn ssh_make() -> Vec<u8> {
+        let .Some(k) = ui_keys.ssh_new() else { return [] }
+        defer k.wipe()
+        let p = std.bytes.Bytes.new()
+        if !k.public(mut p) { return [] }
+        let blob = try { sshroot.ssh.ecdsa_p256_blob(p.view_of())?.view_of().to_vec() } catch { _ => return [] }
+        if ui_keys.ssh_keep(own, k, blob) is .Refused { .. } { [] } else { blob }
+    }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> {
+        let .Some(k) = ui_keys.ssh(own, blob) else { return [] }
+        defer k.wipe()
+        let n = begun(all, mine)
+        if n == 0 { return [] }
+        let b = std.bytes.Bytes.new()
+        let ok = k.sign(Check.context(n), message, mut b)
+        ended(all, n)
+        if ok { b.view_of().to_vec() } else { [] }
+    }
+    fn ssh_drop(blob: [u8]) -> bool { !(ui_keys.ssh_forget(own, blob) is .Refused { .. }) }
+}
+
+/// `errSecDecode`
+const UNUSABLE: i32 = -26275
+
+/// The identity whole, with what the other devices know it by. None: it is of no use; `key` and `seed` are wiped.
+fn whole_of(move key: ui_keys.Key, move seed: std.bytes.Bytes) -> Option<Whole> needs { ui_keys.Keys } {
+    let w = Whole { key: move key, seed: move seed, public: [], identity: [] }
+    let b = std.bytes.Bytes.new()
+    if w.key.public(mut b) { w.public = b.view_of().to_vec() }
+    w.identity = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(w.public, w.seed.view_of(), mut out)) ?? []
+    if w.public.is_empty() || w.identity.is_empty() { w.wipe(); return .None }
+    .Some(w)
+}
+
+fn put_quick(all: std.sync.Shared<std.sync.Mutex<All>>, move k: Option<ui_keys.Key>) {
+    let new = move k
+    let old = std.sync.Shared.with_mutex<All, Option<ui_keys.Key>>(all, |mut a: All| -> Option<ui_keys.Key> { std.mem.replace(mut a.quick, std.mem.replace(mut new, .None)) })
+    if move old is .Some(k) { let x = k; x.wipe() }
+}
+
+fn begun(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<u64>>) -> u64 {
+    let m = std.sync.Shared.with_mutex<u64, u64>(mine, |mut m: u64| -> u64 { m })
+    std.sync.Shared.with_mutex<All, u64>(all, |mut a: All| -> u64 { a.take(m) })
+}
+fn ended(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.give(n) }) { Check.end(n) } }
+fn end_one(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if n != 0 && std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.over(n) }) { Check.end(n) } }
+
+/// For `begin`: whether this device holds a vault or a membership, or did. Anything in `slots/` counts, so that a doubt makes no new key
+/// (AppModel.swift:1176 looks at the same places, and at a note that the vault was deleted here, which this app does not write).
+pub fn vault_here() -> bool needs { app.device.Disk } {
+    if !app.device.Disk.names("slots").is_empty() { return true }
+    for n in [app.stored.MAIN, app.beside.ROSTER, "main/member/vault.bin", "main/member/membership.json"] { if app.device.Disk.read(n).is_some() { return true } }
+    false
+}

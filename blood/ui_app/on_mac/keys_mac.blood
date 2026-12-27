@@ -1,0 +1,24 @@
+// The real keys and places of this Mac for `app.device_keys` and `app.places`. In a Mac's workspace alone. Compiled, not run: it needs a Mac.
+// The names are the experiment's own, never the real app's (reports/handoff/mac/APP-IDENTITY.md).
+namespace app.keys_mac
+
+/// `KeychainStore(service: MacShared.appService)`: the identity, the SSH keys, the network's identity, an agent's access.
+const OWN: str = "org.vulti.blood"
+pub fn own() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: OWN.clone() } }
+/// For the quick key and the limit on lookups; `own` in a build without the group (VultiMacApp.swift:212).
+pub fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { let s = app.host_mac.shared(); if s.group.is_empty() { own() } else { s } }
+
+/// The app's own folder, and the app group's; "" without one: then all is in the first.
+pub fn folders(home: str) -> (str, str) needs { ui_shell.app.Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    ("$home/Library/Application Support/Vulti Blood", if ui_shell.app.info("VultiAppGroup") is .Some(g) { ui_shell.app.group_folder(g) ?? "" } else { "" })
+}
+
+/// Touch ID, asked on a thread of macOS's while this one waits: a task may use it. Never on the thread that draws.
+pub layer Touch: app.device_keys.Check needs { ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.auth.Ends, ui_shell.cf.Sys } {
+    fn ask(reason: str) -> u64 {
+        let .Some(t) = ui_shell.jobs.start(.Touch { reason: reason.clone() }) else { return 0 }
+        match move t.wait() { .Allowed { grant } => grant.number(), _ => 0 }
+    }
+    fn context(check: u64) -> Option<ui_shell.cf.Ref> { ui_shell.auth.number_context(check) }
+    fn end(check: u64) { ui_shell.auth.end_number(check) }
+}

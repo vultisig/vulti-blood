@@ -192,6 +192,24 @@ fill panel: a row has the password~app/core/fill_panel.blood~s/two: all\[i\].sit
 fill panel: it does not warn of another site~app/core/fill_panel.blood~s/else if f.similar {/else if false {/~the panel as data has every word
 fill panel: no way to the page's passwords~app/core/fill_panel.blood~s/^    if site.is_some() { out.push(.*$//~the panel as data has every word
 fill panel: a row picks the one before it~app/core/fill_panel.blood~s/what: PICK, i, clock/what: PICK, i: i + 1, clock/~the panel as data has every word
+places: main is a folder in the group's~app/core/places.blood~s/let rest = name\[5..\].clone()/let rest = name.clone()/~every name of the app lies
+places: Get's store is in the app's own~app/core/places.blood~s/return .Some((.Group, name.clone()))/return .Some((.Own, name.clone()))/~every name of the app lies
+places: a name leaves the folder~app/core/places.blood~s/ || part == \"..\"//~every name of the app lies
+places: the slots are in the group's folder~app/core/places.blood~s/if side == .Own || group.is_empty()/if group.is_empty()/~one disk over two folders
+places: a lock that holds nobody~app/core/places.blood~s/let _ = try std.sys.Fs.lock(fd, .Exclusive)$//~two that write the codes
+places: a slot's time shows~app/core/places.blood~s/{ all.push(\"slots\/$n\") }/{ if n != \"b\" { all.push(\"slots\/$n\") } }/~the slots, their folder
+places: the store's time shows~app/core/places.blood~s/^    for n in BESIDE { all.push(n.clone()) }$//~the slots, their folder
+places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")$//~the slots, their folder
+device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
+device keys: a quick key is made where the identity is lost~app/core/device_keys.blood~s/ui_keys.quick(shared, false)/ui_keys.quick(shared, true)/~an identity that is lost
+device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, true)/ui_keys.quick(own, true)/~a new device makes its keys
+device keys: a key works under no check~app/core/device_keys.blood~s/^        if n == 0 { return false }$//~a key works under the check
+device keys: a check stays open after its job~app/core/device_keys.blood~s/^    fn done() {.*$/    fn done() { }/~a key works under the check
+device keys: a lock leaves the vault's check open~app/core/device_keys.blood~s/^    fn let_go() {.*$/    fn let_go() { }/~a key works under the check
+device keys: a check ends while a key is at work~app/core/device_keys.blood~s/now = o.uses == 0/now = true/~a lock while a key
+device keys: a check that is over is used~app/core/device_keys.blood~s/if o.check == n \&\& !o.over {/if o.check == n {/~a lock while a key
+device keys: an SSH key that stays is told as gone~app/core/device_keys.blood~s/^    fn ssh_drop(.*$/    fn ssh_drop(blob: [u8]) -> bool { let _ = ui_keys.ssh_forget(own, blob); true }/~an SSH key
+device keys: a slot is no vault~app/core/device_keys.blood~s/^    if !app.device.Disk.names(\"slots\").*$//~whether a vault is here
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
 breach: it is on before anybody turned it on~app/screens/d_breach.blood~s/if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() {/if true {/~the breach check: off
 breach: more than four questions at once~app/screens/d_breach.blood~s/^const AT_ONCE: u64 = 4/const AT_ONCE: u64 = 5/~the breach check: off

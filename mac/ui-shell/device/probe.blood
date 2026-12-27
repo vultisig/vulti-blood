@@ -1,0 +1,102 @@
+// The app's real device keys and its disk over two folders, tried on a Mac under names of their own: the keychain service below, and the folder that is given.
+// Prints yes or no, never a key. `keys` deletes what it made, and does nothing where something is there already.
+namespace app.device_probe
+
+const SERVICE: str = "org.vulti.blood.probe.device"
+fn store() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: SERVICE.clone() } }
+
+fn say(what: str, yes: bool) -> bool needs { std.sys.Stdio } { std.sys.Stdio.eprintln("$what: ${if yes { "yes" } else { "no" }}"); yes }
+
+fn left() -> u64 needs { ui_shell.keychain.Items } {
+    let n: u64 = 0
+    for a in [ui_keys.IDENTITY_ENCLAVE, ui_keys.IDENTITY_SOFTWARE, ui_keys.IDENTITY_PQ, ui_keys.QUICK_ENCLAVE, ui_keys.QUICK_SOFTWARE] {
+        let b = std.bytes.Bytes.new()
+        if !(store().read(a, mut b) is .Missing) { n += 1 }
+        b.zeroize()
+    }
+    n
+}
+fn clean() -> bool needs { ui_shell.keychain.Items } {
+    let ok = true
+    for a in [ui_keys.IDENTITY_ENCLAVE, ui_keys.IDENTITY_SOFTWARE, ui_keys.IDENTITY_PQ, ui_keys.QUICK_ENCLAVE, ui_keys.QUICK_SOFTWARE] { if store().delete(a) is .Refused { .. } { ok = false } }
+    ok
+}
+
+/// The quick key against a made-up peer: 32 bytes that are not all 0.
+fn works() -> bool needs { app.device.Keys } {
+    let d: [u8; 32] = [5; 32]
+    let p: [u8; 65] = [0; 65]
+    try { let k = quick.SoftwareDeviceKey.from_bytes(d)?; let _ = k.public_key(false, mut p)?; k.wipe() } catch { _ => return false }
+    let (x, own): ([u8; 32], [u8; 32]) = ([0; 32], [0; 32])
+    defer std.mem.volatile_zero(mut x)
+    defer std.mem.volatile_zero(mut own)
+    if !app.device.Keys.ecdh(p, mut x) { return false }
+    // The peer comes to the same.
+    try { let k = quick.SoftwareDeviceKey.from_bytes(d)?; k.ecdh(app.device.Keys.public(), mut own)?; k.wipe() } catch { _ => return false }
+    std.bytes.eq(x, own)
+}
+
+fn keys() -> bool needs { std.sys.Stdio, std.tasks.Tasks, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items } {
+    if left() != 0 { let _ = say("nothing of an earlier run is there (else: clean)", false); return false }
+    let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
+    let again = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
+    let mine = std.sync.Shared.new_mutex<u64>(0)
+    let other = std.sync.Shared.new_mutex<u64>(0)
+    let ok = true
+    provide { app.device_keys.Real(all, mine, store(), store()) } {
+        ok = say("where a vault is and no key, nothing is made", app.device.Keys.begin(true) is .Lost { .. } && left() == 0) && ok
+        ok = say("a new device makes its keys", app.device.Keys.begin(false) == .Ready && app.device.Keys.identity().len() == 2017) && ok
+        let _ = say("both are in the Secure Enclave", app.device.Keys.enclave())
+        ok = say("no key works unasked", !works()) && ok
+        // The one question: a task asks, as the app's jobs do.
+        let said = false
+        scope { let t = fork { app.device.Keys.person("try its keys") }; said = std.tasks.Task.join_ok(move t) }
+        ok = say("you said yes, asked by a task", said) && ok
+        ok = say("then the quick key works, and the other side comes to the same", works()) && ok
+        ok = say("the identity signs", app.device.Keys.sign([1, 2, 3]).len() > 60) && ok
+        let blob = app.device.Keys.ssh_make()
+        ok = say("an SSH key is made, and signs under the same check", blob.len() > 65 && app.device.Keys.ssh_sign(blob, [1, 2, 3]).len() > 60) && ok
+        ok = say("and is deleted", !blob.is_empty() && app.device.Keys.ssh_drop(blob) && app.device.Keys.ssh_sign(blob, [1]).is_empty()) && ok
+        app.device.Keys.keep()
+        provide { app.device_keys.Real(all, other, store(), store()) } {
+            let there = false
+            scope { let t = fork { works() }; there = std.tasks.Task.join_ok(move t) }
+            ok = say("another thread uses the check that was kept, with no second question", there) && ok
+            app.device.Keys.let_go()
+            ok = say("after the lock no key works", !works()) && ok
+        }
+        let who = app.device.Keys.identity()
+        provide { app.device_keys.Real(again, mine, store(), store()) } { ok = say("the next start finds the same keys", app.device.Keys.begin(true) == .Ready && app.device.Keys.identity() == who) && ok }
+    }
+    ok = say("they are deleted", clean() && left() == 0) && ok
+    std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
+    std.sync.Shared.with_mutex<app.device_keys.All, ()>(again, |mut a: app.device_keys.All| a.wipe())
+    std.sync.Shared.release_mutex<app.device_keys.All>(move all)
+    std.sync.Shared.release_mutex<app.device_keys.All>(move again)
+    std.sync.Shared.release_mutex<u64>(move mine)
+    std.sync.Shared.release_mutex<u64>(move other)
+    ok
+}
+
+/// In `folder`, which must not be there yet: slots written one after another, and then of one time. `stat` in shell.md looks at them.
+fn places(folder: str) -> bool needs { std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.os.Libc, ui_shell.times.Times } {
+    if folder.is_empty() || (std.sys.Fs.exists(folder) ?? true) { let _ = say("a folder that is not there yet was given", false); return false }
+    provide { app.places.Two("$folder/own", "$folder/group") } {
+        let ok = true
+        for n in ["slots/a", "slots/b", "quick.bin", "main/activity.bin", "main/vault.bin"] { ok = app.device.Disk.write(n, [1]) && ok; std.sys.Clock.sleep(std.time.nanos(1100000000)) }
+        app.places.even()
+        say("written, and given one time", ok)
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.keychain.Sec, ui_shell.auth.Ends, ui_shell.jobs.Entry, ui_shell.times.Sys, ui_keys.Swift } {
+        provide { ui_shell.keychain.Items.Live, ui_keys.Keys.Live, app.keys_mac.Touch, ui_shell.times.Times.Live } {
+            let a = std.os.args()
+            let what = if a.is_empty() { "" } else { a[0].clone() }
+            let ok = if what == "keys" { keys() } else if what == "places" && a.len() == 2 { places(a[1]) } else if what == "clean" { say("what an earlier run left is deleted", clean() && left() == 0) }
+                else { std.sys.Stdio.eprintln("one of: keys, places FOLDER, clean"); return 2 }
+            if ok { 0 } else { 1 }
+        }
+    }
+}

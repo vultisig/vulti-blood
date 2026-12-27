@@ -15,38 +15,42 @@ fn leaves(n: u64, user: str) -> u64 needs { app.device.Disk, key_shares.Vc } {
 }
 
 test "two that write the codes at once lose none, and neither does the app that takes them" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
         let dir = std.r#test.TempDir.with_prefix("codes-out")?
         defer dir.close_quiet()
-        provide { app.device.Folder(dir.path().clone()) } {
-        // Five of each are ten, the most that are kept.
-        for _ in 0..ROUNDS {
-            let (a, b): (u64, u64) = (0, 0)
-            scope {
-                let one = fork { leaves(5, "ann") }
-                let two = fork { leaves(5, "bob") }
-                a = std.tasks.Task.join_ok(move one)
-                b = std.tasks.Task.join_ok(move two)
-            }
-            assert a == 5 && b == 5
-            let all = app.fill.take_pieces(T0)
-            let ann: u64 = 0
-            for x in all { if std.text.from_utf8_lossy(x).contains("ann") { ann += 1 } }
-            assert all.len() == 10 && ann == 5
-        }
-        // One leaves them while the other takes them.
-        for _ in 0..ROUNDS {
-            let (a, taken): (u64, u64) = (0, 0)
-            scope {
-                let one = fork { leaves(9, "ann") }
-                let two = fork { let n: u64 = 0; for _ in 0..150 { n += app.fill.take_pieces(T0).len() }; n }
-                a = std.tasks.Task.join_ok(move one)
-                taken = std.tasks.Task.join_ok(move two)
-            }
-            assert a == 9
-            assert taken + app.fill.take_pieces(T0).len() == 9
-        }
-        assert app.device.Disk.names("main") == [".codes-out.json.lock"]
-        }
+        provide { app.device.Folder(dir.path().clone()) } { both(".codes-out.json.lock") }
+        // The app's disk and the extension's, which has the group's folder alone.
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } { both("codes-out.lock") }
     }
+}
+
+fn both(lock: str) needs { app.device.Disk, key_shares.Vc, std.tasks.Tasks } {
+    // Five of each are ten, the most that are kept.
+    for _ in 0..ROUNDS {
+        let (a, b): (u64, u64) = (0, 0)
+        scope {
+            let one = fork { leaves(5, "ann") }
+            let two = fork { leaves(5, "bob") }
+            a = std.tasks.Task.join_ok(move one)
+            b = std.tasks.Task.join_ok(move two)
+        }
+        assert a == 5 && b == 5
+        let all = app.fill.take_pieces(T0)
+        let ann: u64 = 0
+        for x in all { if std.text.from_utf8_lossy(x).contains("ann") { ann += 1 } }
+        assert all.len() == 10 && ann == 5
+    }
+    // One leaves them while the other takes them.
+    for _ in 0..ROUNDS {
+        let (a, taken): (u64, u64) = (0, 0)
+        scope {
+            let one = fork { leaves(9, "ann") }
+            let two = fork { let n: u64 = 0; for _ in 0..150 { n += app.fill.take_pieces(T0).len() }; n }
+            a = std.tasks.Task.join_ok(move one)
+            taken = std.tasks.Task.join_ok(move two)
+        }
+        assert a == 9
+        assert taken + app.fill.take_pieces(T0).len() == 9
+    }
+    assert app.device.Disk.names("main") == [lock.clone()]
 }

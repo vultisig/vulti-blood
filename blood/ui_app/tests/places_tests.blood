@@ -1,0 +1,104 @@
+/// The app's names on a Mac's disk: each where the Swift app has it (reports/ui/shell-keychain-and-files.md), and the slots' files of one time.
+namespace app.places_tests
+
+/// Every name the app uses, with the place of it in the Swift: O the app's own folder, G the app group's.
+const TABLE: [(str, str); 37] = [
+    ("slots", "O slots"), ("slots/0a1b", "O slots/0a1b"), ("blobs/77", "O blobs/77"), ("ssh-keys.json", "O ssh-keys.json"), ("ssh-device", "O ssh-device"), ("help.json", "O help.json"),
+    ("quick.bin", "G quick.bin"), ("quick-memo.bin", "G quick-memo.bin"), ("quick-decoy.bin", "G quick-decoy.bin"), ("ssh-root.bin", "G ssh-root.bin"),
+    ("main", "G "), ("main/vault.bin", "G vault.bin"), ("main/roster.count", "G roster.count"), ("main/activity.bin", "G activity.bin"), ("main/uses.bin", "G uses.bin"),
+    ("main/inbox", "G inbox"), ("main/inbox/A-1.bin", "G inbox/A-1.bin"), ("main/inbox/A-1.meta", "G inbox/A-1.meta"), ("main/done.json", "G done.json"), ("main/peers.json", "G peers.json"),
+    ("main/member", "G member"), ("main/member/vault.bin", "G member/vault.bin"), ("main/member/inbox/A.bin", "G member/inbox/A.bin"), ("main/member/quick.bin", "G member/quick.bin"),
+    ("main/roster.json", "G roster.json"), ("main/main.log", "G main.log"), ("main/inbox.log", "G inbox.log"), ("main/device.bin", "G device.bin"), ("main/device.json", "G device.json"), ("main/news.json", "G news.json"),
+    ("main/relay.json", "G relay.json"), ("main/activity-peers.json", "G activity-peers.json"), ("main/lost-kept.json", "G lost-kept.json"), ("main/remind-off", "G remind-off"), ("main/remind-asked", "G remind-asked"),
+    ("main/codes-out.json", "G codes-out.json"), ("main/codes-in.json", "G codes-in.json"),
+]
+
+fn place(name: str) -> str { match app.places.of(name) { .Some(p) => "${if p.0 == .Own { "O" } else { "G" }} ${p.1}", .None => "-" } }
+
+test "every name of the app lies where the Swift app has it, and no two on one place" {
+    let all: Vec<str> = []
+    for (name, want) in TABLE {
+        assert place(name) == want
+        assert !all.contains(want)
+        all.push(want.clone())
+    }
+    // The names the code has are the table's: a new one is added there first.
+    for n in [app.stored.MAIN, app.stored.ROSTER, app.lockbox.BOX, app.inbox.FOLDER, app.inbox.DONE, app.inbox.PEERS, app.inbox.MEMBER, app.inbox.REMIND_OFF, app.inbox.REMIND_ASKED, app.beside.ROSTER, app.beside.LOG, app.beside.INBOX_LOG, app.beside.PACKAGE,
+        app.beside.PACKAGE_OF, app.beside.NEWS, app.devices.KEPT, app.quick.STORE, app.quick.MEMO, app.ssh.LIST, app.ssh.ROOT, app.ssh.ME, app.fill.CODES_OUT, app.fill.CODES_IN, app.help.KEPT] {
+        let there = false
+        for (name, _) in TABLE { if name == n { there = true } }
+        if !there { assert "not in the table" == n }
+    }
+    for n in app.places.BESIDE { assert place(n).starts_with("G ") }
+    // Out of the folder, or on another's place: no name.
+    for bad in ["", "/etc/hosts", "../x", "slots/../../x", "main/../x", "main//x", "main/", "main/.", "a/./b", "main/quick.bin", "main/ssh-root.bin", "a\0b"] { assert place(bad) == "-" }
+}
+
+/// `body` with two folders that are not there yet, in one that goes.
+@inline
+fn two(body: |str, str| -> ()) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.r#test.TempDir.with_prefix("places")?
+    defer dir.close_quiet()
+    body("${dir.path()}/Application Support/Vulti Blood", "${dir.path()}/Group Containers/T.org.vulti.blood.shared")
+}
+fn there(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(path) ?? false }
+fn at(path: str) -> i64 needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.modified.ns } catch { _ => -1 } }
+
+test "one disk over two folders: written, read, listed and removed where it belongs" {
+    provide { std.sys.Host, std.os.Libc } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            provide { app.places.Two(own.clone(), group.clone()) } {
+                for (name, _) in TABLE { if name != "slots" && name != "main" && name != "main/inbox" && name != "main/member" { assert app.device.Disk.write(name, std.bytes.of_str(name)) } }
+                for (name, want) in TABLE {
+                    let path = "${if want.starts_with("O") { own } else { group }}/${want[2..]}"
+                    assert there(path)
+                    if name != "slots" && name != "main" && name != "main/inbox" && name != "main/member" { assert std.text.from_utf8_lossy(app.device.Disk.read(name) ?? []) == name && app.device.Disk.changed(name) > 0 }
+                }
+                assert !there("$group/main") && !there("$own/main") && !there("$own/quick.bin") && !there("$group/slots")
+                assert app.device.Disk.names("slots") == ["0a1b"] && app.device.Disk.names("main/inbox") == ["A-1.bin", "A-1.meta"] && app.device.Disk.names("main").contains("vault.bin") && !app.device.Disk.names("main").contains("slots")
+                app.device.Disk.remove("main/vault.bin")
+                assert !there("$group/vault.bin") && app.device.Disk.read("main/vault.bin").is_none()
+                assert !app.device.Disk.write("../out", [1]) && !app.device.Disk.write("main/quick.bin", [1]) && std.text.from_utf8_lossy(app.device.Disk.read("quick.bin") ?? []) == "quick.bin"
+                // The lock is the Swift's, by its name.
+                let ran = false
+                app.device.Disk.alone(app.fill.CODES_OUT) { ran = true }
+                assert ran && there("$group/codes-out.lock")
+                // For this account alone, as the Swift has these two (SshAgent.swift:49, SharedContainer.swift:522).
+                for f in ["$own/ssh-keys.json", "$group/codes-out.lock"] { assert (try { std.sys.Fs.stat(f)?.mode } catch { _ => 0 }) & 0o777 == 0o600 }
+            }
+            // The extension has the group's alone: the app's own is as if empty, and stays so.
+            provide { app.places.Two("", group.clone()) } {
+                assert app.device.Disk.read("quick.bin").is_some() && app.device.Disk.read("ssh-keys.json").is_none() && app.device.Disk.names("slots").is_empty() && !app.device.Disk.write("slots/x", [1])
+                let ran = false
+                app.device.Disk.alone("slots/x") { ran = true }
+                assert ran
+            }
+        }?
+        // A build without the group: all in one, as the Swift.
+        two() { own, _ => provide { app.places.Two(own.clone(), "") } { assert app.device.Disk.write("main/vault.bin", [1]) && app.device.Disk.write("slots/a", [1]) && there("$own/vault.bin") && there("$own/slots/a") } }?
+    } }
+}
+
+test "the slots, their folder and the nine files beside them have one time; no other file's is touched" {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+        two() { own, group =>
+            provide { app.places.Two(own.clone(), group.clone()) } {
+                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/relay.json", "quick-memo.bin", "main/vault.bin", "blobs/7"]
+                for i in 0..all.len() {
+                    let n = all[i]
+                    assert app.device.Disk.write(n, [1])
+                    let (side, name) = app.places.of(n) ?? (.Own, "")
+                    // Each of another day: 2001-09-09 and on. The sixth is the newest but two that are not of them.
+                    let _ = ui_shell.times.Times.set("${if side == .Own { own } else { group }}/$name", (1000000000 + i.to_i64() * 86400) * 1000000000 + 5)
+                }
+                let _ = ui_shell.times.Times.set("$own/slots", 900000000000000000)
+                app.places.even()
+                let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
+                for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/relay.json"] { assert at(p) == want }
+                assert at("$group/quick-memo.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                // The files are as they were, and none was made for a name that is not there.
+                assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
+            }
+        }?
+    } }
+}

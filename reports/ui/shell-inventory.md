@@ -122,14 +122,13 @@ Two things seen in the Swift while porting are in `shell-for-the-owner.md`.
 | Who draws the panel? | The Mac's own controls, as SwiftUI does. macOS gives the extension a view of its own, and the toolkit draws only into a window that it opened (`pkg/ui/mac/shell_mac.m`). What stands in it, in which order, and what may be pressed is Blood's: `core/fill_panel.blood`, as plain data. A test holds it to every word of the drawn panel (`screens/d_fill`) in 29 states |
 | Which thread? | Calls with the panel's number on the main thread. `run` on another: Touch ID waits in it, and the check ends with that lookup |
 | Which key? | The quick key of the shared keychain group, through the one Swift file (`ui_keys`). Never made here: without it, "No vault on this device" |
-| Which files? | Those of the app group's folder. **Not settled:** the Swift has them there without `main/`, this library with it. One rule for the app and AutoFill is to come: `shell-keychain-and-files.md` |
+| Which files? | Those of the app group's folder, laid out as the Swift's, by the app's own disk layer (`core/places`): `shell-keychain-and-files.md` |
 | Which limit? | The app's own: the item `get.throttle` in the same keychain service |
 | When does the app hear of a code? | When `main/codes-out.json` was written: a notice named `<app group>.codes-out` (`ui_shell.notice.watch`). The app then calls `app.fill.take_pieces` |
 | What does macOS list? | A new passkey, and the login whose code was filled, before the request is completed. The app gives the whole list after each rebuild of the store: `app.fill.listing` |
 
-**Two that write at once.** `app.device.Disk.alone(name) { … }` holds a file lock (`.<name>.lock` beside it, made with the rights 0644 and empty) while a file is read and written again. `codes-out.json` is
-written and taken in it, in both programs. The Swift's lock is named `codes-out.lock`: the two apps never share a folder. `main/activity.bin` is read and written with no lock, in the Swift too: two lookups at the
-same moment can lose one line of the activity. `alone` would do for it.
+**Two that write at once.** `app.device.Disk.alone(name) { … }` holds a file lock while a file is read and written again: `codes-out.lock`, as in the Swift. `codes-out.json` is written and taken in it, in both programs.
+`main/activity.bin` is written by both with no lock, in the Swift too: two lookups at the same moment can lose one line. `alone` would do for it.
 
 ## For the screens: how to call it
 

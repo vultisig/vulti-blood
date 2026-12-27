@@ -1,0 +1,8 @@
+namespace ui_shell.times
+test "the two records that setattrlist reads" {
+    assert which().view_of().to_vec() == [5, 0, 0, 0, 0, 0x16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let v = values(1766700000000000007)
+    assert v.len() == 48
+    for i in 0..3 { assert std.bytes.load_u64_le(v.view_of(), i * 16) == 1766700000 && std.bytes.load_u64_le(v.view_of(), i * 16 + 8) == 7 }
+    for b in values(-5).view_of() { assert b == 0 }
+}

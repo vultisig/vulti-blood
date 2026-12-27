@@ -376,6 +376,7 @@ Package {
             "setVideoMirrored:",
             "setWantsLayer:",
             "setYear:",
+            "setattrlist",
             "sharedApplication",
             "sharedPreviewPanel",
             "sharedPreviewPanelExists",

@@ -35,6 +35,14 @@ case ${VB_FOR:-$(uname -s)} in macos|Darwin) cp "$here"/on_mac/*.blood "$to/app/
 # root of any program that has the package: here each is said to be for a Mac alone, or nothing builds on Linux.
 mkdir -p "$to/shell"
 cp -R "$here/../ui_shell" "$to/shell/"
+# The device keys, over CryptoKit in the one Swift file (decision 36), which only a Mac can compile and link. Without its probe, whose main would be a second one.
+cp -R "$here/../ui_keys" "$to/shell/"; rm -f "$to/shell/ui_keys/main.blood"
+sed -i.was '/^    entry: "ui_keys.main"$/d' "$to/shell/ui_keys/package.blood"; rm "$to/shell/ui_keys/package.blood.was"
+if [ "$(uname -s)" = Darwin ]; then
+    mkdir -p "$to/shell/ui_keys/vendor/lib"
+    xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0 -sdk "$(xcrun --show-sdk-path)" -module-name VultiKeys \
+        -emit-library -static "$root/mac/ui-shell/keys/DeviceKeys.swift" -o "$to/shell/ui_keys/vendor/lib/libvulti_keys.a"
+fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys
 from pathlib import Path
@@ -60,4 +68,4 @@ for h in agent; do
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"

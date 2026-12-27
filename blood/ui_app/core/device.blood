@@ -15,6 +15,8 @@ pub service Disk {
     /// `f` while nobody else, in this process or another, is in an `alone` of the same `name`: to read a file and write it again. Only this
     /// waits; `read` and `write` do not. In memory there is nobody else.
     fn alone(_name: str, f: || -> ()) { f() }
+    /// Gives these files and folders, of those that are there, one time: what was written last is not to be seen (`app.places.even`). On a real disk alone.
+    fn one_time(_names: [str]) { }
 }
 
 /// This device's keys. On the Mac: the Secure Enclave's, behind Touch ID.
@@ -39,6 +41,27 @@ pub service Keys {
     fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8>;
     /// Deletes it. False: the keychain refused, and the key is still there.
     fn ssh_drop(blob: [u8]) -> bool;
+
+    // The rest is for real keys (core/device_keys.blood); one in memory is always there, and asks nobody.
+
+    /// At the start, before any key is asked for, on a thread that may wait: finds this device's keys, or makes them where it holds no vault.
+    fn begin(_vault_here: bool) -> Loaded { .Ready }
+    /// The end of a job: its `person` is over, unless it was kept.
+    fn done() { }
+    /// The check that this thread's `person` gave is the open vault's from here on, for every thread, until `let_go`.
+    fn keep() { }
+    /// The vault is locked, or what the check was kept for is over.
+    fn let_go() { }
+}
+
+/// What `begin` found (`IdentityLoad`, Identity.swift:214).
+@derive(Eq, Show) pub enum Loaded {
+    Ready
+    /// The keychain answered, and part of the identity is not there, though this device holds a vault whose other devices know it by that key.
+    /// NOTHING was made: a new key would be a stranger to them. The person is told, and may ask for one: `begin(false)`.
+    Lost { missing: Vec<str> }
+    /// The keychain could not be read or written, as on a locked Mac. NOTHING was made. Asked again every two seconds (AppModel.swift:1172).
+    Unavailable { status: i32 }
 }
 
 /// The clipboard for a secret: concealed, this Mac only, and gone after a time.

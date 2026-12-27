@@ -20,14 +20,13 @@ case $for in
     stock|arm) cp "$here/fill_mac.blood" "$here/fill_stock.blood" "$here/fill_stock_mac.blood" "$ws/app/" ;;
     *) echo "lib: $for is not one of the four" >&2; exit 1 ;;
 esac
-cp -R "$root/blood/ui_keys" "$ws/shell/"; rm -f "$ws/shell/ui_keys/main.blood"
 python3 - "$ws" "$for" <<'P'
 import re, sys
 from pathlib import Path
 ws = Path(sys.argv[1])
 # What each call has of its system: in the source it is the one word SYSTEM.
-system = "std.sys.Host, std.os.Libc, StandIn, ListStandIn" if sys.argv[2] == "stand" else """std.os.Libc, std.sys.SystemFs, std.sys.Random.Live, objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
-        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.notice.Sys, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live,
+system = "std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain, StandIn, ListStandIn" if sys.argv[2] == "stand" else """std.os.Libc, std.sys.SystemFs, std.sys.Random.Live, objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool,
+        ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.notice.Sys, ui_shell.times.Sys, ui_shell.times.Times.Live, ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live,
         ui_keys.Swift, ui_keys.Keys.Live, Clock, Live"""
 for f, n in [("fill_ext", 5), ("fill_stock_mac", 2)]:
     f = ws / "app" / (f + ".blood")
@@ -40,11 +39,9 @@ for f in (ws / "shell/ui_shell").glob("*.blood"):
     t = f.read_text(); n = re.sub(r'(?m)^@target\(os: "macos"\)\n@c_fn\(.*\)\n', "", t)
     if n != t: f.write_text(n)
 p = ws / "app/package.blood"; t = p.read_text()
-n = t.replace('symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*"').replace('Dep { name: "ui_shell", allow_ffi: true }', 'Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "ui_keys", allow_ffi: true, caps: [.Env, .Fs, .Random, .Stdio] }').replace('entry: "app.main"', 'entry: "app.fill_ext"')
+n = t.replace('symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*"').replace('entry: "app.main"', 'entry: "app.fill_ext"')
 if n.count("vulti_fill_*") != 1 or n.count('"ui_keys"') != 1 or n.count('"app.fill_ext"') != 1: sys.exit("lib: the app's package.blood is not as expected")
 p.write_text(n)
-k = ws / "shell/ui_keys/package.blood"; k.write_text(k.read_text().replace('    entry: "ui_keys.main"\n', ''))
-w = ws / "workspace.blood"; w.write_text(w.read_text().replace('"shell/ui_shell"', '"shell/ui_shell", "shell/ui_keys"'))
 # A static library carries nobody's frameworks or C: whoever links it names them (../build.sh).
 for f in ws.rglob("package.blood"):
     t = n = f.read_text()
