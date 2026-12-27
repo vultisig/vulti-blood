@@ -99,7 +99,7 @@ It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from versi
 | TLS 1.2 | taken | refused |
 | A relay with `http:` | anywhere | on this machine alone |
 
-**The login is iroh's first way now** (decided, as decision 55 has it): a signature of 16 bytes that TLS exports for this connection and our key, sent with the request; if the relay cannot use it, it sends its challenge as before and is answered. It wants TLS 1.3's exporter (RFC 8446, 7.5), 36 lines in `blood/net/tls/exporter.blood`: **new in the TLS, as a patch for the session that has it (`exporter/tls.patch`)**, which `stage.sh` puts in until it is there. Its secret lives as long as the session, as in rustls, and is zeroed with the others.
+**The login is iroh's first way now** (decided, as decision 55 has it): a signature of 16 bytes that TLS exports for this connection and our key, sent with the request; if the relay cannot use it, it sends its challenge as before and is answered. It wants TLS 1.3's exporter (RFC 8446, 7.5), 36 lines in `blood/net/tls/exporter.blood`: **new in the TLS**, read and taken in by the session that has it (e898a0aa), whose own checks pass with it; its handshake is no slower. Not measured: the new secret in freed memory. Its secret lives as long as the session, as in rustls, and is zeroed with the others.
 
 ## Tests
 

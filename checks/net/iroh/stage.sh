@@ -7,8 +7,6 @@ here=$(cd "$(dirname "$0")/../../.." && pwd)
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/net" "$1/verify"
 cp -r "$here/blood/net/iroh/quic" "$1/bquic"; cp -r "$here/blood/net/tls" "$1/net/tls"; cp -r "$here/blood/net/secure" "$1/net/secure"
-# The exporter, until it is in blood/net.
-[ -f "$1/net/tls/exporter.blood" ] || patch -s -d "$1/net" -p3 < "$here/reports/net/iroh/exporter/tls.patch"
 cp -r "$here/blood/mlkem" "$1/mlkem"
 rm -f "$1"/net/tls/hybrid_tests.blood "$1"/mlkem/*_tests.blood
 git -C "$2" archive v0.0.23 pkg/verify | tar x --strip-components=2 -C "$1/verify"
