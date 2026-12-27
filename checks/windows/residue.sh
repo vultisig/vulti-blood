@@ -8,7 +8,7 @@ t=$out/residue; mkdir -p "$t/key" "$t/ssh"; export MANY=1; export here ffi out W
 python3 "$ffi/residue_sessions.py" > "$t/sessions.plan"; for s in opening short list log activity quick sharing; do python3 "$ffi/residue_$s.py" > "$t/$s.in"; done
 "$GEN" 1 1 pairing | python3 "$ffi/residue_pairing.py" > "$t/pairing.in"; for g in emergency cosign; do "$GEN" 1 1 $g | python3 "$ffi/residue_inputs.py" $g "$t/$g.in" > /dev/null; done
 # `unsigned long` has 32 bits on Windows: an address does not fit. In the programs and in what they share.
-words='s/#include <pthread.h>//; s/unsigned long/unsigned long long/g; s/%lx-%lx/%llx-%llx/; s/\(int main(.*) {\)/\1 _setmode(1, _O_BINARY);/'; export words
+words='s/#include <pthread.h>//; s/unsigned long/unsigned long long/g; s/%lx-%lx/%llx-%llx/; s/\(int main(.*) {\)/\1 _setmode(1, _O_BINARY);/; s/^    for (int op = 0; op < (int)OPS; op++) for/    for (int op = 0; op < (int)OPS; op++) if (mine(op, FN[op].name)) for/'; export words
 sed "$words" "$ffi/residue_look.h" > "$t/residue_look.h"
 "$CC" --target=x86_64-pc-windows-msvc -O2 -c -o "$t/posix.obj" "$here/../../windows/ui_shell/c/posix.c"
 one() { s=$1; cd "$t"
@@ -20,7 +20,9 @@ one() { s=$1; cd "$t"
     x=; [ -n "$own" ] || x="posix.obj -lbcryptprimitives"
     "$CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-ld=lld -Wl,/NODEFAULTLIB:libcmt -Wl,/STACK:8388608 "$s.obj" $x "$out/hypotf.obj" "$out/libvulti_blood.a" -o "$s.exe" -lkernel32 -lsynchronization -lbcrypt -lws2_32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime || { echo "== $s: NOT LINKED"; return; }
     case $s in residue|residue_calls) a=() ;; residue_key) a=(key/share.json key/patterns) ;; residue_ssh) a=(ssh) ;; residue_sessions) a=(sessions.plan) ;; *) a=("${s#residue_}.in") ;; esac
-    r=0; WENV="MANY=1" timeout ${MOST:-600} "$W/wine.sh" "$s.exe" "${a[@]}" > "$s.out" 2>&1 || r=$?
+    r=0; if [ $s = residue_calls ] && [ -z "${CALL:-}" ]; then   # in four parts, side by side
+        for i in 0 1 2 3; do WENV="PART=$i" timeout ${MOST:-3000} "$W/wine.sh" "$s.exe" > "$s.out$i" 2>&1 & w="${w:-} $!"; done; for i in $w; do wait $i || r=$?; done; cat "$s".out[0-3] > "$s.out"
+    else WENV="MANY=1 ${CALL:+CALL=$CALL} ${REGISTERS:+REGISTERS=1}" timeout ${MOST:-600} "$W/wine.sh" "$s.exe" "${a[@]}" > "$s.out" 2>&1 || r=$?; fi
     case $s in residue) w='^  (ended|wiped, not ended|after )' ;; residue_key) w='^  (both ended|a damaged blob)' ;; residue_ssh) w='^  (the key share ended|SshShare ended|one that does not open|all ended)' ;;
         residue_sessions) w="^(all ended|ended|a reshare's last step refused|a session refused)" ;; *) w='^ *all ended' ;; esac
     grep -E "$w" "$s.out" | grep -v "after to_save" > "$s.none" || true; n=$(wc -l < "$s.none"); left=$(grep -vcE "nothing| 0 off the stack, +0 on it" "$s.none" || true)

@@ -6,7 +6,7 @@
 #   speed                      the app's calls, Blood beside the Rust
 # Test vaults and made-up keys alone. RUST: the folder of cargo's output.
 set -uo pipefail; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); p=$(cd "$1" && pwd) step=$2 t=$(mktemp -d); R=${RUST:-$root/target/win}; say() { echo "$@"; [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "$@" >> "$GITHUB_STEP_SUMMARY"; }
-rust() { (cd "$root/mac/differential" && CARGO_TARGET_DIR=$(cygpath -m "$R") CARGO_NET_GIT_FETCH_WITH_CLI=true cargo "$@"); }
+rust() { python3 "$here/cases_win.py" "$root" "$R/src" && (cd "$R/src/mac/differential" && CARGO_TARGET_DIR=$(cygpath -m "$R") CARGO_NET_GIT_FETCH_WITH_CLI=true cargo "$@"); }
 case $step in
 keys) bad=0; for w in make again off; do echo "== $w"; "$p/cng.exe" $w | tr -d '\r' | tee "$t/$w" || bad=1; say "keys, $w: $(tail -1 "$t/$w")"; done; exit $bad ;;
 walk) bash "$root/blood/ui_app/walk.sh" "$p/vulti.exe" "$t/walk" > "$t/said" 2>&1; r=$?; cat "$t/said"; say "walk: $(head -1 "$t/said")"
@@ -16,9 +16,9 @@ toolkit) (cd "$t" && timeout 300 "$p/smoke.exe") > "$t/said" 2>&1; r=$?; cut -c1
 fault) bad=0; D=$(cygpath -u "$LOCALAPPDATA")/CrashDumps Q=$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/WER; k='HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'
     # This machine is told to keep a dump of every program that fails; the control shows that it does.
     MSYS2_ARG_CONV_EXCL='*' reg add "$k" /v DumpType /t REG_DWORD /d 2 /f > /dev/null; there() { find "$D" "$Q" -iname "*$1.exe*" 2>/dev/null | wc -l; }
-    for x in n u a; do for e in fault-control fault; do b=$(there $e); "$p/$e.exe" $x > /dev/null 2>&1; r=$?; for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
-        [ $e = fault-control ] || [ $n = 0 ] || bad=1; done; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
-window) (cd "$t" && "$p/vulti.exe" plain x.png; "$p/vulti.exe" window w > w.txt 2>&1 & echo $! > pid; sleep 15; powershell -NoProfile -File "$(cygpath -w "$here/picture.ps1")" "$(cygpath -w "$t/window.png")"; kill "$(cat pid)"; head -20 w.txt); mkdir -p "$p/pictures"; cp "$t/window.png" "$p/pictures/" ;;
+    for x in n u a; do for e in fault-control fault; do b=$(there $e); r=$("$p/$e.exe" "!$x" 2>&1 | tr -d "\r"); for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(there $e)" = "$b" ] || break; sleep 1; done; n=$(($(there $e) - b)); say "fault $x, $e: exit $r, $n new files of Windows' error reporting"
+        if [ $e = fault ]; then [ $n = 0 ] || bad=1; elif [ $n = 0 ]; then say "  the control left nothing: this fault proves nothing"; [ $x = a ] || bad=1; fi; done; done; MSYS2_ARG_CONV_EXCL='*' reg delete "$k" /f > /dev/null; exit $bad ;;
+window) (cd "$t" && "$p/vulti.exe" plain x.png; "$p/vulti.exe" window w > w.txt 2>&1 & echo $! > pid; sleep 15; powershell -NoProfile -File "$(cygpath -w "$here/picture.ps1")" "$(cygpath -w "$t/window.png")" | tr -d '\r' | tee colours; kill "$(cat pid)"; head -20 w.txt); mkdir -p "$p/pictures"; cp "$t/window.png" "$p/pictures/"; say "window: $(cat "$t/colours")"; [ "$(cut -d' ' -f1 "$t/colours")" -gt 200 ] ;;
 rust) rust build --release --locked ;;
 cases) gen=$R/release/vb-mac-cases.exe; export gen p
     one() { r=$("$gen" $2 1 $1 | "$p/test.exe" 2>&1 | tr -d '\r'); echo "$1 seed $2: $(grep -E 'wrong$|FAILED|trap' <<< "$r" | tail -1); $(grep '^deepest' <<< "$r")"; }; export -f one

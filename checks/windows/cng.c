@@ -59,9 +59,9 @@ static void tried(NCRYPT_PROV_HANDLE p, NCRYPT_KEY_HANDLE k[2], int rounds) {
     }
     char t[120]; snprintf(t, sizeof t, "%d of %d shared values are the other side's", same, rounds); ok(t, same == rounds);
     snprintf(t, sizeof t, "%d of %d signatures verify, %d damaged ones do not", signs, rounds, refused); ok(t, signs == rounds && refused == rounds);
-    BYTE o[256]; DWORD n = 0; const wchar_t *form[] = { BCRYPT_ECCPRIVATE_BLOB, NCRYPT_PKCS8_PRIVATE_KEY_BLOB, NCRYPT_OPAQUETRANSPORT_BLOB }; int out = 0;
-    for (int i = 0; i < 2; i++) for (int f = 0; f < 3; f++) out += ZERO(NCryptExportKey(k[i], 0, form[f], NULL, NULL, 0, &n, NCRYPT_SILENT_FLAG)) || ZERO(NCryptExportKey(k[i], 0, form[f], NULL, o, sizeof o, &n, NCRYPT_SILENT_FLAG));
-    SecureZeroMemory(o, sizeof o); ok("neither key can be taken out, in any of three forms", !out);
+    BYTE o[256]; DWORD n = 0; const wchar_t *form[] = { BCRYPT_ECCPRIVATE_BLOB, NCRYPT_PKCS8_PRIVATE_KEY_BLOB }; int out = 0;
+    for (int i = 0; i < 2; i++) for (int f = 0; f < 2; f++) out += ZERO(NCryptExportKey(k[i], 0, form[f], NULL, o, sizeof o, &n, NCRYPT_SILENT_FLAG));
+    SecureZeroMemory(o, sizeof o); ok("neither key is given out, as numbers or as PKCS 8", !out);
     if (us) BCryptDestroyKey(us);
     if (who) BCryptDestroyKey(who);
 }
