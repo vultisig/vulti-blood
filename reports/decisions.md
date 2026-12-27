@@ -738,3 +738,11 @@ what v26.7 to v26.9 store on each platform, and must offer what those
 versions offer. The differences are listed in
 `reports/upgrade/pin-to-released.md` and worked off; the core stays
 compared against the Rust of the version whose format it reads.
+
+## 68. A Windows runner for the Windows app (2026-12-27)
+
+Asked: may the Windows session add a GitHub Actions workflow file to
+this repository. The owner: "yes". Limits set by the coordinator: this
+repository only; no secrets, signing, publishing or release; actions
+pinned by commit id; read-only permissions; test vaults only. The TPM
+and Windows Hello still need a real PC.
