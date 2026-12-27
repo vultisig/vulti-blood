@@ -1,0 +1,86 @@
+// words.pack says byte for byte what the translators' files say (checks/i18n/run.sh puts this into a workspace with reports/i18n/app.patch).
+// VB_WORDS: the folder of *.json; VB_PACK: the pack made of it.
+namespace app.i18n_tests
+
+fn env(name: str) -> str needs { std.sys.Env } { std.sys.Env.var(name) ?? "" }
+
+/// Every text of `a` is in `b`, the same bytes, and `b` has no other. Returns how many were compared.
+fn same(language: str, what: str, a: std.Map<str, str>, b: std.Map<str, str>) -> u64 needs { std.sys.Stdio } {
+    let (n, bad) = (0u64, 0u64)
+    for k in a.keys_view() {
+        n += 1
+        let x = a.get_view(k)
+        let y = b.get_view(k)
+        let ok = if x is .Some(s) { if y is .Some(t) { s == t } else { false } } else { false }
+        if !ok {
+            if bad == 0 { say("$language $what differs at: $k") }
+            bad += 1
+        }
+    }
+    if bad > 0 || a.len() != b.len() { say("$language $what: $bad differ, ${a.len()} in the files, ${b.len()} in the pack") }
+    assert bad == 0 && a.len() == b.len()
+    n
+}
+
+fn say(text: str) needs { std.sys.Stdio } { try { std.sys.Stdio.write_out("$text\n")? } catch { _ => () } }
+
+test "every key of every language: the pack's table is the files' table, and t, with and count say the same" {
+    provide { std.sys.Host, std.os.Libc } {
+        let (folder, pack) = (env("VB_WORDS"), std.sys.Fs.read(env("VB_PACK"))?)
+        let (texts, forms, said, languages) = (0u64, 0u64, 0u64, 0u64)
+        for l in app.words.LANGUAGES {
+            let a = app.words.Words.read(l, std.sys.Fs.read("$folder/$l.json")?) ?? app.words.Words.english()
+            let got = app.words.Words.read(l, pack[0..pack.len()])
+            if got.is_none() { say("$l: the pack has no table") }
+            let b = got ?? app.words.Words.english()
+            assert a.language == l && b.language == l
+            let t = same(l, "texts", a.one, b.one)
+            let f = same(l, "plural forms", a.many, b.many)
+            for k in a.one.keys_view() {
+                assert a.t(k) == b.t(k) && a.with(k, ["7", "東京 {0}"]) == b.with(k, ["7", "東京 {0}"])
+                said += 2
+            }
+            for both in a.many.keys_view() {
+                let en = both[0..both.rfind("|")?]
+                for n in [0u64, 1, 2, 4, 5, 12, 22, 25, 101] {
+                    assert a.count(n, en, ["x"]) == b.count(n, en, ["x"])
+                    said += 1
+                }
+            }
+            say("$l: $t texts, $f plural forms")
+            texts += t; forms += f; languages += 1
+        }
+        say("languages $languages, texts $texts, plural forms $forms, calls compared $said")
+        assert languages == 11
+    }
+}
+
+test "a pack that is cut short or is not one gives no table, and does not trap" {
+    provide { std.sys.Host, std.os.Libc } {
+        let pack = std.sys.Fs.read(env("VB_PACK"))?
+        for n in [0u64, 3, 4, 7, 8, 27, 100, 1000, pack.len() / 2] { assert app.words.Words.read("zh-Hans", pack[0..n]).is_none() }
+        assert app.words.Words.read("sv", pack[0..pack.len()]).is_none()
+        assert app.words.Words.read("keys", pack[0..pack.len()]).is_none()
+    }
+}
+
+test "the app takes a language's own file, else words.pack of its bundle" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("pack")?
+        defer dir.close_quiet()
+        let root = dir.path()
+        std.sys.Fs.make_dir_all("$root/Resources")?
+        std.sys.Fs.write("$root/Resources/words.pack", std.sys.Fs.read(env("VB_PACK"))?)?
+        std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nde-DE"))?
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(root.clone(), table) } {
+            let w = app.words()
+            let de = app.words.Words.read("de", std.sys.Fs.read("${env("VB_WORDS")}/de.json")?) ?? app.words.Words.english()
+            assert w.language == "de" && w.one.len() == de.one.len() && w.t("Lock") == de.t("Lock") && w.t("Lock") != "Lock"
+            std.sys.Fs.make_dir_all("$root/Resources/words")?
+            std.sys.Fs.write("$root/Resources/words/de.json", std.bytes.of_str("{\"Lock\":\"own\"}"))?
+            assert app.words().t("Lock") == "own"
+        }
+    }
+}
