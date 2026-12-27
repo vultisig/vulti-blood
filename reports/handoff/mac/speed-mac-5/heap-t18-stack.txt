@@ -1,0 +1,40 @@
+Process:         speed [6561]
+Path:            /private/tmp/*/speed
+Load Address:    0x1044d4000
+Identifier:      speed
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  zsh [6560]
+Target Type:     live task
+
+Date/Time:       2026-12-27 18:07:29.843 +0400
+Launch Time:     2026-12-27 18:07:26.425 +0400
+OS Version:      macOS 26.6 (25G72)
+Report Version:  7
+Analysis Tool:   /usr/bin/heap
+
+Physical footprint:         76.0M
+Physical footprint (peak):  272.7M
+Idle exit:                  untracked
+----
+
+Process 6561: 3 zones
+
+All zones: 641 nodes malloced - Sizes: 29632KB[1] 1040KB[18] 6KB[19] 5KB[8] 3.5KB[4] 2.5KB[3] 1.75KB[8] 1.5KB[1] 1.25KB[3] 1KB[3] 896[16] 640[4] 448[14] 320[31] 224[6] 160[121] 128[2] 112[65] 96[5] 80[131] 64[10] 48[14] 32[147] 16[7] 
+
+Found:  68 ObjC classes
+Derived 16 type names for non-objects from allocation backtraces
+
+-----------------------------------------------------------------------
+All zones: 641 nodes (49793360 bytes)
+
+   COUNT      BYTES       AVG   CLASS_NAME                                        TYPE    BINARY
+   =====      =====       ===   ==========                                        ====    ======
+       5   31410288  6282057.5   malloc in _RNvCs2rMKunhvKLd_5speed4main           C       speed
+      17   18104320  1064960.0   memalign in blood$std.rt.rt_host_alloc_aligned$84fd9c3dc8cf589c4480b8d05bce8f2d  C       speed
+      19     116736    6144.0   malloc in dyld::ThreadLocalVariables::instantiateVariable(dyld::ThreadLocalVariables::Thunk const&)  C++     libdyld.dylib
+      50      86368    1727.4   malloc in blood$std.rt.rt_host_alloc_aligned$84fd9c3dc8cf589c4480b8d05bce8f2d  C       speed
+     305      43712     143.3   malloc in blood$std.rt.block_new$1b1ae0cafe8b51fe90596ae7e6c25f57  C       speed
+      12       9792     816.0   realloc in blood$std.rt.buf_resize_realloc$f548adc328da3ed25a3a8b4f9f4e4551  C       speed
+      18       5760     320.0   malloc in blood$std.rt.cache_ext_new$be2daff3a122306d512d01471fef1832  C       speed

@@ -1260,6 +1260,24 @@ saw one instance with a random name; its sockets used this Mac's own addresses o
 (c) `nearby-copies.patch` applies; with it 26 of 26 broken copies are caught, exit 0; without it 19 of 21, exit 1
 (two copies had gone stale, not one; the patch mends both).
 
+**81** (Mac, 27 Dec, main `d01d1af4`, the library rebuilt into a fresh folder, fork 0.0.23, no patch, 10,000 made-up
+logins): `speed-mac-5.md` and folder. **What holds the 17 MB: one 1 MiB block for each of the 17 worker threads of
+Blood's thread pool, the thread's arena**, taken by `posix_memalign` in `std.rt.arena_block_new` when a worker starts
+and freed only when the thread ends; the workers were alive 60 s after everything had ended. Certain: count, size and
+stack agree (17 calls, 18,104,320 bytes, one stack: `pool_thread_entry > pool_worker_run > ... >
+worker_try_enter_with > arena_block_new > rt_host_alloc_aligned > posix_memalign`). Not the library's data, not
+macOS's cache. Zones line of "the log and the vault ended", MB in use / held / footprint over the start:
+`BLOOD_THREADS=1` 30.1 / 228.9, 232.9 / 39.1, 39.3; `=4` 33.1 / 232.9, 236.9 / 40.9; `=18` 47.2 / 252.9, 244.9 / 42.7,
+43.6; not set 47.2 / 252.9 / 43.8; the Rust 30.0 / 208.9 / 34.5 (30.0 is the vault file and the test's buffer). In
+the hold at 1 / 4 / 18 threads: 1,024 KB blocks 1 / 4 / 18 (one is the program's own); 6 KB blocks 1 / 5 / 19;
+threads 1 / 5 / 19; footprint 68.9 / 70.9 / 73.0 MB. Little of it is real memory: the footprint is about 4 MB higher
+at 18 threads than at 1 (1.9 of it stacks): about 13 MB taken but hardly touched. Address space only: 152.8 MB of
+reserved stacks for the 18 pool threads, 16 x 1 MiB `slab_chunk_new`, a 4 MiB `hot_ensure_table`. Linux's 0.2 MB: by
+reading, the same block comes from `mmap` there, which the allocator does not count. For speed-mac-4: Blood's "in
+use" without these: at rest 63 MB, not 80 (the Rust 56); locked 42, not 59 (the Rust 34); it explains little of the
+footprint gap (one thread: 136 at rest against 121, 209 locked against 179). Not measured: what fewer threads cost
+in speed.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

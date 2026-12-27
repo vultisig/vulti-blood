@@ -1,0 +1,22 @@
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 31.9 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 45.5 | 45.5 | 45.5 | rss 78.3 |
+|   zones: in use 69.2, held 84.9 |
+| unlocked | 45.7 | 45.7 | 45.7 | rss 79.4 |
+|   zones: in use 69.2, held 84.9 |
+| the first reconcile, its answer held | 136.5 | 218.8 | 136.5 | rss 257.2 |
+|   zones: in use 168.5, held 320.7 |
+| the list's index | 139.7 | 139.7 | 139.7 | rss 260.5 |
+|   zones: in use 173.8, held 324.7 |
+| at rest: the answer let go | 139.7 | 139.7 | 139.7 | rss 260.5 |
+|   zones: in use 110.8, held 260.7 |
+| a reconcile again, its answer let go | 240.3 | 241.3 | 240.3 | rss 364.0 |
+|   zones: in use 122.0, held 276.1 |
+| locked: the session ended | 238.1 | 241.4 | 238.1 | rss 365.1 |
+|   zones: in use 89.3, held 252.9 |
+| the log and the vault ended | 44.7 | 238.1 | 44.7 | rss 229.7 |
+|   zones: in use 47.5, held 252.9 |
+| all ended, later | 44.7 | 44.7 | 44.7 | rss 229.7 |
+|   zones: in use 47.5, held 252.9 |
