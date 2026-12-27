@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 182 are built, 27 in part, 12 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 182 are built, 27 in part, 7 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -20,20 +20,21 @@ the Secure Enclave are joined there; that part is compiled, and by its own words
 Backup, import, export and the emergency key's files go by the system's panels and Trash now (`app.host`); that has **not run on a Mac**.
 Group C's rows were counted again on the 27th, with the panels and with this device as a member of what another person shares.
 
-| Group | Built | In part | Not begun | Rows |
-|---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 65 | 17 | 7 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 36 | 2 | 4 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 39 | 2 | 1 | 42 |
-| **All** | **182** | **27** | **12** | **221** |
+| Group | Built | In part | Not begun | Not to be built here | Rows |
+|---|---|---|---|---|---|
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 65 | 17 | 6 | 1 | 89 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 36 | 2 | 1 | 3 | 42 |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 39 | 2 | 0 | 1 | 42 |
+| **All** | **182** | **27** | **7** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
-Rows 16 and 174, the Apple Watch, are not offered on a Mac by the Swift app either (D); they stay under "not begun", as nothing is to be built for them here.
+**Not to be built here**, five rows: 16 and 174, the Apple Watch, which the Swift app does not offer on a Mac either (D); 118, which the plan leaves in Swift, and 116, which waits for it;
+214, only in a build with iroh. "Not begun" is what is still owed.
 What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133, 156) is in part: A builds it now, with 19 and 20.
 
-## Nobody has these
+## Not to be built here
 
 
 - **16** Unlock by a co-signer (Apple Watch) near by. Needs Bluetooth and a watch.
@@ -88,37 +89,37 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 
 ## Every row
 
-**b** built, **p** in part, **–** not begun.
+**b** built, **p** in part, **–** not begun, **x** not to be built here.
 
-| Section | Built | In part | Not begun | Rows |
-|---|---|---|---|---|
-| First run and setup | 10 | 2 | 0 | 1 b, 2 b, 3 b, 4 p, 5 b, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
-| Unlock and lock | 7 | 4 | 4 | 13 b, 14 p, 15 p, 16 –, 17 p, 18 p, 19 –, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 –, 27 b |
-| Locked home and Get | 11 | 5 | 0 | 28 b, 29 b, 30 b, 31 b, 32 p, 33 b, 34 b, 35 p, 36 b, 37 p, 38 p, 39 p, 40 b, 41 b, 42 b, 43 b |
-| The list and search | 10 | 2 | 2 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 –, 50 b, 51 b, 52 b, 53 p, 54 p, 55 b, 56 –, 57 b |
-| Logins and editing | 14 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
-| Passwords and generator | 3 | 0 | 0 | 72 b, 73 b, 74 b |
-| One-time codes | 11 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
-| Passkeys | 3 | 0 | 0 | 86 b, 87 b, 88 b |
-| Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
-| Files, pictures and notes | 8 | 5 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 p |
-| Folders | 3 | 0 | 0 | 112 b, 113 b, 114 b |
-| Import and export | 3 | 0 | 2 | 115 b, 116 –, 117 b, 118 –, 119 b |
-| Backup | 5 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
-| Emergency key | 10 | 3 | 0 | 125 b, 126 b, 127 p, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 p, 135 b, 136 b, 137 b |
-| Decoy vault | 3 | 1 | 1 | 138 p, 139 –, 140 b, 141 b, 142 b |
-| Sharing | 10 | 0 | 1 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
-| Devices and joining | 8 | 1 | 0 | 154 b, 155 b, 156 p, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
-| Sync | 5 | 1 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
-| Inbox and reminders | 3 | 0 | 0 | 169 b, 170 b, 171 b |
-| Co-signers | 2 | 0 | 1 | 172 b, 173 b, 174 – |
-| SSH agent | 7 | 0 | 0 | 175 b, 176 b, 177 b, 178 b, 179 b, 180 b, 181 b |
-| Browser extension | 12 | 0 | 0 | 182 b, 183 b, 184 b, 185 b, 186 b, 187 b, 188 b, 189 b, 190 b, 191 b, 192 b, 193 b |
-| AutoFill (system) | 4 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
-| AI agent tools | 10 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
-| Health report | 4 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
-| Activity | 0 | 1 | 0 | 212 p |
-| Settings, help and the app itself | 6 | 2 | 1 | 213 p, 214 –, 215 b, 216 b, 217 b, 218 b, 219 p, 220 b, 221 b |
+| Section | Built | In part | Not begun | Not here | Rows |
+|---|---|---|---|---|---|
+| First run and setup | 10 | 2 | 0 | 0 | 1 b, 2 b, 3 b, 4 p, 5 b, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
+| Unlock and lock | 7 | 4 | 3 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 p, 19 –, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 –, 27 b |
+| Locked home and Get | 11 | 5 | 0 | 0 | 28 b, 29 b, 30 b, 31 b, 32 p, 33 b, 34 b, 35 p, 36 b, 37 p, 38 p, 39 p, 40 b, 41 b, 42 b, 43 b |
+| The list and search | 10 | 2 | 2 | 0 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 –, 50 b, 51 b, 52 b, 53 p, 54 p, 55 b, 56 –, 57 b |
+| Logins and editing | 14 | 0 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
+| Passwords and generator | 3 | 0 | 0 | 0 | 72 b, 73 b, 74 b |
+| One-time codes | 11 | 0 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
+| Passkeys | 3 | 0 | 0 | 0 | 86 b, 87 b, 88 b |
+| Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
+| Files, pictures and notes | 8 | 5 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 p |
+| Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
+| Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
+| Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
+| Emergency key | 10 | 3 | 0 | 0 | 125 b, 126 b, 127 p, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 p, 135 b, 136 b, 137 b |
+| Decoy vault | 3 | 1 | 1 | 0 | 138 p, 139 –, 140 b, 141 b, 142 b |
+| Sharing | 10 | 0 | 1 | 0 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
+| Devices and joining | 8 | 1 | 0 | 0 | 154 b, 155 b, 156 p, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
+| Sync | 5 | 1 | 0 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
+| Inbox and reminders | 3 | 0 | 0 | 0 | 169 b, 170 b, 171 b |
+| Co-signers | 2 | 0 | 0 | 1 | 172 b, 173 b, 174 x |
+| SSH agent | 7 | 0 | 0 | 0 | 175 b, 176 b, 177 b, 178 b, 179 b, 180 b, 181 b |
+| Browser extension | 12 | 0 | 0 | 0 | 182 b, 183 b, 184 b, 185 b, 186 b, 187 b, 188 b, 189 b, 190 b, 191 b, 192 b, 193 b |
+| AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
+| AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
+| Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
+| Activity | 0 | 1 | 0 | 0 | 212 p |
+| Settings, help and the app itself | 6 | 2 | 0 | 1 | 213 p, 214 x, 215 b, 216 b, 217 b, 218 b, 219 p, 220 b, 221 b |
 
 ## Built
 
