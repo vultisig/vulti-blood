@@ -1,0 +1,67 @@
+// Three doubts about a focus that comes back after a sheet (vulti/ui-a11y 5abc61af), as tests: all three fail there. Copy into pkg/ui of vultisig/blood to run.
+namespace ui.zz_focus_tests
+
+enum Msg { Open, Close, Clear, Typed(str), Pw { change: ui.FieldChange }, Drop }
+struct App { sheet: bool = false, opened: u64 = 0u64, plain: str = "", store: ui.Secrets, pw: ui.SecretText }
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.stack("root", ui.Box.fill(), |mut v| {
+        v.col("under", ui.Box.fill(), |mut v| {
+            v.field("search", "Search", s.plain, ui.FieldSpec {}, |move t| Msg.Typed(t))
+            v.button("delete", "Delete", .Open)
+        })
+        if s.sheet {
+            let st = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.srgb(0, 0, 0, 0.3)) })
+            v.stack("sheet", ui.Box { style: st, w: .Fill, h: .Fill }, |mut v| {
+                v.secret_field("pw", "Password", s.pw, false, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
+                v.button("ok", "OK", .Close)
+            })
+        }
+    })
+}
+fn on(mut s: App, move m: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let c = move cmds
+    match move m {
+        .Open => { s.sheet = true; s.opened += 1u64 }
+        .Close => s.sheet = false
+        .Clear => c.focus(ui.Id.none())
+        .Typed(t) => s.plain = t
+        .Pw { change } => { let _ = s.pw.apply_change(change) }
+        .Drop => ()
+    }
+    c
+}
+struct Rig { w: ui.Scene<Msg>, app: App, sh: ui.FakeShell }
+fn rig() -> Rig { let store = ui.Secrets.new(); let r = Rig { w: ui.Scene.open<Msg>(64, 400.0, 300.0), app: App { store, pw: store.text() }, sh: ui.FakeShell {} }; r.step(); r }
+fn Rig.step(mut r: Rig) { let _ = r.w.step_with(r.app, mut r.sh, ui.OutlineText {}, draw) }
+fn Rig.tell(mut r: Rig, move m: Msg) { ui.dispatch_with(mut r.w, mut r.app, move m, draw, on); r.step(); r.step() }
+fn Rig.key(mut r: Rig, k: ui.KeyIn) { r.w.input_with(mut r.app, .Key { key: k }, draw, on); r.step(); r.step() }
+fn Rig.focus(mut r: Rig, id: ui.Id) { r.w.input_with(mut r.app, .Focus { id }, draw, on); r.step() }
+fn under(k: str) -> ui.Id { ui.key("root").child("under").child(k) }
+fn sheet(k: str) -> ui.Id { ui.key("root").child("sheet").child(k) }
+
+test "held key: a key that closes the sheet presses the button under it again" {
+    let r = rig()
+    r.focus(under("delete")); r.key(.Enter)
+    assert r.app.sheet && r.app.opened == 1u64
+    r.focus(sheet("ok"))
+    r.key(.Enter)
+    assert !r.app.sheet && r.app.opened == 1u64
+    r.key(.Enter)
+    assert r.app.opened == 1u64
+}
+test "clear: what the app took the focus from while it was covered gets none" {
+    let r = rig()
+    r.focus(under("search")); r.tell(.Open)
+    r.tell(.Clear)
+    r.tell(.Close)
+    assert r.w.eph.focus.is_none()
+}
+test "rest: the rest of a secret typed when the sheet goes by itself is in no plain field" {
+    let r = rig()
+    r.focus(under("search")); r.tell(.Open); r.focus(sheet("pw"))
+    for c in [116u32, 101u32] { r.key(.Char { ch: c }) }
+    assert r.app.pw.len() == 2u64
+    r.tell(.Close)
+    for c in [115u32, 116u32] { r.key(.Char { ch: c }) }
+    assert r.app.plain == ""
+}
