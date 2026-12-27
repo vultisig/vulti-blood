@@ -27,13 +27,14 @@ fn marks(name: str) -> u32 {
 test "every name of the table is found, and no part of one for it" {
     let text: str = NAMES
     let all: [u8] = text
-    let at: u64 = 1
+    let at: u64 = 0
     let n: u64 = 0
     while at < all.len() {
-        let end = std.bytes.find_byte(all, at, all.len(), '\n')
-        assert marks(text[at..end]) != 0
+        if all[at] < 16 { at = at + 1 }
+        let end = at + 1 + all[at].to_u64() - 16
+        assert marks(text[at + 1..end]) != 0
         n = n + 1
-        at = end + 1
+        at = end
     }
     assert n == 10502 && marks("") == 0 && marks("ac.crm") == 0 && marks("bco") == 0
 }
