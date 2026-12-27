@@ -1,0 +1,93 @@
+--- a/mac/differential/src/slice.rs
++++ b/mac/differential/src/slice.rs
+@@ -26,7 +26,9 @@
+ pub const NOW: u64 = 1_800_000_000;
+ pub const DAY: u64 = 86_400;
+ 
+-pub fn password(r: &mut Rng) -> String {
++pub fn mark(m: &str, p: String) -> String { if p.is_empty() { p } else { format!("{m}{p}") } }
++pub fn password(r: &mut Rng) -> String { let p = password0(r); mark("Qz7PASSWxK", p) }
++fn password0(r: &mut Rng) -> String {
+     if r.chance(40) { return String::new(); }
+     if r.chance(6) {
+         // As the generator makes them.
+@@ -54,7 +56,7 @@
+ pub fn totp(r: &mut Rng) -> Totp {
+     let b32 = |r: &mut Rng, n: u64| -> String { (0..n).map(|_| b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[r.below(32) as usize] as char).collect() };
+     let n = r.below(70);
+-    let mut secret = b32(r, n);
++    let mut secret = format!("QZ7TOTPSECRETAAA{}", b32(r, n));
+     if r.chance(6) { secret = r.pick(&["", "a b c d", "MZXW6===", "mzxw6ytb", "0189", "é", "GEZDGNBVGY3TQOJQ", "====", "A"]).to_string(); }
+     Totp {
+         secret,
+--- a/mac/differential/src/entries.rs
++++ b/mac/differential/src/entries.rs
+@@ -19,7 +19,7 @@
+     Item {
+         kind: r.pick(&["card", "identity", "wifi", "note", "ssh", "secret", "", "new"]).into(),
+         title: some_text(r),
+-        fields: (0..r.below(7)).map(|_| (r.pick(&keys).to_string(), some_text(r))).collect(),
++        fields: (0..r.below(7)).map(|_| (r.pick(&keys).to_string(), crate::slice::mark("Qz7FIELDxK", some_text(r)))).collect(),
+         folder: r.pick(&["", "Taxes", " Taxes / /2025/", "../..", "a/b/c"]).into(),
+     }
+ }
+@@ -30,7 +30,7 @@
+         host: r.pick(&HOSTS).into(),
+         username: some_text(r),
+         password: password(r),
+-        notes: some_text(r),
++        notes: crate::slice::mark("Qz7NOTESxK", some_text(r)),
+         quick: r.chance(2),
+         created_at: when(r),
+         updated_at: when(r),
+@@ -39,7 +39,7 @@
+         totp: r.chance(3).then(|| totp(r)),
+         passkey: r.chance(8).then(|| Passkey {
+             rp_id: r.pick(&HOSTS).into(), credential_id: vec![1, 2, 3], user_handle: vec![], user_name: some_text(r), user_display_name: some_text(r),
+-            private_key: (0..32).map(|_| r.next() as u8).collect(), created_at: when(r),
++            private_key: { let mut k: Vec<u8> = (0..32).map(|_| r.next() as u8).collect(); k[..12].copy_from_slice(b"\x11Qz7PRIVKEYx"); k }, created_at: when(r),
+         }),
+         edit_of: r.chance(9).then(|| some_text(r)),
+         password_history: (0..r.below(12)).map(|_| PastPassword { password: password(r), replaced_at: when(r) }).collect(),
+--- a/mac/differential/src/emergency.rs
++++ b/mac/differential/src/emergency.rs
+@@ -50,7 +50,7 @@
+     let n = match (short, r.below(6)) { (true, _) => r.below(8), (_, 0) => 8, (_, 1) => 60 + r.below(10), (_, 2) => 100 + r.below(100), _ => 8 + r.below(20) };
+     let plain = r.chance(2);
+     let s: String = (0..n).map(|_| if plain { char::from(33 + r.below(94) as u8) } else { *r.pick_of(&['a', 'é', 'ß', '中', '€', '😀', '\u{301}', ' ', '-', 'Σ', 'İ', 'Ä']) }).collect();
+-    space(r) + &s + &space(r)
++    space(r) + "Qz7PHRASxK" + &s + &space(r)
+ }
+ 
+ /// A vault's name: `p` written otherwise, one that is refused, or another.
+--- a/mac/differential/src/reconcile.rs
++++ b/mac/differential/src/reconcile.rs
+@@ -170,7 +170,7 @@
+     }
+ }
+ fn date(r: &mut Rng) -> u64 { match r.below(40) { 0 => u64::MAX - r.below(3), 1 => 0, 2 => B + 100 + r.below(5), _ => B + r.below(12) } }
+-fn password(r: &mut Rng) -> String { if r.chance(12) { format!("a password that is longer than any text that lies in the entry {}", r.below(3)) } else { format!("pw{}", r.below(4)) } }
++fn password(r: &mut Rng) -> String { if r.chance(12) { format!("Qz7PASSWxK a password that is longer than any text that lies in the entry {}", r.below(3)) } else { format!("Qz7PASSWxK{}", r.below(4)) } }
+ fn code(r: &mut Rng) -> Option<vulti_core::totp::Totp> {
+     r.chance(4).then(|| {
+         if r.chance(9) { return vulti_core::totp::Totp::owner_marker(); }
+@@ -204,7 +204,7 @@
+         quick: r.chance(2), created_at: at.min(B + r.below(6)), updated_at: at, totp: code(r).filter(|t| t.piece == 0 || r.chance(20)),
+         login_url: r.chance(5).then(|| "https://login.bank.com/signin?action=login".into()),
+         second_factor: r.chance(5).then(|| Factor { method: r.pick(&["app", "sms"]).into(), detail: String::new() }), label: label(r), retired_at: if r.chance(6) { 99 } else { 0 },
+-        password_history: (0..if r.chance(3) { r.below(12) } else { 0 }).map(|_| Past { password: format!("pw{}", r.below(20)), replaced_at: B - 10 + r.below(12) }).collect(),
++        password_history: (0..if r.chance(3) { r.below(12) } else { 0 }).map(|_| Past { password: format!("Qz7PASSWxK{}", r.below(20)), replaced_at: B - 10 + r.below(12) }).collect(),
+         alt_hosts: if r.chance(8) { vec![host(r)] } else { vec![] }, ..E::default()
+     };
+     match r.below(24) {
+--- a/mac/differential/src/imports.rs
++++ b/mac/differential/src/imports.rs
+@@ -29,7 +29,7 @@
+ fn row(r: &mut Rng) -> LoginImportRow {
+     let (title, url, username, notes, otp) = (if r.chance(3) { address(r) } else { some_text(r) }, address(r), some_text(r), some_text(r), r.pick(&CODES).to_string());
+     LoginImportRow {
+-        title: maybe(r, 4, title), url: maybe(r, 5, url), username: maybe(r, 6, username), password: if r.chance(5) { String::new() } else { format!("pw{}", r.below(4)) },
++        title: maybe(r, 4, title), url: maybe(r, 5, url), username: maybe(r, 6, username), password: if r.chance(5) { String::new() } else { format!("Qz7PASSWxK{}", r.below(4)) },
+         notes: maybe(r, 2, notes), otp: maybe(r, 3, otp),
+     }
+ }

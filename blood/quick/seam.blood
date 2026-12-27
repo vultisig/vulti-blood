@@ -68,6 +68,8 @@ layer Platform: quick.DeviceKey needs { Host } {
         let n = Host.device_ecdh(peer, mut out)
         if n != 32 { fail error_of(n) }
     }
+    fn known(_input: [u8], _dst: [u8], mut _peer: [u8]) -> bool { false }
+    fn hashed(_input: [u8], _dst: [u8], _peer: [u8]) {}
 }
 
 // ------------------------------------------------------------ device keys
@@ -301,11 +303,13 @@ fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut
             s.write_json(mut res)
             return
         }
+        let q = text(c)?
+        defer std.text.zeroize(mut q)
         let found = if op == 12 {
             let recent = texts(b)?
-            quick.find_in_entries_ranked(list, recent, text(c)?)?
+            quick.find_in_entries_ranked(list, recent, q)?
         } else {
-            quick.find_in_entries(list, text(c)?)?
+            quick.find_in_entries(list, q)?
         }
         put_found(found, mut res)
         quick.wipe_found(mut found)
@@ -314,10 +318,12 @@ fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut
     if op == 13 {
         let .Some(doc) = quick.sjson.Doc.parse(a, quick.sjson.Limits {}) else { fail .Malformed }
         let .Some(it) = quick.entry.Item.from_json(doc.root()) else { fail .Malformed }
-        match quick.shared_item(it) {
-            .Some(x) => x.write_json(mut res),
-            .None => res.push_str("null"),
-        }
+        // Each held by an entry, whose wipe is the module's.
+        let given = quick.entry.Entry { item: .Some(move it) }
+        defer given.wipe_item()
+        let got = quick.entry.Entry { item: if given.item is .Some(i) { quick.shared_item(i) } else { .None } }
+        defer got.wipe_item()
+        if got.item is .Some(x) { x.write_json(mut res) } else { res.push_str("null") }
         return
     }
     if op == 14 {
@@ -346,7 +352,9 @@ fn call(op: i64, store: [u8], a: [u8], b: [u8], c: [u8], mut rng: quick.Rng, mut
         return
     }
     if op == 2 || op == 3 {
-        let found = if op == 2 { s.find(text(a)?)? } else { s.find_with_files(text(a)?)? }
+        let q = text(a)?
+        defer std.text.zeroize(mut q)
+        let found = if op == 2 { s.find(q)? } else { s.find_with_files(q)? }
         put_found(found, mut res)
         quick.wipe_found(mut found)
         return

@@ -696,6 +696,29 @@ fn records_together(r: &mut Rng, v: &V) {
     }
 }
 
+/// Records under each other's names, as a damaged log has them: two versions of one login and others beside them.
+fn swapped(r: &mut Rng, v: &V) {
+    for _ in 0..20 {
+        let l = VaultLog::new();
+        let e = E { id: "e".into(), deleted: false, updated_at: B, ..an_entry(r) };
+        l.add(v.written(&e));
+        l.add(v.written(&E { password: "newer".into(), updated_at: B + 1, ..e.clone() }));
+        for i in 0..r.below(4) { l.add(v.written(&E { id: format!("o{i}"), ..an_entry(r) })); }
+        let mut all: serde_json::Value = serde_json::from_slice(&json(&l)).unwrap();
+        let records = all["records"].as_object_mut().unwrap();
+        let names: Vec<String> = records.keys().cloned().collect();
+        let mut sealed: Vec<_> = names.iter().map(|n| records[n].clone()).collect();
+        sealed.rotate_left(1 + r.below(names.len() as u64 - 1) as usize);
+        for (n, s) in names.iter().zip(sealed) { records[n] = s; }
+        let bytes = serde_json::to_vec(&all).unwrap();
+        let l = log_of(63, &bytes).unwrap();
+        let u = v.session(65);
+        let on = On { u: (65, &u), v: (v.at, &v.v) };
+        if steady_reconcile(v, &l, B + 20) { for _ in 0..2 { let _ = reconcile(on, (63, &l), B + 20); } }
+        ends(63); ends(65);
+    }
+}
+
 /// Once, in every seed: a record of uses whose pairs are not pairs, and an item with photos to mirror.
 /// Found now and then by the drawn ones, so a broken copy could pass.
 fn exact(v: &V) {
@@ -772,6 +795,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     let (v, stranger) = (a_vault(20), a_vault(22));
     refusals(r, &v, &stranger);
     once(r, &v);
+    swapped(r, &v);
     meetings(r, &v, &stranger, scale);
     mirrors(r, &v, scale);
     many_batches(r, &v, &stranger);

@@ -32,6 +32,10 @@ FAULTS = {
     'batch-id-not-checked': ('log.blood', '                if batch_id(m) != b { fail .BadRetirement }\n', '', 'applying'),
     'batches-always-written': ('log.blood', '    if !m.is_empty() {\n        out.push_str(",\\"batches\\":")', '    if true {\n        out.push_str(",\\"batches\\":")', 'json_read_and_written'),
     'null-batches-taken': ('log.blood', '    if !n.is_map() { return .None }\n    let it = n.members()\n', '    if n.is_null() { return .Some(out) }\n    if !n.is_map() { return .None }\n    let it = n.members()\n', 'json_read_and_written'),
+    # held.blood
+    'held-capitals-lost': ('held.blood', '!text.is_empty() && !has_capital(text)', '!text.is_empty()', 'json_read_and_written'),
+    'held-last-capital-lost': ('held.blood', '    for i in 8 * n..b.len() { if b[i] & 0x60 == 0x40 { any = 1 } }\n', '', 'json_read_and_written'),
+    'held-last-digits': ('held.blood', '    for i in 4 * n..b.len() {', '    for i in 4 * n..0 {', 'json_read_and_written'),
     'split-by-record-only': ('log.blood', '    if !one_batch(retired) { retired.sort_by { a, b => std.text.cmp(a.value, b.value) } }\n', '', 'split'),
     'split-big-counts': ('log.blood', 'let big = if FRAME + takes > max { takes } else { 0 }', 'let big: u64 = 0', 'split'),
     'split-one-byte-more': ('log.blood', '- at.big > max && at.size > FRAME', '- at.big > max + 1 && at.size > FRAME', 'split'),
@@ -48,7 +52,7 @@ FAULTS = {
     'apply-keeps-unnamed': ('log.blood', '    if !delta.batches.is_empty() { log.drop_unnamed_batches() }\n', '', 'applying'),
     'apply-drops-always': ('log.blood', '    if !delta.batches.is_empty() { log.drop_unnamed_batches() }\n', '    log.drop_unnamed_batches()\n', 'applying'),
     'mend-every-time': ('log.blood', '    if log.mended { return }\n', '', 'mending'),
-    'mend-not-refiled': ('log.blood', '            if unhex(blob) is .Some(b) { let _ = log.add(b) }\n', '', 'mending'),
+    'mend-not-refiled': ('log.blood', '            if blob.sealed() is .Some(b) { let _ = log.add(b) }\n', '', 'mending'),
     'mend-keeps-records': ('log.blood', '    for id in proven { let _ = log.records.remove(id) }\n', '', 'mending'),
     'mend-id-not-checked': ('log.blood', 'let holds = batch_id(m) == b && ', 'let holds = ', 'mending'),
     'mend-list-not-checked': ('log.blood', '                if lists(batch.ids, id) {', '                if true {', 'mending'),
@@ -191,6 +195,9 @@ def main():
     # The harness as it is now, so that work on it does not disturb this.
     shutil.rmtree(os.path.join(scratch, 'harness'), ignore_errors=True)
     shutil.copytree(HERE, os.path.join(scratch, 'harness'), ignore=shutil.ignore_patterns('core-tests', 'results', 'target'))
+    # What src/bin/secrets.rs takes from beside it.
+    os.makedirs(os.path.join(scratch, 'harness-ct'), exist_ok=True)
+    shutil.copy(os.path.join(REPO, 'harness-ct/heap.rs'), os.path.join(scratch, 'harness-ct'))
     shutil.rmtree(os.path.join(scratch, 'sync'), ignore_errors=True)
     shutil.copytree(os.path.join(REPO, 'blood/sync'), os.path.join(scratch, 'sync'), ignore=shutil.ignore_patterns('.blood'))
     # Each lane starts from what run-tests.py built, not from nothing.

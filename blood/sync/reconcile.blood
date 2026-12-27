@@ -179,11 +179,16 @@ fn blank() -> Version { Version { record: "", entry: sync.vault.entry.Entry {} }
 fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
     let live: std.BTreeMap<str, bool> = std.BTreeMap.new()
     let at: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    let (found, rivals): (Vec<Version>, Vec<Vec<sync.vault.entry.Entry>>) = ([], [])
+    // All at their size at once: an entry takes over a kilobyte before its texts, so of 10,000 a list that
+    // grows takes twenty megabytes where eleven do, and leaves as many behind on its way.
+    let n = log.records.len()
+    let found: Vec<Version> = Vec.with_capacity(n)
+    let rivals: Vec<Vec<sync.vault.entry.Entry>> = Vec.with_capacity(n)
+    let proposals: Vec<Version> = []
     log.records.for_each { record, blob =>
         // Every name is the hash of what it names (`mend`).
         live.insert(record.clone(), true)
-        let sealed = unhex(blob) ?? []
+        let sealed = blob.sealed() ?? []
         let opened = try u.open_record_cached(sealed)
         match move opened {
             .Ok(x) => {
@@ -193,7 +198,9 @@ fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
                     // A locked device may only propose; anything else it
                     // writes is dropped.
                     if proposable(v.entry) {
-                        w.proposals.push(move v)
+                        // As a rule a few; past those, all may be.
+                        if proposals.len() == 64 { proposals.reserve(n - 64) }
+                        proposals.push(move v)
                     } else {
                         w.invalid = w.invalid + 1
                         w.drop.push(record.clone())
@@ -221,7 +228,10 @@ fn scan(mut u: sync.vault.UnlockedVault, log: VaultLog, mut w: Work) {
             },
         }
     }
+    w.proposals = move proposals
     // In the order of the ids.
+    w.winners = Vec.with_capacity(found.len())
+    w.rivals = Vec.with_capacity(found.len())
     at.for_each { _, i =>
         w.winners.push(std.mem.replace(mut found[i], blank()))
         w.rivals.push(std.mem.replace(mut rivals[i], []))
@@ -295,6 +305,7 @@ fn reconcile_with(mut u: sync.vault.UnlockedVault, vault: sync.vault.VaultPublic
     merge_rivals(u, vault, mut log, now, copies, mut w)?
     bare_markers(u, vault, mut log, mut w)?
     w.out.dropped = w.invalid
+    w.live = Vec.with_capacity(w.winners.len() + w.proposals.len())
     for i in 0..w.winners.len() {
         if w.winners[i].entry.deleted {
             w.out.deleted.insert(w.winners[i].entry.id.clone(), w.winners[i].entry.updated_at)
