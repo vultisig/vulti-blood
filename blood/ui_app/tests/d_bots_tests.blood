@@ -182,10 +182,9 @@ fn share(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, key_shar
 fn at(s: app.App, host: str, user: str) -> str { app.d_agent_tests.id_of(s, user, host) }
 
 /// `login_grant`, opened with the bot's key: the grant's JSON.
-fn opened(message: str, bot: app.device.Soft) -> str fails { app.call.Fault } {
-    let m = read(message)?
-    let b = m.bytes("grant")?
-    let e = app.call.bytes(256, |mut out| mac.grants.vb_mac_open_share_package_begin(bot.public, b, mut out))?
+fn opened(message: str, bot: app.device.Soft) -> str fails { app.call.Fault } { open_grant(read(message)?.bytes("grant")?, bot) }
+fn open_grant(b: [u8], bot: app.device.Soft) -> str {
+    let e = try { app.call.bytes(256, |mut out| mac.grants.vb_mac_open_share_package_begin(bot.public, b, mut out))? } catch { app.call.Fault { .. } => return "not opened" }
     let x: [u8; 32] = [0; 32]
     let shared = bot.shared_with(e)
     assert std.slice.copy_bytes(mut x, shared) == 32

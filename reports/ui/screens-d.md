@@ -10,11 +10,11 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 175-181 SSH agent | built: the setting and its lines, the agent's socket, keys made on this device and for two devices, a program's request with one check, another device's ask (Sign once, Allow for 15 minutes, Decline), the banner, the menu bar item. The asks go over every open way to this vault's other devices |
 | 182, 192, 194 Browser steps, Safari, AutoFill's switch | built: the steps for each browser, the extension's two folders and its host files, Safari's state, the way to the system's AutoFill settings |
 | 183-188, 190, 191 The browser's requests | built, open and locked. A save, an edit and a code while locked go into `core/inbox` for the next unlock, and Get finds them here at once |
-| 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner (`CodePieces`, `CodeAsks`), which are rows 80 to 82 |
+| 189 A 2FA code in the page | built: a code this device has whole, or joins from the open vault; one whose halves lie on two devices goes the whole way, from the page to the other device and back, both locked, in a test (`d_ways_tests`). The ask to an owner is group B's, joined here |
 | 193 Only Vulti's own helpers | built, over the shell's door |
 | 195-197 AutoFill | built, but not run on a Mac: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists), and the shell's class over it (`mac/ui-shell/extensions/AutoFill.m`, words and order from `core/fill_panel`, held to `screens/d_fill` in 29 states). The system's list is written after each rebuild of the quick store |
 | 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
-| 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
+| 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. A bot's ask, Allow and the sealed grant run over a member's real session in a test. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs with the site's screenshots (fetched when their page is on; no real one was), Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
 | 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is typed in a stand-in |
@@ -30,17 +30,14 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 | | Rows | Number |
 |---|---|---|
-| Built | 91, 104, 114, 175-188, 190-196, 198-205, 211, 213, 215-218, 220, 221 | 40 |
-| In part | 107-111, 189, 197, 206, 207, 219 | 10 |
+| Built | 91, 104, 114, 175-207, 211, 213, 215-218, 220, 221 | 44 |
+| In part | 107-111, 219 | 6 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
 |---|---|
 | 111 A note's and a row's menu | "Show in decoy" and "Add to decoy": no page of this app sets it yet (row 139) |
 | 107-110 Notes | an editor with looks for stretches of the text, which the toolkit gets (`notes-editor.md`). In its place is a cursor that the arrows move: no click into the text, no selection but all of it, no undo, no input methods or spelling, no bold or italic inside a line. "Show in decoy" in the note's menu is missing, as no page of this app has it. No picture was seen in a window |
-| 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
-| 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
-| 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
 | 219 Eleven languages | one menu word is from memory, one text is in English alone, days are counted in UTC |
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.

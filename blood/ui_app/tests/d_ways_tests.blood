@@ -1,0 +1,104 @@
+/// The helpers' asks that go to another device and come back, over a real session of automatic sync: a code whose halves lie on two devices, in a
+/// browser's page and in an AutoFill sheet, and a bot's logins. The other ends are group B's (`app.pieces`) and C's (`app.auto`).
+namespace app.d_ways_tests
+
+const T0: u64 = 1766700000
+
+fn door(mut o: app.setup_screens_tests.One, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, m: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let n = app.d_work_tests.lay(d, m)
+    for _ in 0..3 { o.turn(wire) }
+    app.d_work_tests.said(d, n)
+}
+fn part(t: str, from_: str, to: str) -> str { let a = t.find(from_) ?? { return "" }; let rest = t[a + from_.len()..].clone(); rest[0..rest.find(to) ?? rest.len()].clone() }
+
+@timeout(ms: 90000)
+test "a page's 2FA field while both devices are locked: the other one shows who asks, and its Share gives the field the code" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.pieces_tests.with_code(mut t.a, "elm.example", "ada", T0 + 10, false)
+        t.rounds(4)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(6)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+        let d = app.doors.desk()
+        assert app.system.open_front(mut t.b.w.s, d)
+        // The login, with no code and no word of a half that a page could use.
+        let q = door(mut t.b, d, r#"{"type":"query","host":"elm.example"}"#, t.wire)
+        assert q.contains(r#""username":"ada""#) && !q.contains(app.pieces_tests.WHOLE)
+        // Filled: the half goes, and the field waits by its number.
+        let u = door(mut t.b, d, r#"{"type":"used","host":"elm.example","username":"ada"}"#, t.wire)
+        let id = part(u, r#""codeId":""#, "\"")
+        assert !id.is_empty()
+        let asks = "{\"type\":\"code-ask-status\",\"id\":\"$id\"}"
+        assert door(mut t.b, d, asks, t.wire).contains(r#""state":"asking""#)
+        t.pass(2)
+        assert t.a.seen().contains("ada · 2FA") && t.a.w.press("Share") == ""
+        t.a.turn(t.wire)
+        t.rounds(2)
+        let got = door(mut t.b, d, asks, t.wire)
+        let code = (app.code_now(app.pieces_tests.code(0, app.pieces_tests.WHOLE), t.b.w.s.now) ?? app.Code { text: "none", period: 0, left: 0 }).text
+        assert got.contains(r#""state":"given""#) && part(got, r#""code":""#, "\"") == code
+        // A number that is nobody's.
+        assert !door(mut t.b, d, r#"{"type":"code-ask-status","id":"none"}"#, t.wire).contains("given")
+        app.system.close_front(mut t.b.w.s)
+        app.doors.end(move d)
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
+/// The next message as it is: `Channel.next` passes over those that no device of a vault is ever told.
+fn raw(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> Option<app.link.In> {
+    provide { app.link.Wire(wire, "Eve") } {
+        let f = app.link.Link.next(e.side.ch.sid, false, e.side.ch.got)?
+        e.side.ch.got += 1
+        try { let sealed = app.link.read(f)?.bytes("c")?; .Some(app.link.read(app.call.bytes(64 + sealed.len(), |mut out| mac.pairing.vb_mac_secure_session_open(e.side.ch.session, sealed, mut out))?)?) } catch { app.call.Fault { .. } => .None }
+    }
+}
+
+@timeout(ms: 90000)
+test "a bot's ask over its session: Allow sends it the grant after its package, sealed to its key, with the login it asked for alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let k = app.core_tests.soft_of(9)?
+        let t = app.auto_tests.Three.new(2, false)?
+        let e = app.share_host_tests.eve(move k)
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        app.auto_tests.change(mut t.a, "oak.example", T0 + 11)
+        assert app.member_tests.join(mut t.a, e, true)
+        let s = app.member_tests.state(t.a)
+        s.all = true
+        assert app.member_tests.set(mut t.a, s)
+        t.pass(2)
+        let mine = app.member_tests.mark(t.a)
+        assert app.member_tests.come(mut t, mut e, "Mac A", "a1a1", mine) && e.send(app.share_host_tests.hello("Bot", e.public, "a1a1", mine, "", 0, []), t.wire)
+        t.pass(3)
+        assert app.member_tests.hears(mut e, t.wire).0 == "share_package "
+        let id = app.member_tests.id_of(t.a, "elm.example")
+        let a = app.link.message("login_ask")
+        a.text("id", "11111111-2222-4333-8444-555555555555")
+        a.raw("logins", app.link.texts_json([id.clone()]))
+        a.text("purpose", "use")
+        a.text("reason", "a made-up reason")
+        assert e.send(move a, t.wire)
+        t.pass(2)
+        assert t.a.seen().contains("elm.example") && t.a.seen().contains("a made-up reason") && t.a.w.press("Allow") == ""
+        t.pass(4)
+        // What it hears: the grant, once as the answer and once with those that run, as from the Swift (AutoSync.swift 1943-1956).
+        let grants: u64 = 0
+        loop {
+            let m = raw(mut e, t.wire) ?? break
+            if m.t() != "login_grant" { continue }
+            grants += 1
+            let sealed = try { m.bytes("grant")? } catch { app.call.Fault { .. } => [] }
+            let plain = std.sync.Shared.with_mutex<app.device.Soft, str>(e.k, |mut soft: app.device.Soft| -> str { app.d_bots_tests.open_grant(sealed, soft) })
+            assert m.maybe("id") == .Some("11111111-2222-4333-8444-555555555555") && plain.contains("elm.example") && !plain.contains("oak.example")
+        }
+        assert grants == 2 && t.a.w.s.system.bots.model.pending.is_empty() && t.a.w.s.error.is_empty() && app.auto_tests.steps(t.a) == "kept "
+        e.end()
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
