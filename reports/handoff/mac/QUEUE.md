@@ -394,8 +394,12 @@ anywhere.
     `org.vulti.blood.screens`, and the network. Without the owner: does
     it link, start, show the first screen, and does the "software key"
     line stay away; quit; are the signed app's files, sockets and
-    keychain items untouched. Keep it OFF the network for this run unless
-    the cloud says otherwise (the Bonjour type is still the first app's).
+    keychain items untouched. The network may be ON (the cloud has
+    read the code: the Bonjour type stays the first app's on purpose; the
+    two apps find each other, the handshake is refused for unrelated
+    vaults, no vault data is sent). With both running, see that neither
+    shows the other as a device or asks anything before a code is scanned
+    (shell.md section 8, which now starts the app with no argument).
     **Needs the owner** (one Touch ID each): add a TEST vault, quit, open
     again, unlock. Test vaults only.
 
