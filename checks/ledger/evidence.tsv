@@ -46,7 +46,6 @@ mac	47	linux	part	blood/list_model/list_model_tests.blood	test "K sorts and sear
 mac	48	linux	part	blood/list_model/list_model_tests.blood	assert list(m, "", NAME, FILES) == "f2 f1"	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed
 mac	49	linux	yes	blood/ui_app/tests/ways_tests.blood	test "2FA by kind: the ways there are with their counts, one shows its logins, a kind takes it off, and nothing stays after Lock"	
 mac	50	linux	yes	blood/ui_app/tests/list_keys_tests.blood	test "a row says its signs in the Swift's order: the site, Recent, the username"	Recent mark; order of the group in list_model_tests
-mac	51	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	one row "2 accounts"; the site page only in the a11y sweep
 mac	52	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	a group folds; Show more in screens_tests long list
 mac	53	linux	yes	blood/ui_app/tests/d_rowmenu_tests.blood	test "a row's menu: Move to with the folder it is in shut, Share when others may have it, Rename and Delete of a folder; opened by	
 mac	54	linux	yes	blood/ui_app/tests/pills_tests.blood	test "the pill: the whole vault, what is shared, what the decoy shows; each its own list, line and help"	"with me" in with_me_tests
@@ -57,12 +56,10 @@ mac	58	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a save that is ref
 mac	59	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	
 mac	60	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockB edits a password, both sides compare it
 mac	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	edit.txt presses Delete twice; nothing asserts the login is gone
-mac	62	linux	part	blood/ui_app/tests/saves_tests.blood	test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes	Retire saved; Restore not exercised
 mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	again.txt compares the notes after reopening
 mac	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	addresses kept through the form; typing one and Get by it not tested
 mac	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo	grouping by label only; choosing or typing a label not tested
 mac	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	only the store's count without it; the switch and Get not tested
-mac	67	linux	part	blood/ui_app/tests/d_work_tests.blood	assert e.notes == "note" && e.password_history.len() == 1 && e.password_history[0].password == SECRET	old password kept on a change; page's list, reveal and copy not asserted
 mac	68	linux	yes	blood/ui_app/tests/uses_tests.blood	test "a login's page shows its uses; the menu to add has How to import"	
 mac	69	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	browser stubbed
 mac	70	linux	yes	blood/ui_app/tests/factor_tests.blood	test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays"	
@@ -70,7 +67,6 @@ mac	71	linux	yes	blood/ui_app/tests/held_tests.blood	test "saves that wait are t
 mac	72	linux	yes	blood/ui_app/tests/whole_tests.blood	test "a password that cannot be edited: Clear and Generate stand beside it, and Generate takes its place"	Generate on the form
 mac	73	linux	part	blood/genpass/genpass_tests.blood	let (q, _) = made(PasswordStyle { words: 3, digits: true, special: false }, stream(2, 64))?	core only; the form's controls are not pressed
 mac	74	linux	part	blood/genpass/genpass_tests.blood	assert strength_line(PasswordStyle {}) == "Takes about 11 years to guess."	core only; the form's strength line not asserted
-mac	75	linux	part	blood/ui_app/tests/rest_tests.blood	test "a page with a one-time code is one picture for as long as the code is the same"	code and countdown drawn; Copy code not pressed
 mac	76	linux	part	blood/ui_app/tests/scan_tests.blood	test "a setup code from a picture: into the login's form, with its site and name when they are empty; another code is refused"	picture read into the form; camera stubbed (camera_tests)
 mac	77	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	items.txt types a setup key and saves; code not compared
 mac	79	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	split over two devices; "Code on one device" switch not pressed
@@ -326,7 +322,6 @@ mac	112	looks	no	reports/handoff/mac/ui/parity-mac.md	| new-folder | yes | 58.47
 mac	112	mac	part	reports/handoff/mac/ui/parity-mac.md	| new-folder | yes | 58.47 | 99.98 | 59.65 | 99.99 | 23 | 8: text "New Folder", ink right	folder sheets pictured; none completed
 mac	113	looks	no	reports/handoff/mac/ui/parity-mac.md	| files-folder | yes | 11.92 | 16.44 | 20.81 | 27.18 | 94 | 592.5: button "Contract, PDF ·	
 mac	113	mac	part	reports/handoff/mac/ui/parity-mac.md	| files-folder | yes | 11.92 | 16.44 | 20.81 | 27.18 | 94 | 592.5: button "Contract, PDF ·	folder page pictured
-mac	114	mac	part	reports/handoff/mac/ui/system-mac-8.md	| 1, a quick pull in the Files list, a file onto a folder | slowly | 10 of 10 | 10 of 10 |	drag only (scripted, owner); move by menu not tried
 mac	119	looks	no	reports/handoff/mac/ui/parity-mac.md	| export-csv-ask | yes | 99.32 | 98.51 | 99.32 | 98.51 | 51 | 33.5: button "Cancel", ink r	
 mac	119	mac	part	reports/handoff/mac/ui/parity-mac.md	| export-csv-ask | yes | 99.32 | 98.51 | 99.32 | 98.51 | 51 | 33.5: button "Cancel", ink r	confirm alert pictured; no export
 mac	120	looks	no	reports/handoff/mac/ui/parity-mac.md	| backup-export | yes | 9.66 | 33.10 | 13.08 | 34.29 | 48 | 353: text "For when the code o	
@@ -387,7 +382,6 @@ mac	215	looks	no	reports/handoff/mac/ui/parity-mac.md	- Badges, "Linked" and "Ad
 mac	215	mac	part	reports/handoff/mac/ui/parity-mac.md	- `help` on list and home: whether a "?" shows depends on what was read before	help sheet pictured; (?) and Got it not tried
 mac	217	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Settings, About:** the words Docs, Privacy, Terms stand some 7 points	
 mac	219	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Lattice:** 1 pt #F7EEE6 → 0.5 pt #F9F0EB in the light; in the dark Blood's lines are t	light and dark colours differ; languages not compared
-mac	219	mac	part	reports/handoff/mac/ui/parity-mac.md	76 of the 79 states were compared, each light and dark	light and dark pictured; other languages not run in the app
 mac	220	mac	yes	reports/handoff/mac/ui/screens-mac.md	| 1 | **PASS** | First 640 by 760. Asked for 300 by 300: it became 460 by 600.	menus without New: row 3 of same table
 mac	221	mac	part	reports/handoff/mac/ui/a11y-mac-4.md	| New login, a password being typed, Return saves, four more letters |	Return, Esc tried; note shortcuts not; held Return flashes sheet
 android	1	built	yes	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	first-run help seen on the emulator; no phone
@@ -561,7 +555,6 @@ linux	46	linux	part	blood/list_model/list_model_tests.blood	test "a segment: fil
 linux	47	linux	part	blood/list_model/list_model_tests.blood	test "K sorts and searches logins"	shared screens' test; Linux host and services stood in
 linux	48	linux	part	blood/list_model/list_model_tests.blood	assert list(m, "", NAME, FILES) == "f2 f1"	shared screens' test; Linux host and services stood in
 linux	50	linux	part	blood/ui_app/tests/list_keys_tests.blood	test "a row says its signs in the Swift's order: the site, Recent, the username"	shared screens' test; Linux host and services stood in
-linux	51	linux	part	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	shared screens' test; Linux host and services stood in
 linux	52	linux	part	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	shared screens' test; Linux host and services stood in
 linux	53	linux	part	blood/ui_app/tests/d_rowmenu_tests.blood	test "a row's menu: Move to with the folder it is in shut, Share when others may have it, Rename and Delete of a folder; opened by	shared screens' test; Linux host and services stood in
 linux	54	linux	part	blood/ui_app/tests/pills_tests.blood	test "the pill: the whole vault, what is shared, what the decoy shows; each its own list, line and help"	shared screens' test; Linux host and services stood in
@@ -569,19 +562,16 @@ linux	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing
 linux	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	shared screens' test; Linux host and services stood in
 linux	57	linux	part	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	shared screens' test; Linux host and services stood in
 linux	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	shared screens' test; Linux host and services stood in
-linux	62	linux	part	blood/ui_app/tests/saves_tests.blood	test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes	shared screens' test; Linux host and services stood in
 linux	63	linux	part	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	shared screens' test; Linux host and services stood in
 linux	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	shared screens' test; Linux host and services stood in
 linux	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo	shared screens' test; Linux host and services stood in
 linux	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	shared screens' test; Linux host and services stood in
-linux	67	linux	part	blood/ui_app/tests/d_work_tests.blood	assert e.notes == "note" && e.password_history.len() == 1 && e.password_history[0].password == SECRET	shared screens' test; Linux host and services stood in
 linux	68	linux	part	blood/ui_app/tests/uses_tests.blood	test "a login's page shows its uses; the menu to add has How to import"	shared screens' test; Linux host and services stood in
 linux	70	linux	part	blood/ui_app/tests/factor_tests.blood	test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays"	shared screens' test; Linux host and services stood in
 linux	71	linux	part	blood/ui_app/tests/held_tests.blood	test "saves that wait are told over the list, each with what it would change; Update and Keep both do it, and the page goes with t	shared screens' test; Linux host and services stood in
 linux	72	linux	part	blood/ui_app/tests/whole_tests.blood	test "a password that cannot be edited: Clear and Generate stand beside it, and Generate takes its place"	shared screens' test; Linux host and services stood in
 linux	73	linux	part	blood/genpass/genpass_tests.blood	let (q, _) = made(PasswordStyle { words: 3, digits: true, special: false }, stream(2, 64))?	shared screens' test; Linux host and services stood in
 linux	74	linux	part	blood/genpass/genpass_tests.blood	assert strength_line(PasswordStyle {}) == "Takes about 11 years to guess."	shared screens' test; Linux host and services stood in
-linux	75	linux	part	blood/ui_app/tests/rest_tests.blood	test "a page with a one-time code is one picture for as long as the code is the same"	shared screens' test; Linux host and services stood in
 linux	76	linux	part	blood/ui_app/tests/scan_tests.blood	test "a setup code from a picture: into the login's form, with its site and name when they are empty; another code is refused"	shared screens' test; Linux host and services stood in
 linux	77	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	shared screens' test; Linux host and services stood in
 linux	79	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	shared screens' test; Linux host and services stood in
@@ -677,7 +667,6 @@ linux	210	linux	part	blood/ui_app/tests/files_tests.blood	Change password on sit
 linux	211	linux	part	blood/ui_app/tests/d_breach_tests.blood	the breach check: off until it is turned on; five digits of each password	shared screens' test; Linux host and services stood in
 linux	212	linux	part	blood/ui_app/tests/items_tests.blood	activity: each event's line, its device and time	shared screens' test; Linux host and services stood in
 linux	213	linux	part	blood/ui_app/tests/d_settings_tests.blood	Settings and the steps for each browser at every size of the window	shared screens' test; Linux host and services stood in
-linux	215	linux	part	blood/ui_app/tests/d_help_tests.blood	a help sheet at every size of the window: its button in sight	shared screens' test; Linux host and services stood in
 linux	216	linux	part	blood/ui_app/tests/d_settings_tests.blood	the help window draws every page at its smallest and its first size	shared screens' test; Linux host and services stood in
 linux	217	linux	part	blood/ui_app/tests/d_settings_tests.blood	Docs, a subject, Privacy and Terms at every size	shared screens' test; Linux host and services stood in
 linux	218	linux	part	blood/ui_app/tests/d_help_tests.blood	what went wrong is one alert over any screen, whole at every size	shared screens' test; Linux host and services stood in
@@ -1056,12 +1045,8 @@ watch	80	built	part	reports/handoff/ios/watch-1.md	**The watch app builds on the
 watch	80	linux	part	checks/watch/swift.sh	# The watch's Swift, compiled and run on Linux: its nine engine files as they are	code piece: engine over Blood; link, keychain, radios stood in
 watch	16	faster	part	reports/handoff/ios/watch-1.md	| cosignUnlock | 1038.24 | 319.12 | 0.31 |	core call in simulator, under load; no unlock on a watch
 watch	174	faster	part	reports/handoff/ios/watch-1.md	| enrollCosigner | 1091.70 | 388.07 | 0.36 |	core call in simulator only
-wear	80	built	part	reports/wear/plan.md	loads; 377,174 of the library's cases so far	arm64 core only, under qemu; app not run with it; no armv7
 mac	212	linux	yes	blood/actlog/activity_tests.blood	test "what is dated more than a day past its record comes last, and at most 100 are kept"	page lines in items_tests; decoy count in decoy_tests
-mac	78	linux	part	blood/ui_app/tests/reach_tests.blood	("78", "?coded>coded.example>Edit", "Remove code")	control reached; not pressed
 mac	209	linux	part	blood/ui_app/tests/reach_tests.blood	// 209: the core tells of a login that is not used once it has counted for half a year.	Retire pressed; "unused" is forced in the test
-mac	22	linux	part	checks/walks/faults/full_disk_tests.blood	test "a disk that refuses: the vault can be locked"	RED: with a refusing disk Lock never comes (walks fault 1, open)
-mac	22	built	part	checks/walks/faults/full_disk_tests.blood	test "a disk that refuses: the vault can be locked"	with a disk that refuses, Lock never comes (walks, open)
 mac	82	built	part	reports/ui/screens-b.md	| 82, both sides |	v26.9 differs: ask carries the vault mark; subdomain match; Decline
 mac	86	built	part	reports/ui/screens-b.md	| 86 | A passkey that comes from a member or a bot is refused (V-04)	v26.9 differs: refuses a passkey from a member or bot; per-vault list
 mac	87	built	part	reports/ui/screens-b.md	| 86, 87 | Only the vault in front is listed with the system	v26.9 differs: per-vault passkey list with the system
@@ -1381,3 +1366,22 @@ linux	204	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the 
 linux	205	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
 linux	206	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
 linux	207	built	part	reports/linux/plan.md	| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11.	helpers' door there; agent tools not tried on Linux
+mac	22	linux	yes	blood/ui_app/tests/full_disk_tests.blood	test "a disk that refuses: the vault locks and is wiped, by Lock, by time, as the Mac sleeps and as the app quits"	replaces walks fault 1: locks on a refusing disk; a hung save is locked over after 3 s
+mac	22	built	yes	blood/ui_app/saves.blood	/// How long a Lock waits for a save, in seconds, and in looks of 2 milliseconds.	mended on main; full or hung disk not yet tried on a Mac
+mac	51	linux	yes	blood/ui_app/tests/site_page_tests.blood	test "a site with two accounts, under its letter, is opened"	site page opened under a letter, rows asserted; with the list test in screens_tests
+linux	51	linux	part	blood/ui_app/tests/site_page_tests.blood	test "a site with two accounts, under its letter, is opened"	shared screens' test; Linux host and services stood in
+mac	62	linux	yes	blood/ui_app/tests/items_tests.blood	Retire takes a login out of the list, and Restore brings it back	Retire and Restore pressed, both asserted
+linux	62	linux	part	blood/ui_app/tests/items_tests.blood	Retire takes a login out of the list, and Restore brings it back	shared screens' test; Linux host and services stood in
+mac	67	linux	yes	blood/ui_app/tests/items_tests.blood	test "past passwords: Copy and Reveal of each give that one, and of one that is not there nothing"	each past password copied and revealed
+linux	67	linux	part	blood/ui_app/tests/items_tests.blood	test "past passwords: Copy and Reveal of each give that one, and of one that is not there nothing"	shared screens' test; Linux host and services stood in
+mac	75	linux	yes	blood/ui_app/tests/items_tests.blood	test "a login's code: Copy gives the one of this second; Remove code and Save take it out of the vault"	Copy at both ends of the half minute; drawing in rest_tests
+linux	75	linux	part	blood/ui_app/tests/items_tests.blood	test "a login's code: Copy gives the one of this second; Remove code and Save take it out of the vault"	shared screens' test; Linux host and services stood in
+mac	78	linux	yes	blood/ui_app/tests/items_tests.blood	test "a login's code: Copy gives the one of this second; Remove code and Save take it out of the vault"	Remove code and Save; gone from the vault
+linux	78	linux	part	blood/ui_app/tests/items_tests.blood	test "a login's code: Copy gives the one of this second; Remove code and Save take it out of the vault"	shared screens' test; Linux host and services stood in
+mac	114	mac	part	reports/handoff/mac/ui/system-mac-10.md	| Pulls, new | 90 | 30 | **0** | 0 |	drag only, posted events, toolkit e7ba34a6; 93b6799b lost 39/120 with keys taken; menu not tried
+mac	219	mac	part	reports/handoff/mac/i18n-mac.md	**The words are on screen in German and Japanese, out of `words.pack`**	light/dark seen earlier; German, Japanese in a window run; other eight not
+linux	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	help sheets sized (d_help_tests) and worded per system; host stood in
+ios	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	iOS words on help sheets checked on Linux; not sized or run as iOS
+android	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	Android words on help sheets checked on Linux; not run on Android
+windows	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	Windows words on help sheets checked on Linux; not run on Windows
+wear	80	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	replaces stale cite; app starts on emulator only, no watch; no armv7
