@@ -942,3 +942,34 @@ hybrid with shims. Figures are the named session's, on Linux unless said.
   QUEUE.md "Done": read the git log of the whole folder.
 - **Differences** (reports/ui/visual-differences.md): 14 rows; 14 is the
   list's keys kept on purpose.
+
+## Cloud state, 2026-12-27 07:25 UTC
+
+- Decisions 43 to 46 are in reports/decisions.md (copy of a revealed
+  password; file associations on; after the features a pass for speed,
+  memory and disk in which the Blood app must beat the Swift app;
+  motion between screens, nothing moving at rest). Owner's rule by the
+  Mac: no commit message holds an issue link or "owner/repo#N".
+- The 221 (C's count at 1e8fb3c2, Linux only): 182 built, 27 in part,
+  12 not begun. Checked on a Mac: 7, from an older build.
+- Main: a2aa8a89 (D), 69e7b0fe (C), shell's test-run Bonjour type next,
+  then B (forms), C (export's picture), A (Settings sheet, shared sheet
+  frame, helper/decoy, helper/scan, PIN 823e0d8e). Push turns as before;
+  a11y is under the rule too. After a change under mac/blood-ffi the
+  app's workspace.sh and fast tests run before a push (b56af4fb broke
+  main for 20 minutes).
+- Toolkit vulti/ui-all = 823e0d8e. Waiting: secure's one GO; a11y
+  28e6872f (segments as radio buttons); render 83610231 and system
+  36933d0b (countdown, caret, alert, popup, selection colour) wait for
+  the Mac's entries 50 and 52; render builds the motion set.
+- Mac: the real app started (one device, no vault: Touch ID is the
+  owner's); isolation holds; queue entries 50 to 60 added. Faults from
+  it: three vaults at once (the script's race, and a real hang with
+  equal device names: mend with networking), the secret field drops a
+  character (secure), the Mac's pushes are refused until the owner
+  allows them.
+- Upstream issue 13 was posted with the first draft; a correction waits
+  for the owner: reports/fork/upstream-issues-0.0.23/13-comment-for-8569.md.
+- Networking: a fresh Blood-Go parity run asked by the owner:
+  reports/net/parity-2.md to come.
+
