@@ -99,19 +99,19 @@ fn lines_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: 
             if hidden { app.look.eye(mut v, s.t(if open { "Hide" } else { "Reveal" }), open, c, .Reveal { key: key.clone() }) }
             app.look.copy(mut v, s.words.with("Copy {0}", [app.b.inline(s.words, label)]), s.copied == "$id/$key", c, .Copy { id: id.clone(), key: key.clone() })
         }
-        if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.dim); return }
+        if hidden && !open { app.look.say(mut v, "value", "••••••••••", app.look.BODY, ui.FACE_MONO, c.word); return }
         if hidden {
             // Drawn out of the toolkit's store and wiped after the frame; read out on this page, as in the Swift.
             // In a scroll of its own, twelve lines at most, or its height tells how many there are.
             if s.seen is .Some(cell) {
                 v.scroll("value", ui.Box { h: .Hug, max_h: 12.0 * app.look.SMALL * 1.3 }) { mut v =>
-                    v.secret_lines("in", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.dim), bg: .Some(ui.Color.clear()), border_w: 0.0 }) }, true)
+                    v.secret_lines("in", label, cell, ui.SecretEditorSpec { width: s.room(0.0), font: ui.Font.sized(app.look.SMALL, ui.FACE_MONO), style: v.style(ui.Style { color: .Some(c.word), bg: .Some(ui.Color.clear()), border_w: 0.0 }) }, true)
                 }
             }
             return
         }
         let text = first_lines(value, 3)
-        v.text_box("value", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.dim) }))
+        v.text_box("value", text, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.word) }))
         std.text.zeroize(mut text)
     }
     if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
