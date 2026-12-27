@@ -20,6 +20,8 @@ namespace app.look
     head: ui.Color, foot: ui.Color, edge: ui.Color, quiet: ui.Color, off: ui.Color
     /// A switch that is off.
     idle: ui.Color
+    /// The round button in a sheet's bar, and its arrow.
+    round: ui.Color, on_round: ui.Color
 }
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
@@ -33,7 +35,7 @@ pub fn ink(dark: bool) -> Ink {
             card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C), decoy: rgb(0xA8BCE8)
             box: rgb(0x190F10), rule: rgb(0x241B1C), raised: rgb(0x26191B), word: rgb(0xDBD9DA), dim: rgb(0x979292), note: rgb(0x948F8F)
             faint: rgb(0x524A4B), track: rgb(0x2C2122), notch: rgb(0x403637), picked: rgb(0xFF4F59), on_picked: rgb(0xFFFDFD), pale: rgb(0x261214), bar: rgb(0x222325), shine: rgb(0x473033)
-            head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626)
+            head: rgb(0x1F2224), foot: rgb(0x24282A), edge: rgb(0x393D3F), quiet: rgb(0x302A2C), off: rgb(0x83393D), idle: rgb(0x2E2626), round: rgb(0xFF2C4B), on_round: rgb(0xFFCDDA)
         }
     } else {
         Ink {
@@ -42,7 +44,7 @@ pub fn ink(dark: bool) -> Ink {
             card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E), decoy: rgb(0x4A5F8C)
             box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC), word: rgb(0x252425), dim: rgb(0x7C7778), note: rgb(0x807B7C)
             faint: rgb(0xB9B2B3), track: rgb(0xE5DCDD), notch: rgb(0xCFC6C7), picked: rgb(0xAF1328), on_picked: rgb(0xFEFEFE), pale: rgb(0xF4E3E5), bar: rgb(0xFDFCFC), shine: rgb(0xFFFFFF)
-            head: rgb(0xFEFDFD), foot: rgb(0xFFFFFF), edge: rgb(0xE6E6E6), quiet: rgb(0xFCF5F5), off: rgb(0xE2A0A5), idle: rgb(0xDCD5D6)
+            head: rgb(0xFEFDFD), foot: rgb(0xFFFFFF), edge: rgb(0xE6E6E6), quiet: rgb(0xFCF5F5), off: rgb(0xE2A0A5), idle: rgb(0xDCD5D6), round: rgb(0xC20021), on_round: rgb(0xFFF7F7)
         }
     }
 }
@@ -300,10 +302,10 @@ pub fn prompt_ink(c: Ink) -> ui.Color { mixed(c.high, if c.text.r > 0.5 { rgb(0x
 /// The way back on a sheet's bar.
 pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {
     v.stack(key, ui.Box.fixed(30.0, 30.0)) { mut v =>
-        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.primary), hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.8)) }), move msg)
+        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.round), hover_bg: .Some(c.round), pressed_bg: .Some(c.round.with_alpha(0.8)) }), move msg)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            symbol(mut v, "icon", sign, BODY, c.on_primary)
+            symbol(mut v, "icon", sign, BODY, c.on_round)
         }
     }
 }
