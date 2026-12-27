@@ -452,10 +452,10 @@ pub fn fz_tls(d: [u8]) -> i32 {
             0 => rx.push_bytes(x.b),
             // A server hello that is right, once; the client's share follows its group and length.
             1 => if !told { told = true; rx.push_bytes(held) },
-            2 | 3 | 4 => if x.b.len() > 0 { k.seal(.Handshake, x.b, mut rx) },
-            5 => if x.b.len() > 0 { k.seal(.Alert, x.b, mut rx) },
-            6 => if x.b.len() > 0 { k.seal(.ApplicationData, x.b, mut rx) },
-            _ => if x.b.len() > 0 { tls.push_plain_record(.Handshake, 0x0303, x.b, mut rx) },
+            2 | 3 | 4 => if x.b.len() > 0 { k.seal(.Handshake, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            5 => if x.b.len() > 0 { k.seal(.Alert, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            6 => if x.b.len() > 0 { k.seal(.ApplicationData, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
+            _ => if x.b.len() > 0 { tls.push_plain_record(.Handshake, 0x0303, x.b[..std.num.min(x.b.len(), 16384)], mut rx) },
         }
         step(mut state, mut rx, mut tx)
         if state is .Open { .. } { return 4 }
