@@ -63,7 +63,16 @@ Memory after Lock (`memory.py`, the real program): 24 walks, 5,537 steps, 182 pa
 Four walks run at once, so 4 is the least there is. The first pass missed three of these: the refused write, the wrong Delete and the cut text. The model and the choice of steps were made stricter for them;
 **the runs in the table above this were made before that, and would have missed such faults.** Two other copies of that pass broke nothing that can be seen (memory after Lock is `steps.py`'s; the core rebuilds past passwords by itself) and were replaced.
 
-The twenty copies of the screens sessions (`checks/walks/broken/b`) are harder: the model as it was in that two-hour run noticed 2 of the 19 that could be tried, in 45 seconds each (the twentieth, `04-list-stale`, does not apply to main any more). Rules for forms, Copy and Reveal, lists, files and notes are new since; the count with them is to come.
+The twenty copies of the screens sessions (`checks/walks/broken/b`) are harder. Up to 100 seconds each, on 4 cores:
+
+| The model | Noticed |
+|---|---|
+| of the two-hour run | 2 of the 19 that could be tried |
+| on the evening of 2026-12-27 | all 20: 18 by the walks; `04-list-stale` in a form that fits main as it is now, by the walks; `20-note-after-lock`, which nobody can see on the screen, by `memory.py` |
+
+They were not all counted in one pass: `16`, `18` and `20` were missed in the last whole pass, and noticed after the walks were given a step for each.
+**A count on the way there was wrong and is not used:** it said 19 of 20, but eleven or more of those were one false alarm of the model, which the unbroken app gave on the same walk. Since then an alarm counts only where the
+unbroken app is quiet on the same walk, and that showed further mistakes of the model.
 
 ## Not shown yet
 
