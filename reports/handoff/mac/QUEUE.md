@@ -1769,6 +1769,31 @@ commit also touches `android/ui_shell/workspace.sh`, `ios/ui_shell/workspace.sh`
 Not run: an unlock with the real keys (Touch ID); `push.sh`, `onlooker.py`, the Linux gate. For the coordinator: should
 a Mac release require `app.sh --driver` and the walks on `vulti-ui-driver`; the same cut for Linux and Windows?
 
+**101 (a) to (d)** (Mac, 28 Dec; main `351817e8`, pin `e7ba34a6`; `e83a66ea` for d): `ui/system-mac-12.md` and folder.
+(a) **The edit now survives Lock over a stuck save: 16 of 16** (4 each at `activity.bin`, `roster.json`, `main.log`,
+the slot; Lock 0.4 s after; locked after 2.1 to 3.1 s). While it waits the app shows only the usual list: no word
+that it is saving or that Lock was pressed; the locked home says nothing. Idle lock over a stuck save: locked while
+the save was held, the edit there 4 of 4. **A disk that never answers (4 runs): the vault STAYS OPEN IN MEMORY behind
+the locked home until the disk answers or the program ends**: copies of a made-up password in the program's memory:
+open 3; a normal Lock 0; Lock over the stuck save after 2, 30 and 90 s: 3; once the disk had answered: 0. Unlock in
+the same program waits on the picture-key page without a word and goes on when the disk answers, the edit there (2 of
+2). After the program is stopped and started again the vault is whole, **the edit is lost and nobody is told, 4 of
+4**; the save's half-made file stays in the vault folder, also after the next save (no made-up name or password
+readable in it). Limit: one rename held, not a disk hung in every call. Lock as the Mac sleeps: left to the owner.
+(b) Disk full, edit, Save, OK, Cancel, Lock: the locked home says "Error" / "Could not save the vault" / "OK", 6 of 6
+(HFS+ and APFS); locks in 0.03 to 0.04 s; the edit lost, the vault whole.
+(c) A bundle for the owner: 16,728,719 bytes, signed, verifies, not started. No file is new beside last night's: it
+has NO `Contents/Frameworks` and NO Safari socket: those need `--library` and `--plugin`. Tried in a scratch copy:
+German and Japanese from `words.pack`; Frameworks holds `libvulti_blood.dylib` (18,322,816 bytes), loaded also under
+the hardened signature; **FAULT in the Frameworks form: on a Mac the program does not see its arguments, so `window
+FOLDER` would open the app's real folder and keys instead of the test ones** (a normal start has none; one line in
+`one-args.diff`); `safari.sock` (mode 600) is made in the copy's own group folder only when `VultiSafari.appex` is in
+the bundle, answers a stand-in, refuses the same program under another identifier and path; the real `.appex` builds
+and signs, not run in Safari.
+(d) **`e83a66ea` is GOOD for the pin.** `sysprobe check` 74 ok, 0 failed, twice; smoke 9 of 9; pulls lost 0 of 120
+and clicks 0 of 200 with the helper taking the keys (31 and 14 had them taken mid-press), 0 and 0 without; the swiped
+page solid in 160 stills; the badge on the way back cut by 0 points (was 2 to 4).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

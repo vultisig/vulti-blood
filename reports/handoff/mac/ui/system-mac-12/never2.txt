@@ -1,0 +1,28 @@
+== the half-made file after a stop, and the next start
+  Lock: pressed
+  locked after 2.55 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  left on the disk: ['main/.activity.bin.blood-tmp-32858-653931780407053399']
+  after the next unlock: ['main/.activity.bin.blood-tmp-32858-653931780407053399']
+  after the next save: ['main/.activity.bin.blood-tmp-32858-653931780407053399']
+  its bytes: 364261 ; made-up names or passwords readable in it: 0
+== ask-activity.bin: held 60 s, Lock, Unlock pressed 5 s after
+  Lock: pressed
+  locked after 3.06 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  9 s after Retire the window says: ['software key', 'Open with your key', 'Choose the picture key you saved, or drop it here', 'Choose your key', 'Cancel', 'Lost your key? Use your code']
+  picture; password in memory: 3 in 814 MB
+  60 s: the disk answers
+  60 s after Retire the window says: ['software key', 'Emergency key', 'Your vault name', 'Vault name', 'Show', 'Open', 'Cancel']
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+== ask-main.log: held 60 s, Lock, Unlock pressed 5 s after
+  Lock: pressed
+  locked after 2.18 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  8 s after Retire the window says: ['software key', 'Open with your key', 'Choose the picture key you saved, or drop it here', 'Choose your key', 'Cancel', 'Lost your key? Use your code']
+  picture; password in memory: 3 in 801 MB
+  60 s: the disk answers
+  60 s after Retire the window says: ['software key', 'Emergency key', 'Your vault name', 'Vault name', 'Show', 'Open', 'Cancel']
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE

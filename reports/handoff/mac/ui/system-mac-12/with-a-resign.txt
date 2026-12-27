@@ -1,0 +1,50 @@
+== pulls-pull-front-1-real.txt
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (21 ms after the press), released yes, in the run 3, bent 0 (0 points) | real 0 idle 917
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (14 ms after the press), released yes, in the run 5, bent 0 (0 points) | real 0 idle 919
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (465 ms after the press), released yes, in the run 13, bent 0 (0 points) | real 0 idle 925
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (418 ms after the press), released yes, in the run 21, bent 0 (0 points) | real 0 idle 931
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (541 ms after the press), released yes, in the run 24, bent 0 (0 points) | real 0 idle 933
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (329 ms after the press), released yes, in the run 26, bent 0 (0 points) | real 0 idle 935
+dk J pull flick kept | press taken 1, key 1 active 1, resigned in it 1 (4 ms after the press), released yes, in the run 50, bent 0 (0 points) | real 0 idle 954
+== pulls-pull-front-2-real.txt
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (16 ms after the press), released yes, in the run 2, bent 0 (0 points) | real 3 idle 1009
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (429 ms after the press), released yes, in the run 4, bent 0 (0 points) | real 0 idle 1011
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (92 ms after the press), released yes, in the run 7, bent 0 (0 points) | real 0 idle 1013
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (323 ms after the press), released yes, in the run 12, bent 0 (0 points) | real 0 idle 1017
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (352 ms after the press), released yes, in the run 15, bent 0 (0 points) | real 0 idle 1019
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (104 ms after the press), released yes, in the run 18, bent 0 (0 points) | real 0 idle 1021
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (549 ms after the press), released yes, in the run 20, bent 0 (0 points) | real 0 idle 1024
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (127 ms after the press), released yes, in the run 25, bent 0 (0 points) | real 0 idle 1028
+dk J pull flick kept | press taken 1, key 1 active 1, resigned in it 1 (77 ms after the press), released yes, in the run 27, bent 0 (0 points) | real 0 idle 1030
+== pulls-pull-front-3-real.txt
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (475 ms after the press), released yes, in the run 1, bent 0 (0 points) | real 1 idle 1101
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (118 ms after the press), released yes, in the run 3, bent 0 (0 points) | real 0 idle 1103
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (459 ms after the press), released yes, in the run 13, bent 0 (0 points) | real 0 idle 1111
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (291 ms after the press), released yes, in the run 21, bent 0 (0 points) | real 0 idle 1118
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (511 ms after the press), released yes, in the run 23, bent 0 (0 points) | real 0 idle 1120
+dk J pull flick kept | press taken 1, key 1 active 1, resigned in it 1 (33 ms after the press), released yes, in the run 32, bent 0 (0 points) | real 0 idle 1126
+dk J pull flick kept | press taken 1, key 1 active 1, resigned in it 1 (93 ms after the press), released yes, in the run 36, bent 0 (0 points) | real 0 idle 1128
+== pulls-pull-front-4-real.txt
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (223 ms after the press), released yes, in the run 1, bent 0 (0 points) | real 1 idle 1193
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (145 ms after the press), released yes, in the run 5, bent 0 (0 points) | real 0 idle 1195
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (456 ms after the press), released yes, in the run 13, bent 0 (0 points) | real 0 idle 1202
+dk J pull slow kept | press taken 1, key 0 active 1, resigned in it 1 (345 ms after the press), released yes, in the run 16, bent 0 (0 points) | real 0 idle 1204
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (115 ms after the press), released yes, in the run 19, bent 0 (0 points) | real 0 idle 1206
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (371 ms after the press), released yes, in the run 21, bent 0 (0 points) | real 0 idle 1208
+dk J pull slow kept | press taken 1, key 1 active 1, resigned in it 1 (70 ms after the press), released yes, in the run 24, bent 0 (0 points) | real 0 idle 1210
+dk J pull flick kept | press taken 1, key 1 active 1, resigned in it 1 (66 ms after the press), released yes, in the run 45, bent 0 (0 points) | real 0 idle 1229
+== taps-pull-front-1-real.txt
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (49 ms after the press), released yes, in the run 24, bent 0 (0 points) | real 0 idle 223 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (78 ms after the press), released yes, in the run 26, bent 0 (0 points) | real 0 idle 225 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (30 ms after the press), released yes, in the run 30, bent 0 (0 points) | real 0 idle 228 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (2 ms after the press), released yes, in the run 33, bent 0 (0 points) | real 0 idle 231 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (80 ms after the press), released yes, in the run 40, bent 0 (0 points) | real 0 idle 236 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (95 ms after the press), released yes, in the run 45, bent 0 (0 points) | real 0 idle 239 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (85 ms after the press), released yes, in the run 47, bent 0 (0 points) | real 0 idle 241 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (93 ms after the press), released yes, in the run 65, bent 0 (0 points) | real 0 idle 256 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (50 ms after the press), released yes, in the run 69, bent 0 (0 points) | real 0 idle 259 | Add vault
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (43 ms after the press), released yes, in the run 82, bent 0 (0 points) | real 0 idle 269 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (90 ms after the press), released yes, in the run 84, bent 0 (0 points) | real 0 idle 270 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (22 ms after the press), released yes, in the run 95, bent 0 (0 points) | real 0 idle 280 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (80 ms after the press), released yes, in the run 100, bent 0 (0 points) | real 0 idle 283 | Cancel
+dk J tap-held kept | press taken 1, key 1 active 1, resigned in it 1 (96 ms after the press), released yes, in the run 106, bent 0 (0 points) | real 0 idle 289 | Cancel

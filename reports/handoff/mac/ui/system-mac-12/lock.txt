@@ -1,0 +1,166 @@
+== base: Lock with nothing held; a made-up password of the vault looked for in the program's own memory
+  open: 3 in 998 MB
+   press =Lock -> NOT FOUND
+  locked, 2 s: 3 in 998 MB
+  locked, 12 s: 3 in 925 MB
+== lk-activity.bin-1: Retire, the rename to activity.bin held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.55 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104387.143 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-roster.json-1: Retire, the rename to roster.json held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.66 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104423.101 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-main.log-1: Retire, the rename to main.log held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.18 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104458.639 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-slots-1: Retire, the rename to slots/ held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.0 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104493.755 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-activity.bin-2: Retire, the rename to activity.bin held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.16 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104529.530 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-roster.json-2: Retire, the rename to roster.json held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.16 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104564.512 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-main.log-2: Retire, the rename to main.log held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.28 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104599.507 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-slots-2: Retire, the rename to slots/ held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.02 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104634.673 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-activity.bin-3: Retire, the rename to activity.bin held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.1 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104670.652 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-roster.json-3: Retire, the rename to roster.json held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.01 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104706.689 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-main.log-3: Retire, the rename to main.log held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.05 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104742.722 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-slots-3: Retire, the rename to slots/ held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.0 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104778.737 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-activity.bin-4: Retire, the rename to activity.bin held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 3.04 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104814.639 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-roster.json-4: Retire, the rename to roster.json held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.05 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104850.618 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-main.log-4: Retire, the rename to main.log held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.06 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104885.671 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== lk-slots-4: Retire, the rename to slots/ held 9 s, Lock 0.4 s after
+  before Lock, the list, as always
+  Lock: pressed
+  locked after 2.16 s; only the list, as always
+  the locked home says beside its usual words: nothing
+   ['held 9 s', '820104920.658 let go'] ; the home after the disk answered: nothing new
+  files changed since before the edit: ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+SUM [('base()', None), ("lock('activity.bin',1)", True), ("lock('roster.json',1)", True), ("lock('main.log',1)", True), ("lock('slots/',1)", True), ("lock('activity.bin',2)", True), ("lock('roster.json',2)", True), ("lock('main.log',2)", True), ("lock('slots/',2)", True), ("lock('activity.bin',3)", True), ("lock('roster.json',3)", True), ("lock('main.log',3)", True), ("lock('slots/',3)", True), ("lock('activity.bin',4)", True), ("lock('roster.json',4)", True), ("lock('main.log',4)", True), ("lock('slots/',4)", True)]
