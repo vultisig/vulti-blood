@@ -46,15 +46,17 @@ Cannot: an exception message or stack already logged; root; what the system dump
 ## Windows (not run; Wine has no error reporting to test against)
 
 - [ ] At start: `SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX)`;
-      `WerAddExcludedApplication(L"<exe name>", FALSE)`; `WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP)`.
+      `WerSetFlags(WER_FAULT_REPORTING_FLAG_NOHEAP)`; `_set_abort_behavior` so that `abort` asks for no report.
+- [ ] **Not** `WerAddExcludedApplication` while another app has the same exe name (the released one does): it is keyed
+      by the name alone, stays set, and would switch off that app's reports too.
 - [ ] `SetUnhandledExceptionFilter` with a filter that calls `TerminateProcess`, set after the runtime's (which already
       does so for a program: read in the source).
 - [ ] stderr to `NUL`.
 - [ ] Secrets held long: `WerRegisterExcludedMemoryBlock` on their blocks.
-- [ ] No `/GS` or CRT `abort` path in our C that fast-fails past the filter, or it is covered by the exclusion above.
+- [ ] No `/GS` or CRT `abort` path in our C that fast-fails past the filter.
 
 Cannot: an administrator's `LocalDumps` setting (full memory dumps); a system crash dump and the hibernation file hold
-memory; a fast-fail never reaches the filter.
+memory; a fast-fail never reaches the filter, and without the exclusion it can still be reported.
 
 ## macOS, iOS (not tried)
 

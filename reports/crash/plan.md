@@ -41,7 +41,7 @@ Three calls first in `main`, or at the library host's start (`checks/crash/secre
 |---|---|---|
 | Linux | 1, 2, 3 (run). Also the helpers that hold vault data | root; swap and hibernation |
 | Android | 1; 3 without passing the signal on; a Java uncaught-exception handler that exits without calling the default | **not tried.** Without 3 the system writes a tombstone with registers and memory near them, `dumpable` or not (from knowledge) |
-| Windows | the runtime's filter already ends the process itself, so WER should not see a program's crash (read in the source); add `WerAddExcludedApplication` | **not run.** An administrator can force local dumps |
+| Windows | the runtime's filter already ends the process itself, so WER should not see a program's crash (read in the source); no per-exe exclusion (`switch-off.md`) | **not run.** An administrator can force local dumps |
 | macOS, iOS | `RLIMIT_CORE` 0; hardened runtime, no `get-task-allow`; 3 | **needs a Mac**, below |
 
 **Apple.** The system writes a crash log by itself when a signal ends a process: all threads' stacks as addresses and
