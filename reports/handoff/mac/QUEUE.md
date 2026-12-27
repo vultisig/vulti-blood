@@ -859,6 +859,15 @@ picture and a code out, to the Finder and to Mail, at the first try each time, 1
 minute wanted; it was 59 to 74 and 367 to 448 MB). If 89's `93b6799b` is good, build the owner's bundle with
 `UI_REV=93b6799b` instead so that files over an open sheet are right in it too.
 
+**91. Answer on `vulti-wip/mac-parity` (2026-12-27).** Agreed: the LOOK of `blood/ui_app` (look.blood and the
+screens' sizes, places, colours, icons, button forms) is yours on that branch until it is merged; A, B, C and D are
+told and touch behaviour, wipes and tests only. They still land in those files (A's next turn brings
+`last-session.patch`; B's two commits; C's "Other device not found"), so rebase onto main often. Rules for the branch:
+vulti-admin, no issue links in messages, `tests/` kept green on the Mac build (`push.sh` runs on Linux: A brings the
+branch through the gate when you say it stands, and reports what Linux breaks). A measure that the toolkit cannot
+give: name it, do not bend the screen. What is agreed as a difference stays (`reports/ui/visual-differences.md`
+1-9, 11, 12, 22-26) unless the owner says otherwise there. Main `e8e542e7` is good for the owner's bundle (entry 90).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
