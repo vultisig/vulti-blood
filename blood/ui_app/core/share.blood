@@ -12,7 +12,7 @@ const WORD: str = "share"
 /// Seconds without a word before a device that got its package is given up.
 const WAIT: u64 = 120
 /// `ShareOps.maxSave`, `maxSaves`
-const SAVE_MOST: u64 = 65536
+pub const SAVE_MOST: u64 = 65536
 const SAVES_MOST: u64 = 256
 
 pub const OWN: str = "This is your own vault"
@@ -45,12 +45,7 @@ pub struct Host {
     said: Option<bool> = .None
     /// The number of the package it holds.
     held: u64 = 0
-    saves: Vec<Vec<u8>> = []
-    looked: u64 = 0
-    good: Vec<Vec<u8>> = []
-    ids: Vec<str> = []
-    entries: std.bytes.Bytes = std.bytes.Bytes.new()
-    entries_of: u64 = 0
+    taking: Taking = Taking {}
     digest: str = ""
     version: u64 = 0
     until: u64 = 0
@@ -64,7 +59,7 @@ pub struct Host {
 
 pub fn Host.on(h: Host) -> bool { h.step != .Off }
 pub fn Host.code(h: Host) -> str { if h.step == .Code { h.side.qr.clone() } else { "" } }
-pub fn Host.end(mut h: Host) { h.side.end(); h.entries.zeroize(); h = Host {} }
+pub fn Host.end(mut h: Host) { h.side.end(); h.taking.end(); h = Host {} }
 /// Tells the other side why, and ends.
 pub fn Host.fail_with(mut h: Host, why: str) needs { app.link.Link } { h.side.fail_with(why); h.end() }
 
@@ -159,7 +154,13 @@ fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app
                 s.change_one(app.shares.record(next, s.now)?, .Sharing { then: .Shared { n: h.n } })
                 return
             }
-            .Taking => { take_one(mut s, mut h)?; return }
+            .Taking => {
+                if !h.taking.step(s)? { return }
+                let record = h.taking.finish(mut s)?
+                h.step = .Saving
+                keep(mut s, record, .Sharing { then: .Shared { n: h.n } })
+                return
+            }
             .Saving | .Sealing => return
             .Refused => {
                 // The line over the list says why it was refused.
@@ -209,16 +210,12 @@ fn hello(mut s: app.App, mut h: Host, m: app.link.In) needs { app.device.Disk, a
     h.member = there ?? mac.sharing.Member {}
     // No further ahead than an hour.
     h.held = std.num.min(app.beside.number(m, "seq"), s.now + 3600)
-    let all = m.list("saves")
-    for i in 0..std.num.min(all.len(), SAVES_MOST) {
-        let b = try { std.enc.base64_decode_vec(all[i], .Standard)? } catch { std.Malformed { .. } => continue }
-        if !b.is_empty() && b.len() <= SAVE_MOST { h.saves.push(b) }
-    }
+    h.taking = Taking { member: id.clone(), name: h.member.name.clone(), saves: saves_in(m) }
     // The same device with a new key of its own: the package is sealed to that one.
-    let new_key = h.member.key != key
+    if h.member.key != key { h.taking.key = .Some(key.clone()) }
     h.member.key = key
-    h.step = if new_key || !h.saves.is_empty() { .Taking } else { .Saved }
-    if !new_key && h.saves.is_empty() { waiting(mut s, h) }
+    h.step = if h.taking.key.is_some() || !h.taking.saves.is_empty() { .Taking } else { .Saved }
+    if h.step == .Saved { waiting(mut s, h) }
 }
 
 /// A P-256 public key, as a device key must be (`isDeviceKey`).
@@ -227,33 +224,64 @@ fn is_key(k: [u8]) -> bool {
     try { let _ = seal.PublicKey.from_bytes(k)?; true } catch { _ => false }
 }
 
-/// One of its saves (`takeIn`): one that would change a login that is not shared with it is dropped. After the last, those
-/// that may join do, each marked as shared with it.
-fn take_one(mut s: app.App, mut h: Host) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let state = app.shares.state(s.open)
-    if h.looked < h.saves.len() {
-        if h.entries_of != s.open.version { h.entries.zeroize(); h.entries = app.shares.entries_frame(s.open.contents.entries); h.entries_of = s.open.version }
-        let save = h.saves[h.looked].clone()
-        h.looked += 1
-        let theirs = state.clone()
-        theirs.for_member(h.member.id)
-        let f = app.shares.state_frame(theirs)
-        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, h.entries, f, mut out))? != 1 { return }
-        let b = app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?
-        let i = mac.wire.In.new(b)
-        h.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
-        h.good.push(save)
-        return
-    }
-    h.entries.zeroize()
-    for g in h.good { app.session.add(s.open.stored.log, g)? }
-    let next = if h.ids.is_empty() { state.clone() } else { app.shares.accepted(state, h.member.id, h.ids)? }
-    if next.place(h.member.id) is .Some(k) { next.members[k].key = h.member.key.clone() }
-    if !h.saves.is_empty() { let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "saves_taken", name: h.member.name.clone(), count: h.saves.len() }], s.now) }
-    h.step = .Saving
-    let then: app.Then = .Sharing { then: .Shared { n: h.n } }
-    if next == state { s.change([], move then) } else { s.change_one(app.shares.record(next, s.now)?, move then) }
+// ------------------------------------------------------- a member's saves
+
+/// What a member saved, on its way into the vault (`VaultSession.takeIn`). SECRET: the entries. `member` "": nobody knows
+/// whose they are, since another device carried them.
+pub struct Taking {
+    member: str = "", name: str = ""
+    /// Its device's new key, if it made one.
+    key: Option<Vec<u8>> = .None
+    saves: Vec<Vec<u8>> = []
+    looked: u64 = 0
+    good: Vec<Vec<u8>> = []
+    ids: Vec<str> = []
+    entries: std.bytes.Bytes = std.bytes.Bytes.new()
+    entries_of: u64 = 0
 }
+pub fn Taking.end(mut t: Taking) { t.entries.zeroize(); t = Taking {} }
+
+pub fn saves_in(m: app.link.In) -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    let all = m.list("saves")
+    for i in 0..std.num.min(all.len(), SAVES_MOST) {
+        let b = try { std.enc.base64_decode_vec(all[i], .Standard)? } catch { std.Malformed { .. } => continue }
+        if !b.is_empty() && b.len() <= SAVE_MOST { out.push(b) }
+    }
+    out
+}
+
+/// Looks at the next of them: one that would change a login that is not shared with the member is dropped. True: all are
+/// looked at. One in a round, since each reads every entry.
+pub fn Taking.step(mut t: Taking, s: app.App) -> bool fails { app.call.Fault } {
+    if t.looked >= t.saves.len() { return true }
+    if t.entries_of != s.open.version { t.entries.zeroize(); t.entries = app.shares.entries_frame(s.open.contents.entries); t.entries_of = s.open.version }
+    let save = t.saves[t.looked].clone()
+    t.looked += 1
+    let theirs = app.shares.state(s.open)
+    if !t.member.is_empty() { theirs.for_member(t.member) }
+    let f = app.shares.state_frame(theirs)
+    if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, t.entries, f, mut out))? == 1 {
+        let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?)
+        t.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
+        t.good.push(save)
+    }
+    t.looked >= t.saves.len()
+}
+
+/// Those that may join are in the log then, each to be marked as shared with it. The change that says so, for `keep`.
+pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry> needs { key_shares.Vc } fails { app.call.Fault } {
+    defer t.end()
+    let state = app.shares.state(s.open)
+    for g in t.good { app.session.add(s.open.stored.log, g)? }
+    let next = if t.ids.is_empty() { state.clone() } else { app.shares.accepted(state, t.member, t.ids)? }
+    if t.key is .Some(k) { if next.place(t.member) is .Some(i) { next.members[i].key = k.clone() } }
+    if !t.saves.is_empty() { let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "saves_taken", name: t.name.clone(), count: t.saves.len() }], s.now) }
+    if next == state { .None } else { .Some(app.shares.record(next, s.now)?) }
+}
+
+/// What is in the log goes to the disk, with that change if there is one.
+pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.clone(), move then) } else { s.change([], move then) } }
 
 /// The vault holds it now, or not (`app.sharing.saved`).
 pub fn saved(mut s: app.App, n: u64, good: bool) { if s.sharing.share.n == n && s.sharing.share.step == .Saving { s.sharing.share.step = if good { .Saved } else { .Refused } } }
@@ -272,9 +300,9 @@ pub struct Pack {
     ranges: std.BTreeMap<str, str>
     /// The package's frame before its logins, and after them.
     head: std.bytes.Bytes, tail: std.bytes.Bytes
-    version: u64
+    version: u64, seq: u64
 }
-pub struct Packed { n: u64, sealed: Vec<u8>, digest: str, blobs: Vec<str>, version: u64 }
+pub struct Packed { n: u64, seq: u64, sealed: Vec<u8>, digest: str, blobs: Vec<str>, version: u64 }
 
 /// `after`: the number of the package it holds; this one's is above it.
 pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
@@ -295,19 +323,14 @@ pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack n
     for k in app.inbox.peers() { if keys.len() < 8 && !keys.contains(k) { keys.push(k.clone()) } }
     tail.push_u32_le(keys.len().to_u32())
     for k in keys { mac.wire.put_bytes(mut tail, k) }
-    Pack { n, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries), member: m.id.clone(), key: m.key.clone(), now: s.now, ranges: s.system.breach.ranges.clone(), head, tail, version }
+    Pack { n, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries), member: m.id.clone(), key: m.key.clone(), now: s.now, ranges: s.system.breach.ranges.clone(), head, tail, version, seq }
 }
 
 /// On a job's thread.
 pub fn packed(move given: Pack) -> Packed needs { key_shares.Vc } fails { app.call.Fault } {
     let p = move given
     defer p.entries.zeroize()
-    let id = std.bytes.of_str(p.member)
-    let ranges = std.bytes.Bytes.new()
-    ranges.push_u32_le(p.ranges.len().to_u32())
-    p.ranges.for_each { (k: str, v: str) -> () => { mac.wire.put_text(mut ranges, k); mac.wire.put_text(mut ranges, v) } }
-    let whole = app.shares.state_frame(p.state)
-    let logins = app.call.answer(4096 + p.entries.len(), |mut out| mac.grants.vb_mac_member_logins(whole, p.entries, id, p.now, ranges, mut out))?
+    let logins = app.shares.member_logins(app.shares.state_frame(p.state), p.entries, p.member, p.now, p.ranges)?
     defer logins.zeroize()
     // The logins, then those it has to ask for: the frame has the version and the keys between them.
     let at = app.shares.end_of_entries(logins)?
@@ -321,7 +344,7 @@ pub fn packed(move given: Pack) -> Packed needs { key_shares.Vc } fails { app.ca
     let own = p.state.clone()
     own.for_member(p.member)
     let f = app.shares.state_frame(own)
-    Packed { n: p.n, sealed, digest: app.shares.digest_of(f, p.entries)?, blobs: app.shares.blobs_of(f, p.entries)?, version: p.version }
+    Packed { n: p.n, seq: p.seq, sealed, digest: app.shares.digest_of(f, p.entries)?, blobs: app.shares.blobs_of(f, p.entries)?, version: p.version }
 }
 
 fn seal(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
@@ -335,6 +358,7 @@ fn waiting(mut s: app.App, h: Host) { s.sharing.sending = .Some(Sending { name: 
 
 /// The package is there: it goes, and where this vault's devices are.
 pub fn land(mut s: app.App, p: Packed) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if app.auto.packed(mut s, p) { return }
     if s.sharing.share.n != p.n || s.sharing.share.step != .Sealing { return }
     let m = app.link.message("share_package")
     m.bytes("package", p.sealed)
@@ -348,7 +372,7 @@ pub fn land(mut s: app.App, p: Packed) needs { app.device.Disk, app.link.Link } 
 }
 
 /// The job was refused: the other device is told, and the screen says it.
-pub fn not_packed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } { if s.sharing.share.step == .Sealing { not_sent(mut s, e) } }
+pub fn not_packed(mut s: app.App, n: u64, e: app.call.Fault) needs { app.link.Link } { app.auto.not_packed(mut s, n); if s.sharing.share.n == n && s.sharing.share.step == .Sealing { not_sent(mut s, e) } }
 /// Or the package could not go.
 pub fn not_sent(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
     s.sharing.share.fail_with("could not go on")

@@ -79,11 +79,11 @@ fn App.renewed(mut s: App, move alone: app.keys.Alone, move file: Vec<u8>) {
 }
 
 /// The restored vault is saved and open: the backup's files, then the list, not the first vault's questions.
-fn App.after_restore(mut s: App) needs { app.device.Disk, key_shares.Vc } {
+fn App.after_restore(mut s: App) {
     if s.sharing.after.is_empty() { return }
     let file = std.mem.replace(mut s.sharing.after, [])
     s.screen = .Unlocked
-    s.sharing.busy = try { s.restore_from(move file)? } catch { e => { s.error = s.backup_said(e); false } }
+    s.sharing.busy = s.restore_from(move file)
     s.version += 1
 }
 

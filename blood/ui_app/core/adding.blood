@@ -126,7 +126,7 @@ pub const NO_ANSWER: str = "No answer"
 pub const SAVED_WITHIN: u64 = 15
 pub const DONE_WITHIN: u64 = 30
 
-const WHOLE: u64 = 65 + 1952
+pub const WHOLE: u64 = 65 + 1952
 
 fn valid(roster: [(u8, Vec<u8>)]) -> bool {
     for i in 0..roster.len() {

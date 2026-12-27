@@ -135,10 +135,13 @@ pub struct Given {
     all: std.Set<str>
     /// Each member: its id, what `synced` is when it is up to date, and what it gets when that is its own choice.
     members: Vec<(str, str, Option<std.Set<str>>)> = []
+    /// A bot on Ask first: what it is told of its logins beside the digest, as a hash (`askDigest`).
+    asks: Vec<(str, str)> = []
 }
 pub fn nothing() -> Given { Given { kinds: std.Map.new(), all: std.Set.new() } }
 
 pub fn Given.digest(g: Given, member: str) -> str { for m in g.members { if m.0 == member { return m.1.clone() } }; "" }
+pub fn Given.ask(g: Given, member: str) -> str { for m in g.asks { if m.0 == member { return m.1.clone() } }; "" }
 /// `member` "": the default.
 pub fn Given.gets(g: Given, member: str, id: str) -> bool { for m in g.members { if m.0 == member { if m.2 is .Some(own) { return own.contains(id) } } }; g.all.contains(id) }
 
@@ -150,7 +153,7 @@ fn ids_of(state: [u8], entries: [u8]) -> std.Set<str> fails { app.call.Fault } {
     out
 }
 /// `entries`: `entries_frame`'s. For any thread: it has all it needs.
-pub fn reckon(version: u64, s: mac.sharing.State, entries: [u8]) -> Given fails { app.call.Fault } {
+pub fn reckon(version: u64, s: mac.sharing.State, entries: [u8], now: u64, ranges: std.BTreeMap<str, str>) -> Given fails { app.call.Fault } {
     let g = nothing()
     g.version = version
     let b = app.call.answer(4096 + entries.len(), |mut out| mac.grants.vb_mac_shareable_kinds(entries, mut out))?
@@ -165,6 +168,11 @@ pub fn reckon(version: u64, s: mac.sharing.State, entries: [u8]) -> Given fails 
         let own = state_frame(t)
         let j = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_shared_digest(own, entries, mut out))?)
         let d = j.text() ?? ""
+        if m.agent && m.ask {
+            let b = member_logins(f, entries, m.id, now, ranges)?
+            defer b.zeroize()
+            g.asks.push((m.id.clone(), std.enc.hex_str(std.crypto.sha256(b.view_of()[end_of_entries(b)?..]))))
+        }
         g.members.push((m.id.clone(), d, if m.own { .Some(ids_of(own, entries)?) } else { .None }))
     }
     g
@@ -253,4 +261,13 @@ pub fn tracked(o: app.session.Open, id: str, change: |mut mac.sharing.Member| ->
     let b = try { app.call.answer(4096 + 4 * f.len(), |mut out| mac.sharing.vb_mac_share_status_entry(f, mut out))? } catch { app.call.Fault { .. } => return .None }
     let i = mac.wire.In.new(b)
     i.entry()
+}
+
+/// What a member's package carries (`memberLogins`): the entries, and those it has to ask for. SECRET. `state`: as it is
+/// kept. `ranges`: the breach check's replies, since a bot on Ask first is told of its logins' health.
+pub fn member_logins(state: [u8], entries: [u8], member: str, now: u64, ranges: std.BTreeMap<str, str>) -> std.bytes.Bytes fails { app.call.Fault } {
+    let r = std.bytes.Bytes.new()
+    r.push_u32_le(ranges.len().to_u32())
+    ranges.for_each { (k: str, v: str) -> () => { mac.wire.put_text(mut r, k); mac.wire.put_text(mut r, v) } }
+    app.call.answer(4096 + entries.len(), |mut out| mac.grants.vb_mac_member_logins(state, entries, std.bytes.of_str(member), now, r, mut out))?
 }

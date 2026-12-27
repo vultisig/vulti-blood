@@ -174,8 +174,21 @@ owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
-saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/.Taken { taken } => { if good { taken.gone() }/.Taken { taken } => { taken.gone()/~a refused save at an unlock
+saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/^        .Taken { taken } => { if good { taken.gone();/        .Taken { taken } => { taken.gone(); if good {/~a refused save at an unlock
 saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
+member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { if r.step == .Kept \&\& r.role != .Member { try/for r in mut s.sharing.auto.runs { if r.step == .Kept { try/~a member at an open device
+member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
+member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])? } else { theirs.*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
+member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves)?$//~a member at a locked device
+member: carried as the vault's own~app/core/auto.blood~s/, item, member: id.clone(), notes:/, item, notes:/~a member at a locked device
+member: any key, locked~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member at a locked device
+member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id == id }/~a member with another key
+member: whoever comes is let in~app/core/auto.blood~s/m.bytes("response")?, who_may(s, o))?/m.bytes("response")?, app.pair.allowed(.None))?/~a member at an open device
+member: a package at any change~app/core/auto.blood~s/^    if digest == r.digest { return }$//~a member at an open device
+member: removed, and it stays~app/core/auto.blood~s/^    if !still { r.ch.send.*$//~a member at an open device
+member: up to date without a package~app/core/auto.blood~s/^            if r.waiting.is_empty() { return }$/            if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device
+member: a name is kept beside the vault~app/core/auto.blood~s/{."id.":."\${m.id}/&${m.name}/~a member at a locked device
+saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }$/    if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } }/~the app's other writers
 relay: uses are taken without the lock~app/core/relay.blood~s/^    app.device.Disk.alone(FILE) { took = take_uses_(new, own, now) }$/    took = take_uses_(new, own, now)/~the app's other writers
 L

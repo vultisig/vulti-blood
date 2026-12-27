@@ -286,14 +286,24 @@ fn App.write_auto(mut s: App, move read: app.backup.Read) needs { app.device.Dis
 }
 
 /// The backup's logins go in now, its files beside the window. True: they are on their way.
-fn App.restore_from(mut s: App, move file: Vec<u8>) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let (r, rest) = app.backup.merge_in(mut s.open, file, s.now)?
+/// Three steps, each beside the window: its records into the log, the vault saved, its files.
+fn App.restore_from(mut s: App, move file: Vec<u8>) -> bool {
+    let _ = s.start(.Vault, .Sharing { job: .Merge { unlocked: s.open.unlocked, vault: s.open.stored.vault, log: s.open.stored.log, file: move file } })
+    true
+}
+pub fn merged_in(mut s: App, move file: Vec<u8>, m: app.backup.Merged) {
+    s.sharing.merging = .Some(app.sharing.Merging { file, merged: m.clone(), had: app.backup.there(s.open) })
+    s.change([], .Sharing { then: .Restored })
+}
+pub fn restored_in(mut s: App, good: bool) {
+    let .Some(x) = std.mem.replace(mut s.sharing.merging, .None) else { return }
+    if !good { s.sharing.busy = false; return }
+    let (file, m, had) = (x.file.clone(), x.merged.clone(), x.had.clone())
+    let (r, rest) = m.done(s.open, had)
     let date = s.moment(r.created_at)
     let line = if r.added == 0 { s.words.with("Backup of {0}: nothing was missing.", [date]) } else { s.words.count(r.added, "Backup of {1}: {0} items added.", [date]) }
     let end = if r.with_files { "" } else { " ${s.t("This backup has no files.")}" }
-    s.fill()
     let _ = s.start(.Vault, .Sharing { job: .Files { file, rest: move rest, said: "$line${app.sharing.FILES}$end" } })
-    true
 }
 
 /// The vault as it is now lies in a backup made `at`.

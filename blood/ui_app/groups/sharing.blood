@@ -24,6 +24,9 @@ pub fn Restoring.end(mut r: Restoring) {
     r = Restoring {}
 }
 
+/// Its records are in the vault's log. The file is encrypted.
+pub struct Merging { file: Vec<u8>, merged: app.backup.Merged, had: std.Set<str> }
+
 /// What the group keeps, for as long as the app runs. `close` wipes what is the vault's.
 pub struct State {
     /// Something of these pages is under way: their buttons wait.
@@ -41,6 +44,8 @@ pub struct State {
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
     auto_on: bool = false
+    /// A backup that goes into the open vault, until that is saved.
+    merging: Option<Merging> = .None
     // Import.
     plan: Option<app.bring.Plan> = .None
     imported: Option<u64> = .None
@@ -93,6 +98,11 @@ pub struct State {
     share_list: Option<ui.VList> = .None
     /// Sharing with another person's device, and those runs that were left: the other side is told. How far it has got.
     share: app.share.Host = app.share.Host {}
+    /// Its members and the shared logins with a code, as a locked device keeps them (`KeptMember`, `CodeAsks.codeLogins`), in
+    /// JSON; and another number for each change of them.
+    kept_members: str = "[]"
+    code_logins: str = "[]"
+    kept_n: u64 = 0
     unshared: Vec<app.share.Host> = []
     sending: Option<app.share.Sending> = .None
     /// How many there were, and the number of the last package.
@@ -197,7 +207,7 @@ pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickI
 }
 
 /// What follows once a change is on the disk (`App.change`), or was refused.
-pub enum After { Imported { n: u64 }, Taken { taken: app.inbox.Taken }, Again { synced: Option<(u8, str)> }, Shared { n: u64 } }
+pub enum After { Imported { n: u64 }, Taken { taken: app.inbox.Taken }, Again { synced: Option<(u8, str)> }, Shared { n: u64 }, Auto { n: u64 }, Restored }
 
 /// `Do.Again`, once however many ask for it in a round.
 pub fn again(mut s: app.App, synced: Option<(u8, str)>) {
@@ -216,8 +226,10 @@ pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk } 
             if move std.mem.replace(mut s.sharing.plan, .None) is .Some(p) { let x = move p; x.end(); s.sharing.plan = .Some(move x); s.sharing.imported = .Some(n) }
         }
         // What did not join stays where it was, for the next unlock.
-        .Taken { taken } => { if good { taken.gone() }; s.todo.push(.Sharing { work: .Unsynced }) }
+        .Taken { taken } => { if good { taken.gone(); if taken.more { s.todo.push(.Sharing { work: .Take }) } }; s.todo.push(.Sharing { work: .Unsynced }) }
         .Shared { n } => app.share.saved(mut s, n, good)
+        .Auto { n } => app.auto.saved(mut s, n, good)
+        .Restored => app.restored_in(mut s, good)
         .Again { synced } => if good && synced is .Some(x) { s.todo.push(.Sharing { work: .Synced { id: x.0, name: x.1.clone() } }) }
     }
 }
@@ -231,6 +243,8 @@ pub enum Job {
     Csv { entries: std.bytes.Bytes }
     /// SECRET. The file, and the vault's own logins to tell the new ones by.
     Plan { name: str, path: str, data: Vec<u8>, there: std.bytes.Bytes, now: u64 }
+    /// The records of a backup into the open vault's log: the numbers are the vault's.
+    Merge { unlocked: u64, vault: u64, log: u64, file: Vec<u8> }
     /// The files of a restored backup.
     Files { file: Vec<u8>, rest: app.backup.Rest, said: str }
     /// SECRET. A vault brought back and given new keys: `first` and `other` are the job's until its answer.
@@ -238,7 +252,7 @@ pub enum Job {
     /// The notes of the saves that wait, after the user check. They go to the list of what was used elsewhere, `used`.
     Inbox { reason: str, used: Vec<app.inbox.Row>, locked: bool }
     /// What is shared with whom, for the pages. SECRET: the vault's entries.
-    Reckon { version: u64, state: mac.sharing.State, entries: std.bytes.Bytes }
+    Reckon { version: u64, state: mac.sharing.State, entries: std.bytes.Bytes, now: u64, ranges: std.BTreeMap<str, str> }
     /// The user check: it waits for a finger, so never on the thread that draws.
     Person { reason: str, then: Then }
     /// What the vault's other devices have not seen, sealed to each. It has sites and usernames.
@@ -277,6 +291,7 @@ pub enum Answer {
     Counted { n: u64, size: u64 }
     Csv { data: Vec<u8> }
     Planned { plan: app.bring.Plan }
+    Merged { merged: app.backup.Merged, file: Vec<u8> }
     Files { n: u64, cut: bool, said: str }
     Renewed { alone: app.keys.Alone, file: Vec<u8> }
     /// Refused, or the person said no (None): the restore as it was, to try again.
@@ -290,7 +305,7 @@ pub enum Answer {
     /// SECRET: sites and usernames.
     Boxes { unlocked: u64, events: Vec<std.bytes.Bytes> }
     Packed { packed: app.share.Packed }
-    NotPacked { fault: app.call.Fault }
+    NotPacked { n: u64, fault: app.call.Fault }
 }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
@@ -410,7 +425,14 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Take => {
             if !s.open.there() { return }
             let t = app.inbox.into_log(s.open)?
-            if !t.names.is_empty() { s.change([], .Sharing { then: .Taken { taken: t } }) }
+            // Those of members, which another device carried here, by the checks of who may.
+            let theirs = app.share.Taking {}
+            defer theirs.end()
+            app.inbox.of_members(s.open, mut t, mut theirs.saves)?
+            if t.names.is_empty() { return }
+            let record: Option<vault.entry.Entry> = .None
+            if !theirs.saves.is_empty() { while !theirs.step(s)? { }; record = theirs.finish(mut s)? }
+            app.share.keep(mut s, record, .Sharing { then: .Taken { taken: t } })
             return
         }
         .Inbox => { s.open_inbox(); return }
@@ -445,7 +467,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             .Cancelled => (),
             .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP },
             .Unread => fail unwritten(),
-            .File { file } => { let f = file; return s.restore_from(move f.bytes)? }
+            .File { file } => { let f = file; return s.restore_from(move f.bytes) }
         },
         .Csv => {
             let _ = s.start(.Vault, .Sharing { job: .Csv { entries: app.backup.framed(s.open.contents.entries) } })
@@ -546,6 +568,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             defer t.zeroize()
             .Planned { plan: app.bring.plan(name, path, d, t, now)? }
         }
+        .Merge { unlocked, vault, log, file } => { let f = move file; let m = app.backup.merged(unlocked, vault, log, f)?; .Merged { merged: move m, file: move f } }
         .Files { file, rest, said } => { let (n, cut) = app.backup.files_in(file, rest)?; .Files { n, cut, said } }
         .Inbox { reason, used, locked } => {
             let u = move used
@@ -558,10 +581,10 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
                 .None => { for r in mut u { r.wipe() }; .Inbox { inbox: .None, locked } }
             }
         }
-        .Reckon { version, state, entries } => {
+        .Reckon { version, state, entries, now, ranges } => {
             let b = move entries
             defer b.zeroize()
-            .Reckoned { given: app.shares.reckon(version, state, b)? }
+            .Reckoned { given: app.shares.reckon(version, state, b, now, ranges)? }
         }
         .Person { reason, then } => {
             let yes = app.device.Keys.person(reason)
@@ -576,8 +599,9 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             .Lists { lists }
         }
         .Pack { pack } => {
+            let n = pack.n
             let went: Result<app.share.Packed, app.call.Fault> = try app.share.packed(move pack)
-            match move went { .Ok(packed) => .Packed { packed }, .Err(e) => .NotPacked { fault: e } }
+            match move went { .Ok(packed) => .Packed { packed }, .Err(e) => .NotPacked { n, fault: e } }
         }
         .Boxes { unlocked, boxes } => {
             let events: Vec<std.bytes.Bytes> = []
@@ -612,7 +636,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     }
     if a is .Lists { .. } { if move a is .Lists { lists } { let _ = app.relay.take_lists(lists, app.device.Keys.public(), s.now) }; return }
     if a is .Packed { .. } { if move a is .Packed { packed } { let went: Result<(), app.call.Fault> = try app.share.land(mut s, packed); if went is .Err(e) { app.share.not_sent(mut s, e) } }; return }
-    if a is .NotPacked { .. } { if move a is .NotPacked { fault } { app.share.not_packed(mut s, fault) }; return }
+    if a is .NotPacked { .. } { if move a is .NotPacked { n, fault } { app.share.not_packed(mut s, n, fault) }; return }
     if a is .Boxes { .. } {
         if move a is .Boxes { unlocked, events } {
             let changed = false
@@ -621,7 +645,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         return
     }
-    if a is .Reckoned { .. } { if move a is .Reckoned { given } { s.sharing.reckoning = false; s.sharing.given = .Some(move given); app.share_rows(mut s, false); s.version += 1 }; return }
+    if a is .Reckoned { .. } { if move a is .Reckoned { given } { s.sharing.reckoning = false; s.sharing.given = .Some(move given); app.auto.keep_shares(mut s); app.share_rows(mut s, false); s.version += 1 }; return }
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -646,6 +670,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.sharing.plan = .Some(move plan)
             s.sheet = .Sharing { sheet: .Import }
         }
+        .Merged { merged, file } => { s.sharing.busy = true; app.merged_in(mut s, move file, merged) }
         .Files { n, cut, said } => {
             s.sharing.said = if n > 0 { said.replace(FILES, " ${s.words.count(n, "{0} files restored.", [])}") } else { said.replace(FILES, "") }
             let (_, size) = (n, 0u64)
@@ -677,7 +702,7 @@ pub fn drop_answer(move a: Answer) {
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
-        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } => (),
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } => (),
     }
 }
 
@@ -727,6 +752,8 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.poll_adding()
     s.poll_renaming()
     app.share.poll(mut s)
+    // One change of the vault at a time: the rest is the next round's.
+    if s.saving() { return }
     s.dress()
     app.auto.turn(mut s)
     app.link.Link.keep(s.sessions())

@@ -235,17 +235,30 @@ pub fn merge(log: u64, vault: u64, from: u64) fails { app.call.Fault } {
 /// newer is undone. Another vault's changes nothing and is refused. The files that
 /// follow are `files_in`'s, which wants this answer's `rest`.
 pub fn merge_in(mut o: app.session.Open, file: [u8], now: u64) -> (Restored, Rest) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let end = head_length(file)?
-    let b = opened(o.unlocked, o.stored.vault, file[0..end])?
-    defer app.call.end(b.log)
-    let had: std.Set<str> = std.Set.new()
-    for e in o.contents.entries { let _ = had.insert(e.id.clone()) }
-    merge(o.stored.log, o.stored.vault, b.log)?
+    let had = there(o)
+    let m = merged(o.unlocked, o.stored.vault, o.stored.log, file)?
     o.reconcile(now)?
     o.keep_decoy(now)?
-    let r = Restored { created_at: b.created_at, with_files: b.with_files, added: 0 }
+    m.done(o, had)
+}
+
+/// The backup's records are in the vault's log, and nowhere else yet: what is saved next has them. For any thread: the
+/// numbers are the open vault's.
+pub struct Merged { created_at: u64, with_files: bool, at: u64, blobs: Vec<(str, u64)> }
+pub fn merged(unlocked: u64, v: u64, log: u64, file: [u8]) -> Merged fails { app.call.Fault } {
+    let end = head_length(file)?
+    let b = opened(unlocked, v, file[0..end])?
+    defer app.call.end(b.log)
+    merge(log, v, b.log)?
+    Merged { created_at: b.created_at, with_files: b.with_files, at: end, blobs: b.blobs.clone() }
+}
+/// The entries there are.
+pub fn there(o: app.session.Open) -> std.Set<str> { let had: std.Set<str> = std.Set.new(); for e in o.contents.entries { let _ = had.insert(e.id.clone()) }; had }
+/// Once the vault shows it. `had`: what was there before.
+pub fn Merged.done(m: Merged, o: app.session.Open, had: std.Set<str>) -> (Restored, Rest) {
+    let r = Restored { created_at: m.created_at, with_files: m.with_files, added: 0 }
     for e in o.contents.entries { if !had.contains(e.id) { r.added += 1 } }
-    (r, Rest { at: end, blobs: b.blobs.clone(), wanted: ids(o.contents.entries) })
+    (r, Rest { at: m.at, blobs: m.blobs.clone(), wanted: ids(o.contents.entries) })
 }
 
 /// Where a backup's blobs begin, which they are, and which the vault still wants.
