@@ -82,19 +82,19 @@ pub fn vb_mac_parse_otpauth(uri: [u8], mut out: [u8]) -> i32 {
 
 @export("vb_mac_totp_from_secret")
 pub fn vb_mac_totp_from_secret(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
+    defer mac.wire.cover_little()
     totp_from_secret_(secret, issuer, account, mut out)
 }
 
 @inline(never)
 fn totp_from_secret_(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
-    let .Some(s) = text(secret) else { return NONE }
-    defer std.text.zeroize(mut s)
-    let .Some(i) = text(issuer) else { return NONE }
-    defer std.text.zeroize(mut i)
-    let .Some(a) = text(account) else { return NONE }
-    defer std.text.zeroize(mut a)
-    put_totp(try totp.Totp.from_secret(s, i, a), mut out)
+    let (s, i, a) = ("", "", "")
+    let read = mac.wire.fill(mut s, secret) && mac.wire.fill(mut i, issuer) && mac.wire.fill(mut a, account)
+    let n = if read { put_totp(try totp.Totp.from_secret(s, i, a), mut out) } else { NONE }
+    std.text.zeroize(mut s)
+    std.text.zeroize(mut i)
+    std.text.zeroize(mut a)
+    n
 }
 
 @export("vb_mac_totp_fixed_value")
@@ -182,13 +182,33 @@ fn put_totp(move r: Result<totp.Totp, totp.Error>, mut out: [u8]) -> i32 {
         .Err(e) => totp_refused(e, mut out),
         .Ok(t) => {
             defer t.zeroize()
-            let b = std.bytes.Bytes.with_capacity(1 + room_of(t))
-            defer b.zeroize()
-            b.push_byte(OK)
-            write_totp(t, mut b)
-            put(b, mut out)
+            put_whole_totp(t, mut out)
         },
     }
+}
+
+/// u8 0 and `write_totp`, straight to the caller.
+fn put_whole_totp(t: totp.Totp, mut out: [u8]) -> i32 {
+    let long = 22 + t.secret.len() + t.issuer.len() + t.account.len()
+    if out.len() < long { return TOO_SMALL }
+    out[0] = OK
+    let at = text_at(t.secret, 1, mut out)
+    at = text_at(t.issuer, at, mut out)
+    at = text_at(t.account, at, mut out)
+    out[at] = t.digits
+    std.bytes.store_u32_le_slice(mut out, at + 1, t.period)
+    out[at + 5] = match t.algorithm { .Sha1 => 0, .Sha256 => 1, .Sha512 => 2 }
+    out[at + 6] = t.piece
+    out[at + 7] = bit(t.alone)
+    out[at + 8] = bit(t.fixed)
+    long.to_i32()
+}
+
+/// A text with its length at `at`, where there is room; where it ends.
+fn text_at(s: str, at: u64, mut out: [u8]) -> u64 {
+    std.bytes.store_u32_le_slice(mut out, at, s.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[(at + 4)..], s)
+    at + 4 + s.len()
 }
 
 /// `impl From<vulti_core::Error> for VultiError`, with error.rs's words.
