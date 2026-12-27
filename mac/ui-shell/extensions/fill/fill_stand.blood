@@ -45,7 +45,7 @@ layer ListStandIn: ui_shell.listed.List needs { std.sys.Env, std.sys.Fs } {
 /// A vault in $VULTI_STAND/group, its store for a locked lookup written, and the device locked.
 @export("vulti_fill_stock")
 pub fn vulti_fill_stock() -> i64 {
-    provide { std.sys.Host, std.os.Libc, ui_shell.times.Times.Plain, key_shares.Os, key_shares.System } { try {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.times.Times.Plain, key_shares.Os, key_shares.System } { try {
         let k = soft()?
         provide { app.places.Two("${at()}/app", "${at()}/group"), app.device.Software(k) } { stock(seconds())? }
         HERE

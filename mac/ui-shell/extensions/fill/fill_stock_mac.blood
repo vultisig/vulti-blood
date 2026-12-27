@@ -37,7 +37,7 @@ pub fn vulti_fill_stock(folder: [u8]) -> i64 {
         if !app.device.Disk.write(MADE, std.bytes.of_str(if had { "vault" } else { "vault and key" })) { return -5 }
         try {
             let soft = app.device.Soft.of(d, ec, seed)?
-            provide { Mixed(check, soft) } {
+            provide { Mixed(check, soft), std.tasks.PoolTasks } {
                 if !app.device.Keys.person("make a test vault for AutoFill") { return -4 }
                 stock(now)?
             }
