@@ -591,6 +591,27 @@ in `ring` and 226 to 230 MB in `spin` (Swift about 18). Step 7, the 60 Hz cap fo
 in a covered window; `push` with `UI_HOLD_AWAKE_S`; typing 300 letters.
 The owner has said to stop after this entry: 35, 33, 37 and 29 to 32 are NOT started until the owner says so.
 
+**35, 42, 41, 44, 45** (Mac, 27 Dec, toolkit `vulti/ui-all` `5ae75d24`, main `728d9799`): `ui/system-mac-4.md`,
+`ui/a11y-mac-2.md` and their folders. `build.sh` and `parts.m` compile as written. `sysprobe check` twice: "54 ok, 0
+failed", with the 5 `sheet:` lines. `run.sh` twice: 24 yes, 0 NO. `notes_window.sh`: 5 PASS. Other toolkit tests pass
+(28, 40, 98, 24). **`mac_smoke_tests`: 7 of 9 as written**: `pkg/ui/mac/smoke_mac.m` does not compile (line 3000 `no
+visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityActionNames'`; 3035, 3039 to 3042
+the same for `accessibilityPerformAction:`); with `#import <AppKit/NSAccessibility.h>` before the
+`NSAccessibilityElement.h` import, 9 of 9 (`system-mac-4/smoke_mac.diff`).
+`parts .. upload` (whole output in `system-mac-4/parts-upload.txt`; `unified memory: 1`): memory added by new glyphs:
+render pass into the atlas 0.8 MB, CPU into a shared atlas 4.0 MB, copy pass 128.2 MB. Frame 1.4 ms in all three
+(nextDrawable 0.04 to 0.06, encoding 0.11 to 0.12, commit 0.02 to 0.03, kernel 0.14 to 0.17, GPU 0.26 to 0.28). The
+128 MB goes within about a second after uploads stop; one copy pass a second keeps it. First frame after a rest: 12
+to 13 ms, 10 to 11 of it the kernel.
+44: `AXSelectedTextRange` is NOT settable on Name, Password or the note; setting it returns success and does nothing.
+The known sheet fault is seen (twice, with a sheet added in scratch): after the sheet closes the note is an
+`AXTextField` with 0 characters (role changes too) until one letter is typed. Picture: `***both***` is drawn as bold
+`*both` and a plain `*` (the Swift's pattern reads the same way, by reading); the bold slanted face is still unseen.
+45: nothing typed: no Japanese, Korean or Chinese input source is switched on on this Mac (each command: exit 2,
+"... is not switched on: nothing was changed"). Needs the owner: switch on Japanese (Romaji), Korean (2-Set), Chinese
+(Pinyin, Simplified) in Keyboard, Input Sources; the four notes checks by hand (steps in `ui/a11y-mac-2.md`).
+Running now: 33, 30, 38. Then 37 with 40, 43, 39, 31, 32. 29 waits for the cloud's mended commit (two Blood devices).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

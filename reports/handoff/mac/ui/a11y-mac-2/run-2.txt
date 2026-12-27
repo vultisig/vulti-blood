@@ -1,0 +1,29 @@
+ok: built a11y_desk.main -> SCRATCH/mac3/e35/a11y/desk
+yes: the tree is what Linux said
+yes: AXIncrement moves the slider
+yes: AXDecrement moves it back
+yes: AXPress on the link
+yes: AXPress on the second tab
+yes: a heading says its level
+yes: the slider offers no press
+yes: the secure field has a name
+yes: and no value, no length, no selected text
+yes: no attribute of any element holds the secret
+yes: the list has all 5,000 rows
+yes: its children are the rows as well
+     reading both took 9 ms
+yes: the first row opens its menu
+yes: row 4,001 has no name yet
+yes: it offers AXScrollToVisible
+yes: AXScrollToVisible is taken
+yes: the same element is that row now
+yes: it is in the window
+yes: AXPress on it
+yes: twenty rows from top to bottom, each reached
+yes: a button below the edge of its box is scrolled into view
+yes: and pressed there
+yes: Tab goes in order
+yes: what has the focus is in sight
+======================================================================
+desk [94100]: 64-bit    Footprint: 232 MB (16384 bytes per page)
+======================================================================

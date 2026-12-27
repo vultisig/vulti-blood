@@ -1,0 +1,12 @@
+== com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese
+com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese is not switched on: nothing was changed
+exit 2
+== com.apple.inputmethod.Korean.2SetKorean
+com.apple.inputmethod.Korean.2SetKorean is not switched on: nothing was changed
+exit 2
+== com.apple.inputmethod.SCIM.ITABC
+com.apple.inputmethod.SCIM.ITABC is not switched on: nothing was changed
+exit 2
+== the fields afterwards
+AXTextField label="Name" value="cafe"
+AXTextField/AXSecureTextField label="Password"

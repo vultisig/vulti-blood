@@ -1,0 +1,28 @@
+PASS the value is the note with its marks: 504 units
+PASS its length
+  line 0: 0+12 at 667,189 103x25 # A heading
+  line 1: 12+69 at 667,221 364x17 Plain words with **bold ones**, *slanted ones*, ***both***, ~~struck 
+  line 2: 81+62 at 667,240 357x17 ones~~ and `code` in a line that is long enough to go on in a 
+  line 3: 143+27 at 667,259 158x17 second row, or in a third.
+  line 4: 170+21 at 667,288 161x23 ## A smaller heading
+  line 5: 191+8 at 688,317 32x17 - a dot
+  line 6: 199+15 at 709,341 59x17   - further in
+  line 7: 214+3 at 677,364 10x17 - 
+  line 8: 217+12 at 691,387 34x17 - [ ] a box
+  line 9: 229+13 at 691,410 39x16 - [x] ticked
+  line 10: 242+54 at 667,433 354x17 1. a number whose words are long enough to go on in a 
+  line 11: 296+53 at 680,452 358x17 second row, under the words and not under the number
+  line 12: 349+19 at 681,476 117x17 > said by somebody
+  line 13: 368+1 at 667,499 0x17 
+  line 14: 369+4 at 667,522 0x17 ***
+  line 15: 373+4 at 667,545 23x15 ```
+  line 16: 377+16 at 667,566 117x15 code *as it is*
+  line 17: 393+4 at 667,588 23x15 ```
+  line 18: 397+14 at 667,609 101x15 | a | table |
+  line 19: 411+14 at 667,630 101x15 | --- | --- |
+  line 20: 425+79 at 667,651 358x17 A [link](https://example.com/) and https://example.com/ alone, 漢字, bätterý 🔋.
+  line 21: 504+0 at 667,674 0x17 
+PASS 22 lines, without gaps
+PASS a word has its place: (850.44921875, 221.79999923706055, 47.2568359375, 17.000003814697266) in (634.0, 164.0, 460.0, 560.0)
+PASS and the place has the word: 45, 45
+all passed

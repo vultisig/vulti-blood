@@ -1,0 +1,62 @@
+unified memory: 1
+window, device, queue, library; nothing drawn     +0.0 MB  now    0.1  lowest    0.1  highest    0.1  last frame -1.0 ms
+quads and glyphs drawn, 20 frames a second     +185.0 MB  now  185.1  lowest    0.1  highest  185.1  last frame 1.3 ms
+      its CPU: drawable 0.03, encoding 0.07, commit 0.02; kernel 0.10; GPU 0.27 ms
+a render pass into the atlas in each frame       +0.8 MB  now  185.9  lowest  185.1  highest  185.9  last frame 1.4 ms
+      its CPU: drawable 0.06, encoding 0.11, commit 0.02; kernel 0.17; GPU 0.28 ms
+written by the CPU into a shared atlas instead     +4.0 MB  now  189.9  lowest  185.9  highest  189.9  last frame 1.4 ms
+      its CPU: drawable 0.06, encoding 0.12, commit 0.03; kernel 0.16; GPU 0.26 ms
+a copy pass in its place                       +128.2 MB  now  318.0  lowest  189.9  highest  318.0  last frame 1.4 ms
+      its CPU: drawable 0.04, encoding 0.11, commit 0.02; kernel 0.14; GPU 0.27 ms
+no upload any more, drawing goes on              +0.0 MB  now  318.0  lowest  318.0  highest  318.0  last frame 1.3 ms
+      its CPU: drawable 0.03, encoding 0.07, commit 0.02; kernel 0.10; GPU 0.27 ms
+  half a second later                            +0.0 MB  now  318.0  lowest  318.0  highest  318.0  last frame 1.3 ms
+      its CPU: drawable 0.04, encoding 0.09, commit 0.03; kernel 0.19; GPU 0.27 ms
+  half a second later                          -128.1 MB  now  190.0  lowest  190.0  highest  318.0  last frame 1.4 ms
+      its CPU: drawable 0.05, encoding 0.07, commit 0.03; kernel 0.14; GPU 0.27 ms
+  half a second later                            +0.0 MB  now  190.0  lowest  190.0  highest  190.0  last frame 1.2 ms
+      its CPU: drawable 0.04, encoding 0.06, commit 0.02; kernel 0.09; GPU 0.27 ms
+  half a second later                            +0.0 MB  now  190.0  lowest  190.0  highest  190.0  last frame 1.4 ms
+      its CPU: drawable 0.05, encoding 0.10, commit 0.03; kernel 0.16; GPU 0.27 ms
+  half a second later                            +0.0 MB  now  190.0  lowest  190.0  highest  190.0  last frame 1.3 ms
+      its CPU: drawable 0.04, encoding 0.06, commit 0.02; kernel 0.10; GPU 0.27 ms
+one copy pass a second                         +128.1 MB  now  318.0  lowest  190.0  highest  318.0  last frame 1.3 ms
+      its CPU: drawable 0.04, encoding 0.07, commit 0.02; kernel 0.10; GPU 0.27 ms
+still                                          -306.3 MB  now   11.7  lowest   11.7  highest  318.0  last frame 1.4 ms
+      its CPU: drawable 0.04, encoding 0.13, commit 0.02; kernel 0.15; GPU 0.28 ms
+one frame after a rest, no upload              +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 13.1 ms
+      its CPU: drawable 0.08, encoding 0.27, commit 0.03; kernel 11.24; GPU 0.28 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 13.1 ms
+one frame after a rest, a copy pass in it      +306.3 MB  now  318.0  lowest   11.7  highest  318.0  last frame 18.4 ms
+      its CPU: drawable 0.09, encoding 0.41, commit 0.04; kernel 17.32; GPU 8.07 ms
+  still                                        -306.3 MB  now   11.7  lowest   11.7  highest  318.0  last frame 18.4 ms
+one frame after a rest, a render pass into the atlas in it   +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 12.0 ms
+      its CPU: drawable 0.10, encoding 0.35, commit 0.03; kernel 10.96; GPU 1.23 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 12.0 ms
+one frame after a rest, written by the CPU     +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 14.0 ms
+      its CPU: drawable 0.09, encoding 0.30, commit 0.04; kernel 12.06; GPU 0.28 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 14.0 ms
+one frame after a rest, no upload              +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 12.2 ms
+      its CPU: drawable 0.09, encoding 0.27, commit 0.04; kernel 10.36; GPU 0.28 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 12.2 ms
+one frame after a rest, a copy pass in it      +306.3 MB  now  318.0  lowest   11.7  highest  318.0  last frame 12.7 ms
+      its CPU: drawable 0.05, encoding 0.23, commit 0.03; kernel 11.96; GPU 4.32 ms
+  still                                        -306.3 MB  now   11.7  lowest   11.7  highest  318.0  last frame 12.7 ms
+one frame after a rest, a render pass into the atlas in it   +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 11.5 ms
+      its CPU: drawable 0.10, encoding 0.34, commit 0.03; kernel 10.56; GPU 0.32 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 11.5 ms
+one frame after a rest, written by the CPU     +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 13.8 ms
+      its CPU: drawable 0.09, encoding 0.30, commit 0.04; kernel 11.92; GPU 0.28 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 13.8 ms
+one frame after a rest, no upload              +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 12.9 ms
+      its CPU: drawable 0.10, encoding 0.41, commit 0.05; kernel 10.88; GPU 0.28 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 12.9 ms
+one frame after a rest, a copy pass in it      +306.3 MB  now  318.0  lowest   11.7  highest  318.0  last frame 19.5 ms
+      its CPU: drawable 0.09, encoding 0.38, commit 0.04; kernel 18.42; GPU 7.14 ms
+  still                                        -306.3 MB  now   11.7  lowest   11.7  highest  318.0  last frame 19.5 ms
+one frame after a rest, a render pass into the atlas in it   +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 12.0 ms
+      its CPU: drawable 0.09, encoding 0.37, commit 0.03; kernel 10.86; GPU 0.75 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 12.0 ms
+one frame after a rest, written by the CPU     +178.2 MB  now  190.0  lowest   11.7  highest  190.0  last frame 12.0 ms
+      its CPU: drawable 0.09, encoding 0.30, commit 0.04; kernel 10.42; GPU 0.27 ms
+  still                                        -178.2 MB  now   11.7  lowest   11.7  highest  190.0  last frame 12.0 ms

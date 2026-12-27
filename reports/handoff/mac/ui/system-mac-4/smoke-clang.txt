@@ -1,0 +1,48 @@
+== shell_mac
+exit 0
+== metal_mac
+exit 0
+== a11y_mac
+exit 0
+== smoke_mac
+pkg/ui/mac/smoke_mac.m:3000:38: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityActionNames'
+ 3000 |     NSArray<NSString *> *names = [el accessibilityActionNames];
+      |                                   ~~ ^~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3035:32: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3035 |             [roots[sent[i].at] accessibilityPerformAction:sent[i].name];
+      |              ~~~~~~~~~~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3039:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3039 |         [roots[1] accessibilityPerformAction:NSAccessibilityPressAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3040:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3040 |         [roots[3] accessibilityPerformAction:NSAccessibilityShowMenuAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3041:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3041 |         [roots[4] accessibilityPerformAction:NSAccessibilityPressAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3042:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3042 |         [roots[0] accessibilityPerformAction:@"AXConfirm"];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+6 errors generated.
+exit 1
+== the headless program, linked
+pkg/ui/mac/smoke_mac.m:3000:38: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityActionNames'
+ 3000 |     NSArray<NSString *> *names = [el accessibilityActionNames];
+      |                                   ~~ ^~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3035:32: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3035 |             [roots[sent[i].at] accessibilityPerformAction:sent[i].name];
+      |              ~~~~~~~~~~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3039:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3039 |         [roots[1] accessibilityPerformAction:NSAccessibilityPressAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3040:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3040 |         [roots[3] accessibilityPerformAction:NSAccessibilityShowMenuAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3041:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3041 |         [roots[4] accessibilityPerformAction:NSAccessibilityPressAction];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/smoke_mac.m:3042:19: error: no visible @interface for 'NSAccessibilityElement' declares the selector 'accessibilityPerformAction:'
+ 3042 |         [roots[0] accessibilityPerformAction:@"AXConfirm"];
+      |          ~~~~~~~~ ^~~~~~~~~~~~~~~~~~~~~~~~~~
+6 errors generated.
+exit 1
