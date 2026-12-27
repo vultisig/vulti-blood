@@ -1,0 +1,44 @@
+// A login's uses over every device of the vault, for its page (`EntryUsage`, `usageLine`;
+// UnlockedDevice.swift:661). Reading alone: this device does not write its own uses into the
+// vault yet (`shareRecent`), so what it opened itself is not counted here.
+namespace app.uses
+
+pub struct Uses {
+    total: u32 = 0
+    /// In the last 90 days.
+    recent: u32 = 0
+    /// A month each, twelve, this one last.
+    months: Vec<u32> = []
+    /// "Used 23 times · mostly on iPhone", in English; "" for none.
+    line: str = ""
+}
+
+pub fn of(c: app.session.Contents, id: str, now: u64) -> Uses fails { app.call.Fault } {
+    let history = std.bytes.Bytes.new()
+    defer history.zeroize()
+    history.push_u32_le(c.usage.len().to_u32())
+    for u in c.usage { history.push_byte(u.0); mac.wire.put_text(mut history, u.1) }
+    let b = app.call.answer(1024, |mut out| mac.entries.vb_mac_entry_usage(history, id, now, mut out))?
+    let i = mac.wire.In.new(b)
+    let all = read(mut i) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "uses" } }
+    let (u, by_device) = all
+    if u.total == 0 { return u }
+    let names = std.bytes.Bytes.new()
+    names.push_u32_le(c.devices.len().to_u32())
+    for d in c.devices { names.push_byte(d.id); mac.wire.put_text(mut names, d.name) }
+    let said = app.call.answer(1024, |mut out| mac.entries.vb_mac_usage_line(u.total.to_u64(), by_device, names, mut out))?
+    let j = mac.wire.In.new(said)
+    u.line = j.text() ?? ""
+    u
+}
+
+fn read(mut i: mac.wire.In) -> Option<(Uses, std.bytes.Bytes)> {
+    let u = Uses { total: i.u32()?, recent: i.u32()? }
+    let _ = i.u64()?
+    for _ in 0..i.count(4)? { u.months.push(i.u32()?) }
+    let n = i.count(5)?
+    let by = std.bytes.Bytes.new()
+    by.push_u32_le(n.to_u32())
+    for _ in 0..n { by.push_byte(i.byte()?); by.push_u32_le(i.u32()?) }
+    .Some((u, by))
+}

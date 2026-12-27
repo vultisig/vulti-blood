@@ -286,11 +286,34 @@ fn draw_code_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+/// The code on white with nothing else, for a picture of the screen; a click or Escape puts it
+/// away (EmergencyViews.swift:775 to 804: a sheet of 640 by 640 at the least, 16 round the code).
+fn draw_big(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+    v.col("big", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let side = std.num.min(640.0, std.num.min(s.w, s.h) - 24.0)
+        let white = v.style(ui.Style { overlay: true, bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), radius: 12.0 })
+        v.col("page", ui.Box { style: white, w: .Fixed { pt: side }, h: .Fixed { pt: side }, align: .Center, justify: .Center }) { mut v =>
+            v.key(.Escape, ui.Mods {}, .Big { on: false })
+            // `code` has a card of its own, 18 round it.
+            app.look.code(mut v, s.code, s.t("Vulti code"), std.num.max(side - 68.0, 100.0), c)
+            v.on_click(.Big { on: false })
+            v.no_tab_stop()
+        }
+        v.on_click(.Big { on: false })
+        v.describe_dialog()
+    }
+}
+
 fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     page(mut v, 16.0) { mut v =>
         let setup = s.step == .Setup
         app.look.guide(mut v, s.t(if setup { "Your emergency code" } else { "Your QR code" }), "", c)
         app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, c)
+        // A tap gesture in the Swift: for the mouse and a screen reader, and no stop of Tab.
+        v.on_click(.Big { on: true })
+        v.no_tab_stop()
+        v.describe_help(s.t("Shows it full screen"))
         app.look.warning(mut v, "warn", s.t(if setup { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." } else { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." }), c)
         say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
         if setup { say_button(s, mut v, "check", "Check code", .Primary, true, c, .ToCheck) }

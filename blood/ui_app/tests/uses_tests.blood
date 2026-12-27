@@ -1,0 +1,105 @@
+/// A login's uses on its page, the key's code full screen, and How to import.
+namespace app.uses_tests
+
+const T0: u64 = 1766700000
+const DAY: u64 = 86400
+
+/// A device's record of uses, as that device writes it.
+fn record(device: u8, uses: Vec<(str, u64)>, at: u64) -> (u8, str) fails { app.call.Fault } {
+    let notes = ""
+    // One a save: a device counts a use an hour or more after the last.
+    for u in uses {
+        let own = std.bytes.Bytes.new()
+        own.push_u32_le(1)
+        mac.wire.put_text(mut own, u.0)
+        own.push_u64_le(u.1)
+        let history = std.bytes.Bytes.new()
+        history.push_u32_le(if notes.is_empty() { 0 } else { 1 })
+        if !notes.is_empty() { history.push_byte(device); mac.wire.put_text(mut history, notes) }
+        let b = app.call.answer(4096, |mut out| mac.entries.vb_mac_uses_entry(device.to_u64(), history, own, at, mut out))?
+        let i = mac.wire.In.new(b)
+        let e = i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "no record" } }
+        notes = e.notes.clone()
+    }
+    (device, notes)
+}
+
+test "uses: counted over the devices, the device that has most, the months, and none" {
+    let c = app.session.Contents {}
+    c.devices = [app.session.Seen { id: 1, name: "Mac A", synced_at: 0, watermark: 0 }, app.session.Seen { id: 2, name: "Phone B", synced_at: 0, watermark: 0 }]
+    c.usage = [record(1, [("one", T0 - 200 * DAY)], T0)?, record(2, [("one", T0 - 40 * DAY), ("one", T0 - 3 * DAY), ("two", T0)], T0)?]
+    let u = app.uses.of(c, "one", T0)?
+    assert u.total == 3 && u.recent == 2 && u.months.len() == 12 && u.line == "Used 3 times · mostly on Phone B"
+    let sum: u32 = 0
+    for n in u.months { sum += n }
+    assert sum == 3
+    let v = app.uses.of(c, "three", T0)?
+    assert v.total == 0 && v.recent == 0 && v.line == ""
+    // A record nobody can read is as none.
+    c.usage = [(1, "not a record")]
+    let bad = try { app.uses.of(c, "one", T0)?.total } catch { _ => 0u32 }
+    assert bad == 0
+    // VaultViews.swift:1190: by the busiest month, 3 at the least, a line of 2 for none.
+    assert app.bar_high(0, 5) == 2.0 && app.bar_high(5, 5) == 40.0 && app.bar_high(1, 100) == 3.0 && app.bar_high(1, 2) == 20.0
+}
+
+test "a login's page shows its uses; the menu to add has How to import" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            assert w.press("Add") == "" && w.press("How to import") == ""
+            assert w.s.menu == 0 && w.s.system.help.open == .Some(app.system.Topic.Importing)
+            w.send(.System { msg: .HelpClose { got: false } })
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            w.send(.Open { id: id.clone() })
+            let t = app.screens_tests.seen(mut w)
+            assert t.contains("AXHeading Use\n") && t.contains("AXStaticText Not used yet") && t.contains("AXStaticText None in the last 90 days")
+            assert t.contains("AXStaticText Uses per month, last 12 months: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0")
+            w.send(.Up)
+            let r = try { record(1, [(id.clone(), w.s.now - 2 * DAY)], w.s.now)? } catch { _ => (0u8, "") }
+            w.s.open.contents.usage = [r]
+            w.send(.Open { id })
+            let u = app.screens_tests.seen(mut w)
+            assert u.contains("AXStaticText Used once") && u.contains("AXStaticText 1 in the last 90 days") && !u.contains("Not used yet")
+            // Another login's page, opened with no list made anew: none of the first one's.
+            for e in w.s.open.contents.entries { if e.username == "bob" { w.s.path = [.Entry { id: e.id.clone() }] } }
+            w.send(.Now { at: w.s.now })
+            let b = app.screens_tests.seen(mut w)
+            assert b.contains("AXHeading Use\n") && b.contains("AXStaticText Not used yet")
+            for size in app.walk.SIZES { w.resize(size.0, size.1); assert w.outside().is_empty() && app.layout.wrong(w) == "" }
+        }
+    }
+}
+
+test "the key's code fills the window on a click, and goes on a click or Escape, which stays on the screen" {
+    let s = app.App.new(app.words.Words.english())
+    s.screen = .EmergencyKey
+    s.step = .Code
+    s.code = "VULTI1:test"
+    let w = app.walk.Walk.new(move s, "")
+    for size in app.walk.SIZES {
+        w.resize(size.0, size.1)
+        let small = w.frame("Vulti code") ?? app.walk.Node { id: 0, role: 0, flags: 0, text: "" }
+        assert !w.s.big && w.press("Vulti code") == "" && w.s.big
+        w.draw()
+        let side = std.num.min(640.0, std.num.min(size.0, size.1) - 24.0)
+        let r = w.scene.rect_of(ui.key("root").child("big").child("page").child("code")) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        assert small.w > 0.0 && (r.w - (side - 32.0)).abs() < 1.0 && (r.x + r.w / 2.0 - size.0 / 2.0).abs() < 1.0 && (r.y + r.h / 2.0 - size.1 / 2.0).abs() < 1.0
+        // Nothing else is told meanwhile.
+        assert !app.screens_tests.seen(mut w).contains("Save to Files")
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        assert !w.s.big && w.s.screen == .EmergencyKey
+        w.send(.Big { on: true })
+        w.draw()
+        assert w.press("Vulti code") == "" && !w.s.big
+    }
+    // It goes with its screen.
+    w.send(.Big { on: true })
+    w.send(.ToPicture)
+    assert !w.s.big
+    w.send(.Big { on: true })
+    assert !w.s.big
+}

@@ -1,0 +1,41 @@
+// A login's uses on its page (VaultViews.swift 1144 to 1198, `UsageSection`, `UsageBars`).
+namespace app
+
+fn use_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look.Ink) {
+    let there = if s.uses is .Some(u) { u.0 == e.id } else { false }
+    app.look.section(mut v, "use", if there { s.t("Use") } else { "" }, c) { mut v =>
+        if there { if s.uses is .Some(x) {
+            let u = x.1
+            let counted = u.total > 0 && !u.line.is_empty()
+            v.col("counts", ui.Box { gap: 4.0, pad: ui.Insets.xy(0.0, 9.0) }) { mut v =>
+                app.look.wrap(mut v, "line", if counted { app.b.ready(s.words, u.line) } else { s.t("Not used yet") }, app.look.BODY, if counted { c.text } else { c.soft })
+                app.look.wrap(mut v, "recent", if u.recent == 0 { s.t("None in the last 90 days") } else { s.words.with("{0} in the last 90 days", ["${u.recent}"]) }, app.look.CALLOUT, c.soft)
+                let none: Vec<u32> = [0u32; 12].to_vec()
+                bars(s, mut v, if counted { u.months } else { none }, c)
+            }
+            app.look.rule(mut v, "r", c)
+        } }
+        plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c)
+    }
+}
+
+const BARS: f32 = 40.0
+
+/// How high a month's bar is: a thin line for none, else by the busiest month and 3 at the least.
+fn bar_high(n: u32, top: u32) -> f32 { if n == 0 { 2.0 } else { std.num.max(3.0, BARS * n.to_f32() / std.num.max(top, 1).to_f32()) } }
+
+/// A bar a month, this month last.
+fn bars(s: App, mut v: ui.View<Msg>, months: [u32], c: app.look.Ink) {
+    let top: u32 = 1
+    let said: Vec<str> = []
+    for n in months { top = std.num.max(top, n); said.push("$n") }
+    v.row("bars", ui.Box { h: .Fixed { pt: BARS + 6.0 }, gap: 4.0, align: .End, pad: ui.Insets { left: 0.0, top: 6.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+        for i in 0..months.len() {
+            let st = v.style(ui.Style { bg: .Some(if months[i] == 0 { c.line } else { c.primary }), radius: 1.5 })
+            v.rect("m$i", ui.Box { style: st, w: .Fill, h: .Fixed { pt: bar_high(months[i], top) } })
+            v.decorative()
+        }
+    }
+    v.describe_role(.Label)
+    v.describe_name(s.words.with("Uses per month, last 12 months: {0}", [std.text.join(said, ", ")]))
+}

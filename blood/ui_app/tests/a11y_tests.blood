@@ -129,7 +129,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
         "a menu to add" => return w.press("Add")
         "a menu to sort" => return w.press("Sort")
         "a menu to show" => return w.press("Show")
-        "a login" => { page(mut w, .Entry { id: login }); w.settle(); return "" }
+        "a login" => { w.send(.Open { id: login }); w.settle(); return "" }
         "a login, revealed" => { page(mut w, .Entry { id: login }); return w.press("Reveal") }
         "a site's logins" => page(mut w, .Site { name: "amber.example" })
         "a login to edit" => { page(mut w, .Entry { id: login }); return w.press("Edit") }
