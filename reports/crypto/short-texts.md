@@ -111,7 +111,7 @@ To pay for it, a text past 23 bytes is copied in one step, and the change times 
 | actlog | 2,476,151 | `86b3f41da0a85f65` | not run | `21af0c21f352b413` | `c6c32a0fa3e47943` |
 | sync | 3,153,052 | `15e07c2ab280631e` | not run | `8d4990b75f319541` | `9a1be1a0b9668a86` |
 | device | two seeds, 7 tests | `2a1981cdcee8a44d` | `adbdb3c3a3265104` | `6c6d4c5a234298e7` | `f34dae67a3a53397` |
-| quick | 11,659,183, with the rebuild patch on top | `06375c2a2b2222a6` | `2b87ba267e74d729` | still running | still running |
+| quick | 11,659,183, with the rebuild patch on top | `06375c2a2b2222a6` | `2b87ba267e74d729` | `7fb37eba0e3745ae` | `ad65c613012e4285` |
 
 **Speed,** 0.0.22, built-in, two runs each, over the Rust's time. No operation went over 1.00 by this. Between the runs the machine's own speed changed by up to 30%, for both sides alike, so only the ratios say something.
 
@@ -126,6 +126,27 @@ To pay for it, a text past 23 bytes is copied in one step, and the change times 
 
 Over 1.00 before and now, so not from this change: reading an entry 1.10 to 1.27, `stamp` 1.25 to 1.67 (under 10 ns), `shared_item` 1.32, the software key's `generate` 5.4 to 5.6 (0.04 µs) and bytes 1.5 (0.05 µs). `combine` of two alike is 1.00.
 
-**Not run yet:** the lists of broken copies on this code (they are running; on the code before it all were caught), `device`'s speed, arm64.
+**Broken copies on this code**, all caught: `vault` 41, `actlog` 35, `merge` 31, `passkey` 14.
+
+**Not run:** `device`'s speed, arm64.
+
+## Files' names and labels in `quick`
+
+A rebuild and a search left the names and labels of files: in the rows they made, in the keys of the slots they looked up, in what was found. They are wiped now, and a label is looked for once, in sorted order, without a text of its own.
+
+| Whole copies of one file's name or label, 42 files | Before | Now |
+|---|---|---|
+| after a rebuild | 71 | 0 |
+| after `key_operations` | 103 | 0 |
+| after a search among entries | 107 | 0 |
+| after a search with files | 71 | 0 |
+
+Full runs, 11,659,183 comparisons each, 0 mismatches: 0.0.22 `0a1f7875c2f5fe97`, clang `ebbd15d5316e288a`; 0.0.23 `5e3154a0b6b70993`, clang `625ccd226a1bf44e`.
+27 broken copies, 4 of them new. One of the new ones, a file's name left, was **not** caught at first: the test's name was 16 letters, and none of its copies lay where the wipe matters. With a name of 48 letters whose tail is looked for, it is; the sound code passes that on both back ends.
+
+| Over the Rust's time, 0.0.22 | Built-in, before | Now | clang, before | Now |
+|---|---|---|---|---|
+| a search among 100 files, no key operation | 0.73 | 0.72, 0.73 | 0.78, 0.79 | 0.77, 0.79 |
+| `key_operations`, 100 files | 0.71 | 0.68, 0.69 | 0.76, 0.77 | 0.73, 0.74 |
 
 **For the owner:** `share`, `blob` and `vaults` are not under the guard.
