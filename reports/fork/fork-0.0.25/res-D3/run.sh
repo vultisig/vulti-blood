@@ -1,0 +1,13 @@
+#!/bin/bash
+# run.sh: suite.sh 3/3, the same command, environment and rows, but plain 0.0.25 runs a file at once after it fails on the fork. One lane. Can be started again.
+here=$(cd "$(dirname "$0")/.." && pwd); . /opt/vt/env.sh; export R=${R:-/opt/b25} BLOOD_NO_VERDICT_CACHE=1; . $here/env.sh fork
+O=$R/res/suite; mkdir -p $O; T=$R/res/suite-3.txt; touch $T; export BLOOD_TEST_TIMEOUT_MS=240000
+unset BLOOD_STD_STORE
+SEED=$R/seed/blood
+run() { room; l=$O/$2.$(echo $3 | tr / _); (cd $1; timeout 1200 $SEED test $3 > $l 2>&1); r=$?; echo "$2 $3 $r $(tail -1 $l | grep -oE 'picked=[0-9]+ .*' | cut -c1-90)" >> $T; }
+cp $here/res-D/files-3.txt $O/files-3
+while read f <&3; do
+ grep -q "^fork $f " $T || run $R/src-fork fork $f
+ grep -q "^fork $f 0 " $T || grep -q 'no matching tests' $O/fork.$(echo $f | tr / _) || [ ! -f $R/src-plain/$f ] || grep -q "^plain $f " $T || run $R/src-plain plain $f
+done 3< $O/files-3
+echo "DONE fork files: $(grep -c '^fork' $T), not 0: $(awk '$1=="fork"&&$3!=0' $T | wc -l)"
