@@ -6,12 +6,12 @@ Written by the watch session, 2026-12-27, without a Mac: **no command here was r
 
 No signature, no device, nothing under the released app's names. A watch simulator of your own; the two booted ones are someone else's.
 
-**Not before the fork session says that `vulti/all-0.0.25` is whole.** Its compiler turned all of `mac/blood-ffi` into arm64 objects for both watch targets on Linux (194 pieces each, f81cf33e; that session's report, not run by me); no archive, no link, no run. 0.0.23 was not tried for a watch.
+**A1 and A2 are done** by the Mac agent with `vulti/all-0.0.23`: `../handoff/ios/watch-1.md`. A3 to A5 are open. That agent now owns the watch app; the text stays as a list of what is to be shown.
 
 **A1. Build and size.**
 
 ```sh
-cd vulti-blood-ios && git pull; export PATH=<the built compiler of vultisig/blood, vulti/all-0.0.25>:$PATH VB_BLOOD=0.0.25
+cd vulti-blood-ios && git pull; export PATH=<the first agent's built compiler, vulti/all-0.0.23>:$PATH
 W=$PWD; git clone https://github.com/vultisig/vulti ../vulti-watch && git -C ../vulti-watch checkout 3f6bfc16
 git clone ../vulti-watch ../vulti-watch-rust && git -C ../vulti-watch-rust checkout 3f6bfc16
 (cd ../vulti-watch && scripts/build-ios.sh) && cp -R ../vulti-watch/bindings/ios ../vulti-watch-rust/bindings/    # the Rust core

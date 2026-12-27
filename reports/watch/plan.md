@@ -1,6 +1,6 @@
 # The Apple Watch app on the Blood core: the plan
 
-2026-12-27, for decisions 54 and 58. An experiment: nothing ships, no cryptographer has read the ports. The app is `vultisig/vulti` 3f6bfc16. **No Mac, simulator or watch has run any of it.** On Linux the app's own engine runs on the Blood core: `linux.md`.
+2026-12-27, for decisions 54 and 58. An experiment: nothing ships, no cryptographer has read the ports. The app is `vultisig/vulti` 3f6bfc16. **The app is built and starts in the Mac's watch simulator, with a speed run (`../handoff/ios/watch-1.md`, the Mac agent's); no joining or unlock there, and no real watch.** On Linux the app's own engine runs on the Blood core: `linux.md`.
 
 **In short:** the watch keeps no vault. It makes 23 different calls into the core, and `mac/blood-ffi` has every one. So the wrapper is the Mac's, `mac/swift/DropIn/vulti_ffi.swift`, unchanged; no Swift screen or engine file changes but for the experiment's own names. The older watches wait for the compiler's `arm64_32`.
 
@@ -66,14 +66,14 @@ Keychain, service `org.vulti.app.watch`, only while the watch has a passcode, re
 ## Size
 
 - **Copied whole into today's app:** the words of ten languages 1,277,839 bytes, `core.json` 3,319, the icon's picture 135,665 before Xcode makes its sizes.
-- **The program: not measured.** The Mac's link map has to say it, for the Rust and for Blood (entry A).
-- **Blood's part, on Linux x86-64**, a shared library, stripped, own back end of 0.0.22: with the watch's calls 3,431,080 bytes; with all 331 functions 5,794,344; with one call that does nothing **3,210,728**. So the linker keeps too much. The jump tables of all functions lie in one `.rodata` section, and that section holds each function it names. By following the references without it, the watch's calls reach about 2.2 MB of the library before stripping, 0.6 MB of that a table for crash reports. Mach-O is laid out otherwise: the Mac's map decides whether this matters there. On Android it is ELF, as here.
+- **The program, simulator, the Mac agent's figures:** Blood 9,921,760 bytes, 7,384,704 stripped; the Rust 11,255,488 and 8,640,544. All 331 functions stay in, because Swift keeps each `public` declaration of the wrapper. A trial without the word `public`: 3,124,432 and 2,147,280, built and not run. The Mac agent is on it.
+- **Blood's part, on Linux x86-64**, a shared library, stripped, own back end of 0.0.22: with the watch's calls 3,431,080 bytes; with all 331 functions 5,794,344; with one call that does nothing **3,210,728**. So the linker keeps too much. The jump tables of all functions lie in one `.rodata` section, and that section holds each function it names. By following the references without it, the watch's calls reach about 2.2 MB of the library before stripping, 0.6 MB of that a table for crash reports. On the Mac this is not the cause (above). On Android it is ELF, as here.
 
 ## The two kinds of watch
 
 | | arm64 (Series 9, Ultra 2, SE 3 on) and the simulator | **arm64_32 (Series 6 to 8, SE 2, first Ultra: the owner's)** |
 |---|---|---|
-| Compiler | upstream has both; simulator from watchOS 10.4, watch from 26.0, where [Apple's arm64 watches begin](https://developer.apple.com/videos/play/wwdc2025/334/). The fork's 0.0.25 compiles all of `mac/blood-ffi` for both to objects (that session's word); not linked, not run | **refused; the fork has to add it** |
+| Compiler | upstream has both; simulator from watchOS 10.4, watch from 26.0, where [Apple's arm64 watches begin](https://developer.apple.com/videos/play/wwdc2025/334/). The simulator's was built and run with the fork's 0.0.23; the device's was compiled to objects with 0.0.25 (the fork session's word), not linked, not run | **refused; the fork has to add it** |
 | Header | reads without a warning (clang 18) | the same, `size_t` 32 bits |
 | Wrapper | as on the Mac | Swift's `Int` has 32 bits: two points below |
 
@@ -100,7 +100,7 @@ The released app runs from watchOS 10.0. The simulator's build needs 10.4; the o
 ## The order
 
 1. Linux: the checks. **Done** (`linux.md`).
-2. **Entry A**, the simulator: build, size, speed, then the app with an iPhone simulator. Needs no signature.
+2. **Entry A**, the simulator: build, size and speed done; the engine, the pictures and a paired iPhone simulator are open.
 3. The fork's `arm64_32`; then **entry B**, the owner's watch. It is not paired with that Mac's Xcode yet (`../handoff/ios/setup.md`).
 4. **Wear OS** later: its screens are Kotlin and its library is `armeabi-v7a`. The parked layer (`../android/bindings.md`) has the names it needs. Nothing is built.
 
