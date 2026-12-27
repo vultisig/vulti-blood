@@ -25,6 +25,14 @@ the commands are there. Build, size (the released watch program against the one 
 speed, screens, with an iPhone simulator beside it. Nothing signed. Its scripts `drop-in.sh` and `speed.sh` have never
 run on a Mac: every error whole. Report `reports/handoff/ios/watch-1.md`. After entry 2.
 
+**4. The card reader, NEON against NEON (2026-12-27).** Not iOS, but this Mac's arm64 is the fair speed test for a
+phone, and this queue is the less busy one. `reports/packages/ocr.md` (main e4efabc0), section for the Mac, has the
+commands: a scratch Python environment with `onnxruntime==1.32.0 numpy pillow` (decision 59 allows the download; from
+PyPI, pinned; its SHA-256 in the report), `blood/pkg_ocr` built as a library, photos made by
+`checks/packages/ocr/photos.py`, then `speed.py` with `BLOOD_THREADS=1` and `=4`, and `networks.py`. Run it when the
+first agent is not in a timing run, not at low priority (it is a timing itself): say what else was running. Every
+line back, in `reports/handoff/ios/ocr-1.md`. After entries 2 and 3.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
