@@ -223,7 +223,8 @@ Both scenes ask the app for a message at every refresh. In `type` most of the 0.
 - **Not proposed: keeping the queue warm.** It means a pass at least once a second, and so the 178 MB for as long as the app is open. It buys at most 8 ms with the very memory we want to be rid of.
 - **Proposed: find what the 178 MB depend on**, as less of it should mean less memory and a quicker wake at once. To try in the probe, one at a time: a queue for three command buffers in place of the usual 64
   (`newCommandQueueWithMaxCommandBufferCount:`; Blood never has more than three under way); a drawable of a quarter of the size; one drawable size for the whole run against none (an offscreen texture); `framebufferOnly`; two drawables in place of three.
-- **And measure the effect itself:** one letter every three seconds, hand-over to display, Blood and Swift.
+- **And measure the effect itself:** the scene `pause` in both benchmark programs (`render.md` of the handoff, 5d, point 11).
+- **One list with the system probe:** `parts .. floor` asks the first, second and fourth of these already; two drawables changed nothing before.
 
 ## 3. The recorder
 

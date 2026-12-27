@@ -137,6 +137,14 @@ Before: `0c65b09f`. After: **`6b9e8120`** (`vulti/ui-render`, second and third s
     change it while the window is covered: the picture must always be the new one. **A stale secret on the display is the risk of this change.**
 
 
+**11. Does the first letter after a rest come late?** (about 5 minutes; nobody at the Mac.) `ui-frames pause` and `swift-frames pause`, half a minute each: three letters every three seconds, so that the first of each three follows a rest of
+   2.6 s, the second 0.3 s, the third 60 ms. The scene is newer than the hash of this run and touches only the benchmark: take the one file into the worktree you build from,
+   `git show 18d02464:pkg/ui/examples/frames.blood > pkg/ui/examples/frames.blood`. `SwiftFrames.swift` on main has its scene; neither was run on a Mac, and the Swift one never compiled.
+   - `for i in 1 2 3; do ./ui-frames pause; done`: three lines each, `letters`, `latency` (hand-over to display: median, p99, longest), `work`, `gpu`.
+   - The same judge for both: `Animation Hitches` with `--time-limit 40s` on `ui-frames pause` and on `swift-frames pause`, start of commit to display as in `lat.py`, but **sorted by the time since the commit before**: over 2 s, 0.2 to 0.4 s, under 0.1 s.
+     Leave out the first two seconds.
+   - Wanted: `after-rest` no later than `after-0.3s`, by less than half a refresh (4 ms). Then there is nothing to mend. If it is later: by how much, and does Swift have it too? The step from 0.3 s to 60 ms is the display waking up and belongs to neither program.
+
 ## 6. Two facts to read for me
 
 - `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.

@@ -1,6 +1,7 @@
 // The scenes of Blood's `ui.frames.main` in SwiftUI, timed, for comparison on the same Mac.
 //   xcrun swiftc -O -parse-as-library SwiftFrames.swift -o swift-frames
 //   ./swift-frames all            every scene, six seconds each; or name some: list1000 push ring
+//   ./swift-frames pause          half a minute, not in all: letters after a rest. For Instruments.
 // Written on Linux and never compiled.
 //
 // What it measures: a display link on the main thread notes each refresh it is called for. A
@@ -60,6 +61,31 @@ func line(_ name: String, _ v: [Double]) -> String {
         open = false; typed = ""; second = 0; down = true; letters = 0; turns = 0
         began = 0; stamps = []; late = []
         scene = name
+        if name == "pause" { rest() }
+    }
+
+    /// Three letters every three seconds, 0.3 s and 60 ms apart, as Blood's `pause`. The display link
+    /// stands meanwhile, or nothing would rest. Prints when each letter was put in; when the
+    /// display showed it only Instruments knows.
+    private func rest() {
+        link?.isPaused = true
+        let end = CACurrentMediaTime() + max(seconds, 32)
+        var times: [Double] = []
+        func letter() {
+            let n = letters
+            times.append(CACurrentMediaTime())
+            if typed.count >= 40 { typed = "" }
+            typed.append(Character(UnicodeScalar(UInt8(97 + letters % 26)))); letters += 1
+            if CACurrentMediaTime() >= end {
+                print("== pause (SwiftUI)\nletters \(times.count), put in at (CACurrentMediaTime): " + times.map { String(format: "%.4f", $0) }.joined(separator: " "))
+                fflush(stdout)
+                link?.isPaused = false
+                next()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + [0.3, 0.06, 2.64][n % 3], qos: .userInteractive, flags: .enforceQoS) { MainActor.assumeIsolated { letter() } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { letter() } }
     }
 
     private func scroller() -> NSScrollView? {
@@ -175,7 +201,7 @@ struct Page: View {
         ZStack {
             Color(red: 0.11, green: 0.11, blue: 0.12)
             VStack(alignment: .leading, spacing: 12) {
-                if bench.scene == "type" {
+                if bench.scene == "type" || bench.scene == "pause" {
                     Text(bench.typed).font(.system(size: 14)).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
                         .padding(.horizontal, 10).background(ink.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                 }
@@ -207,7 +233,7 @@ struct Page: View {
             if a == "--seconds", !args.isEmpty { seconds = Double(args.removeFirst()) ?? 6 } else { names.append(a) }
         }
         if names.isEmpty || names.contains("all") { names = scenes }
-        if let bad = names.first(where: { !scenes.contains($0) }) { print("no scene \(bad); there are \(scenes)"); exit(2) }
+        if let bad = names.first(where: { !scenes.contains($0) && $0 != "pause" }) { print("no scene \(bad); there are \(scenes)"); exit(2) }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let bench = Bench(names, seconds: seconds)
