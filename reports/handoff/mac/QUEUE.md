@@ -1701,6 +1701,32 @@ the same between base and tip at +65,664 bytes, but does not bring back today's 
 for this merge. NOT judged: picture code (37) and JSON readers (16) branch by branch; cryptography outside the list
 of 896 (`tls`, `wireguard`, `nacl`, `secure`, `emergency`, `pairing`, `quick`: traced or read in part only).
 
+**The look branch STANDS at `2d29ce84`** (Mac, 28 Dec; `vulti-wip/mac-parity`, pushed; on main `351817e8`; 51 commits of
+its own, 66 files, +2045 and -971, all under `blood/ui_app`): `ui/parity-mac-2.md`, `ui/parity-mac-2/` (312 pictures
+after the mends, `differences.tsv` with `owner` and `mended at`). **All 15 worst differences are mended** (the Get
+field keeps its place; the 2 pt ring; magnifier and clear sign; grey placeholders; disabled filled buttons readable;
+choose and upload as quiet words with a sign; Unlock, Scan, Add vault with signs, semibold, in place; the Swift's
+mark and letter spacing; symbols at the Swift's size; the backup notice's box and buttons; passkey sign and both tags
+at the row's end; the site's accounts with head and rows; "Let an agent change them"; the + menu; a login's dates and
+boxes). Colours are the red palette of the newest Swift source.
+**By the strict measure (0.5 pt, 2 of 255) NO light state is exact yet**: states within it, before then after: 900
+light 0 then 0; 900 dark 0 then 13; 460 light 0 then 0; 460 dark 0 then 33 (dark compares colours only). Within 1 pt
+and 12 of 255: 9, 20, 3, 34. Rows of difference: 900 light 6,608 then 1,705; 900 dark 2,104 then 286; 460 light 6,393
+then 1,548; 460 dark 1,936 then 197. Nearly all that is left is the TOOLKIT's: (1) words and signs drawn with thinner,
+paler strokes: glyph coverage blended in linear light where AppKit does not: the largest cause; (2) later lines of a
+text up to 1 pt high each (the line height from the run's pitch, `mac/metal_mac.m` about 3946, and into the
+frame-cache key); (3) the agent prompt's box 180 high for 165; (4) no sideways scrolling (narrow note tools squeezed);
+(5) sheets drawn inside the window (a narrow one 460 wide for 470); smaller: capsule ends, hidden-password dots, the
+glass ring in the dark, menus opening on release.
+Tests at the head: fast 559 run, 1 failed (the same `d_doors_tests.blood:284` as before: 505 and 1); walks 489 well,
+0 not; slow 12 and 0. Outside `screens/`: `work.blood` has a new `Relabel` job (a label of one's own, through
+`change_one`), `core/listing.blood` one line, `walk.blood` scrolls to a control before pressing it. Three commits are
+large (`bd9049c4`, `1098957b`, `e0c3b00f`); some small ones were tested together as one tree. Linux may break: tests
+with heights, widths or wraps from the Mac's fonts (`measures_tests`, `own_keys_tests`, `pills_tests`,
+`site_page_tests`, `a11y_spec`), `screens/signs.blood` (measured from SF Symbols), the native menus of
+`screens/menus.blood`. Open: the empty Secret key form's Save (Swift enabled, ours disabled); Password health 6 for
+the Swift's 5 (likely the test vault's dates); input states' reds not measured (Swift pictures of them are amber).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
