@@ -154,18 +154,26 @@ fn sealing(what: What, spare: [u8], passphrase: [u8], vault_name: [u8], mut out:
         .Key { share } => {
             let made: Result<str, emergency.Error> = .Err(.Malformed)
             let there = std.hot.try_with_box<mac.key.Key, bool>(share, |k| { made = try emergency.seal_emergency_key(k.share, p); true })
-            if there.is_none() { mac.held.CLOSED } else { sealed(made, mut out) }
+            if there.is_none() { mac.held.CLOSED } else { sealed(move made, mut out) }
         },
         .Code { share } => {
             let made: Result<str, emergency.Error> = .Err(.Malformed)
             let there = std.hot.try_with_box<mac.key.Key, bool>(share, |k| { made = try emergency.seal_emergency_code(k.share, spare, p); true })
-            if there.is_none() { mac.held.CLOSED } else { sealed(made, mut out) }
+            if there.is_none() { mac.held.CLOSED } else { sealed(move made, mut out) }
         },
     }
 }
 
-fn sealed(made: Result<str, emergency.Error>, mut out: [u8]) -> i32 {
-    match made { .Ok(t) => good(t, mut out), .Err(e) => failed(e, mut out) }
+/// The code's text is the key's carrier: wiped, though it is sealed under the passphrase.
+fn sealed(move made: Result<str, emergency.Error>, mut out: [u8]) -> i32 {
+    match move made {
+        .Ok(x) => {
+            let t = move x
+            defer std.text.zeroize(mut t)
+            good(t, mut out)
+        },
+        .Err(e) => failed(e, mut out),
+    }
 }
 
 /// The QR text for the share `h`.
@@ -226,6 +234,7 @@ pub fn vb_mac_emergency_decoy_sealed(mut out: [u8]) -> i32 {
 @export("vb_mac_is_emergency_key")
 pub fn vb_mac_is_emergency_key(scanned: [u8], mut out: [u8]) -> i32 {
     let .Some(t) = text(scanned) else { return NONE }
+    defer std.text.zeroize(mut t)
     mac.key.tag(if emergency.is_emergency_key(t) { 1 } else { 0 }, mut out)
 }
 
@@ -373,6 +382,7 @@ pub fn vb_mac_emergency_key_open(scanned: [u8], passphrase: [u8], mut out: [u8])
 @inline(never)
 fn emergency_key_open_(scanned: [u8], passphrase: [u8], mut out: [u8]) -> i32 {
     let .Some(t) = text(scanned) else { return NONE }
+    defer std.text.zeroize(mut t)
     let .Some(p) = text(passphrase) else { return NONE }
     defer std.text.zeroize(mut p)
     if out.len() < mac.held.MADE { return TOO_SMALL }

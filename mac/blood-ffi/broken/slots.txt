@@ -1,8 +1,8 @@
 # As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
-normalize_vault_name|mac/slots.blood|s/match normal(n) { .Some(it) => good(it, mut out)/match normal(n) { .Some(it) => good(n, mut out)/
+normalize_vault_name|mac/slots.blood|s/^    good(it, mut out)$/    good(n, mut out)/
 decoy_vault_slot|mac/slots.blood|s/3 + more % 6/3 + more % 5/
 decoy_vault_slot|mac/slots.blood|s/    let more = random_u32()?/    let more = kind/
-vault_slot_derive_begin|mac/slots.blood|s/match normal(n) { .Some(it) => slot_point(it, mut out)/match normal(n) { .Some(it) => slot_point(n, mut out)/
+vault_slot_derive_begin|mac/slots.blood|s/^    slot_point(it, mut out)$/    slot_point(n, mut out)/
 vault_slot_decoy_begin|mac/slots.blood|s/const DECOY_INPUT: \[u8\] = b"\\x00decoy"/const DECOY_INPUT: [u8] = b"decoy"/
 vault_slot_derive_finish|mac/slots.blood|s/if z.len() != 32 { a.odd = true }/if z.len() < 32 { a.odd = true }/;s/if !a.odd { for b in z { a.good.push(b) } }/if !a.odd { for i in 0..32 { a.good.push(z[i]) } }/
 vault_slot_derive_finish|mac/slots.blood|s/"device key: $r"/"$r"/

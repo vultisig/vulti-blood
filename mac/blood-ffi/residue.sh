@@ -25,10 +25,10 @@ python3 "$here/residue_quick.py" > "$t/quick.in"
 python3 "$here/residue_sharing.py" > "$t/sharing.in"
 "$gen" 1 1 pairing | python3 "$here/residue_pairing.py" > "$t/pairing.in"
 for g in emergency cosign; do "$gen" 1 1 $g | python3 "$here/residue_inputs.py" $g "$t/$g.in" > /dev/null; done
-for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening residue_pairing residue_quick residue_sharing residue_activity residue_log residue_list residue_short; do
+for v in own clang; do for s in residue residue_key residue_ssh residue_sessions residue_emergency residue_cosign residue_opening residue_pairing residue_quick residue_sharing residue_activity residue_log residue_list residue_short residue_calls; do
     cc -O2 -I"$libs/$v" "$here/$s.c" "$libs/$v/libvulti_blood.a" -o "$t/$s-$v" -lm -lpthread -ldl
     case $s in
-        residue) set -- ;;
+        residue|residue_calls) set -- ;;
         residue_key) set -- "$t/key/share.json" "$t/key/patterns" ;;
         residue_ssh) set -- "$t/ssh" ;;
         residue_sessions) set -- "$t/sessions.plan" ;;

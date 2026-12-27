@@ -28,6 +28,8 @@ with the same words, and took the same random bytes in the same order (`status.m
 | `sealSharePackage`, `sealLoginGrant` | leave the plain JSON in freed memory | wipe it |
 | `ownIdentity`, `SessionResponder.init` | stops when `publicKey` is no point | asks the identity for `pqSeed` as well, then gives the same error (the seed's own if that is refused too) |
 | `SessionInitiator.init` | draws, then asks for the public key | asks first |
+| `sealEmergencyKey`, `sealEmergencyCode`, the decoy's two, `isEmergencyKey`, `EmergencyKey.open` | the whole text of the code is left in freed memory, made or scanned, and so are the passphrases given (`String`s that are dropped, `lib.rs:2567`, `2742`, `2763`; read, not measured) | wiped. **For the owner:** the text is sealed under its passphrase, but it is the key's carrier, and the passphrase can lie beside it |
+| `newLogin`, `totpFromSecret`, the vault's name in four calls, what is typed for Get | freed as they are | wiped, a short one on the stack too; 32 calls with sites, labels, folders or files' names leave copies as the Rust does (`mac/blood-ffi/residue_calls_allowed.h`) |
 | `SessionInitiator`, when it ends | the QR's text is left in memory | wiped |
 | `keepDecoyActivity` with one log twice | waits for itself for ever | an error. The app never does it |
 | `keepDecoyActivity`, two versions of one entry with one date | any of the two gives the change time | the one read last |

@@ -82,10 +82,18 @@ pub fn vb_mac_parse_otpauth(uri: [u8], mut out: [u8]) -> i32 {
 
 @export("vb_mac_totp_from_secret")
 pub fn vb_mac_totp_from_secret(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    totp_from_secret_(secret, issuer, account, mut out)
+}
+
+@inline(never)
+fn totp_from_secret_(secret: [u8], issuer: [u8], account: [u8], mut out: [u8]) -> i32 {
     let .Some(s) = text(secret) else { return NONE }
     defer std.text.zeroize(mut s)
     let .Some(i) = text(issuer) else { return NONE }
+    defer std.text.zeroize(mut i)
     let .Some(a) = text(account) else { return NONE }
+    defer std.text.zeroize(mut a)
     put_totp(try totp.Totp.from_secret(s, i, a), mut out)
 }
 
