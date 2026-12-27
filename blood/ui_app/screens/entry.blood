@@ -372,6 +372,9 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, clip_children: true })
                 v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.page_wide() }, h: .Fixed { pt: s.page_high() } }) { mut v =>
                     v.describe_dialog()
+                    // The keys of the window under it do not come through the shade.
+                    v.key(.Escape, ui.Mods {}, .Escape)
+                    if s.path.len() == 1 { v.key(.Enter, ui.Mods {}, .PageDone) }
                     draw_page(s, mut v, c)
                 }
             }
