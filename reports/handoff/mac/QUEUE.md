@@ -646,40 +646,18 @@ anywhere.
     one row that could turn from slower into broken), and the 25 kB
     and 250 kB times again from `dc278344` or later. Blood and Go
     each, test keys only, no load on public relays.
-**ONE TOOLKIT HASH FOR EVERYTHING WAITING (08:47 UTC)**: `vulti/ui-system`
-`dff9371b` holds render's motion (5bdff386), the system's work (48500343,
-c2c29570), secure's 7de2d60d; ui-all is `4b4cde86` (a11y, 7 lines more) and is NOT yet in it:
-the system session is asked to take it in; I give that hash when it is there. With vulti-blood main
-`3aff5fdb` or later: sysprobe check 70, resize 10, the `start` table; render.md
-5d and 5f; secure.md parts 6 to 10. One build serves entries 50, 52, 62, 65, 66,
-67. A run under way at an older hash need not be repeated.
+**ONE TOOLKIT HASH FOR EVERYTHING WAITING (09:01 UTC)**: `vulti/ui-system`
+`c5cf4a80`, with vulti-blood main `967437a6` or later. In it: ui-all `4b4cde86`
+(a11y, secure), render's motion with the lock's mend and `a425c6c2` (Metal made
+beside AppKit, OFF unless BLOOD_UI_METAL_EARLY=1), the system's work. Expected:
+sysprobe check 70, resize 10, `start` a table of 25 starts in four columns; the
+REAL app with BLOOD_UI_START=1 three times, and three more with
+BLOOD_UI_METAL_EARLY=1 beside it (system.md steps 1 and 2; render.md 5d, 5f, 5g;
+secure.md parts 6 to 10). One build serves entries 50, 52, 58, 62, 65, 66, 67.
+If dff9371b is under way, let it end: only `start` differs. STILL TO COME into
+it: a11y's two motion mends (focus with a page; the sheet as a dialog), from
+render; VoiceOver over the motion waits for those.
 
-69. **Two quick looks at the real Blood app, and the web demo**:
-    (a) by eye or picture, at current main: on the LOCKED home, is
-    what you type in the Get field visible, and has the disabled Get
-    its pale capsule? In the list, does the round Add button show its
-    plus? On an entry's page, is "Shared" written once? (Read in the
-    code as faults: the field's text box 0 high, the plus drawn under
-    its overlay button; never seen on a Mac. A mends them in its
-    turn; say what you see before and after.)
-    (b) `reports/web/demo.md`, "Needs a Mac", seven steps: the page
-    `web-demo/page/` from a local static server in Safari and
-    Firefox, an iPhone if one is there, VoiceOver; `test.cjs` with
-    BROWSER=webkit. Made-up data only; the page makes no request
-    after loading.
-70. **Row 19, the other device's camera opens by itself (after A's
-    next push; I say when)**: two programs of the real app (or two
-    Macs): Unlock on one while the other lies on its LOCKED home: the
-    Scan page opens there by itself and closes when the code is gone;
-    again while the other's vault is OPEN (it is locked first, as in
-    the Swift). Also for a rename and an exported emergency key. The
-    dialling was tested against a stand-in alone. Test vaults.
-71. **Row 149, sharing between this Mac's accounts (needs the
-    owner's second account; main `786e740d` or later)**: two accounts
-    of the test Mac, each with this app and a test vault: Sharing >
-    Share in one, Use in the other; a Get, a change, a file, Remove.
-    Say what the folder's permissions are and whether a third
-    account can read anything.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
