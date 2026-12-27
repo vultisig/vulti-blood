@@ -7,7 +7,8 @@ bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"
 javac -nowarn -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $(find "$here/java" "$BLOOD_SRC/pkg/ui/android/java" -name '*.java')
 "$bt/d8" --release --lib "$pf/android.jar" --min-api 31 --output "$w" $(find "$w/c" -name '*.class')
 "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" --strip-unneeded -o "$w/lib/arm64-v8a/libapp.so" "$so"
-"$bt/aapt2" link --debug-mode -o "$w/a.apk" -I "$pf/android.jar" --manifest "$here/AndroidManifest.xml"
+"$bt/aapt2" compile --dir "$here/res" -o "$w/res.zip"
+"$bt/aapt2" link --debug-mode -o "$w/a.apk" -I "$pf/android.jar" --manifest "$here/AndroidManifest.xml" "$w/res.zip"
 (cd "$w" && zip -q a.apk classes.dex && zip -q -0 a.apk lib/arm64-v8a/libapp.so)
 "$bt/zipalign" -f -P 16 4 "$w/a.apk" "$w/b.apk"
 [ -f "$w.jks" ] || keytool -genkeypair -keystore "$w.jks" -storepass testing -alias k -keyalg EC -dname CN=test -validity 3650
