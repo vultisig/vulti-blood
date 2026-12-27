@@ -431,7 +431,11 @@ anywhere.
     (one: the space above a heading on the first line). Entries 41 and
     42 can run at 5ae75d24 as well; note that
     `mac/ui-probes/a11y/build.sh` may not compile at this hash until the
-    a11y session mends its stand-in (a compile error there is known).
+    a11y session mends its stand-in: MENDED at main `1c1be66b`.
+    With entry 41, one more question: does `AXUIElementIsAttributeSettable`
+    say yes for `AXSelectedTextRange` on our fields and on the note?
+    Known at 5ae75d24 (found on Linux, being mended): after a sheet over
+    the note closes, VoiceOver finds the note empty until the next edit.
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with
