@@ -51,8 +51,8 @@ Found with them, and mended in the patch. Places in memory after the request to 
 - `vb_mac_new_login` (the core, also in the Swift app) took the password inline: two copies on the stack. `vb_mac_*` that take a passphrase or a setup key by
   `text(..)` have the same form, by reading, not measured: `emergency.blood:143, 376`, `mac.blood:85`, `entries.blood:96`.
 
-With the patch: 482 of 482 tests without the tag `slow`, `leftovers.py` passes, `walk_freed.py` has 0 places for the password, the notes, the card's number, the
-key and its passphrase, the setup keys and what the browser sent. The slow tests and the full walk were not run with it.
+With the patch: 482 of 482 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes, `walk_freed.py` has 0 places for the password, the notes, the card's number, the
+key and its passphrase, the setup keys and what the browser sent. The slow tests: not all run with it yet.
 
 ## Open
 - A text file's preview is freed unwiped (22 places); 0 after Lock.
