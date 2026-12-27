@@ -27,7 +27,7 @@ bad = 0
 for k in sys.argv[2:] or WORDS:
     word, piece = WORDS[k]; out = room / re.sub(r"\W", "_", k)
     env = dict(os.environ, LD_PRELOAD=str(so), FREED_TO=str(out), FREED_ONLY=".blood", FREED_PIECE=str(piece), FREED_WORD="".join("%02x" % (b ^ 0x5A) for b in word.encode()), BLOOD_NO_VERDICT_CACHE="1")
-    said = subprocess.run(["blood", "test", "app", "--skip-tag", "slow", "--timeout", "300"], cwd=ws, env=env, capture_output=True, text=True); said = said.stdout + said.stderr
+    said = subprocess.run(["blood", "test", "app", "--release", "--skip-tag", "slow", "--timeout", "300"], cwd=ws, env=env, capture_output=True, text=True); said = said.stdout + said.stderr
     if not Path(f"{out}.watched").exists(): sys.exit(f"{k}: nobody looked\n" + said[-1500:])
     found = subprocess.run([sys.executable, here / "freed.py", out], capture_output=True, text=True).stdout; at = collections.defaultdict(set)
     for p in re.split(r"(?m)^UTF-\d+ from \d+\n", found)[1:]:
