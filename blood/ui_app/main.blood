@@ -252,13 +252,16 @@ pub fn main() -> u8 {
                 let store = app.net_identity.test_store()
                 let held = app.net_identity.read(store)
                 defer held.wipe()
-                let way = provide { std.Unsafe } { open_road(road.Options {
-                    name: called, bell: if bell is .Some(b) { b.raw() } else { -1 }, local: ways.contains("l"), tailcat: ways.contains("t"), relay_only: ways.contains("r"), reads_map: true,
-                    // The experiment's Swift app has others: the two can be tested beside each other.
-                    kind: std.sys.Env.var("VULTI_KIND") ?? "_vulti._tcp", port: std.num.parse_u16(std.sys.Env.var("VULTI_PORT") ?? "") ?? 47823,
-                    identity: held.text.clone(),
-                    area: if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }, roots: std.sys.Env.var("VULTI_ROOTS") ?? "",
-                }) catch { _ => { say("no network"); return 5 } } }
+                let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+                o.local = ways.contains("l")
+                o.tailcat = ways.contains("t")
+                o.relay_only = ways.contains("r")
+                // As the released apps', to be tested beside them; or what is said.
+                o.kind = std.sys.Env.var("VULTI_KIND") ?? "_vulti._tcp"
+                o.port = std.num.parse_u16(std.sys.Env.var("VULTI_PORT") ?? "") ?? o.port
+                o.area = if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }
+                o.roots = std.sys.Env.var("VULTI_ROOTS") ?? ""
+                let way = provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } }
                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
                 if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
                 let code = provide { app.link.Real(way, held, store) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }

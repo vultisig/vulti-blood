@@ -298,6 +298,7 @@ the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 70
 no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
 a heading stands too high~app/screens/list.blood~s/left: s.side() + 10.0, top: 30.0,/left: s.side() + 10.0, top: 10.0,/~the grouped column
 what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
+the real app does not read the relay map~app/core/way_out.blood~s/reads_map: true/reads_map: false/~the app's network
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told

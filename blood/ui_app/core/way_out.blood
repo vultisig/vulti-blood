@@ -1,0 +1,14 @@
+// How the app opens its network. Here alone: the real app (on_mac/real_app.blood) and the program over a test folder (main.blood) both take it from
+// here and change only what they say they change, or the one forgets what the other has (the relay map, on 2026-12-27: no way to a device but the local one).
+namespace app
+
+/// The experiment's own service, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
+pub const NEARBY: str = "_vultiblood._tcp"
+
+/// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+    road.Options {
+        name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
+    }
+}

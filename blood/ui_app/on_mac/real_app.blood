@@ -5,9 +5,6 @@ namespace app
 
 const USAGE: str = "Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE"
 
-/// The experiment's own, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
-const NEARBY: str = "_vultiblood._tcp"
-
 fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     let at = try { std.os.self_path()? } catch { _ => "" }
     // Outside a bundle the keychain and the group's folder would be another program's to give.
@@ -33,10 +30,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let store = app.keys_mac.own()
             let held = app.net_identity.read(store)
             defer held.wipe()
-            match move (try open_road(road.Options {
-                name: called.clone(), bell: if bell is .Some(b) { b.raw() } else { -1 }, local: true, tailcat: true, relay_only: false,
-                kind: NEARBY.clone(), port: 47823, identity: held.text.clone(), area: "", roots: "",
-            })) {
+            match move (try open_road(way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text))) {
                 .Ok(way) => {
                     let r = move way
                     let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }
