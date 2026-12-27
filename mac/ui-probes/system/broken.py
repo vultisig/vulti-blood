@@ -6,6 +6,7 @@ root = pathlib.Path(sys.argv[1]); only = sys.argv[2:]
 U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
 K, T, CT = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood", "pkg/ui/caret_tests.blood"
+AL = "pkg/ui/alert_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
@@ -90,6 +91,23 @@ CASES = [ # name, file, old, new, tests that must fail
  ("caret: beside a selection of several rows", "pkg/ui/slab/field.blood", "    if anchor == head { shown.field_paints", "    if true { shown.field_paints", [CT]),
  ("C: a caret of no size", "pkg/ui/ui_system.h", "out->overlay <= 1u && out->rect[2] > 0.0f && out->rect[3] > 0.0f;", "out->overlay <= 1u;", [H]),
  ("Mac: an old caret comes back", "pkg/ui/mac/system_mac.inc", "                if (ui_sys_u32(&r) != rev) return;\n", "", [H]),
+ ("alert: an old one's answer taken", "pkg/ui/app/system.blood", "if rev != r.system.alert_rev || r.system.alert_done ||", "if r.system.alert_done ||", [A]),
+ ("alert: an old one's text taken", "pkg/ui/app/system.blood", "if rev == r.system.alert_rev && !r.system.alert_done { r.system.queue.push(.AlertText", "if !r.system.alert_done { r.system.queue.push(.AlertText", [A]),
+ ("alert: answered twice", "pkg/ui/app/system.blood", "            r.system.alert_done = true\n            r.system.alert_answer.push", "            r.system.alert_answer.push", [A]),
+ ("alert: comes back while still declared", "pkg/ui/app/system.blood", "    if same && r.system.alert_done { return }\n", "", [A]),
+ ("alert: a button that may be pressed now is not told", "pkg/ui/app/system.blood", "if same && r.system.alert_enabled == r.sh.system.alert.enabled { return }", "if same { return }", [A]),
+ ("alert: the same question later is not shown", "pkg/ui/app/system.blood", "        r.system.alert_done = true\n        r.system.alert.clear()\n", "        r.system.alert_done = true\n", [A]),
+ ("alert: drawn over the desktop's own", "pkg/ui/alert.blood", "    if v.host_alerts { return }\n", "", [AL]),
+ ("alert: Return destroys", "pkg/ui/alert.blood", "if (role is .Default) ||", "if (role is .Default) || (role is .Destructive) ||", [AL]),
+ ("alert: Cancel at the right", "pkg/ui/alert.blood", "alert_buttons(mut v, a, t, red, true)", "alert_buttons(mut v, a, t, red, false)", [AL]),
+ ("alert: a disabled button answers", "pkg/ui/alert.blood", "    if enabled { v.button_box(", "    if true { v.button_box(", [AL]),
+ ("selection: its colour ignored", "pkg/ui/slab/field.blood", "st.selection_ink ?? ", "", [AL]),
+ ("pop-up: the item at the point not said", "pkg/ui/app/system.blood", " | (if how.at_point { 4u8 } else { 0u8 })", "", [A]),
+ ("C: an alert enables a button it has not", "pkg/ui/ui_system.h", "if (out->enabled >> out->buttons != 0u || r->at", "if (r->at", [H]),
+ ("C: a cleared field is not told", "pkg/ui/ui_system.h", "    if (len == 0u) return sys_emit(head, 9u, NULL, 0u, false); // cleared\n", "", [H]),
+ ("Mac: the answer of an alert taken down", "pkg/ui/mac/system_mac.inc", "                if (!then || then->alert != alert) return; // the app took it down\n", "                if (!then) return;\n", [H]),
+ ("Mac: the window behind an alert takes clicks", "pkg/ui/mac/shell_mac.m", "} else if (dst->window.attachedSheet && t != NSEventTypeFlagsChanged) {", "} else if (false) {", [H]),
+ ("Mac: a pop-up's item not laid at the point", "pkg/ui/mac/system_mac.inc", "popUpMenuPositioningItem:target.at_point", "popUpMenuPositioningItem:nil", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),

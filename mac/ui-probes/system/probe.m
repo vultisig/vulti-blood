@@ -352,6 +352,28 @@ static NSView *caret_box(void) {
     for (NSView *v in canvas().subviews) if ([NSStringFromClass(v.class) isEqual:@"UiCaretBox"] && v.subviews.count == 1) return v;
     return nil;
 }
+// The buttons and the field of the alert on the window, from the left.
+static NSArray<NSView *> *alert_parts(Class kind) {
+    NSMutableArray<NSView *> *found = [NSMutableArray array], *todo = [NSMutableArray array];
+    NSView *all = window().attachedSheet.contentView;
+    if (all) [todo addObject:all];
+    while (todo.count > 0) {
+        NSView *v = todo.lastObject;
+        [todo removeLastObject];
+        if (v.isHiddenOrHasHiddenAncestor) continue;
+        if ([v isKindOfClass:kind] && (kind != NSTextField.class || ((NSTextField *)v).isEditable) && (kind != NSButton.class || ((NSButton *)v).title.length > 0)) [found addObject:v];
+        [todo addObjectsFromArray:v.subviews];
+    }
+    [found sortUsingComparator:^NSComparisonResult(NSView *a, NSView *b) {
+        double x = [a convertRect:a.bounds toView:nil].origin.x, y = [b convertRect:b.bounds toView:nil].origin.x;
+        return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
+    }];
+    return found;
+}
+static NSButton *alert_button(NSString *title) {
+    for (NSView *b in alert_parts(NSButton.class)) if ([((NSButton *)b).title isEqual:title]) return (NSButton *)b;
+    return nil;
+}
 static double g_ring_off;
 static NSMutableSet *g_faces;
 static void watch_countdown(void) {
@@ -396,6 +418,9 @@ static void plan_check(void) {
         if (!item(m, @"Copy login 2")) return;
         open = m;
         later(0.3, ^{
+            NSRect click = [window() convertRectToScreen:NSMakeRect(at(60, native_frame().origin.y - 18.0).x, at(60, native_frame().origin.y - 18.0).y, 0, 0)];
+            for (NSWindow *w in NSApp.windows) if (w.isVisible && [NSStringFromClass(w.class) containsString:@"Menu"])
+                printf("    pop-up menu: %s from %.0f to %.0f, the click at %.0f (its second item belongs there)\n", NSStringFromClass(w.class).UTF8String, NSMinY(w.frame), NSMaxY(w.frame), click.origin.y);
             verdict(@"pop-up menu: a disabled item is disabled", !item(open, @"Not now").isEnabled);
             choose(item(open, @"Copy login 2"));
             [open cancelTracking];
@@ -598,6 +623,54 @@ static void plan_check(void) {
     step(^{});
     step(^{
         verdict(@"sheet: closed, the native view is back in the page and the overlay's layer is gone", !g_native.isHiddenOrHasHiddenAncestor && fabs(native_frame().size.height - 90) < 1 && !overlay_view());
+        open_link(@"sysprobe://ask");
+    });
+    static NSUInteger rows;
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        NSArray<NSView *> *b = alert_parts(NSButton.class);
+        NSTextField *f = (NSTextField *)alert_parts(NSTextField.class).firstObject;
+        NSRect r = window().attachedSheet.frame;
+        printf("    alert: %.0f by %.0f, buttons", r.size.width, r.size.height);
+        for (NSView *v in b) { NSRect q = [v convertRect:v.bounds toView:nil]; printf(" \"%s\" at %.0f %.0f, %.0f by %.0f;", ((NSButton *)v).title.UTF8String, q.origin.x, q.origin.y, q.size.width, q.size.height); }
+        printf(" field %.0f by %.0f\n", f.bounds.size.width, f.bounds.size.height);
+        verdict(@"alert: the system's, on the window, Cancel at the left, Delete not to be pressed yet", b.count == 2 && [((NSButton *)b[0]).title isEqual:@"Cancel"]
+            && alert_button(@"Cancel").isEnabled && alert_button(@"Delete") && !alert_button(@"Delete").isEnabled && f);
+        rows = count_notes(@"menu row=2");
+        double y = native_frame().origin.y - 18.0;
+        mouse(NSEventTypeRightMouseDown, 60, y);
+        mouse(NSEventTypeRightMouseUp, 60, y);
+        if (f && !f.currentEditor) [f.window makeFirstResponder:f];
+        [(NSTextView *)f.currentEditor insertText:@"DELETE" replacementRange:NSMakeRange(NSNotFound, 0)];
+    });
+    step(^{});
+    step(^{
+        verdict(@"alert: a click on the page behind it does nothing", count_notes(@"menu row=2") == rows);
+        verdict(@"alert: the app hears what is typed, and lets Delete be pressed", noted(@"alert text DELETE") && alert_button(@"Delete").isEnabled);
+        [alert_button(@"Delete") performClick:nil];
+    });
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        verdict(@"alert: its answer comes once, and it does not come back", count_notes(@"alert deleted") == 1 && !window().attachedSheet);
+        open_link(@"sysprobe://error");
+    });
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        NSWindow *a = window().attachedSheet;
+        if (a) [NSApp postEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                             windowNumber:a.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36] atStart:NO];
+    });
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        verdict(@"alert: Return presses its only button", count_notes(@"alert fine") == 1 && !window().attachedSheet);
+        open_link(@"sysprobe://ask");
+    });
+    for (int i = 0; i < 2; i++) step(^{});
+    static bool stood;
+    step(^{ stood = window().attachedSheet != nil; open_link(@"sysprobe://page"); });
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        verdict(@"alert: the app takes one down, and hears no answer", stood && !window().attachedSheet && !noted(@"alert kept") && count_notes(@"alert deleted") == 1);
         open_link(@"sysprobe://code");
         g_faces = [NSMutableSet set];
     });

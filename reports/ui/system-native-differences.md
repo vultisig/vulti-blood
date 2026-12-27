@@ -59,9 +59,9 @@ had that way: a sheet higher than the window (612 in a window of 600), which mac
 | The field in "Delete vault" | 204 x 24, white, with macOS's blue ring | the app's own field |
 | Ground | see-through glass over the app; the pictures show it alone, so its grey is not what a person sees | the page's colour |
 
-**Best had from the system:** `NSAlert` as a sheet on the window. The toolkit has no call for it. It would be like `popup_menu`: a title, a text, up to three buttons with their roles, an optional
-field, and a message for the answer. Some 150 lines with tests. Two uses have a field: "Type DELETE" and "Your own label"; neither holds a secret. VoiceOver, Return, Esc and the words' order then
-come with it. **I propose to build this next.**
+**In the toolkit now:** `ui.Alert` with a title, a text, up to four buttons with their roles and an optional field. `sh.alert(..)` shows macOS's own `NSAlert` as a sheet on the window;
+`v.alert(..)`, given the same value, draws a stand-in of the measures above where there is none (Linux, scenes without a window) and nothing on a Mac. The answer is a message, what is typed a
+`SystemEvent.AlertText`. The field is for "Type DELETE" and "Your own label", never for a secret: AppKit keeps its text where nobody overwrites it. Not run on a Mac yet.
 
 ## Menus
 
@@ -70,7 +70,7 @@ come with it. **I propose to build this next.**
 | Menu bar | the system's | the system's, words read off a Mac | done |
 | Right click on a row | the system's | `sh.popup_menu` | done |
 | +, Sort, Show, note, upload, files | the system's, opens at its button | drawn: 240 wide, corners 10, rows 28, no ticks but a colour, no separators, no "2FA by kind" beneath Show as a menu of its own | `sh.popup_menu` with `checked`, `submenu`, `separator` and `symbol` |
-| Pickers (Label, Method, Type) | a pop-up button: opens with the chosen item over the button | the same drawn menu, at the window's right edge | `sh.popup_menu`, and a small addition to the toolkit: which item to lay over the point. macOS has it (`popUpMenuPositioningItem:`); ours passes none |
+| Pickers (Label, Method, Type) | a pop-up button: opens with the chosen item over the button | the same drawn menu, at the window's right edge | `sh.popup_menu`, with `at_point: true` on the chosen item, which macOS then lays over the point |
 | Keys in an open menu, typing to find | macOS's | Esc alone | comes with it |
 
 No open menu was pictured, so this is from the code.
@@ -90,7 +90,7 @@ window's left edge in the Mac's test, not at its button (`screens-mac-2.md`).
 | Caret beside a selection | none | none since this commit |
 | Ring round a field | none in a form; blue in an alert | the toolkit's own |
 
-The colour of the caret is the app's to say (`caret_ink` in the field's style); a field's selection has no such setting yet, only the note's editor. The width is the toolkit's. With the last step the
+The colour of the caret is the app's to say (`caret_ink` in the field's style); a field's selection takes `selection_ink`. The width is the toolkit's. With the last step the
 system's caret takes ours over after half a second, so a different width would show as a jump: once the Mac has shown its width I set ours to it.
 
 ## Smaller parts that macOS draws

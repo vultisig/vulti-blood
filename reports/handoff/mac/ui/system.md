@@ -1,7 +1,7 @@
 # For the Mac agent: menus, look, files, links and native views (topic system)
 
 Blood's toolkit on the branch `vulti/ui-system` of vultisig/blood. Mac runs so far: `system-mac.md`, `system-mac-2.md`, `system-mac-3.md`
-(tests 37 of 37 and 94 of 94, checks 47 of 49, memory and menu words read). **Next: step 2, and in step 4 the short run of `parts`.**
+(tests 37 of 37 and 94 of 94, checks 47 of 49, memory and menu words read). **Next: steps 1 and 2.**
 
 | Third run | Cause | Now |
 |---|---|---|
@@ -35,10 +35,12 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`62 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`68 ok, 0 failed`** and exit 0. That needs the toolkit at `b5d0a783` or later; with `a925b2d4` take this repository at `37872e00`, where it is 62. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
 - `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
+- `alert: ...`: the size of macOS's alert and of its buttons, for the stand-in on Linux. Six checks are about alerts; two open and close by themselves.
+- `pop-up menu: ... from .. to .., the click at ..`: the menu should begin above the click by about one item, not at it.
 - `Blood's provider: ...; read in this process: ..` and `another program got: ..`: every byte.
 
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
@@ -86,21 +88,9 @@ From the second run (`system-mac-2.md`, section 3), and one more to run: what Bl
 - **Already ruled out for the 173 MB:** the window's size (1400 by 900: 312 MB of driver memory against 311), an opaque layer, the atlas, any upload. "Two drawables" changed nothing
   either, but that a third is ever made was not checked.
 
-**To run**, three minutes (`floor`: what of the 173 MB can be had for less):
-
-```sh
-xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -framework Metal -framework QuartzCore -o /tmp/parts
-/tmp/parts ~/blood-ui/pkg/ui/mac/shaders.metallib floor        # send the whole of it
-```
-
-| Question | Where it shows |
-|---|---|
-| Is it the picture's size, or the room a queue has for command buffers? | "a picture of 64 by 64", "room for 2", "3", "4 command buffers" against "an empty pass" and "the usual room again" |
-| Is it the pass or the window's layer? | "a pass into a texture of the window's size, nothing shown" |
-| Does any of them wake quicker? | "one frame after it", three under each kind: the "kernel" in the line below |
-| Is it the render pass's, or any frame's? | "no pass at all, only shown", "a copy into the window's picture" |
-| Does letting the queue go after each frame help a page that ticks once a second, and what does a frame cost then? | "the same, the queue let go of after each frame": its average, and "kernel" |
-| What does a ticking code cost if Metal has no part in it? | "a code of 200 by 30 points drawn by the CPU": graphics and the whole process |
+- **What the 173 MB are** (`floor`): the queue's. An empty pass at 20 frames a second adds 173.1 MB, a picture of 64 by 64 171.5, room for two command buffers 172.4, a copy in place of a render
+  pass 128.4, frames without any pass 0. With the queue let go after each frame, one a second, the average falls to 1.7, but a frame then takes 14.5 ms, not 2.2. A ticking code drawn by the CPU: 0.5.
+- **So:** what ticks or blinks is Core Animation's (countdown, spinner, caret), and Blood keeps its queue at rest (`reports/ui/render.md`, 2h). Nothing left to run here.
 
 ## 4b. The words of the standard menus
 

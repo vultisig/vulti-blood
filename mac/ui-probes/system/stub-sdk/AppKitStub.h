@@ -493,4 +493,37 @@ enum { NSTextInsertionIndicatorDisplayModeAutomatic = 0, NSTextInsertionIndicato
 @interface NSWindow (Caret)
 @property(readonly, getter=isKeyWindow) BOOL keyWindow;
 @end
+@interface NSControl : NSView
+@property BOOL enabled;
+@property(copy) NSString *stringValue;
+@end
+@interface NSButton : NSControl
+@property(copy) NSString *keyEquivalent;
+@property BOOL hasDestructiveAction;
+@end
+typedef NSInteger NSModalResponse;
+enum { NSModalResponseStop = -1000, NSAlertFirstButtonReturn = 1000 };
+@protocol NSTextFieldDelegate <NSObject>
+@end
+@interface NSTextField : NSControl
+@property(nullable, copy) NSString *placeholderString;
+@property(nullable, weak) id<NSTextFieldDelegate> delegate;
+- (void)controlTextDidChange:(NSNotification *)n;
+@end
+@interface NSAlert : NSObject
+@property(copy) NSString *messageText, *informativeText;
+@property(nullable, strong) NSView *accessoryView;
+@property(readonly, copy) NSArray<NSButton *> *buttons;
+@property(readonly, strong) NSWindow *window;
+- (NSButton *)addButtonWithTitle:(NSString *)t;
+- (void)beginSheetModalForWindow:(NSWindow *)w completionHandler:(void (^_Nullable)(NSModalResponse code))h;
+@end
+@interface NSWindow (Alert)
+@property(nullable, readonly, strong) NSWindow *attachedSheet;
+@property(nullable, weak) NSView *initialFirstResponder;
+- (void)endSheet:(NSWindow *)w returnCode:(NSModalResponse)c;
+@end
+@interface NSArray<T> (Subscript)
+- (T)objectAtIndexedSubscript:(NSUInteger)i;
+@end
 #pragma clang assume_nonnull end

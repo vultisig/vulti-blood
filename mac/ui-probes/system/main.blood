@@ -35,6 +35,9 @@ pub enum Msg {
     PictureOut
     Search
     Second
+    Deleted
+    Kept
+    Fine
 }
 
 pub struct App {
@@ -50,6 +53,9 @@ pub struct App {
     // A code's countdown is shown, declared again each second as the app does.
     code: bool = false
     left: u32 = 30u32
+    // The question on screen: 1 with a field, 2 with one button, 0 none.
+    ask: u32 = 0u32
+    word: str = ""
     menu: Option<(u32, f32, f32)> = .None
     look: ui.Appearance = ui.Appearance {}
     over: bool = false
@@ -109,14 +115,24 @@ fn main_window(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.accept_files()
     sh.accept_pictures()
     if s.chip { sh.carry("chip") }
+    if s.ask != 0u32 { sh.alert(question(s)) }
     if s.day_size is .Some(_) { sh.date_field(DATE, t(s, "Date of birth", "Geburtsdatum"), s.day) }
     if s.menu is .Some((row, x, y)) {
         sh.popup_menu(x, y, .MenuClosed)
         sh.item(t(s, "Copy login ${row}", "Login ${row} kopieren"), .Copy { row })
-        sh.item_with(t(s, "Not now", "Jetzt nicht"), ui.MenuItem { enabled: false }, .Lock)
+        sh.item_with(t(s, "Not now", "Jetzt nicht"), ui.MenuItem { enabled: false, at_point: true }, .Lock)
     }
     if s.drag is .Some(id) {
         if s.out is .Some(p) { sh.drag_picture(id, "Probe picture", p) } else { sh.drag_file(id, "probe note.txt", "public.plain-text") }
+    }
+}
+
+fn question(s: App) -> ui.Alert<Msg> {
+    if s.ask == 2u32 { return ui.Alert<Msg> { title: "Error", text: "Nothing went wrong.", buttons: [ui.AlertButton { title: "OK", msg: .Fine }] } }
+    ui.Alert<Msg> {
+        title: "Delete the probe?", text: "Type DELETE first."
+        buttons: [ui.AlertButton { title: "Delete", role: .Destructive, enabled: s.word == "DELETE", msg: .Deleted }, ui.AlertButton { title: "Cancel", role: .Cancel, msg: .Kept }]
+        field: .Some(ui.AlertField { label: "DELETE", value: s.word.clone() })
     }
 }
 
@@ -231,10 +247,11 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe, ui.WindowHost } {
             s.look = look
             note("look dark=${look.dark} motion=${look.reduce_motion} contrast=${look.increase_contrast}")
         }
-        .OpenLink { link } => { s.sheet = link == "sysprobe://sheet"; s.code = link == "sysprobe://code"; s.left = left(); s.said = "link of ${link.len()} bytes"; note("link ${link}") }
+        .OpenLink { link } => { s.sheet = link == "sysprobe://sheet"; s.code = link == "sysprobe://code"; s.left = left(); s.word = ""; s.ask = if link == "sysprobe://ask" { 1u32 } else if link == "sysprobe://error" { 2u32 } else { 0u32 }; s.said = "link of ${link.len()} bytes"; note("link ${link}") }
         .OpenFile { path } => { s.said = "opened a file"; note("file ${path}") }
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
         .NativeFocus { slot, focused } => note("native ${slot} ${focused}")
+        .AlertText { text } => { s.word = text.clone(); note("alert text ${text}") }
         .Reopen { visible } => { note("reopen visible=${visible}"); s.main = true }
         // A day before 2000 is refused, to see the field go back.
         .DatePicked { day, .. } => { if day.year >= 2000u32 { s.day = day }; note("picked ${day.year}-${day.month}-${day.day}") }
@@ -262,6 +279,9 @@ fn update(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) needs { Probe, ui.Wind
         .Name { change } => { let _ = s.name.apply_change(change); note("name ${s.name.value.len()}") }
         .Tick => { s.ticks += 1u64; s.every = Probe.tick_ms() }
         .Second => { s.left = left() }
+        .Deleted => { s.ask = 0u32; note("alert deleted") }
+        .Kept => { s.ask = 0u32; note("alert kept") }
+        .Fine => { s.ask = 0u32; note("alert fine") }
         .Quit => { note("quit"); c.quit() }
         .Help => { s.help = true; note("help") }
         .HelpClosed => { s.help = false; note("help closed") }
