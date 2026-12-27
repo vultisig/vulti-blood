@@ -2,8 +2,7 @@
 // place of blood/ui_app/main.blood, whose loop is a desktop window's; workspace.sh puts it there. As android/ui_shell/entry.blood, from which it comes.
 //
 // EXPERIMENT, for TEST VAULTS ALONE. Nothing ships; no cryptographer has read any of it. STAND-INS until they have a layer of their own: the
-// device's keys lie in a file of the app's folder and neither in the keychain nor in the Secure Enclave, the clipboard is the app's own, no other
-// device is heard.
+// device's keys lie in a file of the app's folder and neither in the keychain nor in the Secure Enclave, and no other device is heard.
 namespace app
 
 /// What a person sees and does.
@@ -15,7 +14,6 @@ struct Kept {
     folder: str
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
-    paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
     jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
     answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>
     threads: Vec<std.sys.Thread<()>>
@@ -122,7 +120,6 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
         folder: folder.clone()
         keys: move keys
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
-        paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
         jobs: move jobs, answers: move answers, threads: move threads, bell
         told: std.sync.Shared.new_mutex<Vec<ui_shell.lock_on.Event>>([])
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
@@ -149,7 +146,7 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
         let (folder, bell) = (k.folder.clone(), k.bell)
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Scrap(k.paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
         } }
@@ -193,6 +190,13 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
         pictures(mut d.front.s, h)
         d.view.frame_with(d.front, h, picture_of)
         d.view.show_typing(h)
+    }
+    // While the event is under way, for the clipboard is asked for by the view.
+    d.view.copied(h)
+    if !d.front.s.plain.is_empty() {
+        let _ = ui.WindowHost.clipboard_write(h, d.front.s.plain)
+        std.text.zeroize(mut d.front.s.plain)
+        d.front.s.plain = ""
     }
     let r = d.view.requests(d.view.typing(), false)
     // STAND-IN: what is no job of ours is looked at in each frame, and a code that ticks is too. A job rings.
@@ -270,14 +274,13 @@ fn left(h: u64) {
 }
 
 fn ended(move k: Kept) {
-    let Kept { folder: _, keys, table, paper, jobs, answers, threads, bell: _, told } = move k
+    let Kept { folder: _, keys, table, jobs, answers, threads, bell: _, told } = move k
     // The threads end what they are at, and then find nothing more.
     jobs.with({ j => std.sync.Channel.close(j) })
     Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
-    std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     std.sync.Shared.release_mutex<Vec<ui_shell.lock_on.Event>>(move told)
     let_go(move jobs, move answers)
 }

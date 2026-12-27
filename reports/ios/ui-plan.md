@@ -11,10 +11,10 @@
 
 ## Where it stands (27 December, evening)
 
-- **Written: the host** (`BloodView`, branch `vulti/ui-ios`) **and the app round it** (`ios/ui_shell`). RAN on Linux without a screen, through the same calls the phone will make: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it, and the app started again and opened. 3 of 3 tests of the entry, 5 of 5 new ones of the toolkit, and 6 of 6 broken copies of the toolkit's part were caught.
+- **Written: the host** (`BloodView`, branch `vulti/ui-ios`) **and the app round it** (`ios/ui_shell`). RAN on Linux without a screen, through the same calls the phone will make: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it, and the app started again and opened. 3 of 3 tests of the entry, 6 of 6 new ones of the toolkit, and 6 of 6 broken copies of the toolkit's part were caught.
 - RAN on the Mac by the second local agent (`../handoff/ios/link-1.md`): both archives build with 0 errors. The functions that had no body there have one now, or are asked for no more.
 - **Not compiled with Apple's compiler yet: the Objective-C.** It was read against headers written from memory (`ios/ui_shell/check`), which finds a wrong name and not a wrong belief.
-- In it already, of the table below: typing, lines and notes, paste by the system, fling, back, 120 Hz, the insets, pictures, offsets, the clipboard's functions. Not yet: Copy and Select All, rubber band, shaders built in, text sizes, a native view, haptics. The app does not use the clipboard's functions yet.
+- In it already, of the table below: typing, lines and notes, paste by the system, fling, back, 120 Hz, the insets, pictures, offsets, the clipboard's functions. Not yet: Copy and Select All, rubber band, shaders built in, text sizes, a native view, haptics. What the app copies goes onto the system's clipboard; a secret stays on this device and goes after 60 s (READ, not seen).
 
 ## What the toolkit has for iOS (READ)
 
