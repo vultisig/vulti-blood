@@ -1,0 +1,413 @@
+/// One device, and the steps a person takes on it. A step is a line of text with tabs in it, so that a walk can be kept, cut shorter and run
+/// again. A step that cannot be done where the walk is does nothing, and says so: a walk that was cut stays a walk.
+namespace app.walks
+
+pub const NAME: str = "blood test walk"
+pub const PHRASE: str = "test phrase nine lamps"
+pub const T0: u64 = 1766700000
+
+pub struct Dev {
+    name: str
+    n: u8
+    w: app.walk.Walk
+    files: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    t: std.sync.Shared<std.sync.Mutex<Trouble>>
+    keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
+    paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
+    waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>
+    table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
+    /// The program runs.
+    up: bool = true
+    /// What it showed when it was last at rest and open, and what its unlock is held against.
+    held: Vec<Fact> = []
+    held_there: bool = false
+    /// What it showed at the last look, sure to be on the disk or not.
+    last: Vec<Fact> = []
+    /// It was open, vault or decoy, when it was last looked at.
+    was_open: bool = false
+    /// A write was refused, or the program killed, since then: what was on its way may be there or not.
+    loose: bool = false
+    /// This session is the vault itself, not its decoy.
+    real: bool = false
+    /// Something was being deleted while the disk was ill.
+    half: bool = false
+}
+
+/// What one entry of the vault says, without what the app changes by itself. `sum` is over all a person put in it.
+/// `login`: its site and user name, and `password` with it: for one that goes into another of the same.
+pub struct Fact { id: str, sum: str, at: u64, what: str, login: str = "", password: str = "" }
+
+/// The words that must not be anywhere once a device is locked: each password and secret that this walk made begins with it.
+pub const MARK: str = "Zq7"
+
+fn fresh(n: u8) -> app.device.Soft fails { app.call.Fault } {
+    let d: [u8; 32] = [n; 32]
+    for i in 0..31 { d[i + 1] = (i + 2).to_u8() }
+    let ec: [u8; 32] = [n + 40; 32]
+    let seed: [u8; 32] = [n + 90; 32]
+    let s = app.device.Soft.of(d, ec, seed)?
+    s.strict = true
+    s
+}
+
+pub fn Dev.new(n: u8, name: str) -> Dev fails { app.call.Fault } {
+    let k = fresh(n)?
+    let s = app.App.new(app.words.Words.english())
+    Dev {
+        name: name.clone(), n, w: app.walk.Walk.new(move s, "")
+        files: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        t: std.sync.Shared.new_mutex<Trouble>(Trouble { now: T0 })
+        keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        waiting: std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    }
+}
+
+pub fn Dev.end(move d: Dev) {
+    let Dev { w, files, t, keys, paper, waiting, table, .. } = move d
+    w.s.close()
+    std.sync.Shared.release_mutex<app.device.Files>(move files)
+    std.sync.Shared.release_mutex<Trouble>(move t)
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    std.sync.Shared.release_mutex<app.host.Table>(move table)
+}
+
+pub fn Dev.now(d: Dev) -> u64 { std.sync.Shared.with_mutex<Trouble, u64>(d.t, |mut t: Trouble| -> u64 { t.now }) }
+pub fn Dev.set_now(d: Dev, at: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.now = at }) }
+fn Dev.mode(d: Dev, mode: u8, left: u64) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.mode = mode; t.left = left }) }
+pub fn Dev.trouble(d: Dev) -> (u8, u64) { std.sync.Shared.with_mutex<Trouble, (u8, u64)>(d.t, |mut t: Trouble| -> (u8, u64) { (t.mode, t.refused) }) }
+fn Dev.hold(d: Dev, on: bool) { std.sync.Shared.with_mutex<Trouble, ()>(d.t, |mut t: Trouble| { t.hold = on }) }
+fn Dev.holds(d: Dev) -> bool { std.sync.Shared.with_mutex<Trouble, bool>(d.t, |mut t: Trouble| -> bool { t.hold }) }
+
+/// Quiet: nothing is under way that would go on by itself.
+pub fn Dev.at_rest(d: Dev) -> bool {
+    let s = d.w.s
+    s.todo.is_empty() && s.running.is_empty() && s.jobs.is_empty() && s.out == 0 && s.asks.is_empty() && s.left.is_empty() && !s.items.report_due && !s.quick_due() && !s.uses_due()
+}
+
+/// Works until nothing is left to do. False: it never came to an end.
+fn go(mut w: app.walk.Walk, held: bool) -> bool needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let most: u64 = if held { 3 } else { 400 }
+    for i in 0..most {
+        app.work(mut w.s)
+        w.forget_drawn()
+        w.send(.Now { at: w.s.now })
+        let s = w.s
+        if i > 0 && s.todo.is_empty() && s.running.is_empty() && s.jobs.is_empty() && s.out == 0 && s.asks.is_empty() && !s.items.report_due && !s.quick_due() && !s.uses_due() { w.draw(); return true }
+    }
+    w.draw()
+    held
+}
+
+/// What would go on, in words.
+fn what_goes_on(s: app.App) -> str {
+    let out: Vec<str> = []
+    if !s.todo.is_empty() { out.push("todo") }
+    for r in s.running { out.push(r.what.clone()) }
+    if !s.asks.is_empty() { out.push("asks") }
+    if s.items.report_due { out.push("report") }
+    if s.quick_due() { out.push("quick") }
+    if s.uses_due() { out.push("uses") }
+    std.text.join(out, ", ")
+}
+
+/// Everything that can be pressed now: its text, which one of that text it is, and its id.
+pub fn pressables(w: app.walk.Walk) -> Vec<(str, u64, u64)> {
+    let out: Vec<(str, u64, u64)> = []
+    let all = w.tree()
+    for n in all {
+        if !app.walk.pressed(n.role) || n.flags & ui.DISABLED != 0 || n.text.is_empty() { continue }
+        let t = flat(n.text)
+        let k: u64 = 0
+        for o in out { if o.0 == t { k += 1 } }
+        out.push((t, k, n.id))
+    }
+    app.walk.forget(mut all)
+    out
+}
+
+/// One line, no tab, not too long: for a step's text.
+pub fn flat(t: str) -> str {
+    let out = t.replace("\n", " ").replace("\t", " ").replace("\r", " ")
+    if out.len() <= 80 { return out }
+    let (at, end) = (0u64, 0u64)
+    while at < 80 { end = at; at += std.text.decode_char(out, at).len }
+    out[..end].clone()
+}
+
+fn press(mut w: app.walk.Walk, text: str, k: u64) -> str {
+    w.draw()
+    let id: u64 = 0
+    for p in pressables(w) { if p.0 == text && p.1 == k { id = p.2 } }
+    if id == 0 { return "not there" }
+    w.scene.input_with(mut w.s, .Reveal { id: ui.Id { bits: id } }, app.draw, app.walk.on)
+    w.draw()
+    w.scene.input_with(mut w.s, .Activate { id: ui.Id { bits: id } }, app.draw, app.walk.on)
+    ""
+}
+
+/// A key by its name, "cmd " before it with the command key.
+fn key(mut w: app.walk.Walk, name: str) -> str {
+    let (cmd, what) = if name.starts_with("cmd ") { (true, name[4..].clone()) } else { (false, name.clone()) }
+    let k: ui.KeyIn = match what {
+        "tab" => .Tab, "enter" => .Enter, "escape" => .Escape, "back" => .Backspace, "space" => .Space, "delete" => .Delete, "home" => .Home, "end" => .End
+        "left" => .Left, "right" => .Right, "up" => .Up, "down" => .Down, "pageup" => .PageUp, "pagedown" => .PageDown
+        x => { if x.len() != 1 { return "no such key" }; .Char { ch: x.byte(0).to_u32() } }
+    }
+    w.scene.input_with(mut w.s, .Key { key: k, mods: ui.Mods { cmd: cmd } }, app.draw, app.walk.on)
+    ""
+}
+
+/// The whole text at once into the field that has the cursor, as a paste or an input method puts it.
+fn paste(mut w: app.walk.Walk, at: str, text: str) -> str {
+    let n = std.num.parse_u64(at) ?? 99
+    let all = w.fields()
+    if n >= all.len() { return "no field" }
+    let id = ui.Id { bits: all[n].id }
+    app.walk.forget(mut all)
+    w.scene.input_with(mut w.s, .Focus { id }, app.draw, app.walk.on)
+    if w.scene.focused() != id { return "no focus" }
+    w.scene.input_with(mut w.s, .Commit { text: text.clone(), composed: true }, app.draw, app.walk.on)
+    ""
+}
+
+/// `press` by the first of these texts that is there.
+fn first(mut w: app.walk.Walk, texts: [str]) -> bool { for t in texts { if press(mut w, t, 0).is_empty() { return true } }; false }
+
+/// The vault's own way in for a device that has its emergency code: Lost your key or Scan, the code, passphrase and name, Open.
+fn open_by_code(mut w: app.walk.Walk, code: str, name: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if w.s.open.there() { return "open already" }
+    if w.s.screen != .Locked { return "not at home" }
+    if code.is_empty() { return "no code" }
+    if !press(mut w, "Scan", 0).is_empty() { let there: Vec<str> = []; for p in pressables(w) { there.push(p.0.clone()) }; return "no Scan among ${std.text.join(there, ", ")}, ${Dev.name_of(w.s)}" }
+    let _ = go(mut w, false)
+    w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+    let _ = go(mut w, false)
+    if w.s.screen.kind() != "emergencyopen" { return "FAULT the code was read, and the screen is ${w.s.screen.kind()}" }
+    let a = w.type_into("Passphrase", PHRASE)
+    let b = w.type_into("Vault name", name)
+    let c = press(mut w, "Open", 0)
+    if !a.is_empty() || !b.is_empty() || !c.is_empty() { return "FAULT the form of the key: $a $b $c" }
+    let _ = go(mut w, false)
+    ""
+}
+
+fn field(mut w: app.walk.Walk, n: u64, text: str) { let _ = w.type_into("#$n", text) }
+
+fn at(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
+
+/// One step. "": done. What begins with FAULT is one. `with`: what another device's screen shows, or a code that is kept.
+fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let said = match at(a, 0) {
+        "press" => press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0)
+        // By a part of its text, as the scripts of blood/ui_app do.
+        "button" => w.press(at(a, 1))
+        "type" => w.type_into("#${at(a, 1)}", at(a, 2))
+        "paste" => paste(mut w, at(a, 1), at(a, 2))
+        "key" => key(mut w, at(a, 1))
+        "wheel" => { w.scene.input_with(mut w.s, .Wheel { x: w.width / 2.0, y: w.height / 2.0, dy: (std.num.parse_f64(at(a, 1)) ?? 100.0).to_f32() }, app.draw, app.walk.on); "" }
+        "size" => { let k = (std.num.parse_u64(at(a, 1)) ?? 0) % app.walk.SIZES.len(); w.resize(app.walk.SIZES[k].0, app.walk.SIZES[k].1); "" }
+        "turn" => ""
+        // For the eye alone: these two.
+        "rows" => {
+            let out = "${w.s.open.contents.pending.len()} wait"
+            for e in w.s.open.contents.entries {
+                out.push("\n    ${e.id[..6]} ${flat(e.host)} | ${flat(e.username)} | ${flat(e.password)}${if e.deleted { " DELETED" } else { "" }}${if e.retired_at > 0 { " retired" } else { "" }} made ${e.created_at} changed ${e.updated_at}")
+                for h in e.password_history { out.push(" < ${flat(h.password)}") }
+            }
+            for p in w.s.open.contents.pending { out.push("\n    waits: ${flat(p.host)} | ${flat(p.username)} | ${flat(p.password)}, for ${p.matches.len()}") }
+            out
+        }
+        // What is told of the screen, and what is wrong.
+        "tree" => { w.draw(); let out = "error ${w.s.error}"; for n in w.tree() { if !n.text.is_empty() { out.push("\n    ${app.walk.role_name(n.role)} ${n.text}${if n.flags & ui.DISABLED != 0 { " (disabled)" } else { "" }}") } }; out }
+        "lock" => { if w.s.open.there() { w.send(.Lock); "" } else { "not open" } }
+        "idle" => { w.s.check_idle((std.num.parse_u64(at(a, 1)) ?? 0) * 1000); "" }
+        "shut" => { w.send(.MainClosed); "" }
+        "scan" => { if with.is_empty() { "nothing to scan" } else { w.send(.Image { bytes: app.device.code_png(with) ?? [] }); "" } }
+        "junk" => { w.send(.Image { bytes: if at(a, 1) == "text" { std.bytes.of_str("no picture at all") } else { app.device.code_png("https://example.com/no-code") ?? [] } }); "" }
+        "open" => open_by_code(mut w, with, if at(a, 1).is_empty() { NAME.clone() } else { at(a, 1) })
+        // site, user, password, notes: by the form, where it can be reached, open or on the locked home.
+        "add" => {
+            if w.s.sheet != .None || !w.s.path.is_empty() || (w.s.screen != .Locked && w.s.screen != .Unlocked) || (w.s.screen == .Locked && !w.s.gets()) { "not on the list" } else {
+                w.send(.Add)
+                w.draw()
+                if !(w.s.sheet is .Login { .. }) { "no form" } else {
+                    field(mut w, 0, at(a, 1)); field(mut w, 1, at(a, 2)); field(mut w, 2, at(a, 3)); field(mut w, 3, at(a, 4))
+                    let r = press(mut w, "Save", 0)
+                    if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
+                }
+            }
+        }
+        // which, password: Edit of one login of the list, its new password, Save.
+        "edit" => edit(mut w, std.num.parse_u64(at(a, 1)) ?? 0, at(a, 2))
+        "item" => {
+            if w.s.sheet != .None || w.s.screen != .Unlocked { "no list" } else {
+                w.s.path = []
+                w.send(.AddItem { kind: at(a, 1) })
+                w.draw()
+                for i in 2..std.num.max(a.len(), 2) { field(mut w, i - 2, at(a, i)) }
+                let r = press(mut w, "Save", 0)
+                if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
+            }
+        }
+        // Opens one of the entries, whatever it is.
+        "look" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.open.contents.entries.is_empty() { "nothing to open" } else {
+                let n = (std.num.parse_u64(at(a, 1)) ?? 0) % w.s.open.contents.entries.len()
+                w.s.path = []
+                w.send(.Open { id: w.s.open.contents.entries[n].id.clone() })
+                ""
+            }
+        }
+        "home" => { home(mut w); "" }
+        // Lets the other device in: its name, and the code is on the screen.
+        "ask" => {
+            if w.s.open.there() { "open already" } else {
+                w.send(.AskUnlock)
+                let r = w.type_into("Vault name", NAME)
+                if r.is_empty() { w.send(.Submit); "" } else { r }
+            }
+        }
+        _ => "no such step"
+    }
+    if !go(mut w, held) { return "FAULT it does not come to rest: ${what_goes_on(w.s)}, vault version ${w.s.open.version}" }
+    said
+}
+
+/// Whatever lies over the home or the list is closed, as a person closes it.
+fn home(mut w: app.walk.Walk) {
+    for _ in 0..12 {
+        w.draw()
+        if w.s.menu != 0 { w.send(.MenuClosed); continue }
+        if first(mut w, ["OK", "Got it", "Cancel", "Close", "Done", "Not now", "Back", "Don't"]) { continue }
+        let was = Dev.name_of(w.s)
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        if Dev.name_of(w.s) == was { return }
+    }
+}
+
+fn edit(mut w: app.walk.Walk, n: u64, password: str) -> str {
+    if w.s.screen != .Unlocked || w.s.sheet != .None { return "no list" }
+    let all: Vec<str> = []
+    for e in w.s.open.contents.entries { if app.agents.is_login(e) { all.push(e.id.clone()) } }
+    if all.is_empty() { return "no login" }
+    w.s.path = []
+    w.send(.Open { id: all[n % all.len()].clone() })
+    w.draw()
+    if !press(mut w, "Edit", 0).is_empty() { return "no Edit" }
+    field(mut w, 2, password)
+    let r = press(mut w, "Save", 0)
+    if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
+}
+
+fn step_in(mut d: Dev, a: [str], with: str, held: bool) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { step(mut d.w, a, with, held) } }
+fn end_in(mut d: Dev, bye: bool) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { provide { Slow(d.waiting, d.t) } { if bye { d.w.s.say_bye() }; d.w.s.end_app(); app.device.Keys.let_go(); app.device.Keys.done() } }
+
+/// The step on this device, with all it stands on.
+pub fn Dev.act(mut d: Dev, a: [str], with: str, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let held = d.holds()
+    provide { Lot(dice), Lots(dice), app.filer.Clerk(d.files), Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone()), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+        step_in(mut d, a, with, held)
+    }
+}
+
+/// The program starts: what is on the disk is all it has.
+pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    d.hold(false)
+    d.mode(GOOD, 0)
+    let s = app.App.new(app.words.Words.english())
+    provide { Bad(d.files, d.t), Hands(d.t) } { s.now = app.device.Now.seconds(); s.load() }
+    app.system.seen_help(mut s)
+    d.w = app.walk.Walk.new(move s, "")
+    d.up = true
+    d.act(["turn"], "", net, dice)
+}
+
+/// The program is gone, at once: nothing it still wants to write reaches the disk, and what it had in memory is let go of.
+pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    d.mode(DEAD, 0)
+    d.hold(false)
+    std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
+    // What jobs were out is ended, so that this program does not grow: a real one ends with its memory.
+    d.w.s.close()
+    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, "nobody"), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+        end_in(mut d, false)
+    }
+    d.up = false
+}
+
+/// The app is told to end, as by Quit.
+pub fn Dev.quit(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    d.hold(false)
+    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone()), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+        end_in(mut d, true)
+    }
+    std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
+    d.up = false
+}
+
+/// A vault on this device alone, as its setup leaves it once the picture is made and checked, but for the picture (58 s): its emergency code.
+pub fn Dev.alone(mut d: Dev, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.tasks.Tasks } fails { app.call.Fault } {
+    let code = ""
+    provide { Lot(dice), Lots(dice), Bad(d.files, d.t), app.device.Guarded(d.keys), Hands(d.t) } {
+        let _ = app.device.Keys.person("")
+        d.w.s.now = app.device.Now.seconds()
+        let f = app.stored.find(NAME)?
+        d.w.s.alone = app.keys.alone(NAME, f.slot, f.decoy_slot, d.w.s.now)?
+        code = d.w.s.alone.seal_code(PHRASE)?
+        app.commit(mut d.w.s)?
+        d.w.s.screen = .Unlocked
+        app.device.Keys.keep()
+        app.device.Keys.done()
+    }
+    code
+}
+
+/// What the open vault holds now, by id. An entry that is deleted is none.
+pub fn Dev.facts(d: Dev) -> Vec<Fact> {
+    let out: Vec<Fact> = []
+    for e in d.w.s.open.contents.entries {
+        if e.deleted { continue }
+        let x = e.twin()
+        x.updated_at = 0
+        let f = app.session.frame(x)
+        out.push(Fact { id: e.id.clone(), sum: std.enc.hex_str(std.crypto.sha256(f)[..8]), at: e.updated_at, what: if e.item is .Some(it) { "${it.kind} ${flat(it.title)}" } else if e.file is .Some(_) { "file" } else { flat(e.host) }, login: if e.item.is_none() && e.file.is_none() { "${e.host}|${e.username}" } else { "" }, password: e.password.clone() })
+        f.zeroize()
+        x.wipe()
+    }
+    std.slice.sort_by(mut out, |a, b| a.id.cmp(b.id))
+    out
+}
+
+/// The state's name: the screen, the pages over the list, the sheet and the menu.
+pub fn Dev.state(d: Dev) -> str {
+    if d.up { Dev.name_of(d.w.s) } else { "down" }
+}
+pub fn Dev.name_of(s: app.App) -> str {
+    let out = s.screen.kind()
+    for p in s.path { out.push("/${page_name(p)}") }
+    if s.sheet != .None { out.push("+${sheet_name(s.sheet)}") }
+    if s.menu != 0 { out.push("*${s.menu}") }
+    if !s.error.is_empty() { out.push("!") }
+    out
+}
+
+fn page_name(p: app.Page) -> str {
+    match p {
+        .Entry { .. } => "entry", .Site { .. } => "site", .Settings => "settings", .Health => "health", .Held => "held"
+        .Items { page } => match page { .Same => "same", .Weak => "weak", .With { .. } => "with", .Activity => "activity", .NewNote => "newnote" }
+        .Sharing { page } => match page { .Backup => "backup", .Rename => "rename", .Share => "share", .ShareKind { .. } => "sharekind", .Member { .. } => "member" }
+        .System { page } => match page { .Help { .. } => "help", .BotAlways { .. } => "botalways", .BotGrant { .. } => "botgrant", .KeyForm { .. } => "keyform" }
+    }
+}
+fn sheet_name(p: app.Sheet) -> str {
+    match p {
+        .None => "", .Login { id } => if id.is_empty() { "addlogin" } else { "editlogin" }, .Item { kind, id } => "${if id.is_empty() { "add" } else { "edit" }}$kind", .SetupKey => "setupkey", .AskDelete { .. } => "askdelete", .AskVault => "askvault"
+        .Items { sheet } => match sheet { .NewFolder { .. } => "newfolder", .Rename { .. } => "renamefolder", .AskFolder { .. } => "askfolder", .AskPasskey { .. } => "askpasskey", .Move { .. } => "move", .File { .. } => "file", .ImportCodes => "importcodes", .AddCode => "addcode", .Gallery { .. } => "gallery", .WifiCode { .. } => "wificode" }
+        .Sharing { sheet } => match sheet { .AskRemove { .. } => "askremove", .AskCsv => "askcsv", .AskLeave => "askleave", .CsvSaved => "csvsaved", .Import => "import", .Inbox => "inbox" }
+        .System { sheet } => match sheet { .AgentAccess => "agentaccess", .AgentSite => "agentsite", .BotAsk => "botask", .Steps { .. } => "steps", .AskCosigner { .. } => "askcosigner" }
+    }
+}

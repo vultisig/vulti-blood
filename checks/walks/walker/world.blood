@@ -1,0 +1,220 @@
+/// The world a walk goes through: one to three devices in one program, each with a disk, keys, a clock and a clipboard of its own, and a
+/// network between them. All of it is a stand-in that can be told to fail, and all that is drawn by lot comes out of the walk's seed: the
+/// same seed is the same walk. Test vaults alone.
+namespace app.walks
+
+/// What is wrong with a device's disk.
+pub const GOOD: u8 = 0
+/// Every write is refused.
+pub const FULL: u8 = 1
+/// The write after `left` more is refused, and it alone.
+pub const ONCE: u8 = 2
+/// After `left` more writes the program is dead: it does not know, and nothing reaches the disk any more.
+pub const DEAD: u8 = 3
+
+/// A device's disk and clock, and its worker.
+pub struct Trouble { mode: u8 = 0, left: u64 = 0, writes: u64 = 0, refused: u64 = 0, now: u64 = 0, hold: bool = false, reads: u64 = 0 }
+
+fn Trouble.takes(mut t: Trouble) -> u8 {
+    t.writes += 1
+    if t.mode == FULL { t.refused += 1; return 1 }
+    if t.mode == GOOD { return 0 }
+    if t.left > 0 { t.left -= 1; return 0 }
+    if t.mode == ONCE { t.mode = GOOD; t.refused += 1; return 1 }
+    2
+}
+
+pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.device.Disk {
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool {
+        let (how, now) = std.sync.Shared.with_mutex<Trouble, (u8, u64)>(t, |mut x: Trouble| -> (u8, u64) { (x.takes(), x.now) })
+        if how == 1 { return false }
+        if how == 2 { return true }
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { f.set(name, bytes); f.written(name, now) })
+        true
+    }
+    fn remove(name: str) {
+        let dead = std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.mode == DEAD && x.left == 0 })
+        if !dead { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Memory(files) } { app.device.Disk.changed(name) } }
+    fn given(path: str) -> app.device.Given { provide { app.device.Memory(files) } { app.device.Disk.given(path) } }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.given_bytes(path, most) } }
+}
+
+pub layer Hands(t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.device.Now {
+    fn seconds() -> u64 { std.sync.Shared.with_mutex<Trouble, u64>(t, |mut x: Trouble| -> u64 { x.now }) }
+}
+
+/// Jobs one after another, as `app.Inline`; while the worker is held they stay out, so that a person does things meanwhile.
+pub layer Slow(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(waiting, |mut w: Vec<(u64, app.Job)>| w.push((id, move job))) }
+    fn take() -> Option<(u64, app.Answer)> {
+        if std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.hold }) { return .None }
+        let next = std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, Option<(u64, app.Job)>>(waiting, |mut w: Vec<(u64, app.Job)>| -> Option<(u64, app.Job)> { if w.is_empty() { return .None }; try { .Some(w.remove(0)?) } catch { _ => .None } })
+        let .Some(n) = move next else { return .None }
+        let (id, job) = move n
+        .Some((id, app.run(move job)))
+    }
+}
+
+/// Every random byte the app asks for, from the seed.
+pub struct Dice { s: u64 }
+pub fn Dice.next(mut d: Dice) -> u64 {
+    d.s = d.s.wrapping_add(0x9E3779B97F4A7C15)
+    let z = d.s
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB)
+    z ^ (z >> 31)
+}
+pub fn Dice.below(mut d: Dice, n: u64) -> u64 { if n == 0 { 0 } else { d.next() % n } }
+/// True once in `n`.
+pub fn Dice.once(mut d: Dice, n: u64) -> bool { d.below(n) == 0 }
+
+pub layer Lot(d: std.sync.Shared<std.sync.Mutex<Dice>>): key_shares.Vc {
+    fn entropy(mut buf: [u8]) -> i32 {
+        let b = std.sync.Shared.with_mutex<Dice, Vec<u8>>(d, |mut x: Dice| -> Vec<u8> { std.rand.stream_bytes(x.next(), buf.len()) })
+        let _ = std.slice.copy_bytes(mut buf, b)
+        0
+    }
+}
+pub layer Lots(d: std.sync.Shared<std.sync.Mutex<Dice>>): std.sys.Random {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } { std.sync.Shared.with_mutex<Dice, Vec<u8>>(d, |mut x: Dice| -> Vec<u8> { std.rand.stream_bytes(x.next(), n) }) }
+}
+
+// ------------------------------------------------------------ the network
+
+/// One direction of one connection: what was sent and not taken yet, in the order in which it will come.
+struct Stream { key: str, frames: Vec<Vec<u8>> = [], sent: u64 = 0, taken: u64 = 0 }
+/// What a device says of itself to the others, and the connections it has.
+struct Seen { name: str, host: bool = false, guest: bool = false, round: u64 = 0, dial: Vec<u8> = [], came: Vec<(str, bool, u8)> = [], has: Vec<str> = [], away: bool = false }
+/// Two that met: when they may again. `rounds`: under which names they did.
+struct Pair { a: str, b: str, sid: str, on: bool, again: u64, rounds: (u64, u64) }
+
+@derive(Copy, Eq) pub enum Ill { None, Drop, Double, Swap, Break, Vanish }
+
+pub struct Net { streams: Vec<Stream> = [], over: Vec<str> = [], seen: Vec<Seen> = [], pairs: Vec<Pair> = [], met: u64 = 0, ill: Ill = .None, ill_in: u64 = 0, frames: u64 = 0, hurt: u64 = 0, now: u64 = 0 }
+
+fn Net.stream(mut n: Net, key: str) -> u64 {
+    for i in 0..n.streams.len() { if n.streams[i].key == key { return i } }
+    n.streams.push(Stream { key: key.clone() })
+    n.streams.len() - 1
+}
+fn Net.at(mut n: Net, name: str) -> u64 {
+    for i in 0..n.seen.len() { if n.seen[i].name == name { return i } }
+    n.seen.push(Seen { name: name.clone() })
+    n.seen.len() - 1
+}
+fn Net.is_over(n: Net, sid: str) -> bool { n.over.contains(sid) }
+fn Net.end(mut n: Net, sid: str) { if !n.is_over(sid) { n.over.push(sid.clone()) }; for p in mut n.pairs { if p.sid == sid { p.on = false } } }
+
+/// A frame goes on its way, or what is ordered happens to it.
+fn Net.put(mut n: Net, sid: str, host: bool, frame: [u8]) -> bool {
+    if n.is_over(sid) { return false }
+    n.frames += 1
+    let i = n.stream("$sid.${if host { "host" } else { "guest" }}")
+    n.streams[i].sent += 1
+    if n.ill != .None && n.ill_in == 0 {
+        let ill = n.ill
+        n.ill = .None
+        n.hurt += 1
+        match ill {
+            // It never comes, and the connection is found broken: what TCP does with what is lost for good.
+            .Drop => { n.end(sid); return true }
+            .Double => { n.streams[i].frames.push(frame.to_vec()); n.streams[i].frames.push(frame.to_vec()); return true }
+            .Swap => { n.streams[i].frames.insert(0, frame.to_vec()) catch { _ => () }; return true }
+            .Break => { let b = frame.to_vec(); if !b.is_empty() { let at = b.len() / 2; b[at] = b[at] ^ 1 }; n.streams[i].frames.push(b); return true }
+            // It never comes, and nobody is told.
+            .Vanish => return true
+            .None => ()
+        }
+    }
+    if n.ill != .None { n.ill_in -= 1 }
+    n.streams[i].frames.push(frame.to_vec())
+    true
+}
+
+/// Those that may see each other are brought together, as Bonjour and the relay do it.
+pub fn Net.bring(mut n: Net, now: u64) {
+    n.now = now
+    for i in 0..n.seen.len() { for j in 0..n.seen.len() {
+        if i == j || n.seen[i].away || n.seen[j].away || !n.seen[i].host || !n.seen[j].guest { continue }
+        let (a, b) = (n.seen[i].name.clone(), n.seen[j].name.clone())
+        let r = (n.seen[i].round, n.seen[j].round)
+        let known = false
+        let barred = false
+        for p in n.pairs {
+            if !(p.a == a && p.b == b) && !(p.a == b && p.b == a) { continue }
+            if p.on || (p.again > now && p.rounds == (if p.a == a { r } else { (r.1, r.0) })) { barred = true }
+            if p.a == a && p.b == b { known = true }
+        }
+        if barred { continue }
+        n.met += 1
+        let sid = "conn${n.met}"
+        if known { for p in mut n.pairs { if p.a == a && p.b == b { p.sid = sid.clone(); p.on = true; p.rounds = r; p.again = 0 } } }
+        else { n.pairs.push(Pair { a: a.clone(), b: b.clone(), sid: sid.clone(), on: true, again: 0, rounds: r }) }
+        n.seen[i].came.push((sid.clone(), true, 0u8))
+        n.seen[j].came.push((sid, false, 0u8))
+    } }
+}
+
+/// A device is gone, or out of reach: what it had is over for the others. `told`: they notice.
+pub fn Net.gone(mut n: Net, name: str, told: bool) {
+    let i = n.at(name)
+    let all = n.seen[i].has.clone()
+    for c in n.seen[i].came { all.push(c.0.clone()) }
+    n.seen[i] = Seen { name: name.clone(), away: n.seen[i].away }
+    if told { for s in all { n.end(s) } }
+}
+
+/// How many frames are on their way.
+pub fn Net.waiting(n: Net) -> u64 { let k: u64 = 0; for s in n.streams { if !n.is_over(s.key[..s.key.rfind(".") ?? 0]) { k += s.frames.len() } }; k }
+
+pub layer Air(net: std.sync.Shared<std.sync.Mutex<Net>>, move called: str): app.link.Link {
+    fn name() -> str { called.clone() }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { let _ = n; std.sync.Shared.with_mutex<Net, bool>(net, |mut x: Net| -> bool { x.put(sid, host, frame) }) }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+        let _ = n
+        std.sync.Shared.with_mutex<Net, Option<Vec<u8>>>(net, |mut x: Net| -> Option<Vec<u8>> {
+            let i = x.stream("$sid.${if host { "guest" } else { "host" }}")
+            if x.streams[i].frames.is_empty() { return .None }
+            x.streams[i].taken += 1
+            try { .Some(x.streams[i].frames.remove(0)?) } catch { _ => .None }
+        })
+    }
+    fn address() -> Option<str> { .Some("") }
+    fn dial(sid: str, address: str) { let _ = sid.len() + address.len() }
+    fn over(sid: str) -> bool { sid.is_empty() || std.sync.Shared.with_mutex<Net, bool>(net, |mut x: Net| -> bool { x.is_over(sid) }) }
+    fn way(_sid: str) -> str { "local" }
+    fn auto(host: bool, guest: bool, round: u64, _hurry: bool, _dial: [(u8, str)]) {
+        std.sync.Shared.with_mutex<Net, ()>(net, |mut x: Net| { let i = x.at(called); x.seen[i].host = host; x.seen[i].guest = guest; x.seen[i].round = round })
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        std.sync.Shared.with_mutex<Net, Option<(str, bool, u8)>>(net, |mut x: Net| -> Option<(str, bool, u8)> {
+            let i = x.at(called)
+            if x.seen[i].came.is_empty() { return .None }
+            let m = try { x.seen[i].came.remove(0)? } catch { _ => return .None }
+            x.seen[i].has.push(m.0.clone())
+            .Some(m)
+        })
+    }
+    fn done(sid: str, again: Option<u64>) {
+        std.sync.Shared.with_mutex<Net, ()>(net, |mut x: Net| {
+            let at = if again is .Some(s) { x.now + s } else { 18446744073709551615 }
+            for p in mut x.pairs { if p.sid == sid { p.again = std.num.max(p.again, at) } }
+            x.end(sid)
+        })
+    }
+    fn tried(_id: u8) -> str { "" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) { }
+    fn keep(all: [(str, bool)]) {
+        std.sync.Shared.with_mutex<Net, ()>(net, |mut x: Net| {
+            let i = x.at(called)
+            let had = std.mem.replace(mut x.seen[i].has, [])
+            for s in had { let still = false; for a in all { if a.0 == s { still = true } }; if !still { x.end(s) } }
+            for a in all { x.seen[i].has.push(a.0.clone()) }
+        })
+    }
+}
