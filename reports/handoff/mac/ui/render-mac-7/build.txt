@@ -1,0 +1,5 @@
+blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)
+ok: built ui.frames.main -> SCRATCH/mac3/e87/r/new/ui-frames
+built SCRATCH/mac3/e87/r/new/ui-frames
+built SCRATCH/mac3/e87/r/new/swift-frames
+ok: built ui.swipe.main -> SCRATCH/mac3/e87/r/new/swipe

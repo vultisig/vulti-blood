@@ -1590,6 +1590,27 @@ on branch `vulti-wip/mac-size` (the Mac pushes it as it grows): build and link s
 duplicate code; no cryptography, behaviour or look changed; a step that slows the owner's paths by over 3 % is not
 kept; toolkit and compiler steps come as measured diffs.
 
+**87, 88** (Mac, 27 Dec evening and night, ON A BUSY MAC: load up to 160, the two idle minutes mostly not kept: trust
+the ratios more than the milliseconds): `speed-mac-6.md`, `ui/render-mac-7.md` and folders.
+87, the library at `ede56c9a` through a local clone, no patches (331 functions, 9,261,968 bytes); main is `d01d1af4`
+measured again tonight. MEMORY at 10,000, MB of footprint over the start, medians of 3, Rust / main / branch: at rest
+122 / 139 / **109**; after a save's reconcile 180 / 214 / **162**; locked 180 / 212 / **160**; peak of the first
+reconcile 193 / 212 / **155**. After a reconcile and when locked the footprint follows what is HELD (locking frees
+21 MB on the branch, the footprint falls 1.5); at rest between the two; with `MallocLargeCache=0` it follows what is
+IN USE: branch 57 / 58 / 37, Rust 62 / 77 / 42. In use less the start: branch 63 / 63 / 42, main 81 / 92 / 59, Rust
+56 / 71 / 34. TIMES, main ms / branch ms / branch over Rust: unlock and first reconcile 166 / 161 / 0.04; one save
+102 / 103 / 0.32; `entryIndex` of the new list 9.6 / 5.7 / **0.65** (main 1.15); `EntryIndex.init` 14.0 / 11.9 /
+**0.80** (main 1.05); `VaultLog.fromBytes` 3.3 / **4.7** / 0.96; `VaultLog.toBytes` 4.0 / 4.6 / 0.36; lock 1.13 /
+1.29 / 0.75. **`memory-size.md` says "No call on the log is slower": `fromBytes`, `toBytes` and the end of a session
+ARE slower than main** (still under the Rust). Over 1.05 of the Rust, 2 of 89: `newLogin` 1.23 (main 1.22),
+`HiddenPicture.hide` 1.10 (main 1.08); neither from this branch.
+88, toolkit `3406e069`: compiles with no error or warning, `mac_smoke_tests` 9 of 9. **GOOD for ui-all.** (1) the
+swiped page stays solid: 0 of 160 stills in 4 films (old 25 and 28 of 40). (2) the badge on the way back: NOT GOOD to
+the letter: still cut at the left by 2 to 4 of about 40 points for about 0.07 s in three whole ways back (was 5 to 18
+points for twice as long); the new unit test allows 11.9 points and does not catch it. (3) `pause` counts right:
+10 / 11 / 11 twice, as counted from the frames. Late frames: `sheet` 6 and `lock` 6 in three of four undisturbed
+runs (10 and 6 in the fourth); the 150-odd slow hand-overs of `4c2c2f58` are gone.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
