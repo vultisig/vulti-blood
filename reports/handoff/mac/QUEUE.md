@@ -558,6 +558,15 @@ anywhere.
     AND working on Name and on the note (the caret moves), NOT on
     Password; the note's role (AXTextArea) and length right after a
     sheet over it closes, without typing; notes_window.sh again.
+59. **FIRST, small: the logs of the failing trio** (entry 29; test data
+    only): networking cannot make it fail on Linux (20 of 20 whole).
+    Push, or send through the relay: the `log/*.txt` of one failing
+    three-vault network run, above all both sides' logs of the one
+    failing vault with the lines around the FAIL; whether `expect
+    Linked to` failed on B's side or C's; how long the run took; and
+    how long after B's expect C opened (B locks about 1 s after its
+    expect: if C opens later, "Not linked" is right and the script's
+    race is the finding).
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
