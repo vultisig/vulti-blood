@@ -897,6 +897,13 @@ program is in use, counting `windowDidResignKey:` between press and release. If 
 is another: say so. `check` from main e156c807 expects 74 ok, 0 failed (the alert step now says when Return was not
 tried). On your yes I move ui-all to it.
 
+**95. For your look branch, two notes (2026-12-27).** (a) The missing "Secret key" in an open vault's + menu
+(list.blood line 379) is being mended on main by screens A, with a test: leave that line out of `vulti-wip/mac-parity`
+or take main's when you merge. (b) Decision 61: the look is measured against a released app on the Mac ONLY; every
+other platform is compared with the Blood Mac app. So your branch sets the look for all of them: when it stands, say
+so and at which commit. Also coming on main in A's turn: packed translations (`reports/i18n/app.patch`: 1.28 MB to
+221 kB; touches `mac/ui-shell/bundle.sh`): `reports/i18n/size.md`, "For the Mac", is yours after it lands.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
