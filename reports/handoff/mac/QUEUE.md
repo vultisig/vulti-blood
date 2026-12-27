@@ -1179,6 +1179,11 @@ of a save 287 / 99.5 / 98.7; reconcile of one changed login 121 / 48.4 / 47.9; l
 `EntryIndex.init` 1.07. Not run: Blood in a window with a large vault; Blood's AutoFill size (needs a profile);
 shell.md section 11 rows 3 to 6; the patches one by one.
 
+**A rule from the owner (to the Mac session, 27 Dec about 14:10 UTC, after the figures of 72(b)), his words:** "I think as
+a rule I prefer user-speed over device ram usage." Read by the Mac: where a memory saving costs time a person feels
+(the `MallocLargeCache=0` run: 504 to 97 MB for a save about 15 % slower; `give-back.patch`'s 15 to 27 ms a save), speed
+wins; savings that cost no such time stay welcome.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
