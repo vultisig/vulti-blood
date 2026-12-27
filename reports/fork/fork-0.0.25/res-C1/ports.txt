@@ -1,0 +1,11 @@
+# tree 11e2873 (vulti-wip/b25-sources) for every line; compiler 901550667b71c4a2 from f81cf33e
+own shares rc=0 lib=5c72be53f8957c95 1635s 33 passed 0 failed 0 ignored; own-shares.test: 4,856,051 compared, 0 mismatches
+own seal rc=0 lib=e605d39af0c00260 242s 16 passed 0 failed 0 ignored; own-seal.test: 2,630,623 compared, 0 mismatches
+own seal3 rc=0 lib=6c8a55e5e20fb164 255s 9 passed 0 failed 0 ignored; own-seal3.test: 793,463 compared, 0 mismatches
+own vault3 rc=0 lib=f9c910cbe8e4639c 330s 6 passed 0 failed 0 ignored; own-vault3.test: 764,657 compared, 0 mismatches
+own unlock rc=0 lib=150cb984d6048486 939s 12 passed 0 failed 0 ignored; own-unlock.test: 1,138,200 compared, 0 mismatches
+own cosign rc=0 lib=83b31dd00f5610ce 766s 5 passed 0 failed 0 ignored; own-cosign.test: 1,125,496 compared, 0 mismatches
+own passkey rc=0 lib=da5bc034c8d6b70b 128s 10 passed 0 failed 0 ignored; own-passkey.test: 1,431,315 compared, 0 mismatches
+own pairing rc=0 lib=26227e95c7a9345b 287s 10 passed 0 failed 0 ignored; own-pairing.test: 3,005,971 compared, 0 mismatches
+own pqid rc=0 lib=a080c474a03f1195 117s 8 passed 0 failed 0 ignored; own-pqid.test: 748,298 compared, 0 mismatches
+own quick rc=0 lib=19bbc88e0b882a29 246s 13 passed 0 failed 2 ignored; own-quick.test: 11,659,183 compared, 0 mismatches
