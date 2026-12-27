@@ -1,0 +1,33 @@
+drive: wait 1500: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: press Add device: done
+drive: wait 2500: done
+drive: shot 1-adding: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   51 177 59 13 "Step 2 of 2"
+drive:   51 216 300 29 "Step 1 of 2, This device, Joined"
+drive:   51 259 300 29 "Step 2 of 2, New device, Waiting to join"
+drive:   24 313 354 20 "Scan with the new device"
+drive:   43 357 316 316 "Vulti code"
+drive:   81 697 240 44 "Cancel" button
+drive: tree: done
+drive: out 2-away: done
+drive: shot 3-back: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   51 177 59 13 "Step 2 of 2"
+drive:   51 216 300 29 "Step 1 of 2, This device, Joined"
+drive:   51 259 300 29 "Step 2 of 2, New device, Waiting to join"
+drive:   24 313 354 20 "Scan with the new device"
+drive:   43 357 316 316 "Vulti code"
+drive:   81 697 240 44 "Cancel" button
+drive: tree: done
+drive: end

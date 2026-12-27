@@ -2,6 +2,7 @@
 # build.sh sim|device OUT      makes "OUT/Vulti Blood Screens.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
 #   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
 #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
+#   VB_DEBUG=1        not stripped, with every name in it
 #   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
 set -eu
 die() { echo "build: $*" >&2; exit 1; }
@@ -11,13 +12,16 @@ case "$kind" in
     device) sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
     *) die "sim or device" ;;
 esac
-own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$root/blood/ui_app/core/own_name.blood"; }
-name=$(own NAME) id=$(own ID)
-case "$id" in org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
-grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
 case "$out" in /Applications*) die "not there" ;; esac
-mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind; app="$out/$name.app"
+mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind
 mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
+# The names, from the workspace's copy of own_name.blood: with reports/handoff/ios/stage-2/4-app-own-name.patch on it the iPhone app has an
+# identifier of its own (PHONE_ID, the owner's org.vulti.blood); without, the Mac's (ID).
+own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
+name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
+case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
+app="$out/$name.app"
 (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
 cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
 for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
@@ -25,7 +29,10 @@ for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
 done
 rm -rf "$app"; mkdir -p "$app"
 objects=$(cd "$o" && ls ./*.o)
-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+# Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
+# VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
+small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
+(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
     -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
 [ -z "${WORDS:-}" ] || cp -R "$WORDS" "$app/words"
 cat > "$app/Info.plist" <<P
@@ -57,5 +64,6 @@ plutil -lint "$app/Info.plist" >/dev/null
 # What iOS does not have, or does not want named.
 xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
 xcrun nm -u "$app/vulti-blood" | grep -q getdirentries && echo "build: __getdirentries64 is in it (reports/ios/ui-plan.md)"
+[ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
 [ "$kind" = device ] || codesign --force --sign - "$app"
-echo "made: $app"; ls -l "$app/vulti-blood" | awk '{ print $5 " bytes, not stripped" }'
+echo "made: $app ($id)"; ls -l "$app/vulti-blood" | awk -v how="${VB_DEBUG:+not }stripped" '{ print $5 " bytes, " how }'

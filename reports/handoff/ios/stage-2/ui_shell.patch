@@ -1,0 +1,552 @@
+diff --git a/ios/ui_shell/build.sh b/ios/ui_shell/build.sh
+index 96e1566e..805418ec 100755
+--- a/ios/ui_shell/build.sh
++++ b/ios/ui_shell/build.sh
+@@ -2,6 +2,7 @@
+ # build.sh sim|device OUT      makes "OUT/Vulti Blood Screens.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
+ #   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
+ #   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
++#   VB_DEBUG=1        not stripped, with every name in it
+ #   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
+ set -eu
+ die() { echo "build: $*" >&2; exit 1; }
+@@ -11,13 +12,16 @@ case "$kind" in
+     device) sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
+     *) die "sim or device" ;;
+ esac
+-own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$root/blood/ui_app/core/own_name.blood"; }
+-name=$(own NAME) id=$(own ID)
+-case "$id" in org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+-grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
+ case "$out" in /Applications*) die "not there" ;; esac
+-mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind; app="$out/$name.app"
++mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind
+ mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
++# The names, from the workspace's copy of own_name.blood: with reports/handoff/ios/stage-2/4-app-own-name.patch on it the iPhone app has an
++# identifier of its own (PHONE_ID, the owner's org.vulti.blood); without, the Mac's (ID).
++own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$w/app/core/own_name.blood"; }
++name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
++case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
++grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
++app="$out/$name.app"
+ (cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+ cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+ for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
+@@ -25,7 +29,10 @@ for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
+ done
+ rm -rf "$app"; mkdir -p "$app"
+ objects=$(cd "$o" && ls ./*.o)
+-(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
++# Smaller, with no other code in it (reports/handoff/ios/opt-1.md): local names and the table of where functions start go, equal functions are one.
++# VB_DEBUG=1 leaves both that and `strip` out, for a build that a debugger and a crash report can read.
++small="-Wl,-x -Wl,-deduplicate -Wl,-no_function_starts"; [ -z "${VB_DEBUG:-}" ] || small=
++(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $small $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+     -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
+ [ -z "${WORDS:-}" ] || cp -R "$WORDS" "$app/words"
+ cat > "$app/Info.plist" <<P
+@@ -57,5 +64,6 @@ plutil -lint "$app/Info.plist" >/dev/null
+ # What iOS does not have, or does not want named.
+ xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
+ xcrun nm -u "$app/vulti-blood" | grep -q getdirentries && echo "build: __getdirentries64 is in it (reports/ios/ui-plan.md)"
++[ -n "${VB_DEBUG:-}" ] || xcrun strip "$app/vulti-blood"
+ [ "$kind" = device ] || codesign --force --sign - "$app"
+-echo "made: $app"; ls -l "$app/vulti-blood" | awk '{ print $5 " bytes, not stripped" }'
++echo "made: $app ($id)"; ls -l "$app/vulti-blood" | awk -v how="${VB_DEBUG:+not }stripped" '{ print $5 " bytes, " how }'
+diff --git a/ios/ui_shell/check/BloodApp.h b/ios/ui_shell/check/BloodApp.h
+index fb0ff82d..d31ded6d 100644
+--- a/ios/ui_shell/check/BloodApp.h
++++ b/ios/ui_shell/check/BloodApp.h
+@@ -8,6 +8,7 @@ extern uint32_t blood_ios_event(uint64_t h, uint32_t kind, uint32_t mods, int32_
+ extern uint64_t blood_ios_open(const uint8_t *begun_ptr, size_t begun_len);
+ extern int32_t vulti_ios_bell(uint64_t h);
+ extern void vulti_ios_left(uint64_t h);
++extern bool vulti_ios_busy(uint64_t h);
+ extern int32_t blood_thread_enter(void);
+ extern void blood_thread_leave(void);
+ extern int32_t blood_last_trap_code(void);
+diff --git a/ios/ui_shell/check/check.sh b/ios/ui_shell/check/check.sh
+index 2305e392..3f57dd6a 100755
+--- a/ios/ui_shell/check/check.sh
++++ b/ios/ui_shell/check/check.sh
+@@ -5,7 +5,7 @@ set -eu
+ here=$(cd "$(dirname "$0")" && pwd); ui=${1:?pkg/ui of the toolkit}; shift
+ [ $# -gt 0 ] || set -- "$ui/ios/BloodView.m" "$here/../main.m" "$here/../drive.m"
+ for f in "$@"; do
+-    ${CLANG:-clang} -x objective-c -std=c23 -fobjc-arc -fblocks -ffreestanding -target arm64-apple-ios17.4 -Wall -Wextra -Werror -DVB_DRIVE -nostdlibinc \
++    ${CLANG:-clang} -x objective-c -std=c23 -fobjc-arc -fblocks -ffreestanding -target arm64-apple-ios17.4 -Wall -Wextra -Werror -Wno-incompatible-sysroot -DVB_DRIVE -nostdlibinc \
+         -I"$here/stubs" -I"$here" -I"$ui/ios" -I"$ui/mac" -I"$ui" -fsyntax-only "$f"
+     echo "read: $(basename "$f")"
+ done
+diff --git a/ios/ui_shell/check/stubs/Foundation/Foundation.h b/ios/ui_shell/check/stubs/Foundation/Foundation.h
+index 2ebb0e53..187db4e3 100644
+--- a/ios/ui_shell/check/stubs/Foundation/Foundation.h
++++ b/ios/ui_shell/check/stubs/Foundation/Foundation.h
+@@ -37,6 +37,7 @@ static inline CGRect CGRectMake(CGFloat x, CGFloat y, CGFloat w, CGFloat h) { CG
+ CGFloat CGRectGetMaxY(CGRect); bool CGRectEqualToRect(CGRect, CGRect); bool CGSizeEqualToSize(CGSize, CGSize);
+ @protocol NSObject
+ - (BOOL)isEqual:(id)o;
++- (BOOL)isKindOfClass:(Class)c;
+ - (Class)class;
+ @end
+ __attribute__((objc_root_class))
+@@ -125,7 +126,7 @@ extern NSRunLoopMode const NSRunLoopCommonModes;
+ @end
+ @interface NSRunLoop : NSObject @property(class, readonly) NSRunLoop *mainRunLoop; @end
+ @interface NSLocale : NSObject @property(class, readonly) NSArray<NSString *> *preferredLanguages; @end
+-@interface NSBundle : NSObject @property(class, readonly) NSBundle *mainBundle; @property(readonly) NSString *resourcePath; @property(readonly) NSString *bundleIdentifier; @end
++@interface NSBundle : NSObject @property(class, readonly) NSBundle *mainBundle; @property(readonly) NSString *resourcePath; @property(readonly) NSString *bundleIdentifier; @property(readonly) NSDictionary<NSString *, id> *infoDictionary; @end
+ NSString *NSHomeDirectory(void);
+ void NSLog(NSString *f, ...);
+ int memset_s(void *p, size_t n, int c, size_t k);
+diff --git a/ios/ui_shell/check/stubs/UIKit/UIKit.h b/ios/ui_shell/check/stubs/UIKit/UIKit.h
+index 6817933f..348c2c6a 100644
+--- a/ios/ui_shell/check/stubs/UIKit/UIKit.h
++++ b/ios/ui_shell/check/stubs/UIKit/UIKit.h
+@@ -52,13 +52,15 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) { UIGestureRecognizerStateP
+ typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
+ @interface UIScreenEdgePanGestureRecognizer : UIPanGestureRecognizer @property UIRectEdge edges; @end
+ @interface UIHoverGestureRecognizer : UIGestureRecognizer @end
++@class UITraitCollection;
+ @interface UIView : UIResponder
++@property(readonly) UITraitCollection *traitCollection;
+ @property(class, readonly) Class layerClass;
+ - (instancetype)initWithFrame:(CGRect)f;
+ @property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor;
+ @property(getter=isHidden) BOOL hidden; @property(getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled; @property BOOL translatesAutoresizingMaskIntoConstraints;
+ @property(readonly) UIEdgeInsets safeAreaInsets; - (void)safeAreaInsetsDidChange;
+-- (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
++@property(readonly) NSArray<__kindof UIView *> *subviews; - (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
+ - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
+ @property(readonly) NSLayoutXAxisAnchor *leadingAnchor, *trailingAnchor; @property(readonly) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor;
+ @property(readonly) UIKeyboardLayoutGuide *keyboardLayoutGuide;
+@@ -132,7 +134,7 @@ typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1
+ typedef NS_ENUM(NSInteger, UIUserInterfaceStyle) { UIUserInterfaceStyleUnspecified, UIUserInterfaceStyleLight, UIUserInterfaceStyleDark };
+ typedef NS_ENUM(NSInteger, UIStatusBarStyle) { UIStatusBarStyleDefault, UIStatusBarStyleLightContent, UIStatusBarStyleDarkContent = 3 };
+ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientationMaskPortrait = 2 };
+-@interface UITraitCollection : NSObject @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
++@interface UITraitCollection : NSObject @property(readonly) CGFloat displayScale; @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
+ @protocol UITraitEnvironment <NSObject> @property(nonatomic, readonly) UITraitCollection *traitCollection; @end
+ @interface UITraitUserInterfaceStyle : NSObject @end
+ @interface UIViewController : UIResponder <UITraitEnvironment>
+@@ -142,13 +144,16 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientat
+ @end
+ @protocol UIApplicationDelegate <NSObject> @optional
+ - (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
+-@property(strong) UIWindow *window;
++@property(nonatomic, strong) UIWindow *window;
++@end
++typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
++@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
++- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
+ @end
+-@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled; @end
+ @interface UIScene : UIResponder @end
+ @interface UIWindowScene : UIScene @end
+ @protocol UISceneDelegate <NSObject> @optional
+ - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;
+ @end
+-@protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(strong) UIWindow *window; @end
++@protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
+ int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
+diff --git a/ios/ui_shell/check/stubs/stdlib.h b/ios/ui_shell/check/stubs/stdlib.h
+index 32d4772c..3c2057fb 100644
+--- a/ios/ui_shell/check/stubs/stdlib.h
++++ b/ios/ui_shell/check/stubs/stdlib.h
+@@ -1,3 +1,5 @@
+ #pragma once
+ #include <stddef.h>
+ void *malloc(size_t); void free(void *);
++char *getenv(const char *name);
++int setenv(const char *name, const char *value, int overwrite);
+diff --git a/ios/ui_shell/drive.m b/ios/ui_shell/drive.m
+index 963bcb73..95af3966 100644
+--- a/ios/ui_shell/drive.m
++++ b/ios/ui_shell/drive.m
+@@ -2,8 +2,9 @@
+ //   press NAME    what VoiceOver would press: the first control of that name    type TEXT    by the keyboard's own way in    until NAME    two minutes at most
+ //   touch X Y    a finger down and up there    scroll DY X Y    what is under X Y moves by DY    back    the left edge's swipe, its end
+ //   size W H    the view's room, changed while it runs (0 0: the window's again)
++//   shot NAME    run.sh takes the screen's picture    out NAME    run.sh sends the app to the background and brings it back
+ //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
+-//   leave    only phone_walk.blood does it: in the simulator somebody presses Home    #    nothing
++//   leave    only phone_walk.blood does it: in the simulator `out` does what Home does    #    nothing
+ // Each line is said on stderr as "drive: LINE: done" or ": NO". Only in the simulator's builds (build.sh), with test vaults.
+ #import "BloodView.h"
+ #import <UIKit/UIKit.h>
+@@ -45,6 +46,11 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
+         wait = 0;
+     } else if ([what isEqualToString:@"press"]) {
+         done = [named(view, rest, YES) accessibilityActivate];
++        // Not there yet: a person waits a moment too (a fresh install's first sheet comes after the first second). Five seconds at most.
++        if (!done && tries < 25) {
++            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(NSEC_PER_SEC / 5)), dispatch_get_main_queue(), ^{ step(view, lines, at, tries + 1); });
++            return;
++        }
+     } else if ([what isEqualToString:@"type"]) {
+         done = view.isFirstResponder;
+         // A letter at a time, as fingers do.
+@@ -61,6 +67,12 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
+         }
+     } else if ([what isEqualToString:@"wait"]) {
+         wait = rest.doubleValue / 1000.0;
++    } else if ([what isEqualToString:@"shot"]) {
++        // run.sh reads the line below and takes the screen's picture under that name.
++        wait = 1.2;
++    } else if ([what isEqualToString:@"out"]) {
++        // run.sh brings another app to the front and ours back: the app is in the background meanwhile, as when Home is pressed.
++        wait = 6;
+     } else if ([what isEqualToString:@"picture"]) {
+         [view post:3 bytes:nil];
+     } else if ([what isEqualToString:@"choose"]) {
+diff --git a/ios/ui_shell/entry.blood b/ios/ui_shell/entry.blood
+index 2a1a28d5..5bdab312 100644
+--- a/ios/ui_shell/entry.blood
++++ b/ios/ui_shell/entry.blood
+@@ -141,6 +141,8 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
+     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
+     let s = App.new(words(line[1], line[2]))
+     s.dark = line[3] == "dark"
++    // A phone: no browser extension, no SSH agent, no menu bar (blood/ui_app's one switch; stage-2/1-app-mac.patch until it is there).
++    s.mac = false
+     provide { app.device.Folder(folder.clone()) } { s.load() }
+     std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, app.look.theme(false)), kept })
+ }
+@@ -178,8 +180,9 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool,
+     if d.front.s.still != still { d.front.s.still = still }
+     if ev.kind == ui.ios.EV_EXTERNAL {
+         match ev.a {
+-            DARK => { d.front.s.dark = true }
+-            LIGHT => { d.front.s.dark = false }
++            // As `.Look` of the desktop's loop: what was drawn for the other look is drawn again.
++            DARK => { d.front.s.dark = true; d.front.s.version += 1 }
++            LIGHT => { d.front.s.dark = false; d.front.s.version += 1 }
+             _ => ()
+         }
+         d.front.said = true
+@@ -242,18 +245,89 @@ fn sized(mut d: Phone) {
+ 
+ fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
+ 
+-/// The app inside the bars, the cutout and the keyboard; its colour behind them.
++/// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.
+ fn picture_of(f: Front, mut v: ui.View<Msg>) {
+     let c = app.look.ink(f.s.dark)
+     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
+-    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
+-        // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
+-        v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
+-        draw(f.s, mut v)
+-        v.within(ui.Size { w: f.w, h: f.h })
++    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
++        v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
++            // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
++            v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
++            draw(f.s, mut v)
++            v.within(ui.Size { w: f.w, h: f.h })
++        }
++        under_bars(f, mut v, c)
+     }
+ }
+ 
++/// Whether a sheet's dim is in what was declared so far. Each of the screens' dims is such a style (blood/ui_app: `overlay`, `blocks_input`, a colour
++/// that is seen); a menu's shade is clear and is none.
++fn dimmed(v: ui.View<Msg>) -> bool {
++    for i in 0..v.decl.styles.len() {
++        if v.decl.styles[i].overlay && v.decl.styles[i].blocks_input { if v.decl.styles[i].bg is .Some(b) { if b.a > 0.0 { return true } } }
++    }
++    false
++}
++
++/// The screens are drawn inside the bars, so a sheet's dim and the home screen's grid end there. Here they go on under the status bar, the home
++/// indicator and a cutout at the side (iPhone Duo's outer screen), in four pieces around the app. They take no finger and are no sheet.
++/// STAND-IN for the screens knowing the bars themselves (reports/handoff/ios/stage-2.md).
++fn under_bars(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
++    let e = f.edge
++    if e.left + e.top + e.right + e.bottom <= 0.0 { return }
++    let dim = dimmed(v)
++    let grid = !dim && f.s.screen == .Locked
++    if !dim && !grid { return }
++    // The lines over every screen are not under a sheet's dim either (the sheet lies in the room below them): the dim goes over both. The
++    // one that says where the device's key is has no ground of its own: the grid goes through it.
++    let top = e.top + f.s.software_high() + (if dim { f.s.trouble_high() } else { 0.0 })
++    // Where the screens' own grid has its lines (`lattice`, screens/way_in.blood), on the surface.
++    let (x0, y0) = (e.left + f.s.w / 2.0 % 40.0, e.top + f.s.software_high() + f.s.trouble_high() + f.s.h / 2.0 % 40.0)
++    let ink = if dim { ui.Color.from_rgb(0, 0.35) } else { c.primary.with_alpha(if f.s.dark { 0.06 } else { 0.08 }) }
++    let mid = std.num.max(f.h - top - e.bottom, 0.0)
++    v.col("bars", ui.Box.fill()) { mut v =>
++        bar(mut v, "top", f.w, top, x0, y0, dim, ink)
++        v.row("mid", ui.Box.fill()) { mut v =>
++            bar(mut v, "left", e.left, mid, x0, y0 - top, dim, ink)
++            v.spacer("app", .Fill, .Fill)
++            bar(mut v, "right", e.right, mid, x0 - (f.w - e.right), y0 - top, dim, ink)
++        }
++        bar(mut v, "bottom", f.w, e.bottom, x0, y0 - (f.h - e.bottom), dim, ink)
++    }
++}
++
++/// One piece, `w` by `h`: all of it in `ink`, or the grid's lines, of which one would be at `x` and one at `y` from the piece's corner.
++fn bar(mut v: ui.View<Msg>, key: str, w: f32, h: f32, x: f32, y: f32, dim: bool, ink: ui.Color) {
++    if w <= 0.0 || h <= 0.0 { return }
++    let st = v.style(ui.Style { bg: .Some(ink), blocks_input: false })
++    if dim { v.rect(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h } }); v.decorative(); return }
++    let (fx, fy) = (first(x), first(y))
++    v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
++        v.row("down", ui.Box.fill()) { mut v =>
++            v.spacer("from", .Fixed { pt: fx }, .Fill)
++            let i: u64 = 0
++            while fx + i.to_f32() * 40.0 + 0.75 <= w {
++                v.rect("x$i", ui.Box { style: st, w: .Fixed { pt: 0.75 }, h: .Fill })
++                v.decorative()
++                if fx + (i + 1).to_f32() * 40.0 <= w { v.spacer("g$i", .Fixed { pt: 39.25 }, .Fill) }
++                i += 1
++            }
++        }
++        v.col("across", ui.Box.fill()) { mut v =>
++            v.spacer("from", .Fill, .Fixed { pt: fy })
++            let i: u64 = 0
++            while fy + i.to_f32() * 40.0 + 0.75 <= h {
++                v.rect("y$i", ui.Box { style: st, h: .Fixed { pt: 0.75 } })
++                v.decorative()
++                if fy + (i + 1).to_f32() * 40.0 <= h { v.spacer("g$i", .Fill, .Fixed { pt: 39.25 }) }
++                i += 1
++            }
++        }
++    }
++}
++/// Where the first line of a grid of 40 is that has one at `at`.
++fn first(at: f32) -> f32 { let m = at % 40.0; if m < 0.0 { m + 40.0 } else { m } }
++
+ @export("blood_ios_close")
+ pub fn phone_close(h: u64) -> bool {
+     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { closed(h) }
+@@ -281,14 +355,22 @@ fn chosen(folder: str, what: i32, name: [u8]) needs { std.sys.Fs, std.tasks.Task
+     }
+     let _ = try std.sys.Fs.write("$folder/drop.png", bytes)
+ }
+-/// The app went to the background: the vault locks. From main.m, before `wake`.
++/// The app went to the background: the vault locks, unless a pair, a share or a sync is under way, which goes on in the time iOS gives
++/// (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own first step.
+ @export("vulti_ios_left") pub fn phone_left(h: u64) { left(h) }
+ fn left(h: u64) {
+-    if h == 0 { return }
++    if h == 0 || busy(h) { return }
+     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
+     std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, ()>(k.told, |mut t: Vec<ui_shell.lock_on.Event>| t.push(.ScreenLocked)))
+ }
+ 
++/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again.
++@export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
++fn busy(h: u64) -> bool {
++    if h == 0 { return false }
++    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
++}
++
+ fn ended(move k: Kept) {
+     let Kept { folder: _, version: _, keys, table, jobs, answers, threads, bell: _, told } = move k
+     // The threads end what they are at, and then find nothing more.
+diff --git a/ios/ui_shell/main.m b/ios/ui_shell/main.m
+index 2636ba4b..8f4b7f9e 100644
+--- a/ios/ui_shell/main.m
++++ b/ios/ui_shell/main.m
+@@ -2,6 +2,8 @@
+ // Blood's (entry.blood). EXPERIMENT, for test vaults alone.
+ #import "BloodView.h"
+ #import "BloodApp.h"
++#include <stdlib.h>
++void ui_metal_begin_early(void);     // pkg/ui/mac/ui_abi.h
+ #ifdef VB_DRIVE
+ void vb_drive(BloodView *view);     // drive.m: works the app by a script, in the simulator's builds alone
+ #endif
+@@ -56,9 +58,11 @@ @interface Scene : UIResponder <UIWindowSceneDelegate>
+ 
+ @implementation Scene {
+     UIWindow *_cover;
++    UIBackgroundTaskIdentifier _task;
+ }
+ - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+     (void)session; (void)options;
++    _task = UIBackgroundTaskInvalid;
+     Page *page = [Page new];
+     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+     self.window.rootViewController = page;
+@@ -68,9 +72,15 @@ - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session op
+ #endif
+ }
+ 
+-// The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything (AppCover, VultiPhoneApp.swift). And the vault locks.
++// The picture that iOS keeps for the app switcher is taken after this: a plain window lies over everything, sheets too (AppCover,
++// VultiPhoneApp.swift). And the vault locks, with a little of the background's time so that `bye` goes out (lockInBackground).
+ - (void)sceneDidEnterBackground:(UIScene *)scene {
+-    if (!_cover) {
++    BOOL bare = NO;
++#ifdef VB_DRIVE
++    // The broken copy, for the check of what iOS keeps (run.sh, NO_COVER=1): without the cover the kept picture must show the app.
++    bare = getenv("VB_NO_COVER") != NULL;
++#endif
++    if (!_cover && !bare) {
+         UIWindow *w = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+         w.windowLevel = UIWindowLevelAlert + 1;
+         w.rootViewController = [UIViewController new];
+@@ -79,17 +89,40 @@ - (void)sceneDidEnterBackground:(UIScene *)scene {
+         [w layoutIfNeeded];
+         _cover = w;
+     }
++    [self endTask];
++    __weak Scene *me = self;
++    _task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"lock" expirationHandler:^{ [me endTask]; }];
+     BloodView *view = ((Page *)self.window.rootViewController).blood;
+     view.away = YES;
+     vulti_ios_left(view.handle);
+     [view wake];
++    [self endWhenNotSharing];
++}
++
++// A pair, a share or a sync waits while the person is in another app (pasting a code there): the time iOS allows goes to it.
++- (void)endWhenNotSharing {
++    __weak Scene *me = self;
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
++        Scene *s = me;
++        if (!s || s->_task == UIBackgroundTaskInvalid) return;
++        if (vulti_ios_busy(((Page *)s.window.rootViewController).blood.handle)) [s endWhenNotSharing]; else [s endTask];
++    });
+ }
+ 
++- (void)endTask {
++    if (_task == UIBackgroundTaskInvalid) return;
++    [UIApplication.sharedApplication endBackgroundTask:_task];
++    _task = UIBackgroundTaskInvalid;
++}
++
++// The app's own picture first, the locked one, and then the cover goes: nothing of before is seen for a frame.
+ - (void)sceneWillEnterForeground:(UIScene *)scene {
+     (void)scene;
++    BloodView *view = ((Page *)self.window.rootViewController).blood;
++    view.away = NO;
++    [view layoutIfNeeded];
+     _cover.hidden = YES;
+     _cover = nil;
+-    ((Page *)self.window.rootViewController).blood.away = NO;
+ }
+ @end
+ 
+@@ -99,5 +132,8 @@ @implementation App
+ @end
+ 
+ int main(int argc, char **argv) {
++    // The device, the shaders and the first pipelines are made on another thread while UIKit starts (reports/handoff/ios/opt-1.md).
++    setenv("BLOOD_UI_METAL_EARLY", "1", 1);
++    ui_metal_begin_early();
+     @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(App.class)); }
+ }
+diff --git a/ios/ui_shell/phone_walk.blood b/ios/ui_shell/phone_walk.blood
+index b7daa4b6..4b8d971b 100644
+--- a/ios/ui_shell/phone_walk.blood
++++ b/ios/ui_shell/phone_walk.blood
+@@ -39,6 +39,7 @@ pub fn Rig.type(mut r: Rig, text: str) needs { ui.WindowHost, std.sys.Fs, std.sy
+ 
+ /// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
+ ///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background)
++///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
+ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+     let gap = line.find(" ") ?? line.len()
+     let rest: str = if gap < line.len() { line[gap + 1..].clone() } else { "" }
+@@ -49,6 +50,8 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { ui.WindowHost, std.sys.Fs,
+         "until" => { for _ in 0..12000 { if r.has(rest) { break }; r.pause(10) }; r.has(rest) }
+         "wait" => { r.pause(std.num.parse_u64(rest) ?? 0); true }
+         "tree" => true
++        "shot" => true
++        "out" => { app.left(r.h); true }
+         "leave" => { app.left(r.h); true }
+         "picture" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 3, 0, []); true }
+         "choose" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 4, 0, std.bytes.of_str(rest)); true }
+diff --git a/ios/ui_shell/run.sh b/ios/ui_shell/run.sh
+index aba2665c..613f0d0d 100755
+--- a/ios/ui_shell/run.sh
++++ b/ios/ui_shell/run.sh
+@@ -1,15 +1,41 @@
+ #!/bin/sh
+ # run.sh DEVICE APP SHOTS [SCRIPT]     in the simulator DEVICE (a name or number of `xcrun simctl list devices`, of your own): installs APP, starts it by SCRIPT
+-# (drive.m says what is in one), a picture each second into SHOTS, and the app's own log. 40 seconds; TIME=N for others. FRESH=1: the app and its test vault go first.
++# (drive.m says what is in one), a picture each second into SHOTS, and the app's own log. 40 seconds; TIME=N for others. FRESH=1: the app and its test vault go first. NO_COVER=1: the app switcher's cover is left out, to see that the check of the kept picture can fail.
+ set -eu
+ dev=${1:?a simulator} app=${2:?the app} shots=${3:?a folder for pictures} script=${4:-}; id=$(plutil -extract CFBundleIdentifier raw -o - "$app/Info.plist")
+-case "$id" in org.vulti.blood.*) ;; *) echo "run: $id is not the experiment's" >&2; exit 1 ;; esac
++case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) echo "run: $id is not the experiment's" >&2; exit 1 ;; esac
+ mkdir -p "$shots"; shots=$(cd "$shots" && pwd); xcrun simctl bootstatus "$dev" -b >/dev/null
+ [ -z "${FRESH:-}" ] || xcrun simctl uninstall "$dev" "$id" || true
+ xcrun simctl install "$dev" "$app"
+ [ -z "$script" ] || script=$(cat "$script")
+-SIMCTL_CHILD_CFLOG_FORCE_STDERR=YES SIMCTL_CHILD_VB_SCRIPT=$script xcrun simctl launch --terminate-running-process --stderr="$shots/log.txt" "$dev" "$id"
+-i=0; while [ $i -lt "${TIME:-40}" ]; do i=$((i + 1)); xcrun simctl io "$dev" screenshot ${SCREEN:+--display="$SCREEN"} "$shots/$(printf %03d $i).png" >/dev/null 2>&1 || true; sleep 1; done
+-# simctl opens a --stderr under /tmp or /private/tmp inside the simulator's own folder, not the Mac's.
+-[ -f "$shots/log.txt" ] || cp "$(xcrun simctl getenv "$dev" HOME)/${shots#/private/}/log.txt" "$shots/log.txt" 2>/dev/null || echo "run: no log" >&2
++# The app's log, where simctl puts a --stderr under /tmp or /private/tmp: inside the simulator's own folder, not the Mac's.
++log=$shots/log.txt; case "$shots" in /private/tmp/*|/tmp/*) log="$(xcrun simctl getenv "$dev" HOME)/${shots#/private/}/log.txt" ;; esac
++rm -f "$log" "$shots/log.txt"     # a run before in the same folder
++env SIMCTL_CHILD_CFLOG_FORCE_STDERR=YES "SIMCTL_CHILD_VB_SCRIPT=$script" ${NO_COVER:+SIMCTL_CHILD_VB_NO_COVER=1} xcrun simctl launch --terminate-running-process --stderr="$shots/log.txt" "$dev" "$id"
++snap() { xcrun simctl io "$dev" screenshot ${SCREEN:+--display="$SCREEN"} "$shots/$1.png" >/dev/null 2>&1 || true; }
++# A script that says `shot NAME` gets that picture and no other; `out NAME`: another app comes to the front (Settings), a picture of it, what iOS
++# kept of ours for the app switcher is copied to SHOTS/NAME-kept, and ours comes back. Without either: a picture each second, as before.
++if printf '%s' "$script" | grep -qE '^(shot|out) '; then
++    end=$(( $(date +%s) + ${TIME:-40} )); seen=0
++    while [ "$(date +%s)" -lt "$end" ]; do
++        n=$(grep -cE '^drive: ((shot|out) .*: done|end)$' "$log" 2>/dev/null || true)
++        while [ "$seen" -lt "${n:-0}" ]; do
++            seen=$((seen + 1)); line=$(grep -E '^drive: ((shot|out) .*: done|end)$' "$log" | sed -n "${seen}p")
++            case "$line" in
++                "drive: shot "*) name=${line#drive: shot }; snap "${name%: done}" ;;
++                "drive: out "*) name=${line#drive: out }; name=${name%: done}
++                    xcrun simctl launch "$dev" com.apple.Preferences >/dev/null; sleep 3; snap "$name-other"
++                    kept="$(xcrun simctl get_app_container "$dev" "$id" data)/Library/SplashBoard/Snapshots"
++                    rm -rf "$shots/$name-kept"; [ ! -d "$kept" ] || cp -R "$kept" "$shots/$name-kept"
++                    n=0; for k in "$shots/$name-kept"/*/*.ktx; do [ -f "$k" ] || continue; n=$((n + 1)); sips -s format png "$k" --out "$shots/$name-kept-$n.png" >/dev/null 2>&1 || true; done
++                    xcrun simctl launch "$dev" "$id" >/dev/null; sleep 1; snap "$name-back" ;;
++                "drive: end") end=0 ;;
++            esac
++        done
++        sleep 0.2
++    done
++else
++    i=0; while [ $i -lt "${TIME:-40}" ]; do i=$((i + 1)); snap "$(printf %03d $i)"; sleep 1; done
++fi
++[ "$log" = "$shots/log.txt" ] || cp "$log" "$shots/log.txt" 2>/dev/null || echo "run: no log" >&2
+ grep -E 'drive:|Vulti Blood' "$shots/log.txt" || true
+diff --git a/ios/ui_shell/scripts/first.txt b/ios/ui_shell/scripts/first.txt
+index 8123e63d..18e9f84b 100644
+--- a/ios/ui_shell/scripts/first.txt
++++ b/ios/ui_shell/scripts/first.txt
+@@ -48,6 +48,6 @@ type tpw-one-two
+ press Save
+ until amber.example, lamp
+ tree
+-# The end for the simulator, where Home is pressed by hand.
+-leave
++# The app goes to the background (run.sh brings another app to the front, and ours back): the vault is locked.
++out away
+ until Unlock
+diff --git a/ios/ui_shell/workspace.sh b/ios/ui_shell/workspace.sh
+index 57a9880b..be0f3c0f 100755
+--- a/ios/ui_shell/workspace.sh
++++ b/ios/ui_shell/workspace.sh
+@@ -4,7 +4,7 @@
+ # UI_TREE=FOLDER takes the toolkit from a checkout as it lies there, for whoever works on it. VB_LOOK: below.
+ set -eu
+ # vulti/ui-ios.
+-PIN=65272463328f999692bd0cf92cf01e95757fe1a1
++PIN=1137f818ee1494694910052c954876118d981875
+ here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
+ # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
+ # The look: the owner's red for every Blood app, a patch of screens/look.blood that goes onto the workspace's copy alone.
+@@ -12,6 +12,12 @@ here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../.
+ look=${VB_LOOK:-$root/reports/handoff/ios/red-look-1/red-palette.patch}
+ mkdir -p "$to"
+ if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
++# What a phone needs of blood/ui_app and is not there yet (entry.blood asks for `App.mac`): patches for the coordinating session, written against the
++# repository's root, in their order, onto the workspace's copy alone. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
++for p in "${VB_APP_PATCHES:-$root/reports/handoff/ios/stage-2}"/[0-9]*-app-*.patch; do
++    [ -f "$p" ] || continue
++    sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"
++done
+ VB_FOR=ios UI_REV=${UI_REV:-$PIN} "$root/blood/ui_app/workspace.sh" "$to" "$@"; to=$(cd "$to" && pwd)
+ if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$UI_TREE/pkg/ui" "$to/pkg/ui"; fi
+ python3 - "$to/app/package.blood" "$here/package.blood" <<'P'

@@ -4,7 +4,7 @@
 # UI_TREE=FOLDER takes the toolkit from a checkout as it lies there, for whoever works on it. VB_LOOK: below.
 set -eu
 # vulti/ui-ios.
-PIN=65272463328f999692bd0cf92cf01e95757fe1a1
+PIN=1137f818ee1494694910052c954876118d981875
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
 # The look: the owner's red for every Blood app, a patch of screens/look.blood that goes onto the workspace's copy alone.
@@ -12,6 +12,12 @@ here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../.
 look=${VB_LOOK:-$root/reports/handoff/ios/red-look-1/red-palette.patch}
 mkdir -p "$to"
 if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
+# What a phone needs of blood/ui_app and is not there yet (entry.blood asks for `App.mac`): patches for the coordinating session, written against the
+# repository's root, in their order, onto the workspace's copy alone. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
+for p in "${VB_APP_PATCHES:-$root/reports/handoff/ios/stage-2}"/[0-9]*-app-*.patch; do
+    [ -f "$p" ] || continue
+    sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"
+done
 VB_FOR=ios UI_REV=${UI_REV:-$PIN} "$root/blood/ui_app/workspace.sh" "$to" "$@"; to=$(cd "$to" && pwd)
 if [ -n "${UI_TREE:-}" ]; then rm -rf "$to/pkg/ui"; cp -R "$UI_TREE/pkg/ui" "$to/pkg/ui"; fi
 python3 - "$to/app/package.blood" "$here/package.blood" <<'P'

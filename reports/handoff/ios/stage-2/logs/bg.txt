@@ -1,0 +1,31 @@
+# The vault of first.txt: opened, a password revealed, the app sent to the background and brought back; then the same with a sheet up.
+wait 1500
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+press amber.example, lamp
+until Copy password
+press Reveal
+wait 500
+shot 1-revealed
+out 2-away
+shot 3-back
+tree
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+touch 372 104
+wait 900
+shot 4-sheet
+out 5-away
+shot 6-back

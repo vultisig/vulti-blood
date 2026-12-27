@@ -141,6 +141,8 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
     s.dark = line[3] == "dark"
+    // A phone: no browser extension, no SSH agent, no menu bar (blood/ui_app's one switch; stage-2/1-app-mac.patch until it is there).
+    s.mac = false
     provide { app.device.Folder(folder.clone()) } { s.load() }
     std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, app.look.theme(false)), kept })
 }
@@ -178,8 +180,9 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
     if d.front.s.still != still { d.front.s.still = still }
     if ev.kind == ui.ios.EV_EXTERNAL {
         match ev.a {
-            DARK => { d.front.s.dark = true }
-            LIGHT => { d.front.s.dark = false }
+            // As `.Look` of the desktop's loop: what was drawn for the other look is drawn again.
+            DARK => { d.front.s.dark = true; d.front.s.version += 1 }
+            LIGHT => { d.front.s.dark = false; d.front.s.version += 1 }
             _ => ()
         }
         d.front.said = true
@@ -242,17 +245,88 @@ fn sized(mut d: Phone) {
 
 fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
 
-/// The app inside the bars, the cutout and the keyboard; its colour behind them.
+/// The app inside the bars, the cutout and the keyboard; behind them its colour, a sheet's dim, or the home screen's grid.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
     let c = app.look.ink(f.s.dark)
     let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
-    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v =>
-        // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
-        v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
-        draw(f.s, mut v)
-        v.within(ui.Size { w: f.w, h: f.h })
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface) }) }) { mut v =>
+        v.stack("in", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad }) }) { mut v =>
+            // What a screen takes for the window's height is what the keyboard leaves. The root keeps the whole surface.
+            v.within(ui.Size { w: std.num.max(f.w - f.edge.left - f.edge.right, 0.0), h: std.num.max(f.h - f.edge.top - f.edge.bottom, 0.0) })
+            draw(f.s, mut v)
+            v.within(ui.Size { w: f.w, h: f.h })
+        }
+        under_bars(f, mut v, c)
     }
 }
+
+/// Whether a sheet's dim is in what was declared so far. Each of the screens' dims is such a style (blood/ui_app: `overlay`, `blocks_input`, a colour
+/// that is seen); a menu's shade is clear and is none.
+fn dimmed(v: ui.View<Msg>) -> bool {
+    for i in 0..v.decl.styles.len() {
+        if v.decl.styles[i].overlay && v.decl.styles[i].blocks_input { if v.decl.styles[i].bg is .Some(b) { if b.a > 0.0 { return true } } }
+    }
+    false
+}
+
+/// The screens are drawn inside the bars, so a sheet's dim and the home screen's grid end there. Here they go on under the status bar, the home
+/// indicator and a cutout at the side (iPhone Duo's outer screen), in four pieces around the app. They take no finger and are no sheet.
+/// STAND-IN for the screens knowing the bars themselves (reports/handoff/ios/stage-2.md).
+fn under_bars(f: Front, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let e = f.edge
+    if e.left + e.top + e.right + e.bottom <= 0.0 { return }
+    let dim = dimmed(v)
+    let grid = !dim && f.s.screen == .Locked
+    if !dim && !grid { return }
+    // The lines over every screen are not under a sheet's dim either (the sheet lies in the room below them): the dim goes over both. The
+    // one that says where the device's key is has no ground of its own: the grid goes through it.
+    let top = e.top + f.s.software_high() + (if dim { f.s.trouble_high() } else { 0.0 })
+    // Where the screens' own grid has its lines (`lattice`, screens/way_in.blood), on the surface.
+    let (x0, y0) = (e.left + f.s.w / 2.0 % 40.0, e.top + f.s.software_high() + f.s.trouble_high() + f.s.h / 2.0 % 40.0)
+    let ink = if dim { ui.Color.from_rgb(0, 0.35) } else { c.primary.with_alpha(if f.s.dark { 0.06 } else { 0.08 }) }
+    let mid = std.num.max(f.h - top - e.bottom, 0.0)
+    v.col("bars", ui.Box.fill()) { mut v =>
+        bar(mut v, "top", f.w, top, x0, y0, dim, ink)
+        v.row("mid", ui.Box.fill()) { mut v =>
+            bar(mut v, "left", e.left, mid, x0, y0 - top, dim, ink)
+            v.spacer("app", .Fill, .Fill)
+            bar(mut v, "right", e.right, mid, x0 - (f.w - e.right), y0 - top, dim, ink)
+        }
+        bar(mut v, "bottom", f.w, e.bottom, x0, y0 - (f.h - e.bottom), dim, ink)
+    }
+}
+
+/// One piece, `w` by `h`: all of it in `ink`, or the grid's lines, of which one would be at `x` and one at `y` from the piece's corner.
+fn bar(mut v: ui.View<Msg>, key: str, w: f32, h: f32, x: f32, y: f32, dim: bool, ink: ui.Color) {
+    if w <= 0.0 || h <= 0.0 { return }
+    let st = v.style(ui.Style { bg: .Some(ink), blocks_input: false })
+    if dim { v.rect(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h } }); v.decorative(); return }
+    let (fx, fy) = (first(x), first(y))
+    v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
+        v.row("down", ui.Box.fill()) { mut v =>
+            v.spacer("from", .Fixed { pt: fx }, .Fill)
+            let i: u64 = 0
+            while fx + i.to_f32() * 40.0 + 0.75 <= w {
+                v.rect("x$i", ui.Box { style: st, w: .Fixed { pt: 0.75 }, h: .Fill })
+                v.decorative()
+                if fx + (i + 1).to_f32() * 40.0 <= w { v.spacer("g$i", .Fixed { pt: 39.25 }, .Fill) }
+                i += 1
+            }
+        }
+        v.col("across", ui.Box.fill()) { mut v =>
+            v.spacer("from", .Fill, .Fixed { pt: fy })
+            let i: u64 = 0
+            while fy + i.to_f32() * 40.0 + 0.75 <= h {
+                v.rect("y$i", ui.Box { style: st, h: .Fixed { pt: 0.75 } })
+                v.decorative()
+                if fy + (i + 1).to_f32() * 40.0 <= h { v.spacer("g$i", .Fill, .Fixed { pt: 39.25 }) }
+                i += 1
+            }
+        }
+    }
+}
+/// Where the first line of a grid of 40 is that has one at `at`.
+fn first(at: f32) -> f32 { let m = at % 40.0; if m < 0.0 { m + 40.0 } else { m } }
 
 @export("blood_ios_close")
 pub fn phone_close(h: u64) -> bool {
@@ -281,12 +355,20 @@ fn chosen(folder: str, what: i32, name: [u8]) needs { std.sys.Fs, std.tasks.Task
     }
     let _ = try std.sys.Fs.write("$folder/drop.png", bytes)
 }
-/// The app went to the background: the vault locks. From main.m, before `wake`.
+/// The app went to the background: the vault locks, unless a pair, a share or a sync is under way, which goes on in the time iOS gives
+/// (`lockInBackground`, VultiPhoneApp.swift; `midFlow`, AppModel.swift). From main.m, before `wake`. `bye` is the lock's own first step.
 @export("vulti_ios_left") pub fn phone_left(h: u64) { left(h) }
 fn left(h: u64) {
-    if h == 0 { return }
+    if h == 0 || busy(h) { return }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| std.sync.Shared.with_mutex<Vec<ui_shell.lock_on.Event>, ()>(k.told, |mut t: Vec<ui_shell.lock_on.Event>| t.push(.ScreenLocked)))
+}
+
+/// Whether something is under way that the background must not end: main.m keeps iOS's time for it, and looks again.
+@export("vulti_ios_busy") pub fn phone_busy(h: u64) -> bool { busy(h) }
+fn busy(h: u64) -> bool {
+    if h == 0 { return false }
+    std.hot.with_box_mut<Phone, bool>(h, |mut d: Phone| -> bool { d.front.s.in_flow() })
 }
 
 fn ended(move k: Kept) {

@@ -1,0 +1,7 @@
+gathered 181 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+ok: built vulti_app -> /private/tmp/claude-501/s/190793729218/scratchpad/ios-stage2/out-device/objects-device/libapp.a
+build: __getdirentries64 is in it (reports/ios/ui-plan.md)
+made: /private/tmp/claude-501/s/190793729218/scratchpad/ios-stage2/out-device/Vulti Blood Screens.app (org.vulti.blood)
+10449520 bytes, stripped
+exit 0

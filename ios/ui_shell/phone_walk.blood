@@ -39,6 +39,7 @@ pub fn Rig.type(mut r: Rig, text: str) needs { ui.WindowHost, std.sys.Fs, std.sy
 
 /// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
 ///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background)
+///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
 pub fn Rig.go(mut r: Rig, line: str) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let gap = line.find(" ") ?? line.len()
     let rest: str = if gap < line.len() { line[gap + 1..].clone() } else { "" }
@@ -49,6 +50,8 @@ pub fn Rig.go(mut r: Rig, line: str) -> bool needs { ui.WindowHost, std.sys.Fs, 
         "until" => { for _ in 0..12000 { if r.has(rest) { break }; r.pause(10) }; r.has(rest) }
         "wait" => { r.pause(std.num.parse_u64(rest) ?? 0); true }
         "tree" => true
+        "shot" => true
+        "out" => { app.left(r.h); true }
         "leave" => { app.left(r.h); true }
         "picture" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 3, 0, []); true }
         "choose" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 4, 0, std.bytes.of_str(rest)); true }

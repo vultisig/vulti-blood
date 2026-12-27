@@ -1,0 +1,21 @@
+wait 1500
+size 300 500
+wait 800
+shot small-1
+scroll 200 150 300
+shot small-2
+size 0 0
+wait 500
+press Unlock
+until Choose your key
+shot key-open
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+touch 372 104
+wait 900
+shot settings
+tree

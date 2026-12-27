@@ -52,13 +52,15 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) { UIGestureRecognizerStateP
 typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
 @interface UIScreenEdgePanGestureRecognizer : UIPanGestureRecognizer @property UIRectEdge edges; @end
 @interface UIHoverGestureRecognizer : UIGestureRecognizer @end
+@class UITraitCollection;
 @interface UIView : UIResponder
+@property(readonly) UITraitCollection *traitCollection;
 @property(class, readonly) Class layerClass;
 - (instancetype)initWithFrame:(CGRect)f;
 @property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor;
 @property(getter=isHidden) BOOL hidden; @property(getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled; @property BOOL translatesAutoresizingMaskIntoConstraints;
 @property(readonly) UIEdgeInsets safeAreaInsets; - (void)safeAreaInsetsDidChange;
-- (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
+@property(readonly) NSArray<__kindof UIView *> *subviews; - (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
 @property(readonly) NSLayoutXAxisAnchor *leadingAnchor, *trailingAnchor; @property(readonly) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor;
 @property(readonly) UIKeyboardLayoutGuide *keyboardLayoutGuide;
@@ -132,7 +134,7 @@ typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1 
 typedef NS_ENUM(NSInteger, UIUserInterfaceStyle) { UIUserInterfaceStyleUnspecified, UIUserInterfaceStyleLight, UIUserInterfaceStyleDark };
 typedef NS_ENUM(NSInteger, UIStatusBarStyle) { UIStatusBarStyleDefault, UIStatusBarStyleLightContent, UIStatusBarStyleDarkContent = 3 };
 typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientationMaskPortrait = 2 };
-@interface UITraitCollection : NSObject @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
+@interface UITraitCollection : NSObject @property(readonly) CGFloat displayScale; @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
 @protocol UITraitEnvironment <NSObject> @property(nonatomic, readonly) UITraitCollection *traitCollection; @end
 @interface UITraitUserInterfaceStyle : NSObject @end
 @interface UIViewController : UIResponder <UITraitEnvironment>
@@ -142,13 +144,16 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientat
 @end
 @protocol UIApplicationDelegate <NSObject> @optional
 - (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
-@property(strong) UIWindow *window;
+@property(nonatomic, strong) UIWindow *window;
 @end
-@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled; @end
+typedef NSUInteger UIBackgroundTaskIdentifier; extern const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
+@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h; - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)t;
+@end
 @interface UIScene : UIResponder @end
 @interface UIWindowScene : UIScene @end
 @protocol UISceneDelegate <NSObject> @optional
 - (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;
 @end
-@protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(strong) UIWindow *window; @end
+@protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(nonatomic, strong) UIWindow *window; @end
 int UIApplicationMain(int c, char **v, NSString *p, NSString *d);
