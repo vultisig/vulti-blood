@@ -353,16 +353,6 @@ fn overwrite_little() -> u64 {
 pub fn cover_little() { let _ = overwrite_little().black_box() }
 
 /// `b` as text into `to`, which is empty: a short one is not moved on its way, as one that is given back is.
-/// False when it is no text. In pieces of up to 46 bytes: of a longer one `push_utf8` makes a copy, which it frees as it is.
-pub fn fill(mut to: str, b: [u8]) -> bool {
-    let from: u64 = 0
-    while from < b.len() {
-        let end = std.num.min(from + 46, b.len())
-        // Not within a character. (What is no text at all ends the loop at a piece that is refused.)
-        if end < b.len() { while end > from + 1 && b[end] & 0xC0 == 0x80 { end -= 1 } }
-        let good = try { std.text.push_utf8(mut to, b[from..end])?; true } catch { std.Malformed { .. } => false }
-        if !good { return false }
-        from = end
-    }
-    true
-}
+/// False when it is no text. In one push: into an empty text `push_utf8` gives the copy that it makes; into one that
+/// has room it frees that copy as it is, and a text that grows leaves the shorter one behind (residue_calls.c).
+pub fn fill(mut to: str, b: [u8]) -> bool { try { std.text.push_utf8(mut to, b)?; true } catch { std.Malformed { .. } => false } }

@@ -21,15 +21,15 @@ vault_slot_derive_finish slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defe
 qr_with_vault pairing_calls
 qr_with_tailcat pairing_calls
 quick_store_get_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
-quick_store_find_begin quick_calls
-quick_store_find_with_files_begin quick_calls
-quick_store_upsert_edit_begin quick_calls
+quick_store_find_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
+quick_store_find_with_files_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
+quick_store_upsert_edit_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut name)$//
 totp_from_secret mac s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut [ia])$//
-activity_event activity
+activity_event activity s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [ksn])$//
 passkey_create passkeys s/^                std.*zeroize(mut p.user_[a-z_]*)$//
 entry_index_files_in list /^pub fn vb_mac_entry_index_files_in(/,/^}/s/^    defer std.text.zeroize(mut f)$//
 setup_session_new sessions s/^    s.context.zeroize()$//
-totp_from_secret_long wire s/std.num.min(from + 46, b.len())/b.len()/
+totp_from_secret_long wire s/push_utf8(mut to, b)?;/push_utf8(mut to, b[..b.len() \/ 2])?; std.text.push_utf8(mut to, b[b.len() \/ 2..])?;/
 pending_password entries s/let .Some(same) = i.text_is(saved) else { return NONE }/let .Some(p) = i.text() else { return NONE }; let same = std.bytes.eq(std.bytes.of_str(p), saved)/
 is_emergency_key emergency /^pub fn vb_mac_is_emergency_key(/,/^}/s/^    defer .*$//
 vault_slot_derive_begin slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [a-z]*)$//
