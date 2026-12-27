@@ -1,0 +1,75 @@
+       1  at 226979757 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 16:41:00.050 Vulti Blood[46629:74344579] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMP[vulti] 12:41:00.073 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:00.131 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+RESULT	0	launch: window on the screen (window server)	157.19
+[vulti] 12:41:00.138 auto browser ready
+     147  ok   wait locked  0 ms    [locked]
+     731  ok   axout AXEnhancedUserInterface  585 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     954  ok   press Unlock  223 ms  AXButton Unlock  [keyopen]
+     955  ok   wait keyopen  0 ms    [keyopen]
+[vulti] 12:41:01.005 auto: not one of this device's hosts
+[vulti] 12:41:01.005 auto: locked: connection dropped: closed
+    1257  ok   sleep 0.3  302 ms    [keyopen]
+    1327  ok   drop picture.png  70 ms    [working]
+    1509  ok   wait emergencyopen  182 ms    [emergencyopen]
+    1925  ok   sleep 0.4  416 ms    [emergencyopen]
+    2039  ok   type Vault name  114 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 12:41:02.070 unlock: files levelled, 5 ms
+[vulti] 12:41:02.070 unlock: inbox taken in, 0 ms
+[vulti] 12:41:02.080 unlock start: vault opened, 10 ms
+[vulti] 12:41:02.080 unlock start: quick memo loaded, 0 ms
+    2204  ok   press Open  165 ms  AXButton Open  [working]
+[vulti] 12:41:02.198 auto browser cancelled
+[vulti] 12:41:02.200 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:02.211 unlock: device started, 141 ms
+[vulti] 12:41:02.211 auto browser ready
+    2404  ok   wait unlocked  200 ms    [unlocked]
+    2838  ok   nav settings  434 ms    [unlocked]
+    3440  ok   sleep 0.6  602 ms    [unlocked]
+[vulti] 12:41:03.445 auto: not one of this device's hosts
+[vulti] 12:41:03.446 auto: connection dropped: closed
+    3669  ok   press Backup and export  228 ms  AXButton Backup and export, Encrypted backup, CSV, emergency key  [unlocked]
+    4271  ok   sleep 0.6  602 ms    [unlocked]
+[vulti] 12:41:04.268 auto browser cancelled
+[vulti] 12:41:04.272 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:04.280 auto browser ready
+    4666  ok   press Make a new code and key  395 ms  AXButton Make a new code and key  [working]
+    4760  ok   wait emergencyformfalse,emergencyformtrue  94 ms    [emergencyformtrue]
+    5382  ok   sleep 0.6  623 ms    [emergencyformtrue]
+    5495  ok   type Passphrase  112 ms  22 characters, the field holds 22  [emergencyformtrue]
+[vulti] 12:41:05.548 auto: not one of this device's hosts
+[vulti] 12:41:05.548 auto: locked: connection dropped: closed
+    5607  ok   type Repeat passphrase  112 ms  22 characters, the field holds 22  [emergencyformtrue]
+    5879  ok   press Make code  271 ms  AXButton Make code  [emergencykey]
+    5879  ok   wait emergencykey  0 ms    [emergencykey]
+    5894  ok   savekey ncode.png  15 ms  32754 bytes  [emergencykey]
+    6091  ok   press Next  197 ms  AXButton Next  [emergencypicture]
+    6091  ok   wait emergencypicture  0 ms    [emergencypicture]
+    6705  ok   sleep 0.6  613 ms    [emergencypicture]
+    6979  ok   press picture 3  275 ms  AXButton Dunes picture 3  [emergencypicture]
+    9144  ok   waitpicture 30  2165 ms    [emergencypicture]
+    9146  ok   savekey npic.png  2 ms  4801100 bytes  [emergencypicture]
+    9307  ok   press Check both  161 ms  AXButton Check both  [checkkey]
+    9307  ok   wait checkkey  0 ms    [checkkey]
+    9707  ok   sleep 0.4  401 ms    [checkkey]
+    9742  ok   drop ncode.png  34 ms    [checkkey]
+   10347  ok   sleep 0.6  606 ms    [checkkey]
+   10457  ok   type Passphrase  109 ms  22 characters, the field holds 22  [checkkey]
+   10620  ok   press Check  163 ms  AXButton Check  [checkkey]
+   12127  ok   sleep 1.5  1507 ms    [checkkey]
+   12198  ok   drop npic.png  71 ms    [checkkey]
+[vulti] 12:41:12.406 unlock: files levelled, 15 ms
+[vulti] 12:41:12.406 unlock: inbox taken in, 0 ms
+[vulti] 12:41:12.414 unlock start: vault opened, 7 ms
+[vulti] 12:41:12.414 unlock start: quick memo loaded, 0 ms
+[vulti] 12:41:12.534 auto browser cancelled
+[vulti] 12:41:12.535 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:41:12.546 unlock: device started, 139 ms
+[vulti] 12:41:12.546 auto browser ready
+[vulti] 12:41:13.688 auto: not one of this device's hosts
+[vulti] 12:41:13.689 auto: connection dropped: closed
+   15204  ok   sleep 3  3006 ms    [unlocked]
+   15205  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice true, two false  [unlocked]
+   16207  ok   sleep 1  1003 ms    [unlocked]
+   16208  DONE
+exit 0

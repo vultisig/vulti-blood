@@ -1,0 +1,33 @@
+== SCRATCH/mac3/e76/ek/s/host.blood
+ok   wait locked    [locked]  @1798376302188
+ok   press Unlock    [namefalse]  @1798376302189
+ok   wait namefalse    [namefalse]  @1798376302189
+ok   type Vault name    [namefalse]  @1798376302189
+ok   press Unlock    [hosting]  @1798376302193
+ok   wait hosting    [hosting]  @1798376302194
+ok   savekey u2.png  saved  [hosting]  @1798376302209
+ok   wait unlocked    [unlocked]  @1798376304208
+ok   expect Linked to Test Mac Swift    [unlocked]  @1798376304208
+ok   sleep 5    [unlocked]  @1798376309212
+ok   expect not saved    [unlocked]  @1798376309212
+ok   press Export emergency key    [unlocked]  @1798376309213
+ok   expect Needs both devices    [unlocked]  @1798376309213
+ok   press Export    [showqr]  @1798376309339
+ok   wait showqr    [showqr]  @1798376309341
+ok   savekey u3.png  saved  [showqr]  @1798376309357
+ok   wait emergencypicture    [emergencypicture]  @1798376318173
+ok   state   screen emergencypicture, hasMain true, entries 1, error -, checkError -  [emergencypicture]  @1798376318281
+ok   press picture 3    [emergencypicture]  @1798376321798
+ok   expect Check key    [emergencypicture]  @1798376322275
+ok   savekey newkey.png  saved  [emergencypicture]  @1798376322331
+ok   press Check key    [checkkey]  @1798376322331
+ok   expect Check your emergency key    [checkkey]  @1798376322331
+ok   drop newkey.png    [finished]  @1798376322638
+ok   expect Emergency key checked    [finished]  @1798376322638
+ok   press Done    [unlocked]  @1798376322638
+ok   wait unlocked    [unlocked]  @1798376322638
+ok   state   screen unlocked, hasMain true, entries 1, error -, checkError -  [unlocked]  @1798376322642
+ok   sleep 4    [unlocked]  @1798376326644
+ok   press Lock    [locked]  @1798376326989
+ok   wait locked    [locked]  @1798376326994
+ok   end     [locked]  @1798376326995

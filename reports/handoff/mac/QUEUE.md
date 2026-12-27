@@ -1114,6 +1114,30 @@ Asked which app, he said: "Vulti blood": so NOT the released app. Two programs o
 Screens" (the Blood screens, this morning's bundle from `93d9c4cf`, in which he added a test vault at noon). Which of
 the two is asked.
 
+**76 (rebuild), 75(a), 61, 55(1), 57** (Mac, 27 Dec, main `782f032a` in fresh folders, toolkit `4b4cde86`; NO timings: a
+measuring run was beside it): `road-mac-2.md` and folder. The app and its network build; `walk.sh` 489 lines, 0 FAIL.
+75(a): **trio over the network, 5 runs with stamps: 169 and 0, 161 and 8, 161 and 8, 161 and 8, 169 and 0.** 3 of 5
+HANG: `642e5641` does not cure it on this Mac. Each at the last step: B shows its code and stays at `hosting`, C at
+`working`, then "The other device stopped"; 4 FAIL a side; once the renamed vault, twice `two-added` (new there). No
+"Not linked" in any of the 5. C never opened, so "how long after B's expect" has no answer. A lead, not proof: C took
+B's code 54, 58, 66 ms after its own lock in the 3 hangs; of 15 vaults 3 of the 7 at 66 ms or less hung, 0 of the 8
+above: a 1 s wait between C's lock and its `drop` would test it. `pair.sh` once 184 and 1 (a script race: A's unlock
+ended 201 ms after B had locked; `app-mac.sh` still exits 0). Automatic sync 28 and 0.
+61: the signed first app: NO new connection (0 lines in pair, trio, sync; 2 in entry 57, its listener noting a change
+of network path). The audit: **yes, `_vulti._tcp` was used before `34f2a8ff`, in 7 runs, all on 26 Dec between 17:15
+and 20:30 local, all the released app's own Swift test harness (`--auto`)**: ap-off, ap-on, real-off auto, real-on
+auto, past-whole-on-1, past-whole-off-1, past-whole-off-2. No Blood-app run used it. A released app on this network
+could have seen those announcements; the harness lets in only its own test devices. **Running the harness's `--auto`
+part again announces the released type again.**
+55(1): **tailcat comes up in the real signed bundle** (a renamed scratch copy): the relay map read, one relay
+connection held 65 s, `tailcat.identity` made. 3 public TCP connections. Only the map's first region probed (to stay
+under 4): the nearest-region choice and reaching another device by the relay are untested.
+57: **the emergency key works both ways** (Swift host, Blood host: both devices open the vault with the new key); "Make
+a new code and key" on a vault of one: 41 and 0 in Swift, 42 and 0 in Blood; the old picture refused. FINDING: with
+Blood as host the Swift device does not open its Scan page by itself: Blood sends `bye` without the `scan_ask`; the
+ask comes only after the guest scanned by hand (once the Swift app waited 142 s). Swift to Blood is fine. Seen with
+the walk only. Not run: the second part of `app-mac.sh`; the key by a code; three devices; tailcat between two devices.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

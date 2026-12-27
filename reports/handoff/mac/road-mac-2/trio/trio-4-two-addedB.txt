@@ -1,0 +1,26 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/trio/addedB.txt
+ok   wait locked    [locked]  @1798374256803
+ok   waitfile two.png    [locked]  @1798374256937
+ok   drop two.png    [working]  @1798374256939
+ok   wait emergencyformtrue    [emergencyformtrue]  @1798374265292
+ok   press Saved on my other device    [unlocked]  @1798374265520
+ok   wait unlocked    [unlocked]  @1798374265521
+ok   press Lock    [locked]  @1798374265765
+ok   wait locked    [locked]  @1798374265765
+ok   waitfile other.png    [locked]  @1798374265855
+ok   drop other.png    [working]  @1798374265858
+ok   expect Now scan Mac A with the new device    [working]  @1798374265915
+ok   wait unlocked    [unlocked]  @1798374269204
+ok   press Lock    [locked]  @1798374269444
+ok   wait locked    [locked]  @1798374269444
+ok   press Unlock    [namefalse]  @1798374269444
+ok   wait namefalse    [namefalse]  @1798374269448
+ok   type Vault name    [namefalse]  @1798374269452
+ok   press Unlock    [hosting]  @1798374269458
+ok   wait hosting    [hosting]  @1798374269461
+ok   savekey open.png  saved  [hosting]  @1798374269499
+FAIL wait unlocked    [hosting]  @1798374299507
+FAIL expect Linked to Phone C    [hosting]  @1798374304520
+ok   sleep 5    [hosting]  @1798374309524
+FAIL press Lock  not there  [hosting]  @1798374309527
+FAIL wait locked    [hosting]  @1798374314533

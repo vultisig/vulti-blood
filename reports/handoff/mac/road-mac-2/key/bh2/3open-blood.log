@@ -1,0 +1,12 @@
+== SCRATCH/mac3/e76/ek/s/open.blood
+ok   wait locked    [locked]  @1798376194765
+ok   drop newkey.png    [failed]  @1798376194771
+FAIL wait emergencyopen  failed screen: Not one of your devices  [failed]  @1798376214774
+FAIL type Vault name  no field; there are:   [failed]  @1798376214774
+FAIL press Open  not there  [failed]  @1798376214775
+FAIL wait unlocked  failed screen: Not one of your devices  [failed]  @1798376229780
+ok   state   screen failed, hasMain true, entries 0, error -, checkError -  [failed]  @1798376229780
+ok   rows     | query ""  [failed]  @1798376229781
+FAIL press Lock  not there  [failed]  @1798376229781
+FAIL wait locked  failed screen: Not one of your devices  [failed]  @1798376234788
+ok   end     [failed]  @1798376234788

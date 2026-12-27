@@ -1,0 +1,21 @@
+== SCRATCH/mac3/e76/ek/s/addA.blood
+ok   wait locked    [locked]  @1798375786435
+ok   axout AXEnhancedUserInterface    [locked]  @1798375786435
+ok   press Unlock    [keyopen]  @1798375786435
+ok   wait keyopen    [keyopen]  @1798375786435
+ok   sleep 0.3    [keyopen]  @1798375786742
+ok   drop picture.png    [emergencyopen]  @1798375786918
+ok   wait emergencyopen    [emergencyopen]  @1798375786918
+ok   sleep 0.4    [emergencyopen]  @1798375787324
+ok   type Vault name    [emergencyopen]  @1798375787325
+ok   press Open    [unlocked]  @1798375787531
+ok   wait unlocked    [unlocked]  @1798375787531
+ok   waitquick 10    [unlocked]  @1798375787532
+ok   sleep 0.6    [unlocked]  @1798375788140
+ok   press Add device    [showqr]  @1798375788265
+ok   wait showqr    [showqr]  @1798375788267
+ok   savekey pair.png  saved  [showqr]  @1798375788283
+ok   wait emergencyformtrue    [emergencyformtrue]  @1798375790100
+ok   sleep 0.6    [emergencyformtrue]  @1798375790703
+ok   state   screen emergencyformtrue, hasMain true, entries 1, error -, checkError -  [emergencyformtrue]  @1798375790703
+ok   end     [emergencyformtrue]  @1798375790703

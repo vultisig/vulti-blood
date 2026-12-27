@@ -1,0 +1,14 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/keepA.txt
+ok   wait locked    [locked]  @1798374074467
+ok   press Unlock    [namefalse]  @1798374074467
+ok   wait namefalse    [namefalse]  @1798374074467
+ok   type Vault name    [namefalse]  @1798374074467
+ok   press Unlock    [hosting]  @1798374074470
+ok   wait hosting    [hosting]  @1798374074471
+ok   savekey again.png  saved  [hosting]  @1798374074483
+ok   wait unlocked    [unlocked]  @1798374078147
+FAIL expect Linked to Mac B    [unlocked]  @1798374078147
+ok   expect emergency key is not saved    [unlocked]  @1798374078147
+ok   sleep 2    [unlocked]  @1798374080154
+ok   press Lock    [locked]  @1798374080270
+ok   wait locked    [locked]  @1798374080270

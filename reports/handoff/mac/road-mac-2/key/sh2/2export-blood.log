@@ -1,0 +1,18 @@
+== SCRATCH/mac3/e76/ek/s/guest.blood
+ok   wait locked    [locked]  @1798375598339
+ok   waitfile u2.png    [locked]  @1798375600019
+ok   drop u2.png    [working]  @1798375600026
+ok   wait unlocked    [unlocked]  @1798375602087
+ok   waitfile u3.png    [unlocked]  @1798375604785
+ok   wait scanning    [scanning]  @1798375605203
+ok   drop u3.png    [working]  @1798375605207
+ok   wait emergencypicture    [emergencypicture]  @1798375606057
+ok   expect Made on    [picturemadeon]  @1798375610971
+ok   state   screen picturemadeon, hasMain true, entries 2, error -, checkError -  [picturemadeon]  @1798375610971
+ok   expect Checked on    [finished]  @1798375611634
+ok   press Done    [unlocked]  @1798375611634
+ok   wait unlocked    [unlocked]  @1798375611634
+ok   state   screen unlocked, hasMain true, entries 2, error -, checkError -  [unlocked]  @1798375611634
+ok   press Lock    [locked]  @1798375611729
+ok   wait locked    [locked]  @1798375611729
+ok   end     [locked]  @1798375611729

@@ -1,0 +1,23 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/trio/addedA.txt
+ok   wait locked    [locked]  @1798374256815
+ok   press Add vault    [nametrue]  @1798374256819
+ok   press This computer, a phone    [nametrue]  @1798374256823
+ok   type Vault name    [nametrue]  @1798374256827
+ok   type Vault name again    [nametrue]  @1798374256831
+ok   press Create vault    [showqr]  @1798374256837
+ok   wait showqr    [showqr]  @1798374256840
+ok   savekey two.png  saved  [showqr]  @1798374256851
+ok   wait emergencyformtrue    [emergencyformtrue]  @1798374265288
+ok   press Saved on my other device    [unlocked]  @1798374265517
+ok   wait unlocked    [unlocked]  @1798374265517
+ok   nav settings    [unlocked]  @1798374265521
+ok   press Add device    [showqr]  @1798374265760
+ok   wait showqr    [showqr]  @1798374265761
+ok   expect Scan with your other device    [showqr]  @1798374265766
+ok   savekey other.png  saved  [showqr]  @1798374265788
+ok   expect Now scan with the new device    [showqr]  @1798374265897
+ok   savekey new.png  saved  [showqr]  @1798374265932
+ok   wait unlocked    [unlocked]  @1798374269272
+ok   sleep 1    [unlocked]  @1798374270272
+ok   press Lock    [locked]  @1798374270338
+ok   wait locked    [locked]  @1798374270338

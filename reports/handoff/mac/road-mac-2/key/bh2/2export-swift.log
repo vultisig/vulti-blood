@@ -1,0 +1,63 @@
+       1  at 227764404 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 16:54:04.729 Vulti Blood[49128:74377590] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMP[vulti] 12:54:04.750 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:54:04.751 auto browser ready
+RESULT	0	launch: window on the screen (window server)	202.42
+     191  ok   wait locked  0 ms    [locked]
+     725  ok   axout AXEnhancedUserInterface  533 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     725  ok   waitfile u2.png  0 ms    [locked]
+    1033  ok   sleep 0.3  308 ms    [locked]
+    1062  ok   drop u2.png  29 ms    [working]
+[vulti] 12:54:05.764 browser ready
+[vulti] 12:54:05.815 auto: not one of this device's hosts
+[vulti] 12:54:05.815 auto: locked: connection dropped: closed
+[vulti] 12:54:05.866 trying Test Mac Blood, 113 ms
+[vulti] 12:54:05.887 connected to Test Mac Blood, 134 ms
+[vulti] 12:54:05.887 browser cancelled
+[vulti] 12:54:05.887 <- unlock_request, 203 bytes
+[vulti] 12:54:05.889 -> partial, 1328 bytes
+[vulti] 12:54:05.892 auto: locked: connection dropped: POSIXErrorCode(rawValue: 54): Connection reset by peer
+[vulti] 12:54:05.895 <- partial, 1304 bytes
+[vulti] 12:54:05.915 <- summary, 332 bytes
+[vulti] 12:54:05.915 <- scan_ask_end, 64 bytes
+[vulti] 12:54:05.930 unlock: files levelled, 25 ms
+[vulti] 12:54:05.930 unlock: inbox taken in, 0 ms
+[vulti] 12:54:05.933 unlock start: vault opened, 2 ms
+[vulti] 12:54:05.934 unlock start: quick memo loaded, 1 ms
+[vulti] 12:54:05.984 unlock start: link attached, 50 ms
+[vulti] 12:54:05.984 -> summary, 332 bytes
+[vulti] 12:54:05.984 -> delta, 60 bytes
+[vulti] 12:54:05.985 auto browser cancelled
+[vulti] 12:54:05.987 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 12:54:05.997 unlock: device started, 66 ms
+[vulti] 12:54:05.997 auto browser ready
+    1565  ok   wait unlocked  503 ms    [unlocked]
+[vulti] 12:54:06.307 <- changed, 15 bytes
+[vulti] 12:54:06.307 -> summary, 332 bytes
+[vulti] 12:54:06.308 <- delta, 11556 bytes
+[vulti] 12:54:06.648 <- changed, 15 bytes
+[vulti] 12:54:06.649 <- delta, 15432 bytes
+[vulti] 12:54:06.754 -> delta, 15432 bytes
+[vulti] 12:54:06.872 -> summary, 600 bytes
+[vulti] 12:54:07.014 <- delta, 3940 bytes
+[vulti] 12:54:07.228 auto: not one of this device's hosts
+[vulti] 12:54:07.228 auto: connection dropped: closed
+[vulti] 12:54:07.240 mailbox failed: closed
+[vulti] 12:54:07.240 reader stopped: cancelled
+[vulti] 12:54:07.247 reader stopped: closed
+[vulti] 12:54:07.247 mailbox failed: closed
+[vulti] 12:54:07.247 auto: closed
+[vulti] 12:54:11.229 <- changed, 15 bytes
+[vulti] 12:54:11.229 -> summary, 688 bytes
+[vulti] 12:54:11.285 <- delta, 21060 bytes
+[vulti] 12:54:11.823 <- bye, 11 bytes
+[vulti] 12:54:11.823 mailbox failed: closed
+[vulti] 12:54:11.826 reader stopped: closed
+[vulti] 12:54:11.826 mailbox failed: closed
+    7190  ok   waitfile u3.png  5624 ms    [unlocked]
+    7493  ok   sleep 0.3  303 ms    [unlocked]
+   27504  FAIL wait scanning  20010 ms    [unlocked]
+   27806  ok   sleep 0.3  302 ms    [unlocked]
+   27806  ok   drop u3.png  0 ms    [unlocked]
+   72807  FAIL wait emergencypicture  45000 ms    [unlocked]
+  150013  LIMIT
+exit 768

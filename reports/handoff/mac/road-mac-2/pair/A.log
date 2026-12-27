@@ -1,0 +1,13 @@
+== SCRATCH/mac3/e76/vb/checks/net/road/scripts/syncA.txt
+ok   wait locked    [locked]  @1798374117861
+ok   axout AXEnhancedUserInterface    [locked]  @1798374117861
+ok   press Unlock    [namefalse]  @1798374117861
+ok   wait namefalse    [namefalse]  @1798374117861
+ok   type Vault name    [namefalse]  @1798374117861
+ok   press Unlock    [hosting]  @1798374117864
+ok   wait hosting    [hosting]  @1798374117865
+ok   savekey sync.png  saved  [hosting]  @1798374117878
+ok   wait unlocked    [unlocked]  @1798374120575
+ok   expect Linked to Mac B    [unlocked]  @1798374120576
+ok   sleep 16    [unlocked]  @1798374136578
+ok   end     [unlocked]  @1798374136578

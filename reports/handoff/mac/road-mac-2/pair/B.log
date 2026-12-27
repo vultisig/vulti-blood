@@ -1,0 +1,28 @@
+== SCRATCH/mac3/e76/vb/checks/net/road/scripts/syncB.txt
+ok   wait locked    [locked]  @1798374117861
+ok   axout AXEnhancedUserInterface    [locked]  @1798374117861
+ok   waitfile sync.png    [locked]  @1798374117961
+ok   drop sync.png    [working]  @1798374117964
+ok   wait unlocked    [unlocked]  @1798374119633
+ok   expect Linked to Mac A    [unlocked]  @1798374119637
+ok   sleep 1    [unlocked]  @1798374120642
+ok   press Lock    [locked]  @1798374120709
+ok   wait locked    [locked]  @1798374120709
+ok   sleep 6    [locked]  @1798374126711
+ok   press Inbox    [locked]  @1798374126711
+ok   sleep 1    [locked]  @1798374127718
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]  @1798374127718
+ok   tree   
+    AXStaticText software key
+    AXHeading Inbox
+    AXHeading Recent Activity
+    AXStaticText No recent activity on your other devices.
+    AXHeading Pending Items
+    AXStaticText Nothing pending.
+    AXHeading Connection
+    AXStaticText Not connected.
+    AXStaticText Last synced 12:22.
+    AXStaticText Open Vulti on both devices.
+    AXButton Done  [locked]  @1798374127718
+ok   expect Synced    [locked]  @1798374127718
+ok   end     [locked]  @1798374127718

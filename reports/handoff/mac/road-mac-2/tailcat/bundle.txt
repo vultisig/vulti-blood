@@ -1,0 +1,8 @@
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/mac3/e76/app/Vulti Blood Road.app/Contents/MacOS/vulti-blood
+SCRATCH/mac3/e76/app/Vulti Blood Road.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.road: yes
+hardened runtime: yes
+the team is TEAM: yes
+no name of the real app: yes
+app: SCRATCH/mac3/e76/app/Vulti Blood Road.app

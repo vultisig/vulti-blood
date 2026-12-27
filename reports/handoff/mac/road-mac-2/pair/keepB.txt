@@ -1,0 +1,17 @@
+== SCRATCH/mac3/e76/vb/blood/ui_app/scripts/keepB.txt
+ok   wait locked    [locked]  @1798374074467
+ok   waitfile again.png    [locked]  @1798374074563
+ok   drop again.png    [working]  @1798374074566
+ok   wait unlocked    [unlocked]  @1798374076767
+ok   expect Linked to Mac A    [unlocked]  @1798374076767
+ok   compare birch.example  site, username, password, notes as typed  [unlocked]  @1798374076767
+ok   sleep 1    [unlocked]  @1798374077818
+ok   press Lock    [locked]  @1798374077946
+ok   wait locked    [locked]  @1798374077946
+ok   press Unlock    [namefalse]  @1798374077946
+ok   type Vault name    [namefalse]  @1798374077950
+ok   press Unlock    [hosting]  @1798374077952
+ok   wait hosting    [hosting]  @1798374077954
+ok   press Cancel    [locked]  @1798374077961
+ok   wait locked    [locked]  @1798374077962
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]  @1798374077962

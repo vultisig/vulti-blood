@@ -1,0 +1,31 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.3
+state
+tree
+shot	11-locked-home
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+shot	12-keyopen
+drop	SCRATCH/mac3/a3/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.5
+nav	add
+sleep	0.8
+tree
+type	#0	www.amber.example
+type	#1	ada@mail.example
+type	#2	Test-1!amber lamp
+type	#3	first note é ✓
+shot	13-form
+press	Save
+waitentries	1	8
+waitquick	10
+sleep	0.6
+rows
+compare	amber.example	ada@mail.example	Test-1!amber lamp	first note é ✓
