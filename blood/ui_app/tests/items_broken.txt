@@ -73,7 +73,7 @@ keys: Return on the network's code does nothing~app/screens/items.blood~/return_
 items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidden {$/        if hidden \&\& value.is_empty() {/~an item's page: a card
 photos: a fifth is kept~app/screens/photos.blood~s/PHOTOS_MOST: u64 = 4/PHOTOS_MOST: u64 = 9/~a card's photos: kept though
 photos: one taken off stays in the vault~app/screens/photos.blood~/for id in s.items.photos_gone { if s.entry/d~a card's photos: kept though
-photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() { s.change_one/if true { s.change_one/~a card's photos: kept though
+photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() \&\& with.is_empty() {/if true {/~a card's photos: kept though
 photos: Cancel leaves the blobs~app/screens/photos.blood~s/{ wipe_photos(mut p); forget_sealed(mut f); return }/{ wipe_photos(mut p); return }/~a card's photos: Cancel while
 photos: one not here yet is forgotten~app/screens/photos.blood~s/ids.retain { id => !s.items.photos_gone.contains(id) }/ids.retain { id => s.entry(id).is_some() }/~a card's photos: one whose entry
 photos: another try makes a second card~app/saves.blood~s/{ if here { now_an_edit(mut s, id) } }/{ }/~a card's photos: a full disk
@@ -93,7 +93,7 @@ link: a code that goes is not said~app/screens/add_code.blood~s/if e.totp.is_som
 link: files are among the logins~app/screens/add_code.blood~s/if e.deleted || e.file.is_some() || e.item.is_some() { continue }/if e.deleted { continue }/~a setup link: the login that
 link: a reader is told the secret~app/screens/add_code.blood~s/s.t("Account"), app.look.fit(mut v, t.account/s.t("Account"), app.look.fit(mut v, t.secret/~a setup link: the login that
 pictures: a tile is not cut~app/screens/pictures.blood~s/if kind == .Tile {/if false {/~pictures: a card's tiles
-pictures: the window's copies stay after the page~app/screens/pictures.blood~s/if s.path.is_empty() && s.sheet == .None { forget_pictures.*//~pictures: a card's tiles
+pictures: the window's copies stay after the page~app/screens/pictures.blood~s/^    if s.path.is_empty() \&\& s.sheet == .None \&\& .*forget_pictures.*//~pictures: a card's tiles
 pictures: Lock forgets what the window holds~app/groups/items.blood~s/pictures: app.Pictures { gone: move gone }, //~pictures: a card's tiles
 pictures: asked again at each change~app/screens/pictures.blood~s/ || p.none.contains(key) || s.picture/ || s.picture/~pictures: one that cannot
 pictures: pixels that do not add up are drawn~app/screens/pictures.blood~s/ || p.rgba.len() != p.width \* p.height \* 4 {/ {/~pictures: one that cannot
@@ -132,7 +132,7 @@ asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there
 asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
 asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.clone())$//~a locked device: its half
 asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { owner_code_row(s, mut v, f, c) }//~a locked device: its half
-asks: what is for our own devices goes to a member~app/core/auto.blood~s/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/r.step == .Kept \&\& (to == 0/~a member's session
+asks: what is for our own devices goes to a member~app/core/auto.blood~s/((r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/((r.step == .Kept \&\& (to == 0/~a member's session
 asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
 asks: a locked device never ends~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ }/~a member's session
 asks: a locked device goes by no list~app/screens/member_codes.blood~s/let yes = known.contains(hash_of(host, user))/let yes = true/~a member's session
