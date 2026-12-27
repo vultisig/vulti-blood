@@ -142,7 +142,7 @@ fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool
                 row_rule(mut v, "r${k.kind}", c)
                 v.row(k.kind, ui.Box { h: .Fixed { pt: if count.is_empty() { 36.0 } else { TWO_LINES } }, align: .Center }) { mut v =>
                     v.col("open", ui.Box {}) { mut v => opens(mut v, "in", "", s.t(k.many), count, c, .Sharing { msg: .Page { page: .ShareKind { kind: k.kind.clone(), member: member.clone() } } }) }
-                    v.col("turn", ui.Box { w: .Fixed { pt: 62.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
+                    v.col("turn", ui.Box { w: .Fixed { pt: 44.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
                 }
             }
         }

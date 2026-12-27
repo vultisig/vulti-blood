@@ -41,7 +41,7 @@ fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: 
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         app.look.say(mut v, "value", value, app.look.BODY, ui.FACE_REGULAR, c.dim)
         v.decorative()
-        app.look.go(mut v, c)
+        app.look.go(mut v, c, 6.0)
     }
 }
 

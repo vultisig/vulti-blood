@@ -134,14 +134,19 @@ pub fn symbol_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, weight:
     }
 }
 
-/// The arrow at the end of a row that opens a page (`NavigationLink` in a form), 8 wide.
-pub fn go<Msg>(mut v: ui.View<Msg>, c: Ink) { v.row("go", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 11.0 }, align: .Center, justify: .Center }) { mut v => symbol_as(mut v, "s", "chevron.right", 10.0, 2u8, c.faint); v.decorative() } }
+/// The arrow at the end of a row that opens a page (`NavigationLink` in a form): its end is always one from the row's, `wide` is what it keeps of the row.
+pub fn go<Msg>(mut v: ui.View<Msg>, c: Ink, wide: f32 = 10.0) { v.row("go", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 11.0 }, align: .Center, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 1.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", "chevron.right", 10.0, 2u8, c.faint); v.decorative() } }
 
 /// A `Label`'s sign in a row of a form: in the middle of a room of 16 at the least, one wider than itself, and 10 before the words.
 pub fn row_sign<Msg>(mut v: ui.View<Msg>, name: str, pt: f32, color: ui.Color) {
     v.row("sign", ui.Box { w: .Fixed { pt: row_sign_wide(name, pt) }, h: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 10.0, bottom: 0.0 }, align: .Center, justify: .Center }) { mut v => symbol(mut v, "s", name, pt, color) }
 }
-pub fn row_sign_wide(name: str, pt: f32) -> f32 { let (w, _) = sign_box(name, pt, 0u8); std.num.max(w + 1.0, 16.0) + 10.0 }
+pub fn row_sign_wide(name: str, pt: f32) -> f32 {
+    let (w, _) = sign_box(name, pt, 0u8)
+    // These two stand in less than their own width.
+    if name == "book" || name == "hand.raised" { return w + 9.5 }
+    std.num.max(w + 1.0, 16.0) + 10.0
+}
 
 /// `Guide`: one line saying what to do now, and a smaller one of help.
 pub fn guide<Msg>(mut v: ui.View<Msg>, title: str, hint: str, c: Ink) {
@@ -196,7 +201,7 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     let pt: f32 = match face { .Primary | .Get | .Secondary | .Word => 15.0, _ => BODY }
     let (sign_w, _): (f32, f32) = if sign.is_empty() { (0.0, 0.0) } else { sign_box(sign, pt, weight) }
     let words = v.measure_text(label, font(pt, letters)) + if sign.is_empty() { 0.0 } else { sign_w + LABEL_GAP }
-    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(std.num.max(66.0, least), words + 24.0), 24.0), _ => (0.0, 26.0) }
+    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(least, words + 24.0), 24.0), _ => (0.0, 26.0) }
     let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Filled => (c.primary, if on { c.on_picked } else { mixed(c.off, ui.Color.from_rgb(0xFFFFFF, 1.0), 0.5) }), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
     let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }

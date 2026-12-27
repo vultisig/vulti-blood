@@ -4,7 +4,7 @@ namespace app
 
 /// The round grounds of the window's bar, over what scrolls under them.
 /// What stands on the bar at the top: the system's glass, as it looks over the page.
-fn glass(c: app.look.Ink) -> ui.Style { ui.Style { corners: .Capsule, bg: .Some(c.raised), border_w: 1.0, border: .Some(c.shine), shadow_blur: 24.0, shadow_dy: 4.0, shadow_alpha: 0.16 } }
+fn glass(c: app.look.Ink) -> ui.Style { ui.Style { corners: .Capsule, bg: .Some(c.raised), border_w: 1.0, border: .Some(c.shine), shadow_blur: 40.0, shadow_dy: 8.0, shadow_alpha: 0.26 } }
 
 /// The bar's words, which macOS draws a little fainter than the page's.
 fn bar_ink(s: App, c: app.look.Ink) -> ui.Color { app.look.plain(s.dark, c.surface, if s.dark { 0.9 } else { 0.7 }) }
@@ -43,7 +43,7 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
         let side = s.side()
         v.scroll(s.page_key(), ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 20.0 } }) { mut v => body(mut v) }
         if sheet && s.path.len() == 1 {
-            sheet_end(mut v, c) { mut v => say_button(s, mut v, "done", "Done", .Filled, true, c, .PageDone) }
+            sheet_end(mut v, c) { mut v => app.look.button(mut v, "done", s.t("Done"), .Filled, true, c, .PageDone, "", 64.0) }
         }
     }
 }

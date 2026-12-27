@@ -42,7 +42,7 @@ fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: a
             v.decorative()
             // Beside the first of two lines.
             if !sign.is_empty() { v.col("mark", ui.Box { w: .Hug, h: .Fixed { pt: if detail.is_empty() { 16.0 } else { 31.0 } } }) { mut v => v.row("in", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, sign, app.look.BODY, c.word) } } }
-            two_lines(mut v, title, detail, 460.0, c)
+            if detail.is_empty() { app.look.say(mut v, "one", title, app.look.BODY, ui.FACE_REGULAR, c.word); v.decorative() } else { two_lines(mut v, title, detail, 460.0, c) }
             v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
             app.look.go(mut v, c)
         }
