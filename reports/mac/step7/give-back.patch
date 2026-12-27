@@ -1,0 +1,23 @@
+--- a/mac/blood-ffi/reconcile.blood
++++ b/mac/blood-ffi/reconcile.blood
+@@ -223,7 +223,9 @@
+ @export("vb_mac_unlocked_vault_reconcile")
+ pub fn vb_mac_unlocked_vault_reconcile(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 {
+     defer unlock.cover_stack()
+-    provide { std.tasks.PoolTasks, mac.sharing.Shared, mac.entries.List, key_shares.System } { reconcile_(h, vault, log, now, mut out) }
++    let n = provide { std.tasks.PoolTasks, mac.sharing.Shared, mac.entries.List, key_shares.System } { reconcile_(h, vault, log, now, mut out) }
++    if n >= LARGE { let _ = std.mem.trim_heap() }
++    n
+ }
+ 
+ @inline(never)
+@@ -275,6 +277,9 @@
+     }
+ }
+ 
++/// An answer this long had tens of megabytes of entries copied for it, which the process keeps once they are freed.
++const LARGE: i32 = 1 << 20
++
+ /// The dates of the devices' sync records.
+ fn mac.session.Unlocked.saw(mut u: mac.session.Unlocked, vault: [u8], entries: [vault.entry.Entry]) {
+     let at: std.BTreeMap<str, u64> = std.BTreeMap.new()

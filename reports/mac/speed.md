@@ -2,57 +2,55 @@
 
 **Linux x86-64, one shared cloud machine (Xeon, 2.3 GHz), load under 3, 2026-12-26.** The Mac's own times are in `../handoff/mac/`; it repeats this with `mac/differential/speed.sh <folder of build.sh -o>`.
 
+## The first reconcile, and a correction (2026-12-27)
+
+**The first reconcile of an unlock is most of what a person waits for: 10,000 logins now 0.81 s, unlock included, against 6.2 s in the Rust (0.14); it was 3.5 s (0.55).** Records are opened on all cores and kept in the log's order; what the recipient's secret gives (its ML-KEM key, its point) is made once for the call. No format, primitive or random byte is other. On one core: 0.43 (1,000 logins). Four cores here; not timed on a Mac.
+The app cannot open only what its first screen needs: `VaultSession.open` (`VaultSession.swift:69`) reconciles the whole log and hands over every entry, and names lie inside the sealed records. A store of names would be a new format: for the owner.
+
+**A correction: `speed.sh` could time an older library.** Cargo does not see that a library built again into the same folder has changed, and ran the program linked to the one before. Mended in `b254c9b7`: the library's hash is part of the build. Every figure published here before that, and every run of the Mac's into a folder used before, is in doubt. All rows below are timed again, three runs on each back end.
+What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names in blocks of their own); `VaultLog.toBytes` at 10,000 is 0.59, not 0.64 to 1.28, and `deltaPartsFor` is under 1 too; the end of a session at 10,000 logins is 0.54, not 0.31 (6.5 ms; names are wiped too); "a" typed is 0.27, not 0.44.
+
 ## One save, and answers of 30 MB (2026-12-27)
 
 **A correction: the table below was too kind to three calls.** It gives every call 64 MB of room at once. Swift gives 1 MB first and four times as much each time that is too small, and a call that finds that out at its end is made again. Asked so, a log of 10,000 logins (30 MB) was written four times:
 `VaultLog.toBytes` 1.91 of the Rust's time, `deltaPartsFor` 3.24, `QuickStore.toBytes` 1.59. The Blood screens began at 64 KB: six times. Mended: these calls, `summary`, `deltaFor`, a backup's header and `VaultSlot.open` now work out how long the answer is at the least and refuse before they begin; the log and its parts are written straight into the caller's room; Swift asks for enough at once in seven calls more.
-The timing program asks as Swift does now. The other rows below are not timed so yet; in one run of all of them on each back end the rows over 1.00 were those named below, the store's rebuild without its patch, and once a view by date at 1,000 logins (1.08, clang).
+The timing program asks as Swift does now.
 
 **What the Swift app does in the core for one save** (`3f6bfc16`): `VaultOps.save` seals the entry, adds it to the log and reconciles (`VaultOps.swift:111`, `:104`); `VaultStore.save` opens the slot on the disk to see whether it has a newer key share (`Storage.swift:486`), makes the log into bytes (`:455`), seals the slot (`:474`) and makes the log into bytes again for its copy (`:547`); the list then makes its index (`HeldList.swift:68`).
-ms; Rust: mean of three runs; Blood, own back end: mean of two; clang: one. As Swift asks. Linux, the machine busier than for the table below. Without the disk, base64 and the slot's JSON, which are the app's.
+µs, timed as the table of all calls below. Without the disk, base64 and the slot's JSON, which are the app's.
 
-| | Rust | Blood | Blood / Rust | Blood, clang | clang / Rust |
-|---|--:|--:|--:|--:|--:|
-| one save: UnlockedVault.sealEntry, 1000 logins | 0.6 | 0.3 | 0.53 to 0.53 | 0.3 | 0.52 |
-| one save: reconcile with one login changed, 1000 logins | 25.3 | 10.5 | 0.40 to 0.41 | 9.6 | 0.39 |
-| one save: VaultSlot.open, 1000 logins | 4.2 | 2.4 | 0.55 to 0.58 | 2.2 | 0.54 |
-| one save: VaultSlot.seal, 1000 logins | 4.5 | 2.1 | 0.46 to 0.48 | 2.0 | 0.46 |
-| one save: entryIndex of the new list, 1000 logins | 1.6 | 1.4 | 0.84 to 0.88 | 1.3 | 0.86 |
-| one save, all of it, 1000 logins | 49.4 | 24.2 | 0.47 to 0.49 | 21.8 | 0.45 |
-| VaultLog.toBytes, 10000 logins | 40.0 | 39.5 | 0.85 to 1.01 | 23.2 | 0.64 |
-| VaultLog.deltaPartsFor a new device, 10000 logins | 52.0 | 69.3 | 1.18 to 1.26 | 33.5 | 0.80 |
-| one save: UnlockedVault.sealEntry, 10000 logins | 0.9 | 0.6 | 0.60 to 0.62 | 0.5 | 0.59 |
-| one save: reconcile with one login changed, 10000 logins | 284 | 173 | 0.55 to 0.60 | 142 | 0.55 |
-| one save: VaultSlot.open, 10000 logins | 103 | 49.1 | 0.45 to 0.50 | 51.5 | 0.51 |
-| one save: VaultSlot.seal, 10000 logins | 117 | 50.4 | 0.42 to 0.45 | 55.1 | 0.46 |
-| one save: entryIndex of the new list, 10000 logins | 28.8 | 17.3 | 0.57 to 0.61 | 14.8 | 0.54 |
-| one save, all of it, 10000 logins | 625 | 381 | 0.57 to 0.61 | 320 | 0.55 |
-| QuickStore.toBytes, 10000 logins | 12.4 | 8.9 | 0.57 to 0.72 | 6.9 | 0.77 |
+| Call | Rust | Blood | Blood / Rust | three runs | Blood, clang | clang / Rust |
+|---|--:|--:|--:|---|--:|--:|
+| one save: UnlockedVault.sealEntry, 1000 logins | 623 | 326 | 0.53 | 0.53 to 0.54 | 328 | 0.53 |
+| one save: reconcile with one login changed, 1000 logins | 26,063 | 10,355 | 0.41 | 0.39 to 0.43 | 11,372 | 0.44 |
+| one save: VaultSlot.open, 1000 logins | 4,141 | 2,238 | 0.56 | 0.55 to 0.57 | 2,356 | 0.57 |
+| one save: VaultSlot.seal, 1000 logins | 4,492 | 2,069 | 0.47 | 0.46 to 0.49 | 2,143 | 0.47 |
+| one save: entryIndex of the new list, 1000 logins | 1,672 | 1,403 | 0.86 | 0.84 to 0.88 | 1,391 | 0.83 |
+| one save, all of it, 1000 logins | 50,501 | 24,616 | 0.49 | 0.45 to 0.5 | 23,960 | 0.48 |
+| one save: UnlockedVault.sealEntry, 10000 logins | 813 | 487 | 0.60 | 0.6 to 0.6 | 485 | 0.60 |
+| one save: reconcile with one login changed, 10000 logins | 253,410 | 133,501 | 0.55 | 0.54 to 0.61 | 165,619 | 0.62 |
+| one save: VaultSlot.open, 10000 logins | 93,643 | 36,156 | 0.40 | 0.4 to 0.41 | 43,788 | 0.42 |
+| one save: VaultSlot.seal, 10000 logins | 102,009 | 40,869 | 0.42 | 0.4 to 0.43 | 45,440 | 0.42 |
+| one save: entryIndex of the new list, 10000 logins | 25,053 | 14,767 | 0.63 | 0.58 to 0.63 | 15,346 | 0.57 |
+| one save, all of it, 10000 logins | 553,512 | 287,926 | 0.54 | 0.54 to 0.56 | 326,485 | 0.56 |
 
-- **No call of a save is slower than the Rust's but the log's bytes, and that by where its memory comes from:** 0.64 to 1.28 from run to run, 21 to 48 ms on both sides. Into a room that is there already it takes about 9 ms; the rest is the system handing out 30 MB of new pages.
-- **`deltaPartsFor`**, a first sync and no save: between 0.97 and 1.26 on the own back end, 0.80 on clang, for the same reason.
+- **No call of a save is slower than the Rust's.**
 - **Is the work needed for one changed login?** The Swift app pays all of it too, so it is parity, not a fault of the port. `reconcile` goes over all records (a changed login can be a duplicate, a save that waits, a retirement); the bytes, the seal and the opening are of the whole vault because the slot is one sealed blob ("so this writes all of it", `Storage.swift`). Anything less is another design of the file or of reconcile: a proposal for the owner.
 - **Where the Blood screens can do less for the same bytes on the disk:** ask for the log with the room of the last one and a little more, not 64 KB. They already make it once where Swift does twice.
 
 ## All calls
 
-**The library measured: main at `5bfb6795` with the quick-rebuild patch,** which is on main since `43403077`. Without `step7/picture-speed.patch`, and from before the wipe in picture_key's decoder (`5a31fc21`). Own back end sha256 `9e00277452c9c04f`, clang `96794cf0aabf1122`.
+**The library measured: `b254c9b7`,** with the rebuild and the vault's-end patches, without `step7/picture-speed.patch`. `loginsCsv` alone is of the mend after it.
 
-- **69 of 74 rows: Blood is as fast or faster.** 2 more are within 5%, 3 slower by more. Unlock 0.46 of the Rust's time, unlock with a first reconcile 0.53 to 0.55, a lock 0.28 to 0.31, words typed at 10,000 logins 0.18 to 0.44.
-- **The `QuickStore` rows are right now.** Before, the made-up logins had `quick` off and the store was nearly empty. A whole rebuild of 10,000 logins: 0.99 of the Rust's time at the first unlock on a device, 0.70 with the memo. Before the patch it was 1.6 to 2 times.
-
-Every row over 1.00, on either back end:
+**81 of 86 rows at or under 1.00 on the own back end, the same 81 on clang; with `loginsCsv` mended, four stay over 1.02:**
 
 | Row | own | clang | Cause | Whose |
 |---|--:|--:|---|---|
-| `Vault.fromBytes` | 1.60 | 1.60 | reading 7 KB of JSON: 1.2 µs more, once a vault is opened | the port `blood/shares` (its JSON reader) |
-| `HiddenPicture.hide` | 1.13 | 1.13 | the transform and the blur; with the waiting patch 1.05 and 1.06, two runs | the port `blood/picture_key` |
-| `siteLabels` | 1.06 | 0.99 | 0.01 µs | this library |
-| `EmergencyKey.fromPicture` | 1.03 | 1.02 | the same transform; between 0.96 and 1.05 from run to run | the port `blood/picture_key` |
-| `loginsCsv` | 1.01 | 1.02 | short secrets in blocks of their own (0.88 before that). Kept: it leaves no short password behind | this library |
-| `sealEmergencyKey` | 1.00 | 1.04 | the slow password hash, equal by design | the port `blood/emergency` |
-
-**Changed by 0.05 or more since the last table, on both back ends or in one direction:** `loginsCsv` 1.08 to 1.01, `HiddenPicture.hide` 1.18 to 1.13. The rows of the log and the end of a session at 1,000 logins moved by 0.05 to 0.10 up on one back end and down on the other: that is the machine, not the code.
+| `HiddenPicture.hide` | 1.18 | 1.21 | the transform and the blur; the waiting patch gave 1.05 | the port `blood/picture_key` |
+| `siteLabels` | 1.11 | 1.04 | 0.01 µs of 0.17 | this library |
+| `sealEmergencyKey` | 1.07 | 1.11 | the slow password hash, equal by design; on the machine alone 1.00 and 1.04 | the port `blood/emergency` |
+| `EmergencyKey.fromPicture` | 1.02 | 1.08 | the same transform | the port `blood/picture_key` |
+| `loginsCsv` | 1.01 | 1.02 | was 1.25: 1,000 entries at once overflowed the allocator's cache of small blocks; now 32 at a time | this library |
 
 **Beside the Mac** (`../handoff/mac/first-build-attempt-4.md`, `blood-core-mac.md`; Apple M5 Max, fork 0.0.23, an older core without the patch). Blood / Rust:
 
@@ -80,80 +78,80 @@ Blood: from the frame of the arguments to the frame of the answer, without Swift
 
 | Call | Rust | Blood | Blood / Rust | three runs | Blood, clang | clang / Rust |
 |---|--:|--:|--:|---|--:|--:|
-| totpCode | 0.36 | 0.27 | 0.80 | 0.74 to 0.86 | 0.28 | 0.78 |
-| parseOtpauth | 0.45 | 0.41 | 0.91 | 0.91 to 1.0 | 0.41 | 0.92 |
-| generatePassword | 1.09 | 0.37 | 0.34 | 0.33 to 0.38 | 0.38 | 0.34 |
-| passwordHealth, 1,000 logins | 31,507 | 14,791 | 0.46 | 0.45 to 0.46 | 14,242 | 0.46 |
-| loginsCsv, 1,000 logins | 1,413 | 1,449 | 1.01 | 1.0 to 1.05 | 1,428 | 1.02 |
-| siteLabels | 0.17 | 0.18 | **1.06** | 1.06 to 1.06 | 0.17 | 0.99 |
-| sealFile, 1 MB | 1,503 | 1,000 | 0.66 | 0.65 to 0.67 | 989 | 0.66 |
-| openFile, 1 MB | 1,438 | 999 | 0.69 | 0.68 to 0.7 | 982 | 0.69 |
-| planPasswordImport, 1,000 rows | 2,527 | 2,250 | 0.90 | 0.88 to 0.9 | 2,114 | 0.84 |
-| a device's part of a setup: new, dealing, 3 shares | 1,503 | 297 | 0.20 | 0.2 to 0.2 | 292 | 0.19 |
-| SetupSession.finalize | 15,605 | 1,595 | 0.10 | 0.09 to 0.1 | 1,544 | 0.10 |
-| createVaultUnlocked | 878 | 480 | 0.55 | 0.54 to 0.55 | 481 | 0.55 |
-| KeyShare.fromBytes | 139 | 117 | 0.84 | 0.84 to 0.91 | 116 | 0.84 |
-| Vault.fromBytes | 2.04 | 3.23 | **1.60** | 1.26 to 1.62 | 3.29 | **1.60** |
-| KeyShare.partialUnlock | 1,331 | 522 | 0.39 | 0.39 to 0.39 | 521 | 0.39 |
-| Vault.unlock | 5,161 | 2,294 | 0.46 | 0.44 to 0.46 | 2,285 | 0.44 |
-| Vault.sealEntry | 611 | 326 | 0.53 | 0.49 to 0.53 | 327 | 0.53 |
-| Vault.unlock and the first reconcile, 1000 logins | 632,170 | 349,854 | 0.53 | 0.51 to 0.54 | 340,920 | 0.54 |
-| reconcile again, nothing new, 1000 logins | 19,091 | 7,609 | 0.37 | 0.37 to 0.4 | 6,690 | 0.35 |
-| lock: the end of a session that has read 1000 logins | 914 | 254 | 0.28 | 0.22 to 0.29 | 190 | 0.21 |
-| VaultLog.fromBytes, 1000 logins | 1,049 | 706 | 0.65 | 0.61 to 0.68 | 627 | 0.60 |
-| VaultLog.toBytes, 1000 logins | 1,210 | 756 | 0.63 | 0.54 to 0.65 | 666 | 0.54 |
-| VaultLog.summary, 1000 logins | 175 | 72.48 | 0.40 | 0.37 to 0.41 | 68.59 | 0.40 |
-| VaultLog.sketch, 1000 logins | 372 | 326 | 0.86 | 0.85 to 0.87 | 322 | 0.86 |
-| VaultLog.fingerprint, 1000 logins | 90.08 | 78.98 | 0.88 | 0.83 to 0.89 | 79.00 | 0.88 |
-| VaultLog.deltaPartsFor a new device, 1000 logins | 1,954 | 1,563 | 0.77 | 0.76 to 0.81 | 1,382 | 0.71 |
-| VaultLog.apply to an empty log, 1000 logins | 20,946 | 5,120 | 0.23 | 0.23 to 0.25 | 4,262 | 0.20 |
-| EntryIndex.init, 1000 logins | 2,453 | 1,932 | 0.76 | 0.75 to 0.78 | 1,839 | 0.76 |
-| EntryIndex.view, by name, 1000 logins | 25.34 | 16.19 | 0.54 | 0.49 to 0.62 | 15.24 | 0.61 |
-| EntryIndex.view, by date, 1000 logins | 23.76 | 18.96 | 0.79 | 0.69 to 0.81 | 20.04 | 0.84 |
-| EntryIndex.view, a search, 1000 logins | 8.73 | 5.57 | 0.64 | 0.57 to 0.64 | 5.51 | 0.63 |
-| EntryIndex.view, "a" typed, 1000 logins | 53.97 | 28.74 | 0.53 | 0.53 to 0.73 | 29.11 | 0.54 |
-| EntryIndex.view, "mail" typed, 1000 logins | 38.50 | 16.90 | 0.45 | 0.44 to 0.6 | 17.23 | 0.45 |
-| EntryIndex.view, "amber" typed, 1000 logins | 21.79 | 7.47 | 0.35 | 0.34 to 0.52 | 7.73 | 0.35 |
-| lock: the end of an EntryIndex, 1000 logins | 159 | 17.27 | 0.11 | 0.09 to 0.13 | 13.70 | 0.09 |
-| open one letter: a view and siteLabels of its 51 rows, 1000 logins | 34.20 | 30.32 | 0.69 | 0.63 to 0.88 | 23.30 | 0.68 |
-| QuickStore.rebuildWith, no memo yet, 1000 logins | 39,760 | 36,508 | 0.90 | 0.85 to 0.91 | 34,207 | 0.87 |
-| QuickStore.rebuildWith, a memo of all, 1000 logins | 39,140 | 26,711 | 0.65 | 0.61 to 0.66 | 24,834 | 0.64 |
-| QuickStore.get, 1000 logins | 408 | 35.63 | 0.07 | 0.07 to 0.09 | 30.06 | 0.10 |
-| QuickStore.find, 1000 logins | 377 | 32.09 | 0.07 | 0.07 to 0.09 | 28.40 | 0.09 |
-| QuickStore.toBytes, 1000 logins | 587 | 364 | 0.56 | 0.48 to 0.58 | 256 | 0.45 |
-| lock: QuickKeyMemo.clear, 1000 logins | 66.89 | 5.55 | 0.08 | 0.08 to 0.09 | 4.51 | 0.07 |
-| Vault.unlock and the first reconcile, 10000 logins | 6,387,678 | 3,563,246 | 0.55 | 0.52 to 0.55 | 3,439,061 | 0.54 |
-| reconcile again, nothing new, 10000 logins | 261,585 | 151,344 | 0.51 | 0.51 to 0.53 | 118,630 | 0.49 |
-| lock: the end of a session that has read 10000 logins | 14,142 | 4,340 | 0.31 | 0.29 to 0.33 | 4,000 | 0.29 |
-| VaultLog.fromBytes, 10000 logins | 28,589 | 23,784 | 0.70 | 0.7 to 0.72 | 17,579 | 0.67 |
-| VaultLog.toBytes, 10000 logins | 19,834 | 17,790 | 0.90 | 0.89 to 0.95 | 16,464 | 0.91 |
-| VaultLog.summary, 10000 logins | 5,808 | 2,520 | 0.46 | 0.43 to 0.47 | 2,437 | 0.42 |
-| VaultLog.sketch, 10000 logins | 6,023 | 4,736 | 0.74 | 0.73 to 0.82 | 4,226 | 0.75 |
-| VaultLog.fingerprint, 10000 logins | 2,101 | 1,100 | 0.51 | 0.49 to 0.61 | 1,031 | 0.51 |
-| VaultLog.deltaPartsFor a new device, 10000 logins | 47,894 | 42,519 | 0.86 | 0.84 to 0.87 | 32,089 | 0.83 |
-| VaultLog.apply to an empty log, 10000 logins | 253,138 | 84,697 | 0.33 | 0.33 to 0.33 | 67,941 | 0.29 |
-| EntryIndex.init, 10000 logins | 49,148 | 32,268 | 0.61 | 0.6 to 0.67 | 27,515 | 0.72 |
-| EntryIndex.view, by name, 10000 logins | 653 | 276 | 0.39 | 0.39 to 0.4 | 235 | 0.38 |
-| EntryIndex.view, by date, 10000 logins | 484 | 254 | 0.54 | 0.5 to 0.55 | 208 | 0.48 |
-| EntryIndex.view, a search, 10000 logins | 238 | 56.49 | 0.24 | 0.23 to 0.29 | 43.70 | 0.22 |
-| EntryIndex.view, "a" typed, 10000 logins | 1,096 | 500 | 0.44 | 0.44 to 0.48 | 477 | 0.44 |
-| EntryIndex.view, "mail" typed, 10000 logins | 781 | 332 | 0.44 | 0.4 to 0.46 | 315 | 0.44 |
-| EntryIndex.view, "amber" typed, 10000 logins | 540 | 98.33 | 0.18 | 0.18 to 0.24 | 94.47 | 0.18 |
-| lock: the end of an EntryIndex, 10000 logins | 3,624 | 299 | 0.08 | 0.08 to 0.08 | 251 | 0.08 |
-| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 921 | 507 | 0.55 | 0.52 to 0.57 | 484 | 0.53 |
-| QuickStore.rebuildWith, no memo yet, 10000 logins | 439,246 | 440,008 | 0.99 | 0.98 to 1.01 | 396,943 | 0.96 |
-| QuickStore.rebuildWith, a memo of all, 10000 logins | 431,299 | 315,574 | 0.70 | 0.68 to 0.71 | 287,531 | 0.66 |
-| QuickStore.get, 10000 logins | 7,748 | 94.59 | 0.01 | 0.01 to 0.01 | 61.39 | 0.01 |
-| QuickStore.find, 10000 logins | 7,349 | 82.19 | 0.01 | 0.01 to 0.01 | 54.06 | 0.01 |
-| QuickStore.toBytes, 10000 logins | 14,458 | 9,179 | 0.61 | 0.57 to 0.66 | 7,074 | 0.59 |
-| lock: QuickKeyMemo.clear, 10000 logins | 1,074 | 154 | 0.14 | 0.09 to 0.16 | 76.92 | 0.07 |
-| a session of two devices, both sides | 3,039 | 1,889 | 0.62 | 0.6 to 0.63 | 1,811 | 0.60 |
-| SecureSession.seal and open, 900 KB | 1,425 | 985 | 0.68 | 0.67 to 0.68 | 927 | 0.65 |
-| an SSH signature by two devices: sign, cosign, finish | 1,918 | 958 | 0.51 | 0.5 to 0.51 | 951 | 0.50 |
-| sealEmergencyKey | 111,701 | 110,112 | 1.00 | 0.99 to 1.0 | 116,099 | 1.04 |
-| emergencyGalleryPicture, 1024 x 1024 | 437,017 | 356,220 | 0.79 | 0.78 to 0.79 | 363,749 | 0.84 |
-| HiddenPicture.hide, 1024 x 1024 | 12,349,660 | 15,250,894 | **1.13** | 1.09 to 1.22 | 13,612,378 | **1.13** |
-| EmergencyKey.fromPicture | 783,763 | 831,649 | 1.03 | 0.96 to 1.05 | 793,281 | 1.02 |
+| totpCode | 0.38 | 0.27 | 0.72 | 0.71 to 0.72 | 0.28 | 0.75 |
+| parseOtpauth | 0.47 | 0.41 | 0.90 | 0.9 to 0.9 | 0.40 | 0.86 |
+| generatePassword | 1.06 | 0.39 | 0.36 | 0.36 to 0.37 | 0.39 | 0.36 |
+| passwordHealth, 1,000 logins | 30,640 | 14,139 | 0.46 | 0.46 to 0.46 | 14,154 | 0.46 |
+| loginsCsv, 1,000 logins | 1,336 | 1,337 | 1.01 | one run, after the table | 1,369 | 1.02 |
+| siteLabels | 0.17 | 0.18 | **1.11** | 1.11 to 1.11 | 0.17 | 1.04 |
+| sealFile, 1 MB | 1,498 | 981 | 0.66 | 0.65 to 0.66 | 983 | 0.66 |
+| openFile, 1 MB | 1,429 | 992 | 0.70 | 0.69 to 0.7 | 986 | 0.68 |
+| planPasswordImport, 1,000 rows | 2,509 | 2,154 | 0.86 | 0.86 to 0.87 | 2,153 | 0.85 |
+| a device's part of a setup: new, dealing, 3 shares | 1,489 | 295 | 0.20 | 0.2 to 0.2 | 294 | 0.20 |
+| SetupSession.finalize | 15,393 | 1,537 | 0.10 | 0.1 to 0.1 | 1,540 | 0.10 |
+| createVaultUnlocked | 873 | 478 | 0.55 | 0.55 to 0.55 | 484 | 0.55 |
+| KeyShare.fromBytes | 138 | 115 | 0.82 | 0.82 to 0.84 | 116 | 0.83 |
+| Vault.fromBytes | 2.01 | 1.15 | 0.57 | 0.57 to 0.57 | 1.17 | 0.58 |
+| KeyShare.partialUnlock | 1,295 | 507 | 0.40 | 0.4 to 0.4 | 522 | 0.40 |
+| Vault.unlock | 5,008 | 2,291 | 0.46 | 0.45 to 0.47 | 2,285 | 0.45 |
+| Vault.sealEntry | 606 | 324 | 0.54 | 0.54 to 0.54 | 325 | 0.54 |
+| Vault.unlock and the first reconcile, 1000 logins | 622,167 | 79,414 | 0.13 | 0.13 to 0.16 | 79,759 | 0.13 |
+| reconcile again, nothing new, 1000 logins | 19,939 | 6,961 | 0.36 | 0.32 to 0.39 | 7,619 | 0.38 |
+| lock: the end of a session that has read 1000 logins | 919 | 223 | 0.25 | 0.24 to 0.28 | 258 | 0.28 |
+| VaultLog.fromBytes, 1000 logins | 1,044 | 626 | 0.60 | 0.59 to 0.61 | 638 | 0.61 |
+| VaultLog.toBytes, 1000 logins | 1,152 | 427 | 0.38 | 0.37 to 0.43 | 490 | 0.43 |
+| VaultLog.summary, 1000 logins | 182 | 64.32 | 0.36 | 0.35 to 0.36 | 63.79 | 0.35 |
+| VaultLog.sketch, 1000 logins | 370 | 321 | 0.87 | 0.87 to 0.87 | 322 | 0.86 |
+| VaultLog.fingerprint, 1000 logins | 89.50 | 78.35 | 0.88 | 0.87 to 0.9 | 78.54 | 0.87 |
+| VaultLog.deltaPartsFor a new device, 1000 logins | 1,985 | 740 | 0.38 | 0.37 to 0.45 | 850 | 0.43 |
+| VaultLog.apply to an empty log, 1000 logins | 21,519 | 4,215 | 0.20 | 0.19 to 0.24 | 4,941 | 0.23 |
+| EntryIndex.init, 1000 logins | 2,692 | 2,065 | 0.75 | 0.75 to 0.76 | 2,019 | 0.75 |
+| EntryIndex.view, by name, 1000 logins | 25.87 | 15.19 | 0.60 | 0.59 to 0.6 | 15.80 | 0.61 |
+| EntryIndex.view, by date, 1000 logins | 23.15 | 19.26 | 0.85 | 0.8 to 0.89 | 19.48 | 0.82 |
+| EntryIndex.view, a search, 1000 logins | 8.82 | 5.47 | 0.62 | 0.62 to 0.62 | 5.65 | 0.64 |
+| EntryIndex.view, "a" typed, 1000 logins | 54.44 | 19.77 | 0.36 | 0.36 to 0.37 | 19.78 | 0.36 |
+| EntryIndex.view, "mail" typed, 1000 logins | 38.20 | 15.11 | 0.40 | 0.4 to 0.4 | 15.22 | 0.40 |
+| EntryIndex.view, "amber" typed, 1000 logins | 19.77 | 7.58 | 0.38 | 0.37 to 0.38 | 7.71 | 0.39 |
+| lock: the end of an EntryIndex, 1000 logins | 179 | 17.95 | 0.10 | 0.07 to 0.1 | 13.76 | 0.08 |
+| open one letter: a view and siteLabels of its 51 rows, 1000 logins | 34.51 | 23.60 | 0.68 | 0.68 to 0.69 | 23.58 | 0.68 |
+| QuickStore.rebuildWith, no memo yet, 1000 logins | 39,911 | 36,996 | 0.92 | 0.88 to 0.92 | 36,220 | 0.90 |
+| QuickStore.rebuildWith, a memo of all, 1000 logins | 39,846 | 26,490 | 0.65 | 0.65 to 0.66 | 25,428 | 0.65 |
+| QuickStore.get, 1000 logins | 363 | 30.59 | 0.08 | 0.06 to 0.09 | 29.89 | 0.08 |
+| QuickStore.find, 1000 logins | 351 | 27.08 | 0.07 | 0.06 to 0.08 | 27.90 | 0.08 |
+| QuickStore.toBytes, 1000 logins | 573 | 268 | 0.47 | 0.45 to 0.51 | 263 | 0.46 |
+| lock: QuickKeyMemo.clear, 1000 logins | 78.16 | 5.63 | 0.07 | 0.06 to 0.08 | 5.02 | 0.07 |
+| Vault.unlock and the first reconcile, 10000 logins | 6,176,696 | 814,353 | 0.14 | 0.13 to 0.19 | 834,026 | 0.14 |
+| reconcile again, nothing new, 10000 logins | 248,718 | 138,418 | 0.57 | 0.53 to 0.59 | 140,972 | 0.56 |
+| lock: the end of a session that has read 10000 logins | 12,390 | 6,450 | 0.54 | 0.53 to 0.55 | 7,132 | 0.55 |
+| VaultLog.fromBytes, 10000 logins | 23,247 | 15,955 | 0.67 | 0.65 to 0.71 | 14,061 | 0.67 |
+| VaultLog.toBytes, 10000 logins | 33,660 | 19,934 | 0.59 | 0.58 to 0.6 | 20,450 | 0.61 |
+| VaultLog.summary, 10000 logins | 4,136 | 1,679 | 0.42 | 0.41 to 0.44 | 1,729 | 0.42 |
+| VaultLog.sketch, 10000 logins | 4,777 | 3,912 | 0.82 | 0.81 to 0.84 | 3,840 | 0.81 |
+| VaultLog.fingerprint, 10000 logins | 1,578 | 936 | 0.60 | 0.59 to 0.6 | 928 | 0.59 |
+| VaultLog.deltaPartsFor a new device, 10000 logins | 33,788 | 25,968 | 0.79 | 0.7 to 0.83 | 27,902 | 0.78 |
+| VaultLog.apply to an empty log, 10000 logins | 231,913 | 66,738 | 0.28 | 0.27 to 0.31 | 63,697 | 0.28 |
+| EntryIndex.init, 10000 logins | 46,423 | 30,077 | 0.69 | 0.65 to 0.76 | 31,722 | 0.64 |
+| EntryIndex.view, by name, 10000 logins | 522 | 204 | 0.41 | 0.38 to 0.42 | 212 | 0.39 |
+| EntryIndex.view, by date, 10000 logins | 400 | 204 | 0.51 | 0.5 to 0.54 | 219 | 0.53 |
+| EntryIndex.view, a search, 10000 logins | 172 | 42.52 | 0.25 | 0.24 to 0.27 | 48.96 | 0.27 |
+| EntryIndex.view, "a" typed, 10000 logins | 1,024 | 276 | 0.27 | 0.26 to 0.28 | 297 | 0.29 |
+| EntryIndex.view, "mail" typed, 10000 logins | 714 | 263 | 0.37 | 0.35 to 0.39 | 265 | 0.37 |
+| EntryIndex.view, "amber" typed, 10000 logins | 449 | 84.13 | 0.19 | 0.17 to 0.2 | 88.82 | 0.18 |
+| lock: the end of an EntryIndex, 10000 logins | 3,291 | 255 | 0.08 | 0.07 to 0.08 | 251 | 0.07 |
+| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 735 | 384 | 0.55 | 0.52 to 0.55 | 384 | 0.53 |
+| QuickStore.rebuildWith, no memo yet, 10000 logins | 427,014 | 429,342 | 0.98 | 0.84 to 0.99 | 405,449 | 0.99 |
+| QuickStore.rebuildWith, a memo of all, 10000 logins | 424,111 | 305,002 | 0.70 | 0.69 to 0.72 | 287,804 | 0.71 |
+| QuickStore.get, 10000 logins | 7,624 | 87.12 | 0.01 | 0.01 to 0.01 | 49.67 | 0.01 |
+| QuickStore.find, 10000 logins | 6,879 | 72.65 | 0.01 | 0.01 to 0.01 | 41.13 | 0.01 |
+| QuickStore.toBytes, 10000 logins | 11,501 | 7,836 | 0.63 | 0.57 to 0.65 | 6,413 | 0.59 |
+| lock: QuickKeyMemo.clear, 10000 logins | 974 | 87.08 | 0.11 | 0.08 to 0.15 | 64.16 | 0.07 |
+| a session of two devices, both sides | 3,003 | 1,829 | 0.61 | 0.6 to 0.63 | 1,837 | 0.61 |
+| SecureSession.seal and open, 900 KB | 1,397 | 971 | 0.68 | 0.64 to 0.68 | 889 | 0.64 |
+| an SSH signature by two devices: sign, cosign, finish | 1,915 | 955 | 0.50 | 0.5 to 0.5 | 952 | 0.50 |
+| sealEmergencyKey | 111,827 | 120,399 | **1.07** | 0.99 to 1.11 | 123,806 | **1.11** |
+| emergencyGalleryPicture, 1024 x 1024 | 297,480 | 235,232 | 0.79 | 0.78 to 0.79 | 234,194 | 0.78 |
+| HiddenPicture.hide, 1024 x 1024 | 10,567,737 | 12,470,561 | **1.18** | 1.18 to 1.2 | 12,660,205 | **1.21** |
+| EmergencyKey.fromPicture | 628,578 | 629,079 | 1.02 | 0.98 to 1.04 | 655,769 | **1.08** |
 
 "No memo yet": every site's key is new, as at the first unlock on a device. "A search" asks one question again and again: both sides then search what the last answer left. "Typed": after a search for something else.
 A lock in the app is the end of the session, of the list and of the key's memo; at 1,000 logins together 0.3 ms.

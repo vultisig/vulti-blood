@@ -105,7 +105,8 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
 - **Listed, not changed,** as the files are copied into frozen packages: three wipes (`older/item.md`, `merge.md`, `picture_key.md`), the stale copies in `blood/vault` and `blood/sync` (`older/stale-copies.md`), and
   `KeyShare.release` of `blood/shares`, which leaves a copy of the signing root in freed memory (`step4/key.md`; worked round here).
-- Speed (decision 13): `speed.md`, the table of 74 rows with the quick-rebuild patch (on main since `43403077`), and the Mac beside it.
+- Speed (decision 13): `speed.md`, 86 rows timed again at `b254c9b7` after a fault of `speed.sh` (it could time an older library). The first reconcile at 10,000 logins: 0.14 of the Rust's time. Memory and size: `memory-size.md`.
+- The Blood app calls these functions as Blood: `mac/blood-ffi/app-check.sh` before each push names the app's calls that a change breaks. `b254c9b7` was pushed without it and broke two.
 
 ## On the Mac (`../handoff/mac/blood-core-mac.md`, arm64, the first 184 exports)
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).

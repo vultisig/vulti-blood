@@ -5,6 +5,9 @@
 //! Blood: from frames that are ready to the frame of the answer. Rust: from owned arguments to the owned answer, WITHOUT
 //! what UniFFI adds on both sides of it in the app, so the comparison favours the Rust. Each side in turns, 21 rounds of a
 //! few milliseconds or more (5 when one is slow); the median of each. Prints a table.
+//!
+//! `memory make <file> <logins>` writes a vault, and `memory rust <file>` or `memory blood <file>`, each in a process of its
+//! own, opens it as the app does and prints what the process holds after each step (Linux: VmRSS and VmHWM).
 use std::collections::{BTreeMap, HashMap};
 use std::hint::black_box;
 use std::sync::Arc;
@@ -141,9 +144,88 @@ impl IdentityKeyProvider for Me {
     fn sign(&self, m: Vec<u8>) -> Result<Vec<u8>, VultiError> { use vulti_core::pairing::IdentityKey; Ok(self.0.sign(&m).unwrap()) }
 }
 
+/// What this process holds, and the most it held since the last time it was asked; KB.
+fn held(step: &str, first: &mut u64) {
+    let s = std::fs::read_to_string("/proc/self/status").unwrap();
+    let of = |k: &str| s.lines().find_map(|l| l.strip_prefix(k)).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap();
+    let (now, most) = (of("VmRSS:"), of("VmHWM:"));
+    if *first == 0 { *first = now; }
+    // What is freed but not given back to the system goes: near to what is in use.
+    extern "C" { fn malloc_trim(pad: usize) -> i32; }
+    let used = if std::env::var("TRIM").is_ok() { unsafe { malloc_trim(0) }; let s = std::fs::read_to_string("/proc/self/status").unwrap(); s.lines().find_map(|l| l.strip_prefix("VmRSS:")).unwrap().trim().trim_end_matches(" kB").trim().parse::<u64>().unwrap() } else { now };
+    let mb = |x: u64| (x as f64 - *first as f64) / 1024.0;
+    println!("| {step} | {:.1} | {:.1} | {:.1} |", mb(now), mb(most), mb(used));
+    std::fs::write("/proc/self/clear_refs", "5").unwrap();
+}
+
+fn memory() {
+    const NOW: u64 = 1_800_000_000;
+    let a: Vec<String> = std::env::args().collect();
+    if a[2] == "make" {
+        let rk = vault(0);
+        let made = create_vault_unlocked(&rk[0]).unwrap();
+        let ask = made.vault.unlock_challenge().unwrap();
+        let l = VaultLog::new();
+        for e in list_cases::large(a[4].parse().unwrap()) { l.add(made.vault.seal_entry(Entry { quick: true, ..e }).unwrap()); }
+        let parts = [made.vault.to_bytes().unwrap(), rk[0].public_shares().unwrap(), rk[0].partial_unlock(ask.clone()).unwrap(), rk[1].partial_unlock(ask).unwrap(), l.to_bytes().unwrap()];
+        return std::fs::write(&a[3], list(&parts)).unwrap();
+    }
+    let all = std::fs::read(&a[3]).unwrap();
+    let (mut at, mut p) = (4, vec![]);
+    while at < all.len() { let n = u32::from_le_bytes(all[at..at + 4].try_into().unwrap()) as usize; p.push(&all[at + 4..at + 4 + n]); at += 4 + n; }
+    let shares = [p[2].to_vec(), p[3].to_vec()];
+    let mut first = 0;
+    println!("| {}, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |\n|---|--:|--:|--:|", a[2]);
+    held("start: the slot's bytes are in memory", &mut first);
+    if a[2] == "rust" {
+        let v = Vault::from_bytes(p[0].to_vec()).unwrap();
+        let l = VaultLog::from_bytes(p[4].to_vec()).unwrap();
+        held("the log read", &mut first);
+        let u = v.unlock(p[1].to_vec(), shares.to_vec()).unwrap();
+        held("unlocked", &mut first);
+        let c = u.reconcile(&v, &l, NOW).unwrap();
+        held("the first reconcile, its answer held", &mut first);
+        let i = entry_index(c.list, HashMap::new()).unwrap();
+        held("the list's index", &mut first);
+        drop(c);
+        held("at rest: the answer let go", &mut first);
+        black_box(u.reconcile(&v, &l, NOW).unwrap());
+        held("a reconcile again, its answer let go", &mut first);
+        drop(i); drop(u);
+        held("locked: the session ended", &mut first);
+        drop(l); drop(v);
+        held("the log and the vault ended", &mut first);
+    } else {
+        let v = b("vault_from_bytes").number(&[p[0]], &[]);
+        let l = b("vault_log_from_bytes").number(&[p[4]], &[]);
+        held("the log read", &mut first);
+        let u = b("vault_unlock").number(&[p[1], &list(&shares)], &[v]);
+        held("unlocked", &mut first);
+        let n = b("unlocked_vault_reconcile").raw(&[], &[u, v, l, NOW]);
+        held("the first reconcile, its answer held", &mut first);
+        #[allow(static_mut_refs)]
+        let list_of = unsafe { u64::from_le_bytes(OUT[n - 8..n].try_into().unwrap()) };
+        let i = b("entry_index").number(&[&[0; 4]], &[list_of]);
+        held("the list's index", &mut first);
+        // Swift gives back a buffer that grew past 4 MB.
+        #[allow(static_mut_refs)]
+        unsafe { OUT = Vec::with_capacity(1 << 20); OUT.set_len(1 << 20); }
+        held("at rest: the answer let go", &mut first);
+        b("unlocked_vault_reconcile").raw(&[], &[u, v, l, NOW]);
+        #[allow(static_mut_refs)]
+        unsafe { OUT = Vec::with_capacity(1 << 20); OUT.set_len(1 << 20); }
+        held("a reconcile again, its answer let go", &mut first);
+        end(i); end(u);
+        held("locked: the session ended", &mut first);
+        end(l); end(v);
+        held("the log and the vault ended", &mut first);
+    }
+}
+
 fn main() {
     #[allow(static_mut_refs)]
     unsafe { assert!(vulti_blood_thread_enter() >= 0); OUT = vec![0; 1 << 20]; }
+    if std::env::args().nth(1).as_deref() == Some("memory") { return memory(); }
     let mut t = Table { only: std::env::args().nth(1), over: vec![] };
     let mut r = Rng(7);
     println!("| Call | Rust µs | Blood µs | Blood / Rust |\n|---|--:|--:|--:|");
