@@ -33,6 +33,8 @@ the relay's TLS proves the relay alone; Bonjour proves nothing. A fault below th
 
 ## Parity: every feature the app's use depends on
 
+**2026-12-27: `parity-2.md` is the table to go by**, run again against Go with what this one did not ask about. WebSocket, MISSING below, is not used by the app's Go.
+
 HAVE = in `blood/net`, proven against the real peer (reports named). MISSING = to build for parity. Sizes are lines of Blood without tests, estimates but
 where marked. "Proof" is always: the real implementation at the other end (loopback namespace, or a public relay where decision 25 allows), both
 directions, exact counts, both back ends, broken copies that must be caught, and a speed row.

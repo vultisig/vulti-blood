@@ -2,11 +2,12 @@
 """Two homes and the internet between them, on this machine alone: network namespaces joined by veth pairs (rtnetlink, as there may be
 no `ip`), each home behind a router that lets in only what was asked for (nftables). Needs root.
 
-    netlab.py nat|hard|open|noudp COMMAND_IN_THE_MIDDLE -- COMMAND_IN_HOME_A -- COMMAND_IN_HOME_B
+    netlab.py nat|hard|open|noudp|lossy COMMAND_IN_THE_MIDDLE -- COMMAND_IN_HOME_A -- COMMAND_IN_HOME_B
 
 middle 198.51.100.1 - router A 198.51.100.2, 10.1.0.1 - home A 10.1.0.2
                     - router B 198.51.100.6, 10.2.0.1 - home B 10.2.0.2
 nat: a router keeps a port for every destination, as most do; hard: another port for each, by chance; noudp: no UDP goes through;
+lossy: as nat, and each router loses 3 of 100 packets each way;
 open: no address translation, and nothing kept out. Ends with B's status, and ends the others then."""
 import ctypes
 import os
@@ -72,6 +73,8 @@ def rules():
     text = ["table ip r {", "chain f {", "type filter hook forward priority 0"]
     if mode == "noudp":
         text.append("meta l4proto udp drop")
+    if mode == "lossy":
+        text.append("numgen random mod 100 < 3 drop")
     # What nobody asked for is dropped, as routers do: taken in, it would hold the port against the answer.
     text += ['iifname "wan" ct state established,related accept', 'iifname "wan" drop', "}",
              "chain i {", "type filter hook input priority 0", 'iifname "wan" ct state established,related accept', 'iifname "wan" drop', "}", "chain n {", "type nat hook postrouting priority 100",

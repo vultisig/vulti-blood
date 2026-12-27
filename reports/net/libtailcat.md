@@ -94,7 +94,7 @@ The 16 functions the app calls, linked into an empty C program, unused parts dro
 | Go tailcat v0.8.0 (the app's build tags) | 23.4 MB | 19.4 MB | 7.1 MB |
 | Blood | 6.2 MB | **2.1 MB** | 1.0 MB |
 
-Not like for like: Go's has UDP, IPv6 outside, port mapping and a garbage-collected runtime. Blood's runtime and `tls` are in the 2.1 MB; the first of them may be shared with the core's library if both are built as one.
+Not like for like: Go's has UDP, IPv6 outside and a garbage-collected runtime. Blood's runtime and `tls` are in the 2.1 MB; the first of them may be shared with the core's library if both are built as one.
 
 ## Features, as the app uses them
 
@@ -107,7 +107,8 @@ Not like for like: Go's has UDP, IPv6 outside, port mapping and a garbage-collec
 | another relay of the region if one fails | yes | same | |
 | nearest relay | the app's own code | same | |
 | direct paths by IPv4, through routers, networks changing | yes | same | `direct.md` |
-| direct paths by IPv6; port mapping on the router | yes | **missing** | the relay carries where only these would do |
+| direct paths by IPv6 | yes | **missing** | the relay carries where only these would do |
+| out through a proxy; TLS 1.2 to the relay | yes | **missing** | `parity-2.md`, the table to go by |
 | SACK, CUBIC | yes | yes | `tcp6.md` |
 | UDP, exit nodes, hybrid mode, WebSocket to the relay | yes | missing | the app does not use them |
 | `InsecureForTests` relays | yes | refused | on purpose |

@@ -36,7 +36,7 @@ if role == "server":
 wait_for("address")
 c = U64(need(l.handle("client_new", J({"address": open("address").read()}))))
 h = need(l.handle("client_dial", c, l.token(15), 47823, 1))
-want = mode in ("nat", "open")
+want = mode in ("nat", "open", "lossy")
 began, at = time.monotonic(), ""
 while time.monotonic() - began < (15 if want else 8) and not at:
     r = l.text("client_disco_ping", c, l.token(2))
@@ -46,7 +46,7 @@ while time.monotonic() - began < (15 if want else 8) and not at:
     time.sleep(0.02)
 took = time.monotonic() - began
 if want:
-    host = {"nat": "198.51.100.2", "open": "10.1.0.2"}[mode]
+    host = "10.1.0.2" if mode == "open" else "198.51.100.2"
     ok(f"{mode}, {name}: a direct path", at.startswith(host + ":"), f"{at} after {took:.2f} s")
 else:
     ok(f"{mode}, {name}: the relay carries on, no direct path in {took:.0f} s", at == "", at)

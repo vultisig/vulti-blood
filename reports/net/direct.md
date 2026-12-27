@@ -33,7 +33,7 @@
 | the client gets another address in the middle of a connection (`MOVES=1`): the same connection goes on, direct again after | Blood moves: 3 to 7 s; Go moves, Blood stays: 1.5 to 9.5 s (13 of 13); Go with Go: 1.5 to 7.7 s (5 of 5) |
 | all of `live.sh` again with `TS_DEBUG_NEVER_DIRECT_UDP=1` (Tailscale's own switch, which ours reads too) | passes: the relay alone |
 
-Three faults the lab showed, all mended: our `disco_ping` kept to the 5 s between pings where Go's does not, so a path took 5 s that Go had at once; a direct path stood still while the relay was away; and after a change of address the connection to the relay was believed in for minutes. One thing is not explained: with the build before that last change, a Go client that had moved did not get back to a direct path to a Blood server within 40 s, once in one run; the relay carried. It has not happened since.
+Three faults the lab showed, all mended: our `disco_ping` kept to the 5 s between pings where Go's does not, so a path took 5 s that Go had at once; a direct path stood still while the relay was away; and after a change of address the connection to the relay was believed in for minutes. One thing is not explained: with the build before that last change, a Go client that had moved did not get back to a direct path to a Blood server within 40 s, once in one run; the relay carried. It has not happened since. (2026-12-27: it is Go's own. With Go at both ends 2 of 3 moves found no direct path within 40 s: `parity-2.md`.)
 
 If nobody calls `disco_ping`, two sides that call each other at the same moment can miss one another's first pings and find the path at the second try, 5 s later. So it is in the original; the app asks after 1, 3 and 6 s.
 
@@ -42,7 +42,7 @@ If nobody calls `disco_ping`, two sides that call each other at the same moment 
 | | Effect |
 |---|---|
 | IPv6: no socket for it, and upstream's std tells only IPv4 addresses | networks with IPv6 alone, and homes whose IPv4 cannot be passed, stay on the relay |
-| Port mapping on the router (UPnP, NAT-PMP, PCP) | behind some routers no direct path where Go has one |
+| Port mapping on the router (UPnP, NAT-PMP, PCP) | none against the app: its Go is built without it (`ts_omit_portmapper`, `parity-2.md`) |
 | STUN from one relay alone, so a router that changes ports is not recognised, and its fixed port not tried | no path there anyway, but for ports opened by hand |
 | News of a changed network from the system | looked for every 5 s instead, so each client and server wakes that often: fine on a Mac, not for a phone's battery. A new network that gives the same address is not noticed |
 | A WireGuard packet from an address not known | dropped, Go tries it: the peer's ping makes it known |

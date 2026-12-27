@@ -57,6 +57,8 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 | stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
 | two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
 
+**Go against Blood, every feature the app uses: `parity-2.md`** (42 rows: 28 matched, 7 differ, 7 missing). The gaps in order: Android, Windows and Intel Macs; a proxy; TLS 1.2; IPv6 directly; notice of a changed network.
+
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 
 1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **All of it is done**, once also through a public relay: `tls.md`, `tailcat.md`, `relaymap.md`. Upstream's `tls` resolves offline once the package mirror under `/opt/blood23/use/23rel/v1/pkgs/git` holds all of v0.0.23: fetch it there from a full clone with `--refetch --no-filter`, and unset `remote.origin.promisor` and `partialclonefilter`.
