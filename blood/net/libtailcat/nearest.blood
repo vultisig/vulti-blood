@@ -295,8 +295,11 @@ fn try_on(json: str, area: str, common: u64) -> u64 needs { std.sys.Clock, std.s
 /// What the server's address says of its region: the app keeps that of a relay it did not choose itself.
 fn from_address(h: u64) -> Option<str> needs { std.sys.Clock } {
     let told_ = try { info(h, 0)? } catch { _ => return .None }
+    defer std.text.zeroize(mut told_.text)
     try {
-        let a = std.json.Cursor.new(std.bytes.of_str(told_.text)).str_or("address", "")?
+        let all: [u8] = told_.text
+        let a = std.json.Cursor.new(all).str_or("address", "")?
+        defer std.text.zeroize(mut a)
         let r = std.json.Cursor.new(std.bytes.of_str(address_text(a)?))
         let .Some(list) = r.opt_field("regions")? else { return .None }
         if list.next_elem()? is .Some(x) { .Some(std.bytes.to_str(x.raw()?)?) } else { .None }
@@ -444,5 +447,12 @@ fn any_of(mut map: Vec<relaymap.Candidate>, url: str, t: Option<std.sync.Shared<
     map[from[dice % from.len()]].raw.clone()
 }
 
+/// The keys are in the first: the copy is wiped.
+fn nearest_from(json: [u8], kept: [u8], token: u64) -> Got needs { std.sys.Clock, std.sys.Random, Thread, Judge } fails { Bad } {
+    let s = text_of(json)?
+    defer std.text.zeroize(mut s)
+    start_nearest(s, text_of(kept)?, token)?
+}
+
 @export("tcb_server_start_nearest")
-pub fn c_server_start_nearest(json: [u8], kept: [u8], token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread, JudgeC, InC.Judge } { answer(mut out, try { .Ok(start_nearest(text_of(json)?, text_of(kept)?, token)?) } catch { e => .Err(e) }) } }
+pub fn c_server_start_nearest(json: [u8], kept: [u8], token: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread, JudgeC, InC.Judge } { answer(mut out, try { .Ok(nearest_from(json, kept, token)?) } catch { e => .Err(e) }) } }

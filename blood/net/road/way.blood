@@ -82,11 +82,14 @@ pub fn Way.done(w: Way) -> bool {
     true
 }
 
+/// The frame itself: `if e is .Frame { bytes }` would lend it, and a copy of it be wiped.
+fn wiped(move e: Event) { match move e { .Frame { bytes } => { let b = move bytes; b.zeroize() }, .Open | .Over { .. } => {} } }
+
 /// After `hang_up`, best once `done`: waits for the thread, and wipes what nobody took.
 pub fn Way.close(move w: Way) {
     let Way { events, out, stop, runner } = move w
     Vec.drain_with(move runner) { move t => std.sys.Thread.join(move t) }
-    events.close_drain({ move e => if e is .Frame { bytes } { let b = bytes.clone(); b.zeroize() } })
+    events.close_drain({ move e => wiped(move e) })
     out.close_drain({ move b => { let x = move b; x.zeroize() } })
     stop.release_mutex()
 }
@@ -167,8 +170,18 @@ fn read_all(e: Ends, conn: u64) -> i32 needs { std.sys.Clock, std.sys.Random } f
         let n = std.bytes.load_u32_be(head, 0).to_u64()
         if n > MAX_FRAME { return libtailcat.FAILURE }
         let b: Vec<u8> = Vec.filled<u8>(n, 0)
-        fill(e.net, conn, mut b)?
-        if e.events.try_send(.Frame { bytes: move b }) is .Err(_) { return libtailcat.CLOSED }
+        fill(e.net, conn, mut b) catch { why => {
+            b.zeroize()
+            fail why
+        } }
+        match move e.events.try_send(.Frame { bytes: move b }) {
+            .Ok(_) => {},
+            .Err(back) => {
+                // Closed meanwhile: it comes back.
+                match move back { .Closed { item } => wiped(move item), .Full { item } => wiped(move item) }
+                return libtailcat.CLOSED
+            },
+        }
     }
     libtailcat.OK
 }

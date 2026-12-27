@@ -387,7 +387,7 @@ pub fn Net.accept(_n: Net, listener: u64, token: u64) -> u64 needs { std.sys.Clo
 
 /// A client of the server at `address`, with a key of its own. SECRET: the address.
 pub fn Net.client(n: Net, address: str) -> u64 needs { std.sys.Clock, std.sys.Random } fails { Bad } {
-    let json = "{\"address\":${js(address)}}"
+    let json = with_address(address, "}")
     defer std.text.zeroize(mut json)
     let h = client_new(json)?.n
     belongs(h, n.n)

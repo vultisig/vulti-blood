@@ -249,7 +249,7 @@ fn or_new(mut k: [u8; 32], clamp: bool) needs { std.sys.Random } fails { Bad } {
 fn client_new(json: str) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
     let c = config(json, false)?
     defer c.wipe()
-    let a = tcaddr.decode(std.bytes.of_str(c.address)) catch { _ => fail invalid("invalid or unsupported tailcat address") }
+    let a = tcaddr.decode(c.address) catch { _ => fail invalid("invalid or unsupported tailcat address") }
     defer a.wipe()
     if zero(a.disco) { fail invalid("invalid or unsupported tailcat address") }
     or_new(mut c.key, true)?
@@ -282,7 +282,9 @@ fn server_made(mut c: Config) -> Got needs { std.sys.Clock, std.sys.Random } fai
         text = tcaddr.encode(a)
         a.wipe()
     }
-    kept(put(Handle.Peer { p: peer(n, area, text), server: true }))?
+    let p = peer(n, area, text)
+    std.text.zeroize(mut text)
+    kept(put(Handle.Peer { p, server: true }))?
 }
 
 /// With a relay given it does not wait for it, as the Go library does not.
@@ -399,6 +401,7 @@ fn conn_read(h: u64, token: u64, mut into: [u8]) -> Got needs { std.sys.Clock, s
     if into.len() == 0 { return Got {} }
     let a = wait(c.p, c.t, NEVER, .Read(c.serial, into.len()), [])?
     let _ = std.slice.copy_bytes(mut into, a.bytes.view_of())
+    a.bytes.zeroize()
     Got { n: a.n }
 }
 
@@ -459,7 +462,7 @@ fn drain(h: u64, token: u64) -> Got needs { std.sys.Clock, std.sys.Random } fail
 fn resolve(token: u64, address: str) -> Got needs { std.sys.Clock } fails { Bad } {
     let _ = address_text(address)?
     drop_token(token_of(token)?)
-    let a = tcaddr.decode(std.bytes.of_str(address)) catch { _ => fail invalid("invalid tailcat address") }
+    let a = tcaddr.decode(address) catch { _ => fail invalid("invalid tailcat address") }
     defer a.wipe()
     if a.regions.len() == 0 { fail failure("the address does not say which relay, and looking it up is not done here") }
     Got { text: address.clone() }
@@ -472,23 +475,36 @@ fn key_generate() -> Got needs { std.sys.Random } fails { Bad } {
     defer std.mem.volatile_zero(mut psk)
     or_new(mut k, true)?
     or_new(mut psk, false)?
-    Got { text: "{\"preshared_key\":\"${hexed("psk:", psk)}\",\"private_key\":\"${hexed("privkey:", k)}\",\"public_key\":\"${hexed("nodekey:", std.crypto.x25519_public(k))}\"}" }
+    let out = std.text.with_capacity(320)
+    let (a, b) = (std.enc.hex_str(psk), std.enc.hex_str(k))
+    out.push("{\"preshared_key\":\"psk:")
+    out.push(a)
+    out.push("\",\"private_key\":\"privkey:")
+    out.push(b)
+    out.push("\",\"public_key\":\"")
+    out.push(hexed("nodekey:", std.crypto.x25519_public(k)))
+    out.push("\"}")
+    std.text.zeroize(mut a)
+    std.text.zeroize(mut b)
+    Got { text: out }
 }
 
 // ---- the exports
 
 fn put_text(s: str) -> u64 {
     if s.is_empty() { return 0 }
-    let b = std.bytes.Bytes.new()
-    b.push_bytes(std.bytes.of_str(s))
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    b.push_bytes(s)
     match std.hot.try_box_new_shared<std.bytes.Bytes>(move b) { .Ok(h) => h, .Err(_) => 0 }
 }
 
-fn answer(mut out: [u64], r: Result<Got, Bad>) -> i32 {
-    match r {
+fn answer(mut out: [u64], move r: Result<Got, Bad>) -> i32 {
+    match move r {
         .Ok(g) => {
             out[0] = g.n
-            out[1] = put_text(g.text)
+            let t = g.text
+            out[1] = put_text(t)
+            std.text.zeroize(mut t)
             OK + 1
         },
         .Err(b) => {
@@ -496,6 +512,13 @@ fn answer(mut out: [u64], r: Result<Got, Bad>) -> i32 {
             b.code + 1
         },
     }
+}
+
+/// The same for a text with a secret in it: the copy is wiped.
+fn new_from(json: [u8], server: bool) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
+    let s = text_of(json)?
+    defer std.text.zeroize(mut s)
+    if server { server_new(s)? } else { client_new(s)? }
 }
 
 fn text_of(s: [u8]) -> str fails { Bad } { std.bytes.to_str(s) ?? fail invalid("invalid configuration") }
@@ -526,10 +549,10 @@ pub fn c_token_cancel(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.L
 pub fn c_close(h: u64, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(close_any(h)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_new")
-pub fn c_client_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(client_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
+pub fn c_client_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(new_from(json, false)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_server_new")
-pub fn c_server_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(server_new(text_of(json)?)?) } catch { e => .Err(e) }) } }
+pub fn c_server_new(json: [u8], mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live } { answer(mut out, try { .Ok(new_from(json, true)?) } catch { e => .Err(e) }) } }
 
 @export("tcb_client_dial")
 pub fn c_client_dial(h: u64, token: u64, port: u16, network: i32, mut out: [u64]) -> i32 { provide { std.sys.Clock.Live, std.sys.Random.Live, ThreadC, InC.Thread } { answer(mut out, try { .Ok(client_dial(h, token, port, network)?) } catch { e => .Err(e) }) } }

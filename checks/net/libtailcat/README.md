@@ -19,6 +19,7 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `proxied.py` | the way out is a proxy, all four pairings; how often a relay that lets nobody in is tried: `live.sh ... proxied [CASE ...]`; the rules alone: `../proxy/run.sh` |
 | `changed.py` | the system says that the network has changed: how soon the library goes to the relay anew: `live.sh ... changed`, with the road by `VN_ROAD` |
 | `six.py`, `six.c` | direct by IPv6, Blood to Blood, over a stand-in for the kernel's: `live.sh ... six [CASE ...]` |
+| `freed.py`, `freed.c` | keys and address in memory that is freed, by the C interface: `live.sh ... with python3 .../freed.py HEADERS LIB.a real.json`; for the road `../road/freed.py` (`reports/net/wipes.md`) |
 | `judge.py` | the app's judge of certificates, a stand-in: `live.sh ... judge LIKE_IOS.so`, that one built with `CFLAGS=-DTC_NO_SYSTEM_ROOTS` |
 | `judge-mac.sh`, `judge-mac.swift` | Apple's own, on a Mac; never compiled |
 | `size.sh`, `size.c` | what each library adds to a program |

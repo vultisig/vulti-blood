@@ -107,6 +107,10 @@ priv fn size(n: u64) -> u64 {
 /// The end of it: connections are dropped without a word, the keys wiped.
 pub fn Stack.close(move s: Stack) {
     std.crypto.Wipe.wipe_in_place(mut s.key)
+    for c in mut s.conns {
+        ring_end(mut c.inn)
+        ring_end(mut c.out)
+    }
     let _ = s
 }
 
@@ -325,7 +329,7 @@ pub fn Stack.abort(mut s: Stack, id: Id) {
     let .Some(i) = find(s, id) else { return }
     if s.conns[i].phase is .Answering | .Synced { send_reset(s.conns[i], s.l, mut s.ready) }
     if s.conns[i].phase is .TimeWait { return }
-    s.conns[i].inn = ring()
+    ring_end(mut s.conns[i].inn)
     die(mut s.conns[i], .Closed)
     settle(mut s, i)
 }
@@ -336,7 +340,7 @@ pub fn Stack.release(mut s: Stack, id: Id) {
     let .Some(i) = find(s, id) else { return }
     if s.conns[i].inn.len > 0 || s.conns[i].phase is .Dialling { s.abort(id) }
     s.conns[i].owner = .Nobody
-    if s.conns[i].phase is .TimeWait { s.conns[i].inn = ring() }
+    if s.conns[i].phase is .TimeWait { ring_end(mut s.conns[i].inn) }
     if s.conns[i].phase is .Answering | .Synced {
         s.conns[i].fin_wanted = true
         s.conns[i].work = true

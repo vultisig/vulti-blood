@@ -65,10 +65,19 @@ pub fn Address.wipe(mut a: Address) { std.mem.volatile_zero(mut a.psk) }
 
 fn to_bytes(text: [u8]) -> Vec<u8> fails { Error } {
     if text.len() < 3 || text.len() > MAX_TEXT || text[0] != 't' || text[1] != 'c' { fail .NotAnAddress }
-    try { std.enc.base64_decode_vec(std.text.from_utf8_slice(text[2..])?, .UrlNoPad)? } catch { std.Malformed { .. } => fail Error.NotAnAddress }
+    let s = try { std.text.from_utf8_slice(text[2..])? } catch { std.Malformed { .. } => fail Error.NotAnAddress }
+    defer std.text.zeroize(mut s)
+    try { std.enc.base64_decode_vec(s, .UrlNoPad)? } catch { std.Malformed { .. } => fail Error.NotAnAddress }
 }
 
-fn to_text(bytes: [u8]) -> str { "tc${std.enc.base64_str(bytes, .UrlNoPad)}" }
+fn to_text(bytes: [u8]) -> str {
+    let b = std.enc.base64_str(bytes, .UrlNoPad)
+    let out = std.text.with_capacity(b.len() + 2)
+    out.push("tc")
+    out.push(b)
+    std.text.zeroize(mut b)
+    out
+}
 
 // ---- reading
 

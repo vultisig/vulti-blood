@@ -5,6 +5,12 @@ priv struct Ring { buf: Vec<u8>, head: u64, len: u64 }
 
 priv fn ring() -> Ring { Ring { buf: [], head: 0, len: 0 } }
 
+/// Empty, and what was in it wiped.
+priv fn ring_end(mut r: Ring) {
+    r.buf.zeroize()
+    r = ring()
+}
+
 /// Room for `n` bytes from the front, those beyond `len` kept too.
 priv fn ring_room(mut r: Ring, n: u64) {
     let cap = r.buf.len()
@@ -15,6 +21,7 @@ priv fn ring_room(mut r: Ring, n: u64) {
     b.push_bytes(r.buf[r.head..])
     b.push_bytes(r.buf[..r.head])
     b.resize_u8(to, 0)
+    r.buf.zeroize()
     r.buf = b
     r.head = 0
 }

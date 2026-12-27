@@ -45,6 +45,20 @@ fn digit(b: u8) -> u8 {
 
 pub fn hexed(prefix: str, k: [u8]) -> str { "$prefix${std.enc.hex_str(k)}" }
 
+/// `{"address":"..."` and what follows, in a block of its size, so that no copy of a secret address is left where a text grew.
+fn with_address(address: str, rest: str) -> str {
+    let plain = true
+    let b: [u8] = address
+    for c in b { if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') { plain = false } }
+    if !plain { return "{\"address\":${js(address)}$rest" }
+    let out = std.text.with_capacity(address.len() + rest.len() + 14)
+    out.push("{\"address\":\"")
+    out.push(address)
+    out.push("\"")
+    out.push(rest)
+    out
+}
+
 pub fn js(s: str) -> str { std.json.encode<str>(s.clone()) }
 
 /// A client's or a server's configuration. `key` and `psk` are zeros if none was given.
@@ -63,12 +77,14 @@ pub struct Config {
 pub fn Config.wipe(mut c: Config) {
     std.mem.volatile_zero(mut c.key)
     std.mem.volatile_zero(mut c.psk)
+    std.text.zeroize(mut c.address)
 }
 
 pub fn config(json: str, server: bool) -> Config fails { Bad } {
     let c = Config {}
     let bad: Option<Bad> = .None
-    try { fields(mut c, std.bytes.of_str(json), server)? } catch { std.json.Bad { .. } => { bad = .Some(invalid("invalid configuration")) }, e => { bad = .Some(e) } }
+    let read: [u8] = json
+    try { fields(mut c, read, server)? } catch { std.json.Bad { .. } => { bad = .Some(invalid("invalid configuration")) }, e => { bad = .Some(e) } }
     if bad is .Some(e) {
         c.wipe()
         fail e.clone()
@@ -102,12 +118,14 @@ fn fields(mut c: Config, json: [u8], server: bool) fails { Bad, std.json.Bad } {
             let t = f.value.as_str()?
             if !t.is_empty() {
                 c.key = key(t, "privkey:") ?? [0u8; 32]
+                std.text.zeroize(mut t)
                 if zero(c.key) { fail invalid("invalid private key") }
             }
         } else if low == "preshared_key" {
             let t = f.value.as_str()?
             if !t.is_empty() {
                 c.psk = key(t, "psk:") ?? [0u8; 32]
+                std.text.zeroize(mut t)
                 if zero(c.psk) { fail invalid("invalid pre-shared key") }
             }
         } else if low == "region" {

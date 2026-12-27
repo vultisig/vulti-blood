@@ -211,7 +211,8 @@ fn look(mut s: State, ask: Ask, data: [u8], now: u64) -> Option<Answer> needs { 
                 return .Some(Answer {})
             }
             if ask is .Read(_, max) {
-                let a = Answer {}
+                // Of its size: what it would grow out of nobody could wipe.
+                let a = Answer { bytes: std.bytes.Bytes.with_capacity(std.num.min(max, s.node[0].readable(id))) }
                 a.n = s.node[0].read(id, mut a.bytes, max)
                 if a.n > 0 { return .Some(a) }
                 return match st {
@@ -269,12 +270,16 @@ pub fn wait(p: std.sync.Shared<std.sync.Mutex<State>>, t: Option<std.sync.Shared
         // Set or not, nobody needs it any more: the lists drop it.
         f.with({ g => g.notify_all() })
         f.release()
-        if got is .Some(a) {
-            if a.bad is .Some(b) {
-                if b.code == TIMEOUT { fail late(p) }
-                fail b.clone()
-            }
-            return a.clone()
+        match move got {
+            .Some(a) => {
+                if a.bad is .Some(b) {
+                    if b.code == TIMEOUT { fail late(p) }
+                    fail b.clone()
+                }
+                // Itself: a copy of what was read would leave the first one behind.
+                return move a
+            },
+            .None => {},
         }
     }
     fail interrupted()
@@ -384,7 +389,7 @@ pub fn told(p: std.sync.Shared<std.sync.Mutex<State>>, serial: u64, server: bool
             if !s.started { return "" }
             // Not in Go's.
             let wrong = if s.trouble.is_empty() { "" } else { ",\"relay_error\":${js(s.trouble)}" }
-            return "{\"address\":${js(s.address)},\"local_address\":\"${std.sys.format_ipv6(here)}\",\"public_key\":\"${hexed("nodekey:", me)}\"${wrong}}"
+            return with_address(s.address, ",\"local_address\":\"${std.sys.format_ipv6(here)}\",\"public_key\":\"${hexed("nodekey:", me)}\"${wrong}}")
         }
         let .Some(i) = item(s, serial) else { return "" }
         let a = end_text((here, s.items[i].port))
@@ -460,8 +465,8 @@ pub fn close(p: std.sync.Shared<std.sync.Mutex<State>>) -> Option<Vec<u64>> need
 fn empty(mut s: State) {
     let nodes = std.mem.replace(mut s.node, Vec.new_linear<tailcat.Node>())
     Vec.drain_with(move nodes) { move n => n.close() }
-    let a = std.bytes.of_str(std.mem.replace(mut s.address, ""))
-    std.Vec.zeroize(mut a)
+    std.text.zeroize(mut s.address)
+    s.address = ""
     let w = std.mem.replace(mut s.wakers, [])
     for x in move w { x.release() }
 }

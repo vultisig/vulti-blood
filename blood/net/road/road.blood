@@ -399,12 +399,19 @@ fn session(id: u64, sid: str, host: bool, now: u64) -> Session {
 
 /// The caller is done with it.
 fn part(mut s: State, id: u64, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
-    for i in 0..s.sessions.len() { if s.sessions[i].id == id { std.text.zeroize(mut s.sessions[i].address); if s.sessions[i].auto { parted(mut s, i, now) } } }
+    for i in 0..s.sessions.len() { if s.sessions[i].id == id { std.text.zeroize(mut s.sessions[i].address); if s.sessions[i].auto { parted(mut s, i, now) }; forget(mut s.sessions[i]) } }
     s.sessions.retain { x => x.id != id }
     let tries = std.mem.replace(mut s.tries, Vec.new_linear<Try>())
     Vec.drain_with(move tries) { move t => if t.id != id { s.tries.push_linear(move t) } else { let Try { pipe, .. } = move t; leave(mut s, move pipe, now, true) } }
     let held = std.mem.replace(mut s.held, Vec.new_linear<Held>())
     Vec.drain_with(move held) { move h => if h.id != id { s.held.push_linear(move h) } else { let Held { pipe, .. } = move h; leave(mut s, move pipe, now, false) } }
+}
+
+/// Frames that nobody took, and the first ones.
+fn forget(mut x: Session) {
+    while x.got.pop_front() is .Some(f) { let g = f; g.zeroize() }
+    x.hello.zeroize()
+    x.refusal.zeroize()
 }
 
 fn leave(mut s: State, move p: road.pipe.Pipe, now: u64, cut: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } {
@@ -839,7 +846,7 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
         listener = net.listen(server, QR_PORT)?
         sync = net.listen(server, SYNC_PORT)?
         let told = net.info(server)?
-        let address = try { std.json.Cursor.new(std.bytes.of_str(told)).str_or("address", "")? } catch { _ => "" }
+        let address = address_in(told)
         std.text.zeroize(mut told)
         let stop = all.with_mutex({ mut s =>
             s.server = server
@@ -906,21 +913,20 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync
         let (area, map) = relay_in(kept)
         if !area.is_empty() { relay = "{\"region\":$area,\"region_map\":$map,\"silent\":${silent_in(kept)}}" }
     }
-    let keys = "\"private_key\":\"$key\",\"preshared_key\":\"$psk\""
     let where_ = if !o.area.is_empty() { ",\"region\":${o.area}" } else if !o.map.is_empty() { ",\"derp_map_url\":\"${o.map}\"" } else { "" }
-    let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_${if o.reads_map && o.area.is_empty() { ",\"derp_map\":\"\"" } else { "" }}}"
-    defer { std.text.zeroize(mut keys); std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
+    let config = with_keys("key", key, psk, "$where_${if o.reads_map && o.area.is_empty() { ",\"derp_map\":\"\"" } else { "" }}}")
+    defer { std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
     if !o.area.is_empty() {
         let server = net.server(config)?
         net.start(server) catch { e => { net.end(server); fail e } }
-        return (server, if made { "{$keys}" } else { "" })
+        return (server, if made { with_keys("private_key", key, psk, "}") } else { "" })
     }
     let (server, why) = net.nearest(config, relay, token)?
     if server == 0 {
         // It needs the map.
         let map = read_by_caller(all, try { std.json.Cursor.new(std.bytes.of_str(why)).str_or("region_map", "")? } catch { _ => "" })?
         std.text.zeroize(mut config)
-        config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_,\"derp_map\":$map}"
+        config = with_keys("key", key, psk, "$where_,\"derp_map\":$map}")
         let (h, w) = net.nearest(config, relay, token)?
         server = h
         why = w
@@ -930,7 +936,7 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync
     // How long the relay has not answered goes with it: after three starts and an hour the library leaves it.
     let silent = silent_in(why)
     if (word == "kept" && silent == silent_in(kept) || area.is_empty()) && !made { return (server, "") }
-    (server, if area.is_empty() { "{$keys}" } else { "{$keys,\"region\":$area,\"region_map\":$map${if silent == "null" { "" } else { ",\"silent\":$silent" }}}" })
+    (server, with_keys("private_key", key, psk, if area.is_empty() { "}" } else { ",\"region\":$area,\"region_map\":$map${if silent == "null" { "" } else { ",\"silent\":$silent" }}}" }))
 }
 
 /// Asks for the map and waits; `{}` if none came, or if it is no JSON object: it goes into the configuration as it is.
@@ -962,9 +968,29 @@ fn is_object(json: str) -> bool {
 }
 
 /// SECRET: both. "" for what is not there.
+fn address_in(json: str) -> str {
+    let all: [u8] = json
+    try { std.json.Cursor.new(all).str_or("address", "")? } catch { _ => "" }
+}
+
+/// `{"KEY":"...","preshared_key":"..."` and what follows, in a block of its size: a text that grows leaves its old self behind, with the keys in it.
+fn with_keys(name: str, key: str, psk: str, rest: str) -> str {
+    let out = std.text.with_capacity(name.len() + key.len() + psk.len() + rest.len() + 32)
+    out.push("{\"")
+    out.push(name)
+    out.push("\":\"")
+    out.push(key)
+    out.push("\",\"preshared_key\":\"")
+    out.push(psk)
+    out.push("\"")
+    out.push(rest)
+    out
+}
+
 fn keys_in(json: str) -> (str, str) {
     try {
-        let c = std.json.Cursor.new(std.bytes.of_str(json))
+        let all: [u8] = json
+        let c = std.json.Cursor.new(all)
         (c.str_or("private_key", "")?, c.str_or("preshared_key", "")?)
     } catch { _ => ("", "") }
 }
@@ -972,14 +998,16 @@ fn keys_in(json: str) -> (str, str) {
 /// The relay and the map it is of, each as its JSON; "" without either.
 fn silent_in(json: str) -> str {
     try {
-        let .Some(s) = std.json.Cursor.new(std.bytes.of_str(json)).opt_field("silent")? else { return "null" }
+        let all: [u8] = json
+        let .Some(s) = std.json.Cursor.new(all).opt_field("silent")? else { return "null" }
         std.bytes.to_str(s.raw()?) ?? "null"
     } catch { _ => "null" }
 }
 
 fn relay_in(json: str) -> (str, str) {
     try {
-        let c = std.json.Cursor.new(std.bytes.of_str(json))
+        let all: [u8] = json
+        let c = std.json.Cursor.new(all)
         let (.Some(r), .Some(m)) = (c.opt_field("region")?, c.opt_field("region_map")?) else { return ("", "") }
         let area = std.bytes.to_str(r.raw()?) ?? ""
         if area == "null" { return ("", "") }
