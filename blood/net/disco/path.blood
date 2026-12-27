@@ -232,7 +232,7 @@ pub fn Path.owns(p: Path, from: End) -> bool { if index(p, from) is .Some(i) { p
 /// Whether anything was sent in the last 45 seconds.
 pub fn Path.active(p: Path, now: u64) -> bool { if p.used is .Some(t) { t + ACTIVE_FOR >= now } else { false } }
 
-fn is_v6(e: End) -> bool { !std.bytes.eq(e.ip[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) }
+pub fn is_v6(e: End) -> bool { !std.bytes.eq(e.ip[0..12], [0u8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]) }
 
 fn boost(e: End) -> u64 {
     let (a, b) = (e.ip[12], e.ip[13])

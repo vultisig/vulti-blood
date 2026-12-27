@@ -39,6 +39,9 @@ pub service Kept {
     /// Whether something came; takes it out, and never waits.
     fn heard(at: i64) -> bool
     fn hears_no_more(at: i64)
+    /// This machine's IPv6 addresses, 16 bytes each, but the ones Go leaves out: of a link alone, its own, Tailscale's inner ones, and more than two
+    /// of a network. Upstream's std has IPv4 alone. None if nobody tells: the relay does, by STUN.
+    fn six() -> Vec<u8>
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -483,7 +486,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
-    let air = Air { fd: open_air(mut poller), left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
+    let air = Air { fd: open_air(mut poller, false), fd6: open_air(mut poller, true), port6: 0, left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
     let k: u64 = 0
     while !is_closed(p) {
@@ -555,6 +558,9 @@ fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.
 /// The socket for direct paths, if there is one.
 linear struct Air {
     fd: Option<std.os.Fd>,
+    /// The same for IPv6, on a system that has it.
+    fd6: Option<std.os.Fd>,
+    port6: u16,
     /// What the network did not take yet.
     left: Vec<tailcat.Datagram>,
     port: u16,
@@ -598,12 +604,12 @@ fn look_due(a: Air) -> u64 {
     if a.told { std.num.min(due, a.told_at + BURST) } else { due }
 }
 
-fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, Kept } {
+fn open_air(mut poller: std.sys.Poller, six: bool) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, Kept } {
     if Kept.relay_only() { return .None }
-    let fd = std.sys.bind_udp(std.sys.SocketAddr.unspecified(0)) catch { _ => return .None }
+    let fd = std.sys.bind_udp(if six { std.sys.SocketAddr.unspecified_v6(0) } else { std.sys.SocketAddr.unspecified(0) }) catch { _ => return .None }
     let ok = try {
         std.sys.Net.set_nonblocking(fd, true)?
-        std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 3 }, std.sys.Interest.of(.Readable))?
+        std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: if six { 5 } else { 3 } }, std.sys.Interest.of(.Readable))?
         true
     } catch { _ => false }
     if ok { return .Some(fd) }
@@ -612,11 +618,16 @@ fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net
 }
 
 fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll, Kept } {
-    let Air { fd, hears, .. } = move a
+    let Air { fd, fd6, hears, .. } = move a
     if hears >= 0 {
         let _ = try std.sys.Poll.deregister(mut poller, low_of(hears))
         Kept.hears_no_more(hears)
     }
+    shut_air(move fd, mut poller)
+    shut_air(move fd6, mut poller)
+}
+
+fn shut_air(move fd: Option<std.os.Fd>, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
     match move fd {
         .Some(f) => {
             let _ = try std.sys.Poll.deregister_fd(mut poller, f.borrow())
@@ -626,12 +637,12 @@ fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.s
     }
 }
 
-/// Who answers STUN: the relay, by IPv4, unless its map says that it does not.
+/// Who answers STUN: the relay, by IPv4 and by IPv6, unless its map says that it does not.
 fn stun_servers(n: tcaddr.Node) -> Vec<disco.End> needs { std.sys.Dns } {
     let out: Vec<disco.End> = []
     if n.stun_port < 0 || n.stun_port > 65535 { return out }
     let port = if n.stun_port == 0 { 3478u16 } else { n.stun_port.to_u16() }
-    for a in places(n) { if a is .V4 { ip, .. } { out.push(end_of(ip, port)) } }
+    for a in places(n) { out.push(end_at(a.with_port(port))) }
     out
 }
 
@@ -640,19 +651,38 @@ fn end_of(ip: std.sys.Ipv4Addr, port: u16) -> disco.End {
     disco.v4(o[0], o[1], o[2], o[3], port)
 }
 
-/// This machine's own addresses with the socket's port: loopback only if there is no other, as in Go. IPv4 alone: upstream's std
-/// does not tell the others.
-fn own_ends(port: u16) -> Vec<disco.End> needs { std.sys.Net } {
-    let all = std.sys.Net.local_addrs() catch { _ => return [] }
+/// IPv4 in IPv6 is IPv4, as everywhere in Tailscale's.
+fn end_at(a: std.sys.SocketAddr) -> disco.End {
+    match a { .V4 { ip, port } => end_of(ip, port), .V6 { ip, port, .. } => disco.End { ip: ip.octets(), port } }
+}
+
+fn addr_of(e: disco.End) -> std.sys.SocketAddr {
+    if disco.is_v6(e) { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else { std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([e.ip[12], e.ip[13], e.ip[14], e.ip[15]]), e.port) }
+}
+
+/// This machine's own addresses with the sockets' ports: loopback only if there is no other, as in Go.
+fn own_ends(a: Air) -> Vec<disco.End> needs { std.sys.Net, Kept } {
     let out: Vec<disco.End> = []
     let loop_: Vec<disco.End> = []
-    for a in all { if a.octets()[0] == 127 { loop_.push(end_of(a, port)) } else { out.push(end_of(a, port)) } }
+    for x in std.sys.Net.local_addrs() catch { _ => [] } { if x.octets()[0] == 127 { loop_.push(end_of(x, a.port)) } else { out.push(end_of(x, a.port)) } }
+    if a.port6 != 0 {
+        let all = Kept.six()
+        let inner: Vec<disco.End> = []
+        for i in 0..all.len() / 16 {
+            let ip: [u8; 16] = [0; 16]
+            let _ = std.slice.copy_bytes(mut ip, all[16 * i..16 * i + 16])
+            let e = disco.End { ip, port: a.port6 }
+            if ip[0] & 0xfe == 0xfc { inner.push(e) } else { out.push(e) }
+        }
+        // Those for one network alone, as Go: if there is nothing else.
+        if out.len() == 0 { out = inner }
+    }
     if out.len() > 0 { out } else { loop_ }
 }
 
 /// Tells the node where this machine is, first and whenever that changes. True if it changed: then the connection to the relay is
 /// of the old network, and nobody else would say so for minutes.
-fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u64) -> bool needs { std.sys.Net, std.sys.Random } {
+fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u64) -> bool needs { std.sys.Net, std.sys.Random, Kept } {
     if a.looked > 0 && now < look_due(a) { return false }
     let first = a.looked == 0
     if a.told {
@@ -661,59 +691,74 @@ fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u
     }
     a.looked = now
     if a.port == 0 { if a.fd is .Some(f) { a.port = std.sys.Net.local_port(f) catch { _ => 0 } } }
-    let ends = own_ends(a.port)
+    if a.port6 == 0 { if a.fd6 is .Some(f) { a.port6 = std.sys.Net.local_port(f) catch { _ => 0 } } }
+    let ends = own_ends(a)
     let changed = ends != a.ends && a.ends.len() > 0
     if ends == a.ends && !first { return false }
     a.ends = ends.clone()
     let servers = a.servers.clone()
-    if a.port > 0 { p.with_mutex({ mut s => if !s.closed { s.node[0].local(ends, servers, now, mut s.tx) } }) }
+    if a.port > 0 || a.port6 > 0 { p.with_mutex({ mut s => if !s.closed { s.node[0].local(ends, servers, now, mut s.tx) } }) }
     changed
 }
 
 /// Sends what the network takes. The addresses the system would not send to.
 fn send_air(mut a: Air) -> Vec<disco.End> needs { std.sys.Net } {
     let bad: Vec<disco.End> = []
-    let sent: u64 = 0
-    if a.fd is .Some(f) {
-        for d in a.left {
-            let to = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_octets([d.to.ip[12], d.to.ip[13], d.to.ip[14], d.to.ip[15]]), d.to.port)
-            let full = false
-            let _ = std.sys.Net.send_to(f, to, d.data) catch { std.sys.IoError { kind, .. } => {
-                if kind is .WouldBlock { full = true } else if !bad.contains(d.to) { bad.push(d.to) }
-                0u64
-            } }
-            if full { break }
-            sent = sent + 1
-        }
+    // What either kind does not take now waits; the other goes on.
+    let (full4, full6) = (false, false)
+    let left: Vec<tailcat.Datagram> = []
+    for d in std.mem.replace(mut a.left, []) {
+        let six = disco.is_v6(d.to)
+        if six && full6 || !six && full4 { left.push(d.clone()); continue }
+        let to = addr_of(d.to)
+        let (went, full) = if six { if a.fd6 is .Some(f) { sent_to(f, to, d.data) } else { (false, false) } } else if a.fd is .Some(f) { sent_to(f, to, d.data) } else { (false, false) }
+        if full { if six { full6 = true } else { full4 = true }; left.push(d.clone()) } else if !went && !bad.contains(d.to) { bad.push(d.to) }
     }
-    if sent == a.left.len() { a.left = [] } else if sent > 0 { a.left = a.left[sent..].to_vec() }
+    a.left = left
     bad
+}
+
+/// Whether it went, and whether there is no room now.
+fn sent_to(f: std.os.Fd, to: std.sys.SocketAddr, data: [u8]) -> (bool, bool) needs { std.sys.Net } {
+    let _ = std.sys.Net.send_to(f, to, data) catch { std.sys.IoError { kind, .. } => return (false, kind is .WouldBlock) }
+    (true, false)
 }
 
 /// Sends what there is, and asks to be woken for more of either kind. False if the system does not do that.
 fn flush_air(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut a: Air) -> bool needs { std.sys.Net, std.sys.Poll } {
     let bad = send_air(mut a)
     if bad.len() > 0 { p.with_mutex({ mut s => if !s.closed { for e in bad { s.node[0].no_way(e) } } }) }
-    let .Some(f) = a.fd else { return true }
-    let wants = if a.left.len() > 0 { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
-    try { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 3 }, wants)?; true } catch { _ => false }
+    let (four, six) = (false, false)
+    for d in a.left { if disco.is_v6(d.to) { six = true } else { four = true } }
+    try {
+        if a.fd is .Some(f) { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 3 }, wants(four))? }
+        if a.fd6 is .Some(f) { std.sys.Poll.modify_fd(mut poller, f.borrow(), std.sys.Token { raw: 5 }, wants(six))? }
+        true
+    } catch { _ => false }
 }
+
+fn wants(more: bool) -> std.sys.Interest { if more { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) } }
 
 /// What came by UDP.
 fn hear_air(a: Air, mut buf: std.bytes.Bytes) -> Vec<tailcat.Datagram> needs { std.sys.Net } {
     let got: Vec<tailcat.Datagram> = []
-    if a.fd is .Some(f) {
-        for _ in 0..128u64 {
-            buf.clear()
-            let i = std.sys.Net.recv_from(f, mut buf, 65535) catch { std.sys.IoError { kind, .. } => {
-                if kind is .WouldBlock { break }
-                // Linux and macOS tell here that an earlier datagram did not arrive.
-                continue
-            } }
-            if i.addr is .V4 { ip, port } { got.push(tailcat.Datagram { to: end_of(ip, port), data: buf.view_of().to_vec() }) }
-        }
-    }
+    if a.fd is .Some(f) { hear_one(f, mut buf, mut got, false) }
+    if a.fd6 is .Some(f) { hear_one(f, mut buf, mut got, true) }
     got
+}
+
+fn hear_one(f: std.os.Fd, mut buf: std.bytes.Bytes, mut got: Vec<tailcat.Datagram>, six: bool) needs { std.sys.Net } {
+    for _ in 0..128u64 {
+        buf.clear()
+        let i = std.sys.Net.recv_from(f, mut buf, 65535) catch { std.sys.IoError { kind, .. } => {
+            if kind is .WouldBlock { break }
+            // Linux and macOS tell here that an earlier datagram did not arrive.
+            continue
+        } }
+        let from = end_at(i.addr)
+        // On Linux the one for IPv6 also hears IPv4, which nobody was told of.
+        if disco.is_v6(from) == six { got.push(tailcat.Datagram { to: from, data: buf.view_of().to_vec() }) }
+    }
 }
 
 /// The connection to a relay, TLS on it.

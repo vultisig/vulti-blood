@@ -41,7 +41,7 @@ If nobody calls `disco_ping`, two sides that call each other at the same moment 
 
 | | Effect |
 |---|---|
-| IPv6: no socket for it, and upstream's std tells only IPv4 addresses | networks with IPv6 alone, and homes whose IPv4 cannot be passed, stay on the relay |
+| ~~IPv6: no socket for it~~ written on 2026-12-27, seen over a stand-in for the kernel's IPv6 alone | `parity-2.md`, "Direct by IPv6" |
 | Port mapping on the router (UPnP, NAT-PMP, PCP) | none against the app: its Go is built without it (`ts_omit_portmapper`, `parity-2.md`) |
 | STUN from one relay alone, so a router that changes ports is not recognised, and its fixed port not tried | no path there anyway, but for ports opened by hand |
 | News of a changed network from the system | looked for every 5 s instead, so each client and server wakes that often: fine on a Mac, not for a phone's battery. A new network that gives the same address is not noticed |

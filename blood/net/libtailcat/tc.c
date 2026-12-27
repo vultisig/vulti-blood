@@ -152,6 +152,33 @@ int32_t tcb_net_heard(int64_t at) {
 int32_t tcb_net_heard(int64_t at) { (void)at; return 0; }
 #endif
 
+/* This machine's IPv6 addresses, 16 bytes each, by Go's rules (netmon.LocalAddresses): how many bytes. */
+#if defined(__APPLE__) || defined(__linux__)
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+uint64_t tcb_net_six(uint8_t *into, size_t room) {
+    static const uint8_t tailscale[6] = {0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0};
+    struct ifaddrs *all, *x;
+    size_t n = 0;
+    if (getifaddrs(&all)) return 0;
+    for (x = all; x && n + 16 <= room; x = x->ifa_next) {
+        if (!x->ifa_addr || x->ifa_addr->sa_family != AF_INET6 || !(x->ifa_flags & IFF_UP) || (x->ifa_flags & IFF_LOOPBACK)) continue;
+        struct sockaddr_in6 s;
+        memcpy(&s, x->ifa_addr, sizeof s);
+        const struct in6_addr *a = &s.sin6_addr;
+        if (IN6_IS_ADDR_LOOPBACK(a) || IN6_IS_ADDR_UNSPECIFIED(a) || IN6_IS_ADDR_LINKLOCAL(a) || IN6_IS_ADDR_V4MAPPED(a) || !memcmp(a, tailscale, 6)) continue;
+        int same = 0;
+        for (size_t i = 0; i < n; i += 16) same += !memcmp(into + i, a, 8);
+        if (same < 2) { memcpy(into + n, a, 16); n += 16; }
+    }
+    freeifaddrs(all);
+    return n;
+}
+#else
+uint64_t tcb_net_six(uint8_t *into, size_t room) { (void)into; (void)room; return 0; }
+#endif
+
 void tcb_say(const uint8_t *what, size_t n) { fprintf(stderr, "tailcat: %.*s\n", (int)n, (const char *)what); }
 
 /* ---- who judges a relay's certificates (tailcat_judge.h) */

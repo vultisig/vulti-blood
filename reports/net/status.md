@@ -20,7 +20,7 @@
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge and **on a Mac** with Apple's; the Swift compiles for iOS, nothing has run there | `ios-roots.md` |
 | Post-quantum exchange with the relay (X25519MLKEM768); Let's Encrypt's roots as a fallback | **work**, also with Tailscale's public relay; no Mac yet; not the fallback on iOS | `post-quantum.md` |
 | SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; packets that change order still slower | `tcp6.md` |
-| Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv4 alone; on one Mac; never between real networks | `direct.md` |
+| Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv6 only over a stand-in; on one Mac; never between real networks | `direct.md` |
 | iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
 
 ## For the Mac session
@@ -57,7 +57,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 | stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
 | two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
 
-**Go against Blood, every feature the app uses: `parity-2.md`** (43 rows: 29 matched, 8 differ, 6 missing). The gaps in order: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; IPv6 directly; reading tailcat's map. TLS 1.3 alone is accepted.
+**Go against Blood, every feature the app uses: `parity-2.md`** (43 rows: 29 matched, 9 differ, 5 missing). What is left: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; direct by IPv6 on a real network. TLS 1.3 alone is accepted, and with it that the app reads the relay map.
 
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 

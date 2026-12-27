@@ -120,7 +120,7 @@ Not like for like: Go's has UDP, IPv6 outside and a garbage-collected runtime. B
 | another relay of the region if one fails | yes | same | |
 | nearest relay | the app's own code | same | |
 | direct paths by IPv4, through routers, networks changing | yes | same | `direct.md` |
-| direct paths by IPv6 | yes | **missing** | the relay carries where only these would do |
+| direct paths by IPv6 | yes | yes, seen over a stand-in for the kernel's IPv6 alone | `parity-2.md`, "Direct by IPv6" |
 | out through a proxy | yes | from the environment; **not** Windows' settings | `parity-2.md` |
 | TLS 1.2 to the relay | yes | **missing** | `parity-2.md`, the table to go by |
 | SACK, CUBIC | yes | yes | `tcp6.md` |

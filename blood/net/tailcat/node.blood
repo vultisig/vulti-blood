@@ -540,7 +540,11 @@ pub fn Node.outgoing(mut n: Node) -> Vec<Datagram> {
 }
 
 /// The system would not send there.
-pub fn Node.no_way(mut n: Node, to: disco.End) { for i in 0..n.peers.len() { n.peers[i].path.failed(to) } }
+pub fn Node.no_way(mut n: Node, to: disco.End) {
+    for i in 0..n.peers.len() { n.peers[i].path.failed(to) }
+    // Nor is an answer waited for from there: one by the other kind of IP is enough.
+    if n.own.asked.len() > 1 { if n.own.asked.find_index({ a => a.0 == to }) is .Some(k) { let _ = try n.own.asked.remove(k) } }
+}
 
 /// The direct address a peer is reached at now: a client's server, a server's first client.
 pub fn Node.direct(n: Node) -> Option<disco.End> { if n.peers.len() > 0 { n.peers[0].path.direct(n.clock) } else { .None } }

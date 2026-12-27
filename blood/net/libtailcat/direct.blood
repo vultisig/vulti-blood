@@ -169,6 +169,8 @@ layer Held(common: u64): Kept needs { std.sys.Clock } {
     fn hears() -> i64 { -1 }
     fn heard(_at: i64) -> bool { false }
     fn hears_no_more(_at: i64) {}
+    /// Nobody here can say it. Another network with IPv6 alone is noticed when the relay is missed.
+    fn six() -> Vec<u8> { [] }
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })

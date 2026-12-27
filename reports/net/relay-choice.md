@@ -64,7 +64,7 @@ Beyond the Swift, whose device stays for ever on a kept relay that is gone. An a
 - A kept relay that does not answer at a start has the others asked. Nobody answers: there is no network, and nothing is counted.
 - Others answer: the device starts on the kept one all the same, and the choice says since when it is silent (`"silent"`), which the app keeps beside the region and gives back. An answer at any later start, also a late one in the same call, wipes that.
 - Silent at three starts, the first and the last at least an hour apart, no two of them more than a week: the nearest is taken, `"why": "switched"`.
-- `road` keeps it by itself (`identity`). `Tailcat.swift.patch` does too now (not compiled). An app that keeps nothing of it behaves as before.
+- `road` keeps it by itself (`identity`). `Tailcat.swift.patch` does too now, in a `UserDefaults` entry of its own, so what released versions write and read of the identity is unchanged (not compiled). An app that keeps nothing of it behaves as before.
 - **Its limits:** it is looked at when a server starts, so a program that runs for days stays on a dead relay until it starts again. And a start on a silent relay takes up to 4 s more, for the others.
 
 Seen: `live.sh ... nearest`, 84 of 84 on both back ends (13 of them on this), with the road 2 more; the rules in `choice_tests.blood`; 7 broken copies caught. Without `Choice.doubts` the rules are still the Swift's, 22,800 of 22,800.

@@ -5,7 +5,7 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 
 ## Answer
 
-**43 rows: 29 matched, 8 differ, 6 missing.** Since the first count the proxy (12) went from missing to differs, the notice of a changed network (26) to matched, and row 43 is new. Eight more things in the question are in neither: the app's Go library is built without them.
+**43 rows: 29 matched, 9 differ, 5 missing.** Since the first count: the proxy (12) and IPv6 (23) went from missing to differs, the notice of a changed network (26) to matched, and row 43 is new. Eight more things in the question are in neither: the app's Go library is built without them.
 
 **Not ready to switch everywhere.** What a person would notice, the worst first:
 
@@ -14,9 +14,9 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 | 1 | **No library for Windows, Intel Macs and Android's x86_64 and 32-bit ARM** | everyone there | no switch there at all; they keep Go | Android on arm64 is built and ran under qemu, not on a phone (`../android/size-arm64.md`); the other two have no Blood target. Windows: linking on Windows, a judge of certificates, then all of this again there. Intel Mac: upstream makes no static library for it |
 | 2 | **A company's proxy: done for `HTTPS_PROXY`, not for Windows' own settings** | Windows computers with a system proxy | tailcat does not work where Go's did; the local network still does | below, "The proxy" |
 | 3 | **TLS 1.3 alone: accepted by the owner, 2026-12-27** | networks whose filter opens TLS and speaks 1.2 to the inside | tailcat does not work there; the local network does. The app is told why at once (`tc_info`, `relay_error`), and every call that ran out of time ends with: "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here" | nothing: no TLS 1.2 is written |
-| 4 | **No direct path by IPv6** | homes and phones where only IPv6 gets through directly | slower, over the relay, never cut off | addresses from the system (upstream's `std` gives IPv4 alone), a second socket, STUN by IPv6: some days |
+| 4 | **Direct by IPv6: written, but never run on a real IPv6 network, nor with Go** | homes and phones where only IPv6 gets through directly | if it fails there: slower, over the relay, never cut off | a Mac: step 4 below, with both libraries |
 | 5 | ~~A changed network is looked for every 5 s~~ **closed** | | | row 26 |
-| 6 | **The library cannot read tailcat's relay map** | nobody with today's Swift and Kotlin, which read it and choose for themselves, but where no relay could be measured: Go then takes one by its own means | no relay at that start, tried again later | the app hands the map over: done in the Blood app (`0e7f66da`); for the Swift a patch that **nobody has compiled** (`relay-choice/`) |
+| 6 | **The library cannot read tailcat's relay map**, and will not: its server has no TLS 1.3 (accepted with 3) | an app that neither chooses a relay itself nor hands the map over; a program of its own, as an agent on a server | no relay at the first start | the app reads the map and hands it over: done in the Blood app, tested here; for the Swift a patch **nobody has compiled**. A copy of the map inside the library would close it for every program: the owner's to say |
 
 Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time or for secrets left in memory** (row 42): not a missing feature, but Go's has been in use for years and this has not.
 
@@ -60,9 +60,9 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | 20 | Two homes behind routers that keep a port | direct at once | direct at once | MATCHED | 0.02 to 0.03 s, all four |
 | 21 | Routers that change the port; UDP blocked | the relay carries | the same | MATCHED | all four, 16 MiB |
 | 22 | A port opened by hand on such a router | found | not | MISSING: STUN asks one relay | READ |
-| 23 | IPv6 | yes | **no** | **MISSING** (regression 4) | READ |
+| 23 | Direct by IPv6 | all of this machine's addresses, and STUN | **the same in the C library; a Blood program knows its address by STUN alone** | **DIFFERS** until seen on a real network (regression 4) | Blood to Blood 7 of 7 on both back ends, over a **stand-in** for the kernel's IPv6, which this machine has not: `live.sh ... six`. With Go: not possible here |
 | 24 | The relay ends, the direct path stays | | | MATCHED | all four, a new connection too |
-| 25 | A new address in the middle of a connection | goes on after 3 to 6 s; direct again in 1 of 3 runs within 40 s | after 6.3 s; direct again in 3 of 3 | MATCHED | 3 runs each, all four |
+| 25 | A new address in the middle of a connection | goes on after 3 to 6 s; direct again within 40 s in 1 of 6 runs, with a Go server and with a Blood one alike | after 0.0 to 0.1 s; direct again after 0.1 s, every time | MATCHED, and better | 6 runs each where Go moves |
 | 26 | Told of a changed network by the system | yes, at once and then at most once a second | the same: netlink on Linux, `com.apple.system.config.network_change` on Apple's (**compiled for no Apple system yet**), or the app's word (`road.Options.changes`). Every 5 s where nobody says it, as on Android; once a minute where somebody does | MATCHED on Linux | a new address: to the relay anew after 0.01 s, Go 0.00; between two homes data flows 0.0 to 0.1 s after the change and directly after 0.1 s, Blood dialling (Go 3.1 to 3.3 s and 8.6 s) |
 | 27 | A packet from an address not known | tried | dropped until its ping comes | DIFFERS: not seen to matter in 20 or 25 | READ |
 | 28 | Silence, then a word | | | MATCHED | 35 s of it, all four |
@@ -111,6 +111,15 @@ the same way. The library reads the environment as Go does; a Blood program hand
 **Found on the way, and mended:** a relay that could not be connected to at all (no network, no such name, a proxy that says no) was tried again **without any pause** after the second time: 9,000 to 18,000 times in some seconds here, where Go tries about 20 times. That was so in every build until today, also for the app
 without a network; what it cost in battery nobody measured. Now it waits as Go does, longer each time up to 5 s, and not at all when somebody calls or the network changes. The earlier checks counted connections to a relay, and there were none.
 
+## Direct by IPv6
+
+A second socket, this machine's IPv6 addresses by Go's rules (not those of a link alone or Tailscale's inner ones, at most two of a network, those for one network alone only if there is nothing else), and STUN by IPv6 too. The path choice had IPv6 from the start.
+
+**Found on the way, and mended:** an IPv6 address that the other device told was taken for an IPv4 one by its last four bytes, so a small encrypted probe went to **an unrelated host**, again as long as a direct path was looked for. SEEN with the build before (`six.py`, a client without IPv6). Only with a peer that tells such
+addresses, so Go's on a network with IPv6; Blood's told none. In every build since direct paths were written, the Mac's included. Readable in a probe is the sender's public disco key alone; it is sealed for the other device otherwise. That key comes from the device's own and stays the same from start to start, so such a host could tell two probes of one device.
+
+**Not as Go:** in a Blood program (not the C library) a move from one network with IPv6 alone to another is noticed when the relay is missed, not at once: upstream's `std` tells no IPv6 addresses.
+
 ## Better than Go
 
 - A connection lives through sleep (37), a server is reachable at once after its start (5), a mute relay is left sooner (17), and a changed address finds a direct path again every time (25).
@@ -136,7 +145,7 @@ With `parity.py` as it is (needs the Go library and the Blood one, each as a `.d
 1. **Sleep.** Two devices linked through tailcat alone, one of them the Mac. Close the lid for 1, 5 and 30 minutes. After waking: seconds until a change on the other device appears, and whether the log shows a new connection or the old one. The clock may stand still there, which a stopped process does not show.
 2. **Change of network.** While linked: Wi-Fi off and a phone's hotspot on, and back. Seconds until a change comes through, and "direct" or "relay" before and after. Then two networks that give the same address, if there are any.
 3. **Local network refused.** System Settings, Privacy, Local Network: the app off. Codes and sync have to work over the relay; note what macOS asks, and when.
-4. **A network with IPv6 alone** (a hotspot often is): does the Blood reach the relay at all? This is the one row (18) that could turn from slower into broken.
+4. **A network with IPv6 alone** (a hotspot often is), and one that has both: does the Blood reach the relay at all, and is there a direct path by IPv6 (`tc_client_disco_ping` tells the address) between two machines, each library with each? This is the one row (18) that could turn from slower into broken.
 5. **The proxy**: nothing to run on a Mac; the environment is read the same way there.
 6. Row 32 again from `dc278344` or later: 25 kB and 250 kB through New York, five runs a side.
 

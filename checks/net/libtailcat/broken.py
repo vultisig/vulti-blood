@@ -70,6 +70,11 @@ COPIES = [
     ("engine.blood", "if e is .TooOld { fail Lost { why: TOO_OLD } }", "", "a relay of TLS 1.2 not told", "refused"),
     ("nearest.blood", "if missed {", "if kept_ms.is_none() {", "one of another map taken for the kept", "nearest"),
     ("nearest.blood", "if kept_ms.is_none() { quiet = k.silent; missed = true }", "if kept_ms.is_none() { missed = true }", "a start without a network ends the silence", "nearest"),
+    ("engine.blood", "if disco.is_v6(e) { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else {", "if false { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else {", "an IPv6 address taken for an IPv4 one", "six"),
+    ("engine.blood", "let six = disco.is_v6(d.to)", "let six = false", "sent by the wrong kind of socket", "six"),
+    ("engine.blood", "if a.fd6 is .Some(f) { hear_one(f, mut buf, mut got, true) }", "", "deaf by IPv6", "six"),
+    ("engine.blood", "for a in places(n) { out.push(end_at(a.with_port(port))) }", "for a in places(n) { if a is .V4 { .. } { out.push(end_at(a.with_port(port))) } }", "STUN by IPv4 alone", "six"),
+    ("../tailcat/node.blood", "if n.own.asked.len() > 1 {", "if false {", "an answer waited for from where nothing goes", "six"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
