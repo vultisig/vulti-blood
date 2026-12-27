@@ -53,7 +53,6 @@ mac	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing t
 mac	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	Preparing line only; "Syncing with your other device" not asserted
 mac	57	linux	yes	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	
 mac	58	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached"	
-mac	59	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	
 mac	60	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockB edits a password, both sides compare it
 mac	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	edit.txt presses Delete twice; nothing asserts the login is gone
 mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	again.txt compares the notes after reopening
@@ -221,7 +220,6 @@ mac	17	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   drop pic
 mac	19	mac	part	reports/handoff/mac/road-mac-2.md	the Blood guest opened its Scan page 0.4 s later.	walk, no window, no camera
 mac	20	mac	part	reports/handoff/mac/QUEUE.md	"camera works". Which of entry 51's steps he tried	owner by hand; refusal and Open Settings not confirmed
 mac	22	faster	part	reports/handoff/mac/baseline-mac.md	| lock | 59 | 1.2 / 96 | 90 | 0.9 / 227 |	drawn wins; settled now 14/36 ms (baseline-mac-2); no window
-mac	22	mac	yes	reports/handoff/mac/ui/render-mac-5.md	- **The real app's Lock,** filmed over its list	
 mac	23	mac	part	reports/handoff/mac/ui/screens-mac.md	With the real 15 minutes, untouched: 899 s after.	10 more minutes while a question waits not tried
 mac	25	mac	yes	reports/handoff/mac/ui/screens-mac.md	| 4 | **PASS** | Agent off: red button, the process ended. Agent on: it went on with no window;	
 mac	26	mac	yes	reports/handoff/mac/ui/screens-mac-2.md	| 3 | **PASS** | "it runs already: that one is in front now", exit 0	
@@ -254,8 +252,6 @@ mac	48	looks	no	reports/handoff/mac/ui/parity-mac.md	| Sort, Show | heading, tic
 mac	48	mac	part	reports/handoff/mac/baseline-mac.md	| every row (All) | 3,043 / 3,072 | 0.9 / 1.1 | not run: minutes | 1.3 / 1.5 |	only All; no single kind chosen
 mac	50	looks	no	reports/handoff/mac/ui/parity-mac.md	the clock beside a recent login in search and site-accounts	
 mac	50	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXButton Test Bank Visa •• 1111, Card	Recent group seen in tree; not asserted
-mac	51	looks	no	reports/handoff/mac/ui/parity-mac.md	| 12 | site-accounts | page | head with a disc "H", "2 accounts", Recent, All, rows with d	
-mac	51	mac	part	reports/handoff/mac/ui/parity-mac.md	two plain rows, 488 wide, that name the site and not the account	site page pictured only
 mac	52	looks	no	reports/handoff/mac/ui/parity-mac.md	| list-by-label | yes | 13.95 | 17.94 | 26.90 | 31.62 | 174 | 245.5: field "Search", ink r	
 mac	52	mac	part	reports/handoff/mac/ui/parity-mac.md	| list-by-label | yes | 13.95 | 17.94 | 26.90 | 31.62 | 174 | 245.5: field "Search", ink r	sort by Label pictured; fold and Show more not tried
 mac	54	looks	no	reports/handoff/mac/ui/parity-mac.md	| 11 | list, list-decoy | passkey sign, tags |	
@@ -392,89 +388,10 @@ android	3	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 Dec
 android	3	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
 android	4	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	passphrase and code seen; vault not finished, picture key missing
 android	4	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
-android	9	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	10	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	22	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	23	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	29	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	33	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	34	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	35	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	36	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	38	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	39	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	41	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	home seen on emulator; Scan and version not mentioned
 android	41	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
-android	42	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	45	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	46	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	47	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	48	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	49	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	50	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	51	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	52	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	53	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	54	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	55	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	58	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	60	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	61	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	62	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	63	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	64	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	65	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	66	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	67	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	68	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	70	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	72	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	73	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	74	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	75	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; clipboard is the app's own
-android	77	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	78	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	79	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	81	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	88	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	89	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	91	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	94	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	95	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	96	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; clipboard is the app's own
-android	97	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	107	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	108	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	109	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; links not wired
-android	111	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	112	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	113	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	114	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 android	125	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	QR with passphrase made; picture form not there; not checked
 android	125	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
-android	129	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	135	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	136	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	137	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	138	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	139	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	140	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	141	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	142	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	159	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	160	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	161	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	162	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	172	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	173	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	208	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	209	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	212	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	213	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	215	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	217	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	218	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
-android	219	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
 autofill	33	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	library and panel logic exist; never switched on in macOS
 autofill	33	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	lookup limit inside AutoFill only, on stand-ins
 autofill	86	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	library and panel logic exist; never switched on in macOS
@@ -697,7 +614,6 @@ windows	24	built	part	reports/windows/plan.md	| Windows' file dialogs, links, th
 windows	25	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	26	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	27	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
-windows	28	built	part	reports/windows/plan.md	**Wine cannot make a P-256 key in CNG and has no Hello**	keys and Windows Hello are stand-ins
 windows	29	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	30	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
 windows	31	built	part	reports/windows/plan.md	**links**, the screens unchanged; 15.2 MB, not yet made small	shared screens link for windows-x64; row not seen on Windows
@@ -1014,7 +930,6 @@ ios	173	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds
 ios	178	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	179	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	181	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
-ios	194	built	no	reports/ios/ui-plan.md	Extensions (AutoFill, share), with the session that builds them	no AutoFill extension yet
 ios	206	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	207	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
 ios	208	built	part	reports/handoff/ios/sim-1.md	With that mended, the app builds, starts, and both scripts run to their end	shared screens in the simulator build; this row not seen
@@ -1064,7 +979,6 @@ linux	28	linux	yes	checks/linux/vault.py	n = d.asked(); d.tap("Site, App or File
 linux	31	linux	part	checks/linux/vault.py	ok("get: the password is not told", PASS not in repr(d.tree()))	copy from a found card; Reveal is never pressed on it
 linux	32	linux	yes	checks/linux/vault.py	ok("get: gone from the clipboard after a minute", 50 < time.time() - t < 66	
 linux	58	linux	yes	checks/linux/vault.py	d.tap("Add"); d.tap("Login"); d.tap("Site"); d.type("www.amber.example")	
-linux	59	linux	part	checks/linux/vault.py	unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy username")	
 linux	60	linux	yes	checks/linux/vault.py	d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob"); d.tap("Save")	
 linux	69	linux	yes	checks/linux/vault.py	d.tap("Open site"); d.wait(lambda: os.path.exists(d.T + "/opened"), "the opener")	xdg-open stood in
 linux	83	linux	part	checks/linux/once.py	n = d.there("Unlock to finish adding the code.", t=6)	link arrives; not added to a login
@@ -1276,26 +1190,6 @@ windows	104	built	part	reports/windows/plan.md	| Files dropped on the window | *
 windows	127	built	part	reports/windows/plan.md	| A file dragged out | none | not planned: the released app has none here |	no drag out
 windows	149	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
 windows	170	built	yes	reports/windows/plan.md	| The daily reminder | the tray message, once a day after 10:00.	says "on this Mac"
-windows	183	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	184	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	185	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	186	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	187	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	188	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	189	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	190	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	191	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	193	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	198	built	no	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	not begun on Windows
-windows	199	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	200	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	201	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	202	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	203	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	204	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	205	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	206	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
-windows	207	built	part	reports/windows/plan.md	| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |	shared screens only; no helper door
 windows	104	linux	part	reports/windows/plan.md	the folder came into the vault with the one inside it	drop seen under Wine; not Windows
 windows	170	linux	part	checks/windows/reminder.sh	# reminder.sh VULTI N      when the daily reminder is shown	rule against Reminder.kt under Wine; not Windows
 windows	24	linux	part	reports/windows/plan.md	and the message that Win+L sends locks it	Wine; lock message only, not Windows
@@ -1329,9 +1223,7 @@ wear	174	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls an
 wear	16	faster	part	reports/wear/linux.md	| `cosign_unlock` | 8 | 20,100.7 | 7,155.9 | 0.36 |	core instructions under qemu, not time
 ios	32	built	yes	reports/handoff/ios/stage-2.md	a copied password (11 bytes) was gone **60.0 s**	measured in the simulator
 ios	24	built	part	reports/handoff/ios/stage-2.md	- **Lock in the background**: `first.txt` now ends with `out away`	locks on leaving the front; simulator
-android	15	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
 android	15	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
-android	17	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
 android	17	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
 android	76	built	part	reports/packages/zxing.md	The app uses ZXing 3.5.3 (Apache-2.0) in eight ways. All are here	QR port as a library; not in the app, no phone
 android	76	linux	part	blood/pkg_zxing/zxing_tests.blood	test "a QR code, by each call" {	library reads QR; the feature is not run
@@ -1385,3 +1277,263 @@ ios	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and 
 android	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	Android words on help sheets checked on Linux; not run on Android
 windows	215	linux	part	blood/ui_app/tests/os_names.blood	test "every help sheet and its pictures, on each system: none names another	Windows words on help sheets checked on Linux; not run on Windows
 wear	80	built	part	reports/wear/linux.md	**On arm64-v8a the watch's 22 calls answer as the Rust does	replaces stale cite; app starts on emulator only, no watch; no armv7
+android	9	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	10	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	22	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	23	built	part	reports/android/ui-plan.md	| Locks when left, after 15 minutes, not in the middle of a pair	built, not seen on emulator or phone
+android	29	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	33	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	34	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	35	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	36	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	38	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	39	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	42	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	45	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	46	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	47	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	48	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	49	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	50	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	51	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	52	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	53	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	54	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	55	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	58	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	60	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	61	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	62	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	63	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	64	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	65	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	66	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	67	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	68	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	70	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	72	built	part	reports/android/ui-plan.md	| Search, sorts, kinds, folders, add, edit, retire, delete, passwords made	shared screens in the library; not seen
+android	73	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	74	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	75	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	77	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	78	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	79	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	81	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	88	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	89	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	91	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	94	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	95	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	96	built	part	reports/android/ui-plan.md	| Copy: hidden from previews, gone after 60 s	reveal/copy compile; revealed text stays in renderer caches on Android
+android	97	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	107	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	108	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	109	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	111	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	112	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	113	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	114	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	129	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	135	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	136	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	137	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	138	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	139	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	140	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	141	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	142	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	159	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	160	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	161	built	part	reports/android/ui-plan.md	**built**: the same aliases, parameters and rules (`DeviceKeys.java`)	keystore keys; StrongBox slot key missing
+android	162	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	172	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	173	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	208	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	209	built	part	reports/android/ui-plan.md	| Search, sorts, kinds, folders, add, edit, retire, delete, passwords made	shared screens in the library; not seen
+android	212	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	213	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	215	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	217	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	218	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles for Android; row not seen
+android	219	built	part	reports/android/ui-plan.md	| Its ten other languages | built (the words are packed into the app), not seen	languages packed; not seen; dark not checked
+windows	28	built	part	reports/windows/plan.md	| Keys and Windows Hello | **written**: `keys_win.blood`	keys tried on real Windows software store; Hello and TPM never ran
+android	5	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; setup not seen
+android	6	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; setup not seen
+android	7	built	part	reports/android/ui-plan.md	**seen**: two apps on one emulator found each other	joining over nearby seen on emulator only; no phone
+android	8	built	part	reports/android/ui-plan.md	**seen**: two apps on one emulator found each other	joining over nearby seen on emulator only; no phone
+android	156	built	part	reports/android/ui-plan.md	**seen**: two apps on one emulator found each other	joining over nearby seen on emulator only; no phone
+android	163	built	part	reports/android/ui-plan.md	**seen**: two apps on one emulator found each other	discovery and join seen on emulator; later sync not seen
+android	11	built	part	reports/android/ui-plan.md	**built**: the same aliases, parameters and rules (`DeviceKeys.java`)	keystore door built; banner not seen
+android	12	built	part	reports/android/ui-plan.md	**built**: the same aliases, parameters and rules (`DeviceKeys.java`)	software-key mark not seen
+android	28	built	part	reports/android/ui-plan.md	Fingerprint, face or the phone's lock (`Biometrics.kt`)	seen with a PIN on emulator; finger and face not
+android	13	built	part	reports/android/ui-plan.md	the same road, built; not seen	unlock with another device: built, not seen
+android	14	built	part	reports/android/ui-plan.md	the same road, built; not seen	unlock with another device: built, not seen
+android	19	built	part	reports/android/ui-plan.md	**built**: Camera2, its picture **seen** in the scanner	scanner picture seen on emulator; opening by itself not said
+android	20	built	part	reports/android/ui-plan.md	**built**: Camera2, its picture **seen** in the scanner	camera built; refusal/settings path not seen
+android	18	built	part	reports/android/ui-plan.md	| Open with code, picture, another device | code **seen**	code opening seen; the wrong-code messages not
+android	133	built	part	reports/android/ui-plan.md	| Open with code, picture, another device | code **seen**	chosen as a file, seen on emulator; picture: built only
+android	17	built	yes	reports/android/ui-plan.md	| Open with code, picture, another device | code **seen**	chosen file read by ZXing, seen on emulator
+android	24	built	part	reports/android/ui-plan.md	| Locks when left, after 15 minutes, not in the middle of a pair	locks when left; sleep and account switch not said
+android	32	built	part	reports/android/ui-plan.md	| Copy: hidden from previews, gone after 60 s	by toolkit; not seen
+android	99	built	part	reports/android/ui-plan.md	built, on Android's own pickers	pickers built; not seen for this row
+android	122	built	part	reports/android/ui-plan.md	built, on Android's own pickers	pickers built; not seen for this row
+android	105	built	part	reports/android/ui-plan.md	built, on Android's own pickers	file and Photos pickers; a phone's camera: none
+android	101	built	part	reports/android/ui-plan.md	| Previews of files, PDF | PDF's first page: built. A file shown large: not begun |	PDF first page only; large preview not begun
+android	106	built	no	reports/android/ui-plan.md	| Previews of files, PDF | PDF's first page: built. A file shown large: not begun |	a file shown large: not begun
+android	119	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
+android	120	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
+android	121	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
+android	127	built	part	reports/android/ui-plan.md	built, on Android's own pickers	save-as seen on emulator; this flow not seen
+android	69	built	part	reports/android/ui-plan.md	built, on Android's own pickers	open-site door built; not seen
+android	143	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	144	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	145	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	146	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	147	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	148	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	150	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	151	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	152	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	153	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	154	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	155	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	164	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	166	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	167	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	168	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	206	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	207	built	part	reports/android/ui-plan.md	the same road, built; not seen	same road as the other apps; not seen
+android	165	built	part	reports/android/ui-plan.md	| Tailcat and its relays | built, never run here	tailcat built, never run
+android	157	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	158	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	169	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	171	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	21	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	27	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	30	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	31	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	43	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	56	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	57	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	71	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	80	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	82	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	84	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	85	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	98	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	100	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	102	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	103	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	110	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	115	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	117	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	123	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	124	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	128	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	130	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	131	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	132	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	134	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	179	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	210	built	part	reports/android/ui-plan.md	- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat	shared code compiles; row not seen
+android	170	built	part	reports/android/ui-plan.md	| Reminder at 10:00 for saves that wait | built, not seen	built in Java, never seen
+android	211	built	part	reports/android/ui-plan.md	| Breach check, help pages from the web | built, not run	built, not run
+android	90	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
+android	92	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID/licence reading not begun
+android	83	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
+android	86	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
+android	87	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
+android	104	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	otpauth links, passkeys for other apps and Open with: not begun
+android	16	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
+android	174	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	not begun
+android	214	built	no	reports/decisions.md	skip iroh for now and just focus on tailcat parity (direct and	iroh is parked
+android	194	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	AutoFill not begun
+android	15	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, or a picture of one	both only begin on the emulator
+android	126	built	part	reports/android/ui-plan.md	| Picture key: drawn pictures, or a picture of one	both only begin on the emulator
+android	AND-1	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
+android	AND-2	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
+android	AND-7	built	no	reports/android/ui-plan.md	not begun. Kotlin or Java shells round the Blood core	share sheet and vulti.org links not begun
+android	AND-3	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
+android	AND-8	built	no	reports/android/ui-plan.md	| The watch (Wear OS), and it helping to unlock over Bluetooth	watch not begun
+android	AND-5	built	no	reports/android/ui-plan.md	| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime)	card/ID reading not begun
+android	AND-9	built	no	android/ui_shell/phone.blood	.Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension	PhonePhoto answers No
+android	AND-11	built	yes	android/ui_shell/java/com/vulti/blood/Main.java	getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);	not in debuggable builds; not seen on a phone
+android	AND-12	built	part	android/ui_shell/java/com/vulti/blood/Main.java	if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);	door built; not seen
+windows	183	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	184	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	185	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	186	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	187	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	188	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	189	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	190	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	191	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and native host in the installer; no browser registration or browser run
+windows	193	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	caller checked by process and place; no report file of the real-Windows run
+windows	198	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	199	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	200	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	201	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	202	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	203	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	204	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	205	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	206	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	207	built	part	windows/ui_shell/doors_win.blood	// The helpers' sockets on Windows: the browser's and the agents'.	door and vulti-mcp.exe built; no agent run reported
+windows	2	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	3	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	4	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	15	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	17	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	18	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	22	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	28	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	29	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	35	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	45	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	47	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	58	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	59	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	60	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	61	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	62	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	63	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	72	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	75	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	77	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	89	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	93	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	107	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	125	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	126	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	128	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	133	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	140	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	162	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	208	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	212	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	213	mac	part	reports/windows/needs-windows.md	| 2 | The app's scripts | **489 lines went well, 0 did not** |	walk.sh on windows-2025: no window, no Hello or TPM; whole row not asserted
+windows	72	faster	part	reports/windows/speed.md	| generatePassword | 0.28 | 0.27 | 0.97 |	core call 0.97 of Rust; real runner, app not timed
+windows	75	faster	part	reports/windows/speed.md	| totpCode | 0.61 | 0.37 | 0.60 |	core call 0.60 of Rust; real runner, app not timed
+windows	208	faster	part	reports/windows/speed.md	| passwordHealth, 1,000 logins | 41083.80 | 21983.50 | 0.54 |	core call 0.54 of Rust; real runner, app not timed
+windows	119	faster	part	reports/windows/speed.md	| loginsCsv, 1,000 logins | 2526.10 | 1881.95 | 0.75 |	core call 0.75 of Rust; real runner, app not timed
+windows	115	faster	part	reports/windows/speed.md	| planPasswordImport, 1,000 rows | 3640.20 | 3630.20 | 1.00 |	core call 1.00 of Rust: same; real runner, app not timed
+windows	45	faster	part	reports/windows/speed.md	| EntryIndex.view, a search, 1000 logins | 12.62 | 6.89 | 0.55 |	core call 0.55 of Rust; real runner, app not timed
+windows	126	faster	no	reports/windows/speed.md	| HiddenPicture.hide, 1024 x 1024 | 11422948.50 | 12384907.20 | 1.08 |	core call 1.08 of Rust, one runner run
+ios	194	built	part	ios/ext/AutoFill.m	// The iPhone's AutoFill with no Swift: the class of apple/AutoFill	extension written; not compiled by Apple, not yet in the app build
+ios	IOS-1	built	part	ios/ext/sheet.blood	// The iPhone's two forms that the Mac has not: a password that iOS asks to save	never compiled by Apple or run on a device
+ios	IOS-1	linux	part	ios/ext/check/sheet_test.c	// The page's own site with one login: one check, shown to copy from	sheet logic on a stand-in vault; Objective-C not run
+ios	IOS-2	built	part	ios/ext/sheet.blood	// The iPhone's two forms that the Mac has not: a password that iOS asks to save	never compiled by Apple or run on a device
+ios	IOS-2	linux	part	ios/ext/check/sheet_test.c	// A new login for the page. The address goes with it without its query	sheet logic on a stand-in vault
+autofill	186	built	part	ios/ext/AutoFill.m	/// A save is the Add form: the person looks at it and confirms.	iOS 26.2 'save password'; never compiled by Apple
+autofill	186	linux	part	ios/ext/check/sheet_test.c	// What iOS asks to save. A page's address is the login page	iOS save form logic on a stand-in vault
+autofill	28	built	part	ios/ext/sheet.blood	// The iPhone's two forms that the Mac has not: a password that iOS asks to save	Get in the iOS share sheet; never compiled by Apple
+autofill	28	linux	part	ios/ext/check/sheet_test.c	// The page's own site with one login: one check, shown to copy from	share sheet Get on a stand-in vault
+autofill	72	linux	part	ios/ext/check/sheet_test.c	// A generated one is shown, and another each time.	generate in the iOS share sheet, stand-in
+autofill	72	built	part	ios/ext/sheet.blood	.Add => if what == REVEAL { s.reveal = !s.reveal } else if what == GENERATE {	in the iOS share sheet; never compiled by Apple
+mac	51	mac	yes	reports/handoff/mac/ui/system-mac-11.md	- **The site's page does not crash**: 10 of 10 with 4 accounts, 10 of 10 with 2	site page opened under its letter in the Blood app
+mac	51	looks	no	reports/handoff/mac/ui/system-mac-11.md	The page is still two plain lines a row, without the Swift page	box width matches; no head, discs or dates
+mac	22	mac	part	reports/handoff/mac/ui/system-mac-11.md	**FAULT: if the save was stuck before the	Lock works; an edit under a stuck save is lost silently, 4 of 4
+mac	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
+linux	59	linux	part	reports/walks/README.md	| 4 | 2026-12-27, seeds 21015 (two devices) and 21020 (three) |	open fault: revealed value stays old after password changes; mend not applied
+mac	59	built	part	reports/walks/README.md	| open; a mend is proposed in `checks/walks/mends/reveal.patch`	a revealed value stays old after the password changes
+mac	60	built	part	reports/handoff/mac/ui/system-mac-11.md	**FAULT: if the save was stuck before the vault's own file, the edit is lost without a word**	disk that does not answer: the edit is lost, nothing said
