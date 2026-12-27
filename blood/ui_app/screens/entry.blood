@@ -152,20 +152,20 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
         .Login { id } => sheet(mut v, 460.0, c) { mut v =>
             if s.edits_found() { app.look.guide(mut v, s.t("Edit"), "", c) }
-            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+            form(mut v, rows_high(s)) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
             app.look.guide(mut v, s.item_form_title(), "", c)
             // Its title and the space under it.
-            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s) - 36.0, gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
+            form(mut v, rows_high(s) - 36.0) { mut v => item_rows(s, mut v, kind, c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .SetupKey => sheet(mut v, 400.0, c) { mut v =>
             // VaultViews.swift:1713
             app.look.guide(mut v, s.t("One-time code"), "", c)
-            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v =>
-                secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", 34.0, false, true, c)
+            form(mut v, rows_high(s)) { mut v =>
+                titled(mut v, "main", "", "", c) { mut v => secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", LINE, false, true, c) }
                 if !s.code_error.is_empty() { app.look.say(mut v, "why", s.code_error, app.look.SMALL, ui.FACE_REGULAR, c.error) }
             }
             sheet_buttons(s, mut v, "Add", .Link, s.can_save(), c, .AddKey)
@@ -177,47 +177,75 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         },
         .AskVault => sheet(mut v, 420.0, c) { mut v =>
             app.look.guide(mut v, s.t("Delete vault"), s.keeps_line(), c)
-            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) }
+            form(mut v, rows_high(s)) { mut v => titled(mut v, "main", "", "", c) { mut v => plain(s, mut v, WORD, s.t("Type DELETE"), c) } }
             sheet_buttons(s, mut v, "Delete vault", .Danger, s.can_save(), c, .DeleteVault)
         },
     }
 }
 
+/// `EntryForm` (VaultViews.swift 1241 to 1384): its boxes and rows as a Mac lays them.
 fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     let locked = !s.open.there()
     save_to(s, mut v, c)
-    if s.edits_found() { plain_row(mut v, "site", s.t("Site"), s.fields[SITE].value, c) } else { plain(s, mut v, SITE, s.t("Site"), c) }
-    plain(s, mut v, USER, s.t("Username"), c)
-    secret(s, mut v, PASSWORD, s.t("Password"), "", 34.0, false, true, c)
-    v.row("make", ui.Box { gap: 8.0 }) { mut v => say_button(s, mut v, "go", if s.generated { "Generate another" } else { "Generate password" }, .Link, true, c, .Generate); v.describe_help(s.t("Generate password")) }
-    if s.generated {
-        let n = s.style.words
-        v.row("words", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }) { mut v =>
-            app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.text)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.icon(mut v, "less", "−", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
-            app.look.icon(mut v, "more", "+", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
+    titled(mut v, "main", "", if s.edits_found() { s.t("Approve at next unlock.") } else { "" }, c) { mut v =>
+        if s.edits_found() { plain_row(mut v, "site", s.t("Site"), s.fields[SITE].value, c) } else { plain(s, mut v, SITE, s.t("Site"), c) }
+        app.look.rule(mut v, "l1", c)
+        plain(s, mut v, USER, s.t("Username"), c)
+        app.look.rule(mut v, "l2", c)
+        typed_field(s, mut v, PASSWORD, s.t("Password"), "", "", LINE, false, true, true, c)
+        app.look.rule(mut v, "l3", c)
+        if s.generated {
+            let n = s.style.words
+            v.row("words", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "t", s.words.count(n.to_u64(), "{0} words", []), app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                app.look.icon(mut v, "less", "−", "minus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.max(n - 1, 2), ..s.style } })
+                app.look.icon(mut v, "more", "+", "plus", c.primary, .Style { style: genpass.PasswordStyle { words: std.num.min(n + 1, 5), ..s.style } })
+            }
+            app.look.rule(mut v, "l4", c)
+            toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
+            app.look.rule(mut v, "l5", c)
+            toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
+            app.look.rule(mut v, "l6", c)
+            v.row("strength", ui.Box { pad: ui.Insets.xy(0.0, 8.0) }) { mut v => app.look.wrap(mut v, "t", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft) }
+            app.look.rule(mut v, "l7", c)
         }
-        toggle(s, mut v, "digits", s.t("Numbers"), s.style.digits, .Style { style: genpass.PasswordStyle { digits: !s.style.digits, ..s.style } })
-        toggle(s, mut v, "special", s.t("Special character"), s.style.special, .Style { style: genpass.PasswordStyle { special: !s.style.special, ..s.style } })
-        app.look.wrap(mut v, "strength", "${app.b.ready(s.words, genpass.strength_line(s.style))} ${s.t("Turn off what a site does not allow; add a word to make up for it.")}", app.look.SMALL, c.soft)
+        secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+        // For a new login the label and Quick access stand in the same box.
+        if !locked && !editing { app.look.rule(mut v, "l8", c); label_rows(s, mut v, c) }
     }
-    secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
-    if locked { if s.edits_found() { app.look.wrap(mut v, "later", s.t("Approve at next unlock."), app.look.SMALL, c.soft) }; return }
-    if editing { plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
-    v.row("label", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+    if locked { return }
+    if editing {
+        titled(mut v, "alternate", "", s.t("Other sites this login also signs in on, with commas between. Filling it on another site adds that site here."), c) { mut v => plain(s, mut v, ALTERNATE, s.t("Alternate sites"), c) }
+        app.look.section(mut v, "labels", "", c) { mut v => label_rows(s, mut v, c) }
+    }
+    app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
+        if s.totp is .Some(t) {
+            code_row(s, mut v, "", t, c)
+            app.look.rule(mut v, "l1", c)
+            toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
+            app.look.rule(mut v, "l2", c)
+            v.row("gone", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode) }
+        } else {
+            scan_row(s, mut v, .Setup, "", c)
+            app.look.rule(mut v, "l1", c)
+            do_row(s, mut v, "setup", "keyboard", s.t("Enter setup key"), app.look.BODY, c, .ToSetupKey)
+        }
+    }
+    app.look.section(mut v, "factors", s.t("Other two-factor"), c) { mut v => factor_rows(s, mut v, c) }
+}
+
+/// The login's label, and whether Get finds it.
+fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.row("label", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
         app.look.say(mut v, "t", s.t("Label"), app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.decorative()
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         app.look.button(mut v, "pick", app.listing.label_name(s.label, list_model.LABEL, s.words), .Link, true, c, .Menu { which: MENU_LABEL })
         v.describe_role(.PopUpButton); v.describe_name("${s.t("Label")}, ${app.listing.label_name(s.label, list_model.LABEL, s.words)}")
     }
+    app.look.rule(mut v, "quickline", c)
     toggle(s, mut v, "quick", s.t("Quick access"), s.quick, .Quick)
-    if s.totp is .Some(t) {
-        code_row(s, mut v, "", t, c)
-        toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
-        say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode)
-    } else { scan_row(s, mut v, .Setup, "", c); say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
-    factor_rows(s, mut v, c)
 }
 
 // ------------------------------------------------------------------ all

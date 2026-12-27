@@ -97,9 +97,8 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
 fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {
     sheet(mut v, s.wide(360.0), c) { mut v =>
         app.look.guide(mut v, title, "", c)
-        v.col("rows", ui.Box { gap: 8.0 }) { mut v =>
-            let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-            v.text_field("name", s.t("Folder name"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
+        v.col("rows", ui.Box { gap: 10.0 }) { mut v =>
+            app.look.section(mut v, "name", "", c) { mut v => name_field(s, mut v, s.t("Folder name"), c) }
             if s.items.taken { app.look.wrap(mut v, "taken", s.t("There is already a folder with that name here."), app.look.BODY, c.error) }
         }
         sheet_buttons(s, mut v, go, .Link, s.items_ready(), c, .Items { msg: .Go })

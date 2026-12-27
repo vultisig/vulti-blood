@@ -245,8 +245,21 @@ fn same_code(a: vault.entry.Totp, b: vault.entry.Totp) -> bool {
 /// Some pictures of a transfer have not been scanned yet.
 fn CodesIn.waits(c: CodesIn) -> bool { for b in c.batches { if b.2.len() < b.1.to_u64() { return true } }; false }
 
+/// The same in a box of its own, what is said of it under the box.
+fn scan_box(s: App, mut v: ui.View<Msg>, what: Scan, under: str, c: app.look.Ink) {
+    titled(mut v, "scanbox", "", if s.items.scan_note.is_empty() { under } else { s.items.scan_note.clone() }, c) { mut v => scan_line(s, mut v, what, c) }
+}
+
 /// The button of a form that is filled from a picture, and what is said under it.
 fn scan_row(s: App, mut v: ui.View<Msg>, what: Scan, under: str, c: app.look.Ink) {
+    v.col("scan", ui.Box { gap: 2.0 }) { mut v =>
+        scan_line(s, mut v, what, c)
+        let note = if s.items.scan_note.is_empty() { under } else { s.items.scan_note.clone() }
+        if !note.is_empty() { v.row("said", ui.Box { pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 8.0 } }) { mut v => app.look.wrap(mut v, "note", note, app.look.SMALL, c.soft) } }
+    }
+}
+
+fn scan_line(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
     let (sign, name) = match what {
         .Setup => ("qrcode.viewfinder", s.t("Scan QR code"))
         .Transfer => ("qrcode.viewfinder", s.t("Scan codes"))
@@ -254,10 +267,6 @@ fn scan_row(s: App, mut v: ui.View<Msg>, what: Scan, under: str, c: app.look.Ink
         .Card => ("camera", s.t("Scan card"))
         .Id => ("camera", s.t("Scan ID"))
     }
-    v.col("scan", ui.Box { gap: 2.0 }) { mut v =>
-        if s.items.scanning { v.row("busy", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
-        else { do_row(s, mut v, "b", sign, name, app.look.BODY, c, .Items { msg: .Scan { what } }) }
-        let note = if s.items.scan_note.is_empty() { under } else { s.items.scan_note.clone() }
-        if !note.is_empty() { app.look.wrap(mut v, "note", note, app.look.SMALL, c.soft) }
-    }
+    if s.items.scanning { v.row("busy", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v => app.look.button(mut v, "b", name, .Link, false, c, .Items { msg: .Scan { what } }) } }
+    else { do_row(s, mut v, "b", sign, name, app.look.BODY, c, .Items { msg: .Scan { what } }) }
 }

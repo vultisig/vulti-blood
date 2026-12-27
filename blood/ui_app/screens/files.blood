@@ -13,13 +13,15 @@ fn draw_file_form(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
     // FileViews.swift:53
     sheet(mut v, s.wide(380.0), c) { mut v =>
         return_key(mut v, s.items_ready(), .Items { msg: .Go })
-        v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s) - 40.0, gap: 8.0 }) { mut v =>
-            let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-            v.text_field("label", s.t("Label"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
-            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(380.0) - 140.0)
-            plain_row(mut v, "file", s.t("File"), short, c)
-            plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
-            secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c)
+        form(mut v, rows_high(s) - 40.0) { mut v =>
+            app.look.section(mut v, "label", "", c) { mut v => name_field(s, mut v, s.t("Label"), c) }
+            app.look.section(mut v, "what", "", c) { mut v =>
+                let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(380.0) - 140.0)
+                plain_row(mut v, "file", s.t("File"), short, c)
+                app.look.rule(mut v, "l", c)
+                plain_row(mut v, "size", s.t("Size"), s.file_size(size), c)
+            }
+            titled(mut v, "notes", "", "", c) { mut v => secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) }
             // FileViews.swift:39
             if s.at_locked_home() { app.look.wrap(mut v, "waits", s.t("Joins the vault at next unlock"), app.look.SMALL, c.soft) }
         }

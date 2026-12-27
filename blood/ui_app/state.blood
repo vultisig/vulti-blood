@@ -809,10 +809,17 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
 
 // --------------------------------------------------------------- messages
 
+/// The box of a sheet's form in which the field `at` is.
+fn App.box_of(s: App, at: u64) -> str {
+    if s.sheet is .Login { .. } { return "main" }
+    if at == NOTES { "notes" } else { "main" }
+}
+
 /// Where a secret field lies: every page and every sheet has its fields in one place.
 pub fn App.field_id(s: App, at: u64) -> ui.Id {
     let from = if s.sheet == .None { s.base().child("page").child("mid").child("fields") } else { s.base().child("sheet").child("in").child("mid").child("panel").child("rows") }
-    let f = from.child("t$at")
+    // In a form a field lies in a box: "main", or for the fields named here another.
+    let f = if s.sheet == .None { from.child("t$at") } else { from.child(s.box_of(at)).child("s").child("rows").child("t$at") }
     if at < TYPED && s.secure_now(at) { f.child("in") } else { f }
 }
 

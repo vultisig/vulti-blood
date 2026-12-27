@@ -26,7 +26,7 @@ Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114
 |---|---|
 | Our tests | 98 of 98: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 16, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6, `tests/get_held_tests.blood` 2, `tests/frames_b_tests.blood` 1 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 166 of 166 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 170 of 170 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -171,20 +171,20 @@ The reference is `reports/handoff/mac/ui/reference/frames`: 21 states of ours, e
 Measured on group A's grouped column (54b1e39c). All in points. Text widths are not compared, for they are estimates here.
 
 **The same now:** the column (704 from 98, 420 from 20), the inset of a box's text (10), a file's and a folder's row (51), headings (from 10, 16 high), Delete in a box of its own, rows that do something (36), footers 10 under their box.
+**Forms, of every group** (`fields.blood`: `plain`, `secret`, `typed_field`, `toggle`, `form`): the name at the left and what is typed at the right, in boxes 10 apart, rows of 36 with a line of 1 between, notes of three lines (68), the hints in empty fields, Generate password as the sign after the eye, a small switch (36 by 16). Tested in `tests/measures_tests.blood`.
+A field that draws its own caret shows it only while it has the focus; before, all of them showed one.
 
 | What still differs | Swift app | Here | Whose |
 |---|---|---|---|
 | Forms: the sheet | 470 wide, the column in it 430 from 20, the title at the left (48), 47.5 to the rows | 460 wide, 420 inside, the title in the middle | `sheet`, `guide`: group A |
-| Forms: the rows | label and field on one line in boxes, 37 apart, 10 between boxes, notes 48 high | a field of its own box each, 42 apart, notes 64 high | `fields`: group A |
 | Cancel and Save | 66 by 24, 8 apart, both at the right, 20 from the edge | Cancel at the left, Save at the right, 26 high | `sheet_buttons`: group A |
 | New Folder, Rename Folder | 470 by 245 | 360 by 149 | ours, once the sheet is there |
-| New file, Edit file | 470 by 365; File and Size in one box, 37 apart | 380 by 278; 46 apart | ours, the same |
+| New file, Edit file | 470 by 365 | 380 by 281 | ours, the same |
 | Import codes | 470 by 545 | 460 by 269 | ours, the same |
 | One-time code (setup key) | 470 by 265 | 400 wide | ours, the same |
 | "Delete folder" | the system's alert: 260 by 138, two buttons of 112 by 30 | 380 by 122 | all alerts |
 | Copy and Reveal | drawn 13 and 17.5 wide, Copy 24.5 from the box's edge | 28 by 28, 38 from it | shared row |
 | Rows of values | 37, with a copy button 38.5 | 38 | shared row |
-| Tabs of a secret key | about 86 wide each, from the left | a third of the width each | ours |
 
 Contents that were missing, found this way and mended: a new item's form said nowhere what it is for (now "Card", "Edit Wi-Fi"); the setup key's sheet has the Swift's title, label and error; Import codes offers Import only once there is something to import.
 Still missing on our pages: "Show in decoy" (group A's 138); "Let an agent change them" on the health page (group D); the title of a page is cut in the smallest window ("Password…") where the Swift's has the whole width.

@@ -58,3 +58,33 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
         }
     }
 }
+
+/// In the form of the sheet that is up.
+fn in_form(w: app.walk.Walk, path: [str]) -> ui.Rect { let all: Vec<str> = ["sheet", "in", "mid", "panel", "rows"]; for p in path { all.push(p.clone()) }; at(w, all) }
+
+test "a form: its boxes 10 apart, its rows 37, the name at the left and the text in line with it, notes of three lines, as on a Mac" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(20) { mut w =>
+            for across in [900.0f32, 460.0] {
+                w.resize(across, 900.0)
+                w.send(.AddItem { kind: item.CARD })
+                w.draw()
+                let (scan, main, notes) = (in_form(w, ["scanbox", "s", "rows"]), in_form(w, ["main", "s", "rows"]), in_form(w, ["notes", "s", "rows"]))
+                assert near(scan.h, 36.0) && near(main.y - scan.y - scan.h, 10.0) && near(notes.y - main.y - main.h, 10.0) && near(notes.h, 68.0)
+                let (first, third) = (in_form(w, ["main", "s", "rows", "t${app.ITEM}"]), in_form(w, ["main", "s", "rows", "t${app.ITEM + 2}"]))
+                assert near(first.x, main.x + 10.0) && near(first.h, 36.0) && near(third.y - first.y, 74.0)
+                w.send(.Cancel)
+                w.send(.Add)
+                w.draw()
+                let (site, user) = (in_form(w, ["main", "s", "rows", "f0"]), in_form(w, ["main", "s", "rows", "f1"]))
+                assert near(site.h, 36.0) && near(user.y - site.y, 37.0) && near(user.x, site.x)
+                let (name, field) = (in_form(w, ["main", "s", "rows", "f0", "name"]), in_form(w, ["main", "s", "rows", "f0", "in"]))
+                assert near(field.x - name.x - name.w, 8.0) && near(field.x + field.w, site.x + site.w)
+                w.send(.Cancel)
+            }
+        }
+    }
+}

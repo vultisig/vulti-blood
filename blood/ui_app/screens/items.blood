@@ -137,57 +137,69 @@ fn App.item_tabs(s: App) -> Vec<str> {
     out
 }
 
+/// `ItemForm` (ItemViews.swift 149 to 221): its boxes and rows as a Mac lays them.
 fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
-    // ItemViews.swift:149-172
     return_key(mut v, s.can_save(), .Save)
-    if kind == item.CARD { scan_row(s, mut v, .Card, "", c) }
-    if kind == item.IDENTITY { scan_row(s, mut v, .Id, "", c) }
-    if kind == item.WIFI { scan_row(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
+    if kind == item.CARD { scan_box(s, mut v, .Card, "", c) }
+    if kind == item.IDENTITY { scan_box(s, mut v, .Id, "", c) }
+    if kind == item.WIFI { scan_box(s, mut v, .Wifi, s.t("The code another phone shows to share its Wi-Fi, or the one on a router."), c) }
     if keeps_photos(kind) { photo_form(s, mut v, c) }
     let tabs = s.item_tabs()
     if !tabs.is_empty() && !app.system.ssh_signs(s) {
-        let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })
-        v.row("tabs", ui.Box { style: back, h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
-            for name in tabs {
-                let on = if kind == item.SSH { name == "SSH key" } else { name == s.items.kind_type }
-                let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
-                v.button_box(name, s.t(name), .Fill, .Fill, st, .Items { msg: .Tab { name: name.clone() } })
-                v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        app.look.section(mut v, "kinds", "", c) { mut v => v.row("in", ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>
+            // Each as wide as its words ask for, 86 as "Private key" does on a Mac.
+            let back = v.style(ui.Style { bg: .Some(c.high), radius: 6.0 })
+            v.row("tabs", ui.Box { style: back, h: .Fixed { pt: 24.0 }, w: .Hug, gap: 1.0 }) { mut v =>
+                for name in tabs {
+                    let on = if kind == item.SSH { name == "SSH key" } else { name == s.items.kind_type }
+                    let st = v.style(ui.Style { radius: 6.0, font: ui.Font.aligned(app.look.BODY, ui.FACE_REGULAR, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(8.0, 4.0) })
+                    let wide = std.num.max(v.measure_text(s.t(name), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 18.0, 85.5)
+                    v.button_box(name, s.t(name), .Fixed { pt: std.num.min(wide, (s.wide(470.0) - 64.0) / 3.0) }, .Fill, st, .Items { msg: .Tab { name: name.clone() } })
+                    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+                }
             }
-        }
+        } }
     }
-    if k.titled { plain(s, mut v, SITE, s.t("Title"), c) }
-    if app.system.draw_ssh_form(s, mut v, c) { secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c); return }
-    for f in 0..k.fields.len() {
-        let at = ITEM + f
-        if at >= TYPED { continue }
-        let label = s.t(k.fields[f].label)
-        if k.fields[f].date { date_row(s, mut v, at, label, c); continue }
-        if s.items.covered.contains(at) {
-            v.row("covered$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
-                app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
-                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.button(mut v, "show", s.t("Reveal to edit"), .Link, true, c, .Items { msg: .ToEdit { at } })
-            }
-            continue
-        }
-        if k.fields[f].choices.is_empty() { secret(s, mut v, at, label, "", 34.0, k.fields[f].multiline, k.fields[f].secret, c); continue }
-        // One of a few: a menu.
-        v.row("choice$f", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v =>
-            app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
-            v.decorative()
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let x = s.typed[at].text()
-            let shown = if x.is_empty() { "—" } else { s.t(x) }
-            app.look.button(mut v, "pick", shown, .Link, true, c, .Choose { at })
-            v.describe_role(.PopUpButton)
-            v.describe_name("$label, $shown")
-        }
+    let signs = app.system.draw_ssh_form(s, mut v, c)
+    if !signs {
+        if k.titled { app.look.section(mut v, "title", "", c) { mut v => plain(s, mut v, SITE, s.t("Title"), c) } }
+        if !k.fields.is_empty() { titled(mut v, "main", "", "", c) { mut v => for f in 0..k.fields.len() {
+            if ITEM + f >= TYPED { continue }
+            if f > 0 { app.look.rule(mut v, "l$f", c) }
+            field_line(s, mut v, f, k.fields[f], c)
+        } } }
     }
     // `NoteTextBox`, without its bar.
-    if kind == item.NOTE { secret(s, mut v, NOTES, s.t("Text"), "", 220.0, true, false, c) } else { secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) }
+    titled(mut v, "notes", "", "", c) { mut v => if kind == item.NOTE { secret(s, mut v, NOTES, s.t("Text"), "", 220.0, true, false, c) } else { secret(s, mut v, NOTES, s.t("Notes"), "", 64.0, true, false, c) } }
+}
+
+/// The row of an item's field: typed, one of a few, or a date.
+fn field_line(s: App, mut v: ui.View<Msg>, f: u64, x: item.Field, c: app.look.Ink) {
+    let at = ITEM + f
+    let label = s.t(x.label)
+    if x.date { date_row(s, mut v, at, label, c); return }
+    if s.items.covered.contains(at) {
+        v.row("covered$f", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
+            app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.button(mut v, "show", s.t("Reveal to edit"), .Link, true, c, .Items { msg: .ToEdit { at } })
+        }
+        return
+    }
+    if x.choices.is_empty() { typed_field(s, mut v, at, label, if x.hint.is_empty() { "" } else { s.t(x.hint) }, "", if x.multiline { 64.0 } else { LINE }, x.multiline, x.secret, false, c); return }
+    // One of a few: a menu.
+    v.row("choice$f", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
+        app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.decorative()
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let y = s.typed[at].text()
+        let shown = if y.is_empty() { "—" } else { s.t(y) }
+        app.look.button(mut v, "pick", shown, .Link, true, c, .Choose { at })
+        v.describe_role(.PopUpButton)
+        v.describe_name("$label, $shown")
+    }
 }
 
 /// A date: the day as it is read. Pressed, it can be typed or turned part by part, from
@@ -197,7 +209,7 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
     let x = s.typed[at].text()
     let open = s.items.date == .Some(at)
     let word = app.b.inline(s.words, label)
-    v.row("date$at", ui.Box { h: .Fixed { pt: 34.0 }, gap: 6.0, align: .Center }) { mut v =>
+    v.row("date$at", ui.Box { h: .Fixed { pt: LINE }, gap: 6.0, align: .Center }) { mut v =>
         app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let shown = if x.is_empty() { s.t("Add date") } else { app.b.readable(x, s.words.language) }

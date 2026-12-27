@@ -579,6 +579,9 @@ test "every form of an item says what it is: its kind for a new one, Edit and it
         for (kind, name) in [(item.CARD, "Card"), (item.IDENTITY, "ID"), (item.WIFI, "Wi-Fi"), (item.SECRET, "Secret key")] {
             w.send(.AddItem { kind: kind.clone() })
             assert has(seen(mut w), "AXHeading $name") && app.layout.everywhere(mut w) == ""
+            // The one field that has the focus shows a caret.
+            assert w.s.items.typing != .Some(app.NOTES) && w.type_into("Notes", "x") == "" && w.s.items.typing == .Some(app.NOTES)
+            assert w.scene.rect_of(w.s.field_id(app.NOTES)).is_some()
             w.send(.Cancel)
         }
         let it = vault.entry.Item { kind: item.WIFI, title: "Attic", fields: std.BTreeMap.new(), folder: "" }

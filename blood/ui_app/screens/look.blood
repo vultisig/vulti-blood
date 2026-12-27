@@ -137,7 +137,7 @@ pub fn icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.
 /// A symbol that opens a menu (`Menu`): a pop-up button.
 pub fn menu_icon<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .PopUpButton, move msg) }
 
-fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg) {
+fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.Color, role: ui.engine.Role, move msg: Msg, help: str = "") {
     v.stack(key, ui.Box.fixed(28.0, 28.0)) { mut v =>
         let st = v.style(ui.Style {
             radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear())
@@ -145,12 +145,16 @@ fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.C
         })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
         if !(role is .Button) { v.describe_role(role) }
+        if !help.is_empty() { v.describe_help(help) }
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
             symbol(mut v, "icon", sign, 14.0, color)
         }
     }
 }
+
+/// `icon`, and what a pointer that rests on it is told (`.help`).
+pub fn icon_with_help<Msg>(mut v: ui.View<Msg>, key: str, name: str, help: str, sign: str, color: ui.Color, move msg: Msg) { icon_as(mut v, key, name, sign, color, .Button, move msg, help) }
 
 /// A symbol on a round of its own, on the bar of a page.
 pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {

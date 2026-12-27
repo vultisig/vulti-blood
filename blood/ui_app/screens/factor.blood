@@ -13,9 +13,7 @@ fn factor_name(method: str) -> str {
 fn factor_asks(method: str) -> str { match method { "sms" => "Phone number", "email" => "Email address", "app" => "Which app", "key" => "Which key", _ => "How" } }
 
 fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.say(mut v, "factors", s.t("Other two-factor"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
-    v.describe_heading()
-    v.row("factor", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+    v.row("factor", ui.Box { h: .Fixed { pt: LINE }, align: .Center }) { mut v =>
         app.look.say(mut v, "t", s.t("Method"), app.look.BODY, ui.FACE_REGULAR, c.text)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let name = if s.factor.is_empty() { s.t("None") } else { s.t(factor_name(s.factor)) }
@@ -23,7 +21,7 @@ fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.describe_role(.PopUpButton)
         v.describe_name("${s.t("Method")}, $name")
     }
-    if !s.factor.is_empty() { plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
+    if !s.factor.is_empty() { app.look.rule(mut v, "l", c); plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
 }
 
 fn factor_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

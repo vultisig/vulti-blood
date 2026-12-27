@@ -165,3 +165,7 @@ held: the decoy's store stays when the vault's is erased~app/core/quick.blood~s/
 found: the QR sheet stays when what was found is gone~app/screens/camera.blood~s/^    if s.sheet == (Sheet.Items { sheet: .WifiCode.*//~Show QR of a network that Get found
 camera: it covers an ask that lies over it~app/screens/camera.blood~s/^        if s.asked_over() { return }$//~the camera's sheet lies well
 items: a form does not say what it is for~app/screens/items.blood~s/s.words.with("Edit {0}", \[s.t(name)\]) }$/"" }/~every form of an item says what it is
+form: its boxes stand closer~app/screens/fields.blood~s/max_h: most, gap: 10.0/max_h: most, gap: 8.0/~a form: its boxes 10 apart
+form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = 36.0/const LINE: f32 = 38.0/~a form: its boxes 10 apart
+form: a field is not found where it lies~app/state.blood~s/from.child(s.box_of(at)).child("s")/from.child("main").child("s")/~every form of an item says what it is
+form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
