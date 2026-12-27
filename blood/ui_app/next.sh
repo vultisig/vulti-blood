@@ -7,6 +7,7 @@
 # Exit 0: nothing but the functions in next.known, which is only ever to shrink. 1: something else is refused. 2: it could not be asked.
 # The first time it builds that compiler and its std, by reports/fork/fork-0.0.25 (ten minutes on 4 cores, 1.5 GB in VB_NEXT, by default
 # ~/.cache/vulti-blood-0.0.25), out of the clone and the 0.0.23 that are here where they are; after that a check takes two to three minutes.
+# A whole push on 4 cores, 2026-12-27: 12 minutes with it built, 23 when it was built on the way.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); root=$(git -C "$here" rev-parse --show-toplevel); ws=${1:?the workspace}
 fork=$root/reports/fork/fork-0.0.25
@@ -19,7 +20,12 @@ if [ ! -x "$R/fork/blood" ]; then
     mkdir -p "$R/seed" "$R/fork"
     b=$(command -v blood || true)
     if [ ! -e "$R/seed/blood" ] && [ -n "$b" ]; then case $("$b" --version) in *0.0.23*) ln -s "$b" "$R/seed/blood" ;; esac; fi
-    if [ ! -d "$R/src-fork" ] && git -C "${BLOOD_SRC:-/}" cat-file -e "$AT" 2> /dev/null; then git clone -q --no-checkout "$BLOOD_SRC" "$R/src-fork" && git -C "$R/src-fork" checkout -q "$AT"; fi
+    # A clone does not bring what no branch of a shallow one holds: that commit is asked for by its name. One that a run left half done is mended too.
+    if git -C "${BLOOD_SRC:-/}" cat-file -e "$AT" 2> /dev/null; then
+        [ -d "$R/src-fork" ] || git clone -q --no-checkout "$BLOOD_SRC" "$R/src-fork"
+        git -C "$R/src-fork" cat-file -e "$AT" 2> /dev/null || git -C "$R/src-fork" fetch -q --update-shallow "$(cd "$BLOOD_SRC" && pwd)" "$AT"
+        git -C "$R/src-fork" checkout -q "$AT"
+    fi
     bash "$fork/setup.sh" fork > "$R/setup.out" 2>&1 || { tail -5 "$R/setup.out" >&2; rm -f "$R/fork/blood"; ask "it could not be built ($R/setup.out)"; }
 fi
 [ "$(git -C "$R/src-fork" rev-parse HEAD)" = "$AT" ] || ask "$R/src-fork is not at $AT"
