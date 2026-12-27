@@ -18,7 +18,7 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 | 5 | ~~A changed network is looked for every 5 s~~ **closed** | | | row 26 |
 | 6 | ~~The library cannot read tailcat's relay map~~ **closed** (the owner, decision 52) | | | the app hands the map over; where none comes, the library's own copy: row 44 |
 
-Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time or for secrets left in memory** (row 42): not a missing feature, but Go's has been in use for years and this has not.
+Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time** (row 42; freed memory was searched, `wipes.md`): not a missing feature, but Go's has been in use for years and this has not.
 
 **Where Blood is better** is at the end; two of those a person would feel: after sleep, and on a line that loses packets.
 
