@@ -1,0 +1,56 @@
+/// Found by the walks (checks/walks, seed 100228, three devices): the app ends. RED at main 4a9a1206.
+///
+/// `setup_code` (screens/scan.blood) looks whether a text is a link by `t[0..10]`. Byte 10 may lie inside a character: a trap, which ends the app and
+/// everything that is open in it. A setup key that is typed or pasted does it, and so does a QR code that another person made, in a login's form and
+/// in the import of codes (`transfer_scanned`, the same line).
+namespace app.setup_key_tests
+
+const T0: u64 = 1766700000
+
+/// None has room for a cut at byte 10.
+const KEYS: [str; 4] = ["Zq74é漢👩‍💻", "JBSWY3DPE漢HPK3PXP", "otpauth:/é/totp", "         é"]
+
+/// The form of a new login, its setup key's sheet, this key, Add.
+fn typed(key: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        w.settle()
+        assert w.press("Enter setup key") == ""
+        w.settle()
+        assert w.s.sheet == .SetupKey && w.type_into("#0", key) == "" && w.press("Add") == ""
+        w.settle()
+        assert w.s.sheet == .SetupKey && w.s.code_error == "That isn't a valid setup key."
+        w.s.end_app()
+    }
+}
+
+test "a setup key with a character of several bytes across its tenth is refused, and the app goes on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { typed(k)? } }
+}
+
+/// A picture with this code, chosen where a setup code is wanted (`import` : where the codes of another app are).
+fn scanned(code: str, import: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert app.device.Disk.write("panel/image", std.bytes.of_str("shot.png")) && app.device.Disk.write("files/shot.png", [1, 2, 3]) && app.device.Disk.write("picture/code", std.bytes.of_str(code))
+        let what: app.Scan = if import { .Transfer } else { .Setup }
+        if import { w.send(.Items { msg: .Ask { sheet: .ImportCodes } }) } else { w.send(.Add) }
+        w.send(.Items { msg: .Scan { what: what } })
+        w.send(.Items { msg: .ScanPicture { what: what } })
+        w.settle()
+        assert !w.s.items.scan_note.is_empty() && w.s.totp.is_none()
+        w.s.end_app()
+    }
+}
+
+test "a scanned code with a character of several bytes across its tenth is refused, and the app goes on" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { scanned(k, false)? } }
+}
+test "the same in the import of codes" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for k in KEYS { scanned(k, true)? } }
+}
