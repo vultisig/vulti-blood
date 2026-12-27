@@ -1,0 +1,159 @@
+package com.vulti.blood;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Other devices of this network, by Android's own service (NsdManager, as the app's NsdHubFinder, NsdAdvertiser and NsdAutoSync), for
+ * Blood's `nearby.Nearby`: a handle for each announcement and each search, and its events until there are no more.
+ */
+final class Nearby {
+    private static final byte UP = 1, FOUND = 2, LOST = 3, FAILED = 4;
+    private static final HashMap<Long, Nearby> all = new HashMap<>();
+    private static long last;
+    /** One at a time: older versions of Android refuse a second. */
+    private static final ExecutorService resolver = Executors.newSingleThreadExecutor();
+
+    private final NsdManager nsd;
+    private final ArrayDeque<byte[]> events = new ArrayDeque<>();
+    private NsdManager.RegistrationListener told;
+    private NsdManager.DiscoveryListener seeks;
+    private volatile boolean over;
+
+    private Nearby(Context c) { nsd = c.getSystemService(NsdManager.class); }
+    private static synchronized long keep(Nearby n) { all.put(++last, n); return last; }
+    private static synchronized Nearby of(long h) { return all.get(h); }
+    private synchronized void say(byte[] e) { if (!over && events.size() < 4096) events.add(e); }
+    private static byte[] event(byte what, String name) { byte[] n = name.getBytes(StandardCharsets.UTF_8); return ByteBuffer.allocate(1 + n.length).put(what).put(n).array(); }
+    private void failed(int code) { say(ByteBuffer.allocate(5).put(FAILED).putInt(code).array()); }
+
+    /** `txt`: the record as it is on the wire, `key=value` with the length of each before it. */
+    static long announce(Context c, String name, String kind, int port, byte[] txt) {
+        Nearby n = new Nearby(c);
+        NsdServiceInfo i = new NsdServiceInfo();
+        i.setServiceName(name);
+        i.setServiceType(kind);
+        i.setPort(port);
+        for (int at = 0; at < txt.length; at += 1 + (txt[at] & 255)) {
+            String[] kv = new String(txt, at + 1, txt[at] & 255, StandardCharsets.UTF_8).split("=", 2);
+            if (!kv[0].isEmpty()) i.setAttribute(kv[0], kv.length > 1 ? kv[1] : null);
+        }
+        n.told = new NsdManager.RegistrationListener() {
+            // The name is Android's, which gives another where someone had this one.
+            @Override public void onServiceRegistered(NsdServiceInfo i) { n.say(event(UP, i.getServiceName())); }
+            @Override public void onRegistrationFailed(NsdServiceInfo i, int code) { n.failed(code); }
+            @Override public void onServiceUnregistered(NsdServiceInfo i) {}
+            @Override public void onUnregistrationFailed(NsdServiceInfo i, int code) {}
+        };
+        n.nsd.registerService(i, NsdManager.PROTOCOL_DNS_SD, n.told);
+        return keep(n);
+    }
+
+    static long look(Context c, String kind) {
+        Nearby n = new Nearby(c);
+        n.seeks = new NsdManager.DiscoveryListener() {
+            @Override public void onDiscoveryStarted(String k) {}
+            @Override public void onDiscoveryStopped(String k) {}
+            @Override public void onStartDiscoveryFailed(String k, int code) { n.failed(code); }
+            @Override public void onStopDiscoveryFailed(String k, int code) {}
+            @Override public void onServiceFound(NsdServiceInfo i) { resolver.execute(() -> n.resolve(i)); }
+            @Override public void onServiceLost(NsdServiceInfo i) { n.say(event(LOST, i.getServiceName())); }
+        };
+        n.nsd.discoverServices(kind, NsdManager.PROTOCOL_DNS_SD, n.seeks);
+        return keep(n);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void resolve(NsdServiceInfo s) {
+        if (over) return;
+        CountDownLatch done = new CountDownLatch(1);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                NsdManager.ServiceInfoCallback hears = new NsdManager.ServiceInfoCallback() {
+                    @Override public void onServiceInfoCallbackRegistrationFailed(int code) { done.countDown(); }
+                    @Override public void onServiceUpdated(NsdServiceInfo i) { if (!i.getHostAddresses().isEmpty()) { found(i, i.getHostAddresses()); done.countDown(); } }
+                    @Override public void onServiceLost() {}
+                    @Override public void onServiceInfoCallbackUnregistered() {}
+                };
+                nsd.registerServiceInfoCallback(s, Runnable::run, hears);
+                done.await(5, TimeUnit.SECONDS);
+                try { nsd.unregisterServiceInfoCallback(hears); } catch (IllegalArgumentException e) { /* it never was */ }
+            } else {
+                nsd.resolveService(s, new NsdManager.ResolveListener() {
+                    @Override public void onResolveFailed(NsdServiceInfo i, int code) { done.countDown(); }
+                    @Override public void onServiceResolved(NsdServiceInfo i) { if (i.getHost() != null) found(i, List.of(i.getHost())); done.countDown(); }
+                });
+                done.await(5, TimeUnit.SECONDS);
+            }
+        } catch (InterruptedException | RuntimeException e) { /* it is found again */ }
+    }
+
+    /** The name and the record with their lengths, then each address: 4 or 6, the port, the scope, its bytes. IPv4 first. */
+    private void found(NsdServiceInfo i, List<InetAddress> at) {
+        byte[] name = i.getServiceName().getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream txt = new ByteArrayOutputStream();
+        for (Map.Entry<String, byte[]> e : i.getAttributes().entrySet()) {
+            byte[] k = e.getKey().getBytes(StandardCharsets.UTF_8), v = e.getValue();
+            int len = k.length + (v == null ? 0 : 1 + v.length);
+            if (len > 255) continue;
+            txt.write(len);
+            txt.write(k, 0, k.length);
+            if (v != null) { txt.write('='); txt.write(v, 0, v.length); }
+        }
+        ByteBuffer out = ByteBuffer.allocate(5 + name.length + txt.size() + 23 * at.size());
+        out.put(FOUND).putShort((short) name.length).put(name).putShort((short) txt.size()).put(txt.toByteArray());
+        for (int six = 0; six < 2; six++) for (InetAddress a : at) {
+            if ((a instanceof Inet6Address) != (six == 1)) continue;
+            out.put((byte) (six == 1 ? 6 : 4)).putShort((short) i.getPort()).putInt(a instanceof Inet6Address x ? x.getScopeId() : 0).put(a.getAddress());
+        }
+        out.flip();
+        byte[] e = new byte[out.remaining()];
+        out.get(e);
+        say(e);
+    }
+
+    static byte[] next(long h) { Nearby n = of(h); if (n == null) return null; synchronized (n) { return n.events.poll(); } }
+
+    static void end(long h) {
+        Nearby n;
+        synchronized (Nearby.class) { n = all.remove(h); }
+        if (n == null) return;
+        n.over = true;
+        try { if (n.told != null) n.nsd.unregisterService(n.told); if (n.seeks != null) n.nsd.stopServiceDiscovery(n.seeks); } catch (IllegalArgumentException e) { /* it never began */ }
+    }
+
+    /** A descriptor that has a byte to read whenever the network is another; the reader's to close. */
+    static int changes(Context c) throws IOException {
+        ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+        java.io.OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]);
+        c.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+            private void say() { try { out.write(1); } catch (IOException e) { c.getSystemService(ConnectivityManager.class).unregisterNetworkCallback(this); } }
+            @Override public void onAvailable(Network n) { say(); }
+            @Override public void onLost(Network n) { say(); }
+            @Override public void onLinkPropertiesChanged(Network n, LinkProperties p) { say(); }
+        });
+        return pipe[0].detachFd();
+    }
+}

@@ -2,7 +2,7 @@
 
 2026-12-27. Decision 60: the released Windows desktop app is the bar for features and speed. Decision 61: the look is the Blood Mac app's. An EXPERIMENT for test vaults: nothing ships, no cryptographer has read the ports.
 
-**Nothing here has run on Windows.** This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
+**What ran on a real Windows, and what did not: `needs-windows.md`.** The core's cases, the app's scripts, the installer and the toolkit's test have, on GitHub's runner. All else below was seen under Wine alone. This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
 The released app says the same of itself: "nothing in platform/windows has run on Windows yet" (`WindowsPlatform.kt`), and its checklist for a real machine (`desktop/PLATFORM-TESTING.md`) has no results in it.
 
 ## Where it stands
@@ -13,14 +13,15 @@ The released app says the same of itself: "nothing in platform/windows has run o
 | The app's own scripts without a window (`walk.sh`), under Wine | **489 lines went well, 0 did not** |
 | The window under Wine | **drawn**, by Direct3D 12 and DirectWrite, and driven by clicks and keys: first page, scan, passphrase and name typed into secret fields, the vault's list. `screens/` |
 | The core's cases against the Rust, under Wine | **3,559,236 cases, 0 wrong, 0 traps**: `core.md` |
-| Started from the Start menu | one of it for each account, in its own folder, **with software keys in a file, as Android today: test vaults alone** |
+| Started from the Start menu | one of it for each account, in its own folder, with the keys below. With `VULTI_TEST_KEYS=1` software keys in a file and nobody asked, for machines without Hello: **test vaults alone**; the app never falls back to them by itself |
 | Windows' file dialogs, links, the Recycle Bin, dates, sizes, names, the person's languages; locking with the session, at sleep, at sign-out | written: `host_win.blood`, `watched.blood`, `c/system.c`. **Seen under Wine:** a picture chosen in the dialog opens the vault, and the message that Win+L sends locks it (`screens/`). The rest compiles and was not seen |
-| Keys and Windows Hello | stand-ins. **Wine cannot make a P-256 key in CNG and has no Hello**, so that code can be written here and not run once |
+| Keys and Windows Hello | **written**: `keys_win.blood`, `c/keys.c`, the released app's calls in its order, each key tried against Blood's own arithmetic when it is opened. `checks/windows/keys/` tries the port on a real Windows' software store: **27 checks of 27**. **The TPM and Hello have never run**: they need a PC with a person. Names and folder are the experiment's own |
 | Copying a password | by the toolkit. **Seen under Wine:** another program reads the password with the three marks beside it, and nothing once the app is closed. That it goes after its time: the toolkit's own test, not seen in the app |
 | Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
-| The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. It says "on this Mac": below |
-| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |
-| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; under Wine 26 checks of 26: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
+| The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. |
+| The helpers' door, and the helpers for browsers and agents | **on a real Windows, 27 checks of 27** (`checks/windows/door.sh`), by themselves and not yet with the app's window or a real browser: the browser's and the agents' helper are heard, another program and one of the same name elsewhere are not; a browser under Program Files is known by the pipe it made, one in the account's folder is not; 1 MiB and more; 80 strangers; 20 at once. In the installer |
+| Browsers' registration (registry, manifests, the extension's folder), accounts, camera, codes in photos, PDF, Wi-Fi | not begun |
+| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; under Wine 31 checks of 31, on a real Windows 26 of 26 before the helpers were in it: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
 | arm64 | not begun; the target is upstream's, cross-compile only |
 
 ## The bar: the released Windows app against the 221 rows
@@ -77,13 +78,13 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`.
 | Dialogs | `FileDialog`, Swing's folder chooser | `IFileOpenDialog` and `IFileSaveDialog`, each on a thread of its own, so that the window goes on. One that is open when the vault locks stays until the person closes it, and what they choose goes nowhere |
 | Links | `ShellExecute` after a check of the target | the same |
 | Reminder | a tray message | the same |
-| Helpers' door | AF_UNIX socket in `%LOCALAPPDATA%\Vulti`, the caller checked by its process and file | the same |
+| Helpers' door | AF_UNIX socket in `%LOCALAPPDATA%\Vulti`, the caller checked by its process and file | the same, in the experiment's folder. Blood's std has no such sockets on Windows, so `c/door.c` and `helpers/line.c` have them; `doors_win.blood` decides who comes in. Unlike there, a socket that another running app answers at is left alone. The MCP helper does not start its own newer file after an update: Windows does not let a running file be replaced |
 | Browsers | five registry keys and two manifest files | the same |
 | Accounts on one PC | `C:\Users\Public\Vulti` with its own rights | the same |
 | Camera, codes and text in pictures | Media Foundation; ZXing | Media Foundation; the packages session's ports |
 | Wi-Fi Join | WLAN API | the same |
 | Random bytes | the Rust's `getrandom` 0.4.3: `ProcessPrng` | the same call (`c/posix.c`), since Windows has no `getentropy`. **For the cryptographer to see** |
-| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); whether Windows writes no file, only Windows can show. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
+| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); on a real Windows with dumps switched on it left none, where the control left one each time. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
 
 ## The installer
 
@@ -99,8 +100,8 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 ## Order
 
 1. Done: tools, links, walks, first window, core's cases, installer.
-2. Done: drops, what a secret leaves in the renderer, the reminder. Next: keys and Hello, best with a real Windows to run them on.
-3. The helpers' door, browsers, accounts, camera, Wi-Fi.
+2. Done: drops, what a secret leaves in the renderer, the reminder. Written: keys and Hello.
+3. Done: the helpers' door. Next: browsers, accounts, camera, Wi-Fi.
 4. The table of rows, each with how it was seen; the released app beside it needs a real Windows.
 5. arm64.
 
@@ -108,5 +109,9 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 
 - Labels inside the help drawings lie too low, as on Android: the screens', not Windows'.
 - The Settings of the app are files in its folder, as on Linux: nothing in the registry.
-- The help for filling says "System Settings › General › AutoFill & Passwords", which is the Mac's. The words for Windows are in the released app's `Help.kt`; it needs a seam in the shared screens. The reminder's "saved on this Mac", where the released app says "on this computer", needs the same.
+- The words that differ by system come by `blood/ui_app/core/os.blood` and one line here, `this_os.blood`: Windows Hello, "this computer", the browser extension in the help for filling.
 - Under Wine there is no Segoe UI, so the pictures show another letter.
+
+## The released app's store (decision 67)
+
+From the session OLD AND NEW TOGETHER, read by it in the released app at v26.9; not tried here. `%LOCALAPPDATA%\Vulti\store`; since 26.7 a vault lies in `homes\0` or `homes\1`. `core/homes.blood` finds the home (its patch is not on main yet); the names inside differ from the screens' and are a map of this shell's to write. Nothing that the released app laid down is moved, renamed or deleted. Until then the app keeps its own folder.

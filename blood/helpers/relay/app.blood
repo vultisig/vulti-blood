@@ -4,7 +4,7 @@ namespace relay
 
 /// How long a started app has to open its socket, and how often that is tried.
 const START_WAIT_NS: u64 = 20000000000
-const RETRY_NS: i64 = 200000000
+const RETRY_US: u32 = 200000
 
 /// The app, as a helper sees it.
 pub service Outside {
@@ -17,14 +17,14 @@ pub service Outside {
 }
 
 /// The app's socket; with `start`, the app is started when it does not answer.
-pub fn reach(start: bool) -> Option<std.os.Fd> from {} needs { Outside, std.sys.Clock } {
+pub fn reach(start: bool) -> Option<std.os.Fd> from {} needs { Outside, std.sys.Clock, Plain } {
     if move Outside.connect() is .Some(s) { return .Some(move s) }
     if !start { return .None }
     let app = Outside.app()?
     if !Outside.launch(app) { return .None }
     let began = std.sys.Clock.now()
     while std.sys.Clock.now() - began < START_WAIT_NS {
-        std.sys.Clock.sleep(std.time.Duration { ns: RETRY_NS })
+        wait_a_moment(RETRY_US)
         if move Outside.connect() is .Some(s) { return .Some(move s) }
     }
     .None
@@ -56,15 +56,7 @@ pub fn test_socket(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env
 /// Starts `app` as `/usr/bin/open -g` does, with the program the variable
 /// `VULTI_HELPER_OPEN` names in place of `/usr/bin/open`; without it nothing is
 /// started. This experiment never opens a real app.
-pub fn open_app(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
+pub fn open_app(app: str) -> bool needs { std.sys.Env, std.sys.ProcSys, Plain } {
     let .Some(open) = std.sys.Env.var_non_empty("VULTI_HELPER_OPEN") else { return false }
-    opened(open, app)
-}
-
-fn opened(open: str, app: str) -> bool needs { std.sys.Process } {
-    let run = std.sys.command(open)
-    run.args = ["-g", app.clone()]
-    run.stdout = .Null
-    run.stderr = .Null
-    try { let _ = std.sys.Process.run_status(run)?; true } catch { std.sys.IoError { .. } => false }
+    ran(open, ["-g", app.clone()])
 }

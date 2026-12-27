@@ -1,6 +1,6 @@
 #!/bin/bash
 # runner-build.sh OUT      on Linux: every program that checks/windows/runner.sh starts on a real Windows, into OUT. After windows/pkg/toolchain/get.sh. WIN: the tools.
-# LICENSE: the text for the installer. SYMBOLS: windows/ui_shell/symbols.py's font.
+# LICENSE: the text for the installer. EXTENSION: the released app's folder extension/. SYMBOLS: windows/ui_shell/symbols.py's font.
 set -eu; here=$(cd "$(dirname "$0")" && pwd) root=$(cd "$(dirname "$0")/../.." && pwd); export WIN=${WIN:-/opt/win}; mkdir -p "$1"; out=$(cd "$1" && pwd) W=$WIN
 export BLOOD_CC=$root/windows/pkg/toolchain/cc.sh BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-4}; t=$(mktemp -d)
 c() { "$BLOOD_CC" --target=x86_64-pc-windows-msvc -O2 -fms-runtime-lib=dll -Wno-everything "$@"; }
@@ -9,9 +9,13 @@ link() { "$BLOOD_CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-
 # The app.
 (export PATH=$W/seed:$PATH BLOOD_STD_STORE=$W/std-ui BLOOD_CACHE_DIR=$W/cache/stock BLOOD_SRC=$W/src-ui UI_REV=$(git -C "$W/src-ui" rev-parse HEAD)
  "$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
- cd "$t/ws" && blood build app.main --target windows-x64 -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+ cd "$t/ws" && blood build app.main --target windows-x64 -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
+ bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+# The helpers: the installer's, and the same that go where a test's variables say.
+(export PATH=$W/seed:$PATH BLOOD_STD_STORE=$W/std-ui BLOOD_CACHE_DIR=$W/cache/stock; "$root/windows/ui_shell/helpers.sh" "$out/helpers"; IN_THE_APP=false "$root/windows/ui_shell/helpers.sh" "$out/test-helpers")
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
-for v in 0.0.1 0.0.2; do "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
+python3 "$root/mac/ui-shell/extension/own.py" make "$EXTENSION" "$out/extension"
+for v in 0.0.1 0.0.2; do HELPERS=$out/helpers "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.
 mkdir -p "$t/bin"; ln -s "$W/fork/blood" "$t/bin/blood"
 (export PATH=$t/bin:$PATH BLOOD_STD_STORE=$W/fork/std-store BLOOD_CACHE_DIR=$W/cache/fork; "$here/core.sh" build "$t/core" > "$t/core.log" 2>&1 || { tail -30 "$t/core.log"; exit 1; })
@@ -26,5 +30,5 @@ link "$t"/smoke/*.o -o "$out/smoke.exe" -ld3d12 -ldxgi -ldwrite -ldcomp -ldwmapi
 cp "$root/windows/ui_shell/c/system.c" "$t/"
 c -I"$t" -c "$here/reminder.c" -o "$t/r.o"; link "$t/r.o" -o "$out/reminder.exe"
 c -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault-control.exe"; c -DWITH -c "$here/fault.c" -o "$t/f.o"; link "$t/f.o" -o "$out/fault.exe"
-c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"
+c -c "$here/cng.c" -o "$t/k.o"; link "$t/k.o" -o "$out/cng.exe"; c -c "$here/caller.c" -o "$t/c.o"; link "$t/c.o" -o "$out/caller.exe" -lws2_32
 ls -l "$out"

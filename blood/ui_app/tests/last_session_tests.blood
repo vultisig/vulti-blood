@@ -79,13 +79,15 @@ test "a session of the vault and one of its decoy leave the files beside the slo
             let now = app.beside.kept() ?? { assert false; return }
             assert app.beside.number(now, "seen") == T0 + 9 && !now.has("news") && !now.has("newsAt") && app.device.Disk.read(app.beside.NEWS).is_none()
             if decoy {
-                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves.
-                for k in ["have", "from", "roster", "device"] { assert now.raw(k) == was.raw(k) }
+                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves. The tags' month is told from the
+                // new time, as the vault's own session tells it.
+                for k in ["have", "roster", "device"] { assert now.raw(k) == was.raw(k) }
+                assert app.beside.number(now, "seen") - app.beside.number(now, "from") == 30 * 86400 && app.beside.number(was, "seen") - app.beside.number(was, "from") == 30 * 86400
                 assert now.texts("mine") == ["waits"]
                 let key = app.device.Keys.public()
                 let (.Some(x), .Some(y)) = (app.relay.ask_of(was, key), app.relay.ask_of(now, key)) else { assert false; return }
                 let c = app.session.Contents { entries: [app.core_tests.login("ash.example", "ada", "Test-1!other", "", T0 + 6)?, app.core_tests.login("fir.example", "ada", "Test-1!late", "", T0 + 1)?] }
-                assert x.from > 0 && y.from == x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
+                assert x.from > 0 && y.from >= x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
                 c.wipe()
                 // A change in the decoy, too.
                 forget(said)

@@ -4,10 +4,8 @@
 
 ## Shown by building, not by reading
 
-- **All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network, tailcat, in one library of 10.7 MB stripped, 5.9 MB compressed (as Blood builds by default, not yet made small). The test app is 10.8 MB. Only `main.blood`, the desktop's window loop, has another in its place (`android/ui_shell/entry.blood`, some 200 lines).
-- For comparison, today's app has 33.2 MB of native libraries (`size-arm64.md`) and its Kotlin besides. Not the same thing yet: AutoFill, the camera and text reading are not in this one.
+- **All of `blood/ui_app` builds for `android-arm64`**: screens, core, network, tailcat, code reader, in one library of 12.9 MB stripped, 7.1 MB compressed. Another entry stands in the place of the desktop's window loop (`entry.blood`), and `phone.blood` with five Java files is all that is Android's own beside the toolkit.
 - **Seen on the emulator** (27 December). From a fresh install: the first-run help, home, the choice of a setup, a vault's name and a passphrase typed on Android's keyboard into secret fields, the eye, Back, and the emergency code made by the core. Then, with a test vault of 200 logins that the app's own scripts had made on Linux: the locked home, unlocking with the emergency code, the list, scrolling it, a login's page.
-- **Not seen**: making a vault to its end and opening one with the picture key (the picture's arithmetic takes many minutes there), adding or editing a login, settings, any second device.
 - The library opens the app, takes a size and steps frames on arm64 with Android 12's C library under qemu, without a trap.
 
 ## What the toolkit has for Android (upstream's, the same in `vulti/ui-all`)
@@ -26,28 +24,57 @@
 | A revealed secret | was asterisks. Now it is put into the frame's text for one present and wiped, as in the toolkit's desktop window |
 | `setInitialSnapshot` | where the app's files are and its language, before the first frame |
 
-## What is missing still
+## Against the released app (`android/` at 3f6bfc16)
 
-| | Where | Note |
-|---|---|---|
-| Keys in Android's keystore, biometrics | app | today a STAND-IN: software keys in a file. `Keys` of `blood/ui_app/core/device.blood` is the place. Needs Java for `KeyStore`, `KeyAgreement`, `BiometricPrompt`. **Blood's identity key is P-256, which the keystore can hold; what the released app does stays as it is** |
-| Pictures drawn from bytes (the picture key, photos) | app | written, not seen |
-| Waking for a job's answer | app | jobs run on two threads, but while one is out the screen looks at every frame instead of being told |
-| Clipboard, marked secret, cleared after 60 s | both | today the app's own scrap |
-| Other devices: local network, tailcat | app | the code is in the library; needs multicast and Android's network callbacks |
-| Files, photos, camera, links, share sheet, reminder | app | cases of `app.host.Host` |
-| Locking when the phone sleeps | app | `Notices` |
-| **A revealed secret keeps its letters in the renderer's caches** | toolkit | the text atlas and the table of widths keep each character that was shown, not their order. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
-| Bytes of a keystroke in JNI | toolkit | the array of one keystroke is not wiped |
-| Phone layout | screens | they already follow a width down to 340 points; the look is the Mac app's. Parity with the Kotlin app (decision 39): not compared yet. Seen: room at the top left for the Mac's window buttons; labels inside the help drawings lie too low |
-| AutoFill, credentials, the watch, widgets | app | services that Android starts by itself, without this View. They need the core through another door |
+**On Android** says what was seen on the emulator, not what a test elsewhere says. "In the library": the screens and the core of it are `blood/ui_app`'s, tested on Linux by their own session, and nobody has opened them on Android yet.
+
+| The released app | Blood on Android |
+|---|---|
+| **Keys and unlocking** | |
+| Identity, its ML-DSA seed, quick key in the keystore (`Keys.kt`) | **built**: the same aliases, parameters and rules (`DeviceKeys.java`); made on the emulator. Not yet: the second agreement key, for the vault slots in StrongBox (`SlotKey`) |
+| Fingerprint, face or the phone's lock (`Biometrics.kt`) | **built**; seen with a PIN. A finger and a face: phone |
+| First run, setup choice, name, passphrase, emergency code | **seen** |
+| Picture key: drawn pictures, or a picture of one's own | in part: both begin on the emulator |
+| Open with code, picture, another device | code **seen**, chosen as a file and read by Blood's port of ZXing; the picture and another device: built |
+| Scan with the camera | **built**: Camera2, its picture **seen** in the scanner's screen, its frames read by `pkg_zxing`. A real code before a real camera: phone |
+| Locks when left, after 15 minutes, not in the middle of a pair | built; that a pair goes on when the app is left **seen** |
+| **The vault** | |
+| List of 200, scrolling, a login's page | **seen** |
+| Search, sorts, kinds, folders, add, edit, retire, delete, passwords made, one-time codes, passkeys kept, SSH, notes, cards, IDs, Wi-Fi, health, recent, decoy, activity | in the library |
+| Copy: hidden from previews, gone after 60 s | **built** (toolkit) |
+| Files, photos, folder for backups, save as, share a code, open a site | built, on Android's own pickers; "save as" **seen** |
+| Previews of files, PDF | PDF's first page: built. A file shown large: not begun |
+| Breach check, help pages from the web | built, not run: no outside server is asked from here |
+| Reading a card or an ID by camera (PaddleOCR on ONNX Runtime), licence barcode | not begun; the readers are being ported (`reports/packages`) |
+| Reminder at 10:00 for saves that wait | built, not seen |
+| Its ten other languages | built (the words are packed into the app), not seen |
+| **Other devices** | |
+| Nearby (NSD, TCP) | **seen**: two apps on one emulator found each other by Android's own discovery, and the second joined the first's vault of 200 logins, to the end on both, one of them with real keystore keys |
+| Tailcat and its relays | built, never run here: a test reaches no public relay |
+| Unlocking with another device, sync, sharing, bots | the same road, built; not seen |
+| iroh | goes (decision 58) |
+| **What Android starts by itself** | |
+| AutoFill in browsers and apps, passkeys for other apps (Credential Manager), share sheet, `otpauth:` and `vulti.org/c` links, "Open with" | not begun. Kotlin or Java shells round the Blood core; the parked layer (`bindings.md`) serves them |
+| The watch (Wear OS), and it helping to unlock over Bluetooth | not begun here |
+| Widgets | the released app has none |
+
+**The look:** `android/ui_shell/phone.patch` changes the shared screens to the released app's: Material's type sizes, bars of 64, rows of 72 with their rounds, cards, segments, the + and the foot, from `Theme.kt` and `VaultList.kt` and beside the pictures of `docs/store/assets/play`. The words are Android's by `core/os.blood`. Done by eye so far: home, the list, a login's page, Settings. Still the Mac's: menus open at a corner, forms and sheets, a page's first row (the released app has a round and the site's name in it).
+
+**Only a real phone shows:** speed against the released app, smoothness, finger and face, StrongBox and TEE, the camera, other keyboards, TalkBack by ear, and what a phone does to an app in the background.
+
+## Missing in the toolkit
+
+| | |
+|---|---|
+| **A revealed secret in the renderer's caches** | the text atlas and the table of widths keep each character that was shown, not their order; the copy of a frame's text is freed unwiped. `UI_RUN_SECRET` is honoured on the Mac, not on Android. Before any real vault |
+| Paste by holding a finger on a field | today by the keyboard's own paste alone |
 
 ## Faults found on the way
 
 - Blood's `std` asks the running kernel, not the target, how `struct stat` is laid out. On an x86-64 emulator that translates arm64 every file then reads as no file. A phone is not affected. Told to the fork's session; `uname.c` stands in.
 
-- **Mine, mended:** letters typed quickly were lost (`te` of `test phrase nine lamps`), because the entry sent the app a message between two keystrokes, which made the tree stale. Such messages now go in only right before a frame. There is no automatic test for it yet.
+- **Mine, mended:** letters typed quickly were lost (`te` of `test phrase nine lamps`), because the entry sent the app a message between two keystrokes, which made the tree stale. Such messages now go in only right before a frame; the toolkit has a test for it.
 
 ## How it is run here
 
-There is no phone and no hardware virtualisation, so: Android 12's x86-64 emulator in software, which translates the arm64 library. Its CPU lacks one instruction the drawing needs; `emulator/f16.py` puts whole-number code in its place in the test copy alone (all 2^32 values compared with the CPU's: 0 wrong). It shows whether it works and how it looks. **It says nothing about speed or smoothness (decision 40): that needs a phone**, as do biometrics, the keystore's hardware, the camera, other keyboards, and TalkBack by ear.
+There is no phone and no hardware virtualisation, so: Android 12's x86-64 emulator in software, which translates the arm64 library. Its CPU lacks one instruction the drawing needs; `emulator/f16.py` puts whole-number code in its place in the test copy alone (all 2^32 values compared with the CPU's: 0 wrong). It shows whether it works and how it looks. Since the evening the same runs natively there: `--target android-x64`, the fork's commit f981fe0f picked onto its 0.0.23. **It says nothing about speed or smoothness (decision 40): that needs a phone**, as do biometrics, the keystore's hardware, the camera, other keyboards, and TalkBack by ear.

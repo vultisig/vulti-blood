@@ -188,6 +188,8 @@ pub fn add(at: u8, l: &VaultLog, sealed: &[u8]) {
 /// A log of the Rust's own making: some rounds of a few records and a reconcile. `u`: whose session.
 pub fn grown(r: &mut Rng, v: &V, stranger: &V, from: Option<&VaultLog>, rounds: u64) -> Arc<VaultLog> {
     let l = match from { Some(l) => VaultLog::from_bytes(json(l)).unwrap(), None => VaultLog::new() };
+    // Not `v.u`: a session remembers the list it read last, and Blood's would not be told of these.
+    let u = v.rust_session();
     for i in 0..rounds {
         for _ in 0..1 + r.below(4) {
             let mut e = entry(r);
@@ -198,10 +200,10 @@ pub fn grown(r: &mut Rng, v: &V, stranger: &V, from: Option<&VaultLog>, rounds: 
                 0 => (0..r.below(80)).map(|_| r.next() as u8).collect(),
                 1 => stranger.u.seal_entry(&stranger.v, e).unwrap(),
                 2 | 3 => v.v.seal_entry(e).unwrap(),
-                _ => v.u.seal_entry(&v.v, e).unwrap(),
+                _ => u.seal_entry(&v.v, e).unwrap(),
             });
         }
-        if !r.chance(4) { v.u.reconcile(&v.v, &l, 1000 + i).unwrap(); }
+        if !r.chance(4) { u.reconcile(&v.v, &l, 1000 + i).unwrap(); }
     }
     fresh();
     l
@@ -322,6 +324,15 @@ fn logs(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
         let (ja, jz) = (json(&a), json(&z));
         log_of(41, &ja).unwrap();
         log_says(41, &a);
+        fresh();
+        // Texts that are nearly lowercase hex, each length and place: what is read is written again letter for letter.
+        let near: Vec<String> = (0..24).map(|i| {
+            let mut t: Vec<u8> = (0..r.below(40)).map(|_| b"0123456789abcdef"[r.below(16) as usize]).collect();
+            if i % 3 != 0 && !t.is_empty() { let at = t.len() - 1 - r.below(t.len().min(9) as u64) as usize; t[at] = b"ABCDEFGg@`/:\x7f"[r.below(13) as usize]; }
+            format!("\"{i:02}\":\"{}\"", String::from_utf8(t).unwrap())
+        }).collect();
+        let near = format!("{{\"records\":{{{}}},\"retired\":{{}}}}", near.join(","));
+        if let Some(l) = log_of(42, near.as_bytes()) { log_says(42, &l); ends(42); }
         fresh();
         let sk = a.sketch();
         case("vault_log_sketch", &[], &[object(41)], b(sk.clone()));

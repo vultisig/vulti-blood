@@ -11,6 +11,7 @@
 #     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
 #     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
+#     --library FILE       a library of the bundle's own, for Contents/Frameworks: the app and AutoFill in one (mac/ext/one); again
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
 #     --team TEAM          243DQ8379V: the prefix of the app and keychain groups
 #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
@@ -26,7 +27,7 @@ set -eu
 die() { echo "bundle: $*" >&2; exit 1; }
 name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0
 exe= out= words= core= extension= icon= profile=
-lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
+lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"; : > "$lists/libraries"
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-sign) dosign=0; shift; continue ;;
@@ -35,14 +36,14 @@ while [ $# -gt 0 ]; do
         --files) files=1; shift; continue ;;
         --no-files) files=0; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
-        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
+        --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--library|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
     esac
     case "$1" in
         --exe) exe=$2 ;; --out) out=$2 ;; --name) name=$2 ;; --id) id=$2 ;; --version) version=$2 ;; --build) build=$2 ;;
         --words) words=$2 ;; --core) core=$2 ;; --extension) extension=$2 ;; --icon) icon=$2 ;; --team) team=$2 ;;
         --sign) sign=$2 ;; --profile) profile=$2 ;;
-        --helper) echo "$2" >> "$lists/helpers" ;; --plugin) echo "$2" >> "$lists/plugins" ;;
+        --helper) echo "$2" >> "$lists/helpers" ;; --plugin) echo "$2" >> "$lists/plugins" ;; --library) echo "$2" >> "$lists/libraries" ;;
     esac
     shift 2
 done
@@ -72,6 +73,7 @@ cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
 iconkey=
 if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
 while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
+while read -r l; do mkdir -p "$c/Frameworks"; cp "$l" "$c/Frameworks/"; done < "$lists/libraries"
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
 group=$team.$("$here/own-name.sh" SHARED)
 if [ $screens = 1 ]; then
@@ -170,8 +172,10 @@ if [ -n "$profile" ]; then
     case "$has" in "$team.$id"|"$team.*") ;; *) die "the profile is for $has" ;; esac
 fi
 # Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.
-for f in "$c/MacOS"/*; do strip -x "$f"; done
-# From the inside out. The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
+for f in "$c/MacOS"/* "$c/Frameworks"/*; do [ ! -f "$f" ] || strip -x "$f"; done
+# From the inside out: the libraries first. macOS loads one only into a program of the same team, so with "-" for a certificate the app with one does not start.
+while read -r l; do codesign --force --options runtime --timestamp=none --sign "$sign" "$c/Frameworks/$(basename "$l")"; done < "$lists/libraries"
+# The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
 while read -r h; do
     f=$(basename "$h"); codesign --force --options runtime --timestamp=none --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"
 done < "$lists/helpers"

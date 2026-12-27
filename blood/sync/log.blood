@@ -35,8 +35,8 @@ const IN_BATCH: str = "b:"
 /// (`mended` is not part of what it holds: whoever compares two logs leaves
 /// it out, as Rust's `==` does.)
 pub struct VaultLog {
-    /// record id (hex SHA-256 of the ciphertext) to ciphertext (hex).
-    records: std.BTreeMap<str, str> = std.BTreeMap.new(),
+    /// record id (hex SHA-256 of the ciphertext) to ciphertext.
+    records: std.BTreeMap<str, Held> = std.BTreeMap.new(),
     /// record id to `b:` and the id of the batch that retired it.
     retired: std.BTreeMap<str, str> = std.BTreeMap.new(),
     /// batch id to batch.
@@ -199,6 +199,15 @@ fn text_map(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeMap<str, str>> {
     .Some(out)
 }
 
+/// The records, of which only the bytes are kept.
+fn held_map(v: sync.vault.shares.sjson.Val) -> Option<std.BTreeMap<str, Held>> {
+    if !v.is_map() { return .None }
+    let out: std.BTreeMap<str, Held> = std.BTreeMap.new()
+    let it = v.members()
+    while it.next(v) is .Some(m) { out.insert(m.name.own()?, Held.read(m.value.own()?)) }
+    .Some(out)
+}
+
 fn text_list(v: sync.vault.shares.sjson.Val) -> Option<Vec<str>> {
     if !v.is_array() { return .None }
     let out: Vec<str> = Vec.with_capacity(v.len())
@@ -251,7 +260,7 @@ fn batch_map(v: Option<sync.vault.shares.sjson.Val>) -> Option<std.BTreeMap<str,
 pub fn VaultLog.parse(json: [u8]) -> Option<VaultLog> {
     let doc = sync.vault.shares.sjson.Doc.parse(json, sync.vault.shares.sjson.Limits {})?
     let m = doc.root().fields(LOG)?
-    .Some(VaultLog { records: text_map(m[0]?)?, retired: text_map(m[1]?)?, batches: batch_map(m[2])?, mended: false })
+    .Some(VaultLog { records: held_map(m[0]?)?, retired: text_map(m[1]?)?, batches: batch_map(m[2])?, mended: false })
 }
 
 pub fn Summary.parse(json: [u8]) -> Option<Summary> {
@@ -274,6 +283,19 @@ fn put_text_map(mut out: std.bytes.Bytes, m: std.BTreeMap<str, str>) {
         std.json.push_str(mut out, k)
         out.push_byte(':')
         std.json.push_str(mut out, v)
+    }
+    if next == '{' { out.push_byte('{') }
+    out.push_byte('}')
+}
+
+fn put_held_map(mut out: std.bytes.Bytes, m: std.BTreeMap<str, Held>) {
+    let next: u8 = '{'
+    m.for_each { k, v =>
+        out.push_byte(next)
+        next = ','
+        std.json.push_str(mut out, k)
+        out.push_byte(':')
+        v.write_json(mut out)
     }
     if next == '{' { out.push_byte('{') }
     out.push_byte('}')
@@ -328,7 +350,7 @@ fn put_batches(mut out: std.bytes.Bytes, m: std.BTreeMap<str, Batch>) {
 /// `serde_json::to_string`.
 pub fn VaultLog.write_json(log: VaultLog, mut out: std.bytes.Bytes) {
     out.push_str("{\"records\":")
-    put_text_map(mut out, log.records)
+    put_held_map(mut out, log.records)
     out.push_str(",\"retired\":")
     put_text_map(mut out, log.retired)
     put_batches(mut out, log.batches)
@@ -465,7 +487,7 @@ pub fn VaultLog.batch_count(log: VaultLog) -> u64 { log.batches.len() }
 pub fn VaultLog.add(mut log: VaultLog, sealed: [u8]) -> bool {
     let id = record_id(sealed)
     if log.retired.contains(id) { return false }
-    log.records.insert(id, std.enc.hex_str(sealed))
+    log.records.insert(id, Held.of(sealed))
     true
 }
 
@@ -494,7 +516,7 @@ fn VaultLog.delta_where(log: VaultLog, has_record: |str| -> bool, has_retired: |
     let named = Named {}
     for r in d.retired { named.add(r.value) }
     log.batches.for_each { b, batch => if named.all.contains(b) { d.batches.insert(b.clone(), batch.clone()) } }
-    log.records.for_each { id, blob => if !has_record(id) { d.records.push(blob.clone()) } }
+    log.records.for_each { id, blob => if !has_record(id) { d.records.push(blob.text()) } }
     d
 }
 
@@ -590,7 +612,7 @@ pub fn VaultLog.apply(mut log: VaultLog, vault: sync.vault.VaultPublic, delta: D
     for blob in blobs {
         let id = record_id(blob)
         if log.records.contains(id) || log.retired.contains(id) { continue }
-        log.records.insert(id, std.enc.hex_str(blob))
+        log.records.insert(id, Held.of(blob))
         applied.records_added = applied.records_added + 1
     }
     if !delta.batches.is_empty() { log.drop_unnamed_batches() }
@@ -606,12 +628,12 @@ fn VaultLog.mend(mut log: VaultLog, vault: sync.vault.VaultPublic) {
     log.mended = true
     let misnamed: Vec<str> = []
     log.records.for_each { id, blob =>
-        let good = match unhex(blob) { .Some(b) => record_id(b) == id, .None => false }
+        let good = match blob.sealed() { .Some(b) => record_id(b) == id, .None => false }
         if !good { misnamed.push(id.clone()) }
     }
     for id in misnamed {
         if log.records.remove(id) is .Some(blob) {
-            if unhex(blob) is .Some(b) { let _ = log.add(b) }
+            if blob.sealed() is .Some(b) { let _ = log.add(b) }
         }
     }
     let proven = log.proven_retired(vault)

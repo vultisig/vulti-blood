@@ -39,8 +39,8 @@ for (side, f), (rc, rest) in sorted(rows.items()):
         elif n in pf: L['upstream'].append(f'{f} | {n} | {first}')
         else: L['ours'].append(f'{f} | {n} | {first}')
 names = {'ours': 'OURS: fails on the fork, not on plain 0.0.25', 'upstream': 'fails on plain 0.0.25 too',
- 'clang23': 'needs clang 23: UNTESTED here', 'sanitizer': 'needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run',
- 'notest': 'no test for this machine (rc 2)', 'pending': 'failed, plain not run yet',
+ 'clang23': 'needs clang 23: UNTESTED here', 'sanitizer': 'needs libclang-rt-23-dev: UNTESTED in this run, see rerun/',
+ 'notest': 'holds no test, a helper file (rc 2)', 'pending': 'failed, plain not run yet',
  'other': 'no verdict: timeout, memory, refused, not compiled'}
 for k, v in L.items(): open(f'{here}/{k}.txt', 'w').write(f'# {names[k]}\n' + ''.join(x + '\n' for x in v))
 nf = sum(s == 'fork' for s, _ in rows)

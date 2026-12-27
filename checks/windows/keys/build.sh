@@ -1,0 +1,12 @@
+#!/bin/bash
+# build.sh WORKSPACE OUT.exe      keys_probe.blood in a workspace of the app (windows/ui_shell/workspace.sh), as a program: the app's `main` with five words
+# more. The workspace is changed. Needs what building the app needs.
+set -eu; here=$(cd "$(dirname "$0")" && pwd); out=$(realpath -m "$2"); for f in keys_probe door_probe; do sed "s/std\.os\.Libc\b/std.os.Libc, ui_shell.bell.Events/" "$here/$f.blood" > "$1/app/core/$f.blood"; done
+python3 - "$(find "$1/app" -name main.blood -path '*app*' | xargs grep -l 'a\[0\] == "plain"')" <<'P'
+import sys
+p = sys.argv[1]; t = open(p).read(); a = '        if a.len() == 2 && a[0] == "plain" {\n'
+if "keys_probe" not in t:
+    assert t.count(a) == 1
+    open(p, "w").write(t.replace(a, '        if a.len() == 2 && a[0] == "door" { return provide { std.sys.Threads.Live, app.doors_win.Sockets } { app.door_probe.run(a[1]) } }\n        if a.len() == 2 && a[0] == "browsers" { return provide { app.browsers_win.Registry } { app.door_probe.browsers(a[1]) } }\n' + '        if a.len() == 2 && (a[0] == "make" || a[0] == "again" || a[0] == "off") { return provide { app.keys_win.Cng } { app.keys_probe.run(a[0], a[1].replace("\\\\", "/")) } }\n' + a))
+P
+cd "$1"; blood build app.main --target windows-x64 -o "$out"

@@ -70,6 +70,7 @@ fn create_(rp_id: [u8], user_handle: [u8], user_name: [u8], user_display_name: [
             let p = move made
             defer {
                 passkey.wipe(mut p)
+                std.Vec.zeroize(mut p.user_handle)
                 std.text.zeroize(mut p.rp_id)
                 std.text.zeroize(mut p.user_name)
                 std.text.zeroize(mut p.user_display_name)

@@ -1,0 +1,50 @@
+mlkem-keygen | base | secrets 4 | instructions run 4539 | places 26 | vulti_app_vault.seal3.mlkem.sample_ntt: address 5, branch 5; vulti_app_vault.seal3.mlkem.sample_ntt4: address 16
+mlkem-keygen | q | secrets 4 | instructions run 4539 | places 26 | vulti_app_vault.seal3.mlkem.sample_ntt: address 5, branch 5; vulti_app_vault.seal3.mlkem.sample_ntt4: address 16
+mlkem-decaps | base | secrets 4 | instructions run 8388 | places 0 | none
+mlkem-decaps | q | secrets 4 | instructions run 8068 | places 0 | none
+mlkem-accept | base | secrets 4 | instructions run 8388 | places 0 | none
+mlkem-accept | q | secrets 4 | instructions run 8068 | places 0 | none
+mlkem-encaps | base | secrets 4 | instructions run 7087 | places 0 | none
+mlkem-encaps | q | secrets 4 | instructions run 7087 | places 0 | none
+mldsa-keygen | base | secrets 4 | instructions run 4295 | places 57 | vulti_app_vault.pqid.mldsa.eta_block: address 21, branch 4; vulti_app_vault.pqid.mldsa.sample_uniform4: address 32
+mldsa-keygen | q | secrets 4 | instructions run 4308 | places 57 | vulti_app_vault.pqid.mldsa.eta_block: address 21, branch 4; vulti_app_vault.pqid.mldsa.sample_uniform4: address 32
+mldsa-sign | base | secrets 4 | instructions run 6808 | places 1457 | _bzero.stub: address 2, branch 1; _memcpy.stub: address 2, branch 1; std.crypto.KeccakSponge.squeeze: address 26, branch 18; std.crypto.KeccakSponge.update: address 12, branch 18; std.crypto.KeccakSponge.update_blocks: address 19, branch 16; std.crypto.KeccakSponge.wipe: address 15; std.crypto.Shake256.finish_into_wipe: address 17, branch 6; std.crypto.keccak_absorb_blocks: address 10, branch 1; std.crypto.keccak_absorb_blocks_136: branch 4, address 21; std.crypto.keccak_f1600: address 95, branch 1; std.crypto.keccak_squeeze_blocks: address 32, branch 10; std.crypto.keccak_store_bytes: address 5, branch 7; vulti_app_vault.pqid.mldsa.absorb4: address 23, branch 8; vulti_app_vault.pqid.mldsa.add_to: address 96; vulti_app_vault.pqid.mldsa.caddq_all: address 4, branch 1; vulti_app_vault.pqid.mldsa.inv_ntt: address 95, branch 12; vulti_app_vault.pqid.mldsa.keccak4: address 138, branch 5; vulti_app_vault.pqid.mldsa.mul_to: address 6, branch 1; vulti_app_vault.pqid.mldsa.norm_exceeds: address 2, branch 1; vulti_app_vault.pqid.mldsa.ntt: address 95, branch 12; vulti_app_vault.pqid.mldsa.pack: address 12, branch 11; vulti_app_vault.pqid.mldsa.pack_hint: branch 12, address 6; vulti_app_vault.pqid.mldsa.reduce: address 4, branch 1; vulti_app_vault.pqid.mldsa.row_times: address 13, branch 2; vulti_app_vault.pqid.mldsa.sample_in_ball: address 33, branch 4; vulti_app_vault.pqid.mldsa.sample_mask: address 21, branch 2; vulti_app_vault.pqid.mldsa.sample_mask4: address 148, branch 3; vulti_app_vault.pqid.mldsa.sign_mu: branch 4, address 64; vulti_app_vault.pqid.mldsa.split_w: address 6, branch 1; vulti_app_vault.pqid.mldsa.sub_from: address 96; vulti_app_vault.pqid.mldsa.unpack: address 156, branch 7; vulti_app_vault.pqid.mldsa.vec_exceeds: address 6, branch 7
+mldsa-sign | q | secrets 4 | instructions run 6769 | places 1470 | _bzero.stub: address 2, branch 1; _memcpy.stub: address 2, branch 1; std.crypto.KeccakSponge.squeeze: address 26, branch 18; std.crypto.KeccakSponge.update: address 12, branch 18; std.crypto.KeccakSponge.update_blocks: address 19, branch 16; std.crypto.KeccakSponge.wipe: address 15; std.crypto.Shake256.finish_into_wipe: address 17, branch 6; std.crypto.keccak_absorb_blocks: address 10, branch 1; std.crypto.keccak_absorb_blocks_136: branch 4, address 21; std.crypto.keccak_f1600: address 95, branch 1; std.crypto.keccak_squeeze_blocks: address 32, branch 10; std.crypto.keccak_store_bytes: address 5, branch 7; vulti_app_vault.pqid.mldsa.absorb4: address 23, branch 8; vulti_app_vault.pqid.mldsa.add_to: address 96; vulti_app_vault.pqid.mldsa.caddq_all: address 4, branch 1; vulti_app_vault.pqid.mldsa.inv_ntt: address 95, branch 12; vulti_app_vault.pqid.mldsa.keccak4: address 138, branch 5; vulti_app_vault.pqid.mldsa.mul_to: address 6, branch 1; vulti_app_vault.pqid.mldsa.norm_exceeds: address 2, branch 1; vulti_app_vault.pqid.mldsa.ntt: address 95, branch 12; vulti_app_vault.pqid.mldsa.pack: address 12, branch 11; vulti_app_vault.pqid.mldsa.pack_hint: branch 12, address 6; vulti_app_vault.pqid.mldsa.reduce: address 4, branch 1; vulti_app_vault.pqid.mldsa.row_times: address 13, branch 2; vulti_app_vault.pqid.mldsa.sample_in_ball: address 46, branch 4; vulti_app_vault.pqid.mldsa.sample_mask: address 21, branch 2; vulti_app_vault.pqid.mldsa.sample_mask4: address 148, branch 3; vulti_app_vault.pqid.mldsa.sign_mu: branch 4, address 64; vulti_app_vault.pqid.mldsa.split_w: address 6, branch 1; vulti_app_vault.pqid.mldsa.sub_from: address 96; vulti_app_vault.pqid.mldsa.unpack: address 156, branch 7; vulti_app_vault.pqid.mldsa.vec_exceeds: address 6, branch 7
+p256-sign | base | secrets 4 | instructions run 4653 | places 0 | none
+p256-sign | q | secrets 4 | instructions run 4586 | places 0 | none
+p384-sign | base | secrets 4 | instructions run 6020 | places 0 | none
+p384-sign | q | secrets 4 | instructions run 6030 | places 0 | none
+p256-ecdh | base | secrets 4 | instructions run 2622 | places 0 | none
+p256-ecdh | q | secrets 4 | instructions run 2622 | places 0 | none
+frost-commit | base | secrets 4 | instructions run 2374 | places 0 | none
+frost-commit | q | secrets 4 | instructions run 2374 | places 0 | none
+frost-sign | base | secrets 4 | instructions run 6552 | places 0 | none
+frost-sign | q | secrets 4 | instructions run 6538 | places 0 | none
+seal-seal | base | secrets 4 | instructions run 5018 | places 0 | none
+seal-seal | q | secrets 4 | instructions run 5038 | places 0 | none
+seal-open | base | secrets 4 | instructions run 3960 | places 0 | none
+seal-open | q | secrets 4 | instructions run 3993 | places 0 | none
+s384-dkg | base | secrets 4 | instructions run 6132 | places 0 | none
+s384-dkg | q | secrets 4 | instructions run 6164 | places 0 | none
+sed-dkg | base | secrets 4 | instructions run 5437 | places 0 | none
+sed-dkg | q | secrets 4 | instructions run 5437 | places 0 | none
+aes-open-128 | base | secrets 4 | instructions run 1810 | places 0 | none
+aes-open-128 | q | secrets 4 | instructions run 1877 | places 0 | none
+aes-open-256 | base | secrets 4 | instructions run 1847 | places 0 | none
+aes-open-256 | q | secrets 4 | instructions run 1914 | places 0 | none
+aes-open-256-bad | base | secrets 4 | instructions run 620 | places 0 | none
+aes-open-256-bad | q | secrets 4 | instructions run 681 | places 0 | none
+tls-keys | base | secrets 4 | instructions run 5343 | places 26 | mlkem_mlkem.gen_matrix: address 16; mlkem_mlkem.sample_ntt: address 5, branch 5
+tls-keys | q | secrets 4 | instructions run 5235 | places 26 | mlkem_mlkem.sample_ntt: address 5, branch 5; mlkem_mlkem.sample_ntt4: address 16
+tls-shared | base | secrets 4 | instructions run 13211 | places 26 | mlkem_mlkem.gen_matrix: address 16; mlkem_mlkem.sample_ntt: address 5, branch 5
+tls-shared | q | secrets 4 | instructions run 13083 | places 26 | mlkem_mlkem.sample_ntt: address 5, branch 5; mlkem_mlkem.sample_ntt4: address 16
+tls-p256 | base | secrets 4 | instructions run 8414 | places 0 | none
+tls-p256 | q | secrets 4 | instructions run 8390 | places 0 | none
+tls-x25519 | base | secrets 4 | instructions run 2902 | places 0 | none
+tls-x25519 | q | secrets 4 | instructions run 2897 | places 0 | none
+tls-private | base | secrets 4 | instructions run 1024 | places 0 | none
+tls-private | q | secrets 4 | instructions run 1035 | places 0 | none
+nacl-shared | base | secrets 4 | instructions run 3004 | places 0 | none
+nacl-shared | q | secrets 4 | instructions run 3006 | places 0 | none
+mldsa-one | base | secrets 4 | instructions run 6804 | places 23 | vulti_app_vault.pqid.mldsa.pack_hint: branch 12, address 6; vulti_app_vault.pqid.mldsa.sample_in_ball: address 3, branch 2
+mldsa-one | q | secrets 4 | instructions run 6765 | places 23 | vulti_app_vault.pqid.mldsa.pack_hint: branch 12, address 6; vulti_app_vault.pqid.mldsa.sample_in_ball: address 3, branch 2

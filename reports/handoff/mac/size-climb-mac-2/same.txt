@@ -1,0 +1,5 @@
+functions: 17106 in the program that ships, 18498 in the one with the driver; from 280 and 280 object files
+the same in both: 17106, with 2124413 instructions that are the object's own bit for bit and 290640 that hold the address of the same thing
+not the same: 0
+in the one with the driver alone: 1392 functions, 1282700 bytes
+who answers _vulti_app_words: ['no_driver.o'] ['libvulti_keys.a(driver.o)']

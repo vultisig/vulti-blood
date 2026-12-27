@@ -767,5 +767,7 @@ fn open_backup_(h: u64, main: u64, head: [u8], mut out: [u8]) -> i32 {
 fn log_of(move b: actlog.backup.Backup) -> sync.VaultLog {
     let batches: std.BTreeMap<str, sync.Batch> = std.BTreeMap.new()
     b.log.batches.for_each { id, x => batches.insert(id.clone(), sync.Batch { ids: x.ids.clone(), ec: x.ec.clone(), pq: x.pq.clone() }) }
-    sync.VaultLog { records: b.log.records, retired: b.log.retired, batches, mended: false }
+    let records: std.BTreeMap<str, sync.Held> = std.BTreeMap.new()
+    b.log.records.for_each { id, text => records.insert(id.clone(), sync.Held.read(text)) }
+    sync.VaultLog { records, retired: b.log.retired, batches, mended: false }
 }

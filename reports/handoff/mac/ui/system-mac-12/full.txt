@@ -1,0 +1,48 @@
+== fu-1: disk full; edit, Save, OK, Cancel, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  locked after 0.03 s
+  THE HOME SAYS beside its usual words: ['Error', 'Could not save the vault', 'OK']
+  10 s later: ['Error', 'Could not save the vault', 'OK']
+  files changed: []
+  room again, free 18149376
+  after OK: the usual home
+  files changed since before the edit: [] alive True
+  unlocked; row ['amber.example, ada@mail.example', 'amber.example, ada@mail.example'] page ['ada@mail.example', 'Retire']
+  THE EDIT IS LOST
+  Lock: pressed
+  Lock again after 0.03 s; the home now: nothing
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== fu-2: disk full; edit, Save, OK, Cancel, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  locked after 0.04 s
+  THE HOME SAYS beside its usual words: ['Error', 'Could not save the vault', 'OK']
+  10 s later: ['Error', 'Could not save the vault', 'OK']
+  files changed: []
+  room again, free 18149376
+  after OK: the usual home
+  files changed since before the edit: [] alive True
+  unlocked; row ['amber.example, ada@mail.example', 'amber.example, ada@mail.example'] page ['ada@mail.example', 'Retire']
+  THE EDIT IS LOST
+  Lock: pressed
+  Lock again after 0.03 s; the home now: nothing
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== fu-1r: disk full; edit, Save, OK, Cancel, room again, Lock
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK']
+  after Cancel the page: ['ada-edited', 'Retire']
+  room again, free 18149376
+  locked after 0.03 s
+  THE HOME SAYS beside its usual words: nothing
+  10 s later: nothing
+  files changed: ['main/main.log', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5']
+  files changed since before the edit: ['main/main.log', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'] alive True
+  unlocked; row ['amber.example, ada-edited', 'amber.example, ada-edited'] page ['ada-edited', 'Retire']
+  THE EDIT IS THERE
+  Lock: pressed
+  Lock again after 0.03 s; the home now: nothing
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+SUM [('full(1)', (['Error', 'Could not save the vault', 'OK'], False)), ('full(2)', (['Error', 'Could not save the vault', 'OK'], False)), ('full(1,True)', ([], True))]

@@ -183,7 +183,10 @@ fn saves_after_reading() {
         // Blood reads records the log no longer has too, and forgets them.
         let gone: Vec<Vec<u8>> = (0..r.below(3)).map(|_| own.session.seal_entry(&own.public, &Entry { updated_at: u64::MAX, ..gen::edited(r, &next) }, r)).filter_map(Result::ok).collect();
         let mut read = left.clone();
-        read.extend(gone);
+        for g in gone {
+            let at = r.below(read.len() as u64 + 1) as usize;
+            read.insert(at, g);
+        }
         let live: Vec<u8> = left.iter().flat_map(|b| Sha256::digest(b).to_vec()).collect();
         if live.is_empty() {
             return;

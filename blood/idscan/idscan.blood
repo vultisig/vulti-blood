@@ -580,7 +580,11 @@ fn card_number(s: view str) -> Option<str> {
         end = at
     }
     let digits = digit_count(s[..end])
-    if digits >= 6 && digits <= 20 { .Some(s[..end].clone()) } else { .None }
+    if digits < 6 || digits > 20 { return .None }
+    // Not `.clone()` of a part: a wipe of that can miss a copy.
+    let own = std.text.with_capacity(end + 1)
+    own.push(s[..end])
+    .Some(own)
 }
 
 /// A month at the start of [s] (`MM/YYYY` or `MM/YY`, as a card's "Valid

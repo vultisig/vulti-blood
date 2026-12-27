@@ -76,6 +76,9 @@ both("passkey", pk); pair("passkey,hex", pk.hex().encode()); scalar("passkey.d",
 for i, x in enumerate(answers):
     both(f"z{i}", x); both(f"z{i}.prk", mac(bytes(32), x)); both(f"z{i}.name", key(x, b"vulti/quick/key/v1"))
 both("z0.host", key(z[0], b"vulti/quick/host-key/v2:bank.com")); both("z1.host", key(z[1], b"vulti/quick/host-key/v2:example.com"))
+# The names a memo keeps with their points lie one after another, as nowhere else, in the order a rebuild asks for them.
+for how, order in (("first", ["bank", "example", "card", "note", "taxes", "visa"]), ("sorted", ["bank", "card", "example", "note", "taxes", "visa"])):
+    both(f"memo.names,{how}", "".join("name:" + n for n in order).encode())
 slot = key(z[0], b"vulti/vault-slot/key/v1")
 both("slot", slot); both("slot.sub", hchacha(slot, drawn(100, 16)))
 # What stands for the answers that are not there yet, and the keys of it: the first draw. Also a new passkey's key.

@@ -221,3 +221,24 @@ Compare with `d07d9792` where it says "before". No figure below was measured by 
 - **The badge in `pages`, on the way back:** whole all the way, in 8 pictures. It followed the list, which itself was still off to the left; now it goes straight to where it will stand.
 - `sheet` and `lock` once: 6 late frames as in `d07d9792`, and **no** run of frames whose handing over takes 8 to 9 ms.
 - `mac_smoke_tests`: 9 of 9.
+
+## 5k. Strokes, signs, line pitch (`vulti/ui-text`, on `vulti/ui-all` e83a66ea; about 20 minutes)
+
+**The cause of the thin strokes is not the blend.** Measured in your pictures, `health`, same words, share of full ink summed over a word:
+
+| | Swift ÷ Blood, light | dark |
+|---|---|---|
+| 13 pt regular, black or white and their quiet grays | 1.18 | 1.35 |
+| red | 1.22 | 1.26 |
+| 13 pt semibold | 1.14 | 1.26 |
+
+Blood's own words have the same ink in both looks (508 and 506), so text already was blended as AppKit does. Swift covers pixels beside the stroke that Blood leaves empty: CoreGraphics' font smoothing, which thickens a glyph, more for a lighter ink. Blood had it off. It is on now (`47d7dd7f`). **Signs** were blended in linear light, as you said; mended in the shader (second commit).
+
+1. The shader changed: `sh pkg/ui/mac/build-metallib.sh`, then commit the two files it makes (`shaders.metallib`, `shaders_metallib.inc`) on a branch of yours from `vulti/ui-text` and name it. Without them the program compiles its shaders at every start; measure nothing before this.
+2. `mac_smoke_tests`. New lines: `text_weight: light= quiet= dark=` (send the three numbers, also if it passes) and `line_pitch`. Red before: for the first let `ui_metal_test_set_font_smoothing` set `false` whatever it is given (the ratios are then 1.00); for the second delete the line `if (pitch > 0.0f) by = …` for the second.
+3. `parity-mac-2` again on the app at `2d29ce84` with this branch: rows left of "strokes of words and signs" and of the later lines. If the first line of a wrapped text has moved, say so: it must not.
+4. Cost, this branch against e83a66ea, one after the other, three times each: `./ui-frames --seconds 6 push pages rows letters` (`work`, `submit`, late frames) and the start to the first frame. Expected: nothing per frame that can be measured. A page with accent-coloured or button text rasters those letters once more, on its first frame only. **If any of it is slower beyond the scatter, it does not go in.**
+
+Linux: whole suite 2,272 tests run, 3 fail: the known C23 one, and two that ask for the rebuilt shader library (point 1). Seven broken copies, seven caught.
+
+Not known here: the exact thickness CoreGraphics gives a coloured ink (four steps; black, white and grays are exact, red should be within 3%), and whether `kCGImageAlphaOnly` with smoothing gives the thickness AppKit has. The first test answers both.

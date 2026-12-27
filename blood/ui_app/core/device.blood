@@ -164,6 +164,13 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
         out.sort()
         out
     }
+    /// As the Mac's (`app.places`), but for the time of creation, which only macOS lets a program set.
+    fn one_time(names: [str]) {
+        let newest: i64 = 0
+        for n in names { newest = std.num.max(newest, (try { std.sys.Fs.stat("$root/$n")?.modified.ns } catch { _ => 0 })) }
+        let at = std.sys.FileTime.At { value: std.time.Timestamp { ns: newest } }
+        for n in names { let _ = try std.sys.Fs.set_times("$root/$n", at, at) }
+    }
     fn given(path: str) -> Given { given_there(path) }
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { given_whole(path, most) }
     fn changed(name: str) -> u64 {

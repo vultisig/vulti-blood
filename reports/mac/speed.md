@@ -13,7 +13,7 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 ## Two calls for the app's save (2026-12-27)
 
 - **`vaultSlotSealLog`,** on main: a slot sealed from its JSON before the log, the log's bytes and the JSON after it. For a log of 30 MB 36 to 39 ms with the base64, where the seal of a JSON that is made already takes 35 to 37 (clang 50 to 53, 37 to 49). The app has no base64, no JSON of 40 MB and no wipe of either. The Swift app does not call it.
-- **`step7/names-points.patch`,** waiting for the ports' session (it touches `blood/quick`): the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
+- **The names' points,** on main: the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
   For the owner: site names are private, and the Rust's memo does not hold them. They are never in the sealed memo; they are wiped at a clear, at a lock and when their block grows (the search of memory finds one copy while the memo lives and none after). They are found by comparing bytes, whose time depends on them; an open vault compares the same names in its list and its log already.
 
 ## A key share's public parts, a scanned code, a new seed (2026-12-27)
@@ -51,6 +51,8 @@ The timing program asks as Swift does now.
 
 **What the Swift app does in the core for one save** (`3f6bfc16`): `VaultOps.save` seals the entry, adds it to the log and reconciles (`VaultOps.swift:111`, `:104`); `VaultStore.save` opens the slot on the disk to see whether it has a newer key share (`Storage.swift:486`), makes the log into bytes (`:455`), seals the slot (`:474`) and makes the log into bytes again for its copy (`:547`); the list then makes its index (`HeldList.swift:68`).
 µs, timed as the table of all calls below. Without the disk, base64 and the slot's JSON, which are the app's.
+
+Since then, branch `vulti-wip/packed-log` (two runs of the rows at 10,000 logins, own back end): `EntryIndex.init` 0.57 and 0.56 (0.63 the run before it), `entryIndex` of a save's new list 0.39 and 0.32 (0.49), `VaultLog` rows 0.28 to 0.81, first reconcile 0.16, one save in all 0.50 and 0.56. The index sorts by a text's first eight bytes and compares the whole only where those are alike, and copies a name once when nothing in it changes.
 
 | Call | Rust | Blood | Blood / Rust | three runs | Blood, clang | clang / Rust |
 |---|--:|--:|--:|---|--:|--:|

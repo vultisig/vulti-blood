@@ -1,0 +1,21 @@
+## opened 
+   Sta:software key | But:Lock | Hea:Vulti | Pop:Sort | Pop:Show | But:Inbox | But:Settings | Tex:Search | Rad:blood test one / 1 | Rad:shared / 0 | Rad:decoy / 0 | But:Help: Your vault | Rad:Passwords / 1 | Rad:Files / 0 | Sta:No backup yet. Your keys don't hold your passwords; a backup does. | But:Back up | But:Not now | But:Password health | Hea:Recent | But:amber.example, ada@mail.example | But:reuse.example, carl | But:TestNet, Wi-Fi | But:Test Bank Visa •• 1111, Card | Hea:A | But:amber.example, ada@mail.example | Hea:R | But:reuse.example, carl | Hea:T | But:Test Bank Visa •• 1111, Card | Pop:Add | Sta:Opened with your key | But:Add device
+> click Search~0~TextField -> at 525.3,42.0
+> type amber -> 5 keys
+> click amber.example, Recent~0~Button -> at 320.0,348.5
+  the note kept by the run before, after a new start and unlock: ['first note é ✓kept by the shipped program']
+> click =Back -> at 114.0,42.0
+> click =Lock -> at 133.7,42.0
+## locked 
+   Sta:software key | Hea:VULTI | Sta:A private vault for passwords, files and 2FA codes | But:Help: How Vulti works | Tex:Site, App or File | But:Get | Pop:Add | But:Help: While locked | But:Unlock | But:Scan | Sta:Needs your key | But:Help: Unlocking | Sta:Version 26.6 (1) | But:Inbox
+> click =Unlock -> at 249.0,634.2
+> drop 320 300 SCRATCH/mac3/e104/pic.png -> UiMetalView
+> click Vault name -> at 315.8,418.1
+> type blood test one -> 14 keys
+> click =Open -> at 320.0,504.1
+> click Search~0~TextField -> at 525.3,42.0
+> type amber -> 5 keys
+> click amber.example, Recent~0~Button -> at 320.0,348.5
+  after Lock and Unlock in one run: ['first note é ✓kept by the shipped program']
+end 0
+

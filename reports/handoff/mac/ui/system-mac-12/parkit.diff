@@ -1,0 +1,31 @@
+--- parkit.m
++++ parkit.m
+@@ -8,6 +8,8 @@
+ #include <dlfcn.h>
+ #include <stdio.h>
+ #include <string.h>
++#include <mach/mach.h>
++#include <mach/mach_vm.h>
+ static FILE *out; static NSPoint g_mouse; static BOOL g_mouse_on; static NSUInteger g_down;
+ static NSWindow *mainW(void) { NSWindow *b = nil; for (NSWindow *w in NSApp.windows) if (w.isVisible && !w.sheetParent && w.frame.size.height > 400 && (!b || w.frame.size.width * w.frame.size.height > b.frame.size.width * b.frame.size.height)) b = w; return b; }
+ static NSWindow *front(void) { NSWindow *w = mainW(); while (w.attachedSheet) w = w.attachedSheet; return w; }
+@@ -39,12 +41,19 @@
+ static int my_renameatx(int x, const char *a, int y, const char *b, unsigned f) { hold("renameatx", b); return renameatx_np(x, a, y, b, f); }
+ #define SWAP(a, b) __attribute__((used)) static struct { const void *n, *o; } i_##b __attribute__((section("__DATA,__interpose"))) = { (const void *)a, (const void *)b }
+ SWAP(my_rename, rename); SWAP(my_renameat, renameat); SWAP(my_renameatx, renameatx_np);
++static NSString *scan(const char *rev) { size_t n = strlen(rev); mach_vm_address_t a = 0; mach_vm_size_t z = 0; long hits = 0; unsigned long long all = 0; char *buf = malloc(1 << 20);
++    for (;;) { vm_region_submap_info_data_64_t i; mach_msg_type_number_t c = VM_REGION_SUBMAP_INFO_COUNT_64; natural_t d = 99; if (mach_vm_region_recurse(mach_task_self(), &a, &z, &d, (vm_region_recurse_info_t)&i, &c)) break;
++        if ((i.protection & 3) == 3 && !(i.user_tag == VM_MEMORY_IOACCELERATOR)) for (mach_vm_size_t o = 0; o < z;) { mach_vm_size_t want = MIN((mach_vm_size_t)(1 << 20), z - o), got = 0; if (mach_vm_read_overwrite(mach_task_self(), a + o, want, (mach_vm_address_t)buf, &got) || !got) { o += want; continue; } if (a + o <= (mach_vm_address_t)buf && (mach_vm_address_t)buf < a + o + want) { o += want; continue; }
++            all += got; for (size_t k = 0; k + n <= got; k++) { size_t j = 0; while (j < n && buf[k + j] == rev[n - 1 - j]) j++; if (j == n) hits++; } memset(buf, 0, 1 << 20); if (o + want >= z) break; o += want - n; }
++        a += z; }
++    free(buf); return [NSString stringWithFormat:@"%ld in %llu MB", hits, all >> 20]; }
+ static NSString *run(NSArray<NSString *> *a) {
+     NSString *c = a[0], *x = a.count > 1 ? a[1] : @""; NSPoint p; NSWindow *w = front(), *m = mainW();
+     if ([c isEqual:@"size"]) { NSRect f = m.frame; double top = NSMaxY(f), W = [x doubleValue], H = [a[2] doubleValue]; f.size = NSMakeSize(W, H); f.origin.y = top - H; [m setFrame:f display:YES]; return [NSString stringWithFormat:@"%.0fx%.0f content %.0fx%.0f", m.frame.size.width, m.frame.size.height, m.contentLayoutRect.size.width, m.contentLayoutRect.size.height]; }
+     if ([c isEqual:@"at"]) { NSRect f = m.frame; NSRect s = NSScreen.screens[0].frame; [m setFrameOrigin:NSMakePoint([x doubleValue], NSMaxY(s) - [a[2] doubleValue] - f.size.height)]; return @"moved"; }
+     if ([c isEqual:@"idle"]) { double w = NSProcessInfo.processInfo.systemUptime; g_idle = [x doubleValue]; return [NSString stringWithFormat:@"%@: the clock moved %.0f s", NSStringFromClass(object_getClass(NSProcessInfo.processInfo)), NSProcessInfo.processInfo.systemUptime - w]; }
+     if ([c isEqual:@"slow"]) { g_slow = [x intValue]; strlcpy(g_only, a.count > 2 ? [a[2] UTF8String] : "", 64); fprintf(stderr, "%.3f slow %s %s\n", CFAbsoluteTimeGetCurrent(), x.UTF8String, g_only); return [NSString stringWithFormat:@"%d, syncs so far %d", g_slow, g_syncs]; }
++    if ([c isEqual:@"scan"]) return scan(x.UTF8String);
+     if ([c isEqual:@"look"]) { NSApp.appearance = [NSAppearance appearanceNamed:[x isEqual:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]; return x; }
+     if ([c isEqual:@"windows"]) { NSMutableString *s = [NSMutableString string]; for (NSWindow *v in NSApp.windows) if (v.isVisible) { NSRect f = v.frame; [s appendFormat:@"\n  %@ #%ld %.0fx%.0f at %.0f,%.0f sheet %d \"%@\" level %ld look %@", NSStringFromClass(v.class), (long)v.windowNumber, f.size.width, f.size.height, f.origin.x, f.origin.y, v.sheetParent != nil, v.title, (long)v.level, v.effectiveAppearance.name]; } return s; }
+     if ([c isEqual:@"shot"]) return picture(w, x);

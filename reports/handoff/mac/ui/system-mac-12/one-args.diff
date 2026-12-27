@@ -1,0 +1,13 @@
+diff --git a/mac/ext/one/build.sh b/mac/ext/one/build.sh
+index c31836d5..7dfb2c0b 100755
+--- a/mac/ext/one/build.sh
++++ b/mac/ext/one/build.sh
+@@ -28,7 +28,7 @@ f.write_text(t.replace("provide { SYSTEM }", "provide { " + (stand if which == "
+ f = app / "package.blood"; t = f.read_text(); n = t.replace('symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*", "vulti_app_main"')
+ if n == t: sys.exit("one: the app's package.blood is not as expected")
+ f.write_text(n)
+-if which == "linux":
++if which in ("linux", "mac"):
+     f = app / "main.blood"; t = f.read_text(); old = "        let a = std.os.args()\n"
+     if t.count(old) != 1: sys.exit("one: the app's main is not as expected")
+     f.write_text(t.replace(old, '        let a: Vec<str> = []\n        for x in (std.sys.Env.var("VULTI_ARGS") ?? "").split("\\t") { if !x.is_empty() { a.push(x.clone()) } }\n'))

@@ -1,0 +1,60 @@
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -244,55 +244,9 @@
+ pub fn main() -> u8 {
+     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+         let a = std.os.args()
+-        if a.len() == 2 && a[0] == "plain" {
+-            let p = try { app.keys.gallery(1, 512)? } catch { _ => return 5 }
+-            let .Some(b) = app.device.png_of(p) else { return 5 }
+-            return try { std.sys.Fs.write(a[1], b)?; 0 } catch { _ => 5 }
+-        }
+-        if a.len() == 2 && a[0] == "qr" { return codes(a[1]) }
+         if a.is_empty() { return provide { std.Unsafe } { real_app() } }
+-        if a.len() < 2 { say(USAGE); return 2 }
+-        let k = try { soft(a[1])? } catch { e => { say(e.why); return 5 } }
+-        // As on a Mac with real keys: what forgot to ask fails here too.
+-        k.strict = true
+-        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+-        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+-        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+-        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+-        defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
+-        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+-        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+-        let folder = a[1].clone()
+-        let scripts = a[2..].to_vec()
+-        let walks = a[0] == "walk"
+-        provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table) } {
+-            let bell = ui_shell.bell.Bell.new()
+-            let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
+-            // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
+-            let ways = std.sys.Env.var("VULTI_NET")
+-            provide { std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+-                let store = app.net_identity.test_store()
+-                let held = if ways.is_some() { app.net_identity.read(store) } else { app.net_identity.Held {} }
+-                defer held.wipe()
+-                let way: Option<road.Road> = if ways is .Some(w) {
+-                    let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+-                    app.by_proxy(mut o)
+-                    o.local = w.contains("l")
+-                    o.tailcat = w.contains("t")
+-                    o.relay_only = w.contains("r")
+-                    app.for_tests(mut o, std.sys.Env.var("VULTI_KIND"), std.sys.Env.var("VULTI_PORT"))
+-                    o.area = if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }
+-                    o.roots = std.sys.Env.var("VULTI_ROOTS") ?? ""
+-                    .Some(provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } })
+-                } else { .None }
+-                // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
+-                if walks { if way is .Some(w) { for _ in 0..400u64 { if w.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } } }
+-                // One `provide` for both: two would be two of the window and of all it calls.
+-                let code = provide { app.link.Either(way, held, store, std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called), std.Unsafe } { go(walks, folder, scripts, a.len(), bell) }
+-                if move way is .Some(w) { w.close() }
+-                code
+-            }
+-        }
++        say(USAGE)
++        2
+     }
+ }
+ 

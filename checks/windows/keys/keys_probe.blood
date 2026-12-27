@@ -1,0 +1,100 @@
+// keys-port.exe make|again|off FOLDER      windows/ui_shell/keys_win.blood against Windows' own key store, under names of this test's own. `make`: new keys,
+// tried; `again`: another process has the same identity; `off`: they are deleted. Whoever is asked for the person says yes or no by a stand-in: Windows Hello
+// is NOT in this. runner-build.sh puts a `main` that calls `run` in the place of the app's. Prints no key, seed or shared value.
+namespace app.keys_probe
+
+layer Says(yes: bool): app.keys_win.Check { fn ask(_reason: str) -> bool { yes } }
+
+fn say(t: str) needs { std.sys.Stdio } { app.say(t) }
+struct Tally { good: u64 = 0, bad: u64 = 0 }
+fn Tally.ok(mut t: Tally, what: str, is: bool) needs { std.sys.Stdio } { if is { t.good += 1; say("ok   $what") } else { t.bad += 1; say("FAIL $what") } }
+
+pub fn run(what: str, folder: str) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.os.Libc, app.keys_win.Cng, key_shares.Vc } {
+    let t = Tally {}
+    let names = app.keys_win.Names { device: "Vulti Blood port test device", identity: "Vulti Blood port test identity", folder: "$folder/secrets" }
+    let all = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
+    let (mine, other) = (std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false))
+    if what == "off" {
+        for x in [(names.device, 0u32), (names.identity, 1u32)] {
+            let why: [i32; 1] = [0]
+            let k = app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why)
+            if k != 0 { app.keys_win.Cng.end(k, 1) }
+            t.ok("it was there, and is gone", k != 0 && app.keys_win.Cng.key(x.1, 1, 0, std.bytes.of_str(x.0), mut why) == 0 && why[0] == 0)
+        }
+    } else {
+        provide { Says(true), app.keys_win.Real(names, all, mine) } {
+            if what == "make" {
+                let none = app.device.Keys.begin(true)
+                t.ok("a device that holds a vault and has no keys is told so: ${if none is .Lost { missing } { missing.len() } else { 0 }} missing", none is .Lost { .. })
+                t.ok("and nothing was made", app.device.Keys.public().is_empty() && (try std.sys.Fs.stat("$folder/secrets")) is .Err(_))
+            }
+            let said = app.device.Keys.begin(what == "again")
+            t.ok("the keys are there", said == .Ready)
+            if said is .Unavailable { status } { say("     Windows said $status") }
+            let (id, own, public) = (app.device.Keys.identity(), app.device.Keys.identity_key(), app.device.Keys.public())
+            t.ok("the identity has its 2,017 bytes", id.len() == 2017 && own.len() == 65 && public.len() == 65)
+            if what == "make" { let _ = try std.sys.Fs.write("$folder/identity", id) } else { t.ok("it is the one from before", (try { std.sys.Fs.read("$folder/identity")? } catch { _ => [] }) == id) }
+            say("     Windows Hello says it can ask here: ${app.keys_win.Cng.person(0, []) == 1}")
+            say("     in the TPM: ${app.device.Keys.enclave()}")
+            let raw: [u8; 256] = [0; 256]
+            let (same, refused, rounds) = (0u64, 0u64, 50u64)
+            for _ in 0..rounds {
+                let _ = try key_shares.fill_bytes(mut raw)
+                let from = quick.Rng.of(raw)
+                let Ok(k) = move (try quick.SoftwareDeviceKey.generate(mut from)) else { continue }
+                defer k.wipe()
+                let (point, want, got): ([u8; 65], [u8; 32], [u8; 32]) = ([0; 65], [0; 32], [0; 32])
+                let _ = try k.public_key(false, mut point)
+                let _ = try k.ecdh(public, mut want)
+                app.device.Keys.done()
+                if !app.device.Keys.ecdh(point, mut got) && got == [0; 32] { refused += 1 }
+                if app.device.Keys.person("test") && app.device.Keys.ecdh(point, mut got) && got == want { same += 1 }
+                std.mem.volatile_zero_slice(mut want); std.mem.volatile_zero_slice(mut got)
+            }
+            t.ok("$same of $rounds shared values are the other side's", same == rounds)
+            t.ok("$refused of $rounds are refused before the person is asked", refused == rounds)
+            let off: [u8; 65] = [4; 65]
+            let got: [u8; 32] = [0; 32]
+            t.ok("a point that is on no curve gives nothing", !app.device.Keys.ecdh(off, mut got) && got == [0; 32])
+            app.device.Keys.keep()
+            t.ok("a check that is kept holds for another thread", provide { app.keys_win.Real(names, all, other) } { app.device.Keys.ecdh(public, mut got) })
+            app.device.Keys.let_go()
+            t.ok("until the vault is locked", !app.device.Keys.ecdh(public, mut got))
+            t.ok("a person who says no opens nothing", provide { Says(false), app.keys_win.Real(names, all, other) } { !app.device.Keys.person("test") && !app.device.Keys.ecdh(public, mut got) })
+            std.mem.volatile_zero_slice(mut got)
+            let good: u64 = 0
+            for i in 0..rounds {
+                let m = std.bytes.of_str("message $i")
+                let sig: [u8; 64] = [0; 64]
+                let der = app.device.Keys.sign(m)
+                if (try key_shares.p256.sig_of_der(der, mut sig)) is .Ok(_) && app.keys_win.Cng.verify(own, std.crypto.sha256(m), sig) == 1 { good += 1 }
+            }
+            t.ok("$good of $rounds signatures of the identity verify", good == rounds)
+            let seed = app.device.Keys.seed()
+            t.ok("the seed has 32 bytes", seed.len() == 32)
+            seed.zeroize()
+        }
+        // What is sealed is damaged: nothing opens, and nothing is made in its place.
+        if what == "again" {
+            for name in ["identity.pq.v1", "identitykey.provider"] {
+                let path = app.keys_win.place(names.folder, name)
+                let was = try { std.sys.Fs.read(path)? } catch { _ => [] }
+                let b = was.clone()
+                if b.len() > 40 { b[b.len() / 2] ^= 1 }
+                let _ = try std.sys.Fs.write(path, b)
+                let fresh = std.sync.Shared.new_mutex<app.keys_win.All>(app.keys_win.All {})
+                let said = provide { Says(true), app.keys_win.Real(names, fresh, other) } { app.device.Keys.begin(false) }
+                t.ok("a damaged file is not taken for one that is missing", said is .Unavailable { .. } && (try { std.sys.Fs.read(path)? } catch { _ => [] }) == b)
+                let _ = try std.sys.Fs.write(path, was)
+                std.sync.Shared.with_mutex<app.keys_win.All, ()>(fresh, |mut x: app.keys_win.All| x.end())
+                std.sync.Shared.release_mutex<app.keys_win.All>(move fresh)
+            }
+        }
+    }
+    std.sync.Shared.with_mutex<app.keys_win.All, ()>(all, |mut x: app.keys_win.All| x.end())
+    std.sync.Shared.release_mutex<app.keys_win.All>(move all)
+    std.sync.Shared.release_mutex<bool>(move mine)
+    std.sync.Shared.release_mutex<bool>(move other)
+    say("${t.good} good, ${t.bad} bad")
+    if t.bad == 0 { 0 } else { 1 }
+}

@@ -1,0 +1,70 @@
+== base: Lock with nothing held; a made-up password of the vault looked for in the program's own memory
+  open: 3 in 997 MB
+  at the locked home: True
+  locked, 2 s: 0 in 998 MB
+  locked, 12 s: 0 in 924 MB
+== nv-activity.bin-1: Retire, the rename to activity.bin never comes back, Lock
+  open, the made-up password in memory: 3 in 997 MB
+  Lock: pressed
+  locked after 2.18 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  2 s after the locked home: 3 in 1011 MB ; the home: nothing new
+  30 s after the locked home: 3 in 997 MB ; the home: nothing new
+  90 s after the locked home: 3 in 946 MB ; the home: nothing new
+   NOT THERE Vault name
+  Unlock in the same program: asks for the name False
+  stopped with SIGTERM in 0.0 s
+  files changed on the disk: {'changed': [], 'gone': [], 'new': ['main/.activity.bin.blood-tmp-84366-14498917506225742815']}
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+  next start, the home says: nothing new
+  unlocked: True ; rows of the entry in the list: 2 (0: it is retired)
+  THE EDIT IS LOST
+== nv-roster.json-1: Retire, the rename to roster.json never comes back, Lock
+  open, the made-up password in memory: 3 in 979 MB
+  Lock: pressed
+  locked after 3.0 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  2 s after the locked home: 3 in 980 MB ; the home: nothing new
+  30 s after the locked home: 3 in 914 MB ; the home: nothing new
+  90 s after the locked home: 3 in 795 MB ; the home: nothing new
+   NOT THERE Vault name
+  Unlock in the same program: asks for the name False
+  stopped with SIGTERM in 0.0 s
+  files changed on the disk: {'changed': ['main/activity.bin'], 'gone': [], 'new': ['main/.roster.json.blood-tmp-90316-8425567174594875850']}
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+  next start, the home says: nothing new
+  unlocked: True ; rows of the entry in the list: 2 (0: it is retired)
+  THE EDIT IS LOST
+== nv-slots-1: Retire, the rename to slots/ never comes back, Lock
+  open, the made-up password in memory: 3 in 987 MB
+  Lock: pressed
+  locked after 2.43 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  2 s after the locked home: 3 in 997 MB ; the home: nothing new
+  30 s after the locked home: 3 in 813 MB ; the home: nothing new
+  90 s after the locked home: 3 in 835 MB ; the home: nothing new
+   NOT THERE Vault name
+  Unlock in the same program: asks for the name False
+  stopped with SIGTERM in 0.0 s
+  files changed on the disk: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': ['slots/.3ce5b96f7de8c9ed7faab4d345e890849560fa3b517614273ffa7edef73fa775.blood-tmp-95437-0']}
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+  next start, the home says: nothing new
+  unlocked: True ; rows of the entry in the list: 2 (0: it is retired)
+  THE EDIT IS LOST
+== nv-main.log-1: Retire, the rename to main.log never comes back, Lock
+  open, the made-up password in memory: 3 in 987 MB
+  Lock: pressed
+  locked after 2.27 s; only the list, as always
+  the locked home says beside its usual words: nothing
+  2 s after the locked home: 3 in 1002 MB ; the home: nothing new
+  30 s after the locked home: 3 in 813 MB ; the home: nothing new
+  90 s after the locked home: 3 in 842 MB ; the home: nothing new
+   NOT THERE Vault name
+  Unlock in the same program: asks for the name False
+  stopped with SIGTERM in 0.0 s
+  files changed on the disk: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': ['main/.main.log.blood-tmp-2293-0']}
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+  next start, the home says: nothing new
+  unlocked: True ; rows of the entry in the list: 2 (0: it is retired)
+  THE EDIT IS LOST
+SUM [('base()', None), ('never("activity.bin",1)', False), ('never("roster.json",1)', False), ('never("slots/",1)', False), ('never("main.log",1)', False)]

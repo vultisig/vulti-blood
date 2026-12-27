@@ -128,7 +128,8 @@ fn home(s: app.App, page: str, username: str) -> str {
 /// What the vault or the store has to say before anybody is asked: an answer, or what the person is asked first.
 fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let open = s.open.there()
-    let has = s.has_main || open
+    // A vault of its own, or logins that somebody shares with it (`hasVault`).
+    let has = s.gets() || open
     match w {
         .Status => .Err(.Status { locked: .Some(!open) })
         .Query { host } => {
@@ -148,7 +149,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
             if password.is_empty() { return .Err(fail_with("Not a site")) }
             let h = site(host) ?? { return .Err(fail_with("Not a site")) }
             // The page it was saved on is the login's Site, as the Add form has it.
-            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: vault.text.own(password) })) }
+            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: vault.text.own(password), shared: s.only_shared() })) }
             .Ok(ask(s.words.with("Save {0}", [h])))
         }
         .Edit { host, before, username, password, site: to } => {

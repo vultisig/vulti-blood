@@ -3,14 +3,15 @@
 #   mac/blood-ffi/residue_calls_broken.sh [scratch folder]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); t=${1:-$here/../../target/mac-calls-broken}; mkdir -p "$t"; bad=0 n=0
+now=; [ "$(uname)" = Darwin ] || now=-Wl,-z,now
 while read -r fn file edit; do
     n=$((n + 1))
     [ -n "$edit" ] || edit="/^pub fn vb_mac_$fn(/,/^}/s/^    defer [a-z.]*cover_[a-z]*()\$//"
     ( d=$t/$fn; mkdir -p "$d/cache"; export BLOOD_CACHE_DIR="$d/cache"
       if "$here/build.sh" -o "$d" --edit "$edit" "mac/$file.blood" > "$d/log" 2>&1 \
-          && cc -O2 -I"$d" "$here/residue_calls.c" "$d/libvulti_blood.a" -o "$d/calls" -lm -lpthread -ldl; then
+          && cc -O2 -I"$d" "$here/residue_calls.c" "$d/libvulti_blood.a" -o "$d/calls" $now -lm -lpthread -ldl; then
           "$d/calls" > "$d/out" || true
-          if grep "NOT ALLOWED" "$d/out" | grep -q "^  $fn "; then echo "caught $fn"; else echo "MISSED $fn"; fi
+          if grep "NOT ALLOWED" "$d/out" | grep -q "^  ${fn%_long} "; then echo "caught $fn"; else echo "MISSED $fn"; fi
       else echo "NOT BUILT $fn"; tail -3 "$d/log"; fi > "$t/$fn.said"; rm -rf "${d:?}" ) &
     [ $((n % ${JOBS:-3})) -ne 0 ] || wait
 done <<L
@@ -25,6 +26,10 @@ quick_store_find_with_files_begin quick_calls
 quick_store_upsert_edit_begin quick_calls
 totp_from_secret mac s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut [ia])$//
 activity_event activity
+passkey_create passkeys s/^                std.*zeroize(mut p.user_[a-z_]*)$//
+entry_index_files_in list /^pub fn vb_mac_entry_index_files_in(/,/^}/s/^    defer std.text.zeroize(mut f)$//
+setup_session_new sessions s/^    s.context.zeroize()$//
+totp_from_secret_long wire s/std.num.min(from + 46, b.len())/b.len()/
 pending_password entries s/let .Some(same) = i.text_is(saved) else { return NONE }/let .Some(p) = i.text() else { return NONE }; let same = std.bytes.eq(std.bytes.of_str(p), saved)/
 is_emergency_key emergency /^pub fn vb_mac_is_emergency_key(/,/^}/s/^    defer .*$//
 vault_slot_derive_begin slots s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut [a-z]*)$//

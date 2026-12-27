@@ -12,8 +12,7 @@ pub fn UnlockedVault.known_authenticated(u: UnlockedVault, place: u64) -> bool {
 
 /// One record of a log on its way into the session: opened by any thread, put in by one.
 pub struct Ahead {
-    sealed: Vec<u8> = []
-    /// Its name as `open_record_cached` makes it.
+    /// Its name, as `open_record_cached` makes it when it is the log's too; else it is not opened here.
     id: str = ""
     entry: vault.entry.Entry = vault.entry.Entry {}
     authenticated: bool = false
@@ -47,9 +46,9 @@ fn UnlockedVault.open_record_ready(u: UnlockedVault, ready: vault.seal3.Ready, s
 }
 
 /// Opens `a`, or leaves it: a record that is refused is asked for again, and refused, in its turn.
-pub fn UnlockedVault.open_ahead(u: UnlockedVault, ready: vault.seal3.Ready, mut a: Ahead) {
-    a.id = std.enc.hex_str(std.crypto.sha256(a.sealed))
-    let opened = try u.open_record_ready(ready, a.sealed)
+pub fn UnlockedVault.open_ahead(u: UnlockedVault, ready: vault.seal3.Ready, sealed: [u8], mut a: Ahead) {
+    if std.enc.hex_str(std.crypto.sha256(sealed)) != a.id { return }
+    let opened = try u.open_record_ready(ready, sealed)
     if move opened is .Ok(x) {
         let (entry, authenticated) = move x
         a.authenticated = authenticated
@@ -66,4 +65,9 @@ pub fn UnlockedVault.keep_ahead(mut u: UnlockedVault, mut a: Ahead) {
         u.kept.push(Kept { entry: a.entry.twin(), authenticated: a.authenticated })
     }
     zeroize_entry(mut a.entry)
+    a.entry = vault.entry.Entry {}
+    a.opened = false
 }
+
+/// Room for `n` opened records more: the list at its size at once.
+pub fn UnlockedVault.expect(mut u: UnlockedVault, n: u64) { u.kept.reserve(n) }

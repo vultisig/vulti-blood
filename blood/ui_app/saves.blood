@@ -38,6 +38,11 @@ pub enum Then {
     Sharing { then: app.sharing.After }
 }
 
+/// What the locked home says when a change of the person's is not on the disk.
+const UNSAVED_LOCK: str = "Could not save the vault"
+/// Whether it is a change that the person made, and not what the app does by itself.
+fn Then.by_person(t: Then) -> bool { match t { .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true } }
+
 /// A change is being saved, or a vault that was locked is still being closed.
 pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close") }
 
@@ -98,6 +103,8 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
 /// the form goes on as an edit of it, or another try would make a second one.
 fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
+    // It came after Lock, as the released app's does: what the person changed and the disk has not is told.
+    if !s.open.there() && fault.is_some() && then.by_person() { s.error = s.t(UNSAVED_LOCK) }
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
     s.open.keep_kept(move kept)
     // What was shared of the uses may not be there: looked at again.
@@ -131,6 +138,8 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         .Decoy => if fault.is_none() { s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: s.open.contents.decoy_count() }]) }
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
+    // A save writes the whole vault: one that went well has what those before it were refused.
+    if fault.is_none() { s.unsaved = false } else if then.by_person() { s.unsaved = true }
     // What was refused is tried with the next change, not in the next turn: at once it would be refused again, for ever.
     if fault.is_some() { s.own_uses.seen = s.open.version }
     s.fill()
@@ -172,5 +181,5 @@ fn Do.beside(d: Do) -> bool {
 
 /// The same of an answer.
 fn Answer.beside(a: Answer) -> bool {
-    match a { .Saved { .. } | .Closed | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
+    match a { .Saved { .. } | .Closed { .. } | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Rebuilt { .. } | .Done | .OwnKeys { .. } => true, _ => false }
 }

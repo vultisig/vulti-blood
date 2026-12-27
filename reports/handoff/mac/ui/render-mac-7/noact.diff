@@ -1,0 +1,13 @@
+--- tk/pkg/ui/mac/shell_mac.m	2026-12-27 18:59:52
++++ tk-noact/pkg/ui/mac/shell_mac.m	2026-12-27 23:01:51
+@@ -2976,8 +2976,8 @@
+             [s->window orderFrontRegardless];
+             [s->window makeKeyWindow];
+         } else {
+-            [s->window makeKeyAndOrderFront:nil];
+-            [NSApp activateIgnoringOtherApps:YES];
++            [s->window orderFrontRegardless];
++            ;
+         }
+         if (visible && !s->no_key && s->metal_view) [s->window makeFirstResponder:s->metal_view];
+         if (visible) START_STEP("the window is ordered front");

@@ -1,1 +1,1 @@
-# no test for this machine (rc 2)
+# holds no test, a helper file (rc 2)

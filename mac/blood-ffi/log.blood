@@ -159,7 +159,7 @@ fn written(mut l: sync.VaultLog, mut out: [u8]) -> i32 {
         first = false
         o.quoted(mut out, id)
         o.text(mut out, ":")
-        o.quoted(mut out, blob)
+        o.held(mut out, blob)
     }
     o.text(mut out, "}")
     o.raw(mut out, b.view_of()[NO_RECORDS..])
@@ -193,6 +193,16 @@ fn Straight.quoted(mut o: Straight, mut out: [u8], s: str) {
     std.json.push_str(mut one, s)
     o.raw(mut out, one.view_of())
     o.one = one
+}
+
+/// A record, quoted: its text is made in the caller's room.
+fn Straight.held(mut o: Straight, mut out: [u8], h: sync.Held) {
+    let n = h.len()
+    if o.small || n + 2 > out.len() - o.at { o.small = true; return }
+    if !h.write(mut out[(o.at + 1)..(o.at + 1 + n)]) { o.quoted(mut out, h.text()); return }
+    out[o.at] = '"'
+    out[o.at + 1 + n] = '"'
+    o.at += n + 2
 }
 
 fn number(there: Option<u64>, mut out: [u8]) -> i32 {
@@ -359,7 +369,7 @@ fn Parts.close(mut p: Parts, mut out: [u8]) {
     p.o.length(mut out, p.from)
 }
 
-fn Parts.add(mut p: Parts, mut out: [u8], blob: str) {
+fn Parts.add(mut p: Parts, mut out: [u8], blob: sync.Held) {
     let n = blob.len() + 3
     if p.size + n - p.big > p.max && p.size > PART {
         p.close(mut out)
@@ -376,7 +386,7 @@ fn Parts.add(mut p: Parts, mut out: [u8], blob: str) {
     if p.some { p.o.text(mut out, ",") }
     p.some = true
     p.size += n
-    p.o.quoted(mut out, blob)
+    p.o.held(mut out, blob)
 }
 
 /// `{"records":[`, with which a delta without records begins.

@@ -1,0 +1,37 @@
+gate: idle 2 s, 22:24  up 3 days, 15:51, 4 users, load averages: 3.93 10.14 17.72, THE MAC IN USE
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| Vault.unlock and the first reconcile, 10000 logins | 4091838.08 | 183319.58 | 0.04 |
+| reconcile again, nothing new, 10000 logins | 122160.38 | 48078.38 | 0.39 |
+| lock: the end of a session that has read 10000 logins | 1678.83 | 1113.25 | 0.66 |
+| VaultLog.fromBytes, 10000 logins | 4903.88 | 3376.12 | 0.69 |
+| VaultLog.toBytes, 10000 logins | 12821.17 | 4218.21 | 0.33 |
+| VaultLog.summary, 10000 logins | 862.66 | 474.68 | 0.55 |
+| VaultLog.sketch, 10000 logins | 1811.98 | 1618.92 | 0.89 |
+| VaultLog.fingerprint, 10000 logins | 443.48 | 475.95 | 1.07 |
+| VaultLog.deltaPartsFor a new device, 10000 logins | 14544.71 | 6021.92 | 0.41 |
+| VaultLog.apply to an empty log, 10000 logins | 153381.79 | 25841.92 | 0.17 |
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+| one save: UnlockedVault.sealEntry, 10000 logins | 684.79 | 399.00 | 0.58 |
+| one save: reconcile with one login changed, 10000 logins | 138903.08 | 59198.92 | 0.43 |
+| one save: VaultSlot.open, 10000 logins | 68895.08 | 16174.13 | 0.23 |
+| one save: VaultSlot.seal, 10000 logins | 71069.88 | 16797.42 | 0.24 |
+| one save: entryIndex of the new list, 10000 logins | 13106.17 | 13291.96 | 1.01 |
+| one save, all of it, 10000 logins | 497697.08 | 244276.46 | 0.49 |
+| EntryIndex.init, 10000 logins | 22875.33 | 22554.75 | 0.99 |
+| EntryIndex.view, by name, 10000 logins | 244.37 | 169.34 | 0.69 |
+| EntryIndex.view, by date, 10000 logins | 285.19 | 155.47 | 0.55 |
+| EntryIndex.view, a search, 10000 logins | 87.98 | 36.39 | 0.41 |
+| EntryIndex.view, "a" typed, 10000 logins | 404.83 | 174.12 | 0.43 |
+| EntryIndex.view, "mail" typed, 10000 logins | 356.12 | 237.58 | 0.67 |
+| EntryIndex.view, "amber" typed, 10000 logins | 173.25 | 46.96 | 0.27 |
+| lock: the end of an EntryIndex, 10000 logins | 1220.08 | 21.79 | 0.02 |
+| open one letter: a view and siteLabels of its 634 rows, 10000 logins | 333.90 | 235.78 | 0.71 |
+| QuickStore.rebuildWith, no memo yet, 10000 logins | 406796.25 | 301642.00 | 0.74 |
+| QuickStore.rebuildWith, a memo of all, 10000 logins | 434475.75 | 263153.08 | 0.61 |
+| QuickStore.get, 10000 logins | 3787.00 | 34.71 | 0.01 |
+| QuickStore.find, 10000 logins | 4254.54 | 34.12 | 0.01 |
+| QuickStore.toBytes, 10000 logins | 13472.08 | 6579.33 | 0.49 |
+| lock: QuickKeyMemo.clear, 10000 logins | 248.21 | 6.21 | 0.03 |
+after: 22:26  up 3 days, 15:53, 4 users, load averages: 38.08 18.06 19.72
+idle after: 4 of 112 s

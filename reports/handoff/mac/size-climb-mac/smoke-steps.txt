@@ -1,0 +1,22 @@
+wait	3
+click	Got it
+wait	1
+say	before
+tree
+click	Unlock
+wait	1.5
+drop	slow	320,300	SCRATCH/e100/w0/picture.png
+wait	4
+focus	Vault name
+wait	0.5
+type	blood test one
+wait	0.5
+click	Open
+wait	5
+click	Got it
+wait	2
+say	opened
+tree
+mark	open
+wait	1
+quit

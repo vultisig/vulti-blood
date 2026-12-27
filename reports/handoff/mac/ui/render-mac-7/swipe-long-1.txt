@@ -1,0 +1,258 @@
+251227.5895 picture r0
+251227.5983 picture r0
+251227.6133 picture r0
+251227.6213 picture r0
+251227.6306 picture r0
+251227.6397 picture r0
+251227.6486 picture r0
+251227.6573 picture r0
+251227.6658 picture r0
+251227.6743 picture r0
+251227.6838 picture r0
+251227.6921 picture r0
+251227.7015 picture r0
+251227.7101 picture r0
+251227.7188 picture r0
+251227.7277 picture r0
+251227.7361 picture r0
+251227.7444 picture r0
+251227.7528 picture r0
+251227.7626 picture r0
+251227.7724 picture r0
+251227.7810 picture r0
+251227.7895 picture r0
+251227.7999 picture r0
+251227.8094 picture r0
+251227.8190 picture r0
+251227.8273 picture r0
+251227.8358 picture r0
+251227.8446 picture r0
+251227.8537 picture r0
+251227.8618 picture r0
+251227.8723 picture r0
+251227.8820 picture r0
+251227.8909 picture r0
+251227.9011 picture r0
+251227.9106 picture r0
+251227.9202 picture r0
+251227.9284 picture r0
+251227.9368 picture r0
+251227.9452 picture r0
+251227.9536 picture r0
+251227.9638 picture r0
+251227.9724 picture r0
+251227.9812 picture r0
+251227.9915 picture r0
+251228.0010 picture r0
+251228.0107 picture r0
+251228.0201 picture r0
+251228.0286 picture r0
+251228.0389 picture r0
+251228.0480 picture r0
+251228.0564 picture r0
+251228.0665 picture r0
+251228.0760 picture r0
+251228.0858 picture r0
+251228.0941 picture r0
+251228.1035 picture r0
+251228.1140 picture r0
+251228.1229 picture r0
+251228.1312 picture r0
+251228.1399 picture r0
+251228.1496 picture r0
+251228.1585 picture r0
+251228.1678 picture r0
+251228.1762 picture r0
+251228.1859 picture r0
+251228.1940 picture r0
+251228.2036 picture r0
+251228.2120 picture r0
+251228.2226 picture r0
+251228.2314 picture r0
+251228.2397 picture r0
+251228.2497 picture r0
+251228.2581 picture r0
+251228.2678 picture r0
+251228.2773 picture r0
+251228.2858 picture r0
+251228.2941 picture r0
+251228.3035 picture r0
+251228.3141 picture r0
+251228.3229 picture r0
+251228.3314 picture r0
+251228.3396 picture r0
+251228.3481 picture r0
+251228.3575 picture r0
+251228.3659 picture r0
+251228.3755 picture r0
+251228.3851 picture r0
+251228.3935 picture r0
+251228.4024 picture r0
+251228.4118 picture r0
+251228.4204 picture r0
+251228.4319 picture r0
+251228.4410 picture r0
+251228.4497 picture r0
+251228.4638 picture r0
+251228.4733 picture r0
+251228.6195 sent dx 0 dy 0 phase 128 momentum 0
+251228.6195 sent dx 10 dy 0 phase 1 momentum 0
+251228.6310 picture r0
+251228.6361 sent dx 10 dy 0 phase 2 momentum 0
+251228.6607 sent dx 10 dy 0 phase 2 momentum 0
+251228.6492 picture g0 r10
+251228.6575 picture g0 -19 r20
+251228.6667 picture g0 -19 r20
+251228.6759 picture g0 -29 r30
+251228.6809 sent dx 10 dy 0 phase 2 momentum 0
+251228.6904 picture g0 -39 r40
+251228.6972 sent dx 10 dy 0 phase 2 momentum 0
+251228.7060 picture g0 -49 r50
+251228.7142 sent dx 10 dy 0 phase 2 momentum 0
+251228.7222 picture g0 r59
+251228.7342 sent dx 10 dy 0 phase 2 momentum 0
+251228.7475 picture g0 r69
+251228.7543 sent dx 10 dy 0 phase 2 momentum 0
+251228.7559 picture g0 r69
+251228.7650 picture g0 r79
+251228.7743 sent dx 10 dy 0 phase 2 momentum 0
+251228.7806 picture g0 r89
+251228.7931 sent dx 10 dy 0 phase 2 momentum 0
+251228.8057 picture g0 r99
+251228.8119 sent dx 10 dy 0 phase 2 momentum 0
+251228.8223 picture g0 r109
+251228.8320 sent dx 10 dy 0 phase 2 momentum 0
+251228.8390 picture g0 -118 r119
+251228.8521 sent dx 10 dy 0 phase 2 momentum 0
+251228.8638 picture g0 -128 r129
+251228.8683 sent dx 10 dy 0 phase 2 momentum 0
+251228.8807 picture g0 -138 r139
+251228.8869 sent dx 10 dy 0 phase 2 momentum 0
+251228.8974 picture g0 -148 r149
+251228.9070 sent dx 10 dy 0 phase 2 momentum 0
+251228.9142 picture g0 r158
+251228.9255 sent dx 10 dy 0 phase 2 momentum 0
+251228.9312 picture g0 r168
+251228.9429 sent dx 10 dy 0 phase 2 momentum 0
+251228.9559 picture g0 r178
+251228.9619 sent dx 10 dy 0 phase 2 momentum 0
+251228.9723 picture g0 -187 r188
+251228.9820 sent dx 10 dy 0 phase 2 momentum 0
+251228.9891 picture g0 -197 r198
+251229.0020 sent dx 10 dy 0 phase 2 momentum 0
+251229.0137 picture g0 -207 r208
+251229.0209 sent dx 10 dy 0 phase 2 momentum 0
+251229.0304 picture g0 -217 r218
+251229.0371 sent dx 10 dy 0 phase 2 momentum 0
+251229.0475 picture g0 -227 r228
+251229.0571 sent dx 10 dy 0 phase 2 momentum 0
+251229.0639 picture g0 r237
+251229.0771 sent dx 10 dy 0 phase 2 momentum 0
+251229.0890 picture g0 r247
+251229.0956 sent dx 10 dy 0 phase 2 momentum 0
+251229.1054 picture g0 r257
+251229.1119 sent dx 10 dy 0 phase 2 momentum 0
+251229.1223 picture g0 r267
+251229.1298 sent dx 10 dy 0 phase 2 momentum 0
+251229.1391 picture g0 r277
+251229.1476 sent dx 10 dy 0 phase 2 momentum 0
+251229.1556 picture g0 -286 r287
+251229.1649 sent dx 10 dy 0 phase 2 momentum 0
+251229.1725 picture g0 -296 r297
+251229.1841 sent dx 10 dy 0 phase 2 momentum 0
+251229.1890 picture g0 r306
+251229.2028 sent dx 10 dy 0 phase 2 momentum 0
+251229.2141 picture g0 r316
+251229.2205 sent dx 10 dy 0 phase 2 momentum 0
+251229.2304 picture g0 r326
+251229.2399 sent dx 10 dy 0 phase 2 momentum 0
+251229.2472 picture g0 r336
+251229.2599 sent dx 10 dy 0 phase 2 momentum 0
+251229.2723 picture g0 r346
+251229.2765 sent dx 10 dy 0 phase 2 momentum 0
+251229.2891 picture g0 r356
+251229.3567 picture g0 r356
+251229.6809 sent dx 0 dy 0 phase 4 momentum 0
+251229.6919 picture g0 r356
+251229.7083 picture g0 r361
+251229.7180 picture g0 -369 r370
+251229.7264 picture g0 r380
+251229.7355 picture g0 -392 r393
+251229.7445 picture g0 r405
+251229.7535 picture g0 -418 r419
+251229.7617 picture g0 -432 r433
+251229.7705 picture g0 r445
+251229.7791 picture g0 r458
+251229.7896 picture g0 r481
+251229.7982 picture g0 r492
+251229.8075 picture g0 -501 r502
+251229.8157 picture g0 r511
+251229.8252 picture g0 -519 r520
+251229.8336 picture g0 r527
+251229.8430 picture g0 r534
+251229.8524 picture g0 r540
+251229.8609 picture g0 r546
+251229.8695 picture g0 r556
+251229.8778 picture g0 r560
+251229.8871 picture g0 r564
+251229.8956 picture g0 -566 r567
+251229.9057 picture g0 -572 r573
+251229.9144 picture g0 r575
+251229.9229 picture g0 r577
+251229.9327 picture g0 r579
+251229.9408 picture g0 -580 r581
+251229.9491 picture g0 r582
+251229.9576 picture g0 -583 r584
+251229.9658 picture g0 -584 r585
+251229.9752 picture g0 -585 r586
+251229.9844 picture g0 -586 r587
+251229.9932 picture g0 -587 r588
+251230.0016 picture g0 r588
+251230.0109 picture g0 -588 r589
+251230.0196 picture g0 r589
+251230.0291 picture g0 -589 r590
+251230.0395 picture g0 -590 r591
+251230.0478 picture g0 -590 r591
+251230.0568 picture g0 r591
+251230.0653 picture g0 -591
+251230.0742 picture g0 -591
+251230.0841 picture g0 -591
+251230.0933 picture g0
+251230.1024 picture g0
+251230.1120 picture g0
+251230.1207 picture g0
+251230.1311 picture g0
+251230.1399 picture g0
+251230.1483 picture g0
+251230.1565 picture g0
+251230.1658 picture g0
+251230.1743 picture g0
+251230.1837 picture g0
+251230.1929 picture g0
+251230.2018 picture g0
+251230.2102 picture g0
+251230.2197 picture g0
+251230.2282 picture g0
+251230.2367 picture g0
+251230.2454 picture g0
+251230.2552 picture g0
+251230.2639 picture g0
+251230.2720 picture g0
+251230.2815 picture g0
+251230.2897 picture g0
+251230.2995 picture g0
+251230.3090 picture g0
+251230.3178 picture g0
+251230.3267 picture g0
+251230.3353 picture g0
+251230.3445 picture g0
+251230.3530 picture g0
+251230.3619 picture g0
+251230.3703 picture g0
+251230.3805 picture g0
+251230.3889 picture g0
+251230.3972 picture g0
+251230.4067 picture g0
+251230.5612 picture g0
+251231.0325 picture g0
+251231.1574 picture g0

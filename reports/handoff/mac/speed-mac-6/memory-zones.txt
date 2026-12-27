@@ -1,0 +1,176 @@
+== zones-new-nl.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:53, 4 users, load averages: 3.64 3.92 4.79
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 21.5 | 22.2 | 21.5 | rss 53.6 |
+|   zones: in use 50.9, held 60.9 |
+| unlocked | 21.7 | 21.7 | 21.7 | rss 54.7 |
+|   zones: in use 50.9, held 60.9 |
+| the first reconcile, its answer held | 57.4 | 129.1 | 57.4 | rss 172.3 |
+|   zones: in use 150.9, held 248.7 |
+| the list's index | 59.1 | 60.1 | 59.1 | rss 175.9 |
+|   zones: in use 156.2, held 252.7 |
+| at rest: the answer let go | 57.0 | 59.1 | 57.0 | rss 173.8 |
+|   zones: in use 93.2, held 188.7 |
+| a reconcile again, its answer let go | 57.7 | 93.7 | 57.7 | rss 182.0 |
+|   zones: in use 92.7, held 192.3 |
+| locked: the session ended | 36.6 | 58.6 | 36.6 | rss 171.8 |
+|   zones: in use 71.7, held 180.9 |
+| the log and the vault ended | 12.1 | 36.6 | 12.1 | rss 171.8 |
+|   zones: in use 47.2, held 180.9 |
+== zones-new-t1.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.69 3.95 4.82
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 22.6 | 22.6 | 22.6 | rss 54.3 |
+|   zones: in use 50.9, held 60.9 |
+| unlocked | 22.8 | 22.8 | 22.8 | rss 55.3 |
+|   zones: in use 50.9, held 60.9 |
+| the first reconcile, its answer held | 102.5 | 151.5 | 102.5 | rss 194.0 |
+|   zones: in use 185.5, held 284.4 |
+| the list's index | 106.0 | 106.0 | 106.0 | rss 197.6 |
+|   zones: in use 190.8, held 288.4 |
+| at rest: the answer let go | 106.0 | 106.0 | 106.0 | rss 197.6 |
+|   zones: in use 76.1, held 172.7 |
+| a reconcile again, its answer let go | 158.1 | 158.1 | 158.1 | rss 249.7 |
+|   zones: in use 75.9, held 172.7 |
+| locked: the session ended | 156.6 | 159.3 | 156.6 | rss 251.0 |
+|   zones: in use 54.6, held 160.9 |
+| the log and the vault ended | 26.4 | 156.6 | 26.4 | rss 164.8 |
+|   zones: in use 30.1, held 160.9 |
+== zones-new.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.75 3.96 4.83
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 22.6 | 22.6 | 22.6 | rss 54.3 |
+|   zones: in use 50.9, held 60.9 |
+| unlocked | 22.8 | 22.8 | 22.8 | rss 55.3 |
+|   zones: in use 50.9, held 60.9 |
+| the first reconcile, its answer held | 105.9 | 154.9 | 105.9 | rss 198.5 |
+|   zones: in use 202.6, held 316.4 |
+| the list's index | 109.3 | 109.3 | 109.3 | rss 202.1 |
+|   zones: in use 207.9, held 320.4 |
+| at rest: the answer let go | 109.3 | 109.3 | 109.3 | rss 202.1 |
+|   zones: in use 93.2, held 204.7 |
+| a reconcile again, its answer let go | 161.5 | 161.5 | 161.5 | rss 255.8 |
+|   zones: in use 93.0, held 212.7 |
+| locked: the session ended | 160.0 | 162.7 | 160.0 | rss 257.0 |
+|   zones: in use 71.7, held 200.9 |
+| the log and the vault ended | 29.2 | 160.0 | 29.2 | rss 170.8 |
+|   zones: in use 47.2, held 200.9 |
+== zones-old-nl.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:53, 4 users, load averages: 3.91 3.97 4.80
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 43.7 | 44.4 | 43.7 | rss 75.8 |
+|   zones: in use 69.2, held 84.9 |
+| unlocked | 43.8 | 43.8 | 43.8 | rss 76.8 |
+|   zones: in use 69.2, held 84.9 |
+| the first reconcile, its answer held | 84.0 | 173.1 | 84.0 | rss 227.7 |
+|   zones: in use 168.2, held 300.7 |
+| the list's index | 85.8 | 86.8 | 85.8 | rss 231.1 |
+|   zones: in use 173.5, held 304.7 |
+| at rest: the answer let go | 83.7 | 85.8 | 83.7 | rss 229.0 |
+|   zones: in use 110.5, held 240.7 |
+| a reconcile again, its answer let go | 84.2 | 127.8 | 84.2 | rss 237.9 |
+|   zones: in use 121.7, held 256.1 |
+| locked: the session ended | 63.8 | 85.2 | 63.8 | rss 227.7 |
+|   zones: in use 89.0, held 232.9 |
+| the log and the vault ended | 12.8 | 63.8 | 12.8 | rss 227.7 |
+|   zones: in use 47.2, held 232.9 |
+== zones-old-t1.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.64 3.93 4.81
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 44.9 | 44.9 | 44.9 | rss 76.5 |
+|   zones: in use 69.2, held 84.9 |
+| unlocked | 45.0 | 45.0 | 45.0 | rss 77.5 |
+|   zones: in use 69.2, held 84.9 |
+| the first reconcile, its answer held | 131.7 | 206.7 | 131.7 | rss 247.8 |
+|   zones: in use 151.1, held 296.7 |
+| the list's index | 135.5 | 135.5 | 135.5 | rss 251.7 |
+|   zones: in use 156.4, held 300.7 |
+| at rest: the answer let go | 135.5 | 135.5 | 135.5 | rss 251.7 |
+|   zones: in use 93.4, held 236.7 |
+| a reconcile again, its answer let go | 210.3 | 211.3 | 210.3 | rss 327.8 |
+|   zones: in use 104.6, held 256.1 |
+| locked: the session ended | 208.7 | 211.7 | 208.7 | rss 329.2 |
+|   zones: in use 71.9, held 232.9 |
+| the log and the vault ended | 39.2 | 208.7 | 39.2 | rss 220.1 |
+|   zones: in use 30.1, held 232.9 |
+== zones-old.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.75 3.96 4.83
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 44.9 | 44.9 | 44.9 | rss 76.5 |
+|   zones: in use 69.2, held 84.9 |
+| unlocked | 45.0 | 45.0 | 45.0 | rss 77.5 |
+|   zones: in use 69.2, held 84.9 |
+| the first reconcile, its answer held | 136.1 | 212.1 | 136.1 | rss 255.2 |
+|   zones: in use 168.2, held 316.7 |
+| the list's index | 138.5 | 138.5 | 138.5 | rss 257.8 |
+|   zones: in use 173.5, held 320.7 |
+| at rest: the answer let go | 138.5 | 138.5 | 138.5 | rss 257.8 |
+|   zones: in use 110.5, held 256.7 |
+| a reconcile again, its answer let go | 213.6 | 214.6 | 213.6 | rss 335.7 |
+|   zones: in use 121.7, held 272.1 |
+| locked: the session ended | 211.5 | 214.9 | 211.5 | rss 337.0 |
+|   zones: in use 89.0, held 248.9 |
+| the log and the vault ended | 43.8 | 211.5 | 43.8 | rss 228.0 |
+|   zones: in use 47.2, held 248.9 |
+== zones-rust-nl.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:53, 4 users, load averages: 3.74 3.95 4.81
+| rust, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 34.6 | 63.5 | 34.6 | rss 65.6 |
+|   zones: in use 61.9, held 72.9 |
+| unlocked | 34.8 | 34.8 | 34.8 | rss 66.8 |
+|   zones: in use 61.9, held 72.9 |
+| the first reconcile, its answer held | 73.5 | 125.0 | 73.5 | rss 201.0 |
+|   zones: in use 100.3, held 216.9 |
+| the list's index | 73.8 | 74.3 | 73.8 | rss 202.0 |
+|   zones: in use 102.4, held 216.9 |
+| at rest: the answer let go | 62.1 | 73.8 | 62.1 | rss 193.9 |
+|   zones: in use 86.3, held 203.1 |
+| a reconcile again, its answer let go | 77.3 | 97.0 | 77.3 | rss 225.8 |
+|   zones: in use 100.5, held 233.5 |
+| locked: the session ended | 42.1 | 77.3 | 42.1 | rss 193.2 |
+|   zones: in use 63.7, held 200.9 |
+| the log and the vault ended | 6.3 | 42.1 | 6.3 | rss 193.2 |
+|   zones: in use 30.0, held 200.9 |
+== zones-rust.txt (t1 = BLOOD_THREADS=1, nl = MallocLargeCache=0)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.53 3.93 4.83
+| rust, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+|   zones: in use 30.0, held 44.9 |
+| the log read | 63.6 | 63.6 | 63.6 | rss 94.7 |
+|   zones: in use 61.9, held 84.9 |
+| unlocked | 63.8 | 63.8 | 63.8 | rss 95.8 |
+|   zones: in use 61.9, held 84.9 |
+| the first reconcile, its answer held | 120.5 | 193.1 | 120.5 | rss 205.6 |
+|   zones: in use 100.3, held 220.9 |
+| the list's index | 122.0 | 122.0 | 122.0 | rss 207.2 |
+|   zones: in use 102.4, held 224.9 |
+| at rest: the answer let go | 122.0 | 122.0 | 122.0 | rss 207.2 |
+|   zones: in use 86.3, held 211.1 |
+| a reconcile again, its answer let go | 179.5 | 179.5 | 179.5 | rss 264.7 |
+|   zones: in use 100.5, held 241.5 |
+| locked: the session ended | 179.5 | 179.5 | 179.5 | rss 264.7 |
+|   zones: in use 63.7, held 208.9 |
+| the log and the vault ended | 35.3 | 179.5 | 35.3 | rss 193.6 |
+|   zones: in use 30.0, held 208.9 |

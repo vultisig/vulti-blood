@@ -1,0 +1,44 @@
+(The two language runs that stood here used a wrong way to say the language; lang.txt has the right ones.)
+== the app as the owner's bundle is made: no extension in it
+  sockets: ['nHOME/Library/Application Support/Vulti Blood Stuck/.bs7150b992/s', 'nHOME/Library/Application Support/Vulti Blood Stuck/.bs69758a5e/s']
+  safari.sock: folder HOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared
+  has Library
+  has .com.apple.containermanagerd.metadata.plist
+no safari.sock
+== the app from Contents/Frameworks, with a stand-in at the extension's place
+  loaded from the bundle: ['Contents/Frameworks/libvulti_blood.dylib']
+  sockets: ['nHOME/Library/Application Support/Vulti Blood Stuck/.bs19ae596d/s', 'nHOME/Library/Application Support/Vulti Blood Stuck/.bsdee9f887/s', 'nHOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared/.bs9d352e53/s']
+  the stand-in, locked: folder HOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared
+  has safari.sock
+  has Library
+  has .com.apple.containermanagerd.metadata.plist
+  has safari.sock.lock
+safari.sock mode 600 socket 1
+answer: {"ok":true,"locked":true}
+  the same program elsewhere, another identifier: folder HOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared
+  has safari.sock
+  has Library
+  has .com.apple.containermanagerd.metadata.plist
+  has safari.sock.lock
+safari.sock mode 600 socket 1
+no answer (0)
+  unlocked: True
+  the stand-in, unlocked: folder HOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared
+  has safari.sock
+  has Library
+  has .com.apple.containermanagerd.metadata.plist
+  has safari.sock.lock
+safari.sock mode 600 socket 1
+answer: {"ok":true,"locked":false}
+  Lock: pressed
+  Retire, Lock after 0.03
+  unlocked: True ; rows of the entry in the list: 0 (0: it is retired)
+  THE EDIT IS THERE
+  after its end: folder HOME/Library/Group Containers/243DQ8379V.org.vulti.blood.stuck.shared
+  has safari.sock
+  has Library
+  has .com.apple.containermanagerd.metadata.plist
+  has safari.sock.lock
+safari.sock mode 600 socket 1
+connect: Connection refused
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []

@@ -5,14 +5,29 @@ pub layer Png: Pictures {
     fn code_in(bytes: [u8]) -> Option<str> {
         let p = png_pixels(bytes)?
         defer p.rgba.zeroize()
-        let q = app.qr.found(p)?
-        let t = app.qr.decode(q)?
+        // A picture of a code and nothing else; or a code on a page, beside other things, at any size (`qrTexts` asks the Mac for these).
+        let clean = if app.qr.found(p) is .Some(q) { app.qr.decode(q) } else { Option<Vec<u8>>.None }
+        let t = clean ?? on_a_page(mut p)?
         defer t.zeroize()
         let link = std.text.from_utf8_slice(t) ?? ""
         // A Vulti code is drawn under its vulti.org link (`codeFromLink`).
         .Some(pairing.unlink_qr(link).to_owned())
     }
     fn pixels(bytes: [u8]) -> Option<app.keys.Pixels> { png_pixels(bytes) }
+}
+
+/// ZXing's reader: of several codes a 2FA setup's goes first, as `SetupCode.find` looks through all of them.
+fn on_a_page(mut p: app.keys.Pixels) -> Option<Vec<u8>> {
+    // It does not look at how clear a point is: what is seen through is white, as a page is.
+    for i in 0..p.rgba.len() / 4 {
+        let a = p.rgba[4 * i + 3].to_u32()
+        if a < 255 { for k in 0..3 { p.rgba[4 * i + k] = ((p.rgba[4 * i + k].to_u32() * a + 255 * (255 - a)) / 255).to_u8() } }
+    }
+    let all = zxing.Reader.new().all(p.rgba, p.width, p.height)
+    defer { for t in mut all { std.text.zeroize(mut t) } }
+    let first: u64 = 0
+    for i in 0..all.len() { if sites.lower(all[i][0..all[i].floor_char_boundary(std.num.min(all[i].len(), 10))]) == "otpauth://" { first = i; break } }
+    if all.is_empty() { .None } else { .Some(std.bytes.of_str(all[first])) }
 }
 
 fn png_pixels(bytes: [u8]) -> Option<app.keys.Pixels> {
