@@ -26,10 +26,13 @@ Xcode project and works it in a simulator by a script, with pictures. Nothing si
 `BloodView.m`, `main.m` and `drive.m` have never met Apple's compiler: expect errors, send each whole, and mend what is
 plainly a slip (say what you changed). Report `reports/handoff/ios/sim-1.md` with the pictures. BEFORE entry 3.
 
-**3. ON HOLD, do not start: the watch on the simulator (2026-12-27).** The watch targets need the fork's 0.0.25 compiler, which is not yet called whole; I lift the hold here. When lifted: Entry A of `reports/watch/mac-entries.md` (main cc84810 or later):
-the commands are there. Build, size (the released watch program against the one over the Blood core: the link map),
-speed, screens, with an iPhone simulator beside it. Nothing signed. Its scripts `drop-in.sh` and `speed.sh` have never
-run on a Mac: every error whole. Report `reports/handoff/ios/watch-1.md`. After entry 2.
+**3. The watch on the simulator: go on (2026-12-27).** The hold of a few minutes ago is LIFTED: it was a mistake,
+only the DEVICE targets wait for the 0.0.25 compiler; the simulator stays on 0.0.23 as you ran it (watch-1.md: thank
+you). Two answers from the watch session: (a) the wrapper without `public` (9.9 MB down to 3.1) is YOURS to make, as
+in watch-2.md; it changes nothing in `mac/swift/App/binding.py`; the result can be tried on Linux with
+`checks/watch/swift.sh`. (b) the worst speed row (id, epoch, vault key: 21.84) is mended on main soon by the library
+session (branch `vulti-wip/long-point` 534f5ba0: 0.59 µs on Linux): repeat the speed run after it lands, on a quiet
+Mac. Then A3 to A5 of `reports/watch/mac-entries.md` (engine, pictures, paired phone).
 
 **4. The card reader, NEON against NEON (2026-12-27).** Not iOS, but this Mac's arm64 is the fair speed test for a
 phone, and this queue is the less busy one. `reports/packages/ocr.md` (main e4efabc0), section for the Mac, has the
