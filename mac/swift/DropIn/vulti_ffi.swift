@@ -9541,14 +9541,18 @@ extension VBMac.ListedLogin {
 
 /// A call that trapped inside a Blood library: a failure of the port,
 /// never an answer.
-public struct VBTrap: Error, Equatable, Sendable, CustomStringConvertible {
+public struct VBTrap: Error, Equatable, Sendable, CustomStringConvertible, CustomReflectable {
     public let function: String
     /// `blood_last_trap_code()`; 0 when the call returned 0 and the library
     /// keeps no trap record (the Rust reference).
     public let code: Int32
+    /// The library's words, which can have values of the call in them, secrets too: for a debugger, never to print
+    /// or log. Whatever prints the error itself leaves them out.
     public let message: String
 
-    public var description: String { "\(function): trap \(code) (\(message))" }
+    public var description: String { "\(function): trap \(code)" }
+    /// What `dump` prints.
+    public var customMirror: Mirror { Mirror(self, children: ["function": function, "code": code] as KeyValuePairs<String, Any>, displayStyle: .struct) }
 }
 
 /// Every other way a call fails.
