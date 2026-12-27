@@ -58,6 +58,15 @@ pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: ap
     }
 }
 
+/// On the other person's device: "Receiving files", 3 / 5.
+pub fn draw_share_files(s: App, mut v: ui.View<Msg>, done: u64, total: u64, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        ui.kit.spinner(mut v, "busy", 32.0, c.primary)
+        app.look.guide(mut v, s.t("Receiving files"), "$done / $total", c)
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
 /// `ShareSendGraph`: this device, the other one and the link between them; then the three steps.
 fn share_graph(s: App, mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.Ink) {
     let running = p.end == .Running

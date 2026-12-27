@@ -1,0 +1,307 @@
+// What another person shared with this device (Sharing.swift 268-520, AutoSync.swift 690-745 and 855-880; docs/APP-PROTOCOL.md
+// "The package", "Files for a member"). It lies beside this device's own vault, if it has one, and never in it. The files and
+// their forms are the Swift app's:
+//
+//   main/member/vault.bin        the owner's vault, its public half: what is saved here for the owner is sealed with it
+//   main/member/quick.bin        what Get finds of the shared logins, under this device's key
+//   main/member/membership.json  who shares, which member this device is, the owner's devices and where they are
+//   main/member/package.bin      the last package taken, sealed to this device's key
+//   main/member/pending.bin      one that came by automatic sync, till the next Get: "VWS1", version, seq, the package
+//   main/member/updated.json     {"v":1,"at":<seconds>}: when it was last brought up to date
+//   main/member/peers.json       the owner's devices' quick keys, for the notes of what is saved here
+//   main/member/inbox/           what is saved here for the owner
+//   main/member/blobs.keep       the files a package names that AutoFill took, for the app to drop the others
+//   member/blobs/<id>            the shared files, encrypted (the app's own folder, not the group's)
+namespace app.member
+
+const DIR: str = "main/member"
+pub const VAULT: str = "main/member/vault.bin"
+pub const STORE: str = "main/member/quick.bin"
+const SHIP: str = "main/member/membership.json"
+const PACKAGE: str = "main/member/package.bin"
+const PENDING: str = "main/member/pending.bin"
+const UPDATED: str = "main/member/updated.json"
+const KEEP: str = "main/member/blobs.keep"
+const PEERS: str = "main/member/peers.json"
+const BLOBS: str = "member/blobs"
+
+/// `Membership`.
+pub struct Ship {
+    member: str, from: str, seq: u64
+    /// This device's quick key as the owner has it.
+    key: Vec<u8>
+    /// The owner's devices.
+    roster: Vec<(u8, Vec<u8>)>
+    /// A Mac account's: the owner's user id.
+    owner: Option<u64> = .None
+    mark: str
+    version: u64 = 0
+    book: app.addresses.Book = app.addresses.Book {}
+}
+
+/// Nobody, for a test.
+pub fn none() -> Ship { Ship { member: "", from: "", seq: 0, key: [], roster: [], mark: "" } }
+/// This device is a member exactly when it has one.
+pub fn ship() -> Option<Ship> needs { app.device.Disk } {
+    let b = app.device.Disk.read(SHIP)?
+    let m = try { app.link.read(b)? } catch { app.call.Fault { .. } => return .None }
+    if app.beside.number(m, "v") != 1 || !m.has("seq") { return .None }
+    let (key, roster) = try { (m.bytes("key")?, m.map("roster")?) } catch { app.call.Fault { .. } => return .None }
+    let book = app.addresses.read(m)
+    book.tcs.retain { t => has_id(roster, t.0) }
+    .Some(Ship { member: m.maybe("member")?, from: m.maybe("from")?, seq: app.beside.number(m, "seq"), key, roster, owner: if m.has("owner") { .Some(app.beside.number(m, "owner")) } else { .None }, mark: m.maybe("mark")?, version: app.beside.number(m, "version"), book })
+}
+fn has_id(roster: [(u8, Vec<u8>)], id: u8) -> bool { for r in roster { if r.0 == id { return true } }; false }
+fn quoted(t: str) -> Vec<u8> { let b = std.bytes.Bytes.new(); std.json.push_str(mut b, t); b.into_vec() }
+
+pub fn Ship.save(s: Ship) -> bool needs { app.device.Disk } {
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    for t in [("member", s.member.clone()), ("from", s.from.clone()), ("mark", s.mark.clone()), ("key", std.enc.base64_str(s.key, .Standard))] { m.set(t.0, quoted(t.1)) }
+    m.set_num("seq", s.seq)
+    let r = ""
+    for x in s.roster { r.push("${if r.is_empty() { "" } else { "," }}\"${x.0}\":\"${std.enc.base64_str(x.1, .Standard)}\"") }
+    m.set("roster", std.bytes.of_str("{$r}"))
+    if s.owner is .Some(o) { m.set_num("owner", o) }
+    if s.version > 0 { m.set_num("version", s.version) }
+    let (tcs, at) = s.book.fields(0)
+    if tcs != "{}" { m.set("tcs", std.bytes.of_str(tcs)) }
+    if at is .Some(t) { m.set("tcs_at", std.bytes.of_str(t)) }
+    app.device.Disk.write(SHIP, m.whole())
+}
+/// One of the owner's devices has that identity: which. 0: none.
+pub fn Ship.device(s: Ship, pin: [u8]) -> u8 { for r in s.roster { if app.pair.same(r.1, pin) { return r.0 } }; 0 }
+/// A package of `version` and `seq` has newer content than this (`isOlder`).
+fn Ship.older(s: Ship, version: u64, seq: u64) -> bool { version > s.version || (version == s.version && seq > s.seq) }
+
+/// An owner's device said where it is, and where the others are (`rememberMemberTc`, `learnMemberTcs`).
+pub fn heard(m: app.link.In, pin: [u8], now: u64) needs { app.device.Disk } {
+    if !m.has("tc") && !m.has("tcs") { return }
+    let s = ship() ?? { return }
+    let id = s.device(pin)
+    let new = id != 0 && s.book.set(id, m.maybe("tc") ?? "", app.beside.number(m, "tc_at"), now)
+    if s.book.hear(app.addresses.read(m), 0, s.roster) { new = true }
+    if new { let _ = s.save() }
+}
+/// The code said where its device is.
+pub fn found_at(address: str, pin: [u8], now: u64) needs { app.device.Disk } {
+    let s = ship() ?? { return }
+    let id = s.device(pin)
+    if id != 0 && s.book.set(id, address, 0, now) { let _ = s.save() }
+}
+
+// ----------------------------------------------------- what waits for the owner
+
+/// A save for the owner: its file's name, the sealed entry, and its notes for the owner's devices, as JSON.
+pub struct Queued { name: str, save: Vec<u8>, notes: str }
+/// The oldest first, one message's worth (`queuedSaves`).
+pub fn queued() -> Vec<Queued> needs { app.device.Disk } {
+    let out: Vec<Queued> = []
+    let v = app.device.Disk.read(VAULT) ?? { return out }
+    let all: Vec<(u64, str)> = []
+    for n in app.inbox.items_in("$DIR/inbox", v) { all.push((app.device.Disk.changed("$DIR/inbox/$n.bin"), n.clone())) }
+    std.slice.sort_by(mut all, |a, b| if a.0 != b.0 { a.0.cmp(b.0) } else { a.1.cmp(b.1) })
+    // A frame holds a third of its bytes in saves, their base64 and their notes.
+    let room: u64 = app.inbox.ROOM
+    for x in all {
+        if out.len() == 256 { break }
+        let b = app.device.Disk.read("$DIR/inbox/${x.1}.bin") ?? continue
+        if b.len() <= 8 || b.len() - 8 > 65536 { continue }
+        let cost = b.len() + 2048
+        if cost > room && !out.is_empty() { break }
+        room -= std.num.min(room, cost)
+        let notes = std.text.from_utf8_slice(app.device.Disk.read("$DIR/inbox/${x.1}.notes") ?? []) ?? ""
+        let good = try { let _ = app.link.read(std.bytes.of_str(notes))?; true } catch { app.call.Fault { .. } => false }
+        out.push(Queued { name: x.1.clone(), save: b[8..].to_vec(), notes: if good { notes } else { "{}" } })
+    }
+    out
+}
+/// The owner has them.
+pub fn delivered(names: [str]) needs { app.device.Disk } { for n in names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$DIR/inbox/$n.$end") } } }
+
+/// The shared logins go from this device, with what was saved for their owner. Its own vault stays as it is.
+pub fn leave() needs { app.device.Disk } {
+    for n in app.device.Disk.names("$DIR/inbox") { app.device.Disk.remove("$DIR/inbox/$n") }
+    for f in [STORE, VAULT, "$DIR/activity.bin", "$DIR/uses.bin", PEERS, SHIP, PACKAGE, PENDING, UPDATED, KEEP] { app.device.Disk.remove(f) }
+    keep_only([])
+}
+
+// ----------------------------------------------------------------- the files
+
+pub fn has_blob(id: str) -> bool needs { app.device.Disk } { app.blobs.is_id(id) && app.device.Disk.names(BLOBS).contains(id) }
+pub fn write_blob(id: str, b: [u8]) -> bool needs { app.device.Disk } { app.blobs.is_id(id) && app.device.Disk.write("$BLOBS/$id", b) }
+fn keep_only(ids: Vec<str>) needs { app.device.Disk } { for n in app.device.Disk.names(BLOBS) { if !ids.contains(n) { app.device.Disk.remove("$BLOBS/$n") } } }
+/// Those of `ids` that are not here: 4096 at most from one device, more than a package can name.
+pub fn missing(ids: [str]) -> Vec<str> needs { app.device.Disk } {
+    let here = app.device.Disk.names(BLOBS)
+    let out: Vec<str> = []
+    for i in 0..std.num.min(ids.len(), 4096) { if app.blobs.is_id(ids[i]) && !here.contains(ids[i]) && !out.contains(ids[i]) { out.push(ids[i].clone()) } }
+    out.sort()
+    out
+}
+/// AutoFill took a package and cannot reach the files: those it does not name go now (`MemberOps.prune`).
+pub fn prune() needs { app.device.Disk } {
+    let b = app.device.Disk.read(KEEP) ?? { return }
+    let m = app.link.In {}
+    m.set("keep", b)
+    if b.len() > 0 && b[0] == '[' { keep_only(m.texts("keep")) }
+    app.device.Disk.remove(KEEP)
+}
+/// A shared file, opened. SECRET: the caller wipes it.
+pub fn open_blob(f: vault.entry.FileRef) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
+    prune()
+    if !has_blob(f.blob) { fail app.blobs.not_here() }
+    app.blobs.open_bytes(f, app.device.Disk.read("$BLOBS/${f.blob}") ?? [])?
+}
+
+// --------------------------------------------------------------- the package
+
+/// `SharePackage`, open. SECRET: `end` it.
+pub struct Package { vault: Vec<u8> = [], roster: Vec<(u8, Vec<u8>)> = [], from: str = "", member: str = "", seq: u64 = 0, entries: std.bytes.Bytes = std.bytes.Bytes.new(), sites: u64 = 0, blobs: Vec<str> = [], version: u64 = 0, keys: Vec<Vec<u8>> = [] }
+pub fn Package.end(mut p: Package) { p.entries.zeroize(); p = Package {} }
+
+/// One use of this device's key, after the user check. Fault 7: the check does not cover it any more.
+pub fn open(sealed: [u8], own: [u8]) -> Package needs { app.device.Keys } fails { app.call.Fault } {
+    let p = app.call.checked(256, |mut out| mac.grants.vb_mac_open_share_package_begin(own, sealed, mut out))?
+    if p.len() < 66 { fail app.inbox.broken("package") }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    if !app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x) { fail app.call.Fault { tag: 7, why: "device key" } }
+    let b = app.call.checked(1024 + 2 * sealed.len(), |mut out| mac.grants.vb_mac_open_share_package_finish(own, sealed, x, mut out))?
+    defer b.zeroize()
+    let out = Package {}
+    let i = mac.wire.In.new(b.view_of()[1..])
+    if out.fill(mut i).is_none() { out.end(); fail app.inbox.broken("package") }
+    out
+}
+fn Package.fill(mut p: Package, mut i: mac.wire.In) -> Option<()> {
+    p.vault = i.bytes()?
+    for _ in 0..i.count(5)? { p.roster.push((i.byte()?, i.bytes()?)) }
+    p.from = i.text()?
+    p.member = i.text()?
+    p.seq = i.u64()?
+    let all = i.entries()?
+    defer app.session.wipe_entries(mut all)
+    for e in all { if e.file is .Some(f) { p.blobs.push(f.blob.clone()) } }
+    p.sites = all.len()
+    p.entries = app.shares.entries_frame(all)
+    p.version = i.u64()?
+    for _ in 0..i.count(4)? { p.keys.push(i.bytes()?) }
+    .Some(())
+}
+
+/// The device takes it (`MemberOps.check`, `accept`, `commit`): Get's store anew from its logins, a use of the key for each
+/// site, then the rest. `was`: the membership it changes; none for a new one. False: this device has as new a one already.
+pub fn accept(p: Package, sealed: [u8], was: Option<Ship>, own: [u8]) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let book = app.addresses.Book {}
+    let owner: Option<u64> = .None
+    if was is .Some(w) {
+        if p.member != w.member || !w.older(p.version, p.seq) { return false }
+        owner = w.owner
+        // The addresses stay of the owner's devices whose key is the same.
+        for t in w.book.tcs {
+            let (a, b): (Vec<u8>, Vec<u8>) = ([], [])
+            for r in w.roster { if r.0 == t.0 { a = r.1.clone() } }
+            for r in p.roster { if r.0 == t.0 { b = r.1.clone() } }
+            if app.pair.same(a, b) { book.tcs.push((t.0, t.1.clone())); for x in w.book.at { if x.0 == t.0 { book.at.push(x) } } }
+        }
+    }
+    let v = app.stored.vault_from(p.vault)?
+    app.call.end(v)
+    let none: Vec<str> = []
+    let marks = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut marks, none)
+    app.quick.entries_into(STORE, p.entries, marks)?
+    if !app.device.Disk.write(VAULT, p.vault) { fail app.stored.unwritten() }
+    if app.device.Disk.read("$DIR/activity.bin").is_none() { app.lockbox.empty_at("$DIR/activity.bin") }
+    let s = Ship { member: p.member.clone(), from: p.from.clone(), seq: p.seq, key: own.to_vec(), roster: p.roster.clone(), owner, mark: app.auto.mark_of(p.vault), version: p.version, book }
+    if !app.device.Disk.write(PACKAGE, sealed) || !s.save() { fail app.stored.unwritten() }
+    let keys: Vec<str> = []
+    for k in p.keys { if k.len() == 65 && k[0] == 4 && keys.len() < 8 { keys.push(std.enc.base64_str(k, .Standard)) } }
+    if keys.is_empty() { app.device.Disk.remove(PEERS) } else {
+        let m = app.link.In {}
+        m.set_num("v", 1)
+        m.set("keys", app.link.texts_json(keys))
+        let _ = app.device.Disk.write(PEERS, m.whole())
+    }
+    // Every file that it does not name goes.
+    keep_only(p.blobs)
+    app.device.Disk.remove(KEEP)
+    true
+}
+
+// ------------------------------------------------- one that came by itself
+
+const MAGIC: str = "VWS1"
+fn waits() -> Option<(Vec<u8>, u64, u64)> needs { app.device.Disk } {
+    let b = app.device.Disk.read(PENDING)?
+    if b.len() < 20 || b[0..4] != std.bytes.of_str(MAGIC) { return .Some((b, 0, 0)) }
+    .Some((b[20..].to_vec(), std.bytes.load_u64_be(b, 4), std.bytes.load_u64_be(b, 12)))
+}
+/// It counts only if it is newer than what waits and than what is in use (`storePending`). False: not written.
+pub fn store(sealed: [u8], version: u64, seq: u64) -> bool needs { app.device.Disk } {
+    let s = ship() ?? { return true }
+    if waits() is .Some(w) { if !(version > w.1 || (version == w.1 && seq > w.2)) { return true } }
+    if !s.older(version, seq) { return true }
+    let b = std.bytes.Bytes.with_capacity(20 + sealed.len())
+    b.push_str(MAGIC)
+    let n: [u8; 8] = [0; 8]
+    for x in [version, seq] { std.bytes.store_u64_be_slice(mut n, 0, x); b.push_bytes(n) }
+    b.push_bytes(sealed)
+    app.device.Disk.write(PENDING, b.view_of())
+}
+/// After a Get's user check, before its lookup (`QuickRefresher.member`). What does not count is deleted.
+pub fn refresh() -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let w = waits() ?? { return false }
+    let went: Result<bool, app.call.Fault> = try {
+        let s = ship() ?? { fail app.inbox.broken("no membership") }
+        let p = open(w.0, s.key)?
+        let took: Result<bool, app.call.Fault> = try {
+            if app.auto.mark_of(p.vault) != s.mark || app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail app.inbox.broken("another vault") }
+            accept(p, w.0, .Some(s.clone()), s.key)?
+        }
+        p.end()
+        took?
+    }
+    // The check did not cover the key: at the next Get.
+    if went is .Err(e) { if e.tag == 7 { return false } }
+    app.device.Disk.remove(PENDING)
+    went is .Ok(true)
+}
+
+pub fn note_updated(now: u64) needs { app.device.Disk } { if app.device.Disk.read(SHIP).is_some() { let _ = app.device.Disk.write(UPDATED, std.bytes.of_str("{\"v\":1,\"at\":$now}")) } }
+/// When it was last brought up to date, 0 for never.
+pub fn updated() -> u64 needs { app.device.Disk } { let b = app.device.Disk.read(UPDATED) ?? { return 0 }; try { app.beside.number(app.link.read(b)?, "at") } catch { app.call.Fault { .. } => 0 } }
+
+/// What is in the last package, for "with me" (`MemberOps.sites`): names alone. The sites, then the notes, cards, IDs, Wi-Fi
+/// networks and SSH keys by title, then the files. A use of the key. None: there is none to open.
+pub fn names(words: app.words.Words) -> Option<Vec<str>> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let s = ship() ?? { return .None }
+    let sealed = app.device.Disk.read(PACKAGE) ?? { return .None }
+    let p = open(sealed, s.key)?
+    defer p.end()
+    let i = mac.wire.In.new(p.entries)
+    let all = i.entries() ?? { fail app.inbox.broken("package") }
+    defer app.session.wipe_entries(mut all)
+    let sites: Vec<str> = []
+    let titled: Vec<(str, str)> = []
+    let files: Vec<str> = []
+    for e in all {
+        if e.deleted { continue }
+        if e.item is .Some(it) { titled.push((it.kind.clone(), app.listing.item_title(it, words).0)) }
+        else if e.file is .Some(f) { files.push(f.label.clone()) }
+        else if !e.host.is_empty() { let h = app.inbox.site_of(e.host) ?? e.host.clone(); if !sites.contains(h) { sites.push(h) } }
+    }
+    sites.sort()
+    let out = sites
+    for k in ["note", "card", "identity", "wifi", "ssh"] {
+        let these: Vec<str> = []
+        for t in titled { if t.0 == k { these.push(t.1.clone()) } }
+        by_name(mut these)
+        for t in these { out.push(t.clone()) }
+    }
+    by_name(mut files)
+    for f in files { out.push(f.clone()) }
+    .Some(out)
+}
+fn by_name(mut all: Vec<str>) { std.slice.sort_by(mut all, |a, b| list_model.text.key(a).cmp(list_model.text.key(b))) }

@@ -333,6 +333,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             if !app.device.Keys.person(reason) { return .Got { site, found: .None } }
             // What another device brought meanwhile comes first.
             let _ = app.brought.refresh()
+            let _ = app.member.refresh()
             let all = app.quick.find(q)?
             app.fill.note("get", q, all, now)
             .Got { site, found: .Some(move all) }

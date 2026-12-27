@@ -282,7 +282,7 @@ test "Don't, a device of the vault itself, a member of another vault, a bot, a b
     } catch { e => why(e) } }
 }
 
-fn two_files() -> Vec<vault.entry.FileRef> needs { app.device.Disk, std.sys.Random } {
+pub fn two_files() -> Vec<vault.entry.FileRef> needs { app.device.Disk, std.sys.Random } {
     let out: Vec<vault.entry.FileRef> = []
     try { for x in ["shared", "kept"] { out.push(app.blobs.seal(std.bytes.of_str("made-up file, $x"), "$x.txt", "text/plain")?) } } catch { app.call.Fault { .. } => () }
     out

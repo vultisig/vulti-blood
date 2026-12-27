@@ -27,6 +27,13 @@ fn store(h: u64) needs { app.device.Disk } fails { app.call.Fault } {
     if !app.device.Disk.write(BOX, b) { fail app.call.Fault { tag: app.call.OTHER, why: "activity" } }
 }
 
+/// An empty one, for the logins that another person shares: there from the start as well.
+pub fn empty_at(file: str) needs { app.device.Disk, key_shares.Vc } {
+    let h = app.call.made(|mut out| mac.activity.vb_mac_activity_box_new(mut out)) ?? { return }
+    defer app.call.end(h)
+    try { let _ = app.device.Disk.write(file, app.call.plain(65536, |mut out| mac.activity.vb_mac_activity_box_to_bytes(h, mut out))?) } catch { _ => () }
+}
+
 /// There from the start, so that its being there says nothing, nor that of its lock. A tenth of a second: on another thread.
 pub fn ensure() needs { app.device.Disk, key_shares.Vc } {
     if !app.stored.has_main() { return }

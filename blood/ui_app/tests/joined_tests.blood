@@ -1,0 +1,171 @@
+/// This device as a member of what another person shares: both apps in one program, each with its own disk and keys. C has no
+/// vault; A and B are the owner's.
+namespace app.joined_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+fn state(o: app.setup_screens_tests.One) -> mac.sharing.State { app.shares.state(o.w.s.open) }
+fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
+fn id_of(o: app.setup_screens_tests.One, host: str) -> str { for e in o.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
+fn there(o: app.setup_screens_tests.One, file: str) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(file).is_some() } }
+fn ship(o: app.setup_screens_tests.One) -> Option<app.member.Ship> { provide { app.device.Memory(o.f) } { app.member.ship() } }
+fn found(o: app.setup_screens_tests.One, q: str) -> str {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try {
+        let all = app.quick.find(q)?
+        let t = ""
+        for f in all { t.push("${f.site} ${f.username} ${f.password}${if f.shared { " shared" } else { "" }};") }
+        app.quick.wipe(mut all)
+        t
+    } catch { app.call.Fault { .. } => "refused" } }
+}
+
+/// A shares its login elm.example and a file, and C scans the code. The person at A says `yes`.
+fn share(mut t: app.auto_tests.Three, yes: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if t.a.w.s.screen.kind() != "unlocked" { t.a.w.send(.Done) }
+    t.a.w.s.path = [.Settings, .Sharing { page: .Share }]
+    assert t.a.w.press("Show share code") == ""
+    t.a.turn(t.wire)
+    let code = t.a.w.s.sharing.share.code()
+    assert !code.is_empty()
+    if t.c.w.s.screen.kind() != "locked" { t.c.w.send(.Done) }
+    t.c.scan(code, t.wire)
+    t.rounds(3)
+    if t.a.w.s.screen.kind() == "shareask" { assert t.a.w.press(if yes { "Share" } else { "Don't" }) == "" }
+    for _ in 0..8 { t.rounds(1) }
+}
+
+test "a share code scanned by another person's app: what is shared is there for Get, the file too, and nothing else" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        app.auto_tests.change(mut t.a, "oak.example", T0 + 11)
+        let blobs = provide { app.device.Memory(t.a.f) } { app.share_host_tests.two_files() }
+        let e = app.a11y_tests.item_of("0f0f0f01", "note", "", [])
+        e.item = .None
+        e.file = .Some(blobs[0].clone())
+        assert provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { try { t.a.w.s.open.save_all([e], T0 + 12)?; true } catch { app.call.Fault { .. } => false } }
+        let s = state(t.a)
+        s.ids = [id_of(t.a, "elm.example"), "0f0f0f01"]
+        assert set(mut t.a, s)
+        // Don't: nothing is there.
+        share(mut t, false)
+        assert t.c.seen().contains("AXHeading Not shared") && ship(t.c).is_none() && t.a.w.s.screen.kind() == "unlocked" && state(t.a).members.is_empty()
+        // Share.
+        share(mut t, true)
+        assert t.c.seen().contains("AXHeading Shared by Mac A") && t.a.seen().contains("AXHeading Shared with Phone C") && say(app.layout.everywhere(mut t.c.w))
+        let w = ship(t.c) ?? { why(app.call.Fault { tag: 0, why: "no membership" }); app.member.none() }
+        assert w.member == state(t.a).members[0].id && w.from == "Mac A" && w.roster.len() == 2 && w.version > 0
+        assert found(t.c, "elm.example") == "elm.example x Test-1!amber shared;" && found(t.c, "oak.example") == ""
+        assert there(t.c, "member/blobs/${blobs[0].blob}") && !there(t.c, "blobs/${blobs[0].blob}")
+        assert state(t.a).members[0].last_seen > 0 && !state(t.a).members[0].synced.is_empty()
+        // No vault of its own came of it.
+        t.c.w.send(.Done)
+        t.rounds(1)
+        assert !t.c.w.s.has_main && t.c.w.s.sharing.ship.is_some()
+
+        // Again: no question; what is new is there, what is no longer shared is gone, its file too.
+        let s2 = state(t.a)
+        s2.ids = [id_of(t.a, "oak.example")]
+        assert set(mut t.a, s2)
+        // And what was saved here for the owner reaches it.
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert try { let _ = app.inbox.add_in(app.inbox.MEMBER, app.core_tests.login("new.example", "eve", "Test-1!from eve", "", T0 + 50)?, app.device.Keys.public(), T0 + 50)?; true } catch { app.call.Fault { .. } => false } }
+        share(mut t, true)
+        assert t.c.seen().contains("AXHeading Updated") && state(t.a).members.len() == 1 && app.auto_tests.there(t.a, "new.example")
+        assert found(t.c, "elm.example") == "" && found(t.c, "oak.example") == "oak.example x Test-1!amber shared;" && found(t.c, "new.example") == "new.example eve Test-1!from eve shared;" && !there(t.c, "member/blobs/${blobs[0].blob}")
+        assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() }
+        // Removed: the next scan tells it, and all of it goes.
+        let s3 = state(t.a); s3.members = []
+        assert set(mut t.a, s3)
+        share(mut t, true)
+        assert ship(t.c).is_none() && found(t.c, "oak.example") == "" && t.c.w.s.notice == "No longer shared" && t.c.w.s.screen.kind() == "locked"
+        for f in ["vault.bin", "quick.bin", "package.bin", "membership.json"] { assert !there(t.c, "main/member/$f") }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a member in automatic sync: what changes comes sealed, Get opens it, its saves go; the end reaches it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        share(mut t, true)
+        t.a.w.send(.Done)
+        t.c.w.send(.Done)
+        t.rounds(2)
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert app.auto_tests.steps(t.a) == "kept " && app.auto_tests.steps(t.c) == "kept "
+        // A new login at the owner's: it is there after a Get here, which opens what came.
+        app.auto_tests.change(mut t.a, "yew.example", T0 + 60)
+        t.pass(4)
+        assert there(t.c, "main/member/pending.bin") && found(t.c, "yew.example") == ""
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.member.refresh() && !app.member.refresh() }
+        assert !there(t.c, "main/member/pending.bin") && found(t.c, "yew.example") == "yew.example x Test-1!amber shared;"
+        assert state(t.a).members[0].synced == (if t.a.w.s.sharing.given is .Some(g) { g.digest(state(t.a).members[0].id) } else { "-" })
+        // An older one changes nothing.
+        let old = provide { app.device.Memory(t.c.f) } { app.device.Disk.read("main/member/package.bin") ?? [] }
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.member.store(old, 1, 1) }
+        assert !there(t.c, "main/member/pending.bin")
+        // The lock ends it; and a locked device of the owner keeps its save, which this one keeps too.
+        t.a.w.send(.Lock)
+        t.pass(3)
+        assert app.auto_tests.steps(t.c) == ""
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert try { let _ = app.inbox.add_in(app.inbox.MEMBER, app.core_tests.login("new.example", "eve", "Test-1!from eve", "", T0 + 50)?, app.device.Keys.public(), T0 + 50)?; true } catch { app.call.Fault { .. } => false } }
+        t.meet("Mac A", "Phone C")
+        t.pass(5)
+        assert app.auto_tests.waiting(t.a) == 1 && provide { app.device.Memory(t.c.f) } { app.member.queued().len() } == 1 && app.auto_tests.steps(t.c) == ""
+        app.adding_tests.lock(mut t.b, t.wire)
+        // Open again, it has it; removed, the member hears so at the next session.
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.pass(3)
+        assert app.auto_tests.there(t.a, "new.example")
+        t.meet("Mac A", "Phone C")
+        t.pass(6)
+        assert provide { app.device.Memory(t.c.f) } { app.member.queued().is_empty() } && app.auto_tests.steps(t.c) == "kept "
+        let out = state(t.a); out.members = []
+        assert set(mut t.a, out)
+        t.pass(4)
+        assert ship(t.c).is_none() && app.auto_tests.steps(t.c) == "" && t.c.w.s.notice == "No longer shared"
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a scan that is not to be trusted: this vault's own code, one that a stranger shows to a member, no to the check, Cancel" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+        let s = state(t.a); s.all = true
+        assert set(mut t.a, s)
+        // B is the owner's own, locked: it holds the vault already.
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.a.w.s.path = [.Settings, .Sharing { page: .Share }]
+        assert t.a.w.press("Show share code") == ""
+        t.a.turn(t.wire)
+        t.b.scan(t.a.w.s.sharing.share.code(), t.wire)
+        for _ in 0..6 { t.rounds(1) }
+        assert t.a.seen().contains("This is your own vault") && ship(t.b).is_none() && state(t.a).members.is_empty()
+        t.b.w.send(.Done)
+        // The person says no: nothing was sent.
+        t.a.w.send(.Done)
+        t.a.w.s.path = [.Settings, .Sharing { page: .Share }]
+        assert t.a.w.press("Show share code") == ""
+        t.a.turn(t.wire)
+        std.sync.Shared.with_mutex<app.device.Soft, ()>(t.c.k, |mut k: app.device.Soft| k.yes = false)
+        t.c.scan(t.a.w.s.sharing.share.code(), t.wire)
+        t.rounds(3)
+        assert t.a.w.s.screen.kind() == "sharing" && t.c.w.s.screen.kind() == "locked"
+        std.sync.Shared.with_mutex<app.device.Soft, ()>(t.c.k, |mut k: app.device.Soft| k.yes = true)
+        // Cancel while the owner is asked: the owner's screen says that it ended.
+        t.c.scan(t.a.w.s.sharing.share.code(), t.wire)
+        t.rounds(3)
+        assert t.a.w.s.screen.kind() == "shareask"
+        t.c.w.send(.Done)
+        t.rounds(4)
+        assert t.a.w.s.screen.kind() == "failed" && ship(t.c).is_none() && !t.c.w.s.sharing.joining.on()
+        t.end()
+    } catch { e => why(e) } }
+}

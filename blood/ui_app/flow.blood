@@ -132,6 +132,8 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for x in s.sharing.renaming.sides { one_session(mut all, x.ch) }
     for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
     one_session(mut all, s.sharing.share.side.ch)
+    one_session(mut all, s.sharing.joining.side.ch)
+    for g in s.sharing.unjoined { one_session(mut all, g.side.ch) }
     for h in s.sharing.unshared { one_session(mut all, h.side.ch) }
     for l in s.sharing.links { one_session(mut all, l.ch) }
     for r in s.sharing.auto.runs { if r.ch.there() { all.push((r.ch.sid.clone(), false)) } }
@@ -236,6 +238,8 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
 /// Another device's code was scanned (`scanned`). Nothing for a text that is none.
 fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let bad = app.call.Fault { tag: app.call.OTHER, why: s.t("Not a Vulti code") }
+    // A share code without its device's address is the offer alone.
+    if (try { offer_of(text)?.purpose } catch { app.call.Fault { .. } => 0 }) == app.share.SHARE { s.ask_shared(text, ""); return }
     let b = try { app.call.checked(4096, |mut out| mac.pairing.vb_mac_split_qr(text, mut out))? } catch { _ => { fail bad } }
     defer b.zeroize()
     let i = mac.wire.In.new(b.view_of()[1..])
@@ -243,10 +247,18 @@ fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Ke
     defer std.text.zeroize(mut qr)
     defer std.text.zeroize(mut route)
     let o = offer_of(qr)?
+    if o.purpose == app.share.SHARE { s.ask_shared(qr, route); return }
     let ask = if o.purpose == app.pair.PAIR { "Add vault {0}?" } else if o.purpose == app.pair.ADD { "Add this device to {0}?" } else if o.purpose == app.pair.UNLOCK { "Unlock {0}?" } else { fail bad }
     let question = s.words.with(ask, [name.clone()])
     s.stop()
     s.check_person(question, question, .Answer { qr: qr.clone(), route: route.clone(), name: name.clone() })
+}
+
+/// Another person's share code (`scannedShare`).
+fn App.ask_shared(mut s: App, qr: str, route: str) {
+    let question = s.t("Get shared logins?")
+    s.stop()
+    s.check_person(question, question, .Shared { qr: vault.text.own(qr), route: vault.text.own(route) })
 }
 
 /// The person said yes to it.
@@ -291,6 +303,7 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
+        .Shared { qr, route } => { let (q, r) = (move qr, move route); defer std.text.zeroize(mut q); defer std.text.zeroize(mut r); app.joined.begin(mut s, q, r)? }
         .Create { name } => { let n = move name; defer std.text.zeroize(mut n); s.create_go_on(n)? }
         .Rename { name } => { let n = move name; defer std.text.zeroize(mut n); s.rename_to(n)? }
         .ShowCode { name } => { let n = move name; defer std.text.zeroize(mut n); s.show_code_of(n)? }
@@ -622,6 +635,7 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
     if !s.sharing.adding.committed { for x in mut s.sharing.adding.sides { x.fail_with("cancelled") } }
     for x in mut s.sharing.renaming.sides { x.fail_with("cancelled") }
     s.sharing.share.fail_with("cancelled")
+    s.sharing.joining.fail_with("cancelled")
     app.link.Link.keep([])
 }
 

@@ -34,7 +34,10 @@ pub fn seal(data: [u8], name: str, mime: str) -> vault.entry.FileRef needs { app
 
 /// `VaultFiles.open`: the file itself. SECRET: the caller wipes it.
 pub fn open(f: vault.entry.FileRef) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
-    let sealed = read(f.blob) ?? { fail not_here() }
+    open_bytes(f, read(f.blob) ?? { fail not_here() })?
+}
+/// `openFile`: these bytes, which have to be the blob that `f` names. SECRET: the caller wipes it.
+pub fn open_bytes(f: vault.entry.FileRef, sealed: [u8]) -> Vec<u8> fails { app.call.Fault } {
     let b = std.bytes.Bytes.with_capacity(256 + f.label.len() + f.name.len() + f.mime.len() + f.folder.len())
     defer b.zeroize()
     mac.wire.put_text(mut b, f.label)

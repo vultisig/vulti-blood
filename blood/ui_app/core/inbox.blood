@@ -96,9 +96,10 @@ fn title_of(it: vault.entry.Item) -> str {
 pub fn sealed_note(to: [u8], note: [u8]) -> Vec<u8> needs { key_shares.Vc } fails { app.call.Fault } { app.call.bytes(512 + 2 * note.len(), |mut out| mac.pairing.vb_mac_seal_unsynced_note(to, note, mut out))? }
 
 /// The quick keys of the vault's other devices, as they are known here.
-pub fn peers() -> Vec<Vec<u8>> needs { app.device.Disk } {
+pub fn peers() -> Vec<Vec<u8>> needs { app.device.Disk } { peers_in(PEERS) }
+fn peers_in(file: str) -> Vec<Vec<u8>> needs { app.device.Disk } {
     let out: Vec<Vec<u8>> = []
-    for t in texts_in(PEERS, "keys") {
+    for t in texts_in(file, "keys") {
         let k = try { std.enc.base64_decode_vec(t, .Standard)? } catch { std.Malformed { .. } => continue }
         if k.len() == 65 && k[0] == 4 && out.len() < PEERS_MOST { out.push(k) }
     }
@@ -120,8 +121,10 @@ fn texts_in(file: str, key: str) -> Vec<str> needs { app.device.Disk } {
 /// A save made while the vault is locked. `note_key`: this device's quick key, the public half (`Keys.public`).
 /// Gives the id its entry will have in the vault. Fails when there is no main vault here, or when it was not
 /// written: then nothing is kept, and the person has to be told. For any thread.
-pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let .Some(main) = app.device.Disk.read(app.stored.MAIN) else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
+pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { add_in("main", e, note_key, now)? }
+/// The same for the vault whose files are in `base`: `MEMBER`, for the owner of the shared logins.
+pub fn add_in(base: str, e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(main) = app.device.Disk.read("$base/vault.bin") else { fail app.call.Fault { tag: app.call.OTHER, why: "No vault on this device" } }
     let v = app.stored.vault_from(main)?
     defer app.call.end(v)
     let f = app.session.frame(e)
@@ -130,14 +133,14 @@ pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.de
     let id = accepted(f, sealed)?
     let item = mark_of(main)
     for c in sealed { item.push(c) }
-    let at = "$FOLDER/${new_name()?}"
+    let at = "$base/inbox/${new_name()?}"
     if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }
     // The save stands without what is said of it.
     let note = note_of(e, now)
     defer note.zeroize()
     try { let _ = app.device.Disk.write("$at.note", sealed_note(note_key, note)?) } catch { app.call.Fault { .. } => () }
     let others = ""
-    for k in peers() {
+    for k in peers_in("$base/peers.json") {
         let s = try { sealed_note(k, note)? } catch { app.call.Fault { .. } => continue }
         others.push("${if others.is_empty() { "" } else { "," }}\"${std.enc.hex_str(std.crypto.sha256(k)[0..8])}\":\"${std.enc.base64_str(s, .Standard)}\"")
     }
@@ -148,7 +151,8 @@ pub fn add(e: vault.entry.Entry, note_key: [u8], now: u64) -> str needs { app.de
     let mine: Vec<str> = [id.clone()]
     if own != id && !own.is_empty() { mine.push(own.clone()) }
     mine.push(app.beside.record_id(sealed))
-    app.beside.note_mine(mine)
+    // Of this device's own vault alone: what is for another person's is no change of it.
+    if base == "main" { app.beside.note_mine(mine) }
     let meta = if blob.is_empty() { "" } else { "\"blob\":\"$blob\"" }
     if id != own { meta.push("${if meta.is_empty() { "" } else { "," }}\"id\":\"$id\"") }
     if !meta.is_empty() { let _ = app.device.Disk.write("$at.meta", std.bytes.of_str("{$meta}")) }
@@ -465,7 +469,7 @@ pub const SAVES_MOST: u64 = 256
 const SAVE_MOST: u64 = 65536
 const NOTES_EACH: u64 = 16
 const NOTE_MOST: u64 = 4096
-const ROOM: u64 = (1 << 20) / 3
+pub const ROOM: u64 = (1 << 20) / 3
 
 /// A save as it goes to another device: `item` as it is stored, and what lies beside it.
 pub struct Carried { name: str, hash: str, item: Vec<u8>, blob: str = "", member: str = "", id: str = "", notes: str = "{}" }

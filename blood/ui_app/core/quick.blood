@@ -16,6 +16,8 @@ pub struct Found {
     file: Option<str> = .None, notes: str = "", recent: bool = false, owner_code: bool = false
     /// A card's or an item's own fields: name and value.
     kind: str = "", fields: Vec<(str, str)> = []
+    /// Another person shared it with this device; and then its id, and its file, to open.
+    shared: bool = false, id: str = "", at: Option<vault.entry.FileRef> = .None
 }
 
 pub fn Found.wipe(mut f: Found) {
@@ -24,6 +26,7 @@ pub fn Found.wipe(mut f: Found) {
     std.text.zeroize(mut f.notes)
     if std.mem.replace(mut f.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
     for p in mut f.fields { std.text.zeroize(mut p.1) }
+    if std.mem.replace(mut f.at, .None) is .Some(r) { let x = r; app.session.wipe_file(mut x) }
 }
 
 pub fn wipe(mut all: Vec<Found>) { for f in mut all { f.wipe() }; all = [] }
@@ -45,8 +48,8 @@ fn read(mut i: mac.wire.In) -> Option<Found> {
         let n = i.count(8)?
         for _ in 0..n { f.fields.push((i.text()?, i.secret()?)) }
     }
-    let _ = i.text()?
-    if i.flag()? { let _ = i.file()? }
+    f.id = i.text()?
+    if i.flag()? { f.at = .Some(i.file()?) }
     .Some(f)
 }
 
@@ -108,10 +111,12 @@ pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc 
 }
 
 /// The store out of what another device brought while this one is locked (app.brought). The memo of the open vault stays.
-pub fn from_entries(entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn from_entries(entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } { entries_into(STORE, entries, recent)? }
+/// The same into `file`: the logins that another person shares have a store of their own (app.member).
+pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
     defer app.call.end(memo)
-    if !app.device.Disk.write(STORE, made(entries, recent, memo)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    if !app.device.Disk.write(file, made(entries, recent, memo)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 }
 
 /// The bytes of a store of these entries: `recent` marks the ids of those in Recent.
@@ -156,9 +161,16 @@ pub fn query(site: str) -> str {
     std.text.from_utf8_slice(v) ?? ""
 }
 
-/// `findWithFiles`, after the user check: one use of the key.
+/// `findWithFiles`, after the user check, in this device's own store and in what is shared with it: one use of the key for each.
 pub fn find(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
-    let .Some(b) = app.device.Disk.read(STORE) else { return [] }
+    let all = find_in(STORE, q)?
+    errdefer wipe(mut all)
+    let theirs = find_in(app.member.STORE, q)?
+    for f in move theirs { let x = f; x.shared = true; x.recent = false; all.push(move x) }
+    all
+}
+fn find_in(file: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let .Some(b) = app.device.Disk.read(file) else { return [] }
     let store = app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))?
     defer app.call.end(store)
     let p = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_store_find_with_files_begin(q, mut out))?
