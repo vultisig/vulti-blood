@@ -639,6 +639,13 @@ anywhere.
     it comes back (Mission Control, the Dock's preview, un-minimising,
     the app switcher)? With a test vault, a revealed made-up password
     on screen before the lock. Pictures of each moment. Entry 65's mend is in: use 5bdff386.
+68. **Networking parity, the Mac's six steps (the owner: no
+    regression at the switch)**: the end of `reports/net/parity-2.md`
+    (main `2e16d278`): sleep and wake, a change of network, the
+    local-network permission refused, a network with IPv6 ALONE (the
+    one row that could turn from slower into broken), and the 25 kB
+    and 250 kB times again from `dc278344` or later. Blood and Go
+    each, test keys only, no load on public relays.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
