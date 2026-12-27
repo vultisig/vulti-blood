@@ -47,7 +47,7 @@ if [ "$kind" != blood ]; then
     try "a control's own text is read twice" $h 'return owner_named && ui_ax_can_press(owner)' 'return false && owner_named && ui_ax_can_press(owner)' "$run" "$hit"
     try "a selected tab reads as off" $h 'n->role == UI_A11Y_ROLE_TAB ? UI_A11Y_FLAG_SELECTED : ' '' "$run" "$hit"
     try "a secret field's caret is told of" $m 'el.roleRaw != UI_A11Y_ROLE_TEXT_FIELD) return false;  // not' 'false) return false;  // not' "$run" "$hit"
-    try "a secret field takes a caret" $m '    return self.roleRaw == UI_A11Y_ROLE_TEXT_FIELD && [self takesActions]' '    return is_field_role(self.roleRaw) && [self takesActions]' "sed -i 's/ | UI_A11Y_FLAG_SECURE)) == 0u/)) == 0u/' $m; $run" "$hit"
+    try "a secret field takes a caret" $m '    return self.roleRaw == UI_A11Y_ROLE_TEXT_FIELD && [self takesActions]' '    return (self.roleRaw == UI_A11Y_ROLE_TEXT_FIELD || self.roleRaw == UI_A11Y_ROLE_SECURE_FIELD) && [self takesActions]' "sed -i 's/ | UI_A11Y_FLAG_SECURE)) == 0u/)) == 0u/' $m; $run" "$hit"
     try "a field without the focus is not asked to take it" $m '    if (!self.isAccessibilityFocused) [st emitAction:UI_A11Y_ACT_FOCUS nodeId:self.nodeId];
 ' '' "$run" "$hit"
     try "a selection past the end is sent as it is" $h '    if (place > units) place = units;
@@ -99,7 +99,7 @@ fn secret_editor_declare' "$ime" "$hit"
     try "a declared text field stays without a role" $a '        8u32 => .Some(.TextField)
 ' '' "$reach" "$hit"
     f=pkg/ui/slab/field.blood res="blood test pkg/ui/secret_residue_tests.blood"
-    try "a secret field's caret goes where a reader says" $f 'if f.id != id || f.secret is .Some(_) { return .None }' 'if f.id != id { return .None }' "$reach" "$hit"
+    try "a secret field's caret goes where a reader says" $f 'if f.id != id || f.secret is .Some(_) { return .None }' 'if f.id != id { return .None }' "sed -i '/^    if is_secure_node(if w.staged/d' $f; $reach" "$hit"
     try "so does that of a field marked secure" $f '    if is_secure_node(if w.staged { w.draft.decl } else { w.slab.v.decl }, f.node) { return .None }
 ' '' "$reach" "$hit"
     try "a reader's caret ends a composition" $f '    if w.eph.preedit is .Some(p) && p.field == id { return .None }

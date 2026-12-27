@@ -273,7 +273,17 @@ static void area_caret(void) {
     CHECK(asked == 2 && last_id == 1 && last_action == (UI_A11Y_ACT_SELECT_TO | (4520u << 8)));  // it has the focus
     [note setAccessibilitySelectedTextRange:NSMakeRange(5000, 0)];
     CHECK(asked == 3 && last_action == (UI_A11Y_ACT_CARET | (5000u << 8)));
-    head[0] = 2; memcpy(m, head, 32);
+    // A sheet takes the node away; once it is back with its text, also an empty one, it is a text area again.
+    uint64_t away = 1;
+    for (uint32_t len = 0; len <= LONG; len += LONG) {
+        CHECK(eq([note accessibilityRole], "AXTextArea") && ui_mac_a11y_update(ax, NULL, 0, &away, 1, NULL, 0, 0, false));
+        CHECK(ui_mac_a11y_update(ax, t, 2, NULL, 0, (const uint8_t *)txt, sizeof txt - 1, 0, false));
+        head[4] = len; memcpy(m, head, 32);
+        CHECK(ui_mac_a11y_text_area(ax, m, 32 + len));
+        for (NSAccessibilityElement *e in (NSArray *)ui_mac_a11y_shown_roots(ax)) if (e != pass) note = e;
+        CHECK(eq([note accessibilityRole], "AXTextArea") && [note accessibilityNumberOfCharacters] == (NSInteger)len);
+    }
+    head[0] = 2; head[4] = LONG; memcpy(m, head, 32);
     CHECK(!ui_mac_a11y_text_area(ax, m, sizeof m));
     [pass setAccessibilitySelectedTextRange:NSMakeRange(0, 0)];
     CHECK(asked == 3 && ![pass isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedTextRange:)]);
