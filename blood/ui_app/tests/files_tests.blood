@@ -10,6 +10,13 @@ fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 
 fn beside(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
 
+fn pixels_asked(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, what: str, move image: Vec<u8>, side: u64) -> u64 {
+    let b = move image
+    b.zeroize()
+    provide { app.device.Memory(files) } { let old = app.device.Disk.read("asked/pixels") ?? []; assert app.device.Disk.write("asked/pixels", std.bytes.of_str("${std.text.from_utf8_lossy(old)}$what $side;")) }
+    9
+}
+
 /// The person in front of the panels, in memory (app.filer.Drawer): what they choose lies in
 /// `files/`, and what is saved goes there. An answer lies in the store until it is taken.
 layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
@@ -21,6 +28,10 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Read { image, .. } => { let b = move image; b.zeroize(); 6 }
             // Made plain: what the test laid beside it as such, else No.
             .Photo { image, .. } => { let b = move image; b.zeroize(); 8 }
+            // A picture's pixels, as many as "picture/pixels" says; and what was asked of Photos.
+            .Pixels { image, side } => pixels_asked(files, "pixels", move image, side)
+            .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
+            .Photos { most } => { provide { app.device.Memory(files) } { assert app.device.Disk.write("asked/photos", std.bytes.of_str("$most")) }; 4 }
             .Save { name, bytes } => {
                 let b = move bytes
                 defer b.zeroize()
@@ -37,6 +48,21 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
         if ticket == 7 {
             let .Some(b) = beside(files, "panel/looked") else { return .None }
             return if b.is_empty() { .Some(.Failed) } else { .Some(.Yes) }
+        }
+        if ticket == 9 {
+            let .Some(b) = beside(files, "picture/pixels") else { return .Some(.No) }
+            let (w, h) = (b[0].to_u64(), b[1].to_u64())
+            let rgba: Vec<u8> = []
+            // Each row and column tells itself; the last byte may be left out.
+            for y in 0..h { for x in 0..w { rgba.push(x.to_u8()); rgba.push(y.to_u8()); rgba.push(7); rgba.push(255) } }
+            if b.len() > 2 { rgba.truncate(rgba.len() - 1) }
+            return .Some(.Pixels { pixels: ui_shell.picture.Pixels { width: w, height: h, rgba: move rgba } })
+        }
+        if ticket == 4 {
+            let .Some(b) = beside(files, "picture/photos") else { return .Some(.Failed) }
+            let all: Vec<Vec<u8>> = []
+            for n in 0..b[0].to_u64() { all.push([0xFF, 0xD8, n.to_u8(), 0xFF, 0xD9]) }
+            return .Some(.Photos { photos: ui_shell.show.Photos { files: move all, missed: b[1].to_u64() } })
         }
         if ticket == 5 { return match beside(files, "picture/code") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
         if ticket == 8 { return match beside(files, "picture/plain") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }

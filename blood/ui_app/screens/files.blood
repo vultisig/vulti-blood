@@ -30,7 +30,7 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
     let here = s.items.here == f.blob
     over(s, mut v, f.label, c, { mut v => say_button(s, mut v, "edit", "Edit", .Link, true, c, .Items { msg: .EditFile }) }) { mut v =>
         app.look.section(mut v, "head", "", c) { mut v =>
-            if here && !s.items.peek.is_empty() && s.items.peek_of == f.blob { file_peek(s, mut v, f, c) }
+            if here { file_peek(s, mut v, f, c) }
             v.row("label", ui.Box { min_h: 38.0, align: .Center }) { mut v => v.text_box("t", f.label, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_BOLD), color: .Some(c.text) })) }
             plain_row(mut v, "file", s.t("File"), app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(120.0)), c)
             plain_row(mut v, "size", s.t("Size"), s.file_size(f.size), c)
@@ -58,15 +58,15 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
 const PEEK_PT: f32 = 10.0
 const PEEK_LINE: f32 = 13.0
 
-/// `FilePeek` of a text: its first lines, and "Click to open" under them.
+/// `FilePeek`: an image, a PDF's first page, or a text's first lines, and "Click to open" under it. Nothing while it is
+/// read, nor for a file that has none.
 fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.Ink) {
-    // One more line than are read: the ellipsis' (FileViews.swift:273).
-    let lines = app.b.wrapped(s.items.peek, (s.room(24.0) / (PEEK_PT * 0.602)).to_u64(), app.b.PEEK_LINES + 1)
-    let tall = lines.len().to_f32() * PEEK_LINE + 24.0
-    v.stack("peek", ui.Box { h: .Fixed { pt: tall + 6.0 + 14.0 } }) { mut v =>
-        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }]), .Fill, .Fill, st, .Items { msg: .OpenFile })
-        v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+    if app.b.peek_of(f.name, f.mime) == .Text {
+        if s.items.peek.is_empty() || s.items.peek_of != f.blob { return }
+        // One more line than are read: the ellipsis' (FileViews.swift:273).
+        let lines = app.b.wrapped(s.items.peek, (s.room(24.0) / (PEEK_PT * 0.602)).to_u64(), app.b.PEEK_LINES + 1)
+        let tall = lines.len().to_f32() * PEEK_LINE + 24.0
+        peek_box(s, mut v, f, tall, c) { mut v =>
             // FileViews.swift:273-276
             v.col("text", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), radius: 8.0, pad: ui.Insets.all(12.0) }), w: .Fill, h: .Fixed { pt: tall } }) { mut v =>
                 for n in 0..lines.len() {
@@ -76,6 +76,27 @@ fn file_peek(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, c: app.look.In
                     }
                 }
             }
+        }
+        return
+    }
+    let .Some(p) = s.picture(.Peek, f.blob) else { return }
+    // FileViews.swift:232 and 267-271: 280 high at most; a page has an edge.
+    let size = fitted(p, s.room(0.0), 280.0)
+    let edge = app.b.peek_of(f.name, f.mime) == .Pdf
+    peek_box(s, mut v, f, size.h, c) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, border_w: if edge { 1.0 } else { 0.0 }, border: .Some(c.line) })
+        v.image_styled("image", size, p.id, st)
+        v.decorative()
+    }
+}
+
+@inline
+fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    v.stack("peek", ui.Box { h: .Fixed { pt: tall + 6.0 + 14.0 } }) { mut v =>
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        v.button_box("do", s.words.with("Preview of {0}", [if f.label.is_empty() { f.name.clone() } else { f.label.clone() }]), .Fill, .Fill, st, .Items { msg: .OpenFile })
+        v.col("face", ui.Box { h: .Fill, gap: 6.0, align: .Center }) { mut v =>
+            body(mut v)
             app.look.say(mut v, "hint", s.t("Click to open"), 10.0, ui.FACE_REGULAR, c.soft)
             v.decorative()
         }
@@ -118,7 +139,7 @@ fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" } 
 fn edit_file(mut s: App) {
     let .Some(i) = s.file_page() else { return }
     let e = s.open.contents.entries[i].clone()
-    defer e.wipe()
+    defer app.session.wipe_entry(mut e)
     let .Some(f) = e.file else { return }
     s.close_form()
     s.items.name.set(f.label)
@@ -139,7 +160,7 @@ fn save_file(mut s: App, id: str) {
 fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(i) = s.entry(id) else { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
     let e = s.open.contents.entries[i].clone()
-    defer e.wipe()
+    defer app.session.wipe_entry(mut e)
     let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
     let g = f
     let label = s.items.name.value.trim()
@@ -157,7 +178,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
 fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, move notes: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let blob_id = file.blob.clone()
     let e = vault.entry.Entry { notes, file: .Some(move file), created_at: s.now, updated_at: s.now }
-    defer e.wipe()
+    defer app.session.wipe_entry(mut e)
     s.items.busy = false
     if !s.open.there() {
         // Closed meanwhile: it is as if nothing was picked.
@@ -192,6 +213,7 @@ fn look_at_file(mut s: App) needs { app.device.Disk } {
     let kind = app.b.peek_of(f.name, f.mime)
     let ref_ = f.clone()
     s.items.here = if app.blobs.has(id) { id.clone() } else { "" }
+    if !s.items.here.is_empty() { want_pictures(mut s) }
     if s.items.here.is_empty() || kind != .Text || s.items.peek_of == id { app.session.wipe_file(mut ref_); return }
     s.items.peek_of = id
     let _ = s.start(.Vault, .Items { job: .PeekFile { file: move ref_ } })

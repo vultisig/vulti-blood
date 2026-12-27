@@ -98,7 +98,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
         return
     }
     let e = vault.entry.Entry {}
-    defer e.wipe()
+    defer app.session.wipe_entry(mut e)
     if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
     else {
         if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
@@ -235,7 +235,7 @@ fn move_folder(mut s: App, from: str, to: str) needs { app.device.Disk, key_shar
     let i = mac.wire.In.new(b)
     let n = i.count(8) ?? 0
     let all: Vec<vault.entry.Entry> = []
-    defer mac.wire.wipe_all(mut all)
+    defer app.session.wipe_entries(mut all)
     for _ in 0..n {
         let (.Some(row), .Some(folder)) = (i.u32(), i.text()) else { break }
         if row.to_u64() >= s.open.contents.entries.len() { continue }
@@ -287,7 +287,7 @@ fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str>
 fn retire(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(i) = s.entry(id) else { return }
     let e = s.open.contents.entries[i].clone()
-    defer e.wipe()
+    defer app.session.wipe_entry(mut e)
     e.retired_at = s.now
     s.change_one(e.clone(), .Nothing)
 }
@@ -361,7 +361,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .AddCode => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .AddCode => false, .Gallery { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
 
@@ -386,6 +386,7 @@ fn items_go(mut s: App) {
         .File { id } => { save_file(mut s, id); return }
         .ImportCodes => { place_codes(mut s); return }
         .AddCode => return,
+        .Gallery { .. } => return,
         .Move { .. } => return,
         .WifiCode { .. } => return,
     }

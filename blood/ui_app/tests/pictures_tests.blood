@@ -1,0 +1,260 @@
+/// Pictures of files in the window: a card's tiles and gallery, a file's preview, photos picked from Photos. The system's
+/// part and the window are stand-ins: pixels are made up, and the window's numbers are counted here.
+namespace app.pictures_tests
+
+const T0: u64 = 1766700000
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn asked() -> str needs { app.device.Disk } { let t = std.text.from_utf8_lossy(app.device.Disk.read("asked/pixels") ?? []); app.device.Disk.remove("asked/pixels"); t }
+fn pixels(w: u8, h: u8) needs { app.device.Disk } { assert app.device.Disk.write("picture/pixels", [w, h]) }
+
+/// What the window's hook does (`window`, groups/items.blood), with a window that counts: how many it holds.
+struct Glass { next: u32 = 0, held: Vec<ui.ImageId> = [], w: u64 = 0, h: u64 = 0, px: Vec<u8> = [] }
+fn Glass.turn(mut g: Glass, mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.settle()
+    for id in app.pictures_gone(mut w.s) { assert g.held.contains(id); g.held.retain { x => x != id } }
+    loop {
+        let .Some(f) = move app.next_picture(mut w.s) else { break }
+        let x = move f
+        g.next += 1
+        let id = ui.ImageId { raw: g.next }
+        g.held.push(id)
+        g.w = x.w
+        g.h = x.h
+        g.px = x.rgba.clone()
+        x.rgba.zeroize()
+        app.picture_in(mut w.s, x.key, x.w, x.h, id)
+        assert !w.s.todo.is_empty()
+    }
+    w.settle()
+}
+
+/// A card with `n` photos, and its page.
+fn card(mut w: app.walk.Walk, mut g: Glass, n: u64) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.send(.AddItem { kind: item.CARD })
+    for k in 0..n { app.photos_tests.scan(mut w, k.to_u8()); g.turn(mut w) }
+    let _ = w.s.typed[app.NOTES].set("a card")
+    w.send(.Save)
+    g.turn(mut w)
+    let id = app.photos_tests.card(w.s).id
+    // Its page is open by itself.
+    assert w.s.page_entry().is_some()
+    g.turn(mut w)
+    id
+}
+
+test "pictures: a card's tiles are cut to four by three, once each; the gallery goes by arrows and Escape; Lock gives all of it back" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let g = Glass {}
+        pixels(8, 3)
+        w.send(.AddItem { kind: item.CARD })
+        app.photos_tests.scan(mut w, 1)
+        g.turn(mut w)
+        // In the form at once; the middle four of eight columns, all three rows.
+        assert asked() == "pixels 300;" && w.s.picture(.Tile, w.s.photo_blob(0)).is_some() && g.held.len() == 1
+        assert g.w == 4 && g.h == 3 && g.px.len() == 48 && g.px[0] == 2 && g.px[12] == 5 && g.px[1] == 0 && g.px[45] == 2
+        // One more, and the first taken off: the other keeps its own picture.
+        app.photos_tests.scan(mut w, 2)
+        g.turn(mut w)
+        let second = w.s.photo_blob(1)
+        w.send(.Items { msg: .DropPhoto { at: 0 } })
+        assert w.s.photo_blob(0) == second && w.s.picture(.Tile, second).is_some() && second != ""
+        w.send(.Cancel)
+        g.turn(mut w)
+        assert g.held.is_empty()
+        let _ = asked()
+        let _ = card(mut w, mut g, 2)
+        let _ = asked()
+        let t = seen(mut w)
+        assert has(t, "AXHeading Photos")
+        // Drawn again and filled again, nothing is asked twice.
+        w.s.fill()
+        g.turn(mut w)
+        assert asked() == "" && w.s.items.pictures.have.len() >= 2
+        w.send(.Items { msg: .Gallery { at: 0 } })
+        g.turn(mut w)
+        assert asked() == "pixels 2048;pixels 2048;"
+        let t = seen(mut w)
+        assert t.contains("Front · 1 of 2") && t.contains("AXButton Next photo") && !t.contains("AXButton Previous photo") && t.contains("AXImage Card")
+        for (ww, hh) in app.walk.SIZES {
+            w.resize(ww, hh)
+            let _ = seen(mut w)
+            assert w.outside().is_empty()
+        }
+        // Past either end nothing moves.
+        w.send(.Items { msg: .Step { forth: false } })
+        assert seen(mut w).contains("1 of 2")
+        assert w.press("Next photo") == ""
+        g.turn(mut w)
+        assert seen(mut w).contains("Back · 2 of 2") && asked() == ""
+        w.send(.Items { msg: .Step { forth: true } })
+        assert seen(mut w).contains("2 of 2")
+        assert w.press("Done") == "" && w.s.sheet == .None
+        for n in [2u64, 1 << 40] { w.send(.Items { msg: .Gallery { at: n } }); assert w.s.sheet == .None }
+        // The list: none is kept. Lock with some there, and some on the way: none is kept either.
+        w.send(.Up)
+        g.turn(mut w)
+        assert w.s.path.len() == 0
+        assert g.held.len() == 0
+        assert w.s.items.pictures.have.len() == 0
+        w.send(.Open { id: app.photos_tests.card(w.s).id })
+        g.turn(mut w)
+        assert g.held.len() == 2
+        w.send(.Items { msg: .Gallery { at: 1 } })
+        w.settle()
+        assert !w.s.items.pictures.fresh.is_empty()
+        w.s.close()
+        g.turn(mut w)
+        assert g.held.is_empty() && w.s.items.pictures.fresh.is_empty()
+        w.send(.Items { msg: .Gallery { at: 0 } })
+        w.send(.Items { msg: .Step { forth: true } })
+        w.send(.Items { msg: .PickPhotos })
+        assert w.s.sheet == .None
+    }
+}
+
+test "pictures: one that cannot be shown is not asked for again, and the gallery says so; pixels that do not add up are none" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        for (x, y, short) in [(9u8, 9u8, 9u8), (0, 3, 0), (4, 3, 1)] {
+            let w = app.items_tests.opened()?
+            let g = Glass {}
+            if x == 9 { app.device.Disk.remove("picture/pixels") } else if short == 1 { assert app.device.Disk.write("picture/pixels", [x, y, 1]) } else { pixels(x, y) }
+            let _ = card(mut w, mut g, 1)
+            let _ = asked()
+            w.s.fill()
+            g.turn(mut w)
+            assert asked() == "" && g.next == 0
+            w.send(.Items { msg: .Gallery { at: 0 } })
+            g.turn(mut w)
+            let t = seen(mut w)
+            assert t.contains("The photo could not be opened") && t.contains("1 of 1") && !t.contains("Front") && !t.contains("Next photo")
+            w.send(.Cancel)
+            w.send(.AskDelete)
+            w.send(.Delete)
+            w.settle()
+            w.s.close()
+        }
+    }
+}
+
+test "pictures: a file's page shows an image or a PDF's first page, 280 high at most, and opens it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let g = Glass {}
+        for (name, what) in [("a plan.png", "pixels 840;"), ("a letter.pdf", "page 840;")] {
+            // Three wide to four high.
+            pixels(30, 40)
+            app.files_tests.lay(name, [1, 2, 3])
+            w.send(.Items { msg: .PickFile })
+            w.settle()
+            w.send(.Items { msg: .Go })
+            g.turn(mut w)
+            assert asked() == what
+            for (ww, hh) in app.walk.SIZES {
+                w.resize(ww, hh)
+                let _ = seen(mut w)
+                assert w.outside().is_empty()
+                let im = app.items_tests.frame(w, ["over", "in", "head", "rows", "peek", "face", "image"])
+                assert im.h <= 280.1 && im.h > 100.0 && (im.w - im.h * 0.75).abs() < 0.1
+            }
+            assert w.press("Preview of ${app.b.default_label(name)}") == ""
+            w.settle()
+            assert w.s.error == "" && w.s.items.here != ""
+            assert app.device.Disk.names("looks").len() == 1
+            assert w.s.items.looking
+            assert app.device.Disk.write("panel/looked", [1])
+            w.settle()
+            w.send(.Up)
+            g.turn(mut w)
+            app.device.Disk.remove("panel/looked")
+            assert g.held.is_empty()
+        }
+        // Neither a sound nor an archive has one.
+        app.files_tests.lay("a song.mp3", [1, 2, 3])
+        w.send(.Items { msg: .PickFile })
+        w.settle()
+        w.send(.Items { msg: .Go })
+        g.turn(mut w)
+        assert asked() == "" && !seen(mut w).contains("Preview of")
+        w.s.close()
+    }
+}
+
+fn files(s: app.App) -> u64 { let n: u64 = 0; for e in s.open.contents.entries { if e.file.is_some() && !e.deleted { n += 1 } }; n }
+fn px(w: u64, h: u64) -> Vec<u8> { let v: Vec<u8> = []; for y in 0..h { for x in 0..w { v.push(x.to_u8()); v.push(y.to_u8()); v.push(0); v.push(0) } }; v }
+
+test "from Photos: one opens the form, several are saved at once in the folder that is open, those that cannot be read are counted" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let had = files(w.s)
+        assert app.device.Disk.write("picture/plain", [0xFF, 0xD8, 5, 0xFF, 0xD9])
+        w.send(.Items { msg: .Files { on: true } })
+        w.settle()
+        assert app.device.Disk.write("picture/photos", [1, 0])
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert std.text.from_utf8_lossy(app.device.Disk.read("asked/photos") ?? []) == "20"
+        assert w.s.sheet is .Items { sheet: .File { .. } } && w.s.items.picked.starts_with("Photo ") && w.s.items.picked.ends_with(".jpg") && w.s.items.draft.len() == 5
+        w.send(.Cancel)
+        assert files(w.s) == had + 0
+        assert app.device.Disk.write("picture/photos", [3, 0])
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert files(w.s) == had + 3 && w.s.sheet == .None && w.s.error.is_empty() && w.s.notice == "3 photos added"
+        assert w.s.items.raw.is_empty() && w.s.items.plain.is_empty() && !w.s.items.busy && !w.s.items.picking
+        let names: Vec<str> = []
+        for e in w.s.open.contents.entries { if e.file is .Some(f) { if !e.deleted && f.name.starts_with("Photo ") { assert app.blobs.open(f)?.len() == 5 && !f.label.is_empty() && f.folder == w.s.items.folder && !names.contains(f.name); names.push(f.name.clone()) } } }
+        // Some the picker could not give: the others are saved, and it is said.
+        assert app.device.Disk.write("picture/photos", [2, 1])
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert files(w.s) == had + 5 && w.s.error == "1 photos could not be read"
+        // None can be made plain; the picker closed; the picker broken.
+        app.device.Disk.remove("picture/plain")
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert files(w.s) == had + 5 && w.s.error == "3 photos could not be read" && !w.s.items.busy
+        assert app.device.Disk.write("picture/photos", [0, 0])
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert w.s.error.is_empty() && files(w.s) == had + 5
+        app.device.Disk.remove("picture/photos")
+        w.send(.Items { msg: .PickPhotos })
+        w.settle()
+        assert !w.s.error.is_empty() && !w.s.items.picking
+        // Lock between the picker and the vault: nothing of them stays.
+        assert app.device.Disk.write("picture/plain", [1]) && app.device.Disk.write("picture/photos", [4, 0])
+        w.send(.Items { msg: .PickPhotos })
+        app.work(mut w.s)
+        app.work(mut w.s)
+        w.s.close()
+        assert w.s.items.raw.is_empty() && w.s.items.plain.is_empty()
+        w.settle()
+        assert w.s.items.raw.is_empty() && w.s.items.plain.is_empty() && !w.s.open.there()
+    }
+}
+
+test "pictures: the middle of one, whatever its shape; what is no picture is nothing" {
+    let (w, h, a) = app.b.cut_to(4, 9, px(4, 9), 4, 3)
+    assert w == 4 && h == 3 && a[1] == 3 && a.len() == 48
+    let (w, h, _) = app.b.cut_to(1, 1, px(1, 1), 4, 3)
+    assert w == 1 && h == 1
+    let (w, h, _) = app.b.cut_to(400, 1, px(400, 1), 4, 3)
+    assert w == 1 && h == 1
+    for (x, y, n) in [(0u64, 4u64, 0u64), (4, 0, 0), (4, 3, 47), (4, 3, 49)] {
+        let v: Vec<u8> = []
+        for _k in 0..n { v.push(1) }
+        let (w, h, a) = app.b.cut_to(x, y, v, 4, 3)
+        assert w == 0 && h == 0 && a.is_empty()
+    }
+}

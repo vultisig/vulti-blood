@@ -469,6 +469,16 @@ pub fn head_of(data: [u8]) -> str {
     if lines.len() > PEEK_LINES || data.len() > PEEK_BYTES { "$end\n…" } else { end }
 }
 
+/// The middle of a picture, as wide to its height as `a` to `b`: its size and its pixels (`scaledToFill`).
+pub fn cut_to(w: u64, h: u64, rgba: [u8], a: u64, b: u64) -> (u64, u64, Vec<u8>) {
+    if w == 0 || h == 0 || rgba.len() != w * h * 4 { return (0, 0, []) }
+    let (nw, nh) = if w * b > h * a { (std.num.max(h * a / b, 1), h) } else { (w, std.num.max(w * b / a, 1)) }
+    let (x, y) = ((w - nw) / 2, (h - nh) / 2)
+    let out: Vec<u8> = Vec.with_capacity(nw * nh * 4)
+    for r in 0..nh { let at = ((y + r) * w + x) * 4; for k in at..at + nw * 4 { out.push(rgba[k]) } }
+    (nw, nh, out)
+}
+
 /// `Photos.name`: "Photo 2026-11-28 140312.jpg", then "-2".
 pub fn photo_name(seconds: u64, index: u64) -> str {
     let s = std.num.min(seconds, 253402300799)

@@ -1,8 +1,7 @@
 // The photos kept with a card or an ID, four at most (`ScanPhotos` and `saveItem` in ItemScan.swift
 // 113-175, the rows in ItemViews.swift 442-474 and 745-759). Each is a file of the vault in the
 // folder "Scans", listed in the item's `photos` field.
-// STAND-IN: a tile shows the sign the Swift shows until a photo is read: images are not in the
-// window yet. Pressed, it opens the photo's own page, where the Swift has a gallery.
+// A tile shows a sign until its photo is read, as the Swift's does (screens/pictures.blood).
 namespace app
 
 const PHOTOS_MOST: u64 = 4
@@ -38,6 +37,13 @@ fn App.photos_kept(s: App) -> Vec<u64> {
     all
 }
 
+/// What the form's photo `n` is kept under: a stored one's blob, or a new one's own name.
+fn App.photo_blob(s: App, n: u64) -> str {
+    let kept = s.photos_kept()
+    if n < kept.len() { return if s.open.contents.entries[kept[n]].file is .Some(f) { f.blob.clone() } else { "" } }
+    if n - kept.len() < s.items.photo_names.len() { s.items.photo_names[n - kept.len()].clone() } else { "" }
+}
+
 fn App.photo_count(s: App) -> u64 { s.photos_kept().len() + s.items.photos.len() }
 
 /// The picture that is read is kept too, read or not, made plain first: no place, no date, no maker.
@@ -51,7 +57,7 @@ fn photo_kept(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.h
     if turn != s.items.scan_turn { app.host.wipe(move a); return }
     s.items.cleaning = false
     match move a {
-        .Bytes { bytes } => if s.photo_count() < PHOTOS_MOST { s.items.photos.push(move bytes) } else { let b = move bytes; b.zeroize() }
+        .Bytes { bytes } => if s.photo_count() < PHOTOS_MOST { new_photo(mut s, move bytes) } else { let b = move bytes; b.zeroize() }
         .TooLarge { .. } => fail app.call.Fault { tag: app.call.OTHER, why: s.t("Too large. 16 MB at most") },
         x => { app.host.wipe(move x); fail app.call.Fault { tag: app.call.OTHER, why: s.words.count(1, "{0} photos could not be read", []) } }
     }
@@ -59,13 +65,24 @@ fn photo_kept(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.h
 
 fn wipe_photos(mut all: Vec<Vec<u8>>) { for p in mut all { p.zeroize() }; all.clear() }
 
+/// One more on the form, and its tile.
+fn new_photo(mut s: App, move bytes: Vec<u8>) {
+    s.items.photos_made += 1
+    let name = "new ${s.items.photos_made}"
+    let key = picture_key(.Tile, name)
+    s.items.pictures.asked.push(key.clone())
+    s.ask(.Vault, .Pixels { image: bytes.clone(), side: View.Tile.side() }, .Items { wanted: .Drawn { key, kind: .Tile } })
+    s.items.photos.push(move bytes)
+    s.items.photo_names.push(name)
+}
+
 /// `n`: a stored one first, in their order, then a new one.
 fn drop_photo(mut s: App, n: u64) {
     if s.items.busy { return }
     let kept = s.photos_kept()
     if n < kept.len() { s.items.photos_gone.push(s.open.contents.entries[kept[n]].id.clone()); return }
     let at = n - kept.len()
-    if at < s.items.photos.len() { let p = try { s.items.photos.remove(at)? } catch { _ => return }; p.zeroize() }
+    if at < s.items.photos.len() { let p = try { s.items.photos.remove(at)? } catch { _ => return }; p.zeroize(); let _ = try { s.items.photo_names.remove(at)? } catch { _ => "" } }
 }
 
 /// The new photos into the blob store, beside the window: all or none.
@@ -79,7 +96,7 @@ fn seal_photos(photos: [Vec<u8>], now: u64) -> Vec<vault.entry.FileRef> needs { 
 
 /// Sealed for an item that was not saved: their blobs go.
 fn forget_sealed(mut all: Vec<vault.entry.FileRef>) needs { app.device.Disk } {
-    for f in mut all { app.blobs.remove(f.blob); std.text.zeroize(mut f.key) }
+    for f in mut all { app.blobs.remove(f.blob); app.session.wipe_file(mut f) }
     all.clear()
 }
 
@@ -106,7 +123,7 @@ fn now_an_edit(mut s: App, id: str) {
     // Its photos are stored ones from here on.
     if s.items.logged {
         wipe_photos(mut s.items.photos)
-        for f in mut s.items.sealed { std.text.zeroize(mut f.key) }
+        for f in mut s.items.sealed { app.session.wipe_file(mut f) }
         s.items.sealed.clear()
         s.items.photos_gone = []
         s.items.logged = false
@@ -116,7 +133,7 @@ fn now_an_edit(mut s: App, id: str) {
 /// `saveItem`: the photos' entries, then the item that lists them, then those that were taken off.
 fn save_with_photos(mut s: App, move e: vault.entry.Entry, move then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let all: Vec<vault.entry.Entry> = []
-    defer mac.wire.wipe_all(mut all)
+    defer app.session.wipe_entries(mut all)
     let x = move e
     let .Some(it) = std.mem.replace(mut x.item, .None) else { return }
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of_item(it))
@@ -157,13 +174,19 @@ fn delete_entry(mut s: App, id: str, move then: Then) {
     let photos: Vec<u64> = if e.item is .Some(it) { s.photos_of(it) } else { [] }
     if photos.is_empty() { s.change_one(app.session.marker(e), move then); return }
     let all: Vec<vault.entry.Entry> = [gone(e, s.now)]
-    defer mac.wire.wipe_all(mut all)
+    defer app.session.wipe_entries(mut all)
     for p in photos { all.push(gone(s.open.contents.entries[p], s.now)) }
     s.change(std.mem.replace(mut all, []), move then)
 }
 
 /// Tiles of 96 by 72 (ItemViews.swift:852), narrower where four of them would not fit.
-fn tile(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn tile(s: App, mut v: ui.View<Msg>, blob: str, w: f32, c: app.look.Ink) {
+    if s.picture(.Tile, blob) is .Some(p) {
+        // It was cut to four by three.
+        v.image_styled("image", ui.Size { w, h: 72.0 }, p.id, v.style(ui.Style { radius: 8.0 }))
+        v.decorative()
+        return
+    }
     let st = v.style(ui.Style { radius: 8.0, bg: .Some(c.surface) })
     v.row("face", ui.Box { style: st, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "photo", 16.0, c.soft) }
 }
@@ -181,9 +204,9 @@ fn photo_row(s: App, mut v: ui.View<Msg>, it: vault.entry.Item, c: app.look.Ink)
                 let e = s.open.contents.entries[all[n]]
                 let name = if e.file is .Some(f) { f.label.clone() } else { s.t("Photo") }
                 v.stack("p$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 72.0 } }) { mut v =>
-                    tile(s, mut v, c)
+                    tile(s, mut v, if e.file is .Some(f) { f.blob.clone() } else { "" }, w, c)
                     let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-                    v.button_box("do", if name.is_empty() { s.t("Photo") } else { name }, .Fill, .Fill, st, .Open { id: e.id.clone() })
+                    v.button_box("do", if name.is_empty() { s.t("Photo") } else { name }, .Fill, .Fill, st, .Items { msg: .Gallery { at: n } })
                 }
             }
         }
@@ -199,7 +222,7 @@ fn photo_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         v.row("row", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
             for n in 0..count {
                 v.stack("p$n", ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 72.0 } }) { mut v =>
-                    tile(s, mut v, c)
+                    tile(s, mut v, s.photo_blob(n), w, c)
                     v.row("corner", ui.Box { w: .Fill, h: .Fill, align: .Start, justify: .End }) { mut v => app.look.icon(mut v, "off", s.t("Remove photo"), "xmark.circle.fill", c.soft, .Items { msg: .DropPhoto { at: n } }) }
                 }
             }

@@ -10,23 +10,23 @@
 | Passwords and generator | 72-74 | 3 | 0 | 0 |
 | One-time codes | 75-85 | 5 | 3 | 3 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 2 | 0 |
-| Files, pictures, notes | 99-111 | 3 | 2 | 8 |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 9 | 1 | 0 |
+| Files, pictures, notes | 99-111 | 5 | 2 | 6 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **25** | **9** | **14** |
+| **All** | **48** | **28** | **8** | **12** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 25 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+10 of the 28 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 65 of 65: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4 |
+| Our tests | 70 of 70: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 94 of 94 caught: 72 on toolkit `99d90ee5`, 11 of the activity and the setup link on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 105 of 105 caught: 72 on toolkit `99d90ee5`, 22 of the activity, the setup link and the pictures on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -45,7 +45,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 95 | tabs 289-308, "Reveal to edit" 376 | built; SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
 | 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | built: numbers in groups, dates as they are read, unknown fields masked |
 | 97 | 821-831 | built; the question says what goes |
-| 98 | `photosRow` 442-474, the page 745-759, `ScanPhotos` and `saveItem` in ItemScan.swift 113-175 | **in part:** the scanned photo is kept, four at most, made plain, sealed in "Scans", taken off, and deleted with its item. Not yet: the pictures themselves (a tile shows the sign the Swift shows until a photo is read) and the gallery; a tile opens the photo's page |
+| 98 | `photosRow` 442-474, the page 745-759, `ScanPhotos` and `saveItem` in ItemScan.swift 113-175 | built: the scanned photo is kept, four at most, made plain, sealed in "Scans", taken off, and deleted with its item. Its picture is the tile, cut to four by three; pressed, it opens the gallery |
 
 - **A key of several lines is in the toolkit's secret store**, up to 1 MiB: edited in its secret editor, copied by its guarded copy (session A, 4f7bd595), and shown on its page out of the store (`secret_lines`). It is not in the tree nor in any text of ours that is not wiped. Revealed, a screen reader reads it out, as in the Swift. That the clipboard is cleared is proven by the toolkit's own tests, not on a Mac here.
 - **Three things differ from the version before:** a stored private key is hidden in the form until asked for (it was shown at once); a date that is no day cannot be saved, unless it was stored so; a name that an older version gave a card goes at the next save, as in the Swift.
@@ -75,9 +75,11 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | 99 | the + menu VaultViews.swift 133-157, `FileForm` 11-87, `VaultFiles.seal` in BlobStore.swift | built, on a stand-in for the panel. Sealed beside the window, into the folder that is open |
 | 100 | `pickedFile`, AppModel.swift 2475-2497 | built: 16 MB is taken, one byte more is not read and is told |
-| 101 | `FileDetail` 89-205, `FilePeek` 207-317, `preview` and `clearPreviews` AppModel.swift 3119-3139 | **in part.** Export, Open in Quick Look and the first lines of a text are built. Not yet: the preview of an image or a PDF |
+| 101 | `FileDetail` 89-205, `FilePeek` 207-317, `preview` and `clearPreviews` AppModel.swift 3119-3139 | built: Export, Open in Quick Look, and the preview of a text, an image or a PDF's first page |
 | 102 | 129-136, `isHere` AppModel.swift 3103 | **in part:** the page says so and offers nothing; it changes once the file is here. Files do not come over the link yet |
 | 103 | `FileForm` 11-87, `edited` in BlobStore.swift, Delete 144-170 | built: the label and the notes change and nothing else; a deleted file's blob leaves this device (VaultOps.swift 106) |
+| 105 | + menu, `PhotoSources`, `addPhotos` AppModel.swift 2885-2915 | **in part:** a file and Choose from Photos (one opens the form, several are saved at once). Not yet: Continuity Camera |
+| 106 | `PhotoGallery`, PhotoViews.swift 441-560 | built: arrows, Left, Right, Esc, "Front" and "Back" of two |
 
 - What was picked, the opened file and its first lines are wiped at Cancel, Back and Lock. **The lines of the preview are drawn as plain text**, as in the Swift: the toolkit's own buffers of a drawn text are not wiped.
 - **A save the disk refuses is in the open vault already** (its log has the entry). The form then goes on as an edit of that entry, for files, items and their photos, so that another try makes no second one and no blob goes that an entry names. The Swift makes a second one.
@@ -86,6 +88,8 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
   One that cannot be deleted is told and tried again. It is written on the drawing thread (16 MB at most), so that none can be written after a Lock. Back does not close Quick Look, as it does in the Swift.
   The Mac's layer needs two lines: `app.host.Now.LookCopy` and `LookGone`, over `app.looks` with `NSTemporaryDirectory`.
 - What kind a file is (its MIME type) comes from a table of 30 endings, a STAND-IN for the Mac's own (AppModel.swift 2488).
+- **Pictures** are opened beside the window and turned into pixels by the system (`Pixels`, `Page`). The pixels are wiped once the window has its copy; the window's copies go at the list and at Lock. Whether the graphics memory is cleared is not known.
+- "{0} photos added" is said on the locked home alone, as in the Swift (`model.notice` is drawn at RootView.swift 876 and nowhere else). While a picture is read the gallery shows a sign, not a turning wheel.
 - "Shared" and the last use are not on the page yet, as for the items.
 
 ## Folders (112-114), VaultViews.swift
@@ -150,6 +154,6 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
 | Camera view | 76, 84, 93 | `shell` |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
-| Image decoding, Photos, Continuity Camera | 98, 101, 105, 106, 110 | `shell` |
+| Continuity Camera | 105, 110 | `shell` |
 | The text view for notes, in a slot | 107-110 | `system` |
 | Row "Activity" in Settings | 212 | group D |

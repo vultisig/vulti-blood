@@ -1,0 +1,289 @@
+// The pictures of files on the screen: a photo's tile, the preview on a file's page (an image, or a PDF's first
+// page: `FilePeek`, FileViews.swift 207-317), and the gallery of a card's or an ID's photos (`PhotoGallery`,
+// PhotoViews.swift 441-560). A picture is opened beside the window, turned into pixels by the system, put into the
+// window (`window` in groups/items.blood), and its pixels wiped. All in memory: nothing is written. The window's own
+// copies go when their page is left, and at Lock.
+namespace app
+
+/// What a picture is for: it decides how large it is asked for.
+@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery }
+fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery" } }
+/// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
+fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048 } }
+
+pub struct Shown { key: str, id: ui.ImageId, w: f32, h: f32 }
+/// Pixels that wait for the window. SECRET.
+pub struct Fresh { key: str, w: u64, h: u64, rgba: Vec<u8> }
+
+pub struct Pictures {
+    have: Vec<Shown> = []
+    fresh: Vec<Fresh> = []
+    /// Asked for and not there yet; and those that cannot be shown.
+    asked: Vec<str> = []
+    none: Vec<str> = []
+    /// The window's copies that nobody looks at any more.
+    gone: Vec<ui.ImageId> = []
+}
+
+fn picture_key(k: View, blob: str) -> str { "${k.name()}/$blob" }
+
+fn App.picture(s: App, k: View, blob: str) -> Option<Shown> {
+    let key = picture_key(k, blob)
+    for p in s.items.pictures.have { if p.key == key { return .Some(p.clone()) } }
+    .None
+}
+
+/// Asks for it, once.
+fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
+    let key = picture_key(k, f.blob)
+    let p = s.items.pictures
+    if p.asked.contains(key) || p.none.contains(key) || s.picture(k, f.blob).is_some() { return }
+    for x in p.fresh { if x.key == key { return } }
+    let pdf = match app.b.peek_of(f.name, f.mime) { .Image => false, .Pdf => true, _ => return }
+    if pdf && k != .Peek { return }
+    s.items.pictures.asked.push(key.clone())
+    let g = f.clone()
+    let _ = s.start(.Vault, .Items { job: .ReadPicture { key, file: move g, kind: k, pdf } })
+}
+
+/// The file is opened: its pixels are the system's to make.
+fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
+    if data.is_empty() { no_picture(mut s, key); return }
+    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: kind.side() } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
+    s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
+}
+
+fn no_picture(mut s: App, key: str) { s.items.pictures.asked.retain { x => x != key }; if !s.items.pictures.none.contains(key) { s.items.pictures.none.push(key.clone()) } }
+
+fn picture_made(mut s: App, move key: str, kind: View, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    match move a {
+        .Pixels { pixels } => {
+            let p = move pixels
+            // What another program made is looked at before it is believed.
+            if p.width == 0 || p.height == 0 || p.width > 16384 || p.height > 16384 || p.rgba.len() != p.width * p.height * 4 { p.wipe(); no_picture(mut s, key); return }
+            if !s.items.pictures.asked.contains(key) { p.wipe(); return }
+            s.items.pictures.asked.retain { x => x != key }
+            let f = if kind == .Tile { app.b.cut_to(p.width, p.height, p.rgba, 4, 3) } else { (p.width, p.height, p.rgba.clone()) }
+            p.wipe()
+            let (w, h, rgba) = move f
+            s.items.pictures.fresh.push(Fresh { key, w, h, rgba: move rgba })
+        }
+        x => { app.host.wipe(move x); no_picture(mut s, key) }
+    }
+}
+
+/// The next picture for the window: the window gives it a number and `picture_in` keeps it. The caller wipes the pixels.
+pub fn next_picture(mut s: App) -> Option<Fresh> {
+    if s.items.pictures.fresh.is_empty() { return .None }
+    try { .Some(s.items.pictures.fresh.remove(0)?) } catch { _ => .None }
+}
+
+pub fn picture_in(mut s: App, key: str, w: u64, h: u64, id: ui.ImageId) {
+    if id.is_none() { no_picture(mut s, key); return }
+    s.items.pictures.have.push(Shown { key: key.clone(), id, w: w.to_f32(), h: h.to_f32() })
+    // Drawn at the next turn.
+    s.todo.push(.Items { work: .Shown })
+}
+
+/// The window's copies to let go: those of pages that were left, and all of them once the vault is locked.
+pub fn pictures_gone(mut s: App) -> Vec<ui.ImageId> {
+    if s.path.is_empty() && s.sheet == .None { forget_pictures(mut s.items.pictures) }
+    move std.mem.replace(mut s.items.pictures.gone, [])
+}
+
+fn forget_pictures(mut p: Pictures) {
+    for x in p.have { p.gone.push(x.id) }
+    for f in mut p.fresh { f.rgba.zeroize() }
+    p.have.clear()
+    p.fresh.clear()
+    // What is still being made is not wanted when it comes.
+    p.asked.clear()
+    p.none.clear()
+}
+
+/// After a page was opened, or the vault changed: the pictures it shows.
+fn want_pictures(mut s: App) {
+    let .Some(i) = s.page_entry() else { return }
+    let e = s.open.contents.entries[i]
+    if e.item is .Some(it) {
+        let files: Vec<vault.entry.FileRef> = []
+        for k in s.photos_of(it) { if s.open.contents.entries[k].file is .Some(f) { files.push(f.clone()) } }
+        for f in files { want_picture(mut s, .Tile, f) }
+        if s.sheet is .Items { sheet: .Gallery { at, .. } } { want_gallery(mut s, at) }
+    } else if e.file is .Some(f) { let g = f.clone(); want_picture(mut s, .Peek, g) }
+}
+
+// ----------------------------------------------------------------------------- the gallery
+
+/// The photos of the item whose gallery is open.
+fn App.gallery(s: App) -> Vec<u64> {
+    let .Items { sheet: .Gallery { id, .. } } = s.sheet else { return [] }
+    let .Some(i) = s.entry(id) else { return [] }
+    if s.open.contents.entries[i].item is .Some(it) { s.photos_of(it) } else { [] }
+}
+
+fn want_gallery(mut s: App, at: u64) {
+    let all = s.gallery()
+    // The one that is looked at, and those beside it.
+    for k in 0..all.len() {
+        if k + 1 < at || k > at + 1 { continue }
+        if s.open.contents.entries[all[k]].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Gallery, g) }
+    }
+}
+
+fn open_gallery(mut s: App, at: u64) {
+    let .Some(i) = s.page_entry() else { return }
+    let id = s.open.contents.entries[i].id.clone()
+    if s.sheet != .None { return }
+    s.sheet = .Items { sheet: .Gallery { id, at } }
+    if at >= s.gallery().len() { s.sheet = .None; return }
+    want_gallery(mut s, at)
+}
+
+fn step_gallery(mut s: App, forth: bool) {
+    let .Items { sheet: .Gallery { id, at } } = s.sheet else { return }
+    let (same, now) = (id.clone(), at)
+    if !forth && now == 0 { return }
+    let next = if forth { now + 1 } else { now - 1 }
+    if next >= s.gallery().len() { return }
+    s.sheet = .Items { sheet: .Gallery { id: same, at: next } }
+    want_gallery(mut s, next)
+}
+
+/// The largest that fits, its sides as they are.
+fn fitted(p: Shown, w: f32, h: f32) -> ui.Size {
+    let k = std.num.min(w / std.num.max(p.w, 1.0), h / std.num.max(p.h, 1.0))
+    ui.Size { w: p.w * k, h: p.h * k }
+}
+
+fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
+    let all = s.gallery()
+    if at >= all.len() { return }
+    let (white, black) = (ui.Color.from_rgb(0xFFFFFF, 1.0), ui.Color.from_rgb(0, 1.0))
+    let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(black), color: .Some(white) })
+    let .Some(f) = s.open.contents.entries[all[at]].file else { return }
+    v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+        v.describe_dialog()
+        v.key(.Escape, ui.Mods {}, .Cancel)
+        v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
+        v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
+        // PhotoViews.swift:471-482
+        v.stack("top", ui.Box { h: .Fixed { pt: 44.0 } }) { mut v =>
+            v.row("what", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let n = s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"])
+                let side = if at == 0 { s.t("Front") } else { s.t("Back||of a card") }
+                app.look.say(mut v, "n", if all.len() == 2 { "$side · $n" } else { n }, 11.0, ui.FACE_TABULAR_MONO, white)
+            }
+            v.row("done", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v =>
+                let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), color: .Some(white), bg: .Some(ui.Color.clear()), radius: 6.0, pad: ui.Insets.xy(4.0, 4.0), hover_bg: .Some(white.with_alpha(0.12)), pressed_bg: .Some(white.with_alpha(0.2)) })
+                v.button_box("b", s.t("Done"), .Hug, .Fixed { pt: 26.0 }, st, .Cancel)
+            }
+        }
+        v.row("page", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center, pad: ui.Insets { left: 8.0, top: 0.0, right: 8.0, bottom: 12.0 } }) { mut v =>
+            arrow(s, mut v, "before", "chevron.left", "Previous photo", at > 0, all.len() > 1, .Items { msg: .Step { forth: false } })
+            v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
+                if s.picture(.Gallery, f.blob) is .Some(p) {
+                    v.image("image", fitted(p, std.num.max(s.w - 120.0, 40.0), std.num.max(s.h - 56.0, 40.0)), p.id)
+                    v.describe_image(name)
+                } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
+                    app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
+                } else {
+                    app.look.symbol(mut v, "wait", "photo", 28.0, white.with_alpha(0.4))
+                    v.describe_image(name)
+                }
+            }
+            arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < all.len(), all.len() > 1, .Items { msg: .Step { forth: true } })
+        }
+    }
+}
+
+/// PhotoViews.swift:519-530: 44 by 44; there only with more than one photo.
+fn arrow(s: App, mut v: ui.View<Msg>, key: str, sign: str, name: str, on: bool, there: bool, move msg: Msg) {
+    if !there { v.spacer(key, .Fixed { pt: 44.0 }, .Fixed { pt: 44.0 }); return }
+    let white = ui.Color.from_rgb(0xFFFFFF, if on { 1.0 } else { 0.4 })
+    v.stack(key, ui.Box.fixed(44.0, 44.0)) { mut v =>
+        if on {
+            let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(white.with_alpha(0.12)), pressed_bg: .Some(white.with_alpha(0.2)) })
+            v.button_box("do", s.t(name), .Fill, .Fill, st, move msg)
+        }
+        v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", sign, 17.0, white) }
+    }
+}
+
+// ----------------------------------------------------------------------------- from Photos
+
+/// + Choose from Photos (`PhotoSources`): 20 at most, each made plain in memory (`addPhotos`, AppModel.swift 2891-2919).
+const PICK_MOST: u64 = 20
+
+fn pick_photos(mut s: App) {
+    if !s.open.there() || s.items.picking || s.items.busy || !s.items.raw.is_empty() { return }
+    s.items.picking = true
+    s.error = ""
+    s.notice = ""
+    s.ask(.Vault, .Photos { most: PICK_MOST }, .Items { wanted: .Photos })
+}
+
+fn photos_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
+    s.items.picking = false
+    match move a {
+        .Photos { photos } => {
+            let p = move photos
+            s.items.missed = p.missed
+            s.items.many = p.files.len() > 1
+            s.items.raw = move p.files
+            next_photo(mut s)?
+        }
+        .Cancelled => (),
+        x => { app.host.wipe(move x); fail failed() }
+    }
+}
+
+/// One after another, so that no more than one is large in the memory of the system's part.
+fn next_photo(mut s: App) fails { app.call.Fault } {
+    if !s.items.raw.is_empty() {
+        let image = try { s.items.raw.remove(0)? } catch { _ => return }
+        s.ask(.Vault, .Photo { image: move image, most: blob.MAX_FILE }, .Items { wanted: .Plain })
+        return
+    }
+    let all = move std.mem.replace(mut s.items.plain, [])
+    let missed = std.mem.replace(mut s.items.missed, 0)
+    // One alone opens the form, like a file; several are saved at once.
+    if !s.items.many && all.len() == 1 {
+        let one = try { all.remove(0)? } catch { _ => return }
+        s.close_form()
+        s.items.picked = app.b.photo_name(s.now, 0)
+        s.items.picked_size = one.len()
+        s.items.draft = move one
+        s.items.name.set(app.b.default_label(s.items.picked))
+        s.sheet = .Items { sheet: .File { id: "" } }
+    } else if !all.is_empty() {
+        s.items.busy = true
+        let folder = if s.items.files { s.items.folder.clone() } else { "" }
+        let _ = s.start(.Vault, .Items { job: .SealMany { photos: move all, now: s.now, folder } })
+    }
+    if missed > 0 { fail app.call.Fault { tag: app.call.OTHER, why: s.words.count(missed, "{0} photos could not be read", []) } }
+}
+
+fn photo_plain(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
+    match move a { .Bytes { bytes } => s.items.plain.push(move bytes), x => { app.host.wipe(move x); s.items.missed += 1 } }
+    next_photo(mut s)?
+}
+
+/// Sealed: an entry for each, in one save.
+fn photos_saved(mut s: App, move files: Vec<vault.entry.FileRef>, folder: str, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let f = move files
+    s.items.busy = false
+    if fault is .Some(e) { fail e.clone() }
+    let all: Vec<vault.entry.Entry> = []
+    defer app.session.wipe_entries(mut all)
+    for n in 0..f.len() {
+        let g = f[n].clone()
+        g.label = app.b.default_label(g.name)
+        g.folder = folder.clone()
+        all.push(vault.entry.Entry { id: try { new_id()? } catch { e => { forget_sealed(mut f); fail e } }, created_at: s.now, updated_at: s.now, file: .Some(move g) })
+    }
+    for x in mut f { app.session.wipe_file(mut x) }
+    let n = all.len()
+    s.change(std.mem.replace(mut all, []), .Photos { n })
+}

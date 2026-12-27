@@ -93,3 +93,14 @@ link: Cancel offers it again~app/groups/items.blood~/^pub fn close_form/,/^}/s/ 
 link: a code that goes is not said~app/screens/add_code.blood~s/if e.totp.is_some() { s.t("Replaces its code") }/if false { "" }/~a setup link: the login that
 link: files are among the logins~app/screens/add_code.blood~s/if e.deleted || e.file.is_some() || e.item.is_some() { continue }/if e.deleted { continue }/~a setup link: the login that
 link: a reader is told the secret~app/screens/add_code.blood~s/s.t("Account"), app.look.fit(mut v, t.account/s.t("Account"), app.look.fit(mut v, t.secret/~a setup link: the login that
+pictures: a tile is not cut~app/screens/pictures.blood~s/if kind == .Tile {/if false {/~pictures: a card's tiles
+pictures: the window's copies stay after the page~app/screens/pictures.blood~s/if s.path.is_empty() && s.sheet == .None { forget_pictures.*//~pictures: a card's tiles
+pictures: Lock forgets what the window holds~app/groups/items.blood~s/pictures: app.Pictures { gone: move gone }, //~pictures: a card's tiles
+pictures: asked again at each change~app/screens/pictures.blood~s/ || p.none.contains(key) || s.picture/ || s.picture/~pictures: one that cannot
+pictures: pixels that do not add up are drawn~app/screens/pictures.blood~s/ || p.rgba.len() != p.width \* p.height \* 4 {/ {/~pictures: one that cannot
+pictures: a PDF is read as an image~app/screens/pictures.blood~s/let job = if pdf/let job = if false/~pictures: a file's page
+pictures: the gallery goes past its end~app/screens/pictures.blood~s/    if next >= s.gallery().len() { return }//~pictures: a card's tiles
+pictures: the preview is as high as it likes~app/screens/files.blood~s/fitted(p, s.room(0.0), 280.0)/fitted(p, s.room(0.0), 2800.0)/~pictures: a file's page
+photos: a missed one is not said~app/screens/pictures.blood~s/    if missed > 0 { fail.*//~from Photos
+photos: Lock leaves them~app/groups/items.blood~s/    app.wipe_photos(mut s.items.plain)$//;s/^    s.items = State {/    let kept = move s.items.plain; s.items = State { plain: move kept,/~from Photos
+photos: one alone skips the form~app/screens/pictures.blood~s/if !s.items.many \&\& all.len() == 1/if false/~from Photos
