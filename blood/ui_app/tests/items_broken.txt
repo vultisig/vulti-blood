@@ -199,3 +199,5 @@ code: Remove code and Save leave it~app/work.blood~s/if s.totp is .Some(t) { .So
 note: Move to changes its time alone~app/work_items.blood~s/j.folder = folder.clone() }; x.item/j.title = j.title.clone() }; x.item/~a note goes where
 login: Restore leaves it retired~app/work.blood~s/e.retired_at = if on { s.now } else { 0 }/e.retired_at = s.now/~a note goes where
 note: one that is open at Lock is not wiped~app/screens/d_note.blood~/^    defer n.wipe()$/d~a note that is open at Lock
+cut: a setup link at its eighth byte~app/screens/add_code.blood~s/link\[0..link.floor_char_boundary(8)\]/link[0..8]/~in every code, link and file
+cut: a one-time code of a form at its tenth~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~in every code, link and file

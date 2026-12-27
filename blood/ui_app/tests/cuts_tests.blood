@@ -1,0 +1,208 @@
+/// Text that somebody else wrote is never cut inside a character: a setup key was, at its tenth byte, and that ended the app (setup_key_tests.blood).
+/// Found by running, not by reading: a text of characters of three bytes stands behind none, one and two of a single byte, so that a cut at any fixed
+/// place, from its start or its end, lies inside a character in two of the three. It goes into every field of every kind of entry, as another device could
+/// send it, into every field a person types in, and into every code, link and file that comes from outside; a trap ends the test's program.
+namespace app.cuts_tests
+
+const T0: u64 = 1766700000
+
+fn odd(k: u64, before: str) -> str { "$before${std.text.repeat("a", k)}${std.text.repeat("漢", 70)}${std.text.repeat("b", k)}" }
+
+fn base(k: u64, id: str) -> vault.entry.Entry { vault.entry.Entry { id: id.clone(), created_at: T0, updated_at: T0 + 9, notes: odd(k, "http") } }
+/// One of each kind, and nothing in it that is not odd. As if from another device: the ids alone are ours.
+fn entries(k: u64) -> Vec<vault.entry.Entry> {
+    let t = odd(k, "")
+    let all: Vec<vault.entry.Entry> = []
+    for n in 0..2u64 {
+        let e = base(k, "0d0d0d0$n")
+        e.host = if n == 0 { t.clone() } else { odd(k, "www.") }
+        e.username = t.clone()
+        e.password = t.clone()
+        e.label = t.clone()
+        e.login_url = .Some(odd(k, "https://"))
+        e.alt_hosts = [t.clone(), odd(k, "*.")]
+        e.second_factor = .Some(vault.entry.SecondFactor { method: if n == 0 { "sms" } else { t.clone() }, detail: t.clone() })
+        e.totp = .Some(vault.entry.Totp { secret: if n == 0 { "JBSWY3DPEHPK3PXP" } else { t.clone() }, issuer: t.clone(), account: t.clone(), digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+        e.password_history = [vault.entry.PastPassword { password: t.clone(), replaced_at: T0 }]
+        if n == 1 { e.retired_at = T0 }
+        all.push(e)
+    }
+    let e = base(k, "0d0d0d10")
+    e.host = t.clone()
+    e.username = t.clone()
+    e.passkey = .Some(vault.entry.Passkey { rp_id: t.clone(), credential_id: [1, 2, 3, 4], user_handle: [5, 6], user_name: t.clone(), user_display_name: t.clone(), private_key: [7, 8, 9], created_at: T0 })
+    all.push(e)
+    for f in 0..2u64 {
+        let e = base(k, "0d0d0d2$f")
+        e.file = .Some(vault.entry.FileRef { label: t.clone(), name: odd(k, if f == 0 { "" } else { "漢.漢." }), mime: odd(k, if f == 0 { "" } else { "image/" }), size: 7, blob: std.text.repeat("ab", 32), key: std.text.repeat("cd", 32), folder: if f == 0 { t.clone() } else { odd(k, "漢/") } })
+        all.push(e)
+    }
+    for i in 0..item.KINDS.len() {
+        let kind = item.KINDS[i]
+        let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+        for x in kind.fields { fields.insert(x.key.clone(), t.clone()) }
+        // A day's length, and none.
+        for x in ["birth", "expiry", "expires", "issued"] { if fields.contains(x) { fields.insert(x.clone(), if k == 0 { "漢漢漢9" } else if k == 1 { "1漢漢漢" } else { "19漢-漢é" }) } }
+        fields.insert(t.clone(), t.clone())
+        let e = base(k, "0d0d0d3$i")
+        if kind.kind == item.NOTE { e.notes = "# $t\n- [ ] $t\n> $t\n```\n$t\n![$t](vulti:$t)\n[$t](https://$t)\n|$t|$t|\n1. $t" }
+        e.item = .Some(vault.entry.Item { kind: kind.kind.clone(), title: if k == 1 { "" } else { t.clone() }, fields, folder: t.clone() })
+        all.push(e)
+    }
+    all
+}
+
+/// The window, wide and narrow, told to a reader too.
+fn looked(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.settle()
+    w.draw()
+    let _ = app.items_tests.seen(mut w)
+    w.resize(460.0, 600.0)
+    w.draw()
+    w.resize(900.0, 700.0)
+}
+
+/// Into each field that is there, and Save; whatever comes of it is closed.
+fn typed(mut w: app.walk.Walk, t: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let n = w.fields().len()
+    for i in 0..n { let _ = w.type_into("#$i", t); looked(mut w) }
+    for b in ["Save", "Create", "Rename", "Add", "Import"] { let _ = w.press(b) }
+    looked(mut w)
+    w.s.error = ""
+    w.send(.Cancel)
+}
+
+fn walked(k: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(if k == 1 { 200 } else { 0 })?, "")
+        let t = odd(k, "")
+        let all = entries(k)
+        w.s.open.save_all(all.clone(), T0 + 10)?
+        w.s.fill()
+        // They came as they are: the core has cut nothing either.
+        for e in all { let i = w.s.entry(e.id) ?? { assert false; return }; assert w.s.open.contents.entries[i].host == e.host && w.s.open.contents.entries[i].password == e.password && w.s.open.contents.entries[i].item == e.item }
+        let was = w.s.open.contents.entries.len()
+        looked(mut w)
+        for e in all {
+            w.send(.Open { id: e.id.clone() })
+            looked(mut w)
+            for key in ["password", "code", "past:0", t.clone()] { w.send(.Reveal { key: key.clone() }); w.send(.Copy { id: e.id.clone(), key: key.clone() }); w.draw() }
+            w.send(.EditEntry)
+            looked(mut w)
+            typed(mut w, t)
+            w.send(.Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
+            looked(mut w)
+            w.send(.Cancel)
+            w.send(.Items { msg: .Ask { sheet: .Move { id: e.id.clone() } } })
+            looked(mut w)
+            w.send(.Cancel)
+            w.s.path = []
+        }
+        // The list: a search, a folder, the ways to sort and to show.
+        w.s.fields[app.SEARCH].set(t.clone())
+        w.s.fill()
+        looked(mut w)
+        w.s.fields[app.SEARCH].set("")
+        w.s.fill()
+        for x in [t.clone(), "漢/$t"] {
+            w.send(.Items { msg: .Files { on: true } })
+            w.send(.Items { msg: .Folder { path: x.clone() } })
+            looked(mut w)
+            for sheet in [app.items.Sheet.NewFolder { inside: x.clone() }, .Rename { path: x.clone() }, .AskFolder { path: x.clone() }] { w.send(.Items { msg: .Ask { sheet: sheet.clone() } }); looked(mut w); typed(mut w, x) }
+            w.send(.Items { msg: .Folder { path: "" } })
+            w.send(.Items { msg: .Files { on: false } })
+        }
+        for p in [app.items.Page.Same, .Weak, .With { id: "0d0d0d00" }, .Activity] { w.send(.Health); looked(mut w); w.send(.Items { msg: .Page { page: p.clone() } }); looked(mut w); w.s.path = [] }
+        // Every form, from the + menu's names.
+        w.send(.Add)
+        typed(mut w, t)
+        for kind in item.KINDS { w.send(.AddItem { kind: kind.kind.clone() }); looked(mut w); typed(mut w, t) }
+        // The forms did save.
+        assert w.s.open.contents.entries.len() >= was + 4
+        w.s.end_app()
+    }
+}
+test "text of several bytes in every field of every entry, page and form: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(0)? } }
+test "the same, one byte on, in a long list" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(1)? } }
+test "the same, two bytes on" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { walked(2)? } }
+
+/// What a code or a link begins with, and what follows is odd.
+const HEADS: [str; 17] = ["", "otpauth:", "otpauth://", "otpauth://totp/", "otpauth://totp/x?secret=", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&issuer=", "otpauth-migration://offline?data=", "WIFI:", "WIFI:T:WPA;S:", "WIFI:S:x;P:", "vulti:", "vulti://", "VULTI", "https://", "http://", "MECARD:N:", "%E6%BC%A2%"]
+
+test "text of several bytes in every code, link and file from outside: none is cut inside a character" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.files_tests.Person(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.items_tests.opened()?
+            for k in 0..3u64 { for h in HEADS {
+                let t = odd(k, h)
+                for what in [app.Scan.Setup, .Transfer, .Wifi, .Card, .Id] {
+                    assert app.device.Disk.write("panel/image", std.bytes.of_str("shot.png")) && app.device.Disk.write("files/shot.png", [1, 2, 3]) && app.device.Disk.write("picture/code", std.bytes.of_str(t))
+                    match what { .Setup => w.send(.Add), .Transfer => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }), .Wifi => w.send(.AddItem { kind: item.WIFI }), .Card => w.send(.AddItem { kind: item.CARD }), .Id => w.send(.AddItem { kind: item.IDENTITY }) }
+                    w.send(.Items { msg: .Scan { what } })
+                    w.send(.Items { msg: .ScanPicture { what } })
+                    w.settle()
+                    w.draw()
+                    w.send(.Cancel)
+                    w.s.error = ""
+                }
+                app.setup_link(mut w.s, t)
+                w.draw()
+                w.s.sheet = .None
+                w.s.error = ""
+            } }
+            w.s.end_app()
+            // The same at home, where a device's own code is scanned.
+            let w = app.walk.Walk.new(app.App.new(app.words.Words.english()), "")
+            w.s.screen = .Locked
+            for k in 0..3u64 { for h in HEADS {
+                w.send(.Image { bytes: app.device.code_png(odd(k, h)) ?? [] })
+                w.settle()
+                w.draw()
+                app.setup_link(mut w.s, odd(k, h))
+                w.s.error = ""
+                w.s.screen = .Locked
+            } }
+            w.s.end_app()
+        }
+        // Files of passwords and of codes.
+        for k in 0..3u64 {
+            let t = odd(k, "")
+            let codes = ["", "$t\n$t", "otpauth://$t\notpauth://totp/$t?secret=JBSWY3DPEHPK3PXP&issuer=$t", "{\"services\":[{\"name\":\"$t\",\"secret\":\"$t\",\"otp\":{\"account\":\"$t\",\"issuer\":\"$t\"}}]}", "{\"version\":1,\"db\":{\"version\":2,\"entries\":[{\"type\":\"totp\",\"name\":\"$t\",\"issuer\":\"$t\",\"info\":{\"secret\":\"$t\",\"algo\":\"$t\",\"digits\":6,\"period\":30}}]}}"]
+            for c in codes { let r = try { app.read_codes(std.bytes.of_str(c))? } catch { _ => continue }; let all = r.0; app.wipe_codes(mut all) }
+            for c in ["$t,$t,$t,$t\n$t,$t,$t,$t", "name,url,username,password,note\n$t,https://$t,$t,$t,$t\n$t,$t,$t,$t,$t", "url,username,password,totp,notes\nhttps://$t,$t,$t,otpauth://$t,$t"] {
+                let p = try { app.bring.plan(t, "/$t/$t.csv", std.bytes.of_str(c), [], T0)? } catch { _ => continue }
+                p.end()
+            }
+        }
+    }
+}
+
+/// Every screen there is (a11y_tests.blood), with such text in each of its fields and then its buttons pressed that take it.
+fn on_screens(part: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    for n in 0..app.a11y_tests.SCREENS.len() {
+        let x = app.a11y_tests.SCREENS[n]
+        if n % 4 != part || x.0.starts_with("a long list") { continue }
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.files_tests.Person(b.files), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+            w.settle()
+            assert app.a11y_tests.bring(mut w, x.0).is_empty()
+            // Two of the three: a cut at any place lies inside a character of one of them. What makes a key takes seconds, and is not pressed.
+            for k in 1..3u64 {
+                for i in 0..w.fields().len() { let _ = w.type_into("#$i", odd(k, "")) }
+                looked(mut w)
+            }
+            for t in ["Get", "Unlock", "Save"] { let _ = w.press(t); w.settle(); w.draw() }
+            w.s.end_app()
+        }
+    }
+}
+test "text of several bytes typed into every field of every screen, part 1: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(0)? } }
+test "text of several bytes typed into every field of every screen, part 2: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(1)? } }
+test "text of several bytes typed into every field of every screen, part 3: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(2)? } }
+test "text of several bytes typed into every field of every screen, part 4: none is cut inside a character" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { on_screens(3)? } }
