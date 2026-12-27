@@ -677,3 +677,10 @@ comparison against those. What stays per platform: the released app's
 FEATURES, the platform's own manners (keyboard, back, safe areas,
 system dialogs, window sizes: decision 41), and faster than the
 released app there.
+
+## 62. The Linux package may carry wgpu-native (2026-12-27)
+
+Asked whether the Linux package may ship with wgpu-native (upstream's
+renderer for Linux, Rust, MIT or Apache-2.0, 5.99 MB stripped) as its
+one foreign library for now, the owner: "yes go". A renderer of our
+own is costed in the Linux plan and may replace it later.
