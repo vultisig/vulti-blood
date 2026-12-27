@@ -1,0 +1,5 @@
+sound: ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+frost-second-carry:
+  fail cases=1: blood trap: assertion_failed in frost:frost.tests.loose_pair at frost_tests.blood:529
+  rerun: blood test 'frost.tests.sums and differences at the ends of what they take' --engine native
+listed=0 picked=17 executed=17 passed=16 failed=1 skipped=0 refused=0

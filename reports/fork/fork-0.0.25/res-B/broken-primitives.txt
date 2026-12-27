@@ -1,0 +1,45 @@
+built 37, not: 
+sound-xchacha rc=0 tests passed 6 failed 0 | 
+xchacha-empty-tag rc=101 tests passed 5 failed 1 |   comparisons 20000, mismatches 14
+xchacha-nine-rounds rc=101 tests passed 2 failed 4 |   comparisons 20000, mismatches 12000
+xchacha-nonce-place rc=101 tests passed 3 failed 3 |   comparisons 20000, mismatches 8000
+xchacha-wrong-turn rc=101 tests passed 2 failed 4 |   comparisons 20000, mismatches 12000
+sound-mlkem rc=0 tests passed 7 failed 0 | decapsulation_key_check_agrees: iterations=200 comparisons=720 mismatches=0
+mlkem-rounding rc=101 tests passed 4 failed 3 | decapsulation_key_check_agrees: iterations=200 comparisons=720 mismatches=67
+mlkem-short-copy rc=101 tests passed 4 failed 3 | decapsulation_key_check_agrees: iterations=200 comparisons=720 mismatches=40
+sound-mldsa rc=0 tests passed 9 failed 0 | field: cases=3000 comparisons=38288 mismatches=0
+mldsa-context rc=101 tests passed 7 failed 2 | field: cases=3000 comparisons=38288 mismatches=0
+mldsa-decompose rc=101 tests passed 3 failed 6 | field: cases=3000 comparisons=38288 mismatches=548
+mldsa-hint-repeat rc=101 tests passed 8 failed 1 | field: cases=3000 comparisons=38288 mismatches=0
+mldsa-low-bits rc=101 tests passed 8 failed 1 | field: cases=3000 comparisons=38288 mismatches=0
+mldsa-verify-bound rc=101 tests passed 8 failed 1 | field: cases=3000 comparisons=38288 mismatches=0
+sound-frost rc=0 tests passed 11 failed 0 | ed25519 verify: 2000 cases, 0 mismatches
+frost-field-carry rc=101 tests passed 2 failed 9 | ed25519 verify: 2000 cases, 10 mismatches
+frost-frame-error rc=101 tests passed 10 failed 1 | ed25519 verify: 2000 cases, 0 mismatches
+frost-last-cheater rc=101 tests passed 10 failed 1 | ed25519 verify: 2000 cases, 0 mismatches
+frost-own-commitment rc=101 tests passed 10 failed 1 | ed25519 verify: 2000 cases, 0 mismatches
+frost-scalar-l rc=101 tests passed 10 failed 1 | field: 20000 cases, 0 mismatches
+frost-second-carry rc=0 tests passed 11 failed 0 | ed25519 verify: 2000 cases, 0 mismatches
+frost-sign-of-zero rc=101 tests passed 9 failed 2 | field: 20000 cases, 0 mismatches
+frost-table rc=101 tests passed 7 failed 4 | ed25519 verify: 2000 cases, 0 mismatches
+frost-verify-range rc=101 tests passed 10 failed 1 | ed25519 verify: 2000 cases, 10 mismatches
+sound-p256 rc=0 tests passed 17 failed 0 | 
+p256-carry rc=101 tests passed 0 failed 17 |   comparisons 20005, refused by both 2284, mismatches 4334
+p256-ecdh-frame-error rc=101 tests passed 16 failed 1 |   comparisons 2425, refused by both 304, mismatches 304
+p256-frame-error rc=101 tests passed 16 failed 1 | thread 'sign' (28163) panicked at tests/differential.rs:374:45:
+p256-off-curve rc=101 tests passed 13 failed 4 |   comparisons 2000, refused by both 122, mismatches 11
+p256-rfc6979 rc=101 tests passed 15 failed 2 |   comparisons 1932, refused by both 68, mismatches 932
+p256-sig-range rc=101 tests passed 15 failed 2 |   comparisons 3974, refused by both 1958, mismatches 97
+p256-sswu-sign rc=101 tests passed 15 failed 2 |   comparisons 1272, refused by both 72, mismatches 694
+sound-p384 rc=0 tests passed 16 failed 0 | 
+p384-carry rc=101 tests passed 2 failed 14 |   comparisons 20005, refused by both 1542, mismatches 4636
+p384-off-curve rc=101 tests passed 12 failed 4 |   comparisons 2000, refused by both 89, mismatches 7
+p384-rfc6979 rc=101 tests passed 14 failed 2 |   comparisons 1965, refused by both 35, mismatches 965
+p384-sig-range rc=101 tests passed 13 failed 3 |   comparisons 4038, refused by both 2041, mismatches 125
+sound-keys rc=0 tests passed 22 failed 0 | 
+keys-hex-g rc=101 tests passed 20 failed 2 | hex: seed 0x564b2d4b65797331, cases 0..2000 and 16384 more (every byte value at every place): accepted 1960, refused 16424; also against crypto-seam: 0; mismatc
+keys-hex-out rc=101 tests passed 17 failed 5 | hex: seed 0x564b2d4b65797331, cases 0..2000 and 16384 more (every byte value at every place): accepted 1960, refused 16424; also against crypto-seam: 0; mismatc
+keys-hex-pair rc=101 tests passed 16 failed 6 | hex: seed 0x564b2d4b65797331, cases 0..2000 and 16384 more (every byte value at every place): accepted 1960, refused 16424; also against crypto-seam: 0; mismatc
+keys-no-label rc=101 tests passed 20 failed 2 | hmac_hkdf: seed 0x564b2d4b65797331, cases 0..2000: hmac 2000, verify of the right tag 2000, of a wrong tag 2000, hkdf tag 2000, hkdf key (by its hmac) 2000, hkd
+keys-one-more-round rc=101 tests passed 17 failed 5 | pbkdf2 random: seed 0x564b2d50424b4446, cases 0..2000: any count 1..300 1011, 2^0..2^10 989, passphrases over 64 bytes 664, 340780 iterations in all; mismatches
+keys-short-nonce rc=101 tests passed 20 failed 2 | seal_open: seed 0x564b2d4b65797331, cases 0..2000: seal 2000, open 2000, refuse 2000 (bit in nonce 61, ciphertext 1421, tag 41, key 230, aad 247), new key + sea
