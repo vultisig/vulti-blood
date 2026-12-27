@@ -16,10 +16,27 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 - **`step7/names-points.patch`,** waiting for the ports' session (it touches `blood/quick`): the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
   For the owner: site names are private, and the Rust's memo does not hold them. They are never in the sealed memo; they are wiped at a clear, at a lock and when their block grows (the search of memory finds one copy while the memo lives and none after). They are found by comparing bytes, whose time depends on them; an open vault compares the same names in its list and its log already.
 
-## A key share's public parts (2026-12-27)
+## A key share's public parts, a scanned code, a new seed (2026-12-27)
 
-`KeyShare.vaultPublicKey` no longer reads the short form of the key again, which cost a square root (the watch session's patch): id, epoch and vault key together 0.59 µs, clang 0.68, where they took 21. The Rust takes 1.3 as the app calls it, by UniFFI, in that session's timing, and 0.10 called straight.
-A part of that is a wipe of 8 KB of the stack that each of these calls has now: clang's code puts the whole share on the stack while it is lent, also to read a number of it, and `epoch`, `deviceId`, `members` and five more left two copies of its secret scalars there. This library's own back end left none. `residue_key.c` looks after each of the ten now; sixteen calls that lend another object with secrets in it (co-signing, pairing, a new vault's session, the emergency key, a slot, an SSH signature) have a wipe too, by reading, not because a copy was found.
+Instructions for one call, x86-64, own back end (callgrind, 1,000 calls); the ratios to the Rust are Wear OS's, arm64 (`../wear/linux.md`), times what was saved here, so an estimate until it counts again:
+
+| | Before | Now | Rust, arm64 | Blood / Rust before | Now, estimated |
+|---|--:|--:|--:|--:|--:|
+| `KeyShare.deviceId`, `epoch` | 10,035, 10,070 | **362** | 100 | 41 | 1.5 to 4 |
+| `KeyShare.members` | 10,123 | 1,607 | | | |
+| `KeyShare.vaultPublicKey` | 11,072 | 2,555 | 5,500 | 1.02 | 0.2 to 0.5 |
+| `splitQr` | 3,161 | 2,154 | 4,400 | 1.34 | 0.9 |
+| `newPqIdentitySeed` | 99,172 | 288 | 2,900 | 1.34 | under 1 |
+
+**`deviceId` and `epoch` stay over the Rust's 100 instructions.** Of the 362, 115 are the lease of a numbered object, 110 the guard that keeps a trap from ending the app, and the rest the export itself: no wipe is left in them.
+
+**Why they need no wipe.** `std.hot` moves an object it lends to the stack and back, whole. A share held as it was therefore lay on the stack in clang's build whatever was read of it, and each call was followed by a wipe of 8 KB. Now the object is the address of a block that has the share in it (`Key.one`), and only the address is moved.
+READ in the optimised code of both calls, both back ends: from the object the block's address and two lengths (`0x20(%rax)`, `0x28(%rax)`); from the share one load, `mov 0xc8(%rcx),%eax` for the epoch and `movzbl 0x151(%rcx),%eax` for the device's number. The other calls that read a public part were not read, only searched.
+RAN: `residue_key.c` looks through the stack after each of the ten calls that read a public part, both back ends: nothing. With the share in the object itself and no wipe the same search finds two copies in clang's build.
+The secrets are wiped in that block before it is given back.
+`newPqIdentitySeed` draws its 32 bytes into the caller's room and has them nowhere else. `splitQr` copies the offer once, to the caller, no longer three times.
+
+The sixteen other calls that lend an object with secrets in it keep their wipes (co-signing, pairing, a new vault's session, the emergency key, a slot, an SSH signature), but for `nextCosignerId` and `shareCosigners`, which read a share's public part.
 
 ## Calls that wipe what they were given (2026-12-27)
 
