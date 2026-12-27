@@ -1,0 +1,34 @@
+/// blood/ui_shell/bell.blood on Windows, with the same names: how something on another thread wakes the window. There it is a pipe, here an event of the
+/// kernel's, which the window waits on beside its own messages (`blood_ui_watch_fd`, branch vulti/ui-windows). **It says nothing**, only that something waits.
+namespace ui_shell.bell
+
+pub shareable extern service Events {
+    fn make(security: u64, by_hand: i32, on: i32, name: u64) -> u64 = "CreateEventW"
+    fn on(event: u64) -> i32 = "SetEvent"
+    fn off(event: u64) -> i32 = "ResetEvent"
+    fn wait(event: u64, ms: u32) -> u32 = "WaitForSingleObject"
+}
+
+/// It is never closed, so make one for the life of the app. A handle's upper half says nothing (Microsoft: "64-bit versions of Windows use 32-bit handles
+/// for interoperability"), so it goes where a file's number goes on the other systems.
+@derive(Copy, Eq)
+pub struct Bell { priv event: i32 }
+
+fn whole(event: i32) -> u64 { event.to_i64().cast_unsigned() }
+
+/// None: Windows has no room for it.
+pub fn Bell.new() -> Option<Bell> needs { Events } { let h = Events.make(0, 1, 0, 0); if h == 0 { .None } else { .Some(Bell { event: (h & 0xFFFFFFFF).to_u32().cast_signed() }) } }
+/// For the window to wait on, and for nothing else.
+pub fn Bell.fd(b: Bell) -> i32 { b.event }
+/// For a thread that has only a number (road.Options.bell).
+pub fn Bell.raw(b: Bell) -> i32 { b.event }
+/// From any thread. It never waits.
+pub fn Bell.ring(b: Bell) needs { Events } { rung(b.event) }
+/// First thing when it rang, before anyone is asked what there is: what comes after this rings again.
+pub fn Bell.quiet(b: Bell) needs { Events } { let _ = Events.off(whole(b.event)) }
+pub fn ring(b: Option<Bell>) needs { Events } { if b is .Some(x) { x.ring() } }
+
+/// The same for a number alone: the road's.
+pub fn rung(event: i32) needs { Events } { if event != 0 && event != -1 { let _ = Events.on(whole(event)) } }
+/// Whether it rang since the last asking.
+pub fn came(event: i32) -> bool needs { Events } { if event == 0 || event == -1 { return false }; if Events.wait(whole(event), 0) != 0 { return false }; let _ = Events.off(whole(event)); true }
