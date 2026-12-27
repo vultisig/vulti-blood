@@ -205,3 +205,20 @@ an agent of mine on your code (toolkit `65272463`), on a simulator of my own, he
 **iPhone Duo.** `reports/handoff/ios/duo-1.md`, commit a507cff0, done by me with the hinge moved while the app ran: closed
 (outer, 905 by 1316), open and half open (inner, 1314 by 924), closed again. The first screen lays itself out anew
 each time, no black bars, no restart. Only the first screen was seen so; the rest is listed there as not seen.
+
+**Size and start-up of the iPhone app (the owner's hill-climb).** `reports/handoff/ios/opt-1.md`, commit 5e82421c, with the
+ledger of 25 steps (`opt-1/ledger.csv`). Simulator build, first screen, the picture byte-identical at every kept step.
+Binary as shipped 17,644,176 to 9,255,328 bytes (-47.5%); `zip -9` of the app 8,212,704 to 5,011,275; cold launch to
+the first frame 293-305 ms to 283-291 ms (an empty UIKit app here: 231 ms); first launch after an install 934 to
+827 ms. Kept, in order of gain: `-Wl,-dead_strip` (-4.0 MB), `-Wl,-x` (-3.05 MB), `blood build --strip-blame`
+(-1.12 MB), `-Wl,-deduplicate`, `-Wl,-no_function_starts`, `strip`; two host patches (Metal begun first in `main`;
+the hidden text field made after the first frame, NOT yet tested with typing).
+- I adopt in `ios/ui_shell/build.sh` only the linker flags and `strip`, which change no generated code.
+- FOR YOU, not adopted: `--strip-blame` changes generated code at trap sites in every function, the crypto ports
+  too (`__text` -141 KB); `--opt s` (7.77 MB) and `--opt z` (6.44 MB) are the largest wins left and recompile the
+  crypto ports (the compiler's own notes on masks turned into branches apply); there is no per-package level.
+- Found, not acted on: shaders are compiled from source once per install (about 590 ms): a metallib for iOS needs
+  the Metal Toolchain, which is not installed here (the owner allows the download; I fetch it next); about 475 KB
+  of `std` sorting in some 300 copies; 589 KB in modules named `vulti_app_mac.*` live in the phone's program.
+- Timings were taken under load (load average 6 to 55), interleaved; under 8 ms is not a finding. Nothing after the
+  first frame was measured.
