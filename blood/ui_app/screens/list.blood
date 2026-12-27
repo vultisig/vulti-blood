@@ -110,11 +110,11 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 28.5 } }) { mut v =>
         // Over the list with its sign: what is not `overlay` is drawn before all that is, so all of it is.
         v.stack("add", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fixed { pt: 56.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
-            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 6.0, shadow_dy: 3.0, shadow_alpha: 0.25, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
+            let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 12.0, shadow_dy: 3.0, shadow_alpha: 0.46, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
-            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 16.0, 2u8, c.on_primary) }
+            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 17.0, 2u8, c.on_primary) }
         }
     }
 }
@@ -124,7 +124,7 @@ fn App.preparing(s: App) -> bool { s.is_running("quick") && s.now >= s.quick_at 
 const PREPARING: f32 = 46.0
 fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("preparing", ui.Box { h: .Fixed { pt: PREPARING }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
-        v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+        v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             ui.kit.spinner(mut v, "busy", 14.0, c.primary)
             app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
         }
@@ -134,7 +134,7 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// What the list begins with, but for Password health.
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
-        v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+        v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             v.row("one", ui.Box { h: .Fixed { pt: s.pills_one() }, gap: 6.0, align: .Center }) { mut v =>
                 if s.items.files { files_where(s, mut v, c) } else { draw_pills(s, mut v, c) }
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -151,7 +151,7 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         draw_under_pills(s, mut v, c)
         if s.key_unsaved() {
             v.row("unsaved", ui.Box { h: .Fixed { pt: s.unsaved_high() }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: GAP } }) { mut v =>
-                v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+                v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
                     app.look.symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
                     app.look.wrap(mut v, "t", s.t(UNSAVED), app.look.BODY, c.review)
                     // As wide as its words, which may take two lines.
@@ -176,8 +176,8 @@ fn draw_top(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         draw_over(s, mut v, c)
         if !s.shows_health() { return }
         v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.side(), 0.0) }) { mut v =>
-            v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0 }), w: .Fill, h: .Fill })
-            let st = v.style(ui.Style { radius: 10.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+            v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), w: .Fill, h: .Fill })
+            let st = v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
             let risk = s.at_risk()
             v.button_box("do", if risk > 0 { "${s.t("Password health")}, $risk" } else { s.t("Password health") }, .Fill, .Fill, st, .Health)
             v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
@@ -247,13 +247,13 @@ fn App.edge(s: App, i: u64) -> Edge { Edge { side: s.side(), boxed: true, first:
 @inline
 fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> (), of: Option<RowOf> = .None, e: Edge = Edge {}) {
     v.stack_ix(i, ui.Box { h: .Fixed { pt: h + if e.boxed && !e.last { 1.0 } else { 0.0 } }, pad: ui.Insets.xy(e.side, 0.0) }) { mut v =>
-        let (up, down): (f32, f32) = if e.boxed { (if e.first { 10.0 } else { 0.0 }, if e.last { 10.0 } else { 0.0 }) } else { (8.0, 8.0) }
+        let (up, down): (f32, f32) = if e.boxed { (if e.first { app.look.BOX_ROUND } else { 0.0 }, if e.last { app.look.BOX_ROUND } else { 0.0 }) } else { (8.0, 8.0) }
         let round = ui.CornerRadii { tl: up, tr: up, br: down, bl: down }
         if e.boxed {
-            v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radii: .Some(round) }), w: .Fill, h: .Fill })
+            v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radii: .Some(round) }), w: .Fill, h: .Fill })
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(10.0, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
-        let st = v.style(ui.Style { radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
@@ -270,7 +270,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
 
 /// `recent`: the clock beside the first line (`RecentMark.after`, VaultViews.swift:723).
 fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink, recent: bool = false) {
-    v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+    v.col("text", ui.Box { w: .Hug, gap: 2.0 }) { mut v =>
         let a = app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
         if recent {
             v.row("first", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>

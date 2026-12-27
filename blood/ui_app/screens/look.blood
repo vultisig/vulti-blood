@@ -310,6 +310,9 @@ pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, m
     }
 }
 
+/// How round a box of rows is: the system's 10 with its long curve, which the toolkit's begins at 13.5.
+pub const BOX_ROUND: f32 = 13.5
+
 /// A box of rows, as a section of the app's grouped form.
 @inline
 pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) { section_at(mut v, key, title, 20.0, c) { mut v => body(mut v) } }
@@ -323,7 +326,7 @@ pub fn section_at<Msg>(mut v: ui.View<Msg>, key: str, title: str, over: f32, c: 
             // A `Label` in a heading.
             if !sign.is_empty() { v.row("sign", ui.Box { w: .Fixed { pt: 22.5 }, h: .Hug, pad: ui.Insets { left: 1.5, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", sign, BODY, 2u8, c.word) } }
             say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.word); v.describe_heading() } }
-        let st = v.style(ui.Style { bg: .Some(c.box), radius: 10.0, pad: ui.Insets.xy(10.0, 0.0) })
+        let st = v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: BOX_ROUND, pad: ui.Insets.xy(10.0, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
     }
 }

@@ -121,8 +121,10 @@ fn step(mut v: ui.View<Msg>, key: str, n: str, text: str, c: app.look.Ink) {
 }
 
 /// `HealthLoginRow`: a login, and under it Change password on site.
-fn health_row(s: App, mut v: ui.View<Msg>, id: str, line: str, c: app.look.Ink) {
+fn health_row(s: App, mut v: ui.View<Msg>, id: str, line: str, apart: bool, c: app.look.Ink) {
     let .Some(i) = s.entry(id) else { return }
+    if apart { row_rule(mut v, "r$id", c) }
+    let c = app.look.Ink { word: c.text, ..c }
     // Ten over and under it, 4 between the login and the word under it.
     if s.open.contents.entries[i].host.is_empty() { login_row(s, mut v, i, line, c); return }
     v.col(id, ui.Box { pad: ui.Insets { left: 0.0, top: 6.0, right: 0.0, bottom: 10.0 } }) { mut v =>
@@ -141,14 +143,15 @@ fn draw_health_logins(s: App, mut v: ui.View<Msg>, weak: bool, c: app.look.Ink) 
         if weak {
             let .Some(r) = s.health else { return }
             app.look.section(mut v, "weak", "", c) { mut v =>
-                for h in r.logins { if h.weak is .Some(w) { if left > 0 { left -= 1; health_row(s, mut v, h.id, s.words.with("Weak. {0}", [app.b.ready(s.words, w)]), c) } } }
+                for h in r.logins { if h.weak is .Some(w) { if left > 0 { left -= 1; health_row(s, mut v, h.id, s.words.with("Weak. {0}", [app.b.ready(s.words, w)]), left + 1 < HEALTH_MOST, c) } } }
             }
             return
         }
         for n in 0..s.items.same.len() {
             if left == 0 { break }
             app.look.section_at(mut v, "group$n", s.words.count(s.items.same[n].len(), "Same password on {0} logins", []), if n == 0 { 0.0 } else { 20.0 }, c) { mut v =>
-                for id in s.items.same[n] { if left > 0 { left -= 1; health_row(s, mut v, id, "", c) } }
+                let first = true
+                for id in s.items.same[n] { if left > 0 { left -= 1; health_row(s, mut v, id, "", !first, c); first = false } }
             }
         }
     }
@@ -163,7 +166,7 @@ fn draw_same_as(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
         let .Some(k) = at else { return }
         titled(mut v, "others", "", s.t("Same password as this login. Change it on each site so one leak can't open the others."), c) { mut v =>
             let left = HEALTH_MOST
-            for x in s.items.same[k] { if x != id && left > 0 { left -= 1; health_row(s, mut v, x, "", c) } }
+            for x in s.items.same[k] { if x != id && left > 0 { left -= 1; health_row(s, mut v, x, "", left + 1 < HEALTH_MOST, c) } }
         }
     }
 }
@@ -181,7 +184,7 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
             let (sign, text, serious) = lines[n]
             let ink = if serious { c.error } else { c.soft }
             if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }); continue }
-            v.row("l$n", ui.Box { min_h: if n + 1 < lines.len() { 36.0 } else { 36.5 }, align: .Center }) { mut v =>
+            v.row("l$n", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v =>
                 app.look.row_sign(mut v, sign, app.look.CALLOUT, ink)
                 app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)
             }
