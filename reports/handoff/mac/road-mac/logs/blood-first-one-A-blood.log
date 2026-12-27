@@ -1,0 +1,64 @@
+== SCRATCH/mac3/e29/net4/blood-first/first.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.3    [locked]
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXStaticText software key
+    AXHeading VULTI
+    AXStaticText A private vault for passwords, files and 2FA codes
+    AXButton Help: How Vulti works
+    AXTextField Site, App or File
+    AXButton Get (disabled)
+    AXPopUpButton Add
+    AXButton Help: While locked
+    AXButton Unlock
+    AXButton Scan
+    AXStaticText Needs your key
+    AXButton Help: Unlocking
+    AXStaticText Version ? (?)
+    AXButton Inbox  [locked]
+ok   shot 11-locked-home    [locked]
+ok   press Unlock    [keyopen]
+ok   wait keyopen    [keyopen]
+ok   sleep 0.3    [keyopen]
+ok   shot 12-keyopen    [keyopen]
+ok   drop picture.png    [emergencyopen]
+ok   wait emergencyopen    [emergencyopen]
+ok   sleep 0.4    [emergencyopen]
+ok   type Vault name    [emergencyopen]
+ok   press Open    [unlocked]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.8    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXTextField Site
+    AXTextField Username
+    AXTextField Password
+    AXButton Reveal
+    AXButton Generate password
+    AXTextField Notes
+    AXStaticText Label
+    AXPopUpButton Label, No label
+    AXCheckBox Quick access
+    AXButton Scan QR code
+    AXButton Enter setup key
+    AXHeading Other two-factor
+    AXStaticText Method
+    AXPopUpButton Method, None
+    AXButton Cancel
+    AXButton Save (disabled)  [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   type #3    [unlocked]
+ok   shot 13-form    [unlocked]
+ok   press Save    [unlocked]
+ok   waitentries 1  1 entries  [unlocked]
+ok   waitquick 10    [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   rows   amber.example|ada@mail.example  | query ""  [unlocked]
+ok   compare amber.example  site, username, password, notes as typed  [unlocked]
+

@@ -1,0 +1,74 @@
+== the Blood app with itself
+185 lines went well, 0 did not:
+ls: link: No such file or directory
+left on the shelf:        0 frames
+166 lines went well, 3 did not:
+name-renamedC.txt:FAIL expect Linked to Phone B    [unlocked]
+three-madeC.txt:FAIL expect Linked to Phone B    [unlocked]
+two-addedC.txt:FAIL expect Linked to Phone B    [unlocked]
+ls: name/link: No such file or directory
+ls: three/link: No such file or directory
+ls: two/link: No such file or directory
+left on the shelf: 0 frames
+automatic sync: 26 lines went well, 0 did not
+== blood-first: that app has the vault, the other joins
+blood-first: 98 lines went well, 26 did not
+SCRATCH/mac3/e29/net/blood-first/log/add-A-blood.log:FAIL wait emergencyformtrue    [showqr]
+SCRATCH/mac3/e29/net/blood-first/log/add-B-swift.log:   30758  FAIL waitfile pair.png  30001 ms    [locked]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL wait namefalse    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL type Vault name  no field; there are:   [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL press Unlock  not there  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL wait hosting    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL savekey sync.png  nothing to save  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL wait unlocked    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-A-blood.log:FAIL expect Linked to Test Mac B    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/sync-B-swift.log:   30153  FAIL waitfile sync.png  30002 ms    [locked]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL wait namefalse    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL type Vault name  no field; there are:   [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL press Unlock  not there  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL wait hosting    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL savekey unlock.png  nothing to save  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL wait unlocked    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL type #0  no field; there are:   [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL type #1  no field; there are:   [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL type #2  no field; there are:   [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL waitentries 4  0 entries  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL compare delta.example  no such entry among 0  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL compare copper.example  no such entry among 0  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL waitentry copper.example    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL press Lock  not there  [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-A-blood.log:FAIL wait locked    [keyopen]
+SCRATCH/mac3/e29/net/blood-first/log/unlock-B-swift.log:   30686  FAIL waitfile unlock.png  30012 ms    [locked]
+== swift-first: that app has the vault, the other joins
+swift-first: 43 lines went well, 30 did not
+SCRATCH/mac3/e29/net/swift-first/log/add-A-swift.log:    1249  FAIL drop picture.png  0 ms    [keyopen]
+SCRATCH/mac3/e29/net/swift-first/log/add-B-blood.log:FAIL waitfile pair.png    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/add-B-blood.log:FAIL drop pair.png  no file  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/add-B-blood.log:FAIL wait emergencyformtrue,unlocked,finished,failed    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-A-swift.log:    3331  FAIL press Unlock  3165 ms  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL waitfile sync.png    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL drop sync.png  no file  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL wait unlocked    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL expect Linked to Test Mac A    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL press Lock  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL press Inbox  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/sync-B-blood.log:FAIL expect Synced    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-A-swift.log:    4548  FAIL wait namefalse  3009 ms    [keyopen]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL waitfile unlock.png    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL drop unlock.png  no file  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL wait unlocked    [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL waitentries 3  0 entries  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL type #0  no field; there are:   [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL type #1  no field; there are:   [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL type #2  no field; there are:   [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL type #3  no field; there are:   [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL press Save  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL waitentries 4  0 entries  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL compare copper.example  no such entry among 0  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL compare amber.example  no such entry among 0  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL openentry copper.example  no such entry  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL press Edit  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL type #2  no field; there are:   [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL press Save  not there  [locked]
+SCRATCH/mac3/e29/net/swift-first/log/unlock-B-blood.log:FAIL compare copper.example  no such entry among 0  [locked]
+$V/checks/net/road/app-mac.sh $E/vulti-ui $E/walk $E/net $M/a3  28.93s user 10.71s system 12% cpu 5:29.00 total

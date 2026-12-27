@@ -1,0 +1,4 @@
+w 804 box 684 684 run 84 n 57 rem 0
+version 10 level M mask 3
+alphanumeric 198
+mode? 12

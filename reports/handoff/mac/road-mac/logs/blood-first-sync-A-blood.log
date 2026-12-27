@@ -1,0 +1,15 @@
+== SCRATCH/mac3/e29/net4/blood-first/syncA.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.6    [locked]
+ok   press Unlock    [namefalse]
+ok   wait namefalse    [namefalse]
+ok   type Vault name    [namefalse]
+ok   press Unlock    [hosting]
+ok   wait hosting    [hosting]
+ok   savekey sync.png  saved  [hosting]
+ok   wait unlocked    [unlocked]
+ok   expect Linked to Test Mac B    [unlocked]
+ok   sleep 16    [unlocked]
+ok   end     [unlocked]
+

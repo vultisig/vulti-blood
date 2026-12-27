@@ -1,0 +1,178 @@
+       1  at 203805104 started, org.vulti.blood, Test Mac A, limit 90.0 s
+2026-12-27 10:14:45.451 Vulti Blood[38907:72913870] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	144.24
+[vulti] 06:14:45.531 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:45.532 auto browser ready
+     171  ok   wait locked  43 ms    [locked]
+[vulti] 06:14:45.606 auto: not one of this device's hosts
+     714  ok   axout AXEnhancedUserInterface  543 ms  trusted true, set -25208, windows 0 1, 18 elements  [locked]
+[vulti] 06:14:46.491 auto: not one of this device's hosts
+[vulti] 06:14:46.492 auto: locked: connection dropped: closed
+[vulti] 06:14:46.503 auto: locked: connection dropped: closed
+    1322  ok   sleep 0.6  608 ms    [locked]
+    1502  ok   press Unlock  180 ms  AXButton Unlock  [namefalse]
+    1502  ok   wait namefalse  0 ms    [namefalse]
+    1904  ok   sleep 0.4  402 ms    [namefalse]
+    2022  ok   type Vault name  118 ms  15 characters, the field holds 15  [namefalse]
+[vulti] 06:14:47.441 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:47.492 host: tailcat address not there; this code is for the local network only
+[vulti] 06:14:47.492 listener failed: POSIXErrorCode(rawValue: 48): Address already in use
+[vulti] 06:14:47.492 fixed port: POSIXErrorCode(rawValue: 48): Address already in use
+[vulti] 06:14:47.494 host: code without a tailcat address
+[vulti] 06:14:47.523 scan dial: closed
+    2187  ok   press Unlock  165 ms  AXButton Unlock  [hosting]
+    2187  ok   wait hosting  0 ms    [hosting]
+    2207  ok   savekey unlock.png  19 ms  18358 bytes  [hosting]
+    2255  ok   shot 30-A-code  48 ms    [hosting]
+[vulti] 06:14:47.706 -> sync_hello, 84 bytes
+[vulti] 06:14:47.706 -> device_hello, 397 bytes
+[vulti] 06:14:47.706 -> scan_ask, 104 bytes
+[vulti] 06:14:47.706 -> log_summary, 613 bytes
+[vulti] 06:14:47.707 -> scan_ask, 104 bytes
+[vulti] 06:14:47.717 -> activity_have, 46 bytes
+[vulti] 06:14:47.736 <- inbox, 551 bytes
+[vulti] 06:14:47.736 <- log_summary, 613 bytes
+[vulti] 06:14:47.736 <- activity_have, 32 bytes
+[vulti] 06:14:47.740 reader stopped: closed
+[vulti] 06:14:47.740 mailbox failed: closed
+[vulti] 06:14:47.740 auto: locked: closed
+[vulti] 06:14:47.740 -> records, 62 bytes
+[vulti] 06:14:47.742 -> activity, 485737 bytes
+[vulti] 06:14:48.190 advertising Test\032Mac\032A._vultiblood._tcp.local.
+[vulti] 06:14:48.710 reader stopped: closed
+[vulti] 06:14:48.710 mailbox failed: closed
+[vulti] 06:14:48.904 -> scan_ask_end, 64 bytes
+[vulti] 06:14:48.904 -> unlock_request, 199 bytes
+[vulti] 06:14:48.915 <- partial, 1324 bytes
+[vulti] 06:14:48.916 scan dial: closed
+[vulti] 06:14:48.919 -> partial, 1304 bytes
+[vulti] 06:14:48.927 unlock: files levelled, 6 ms
+[vulti] 06:14:48.927 unlock: inbox taken in, 0 ms
+[vulti] 06:14:48.929 unlock start: vault opened, 2 ms
+[vulti] 06:14:48.931 unlock start: quick memo loaded, 1 ms
+[vulti] 06:14:48.948 <- summary, 600 bytes
+[vulti] 06:14:48.949 unlock start: link attached, 18 ms
+[vulti] 06:14:48.949 -> summary, 600 bytes
+[vulti] 06:14:48.950 -> delta, 60 bytes
+[vulti] 06:14:48.950 auto browser cancelled
+[vulti] 06:14:48.950 -> bye, 11 bytes
+[vulti] 06:14:48.955 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:48.963 unlock: device started, 35 ms
+[vulti] 06:14:48.963 auto browser ready
+[vulti] 06:14:48.995 auto: not one of this device's hosts
+[vulti] 06:14:49.030 <- bye, 11 bytes
+[vulti] 06:14:49.034 reader stopped: closed
+[vulti] 06:14:49.036 mailbox failed: closed
+[vulti] 06:14:49.193 <- changed, 15 bytes
+[vulti] 06:14:49.193 -> summary, 600 bytes
+[vulti] 06:14:49.193 <- delta, 11556 bytes
+    3810  ok   wait unlocked  1555 ms    [unlocked]
+[vulti] 06:14:49.402 <- changed, 15 bytes
+[vulti] 06:14:49.402 <- delta, 15424 bytes
+[vulti] 06:14:49.445 -> delta, 15424 bytes
+[vulti] 06:14:49.499 -> summary, 868 bytes
+[vulti] 06:14:49.601 <- delta, 3928 bytes
+    4331  ok   sleep 0.5  517 ms    [unlocked]
+    4331  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+    4331  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac B (local), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 06:14:50.106 mailbox failed: closed
+[vulti] 06:14:50.106 reader stopped: cancelled
+    4760  ok   nav add  428 ms    [unlocked]
+[vulti] 06:14:50.177 auto: not one of this device's hosts
+[vulti] 06:14:50.178 auto: connection dropped: closed
+[vulti] 06:14:50.189 auto: connection dropped: closed
+[vulti] 06:14:50.206 reader stopped: closed
+[vulti] 06:14:50.206 mailbox failed: closed
+[vulti] 06:14:50.206 auto: closed
+    5460  ok   sleep 0.7  700 ms    [unlocked]
+    5573  ok   type #0  112 ms  14 characters, the field holds 14  [unlocked]
+    5682  ok   type #1  110 ms  6 characters, the field holds 6  [unlocked]
+    5798  ok   type #2  115 ms  15 characters, the field holds 15  [unlocked]
+[vulti] 06:14:51.313 -> delta, 18712 bytes
+    6178  ok   press Save  380 ms  AXButton Save  [unlocked]
+[vulti] 06:14:52.269 <- changed, 15 bytes
+[vulti] 06:14:52.269 -> summary, 1136 bytes
+[vulti] 06:14:52.356 <- changed, 15 bytes
+[vulti] 06:14:52.356 -> summary, 1136 bytes
+[vulti] 06:14:52.356 <- delta, 8064 bytes
+[vulti] 06:14:52.400 <- delta, 8064 bytes
+    7061  ok   waitentries 4  883 ms  4 entries  [unlocked]
+    7681  ok   sleep 0.6  620 ms    [unlocked]
+    7681  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob, copper.example|from-a, delta.example|from-b  | query ""  [unlocked]
+    7681  ok   compare delta.example  0 ms  site, username, password, notes as typed  [unlocked]
+    7681  ok   compare copper.example  0 ms  site, username, password, notes as typed  [unlocked]
+    7681  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 4, linked Test Mac B (local), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+    7688  AXWindow Vulti Blood
+    7689    AXStaticText software key
+    7689    AXMenuButton Add
+    7689    AXButton Linked to Test Mac B (local), Synced 10:14
+    7689      AXRadioGroup Show / <NSAccessibilitySegment: 0xc71900de0>
+    7689       AXRadioButton blood test one / 1
+    7689       AXRadioButton shared / 0
+    7689       AXRadioButton decoy / 0
+    7689      AXButton Help: Your vault
+    7689      AXRadioGroup Show / <NSAccessibilitySegment: 0xc73cb1da0>
+    7689       AXRadioButton Passwords / 1
+    7689       AXRadioButton Files / 0
+    7689      AXStaticText Your emergency key is not saved. With two devices it is the only way back if one is lost.
+    7689      AXButton Export emergency key
+    7689      AXButton Password health
+    7689     AXStaticText Recent
+    7689      AXButton delta.example, from-b
+    7689      AXButton copper.example, from-a
+    7689      AXButton bridge.example, bob
+    7689      AXButton amber.example, ada@mail.example
+    7689     AXHeading A
+    7689      AXButton amber.example, ada@mail.example
+    7689     AXHeading B
+    7689      AXButton bridge.example, bob
+    7689     AXHeading C
+    7689      AXButton copper.example, from-a
+    7689     AXHeading D
+    7689      AXButton delta.example, from-b
+    7689     AXScrollBar 0.001298701298701299
+    7689      AXValueIndicator 0.001298701298701299
+    7689    AXButton Lock
+    7689     AXMenuButton Sort
+    7689    AXButton Inbox
+    7689    AXButton Settings
+    7689     AXTextField Search
+    7689  ok   tree   8 ms    [unlocked]
+    7737  ok   shot 31-A-both  48 ms    [unlocked]
+[vulti] 06:14:53.218 <- changed, 15 bytes
+[vulti] 06:14:53.218 -> summary, 1312 bytes
+[vulti] 06:14:53.243 <- delta, 18988 bytes
+[vulti] 06:14:54.389 <- changed, 15 bytes
+[vulti] 06:14:54.389 -> summary, 1492 bytes
+[vulti] 06:14:54.421 <- delta, 14548 bytes
+    9081  ok   waitentry copper.example  1344 ms    [unlocked]
+    9582  ok   sleep 0.5  501 ms    [unlocked]
+[vulti] 06:14:54.994 auto browser cancelled
+[vulti] 06:14:54.997 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:55.008 auto browser ready
+[vulti] 06:14:55.009 -> bye, 11 bytes
+[vulti] 06:14:55.009 mailbox failed: closed
+[vulti] 06:14:55.049 reader stopped: closed
+[vulti] 06:14:55.049 mailbox failed: closed
+[vulti] 06:14:55.051 auto: not one of this device's hosts
+[vulti] 06:14:55.066 -> sync_hello, 84 bytes
+[vulti] 06:14:55.066 -> device_hello, 1644 bytes
+[vulti] 06:14:55.066 -> log_summary, 1593 bytes
+[vulti] 06:14:55.066 -> activity_have, 46 bytes
+[vulti] 06:14:55.087 <- device_package, 1844 bytes
+[vulti] 06:14:55.087 <- log_summary, 1593 bytes
+[vulti] 06:14:55.088 <- activity_have, 70 bytes
+[vulti] 06:14:55.106 -> device_done, 19 bytes
+[vulti] 06:14:55.107 -> records, 62 bytes
+    9764  ok   press Lock  182 ms  AXButton Lock  [locked]
+    9764  ok   wait locked  0 ms    [locked]
+[vulti] 06:14:56.159 auto: not one of this device's hosts
+[vulti] 06:14:56.159 auto: locked: connection dropped: closed
+[vulti] 06:14:56.159 auto: locked: connection dropped: closed
+[vulti] 06:14:56.166 reader stopped: closed
+[vulti] 06:14:56.166 mailbox failed: closed
+[vulti] 06:14:56.166 auto: locked: closed
+   10781  ok   sleep 1  1017 ms    [locked]
+   10781  ok   state   0 ms  screen locked, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [locked]
+   10781  DONE
+exit 0

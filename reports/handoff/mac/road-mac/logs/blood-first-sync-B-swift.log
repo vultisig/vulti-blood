@@ -1,0 +1,96 @@
+       1  at 203781371 started, org.vulti.blood.second, Test Mac B, limit 90.0 s
+2026-12-27 10:14:21.723 Vulti Blood[38797:72912960] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	151.21
+[vulti] 06:14:21.803 auto browser ready
+[vulti] 06:14:21.803 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+     175  ok   wait locked  41 ms    [locked]
+     707  ok   axout AXEnhancedUserInterface  532 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+[vulti] 06:14:22.811 auto: locked: connection dropped: closed
+[vulti] 06:14:22.816 auto: not one of this device's hosts
+[vulti] 06:14:22.816 auto: locked: connection dropped: closed
+[vulti] 06:14:22.817 auto: not one of this device's hosts
+    1313  ok   sleep 0.6  606 ms    [locked]
+    1313  ok   waitfile sync.png  0 ms    [locked]
+    1340  ok   drop sync.png  26 ms    [working]
+[vulti] 06:14:23.025 browser ready
+[vulti] 06:14:23.231 trying Test Mac A, 214 ms
+[vulti] 06:14:23.251 connected to Test Mac A, 235 ms
+[vulti] 06:14:23.252 browser cancelled
+[vulti] 06:14:23.252 <- unlock_request, 199 bytes
+[vulti] 06:14:23.253 -> partial, 1324 bytes
+[vulti] 06:14:23.262 <- partial, 1304 bytes
+[vulti] 06:14:23.286 unlock: files levelled, 17 ms
+[vulti] 06:14:23.286 unlock: inbox taken in, 0 ms
+[vulti] 06:14:23.288 <- summary, 1580 bytes
+[vulti] 06:14:23.291 unlock start: vault opened, 5 ms
+[vulti] 06:14:23.294 unlock start: quick memo loaded, 2 ms
+[vulti] 06:14:23.294 unlock start: link attached, 0 ms
+[vulti] 06:14:23.294 -> summary, 1580 bytes
+[vulti] 06:14:23.294 -> delta, 60 bytes
+[vulti] 06:14:23.298 auto browser cancelled
+[vulti] 06:14:23.300 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:23.309 unlock: device started, 22 ms
+[vulti] 06:14:23.309 auto browser ready
+    1647  ok   wait unlocked  308 ms    [unlocked]
+[vulti] 06:14:23.343 auto: not one of this device's hosts
+[vulti] 06:14:23.546 <- changed, 15 bytes
+[vulti] 06:14:23.546 -> summary, 1580 bytes
+[vulti] 06:14:23.546 <- delta, 21064 bytes
+    1905  ok   expect Linked to Test Mac A  258 ms    [unlocked]
+[vulti] 06:14:23.692 <- delta, 21064 bytes
+[vulti] 06:14:24.039 -> delta, 21060 bytes
+[vulti] 06:14:24.532 auto: not one of this device's hosts
+[vulti] 06:14:24.532 auto: connection dropped: closed
+[vulti] 06:14:24.532 auto: connection dropped: closed
+[vulti] 06:14:24.538 reader stopped: closed
+[vulti] 06:14:24.538 mailbox failed: closed
+[vulti] 06:14:24.538 auto: closed
+[vulti] 06:14:24.540 mailbox failed: closed
+[vulti] 06:14:24.540 reader stopped: cancelled
+    2911  ok   sleep 1  1006 ms    [unlocked]
+[vulti] 06:14:24.586 auto browser cancelled
+[vulti] 06:14:24.587 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:24.593 auto browser ready
+[vulti] 06:14:24.594 -> bye, 11 bytes
+[vulti] 06:14:24.594 mailbox failed: closed
+[vulti] 06:14:24.624 reader stopped: closed
+[vulti] 06:14:24.624 mailbox failed: closed
+[vulti] 06:14:24.634 auto: not one of this device's hosts
+    3088  ok   press Lock  176 ms  AXButton Lock  [locked]
+    3088  ok   wait locked  0 ms    [locked]
+[vulti] 06:14:25.842 auto: not one of this device's hosts
+[vulti] 06:14:25.842 auto: locked: connection dropped: closed
+[vulti] 06:14:25.843 auto: locked: connection dropped: closed
+[vulti] 06:14:25.848 <- sync_hello, 83 bytes
+[vulti] 06:14:25.848 -> sync_none, 17 bytes
+[vulti] 06:14:25.863 reader stopped: closed
+[vulti] 06:14:25.863 mailbox failed: closed
+[vulti] 06:14:27.650 -> sync_hello, 84 bytes
+[vulti] 06:14:27.651 -> device_hello, 809 bytes
+[vulti] 06:14:27.651 -> log_summary, 1773 bytes
+[vulti] 06:14:27.671 -> activity_have, 61 bytes
+[vulti] 06:14:27.681 <- device_package, 971 bytes
+[vulti] 06:14:27.681 <- log_summary, 1773 bytes
+[vulti] 06:14:27.681 <- activity_have, 55 bytes
+[vulti] 06:14:27.689 -> device_done, 19 bytes
+[vulti] 06:14:27.689 -> records, 62 bytes
+[vulti] 06:14:27.694 -> activity, 485737 bytes
+    9276  ok   sleep 6  6189 ms    [locked]
+    9587  ok   press Inbox  311 ms  AXButton Inbox  [locked]
+[vulti] 06:14:32.003 <- activity_have, 70 bytes
+   10589  ok   sleep 1  1002 ms    [locked]
+   10589  ok   state   0 ms  screen locked, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [locked]
+   10600     AXStaticText Inbox
+   10600     AXStaticText Recent Activity
+   10600     AXStaticText No recent activity on your other devices.
+   10600     AXStaticText Pending Items
+   10600     AXStaticText Nothing pending.
+   10600     AXStaticText Connection
+   10600     AXStaticText Test Mac A, No address yet
+   10600     AXStaticText Last synced 10:14.
+   10600     AXStaticText Unlock with it once, on the same Wi-Fi.
+   10600    AXButton Done
+   10600  ok   tree   10 ms    [locked]
+   10602  ok   expect Synced  2 ms    [locked]
+   10602  DONE
+exit 0

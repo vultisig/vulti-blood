@@ -1,0 +1,54 @@
+window, device, queue, library; nothing drawn     +0.0 MB  now    0.1  lowest    0.1  highest    0.1  last frame -1.0 ms
+      on average 0.1 MB; the whole process 14.4 MB
+  still, the queue let go of                     +0.0 MB  now    0.1  lowest    0.1  highest    0.1  last frame -1.0 ms
+      on average 0.1 MB; the whole process 14.4 MB
+an empty pass, 20 frames a second              +173.1 MB  now  173.2  lowest    0.1  highest  173.2  last frame 1.0 ms
+      on average 170.9 MB; the whole process 203.5 MB
+      its CPU: drawable 0.04, encoding 0.03, commit 0.01; kernel 0.09; GPU 0.02 ms
+  still, the queue let go of                   -172.8 MB  now    0.4  lowest    0.4  highest  173.2  last frame 1.1 ms
+      on average 4.3 MB; the whole process 27.7 MB
+      its CPU: drawable 0.06, encoding 0.08, commit 0.03; kernel 0.14; GPU 0.02 ms
+the same, a picture of 64 by 64 pixels         +171.5 MB  now  171.8  lowest    0.4  highest  171.8  last frame 1.0 ms
+      on average 167.1 MB; the whole process 190.1 MB
+      its CPU: drawable 0.03, encoding 0.05, commit 0.02; kernel 0.09; GPU 0.02 ms
+  still, the queue let go of                   -171.5 MB  now    0.4  lowest    0.4  highest  171.8  last frame 1.0 ms
+      on average 2.8 MB; the whole process 15.6 MB
+      its CPU: drawable 0.03, encoding 0.04, commit 0.02; kernel 0.10; GPU 0.02 ms
+the same size again, room for 2 command buffers   +172.4 MB  now  172.8  lowest    0.4  highest  172.8  last frame 1.0 ms
+      on average 168.7 MB; the whole process 203.2 MB
+      its CPU: drawable 0.03, encoding 0.04, commit 0.02; kernel 0.09; GPU 0.02 ms
+  still, the queue let go of                   -172.4 MB  now    0.4  lowest    0.4  highest  172.8  last frame 1.1 ms
+      on average 3.9 MB; the whole process 27.8 MB
+      its CPU: drawable 0.08, encoding 0.08, commit 0.02; kernel 0.19; GPU 0.02 ms
+no pass at all, only shown                       +0.0 MB  now    0.4  lowest    0.4  highest    0.4  last frame 0.1 ms
+      on average 0.4 MB; the whole process 27.9 MB
+      its CPU: drawable 0.04, encoding 0.01, commit 0.01; kernel 0.01; GPU 0.00 ms
+  still, the queue let go of                     -0.0 MB  now    0.4  lowest    0.4  highest    0.4  last frame 0.2 ms
+      on average 0.4 MB; the whole process 27.8 MB
+      its CPU: drawable 0.04, encoding 0.01, commit 0.01; kernel 0.01; GPU 0.00 ms
+a copy into the window's picture, no render pass   +128.4 MB  now  128.8  lowest    0.4  highest  128.8  last frame 1.0 ms
+      on average 125.2 MB; the whole process 162.2 MB
+      its CPU: drawable 0.04, encoding 0.05, commit 0.02; kernel 0.07; GPU 0.01 ms
+  still, the queue let go of                   -128.3 MB  now    0.5  lowest    0.5  highest  128.8  last frame 1.0 ms
+      on average 2.2 MB; the whole process 33.9 MB
+      its CPU: drawable 0.03, encoding 0.03, commit 0.01; kernel 0.05; GPU 0.01 ms
+an empty pass, one frame a second              +172.4 MB  now  172.9  lowest    0.5  highest  172.9  last frame 2.2 ms
+      on average 172.1 MB; the whole process 203.3 MB
+      its CPU: drawable 0.10, encoding 0.16, commit 0.04; kernel 0.77; GPU 0.02 ms
+  still, the queue let go of                   -172.4 MB  now    0.5  lowest    0.5  highest  172.9  last frame 2.2 ms
+      on average 3.8 MB; the whole process 27.9 MB
+      its CPU: drawable 0.10, encoding 0.18, commit 0.04; kernel 0.68; GPU 0.03 ms
+the same, the queue let go of after each frame     +0.1 MB  now    0.6  lowest    0.5  highest  172.9  last frame 14.5 ms
+      on average 1.7 MB; the whole process 28.1 MB
+      its CPU: drawable 0.08, encoding 0.62, commit 0.08; kernel 12.62; GPU 0.02 ms
+  still, the queue let go of                     -0.1 MB  now    0.5  lowest    0.5  highest   92.7  last frame 14.8 ms
+      on average 1.8 MB; the whole process 28.0 MB
+      its CPU: drawable 0.07, encoding 0.57, commit 0.08; kernel 13.06; GPU 0.03 ms
+a code of 200 by 30 points drawn by the CPU, one a second     +0.0 MB  now    0.5  lowest    0.5  highest    0.5  last frame 14.8 ms
+      on average 0.5 MB; the whole process 28.2 MB
+  still, the queue let go of                     +0.0 MB  now    0.5  lowest    0.5  highest    0.5  last frame 14.8 ms
+      on average 0.5 MB; the whole process 28.1 MB
+the whole window drawn by the CPU, 20 a second     +0.0 MB  now    0.5  lowest    0.5  highest    0.5  last frame 14.8 ms
+      on average 0.5 MB; the whole process 46.0 MB
+  still, the queue let go of                     +0.0 MB  now    0.5  lowest    0.5  highest    0.5  last frame 14.8 ms
+      on average 0.5 MB; the whole process 46.0 MB

@@ -1,0 +1,5 @@
+== blood-first: that app has the vault, the other joins
+blood-first: 176 lines went well, 0 did not
+== swift-first: that app has the vault, the other joins
+swift-first: 131 lines went well, 0 did not
+$E/t/checks/net/road/second-part.sh $E/vulti-ui2 $E/walk $E/net4 $M/a3  16.04s user 2.99s system 24% cpu 1:16.95 total

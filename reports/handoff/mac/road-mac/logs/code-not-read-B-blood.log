@@ -1,0 +1,16 @@
+== SCRATCH/mac3/e29/t/checks/net/road/../../../reports/handoff/mac/first-build-probe-3/scripts/addB.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   shot 20-B-home    [locked]
+ok   waitfile pair.png    [locked]
+ok   drop pair.png    [failed]
+ok   wait emergencyformtrue,unlocked,finished,failed    [failed]
+ok   sleep 0.6    [failed]
+ok   state   screen failed, hasMain false, entries 0, error -, checkError -  [failed]
+ok   tree   
+    AXStaticText software key
+    AXHeading This picture doesn't open a vault
+    AXButton Done  [failed]
+ok   shot 21-B-key    [failed]
+ok   end     [failed]
+

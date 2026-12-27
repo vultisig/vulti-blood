@@ -1,0 +1,52 @@
+== the Blood app with itself
+185 lines went well, 0 did not:
+ls: link: No such file or directory
+left on the shelf:        0 frames
+160 lines went well, 9 did not:
+name-renamedB.txt:FAIL wait unlocked    [hosting]
+name-renamedB.txt:FAIL expect Linked to Phone C    [hosting]
+name-renamedB.txt:FAIL press Lock  not there  [hosting]
+name-renamedB.txt:FAIL wait locked    [hosting]
+name-renamedC.txt:FAIL wait unlocked    [working]
+name-renamedC.txt:FAIL expect Linked to Phone B    [working]
+name-renamedC.txt:FAIL press Lock  not there  [working]
+name-renamedC.txt:FAIL wait locked  failed screen: The other device stopped  [failed]
+two-addedC.txt:FAIL expect Linked to Phone B    [unlocked]
+ls: name/link: No such file or directory
+ls: three/link: No such file or directory
+ls: two/link: No such file or directory
+left on the shelf: 0 frames
+automatic sync: 26 lines went well, 0 did not
+== blood-first: that app has the vault, the other joins
+blood-first: 162 lines went well, 1 did not
+SCRATCH/mac3/e29/net2/blood-first/log/sync-B-swift.log:    4362  FAIL expect Linked to Test Mac A  3000 ms    [unlocked]
+== swift-first: that app has the vault, the other joins
+swift-first: 58 lines went well, 27 did not
+SCRATCH/mac3/e29/net2/swift-first/log/add-A-swift.log:   33219  FAIL wait emergencyformtrue  30000 ms    [showqr]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-A-swift.log:    3323  FAIL press Unlock  3154 ms  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL waitfile sync.png    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL drop sync.png  no file  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL wait unlocked    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL expect Linked to Test Mac A    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL press Lock  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL press Inbox  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/sync-B-blood.log:FAIL expect Synced    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-A-swift.log:    4526  FAIL wait namefalse  3000 ms    [keyopen]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL waitfile unlock.png    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL drop unlock.png  no file  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL wait unlocked    [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL waitentries 3  0 entries  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL type #0  no field; there are:   [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL type #1  no field; there are:   [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL type #2  no field; there are:   [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL type #3  no field; there are:   [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL press Save  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL waitentries 4  0 entries  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL compare copper.example  no such entry among 0  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL compare amber.example  no such entry among 0  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL openentry copper.example  no such entry  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL press Edit  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL type #2  no field; there are:   [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL press Save  not there  [locked]
+SCRATCH/mac3/e29/net2/swift-first/log/unlock-B-blood.log:FAIL compare copper.example  no such entry among 0  [locked]
+$E/t/checks/net/road/app-mac.sh $E/vulti-ui $E/walk $E/net2 $M/a3  39.17s user 7.32s system 19% cpu 4:01.40 total

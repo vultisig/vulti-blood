@@ -1,0 +1,30 @@
+== SCRATCH/mac3/e29/net4/swift-first/syncB.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.6    [locked]
+ok   waitfile sync.png    [locked]
+ok   drop sync.png    [working]
+ok   wait unlocked    [unlocked]
+ok   expect Linked to Test Mac A    [unlocked]
+ok   sleep 1    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   sleep 6    [locked]
+ok   press Inbox    [locked]
+ok   sleep 1    [locked]
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]
+ok   tree   
+    AXStaticText software key
+    AXHeading Inbox
+    AXHeading Recent Activity
+    AXStaticText No recent activity on your other devices.
+    AXHeading Pending Items
+    AXStaticText Nothing pending.
+    AXHeading Connection
+    AXStaticText Not connected.
+    AXStaticText Last synced 6:15.
+    AXStaticText Open Vulti on both devices.
+    AXButton Done  [locked]
+ok   expect Synced    [locked]
+ok   end     [locked]
+

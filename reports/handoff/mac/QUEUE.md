@@ -784,6 +784,43 @@ open, unlock; the bundle is in the Mac session's scratch `mac3/e37/r/target/ui-s
 (title from the draft's first line, the body as written, nothing added; labels not sent). `posted.tsv` has the link;
 `READY` has the batch line.
 
+**Accounts (Mac, 27 Dec, the owner's order): everything goes out as vulti-admin.** The Mac's `git push` was signing in
+with the keychain's stored login, another account, though every commit is authored vulti-admin: so GitHub shows that
+account as the pusher of the Mac's pushes of 26 and 27 December, and on anomalyco/blood issue 8569 as the one who
+"added a commit that references this issue" (the commit message of `be79cada` held the issue's link). Mended: this
+clone now signs in through `gh` (vulti-admin); **no commit message may hold an issue link or `owner/repo#N` again**
+(links go in files only: this holds for the cloud session's commits too). The old `std.json` issue 4272, posted on
+24 December under the other account, is closed (not planned, no comment) and posted again by vulti-admin with the
+same title and body as issue 8579; issue 7842's "Related" line now names 8579. Not mendable from here: the timeline
+entry on 8569 and the push records. vulti-blood is PUBLIC (the Mac session had taken it for private).
+
+**29, 43(a), 49, 47** (Mac, 27 Dec, main `e670a325`, toolkit `PIN` `5ae75d24`): `road-mac.md`, `relay-again-2.md`,
+`ui/system-mac-5.md`, `speed-mac-3.md` and their folders.
+29: links, no errors, no bundle. Blood with itself: pair 185 and 0, automatic sync 26 and 0, both runs. **Three vaults
+at once over the network fail on the Mac: `trio.sh` 166 and 3, then 160 and 9** (wanted 169 and 0); 7 of 8 network
+runs with three vaults failed somewhere; one vault alone clean 3 of 3; the same trio over a folder 169 and 0. In all 7
+one side says "Not linked" right after the unlock while the other sees the link; in 2 of 5 runs with equal device
+names the unlock of the renamed vault hung ("The other device stopped"). Cause not found. Beside the Swift app as
+written: `blood-first` 98 and 26, `swift-first` 43 and 30, exit 1; with three mends in scratch copies (no product
+code; diffs in `road-mac/`): 176 and 0, 131 and 0, exit 0: `app-mac.sh`'s second `sed` rule rewrites the path the
+first wrote; the walk's stand-in code reader cannot read the Swift app's add-device code (level M, letters and
+figures); `syncA.txt` and `syncB.txt` lack the `axout` line. Not shown: a Blood window reading the Swift app's code
+with the system's reader. `drop` to `wait`: Swift joining Blood 1635, 1389, 1396 ms; Blood joining Swift 1202, 1316
+ms (from the Swift side). The signed first app reacts to the tests (same Bonjour type): 157 short connections in its
+log; its files, settings and sockets unchanged.
+43(a), New York, one run a side, 18 public connections: 25 kB in the app Blood 703 ms, Go 641 (was 1418 and 597);
+library to library 691 and 617; 250 kB library to library Blood 3065, Go 3526; pairing 8252 and 7849.
+49: `parts <metallib> floor` compiles with no output. An empty pass at 20 frames a second adds 173.1 MB; a 64x64
+picture 171.5; room for 2 command buffers 172.4; frames without any pass 0.0; a copy instead of a render pass 128.4;
+the queue dropped after each frame, one a second: average 172.1 to 1.7 MB, a frame 14.5 ms, not 2.2 (kernel 12.6); a
+ticking code drawn by the CPU 0.5 MB.
+47, three runs: 76 of 86 rows at or under 1.00 each run. Over 1.05: `Vault.fromBytes` 2.00, 1.93, 1.93; `loginsCsv`
+1.25, 1.23, 1.23 (new on the list); `HiddenPicture.hide` 1.10; `EmergencyKey.fromPicture` 1.09, 1.08, 1.08.
+`QuickStore.rebuildWith` at 10,000: 0.74, 0.74, 0.75 with no memo; 0.54, 0.54, 0.55 with a memo of all.
+`harness-quick`'s bench: `key_operations` at 10,000 0.74, 0.73, 0.72; rebuild 0.46, 0.47, 0.47.
+`harness-quick/build-blood.sh` puts `~/.blood/bin` first in the path and so starts the installed 0.0.22.
+Running now: 50 with 52. Then 55, 53, 54, 39, 48, 31, 32, 56, 43(b, c).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

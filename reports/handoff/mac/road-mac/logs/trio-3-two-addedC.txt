@@ -1,0 +1,46 @@
+== SCRATCH/mac3/e29/t/blood/ui_app/scripts/trio/addedC.txt
+ok   wait locked    [locked]
+ok   waitfile new.png    [locked]
+ok   drop new.png    [working]
+ok   wait unlocked    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   waitfile open.png    [locked]
+ok   drop open.png    [working]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.4    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Lock
+    AXHeading Vulti
+    AXPopUpButton Sort
+    AXButton Inbox
+    AXButton Settings
+    AXPopUpButton Add
+    AXTextField Search
+    AXButton Password health
+    AXRadioButton Passwords
+    AXRadioButton Files
+    AXButton Help: Your vault
+    AXStaticText Nothing here yet
+    AXButton Linked to Phone B (local), Synced 6:11  [unlocked]
+ok   expect Linked to Phone B    [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Lock
+    AXHeading Vulti
+    AXPopUpButton Sort
+    AXButton Inbox
+    AXButton Settings
+    AXPopUpButton Add
+    AXTextField Search
+    AXButton Password health
+    AXRadioButton Passwords
+    AXRadioButton Files
+    AXButton Help: Your vault
+    AXStaticText Nothing here yet
+    AXButton Linked to Phone B (local), Synced 6:11  [unlocked]
+ok   sleep 1    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+

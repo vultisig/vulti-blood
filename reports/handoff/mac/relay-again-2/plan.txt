@@ -1,0 +1,4 @@
+Written 2026-12-27 10:23:13 before the first public connection. A connection = one TCP connection from a probe to a public host. One region, New York.
+25 kB in the app, as relay-again.md: one run a side, 7 each seen last time (2 measurements, 2 servers, 2 dials, 1 dial after the last lock)   14
+250 kB (and 25 kB beside it) between the two libraries' own server and client: one run a side, 1 server + 1 client each                         4
+Expected in all: 18. A program that passes 12 is ended. No run is repeated. Counted by watch.py from the system's own list of connections.

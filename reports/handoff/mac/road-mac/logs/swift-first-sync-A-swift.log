@@ -1,0 +1,98 @@
+       1  at 203817381 started, org.vulti.blood, Test Mac A, limit 90.0 s
+2026-12-27 10:14:57.733 Vulti Blood[38947:72914597] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	155.66
+[vulti] 06:14:57.817 auto browser ready
+[vulti] 06:14:57.820 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+     180  ok   wait locked  43 ms    [locked]
+     725  ok   axout AXEnhancedUserInterface  545 ms  trusted true, set -25208, windows 0 1, 18 elements  [locked]
+[vulti] 06:14:58.831 auto: not one of this device's hosts
+[vulti] 06:14:58.915 auto: not one of this device's hosts
+[vulti] 06:14:58.915 auto: locked: connection dropped: closed
+[vulti] 06:14:58.916 auto: locked: connection dropped: closed
+    1330  ok   sleep 0.6  606 ms    [locked]
+    1508  ok   press Unlock  178 ms  AXButton Unlock  [namefalse]
+    1508  ok   wait namefalse  0 ms    [namefalse]
+    1619  ok   type Vault name  110 ms  14 characters, the field holds 14  [namefalse]
+[vulti] 06:14:59.307 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:59.355 host: tailcat address not there; this code is for the local network only
+[vulti] 06:14:59.357 host: code without a tailcat address
+[vulti] 06:14:59.383 scan dial: closed
+    1780  ok   press Unlock  162 ms  AXButton Unlock  [hosting]
+    1780  ok   wait hosting  0 ms    [hosting]
+    1796  ok   savekey sync.png  15 ms  18331 bytes  [hosting]
+[vulti] 06:14:59.568 -> sync_hello, 84 bytes
+[vulti] 06:14:59.568 -> device_hello, 1644 bytes
+[vulti] 06:14:59.568 -> scan_ask, 104 bytes
+[vulti] 06:14:59.569 -> log_summary, 1593 bytes
+[vulti] 06:14:59.569 -> scan_ask, 104 bytes
+[vulti] 06:14:59.569 -> activity_have, 46 bytes
+[vulti] 06:14:59.587 <- inbox, 687 bytes
+[vulti] 06:14:59.587 <- log_summary, 1593 bytes
+[vulti] 06:14:59.602 -> records, 62 bytes
+[vulti] 06:14:59.606 <- activity_have, 61 bytes
+[vulti] 06:14:59.611 reader stopped: closed
+[vulti] 06:14:59.611 mailbox failed: closed
+[vulti] 06:14:59.611 auto: locked: closed
+[vulti] 06:14:59.614 <- activity, 485737 bytes
+[vulti] 06:15:00.045 advertising Test\032Mac\032A._vultiblood._tcp.local.
+[vulti] 06:15:00.577 reader stopped: closed
+[vulti] 06:15:00.577 mailbox failed: closed
+[vulti] 06:15:00.760 -> scan_ask_end, 64 bytes
+[vulti] 06:15:00.760 -> unlock_request, 199 bytes
+[vulti] 06:15:00.771 <- partial, 1324 bytes
+[vulti] 06:15:00.772 scan dial: closed
+[vulti] 06:15:00.774 -> partial, 1304 bytes
+[vulti] 06:15:00.782 unlock: files levelled, 6 ms
+[vulti] 06:15:00.783 unlock: inbox taken in, 0 ms
+[vulti] 06:15:00.792 unlock start: vault opened, 5 ms
+[vulti] 06:15:00.794 unlock start: quick memo loaded, 2 ms
+[vulti] 06:15:00.794 unlock start: link attached, 0 ms
+[vulti] 06:15:00.794 -> summary, 1580 bytes
+[vulti] 06:15:00.795 auto browser cancelled
+[vulti] 06:15:00.795 -> bye, 11 bytes
+[vulti] 06:15:00.796 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:15:00.804 <- summary, 1580 bytes
+[vulti] 06:15:00.804 -> delta, 60 bytes
+[vulti] 06:15:00.804 unlock: device started, 21 ms
+[vulti] 06:15:00.804 auto browser ready
+[vulti] 06:15:00.834 auto: not one of this device's hosts
+[vulti] 06:15:00.888 <- bye, 11 bytes
+[vulti] 06:15:00.896 reader stopped: closed
+[vulti] 06:15:00.898 mailbox failed: closed
+[vulti] 06:15:01.045 <- changed, 15 bytes
+[vulti] 06:15:01.045 -> summary, 1580 bytes
+[vulti] 06:15:01.045 <- delta, 21064 bytes
+    3374  ok   wait unlocked  1578 ms    [unlocked]
+    3382  ok   expect Linked to Test Mac B  6 ms    [unlocked]
+[vulti] 06:15:01.178 <- delta, 21064 bytes
+[vulti] 06:15:01.314 -> delta, 21060 bytes
+[vulti] 06:15:02.026 auto: not one of this device's hosts
+[vulti] 06:15:02.027 auto: connection dropped: closed
+[vulti] 06:15:02.027 auto: connection dropped: closed
+[vulti] 06:15:02.032 reader stopped: closed
+[vulti] 06:15:02.032 mailbox failed: closed
+[vulti] 06:15:02.032 auto: closed
+[vulti] 06:15:02.046 mailbox failed: closed
+[vulti] 06:15:02.046 reader stopped: cancelled
+[vulti] 06:15:02.289 <- bye, 11 bytes
+[vulti] 06:15:02.290 mailbox failed: closed
+[vulti] 06:15:02.292 reader stopped: closed
+[vulti] 06:15:02.292 mailbox failed: closed
+[vulti] 06:15:03.466 -> sync_hello, 83 bytes
+[vulti] 06:15:03.473 <- sync_none, 17 bytes
+[vulti] 06:15:03.478 reader stopped: closed
+[vulti] 06:15:03.478 mailbox failed: closed
+[vulti] 06:15:05.001 <- sync_hello, 84 bytes
+[vulti] 06:15:05.002 <- device_hello, 809 bytes
+[vulti] 06:15:05.002 <- log_summary, 1773 bytes
+[vulti] 06:15:05.003 <- activity_have, 61 bytes
+[vulti] 06:15:05.016 -> records, 62 bytes
+[vulti] 06:15:05.017 -> device_package, 987 bytes
+[vulti] 06:15:05.017 -> log_summary, 1773 bytes
+[vulti] 06:15:05.019 -> activity_have, 70 bytes
+[vulti] 06:15:05.062 <- device_done, 19 bytes
+[vulti] 06:15:09.303 reader stopped: closed
+[vulti] 06:15:09.303 mailbox failed: closed
+   19721  ok   sleep 16  16336 ms    [unlocked]
+   19721  DONE
+exit 0

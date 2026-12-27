@@ -1,0 +1,13 @@
+== blood-first: that app has the vault, the other joins
+blood-first: 162 lines went well, 1 did not
+SCRATCH/mac3/e29/net3/blood-first/log/sync-B-swift.log:    4353  FAIL expect Linked to Test Mac A  3003 ms    [unlocked]
+== swift-first: that app has the vault, the other joins
+swift-first: 112 lines went well, 7 did not
+SCRATCH/mac3/e29/net3/swift-first/log/sync-A-swift.log:    3334  FAIL press Unlock  3158 ms  not there  [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL waitfile sync.png    [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL drop sync.png  no file  [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL wait unlocked    [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL expect Linked to Test Mac A    [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL press Inbox  not there  [locked]
+SCRATCH/mac3/e29/net3/swift-first/log/sync-B-blood.log:FAIL expect Synced    [locked]
+$E/t/checks/net/road/second-part.sh $E/vulti-ui2 $E/walk $E/net3 $M/a3  15.27s user 3.62s system 15% cpu 2:03.87 total

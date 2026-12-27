@@ -1,0 +1,2 @@
+5a6
+>         if bytes.len() > 8 && (std.text.from_utf8_slice(bytes[0..8]) ?? "") == "RECODED:" { return .Some(pairing.unlink_qr(std.text.from_utf8_slice(bytes[8..]) ?? "").to_owned()) }

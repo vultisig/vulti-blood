@@ -1,0 +1,15 @@
+11:44.135 == DEV/Vulti/vulti-blood/blood/ui_app/scripts/trio/madeC.txt
+11:56.280 ok   wait locked    [locked]
+11:56.284 ok   waitfile three.png    [locked]
+11:56.284 ok   drop three.png    [working]
+11:56.284 ok   wait unlocked    [unlocked]
+11:56.284 ok   press Lock    [locked]
+11:56.284 ok   wait locked    [locked]
+11:56.284 ok   waitfile open.png    [locked]
+11:56.284 ok   drop open.png    [working]
+11:56.284 ok   wait unlocked    [unlocked]
+11:56.288 ok   expect Linked to Phone B    [unlocked]
+11:56.288 ok   sleep 1    [unlocked]
+11:56.288 ok   press Lock    [locked]
+11:56.288 ok   wait locked    [locked]
+11:56.288 

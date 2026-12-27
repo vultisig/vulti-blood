@@ -1,0 +1,109 @@
+       1  at 203768447 started, org.vulti.blood.second, Test Mac B, limit 90.0 s
+2026-12-27 10:14:08.793 Vulti Blood[38761:72912615] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	143.26
+[vulti] 06:14:08.871 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:08.871 auto browser ready
+     170  ok   wait locked  44 ms    [locked]
+     709  ok   axout AXEnhancedUserInterface  539 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+    1026  ok   waitfile unlock.png  316 ms    [locked]
+    1050  ok   drop unlock.png  24 ms    [working]
+[vulti] 06:14:09.803 auto: locked: connection dropped: closed
+[vulti] 06:14:09.807 browser ready
+[vulti] 06:14:09.809 auto: not one of this device's hosts
+[vulti] 06:14:09.809 auto: not one of this device's hosts
+[vulti] 06:14:09.809 auto: locked: connection dropped: closed
+[vulti] 06:14:10.943 trying Test Mac A, 1141 ms
+[vulti] 06:14:10.973 connected to Test Mac A, 1171 ms
+[vulti] 06:14:10.974 browser cancelled
+[vulti] 06:14:10.974 <- unlock_request, 199 bytes
+[vulti] 06:14:10.975 -> partial, 1324 bytes
+[vulti] 06:14:10.992 <- partial, 1304 bytes
+[vulti] 06:14:11.017 <- summary, 508 bytes
+[vulti] 06:14:11.029 unlock: files levelled, 28 ms
+[vulti] 06:14:11.034 unlock: inbox taken in, 4 ms
+[vulti] 06:14:11.036 unlock start: vault opened, 2 ms
+[vulti] 06:14:11.037 unlock start: quick memo loaded, 0 ms
+[vulti] 06:14:11.090 unlock start: link attached, 53 ms
+[vulti] 06:14:11.090 -> summary, 508 bytes
+[vulti] 06:14:11.093 -> delta, 60 bytes
+[vulti] 06:14:11.095 auto browser cancelled
+[vulti] 06:14:11.097 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:11.105 unlock: device started, 71 ms
+[vulti] 06:14:11.105 auto browser ready
+[vulti] 06:14:11.140 auto: not one of this device's hosts
+[vulti] 06:14:11.280 <- changed, 15 bytes
+[vulti] 06:14:11.280 -> summary, 508 bytes
+[vulti] 06:14:11.280 <- delta, 11556 bytes
+    2623  ok   wait unlocked  1573 ms    [unlocked]
+[vulti] 06:14:11.520 <- changed, 15 bytes
+[vulti] 06:14:11.521 <- delta, 15424 bytes
+[vulti] 06:14:11.582 -> delta, 15424 bytes
+[vulti] 06:14:11.636 -> summary, 776 bytes
+[vulti] 06:14:11.762 <- delta, 3928 bytes
+    3130  ok   sleep 0.5  506 ms    [unlocked]
+    3130  ok   rows   0 ms  amber.example|ada@mail.example, birch.example|bea  | query ""  [unlocked]
+    3130  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac A (local), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 06:14:12.305 mailbox failed: closed
+[vulti] 06:14:12.305 reader stopped: cancelled
+[vulti] 06:14:12.314 auto: not one of this device's hosts
+[vulti] 06:14:12.314 auto: connection dropped: closed
+[vulti] 06:14:12.315 auto: connection dropped: closed
+[vulti] 06:14:12.316 reader stopped: closed
+[vulti] 06:14:12.316 mailbox failed: closed
+[vulti] 06:14:12.316 auto: closed
+[vulti] 06:14:12.882 <- changed, 15 bytes
+[vulti] 06:14:12.883 -> summary, 868 bytes
+[vulti] 06:14:12.981 <- changed, 15 bytes
+[vulti] 06:14:12.981 -> summary, 868 bytes
+[vulti] 06:14:12.981 <- delta, 18708 bytes
+[vulti] 06:14:13.015 <- delta, 18708 bytes
+    4339  ok   waitentries 3  1210 ms  3 entries  [unlocked]
+    4806  ok   nav add  466 ms    [unlocked]
+    5515  ok   sleep 0.7  709 ms    [unlocked]
+    5640  ok   type #0  125 ms  13 characters, the field holds 13  [unlocked]
+    5757  ok   type #1  117 ms  6 characters, the field holds 6  [unlocked]
+    5865  ok   type #2  108 ms  14 characters, the field holds 14  [unlocked]
+    5979  ok   type #3  114 ms  10 characters, the field holds 10  [unlocked]
+[vulti] 06:14:14.841 -> delta, 8064 bytes
+    6387  ok   press Save  408 ms  AXButton Save  [unlocked]
+    6387  ok   waitentries 4  0 ms  4 entries  [unlocked]
+    6987  ok   sleep 0.6  601 ms    [unlocked]
+    6987  ok   rows   0 ms  amber.example|ada@mail.example, birch.example|bea, copper.example|from-a, delta.example|from-b  | query ""  [unlocked]
+    6988  ok   compare copper.example  0 ms  site, username, password, notes as typed  [unlocked]
+    6988  ok   compare amber.example  0 ms  site, username, password, notes as typed  [unlocked]
+[vulti] 06:14:15.876 -> delta, 18988 bytes
+[vulti] 06:14:16.204 <- changed, 15 bytes
+[vulti] 06:14:16.204 -> summary, 1404 bytes
+    7490  ok   openentry copper.example  502 ms    [unlocked]
+[vulti] 06:14:16.253 <- delta, 21064 bytes
+    7893  ok   sleep 0.4  402 ms    [unlocked]
+    8261  ok   press Edit  368 ms  AXButton Edit  [unlocked]
+    8865  ok   sleep 0.6  603 ms    [unlocked]
+    8980  ok   type #2  115 ms  19 characters, the field holds 19  [unlocked]
+    9305  ok   press Save  324 ms  AXButton Save  [unlocked]
+[vulti] 06:14:18.124 -> delta, 14548 bytes
+    9915  ok   sleep 0.6  610 ms    [unlocked]
+[vulti] 06:14:18.922 <- bye, 11 bytes
+[vulti] 06:14:18.922 mailbox failed: closed
+[vulti] 06:14:18.923 reader stopped: closed
+[vulti] 06:14:18.923 mailbox failed: closed
+[vulti] 06:14:18.946 <- sync_hello, 84 bytes
+[vulti] 06:14:18.946 <- device_hello, 419 bytes
+[vulti] 06:14:18.947 <- log_summary, 1593 bytes
+[vulti] 06:14:18.958 <- activity_have, 46 bytes
+[vulti] 06:14:18.960 -> records, 62 bytes
+[vulti] 06:14:18.961 -> device_package, 879 bytes
+[vulti] 06:14:18.961 -> log_summary, 1593 bytes
+[vulti] 06:14:18.961 -> activity_have, 55 bytes
+[vulti] 06:14:18.998 <- device_done, 19 bytes
+[vulti] 06:14:19.008 <- activity, 485737 bytes
+   10289  ok   nav back  374 ms    [unlocked]
+   10289  ok   compare copper.example  0 ms  site, username, password, notes as typed  [unlocked]
+   10328  ok   shot 32-B-both  40 ms    [unlocked]
+[vulti] 06:14:19.806 auto: timeout
+[vulti] 06:14:19.929 reader stopped: closed
+[vulti] 06:14:19.930 mailbox failed: closed
+   12840  ok   sleep 2.5  2511 ms    [unlocked]
+   12840  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 4, linked -, error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+   12840  DONE
+exit 0

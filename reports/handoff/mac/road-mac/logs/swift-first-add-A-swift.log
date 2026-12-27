@@ -1,0 +1,83 @@
+       1  at 203799839 started, org.vulti.blood, Test Mac A, limit 90.0 s
+2026-12-27 10:14:40.185 Vulti Blood[38872:72913520] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	146.02
+[vulti] 06:14:40.267 auto browser ready
+[vulti] 06:14:40.268 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+     171  ok   wait locked  42 ms    [locked]
+     717  ok   axout AXEnhancedUserInterface  546 ms  trusted true, set -25208, windows 0 1, 18 elements  [locked]
+     942  ok   press Unlock  225 ms  AXButton Unlock  [keyopen]
+     942  ok   wait keyopen  0 ms    [keyopen]
+[vulti] 06:14:41.202 auto: locked: connection dropped: closed
+[vulti] 06:14:41.202 auto: not one of this device's hosts
+[vulti] 06:14:41.204 auto: not one of this device's hosts
+[vulti] 06:14:41.204 auto: locked: connection dropped: closed
+    1250  ok   sleep 0.3  309 ms    [keyopen]
+    1324  ok   drop picture.png  74 ms    [working]
+    1501  ok   wait emergencyopen  177 ms    [emergencyopen]
+    1915  ok   sleep 0.4  414 ms    [emergencyopen]
+    2025  ok   type Vault name  110 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 06:14:42.187 unlock: files levelled, 5 ms
+[vulti] 06:14:42.187 unlock: inbox taken in, 0 ms
+[vulti] 06:14:42.195 unlock start: vault opened, 7 ms
+[vulti] 06:14:42.195 unlock start: quick memo loaded, 0 ms
+[vulti] 06:14:42.255 auto browser cancelled
+[vulti] 06:14:42.256 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:42.265 unlock: device started, 78 ms
+[vulti] 06:14:42.265 auto browser ready
+[vulti] 06:14:42.292 auto: not one of this device's hosts
+    2316  ok   press Open  291 ms  AXButton Open  [unlocked]
+    2316  ok   wait unlocked  0 ms    [unlocked]
+    2316  ok   waitquick 10  0 ms    [unlocked]
+    2922  ok   sleep 0.6  606 ms    [unlocked]
+[vulti] 06:14:43.119 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:43.169 host: tailcat address not there; this code is for the local network only
+[vulti] 06:14:43.169 listener failed: POSIXErrorCode(rawValue: 48): Address already in use
+[vulti] 06:14:43.169 fixed port: POSIXErrorCode(rawValue: 48): Address already in use
+[vulti] 06:14:43.170 host: code without a tailcat address
+    3122  ok   press Add device  200 ms  AXButton Add device  [showqr]
+    3122  ok   wait showqr  0 ms    [showqr]
+    3130  ok   savekey pair.png  7 ms  18407 bytes  [showqr]
+    3178  ok   shot 20-A-qr  48 ms    [showqr]
+[vulti] 06:14:43.848 advertising Test\032Mac\032A._vultiblood._tcp.local.
+[vulti] 06:14:44.236 <- confirmed, 37 bytes
+[vulti] 06:14:44.236 -> assigned, 30 bytes
+[vulti] 06:14:44.236 -> roster, 7365 bytes
+[vulti] 06:14:44.237 -> dealings, 1955 bytes
+[vulti] 06:14:44.237 -> share, 425 bytes
+[vulti] 06:14:44.237 -> share, 425 bytes
+[vulti] 06:14:44.244 <- ready, 160 bytes
+[vulti] 06:14:44.245 -> log, 67389 bytes
+[vulti] 06:14:44.245 -> vault, 18339 bytes
+[vulti] 06:14:44.435 <- saved, 1302 bytes
+[vulti] 06:14:44.451 -> done, 3638 bytes
+[vulti] 06:14:44.457 auto browser cancelled
+[vulti] 06:14:44.458 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:44.467 reader stopped: closed
+[vulti] 06:14:44.467 auto browser ready
+[vulti] 06:14:44.470 mailbox failed: closed
+[vulti] 06:14:44.493 unlock: files levelled, 22 ms
+[vulti] 06:14:44.497 unlock: inbox taken in, 3 ms
+[vulti] 06:14:44.503 auto: not one of this device's hosts
+[vulti] 06:14:44.536 unlock start: vault opened, 38 ms
+[vulti] 06:14:44.536 unlock start: quick memo loaded, 0 ms
+[vulti] 06:14:44.596 auto browser cancelled
+[vulti] 06:14:44.597 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+[vulti] 06:14:44.605 unlock: device started, 107 ms
+[vulti] 06:14:44.605 auto browser ready
+    4494  ok   wait emergencyformtrue  1316 ms    [emergencyformtrue]
+    5096  ok   sleep 0.6  602 ms    [emergencyformtrue]
+    5097  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+    5103  AXWindow Vulti Blood
+    5106    AXStaticText software key
+    5106     AXStaticText Make an emergency key
+    5106     AXStaticText If you lose a device, it gets you back in
+    5106     AXRadioGroup Form / <NSAccessibilitySegment: 0xb1018b330>
+    5106      AXRadioButton Picture / 1
+    5106      AXRadioButton QR code / 0
+    5106     AXStaticText With one of your devices, this picture opens the vault. Keep it off your devices.
+    5106     AXButton Make key
+    5106     AXButton Saved on my other device
+    5106  ok   tree   9 ms    [emergencyformtrue]
+    5172  ok   shot 21-A-key  66 ms    [emergencyformtrue]
+    5172  DONE
+exit 0

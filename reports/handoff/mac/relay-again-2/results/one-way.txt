@@ -1,0 +1,7 @@
+T-blood | A>B roster 7369: 390; A>B dealings 1959: 524; A>B log 25295: 703; A>B vault 18343: 1339; A>B done 3650: 612; A>B partial 1308: 532; A>B delta 5817: 391; A>B delta 5817: 476; A>B delta 5817: 645; B>A saved 1306: 592; B>A partial 1565: 419; B>A delta 5811: 579 | fingerprints differ when quiet: 0
+T-go | A>B roster 7369: 372; A>B dealings 1959: 520; A>B log 25295: 641; A>B vault 18343: 1247; A>B done 3646: 504; A>B partial 1308: 523; A>B delta 5817: 359; A>B delta 5817: 344; A>B delta 5817: 528; B>A saved 1306: 449; B>A partial 1565: 440; B>A delta 5811: 415 | fingerprints differ when quiet: 0
+L-nbl-1 | A>B roster 7369: 159; A>B dealings 1959: 158; A>B log 25295: 162; A>B vault 18343: 496; A>B done 3646: 172; A>B partial 1308: 160; A>B delta 5811: 173; B>A saved 1306: 168; B>A partial 1546: 161; B>A delta 5811: 164 | fingerprints differ when quiet: 0
+T-blood pair picture->code read 29 | a code read->client_new 0 | client_new 1 | b dial 2582 | c hello->finish 1270 | d hold 0 actual 1
+T-blood unlock picture->code read 27 | a code read->client_new 0 | client_new 0 | b dial 3022 | c hello->finish 1049 | d hold 0 actual 0
+T-go pair picture->code read 26 | a code read->client_new 0 | client_new 0 | b dial 3009 | c hello->finish 964 | d hold 0 actual 1
+T-go unlock picture->code read 25 | a code read->client_new 0 | client_new 1 | b dial 3005 | c hello->finish 831 | d hold 0 actual 0

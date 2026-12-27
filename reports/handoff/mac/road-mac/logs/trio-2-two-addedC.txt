@@ -1,0 +1,15 @@
+== SCRATCH/mac3/e29/t/blood/ui_app/scripts/trio/addedC.txt
+ok   wait locked    [locked]
+ok   waitfile new.png    [locked]
+ok   drop new.png    [working]
+ok   wait unlocked    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   waitfile open.png    [locked]
+ok   drop open.png    [working]
+ok   wait unlocked    [unlocked]
+FAIL expect Linked to Phone B    [unlocked]
+ok   sleep 1    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+

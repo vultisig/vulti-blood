@@ -1,0 +1,2 @@
+blood  dial 0.003 s; one way: 10 kB 0.000, 5 x 2 kB 0.000, 25 kB 0.000, 250 kB 0.003 s; ping 0 ms; endpoint none, relay 1
+go     dial 0.015 s; one way: 10 kB 0.001, 5 x 2 kB 0.000, 25 kB 0.001, 250 kB 0.004 s; ping 0 ms; endpoint none, relay 1

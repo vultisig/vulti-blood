@@ -1,0 +1,23 @@
+== SCRATCH/mac3/e29/t/checks/net/road/../../../reports/handoff/mac/first-build-probe-3/scripts/addB.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   shot 20-B-home    [locked]
+ok   waitfile pair.png    [locked]
+ok   drop pair.png    [working]
+ok   wait emergencyformtrue,unlocked,finished,failed    [emergencyformtrue]
+ok   sleep 0.6    [emergencyformtrue]
+ok   state   screen emergencyformtrue, hasMain true, entries 2, error -, checkError -  [emergencyformtrue]
+ok   tree   
+    AXStaticText software key
+    AXHeading Make an emergency code
+    AXStaticText If you lose a device, it gets you back in
+    AXTextField Passphrase
+    AXButton Show
+    AXTextField Repeat passphrase
+    AXButton Show
+    AXStaticText You'll need this passphrase to use the code. It can't be recovered.
+    AXButton Make code (disabled)
+    AXButton Saved on my other device  [emergencyformtrue]
+ok   shot 21-B-key    [emergencyformtrue]
+ok   end     [emergencyformtrue]
+

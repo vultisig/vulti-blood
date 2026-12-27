@@ -1,0 +1,2 @@
+489 lines went well, 0 did not:
+$V/blood/ui_app/walk.sh $E/vulti-ui $E/walk  22.71s user 2.09s system 41% cpu 59.263 total

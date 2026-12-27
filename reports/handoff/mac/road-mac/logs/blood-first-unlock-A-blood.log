@@ -1,0 +1,65 @@
+== SCRATCH/mac3/e29/t/checks/net/road/../../../reports/handoff/mac/first-build-probe-3/scripts/unlockA.txt
+ok   wait locked    [locked]
+ok   axout AXEnhancedUserInterface    [locked]
+ok   sleep 0.6    [locked]
+ok   press Unlock    [namefalse]
+ok   wait namefalse    [namefalse]
+ok   sleep 0.4    [namefalse]
+ok   type Vault name    [namefalse]
+ok   press Unlock    [hosting]
+ok   wait hosting    [hosting]
+ok   savekey unlock.png  saved  [hosting]
+ok   shot 30-A-code    [hosting]
+ok   wait unlocked    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   rows   amber.example|ada@mail.example, birch.example|bea  | query ""  [unlocked]
+ok   state   screen unlocked, hasMain true, entries 2, error -, checkError -  [unlocked]
+ok   nav add    [unlocked]
+ok   sleep 0.7    [unlocked]
+ok   type #0    [unlocked]
+ok   type #1    [unlocked]
+ok   type #2    [unlocked]
+ok   press Save    [unlocked]
+ok   waitentries 4  4 entries  [unlocked]
+ok   sleep 0.6    [unlocked]
+ok   rows   amber.example|ada@mail.example, birch.example|bea, copper.example|from-a, delta.example|from-b  | query ""  [unlocked]
+ok   compare delta.example  site, username, password, notes as typed  [unlocked]
+ok   compare copper.example  site, username, password, notes as typed  [unlocked]
+ok   state   screen unlocked, hasMain true, entries 4, error -, checkError -  [unlocked]
+ok   tree   
+    AXStaticText software key
+    AXButton Lock
+    AXHeading Vulti
+    AXPopUpButton Sort
+    AXButton Inbox
+    AXButton Settings
+    AXPopUpButton Add
+    AXTextField Search
+    AXButton Password health
+    AXRadioButton Passwords
+    AXRadioButton Files
+    AXButton Help: Your vault
+    AXStaticText Your emergency key is not saved. With two devices it is the only way back if one is lost.
+    AXHeading Recent
+    AXButton delta.example, from-b
+    AXButton copper.example, from-a
+    AXButton birch.example, bea
+    AXButton amber.example, ada@mail.example
+    AXHeading A
+    AXButton amber.example, ada@mail.example
+    AXHeading B
+    AXButton birch.example, bea
+    AXHeading C
+    AXButton copper.example, from-a
+    AXHeading D
+    AXButton delta.example, from-b
+    AXButton Linked to Test Mac B (local), Synced 6:14  [unlocked]
+ok   shot 31-A-both    [unlocked]
+ok   waitentry copper.example    [unlocked]
+ok   sleep 0.5    [unlocked]
+ok   press Lock    [locked]
+ok   wait locked    [locked]
+ok   sleep 1    [locked]
+ok   state   screen locked, hasMain true, entries 0, error -, checkError -  [locked]
+ok   end     [locked]
+

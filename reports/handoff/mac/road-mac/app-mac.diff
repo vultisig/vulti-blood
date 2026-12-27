@@ -1,0 +1,4 @@
+30c30
+< swift() { sed "s|/[^	]*/xfer/|$x/|; s|/x/|$x/|" "$2" >"$l/$3-$1.txt"; "$a3/probe/run.sh" "road-$d-$3-$1" "road-$d" "$l/$3-$1.txt" "$1" 90 >"$l/$3-$1-swift.log" 2>&1; }
+---
+> swift() { sed "s|/[^	]*/xfer/|/x/|; s|/x/|$x/|" "$2" | sed "/^savekey/s|/x/|/x/raw/|" >"$l/$3-$1.txt"; mkdir -p "$x/raw"; "$RECODE" "$x" 90 >>"$l/recode.log" & rc=$!; "$a3/probe/run.sh" "road-$d-$3-$1" "road-$d" "$l/$3-$1.txt" "$1" 90 >"$l/$3-$1-swift.log" 2>&1; r=$?; kill $rc 2>/dev/null || true; return $r; }

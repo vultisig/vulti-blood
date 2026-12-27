@@ -1,0 +1,2 @@
+ok: built app.main -> SCRATCH/mac3/e29/vulti-ui
+blood build app.main --release -o $E/vulti-ui  184.65s user 4.51s system 1212% cpu 15.604 total
