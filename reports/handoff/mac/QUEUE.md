@@ -510,6 +510,15 @@ anywhere.
     Apple's compiler: an error is a result. Entry 50's point 11 is the
     `pause` scene (render.md 5d; one file taken from 18d02464 by the
     command in the step).
+53. **The shell again** (main `ba5519a5` or later): your finding B is
+    mended (a socket goes only when its lock is free and an earlier run
+    of this app wrote it down). `mac/ui-shell/build.sh` again: expected
+    80 of 80. shell.md section 8 rows 4, 5 and the new 5a; section 9
+    `shared` (alone; the part with a second account needs the owner) and
+    `words` (now also en_GB, fr_FR, es_ES, pt_BR beside the Swift).
+    ONCE, first: a socket the screens app left before this commit by a
+    crash has no lock and blocks: `rm` it in "Vulti Blood Screens" alone,
+    nowhere else. The share menu's Escape: a person has to press it.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
