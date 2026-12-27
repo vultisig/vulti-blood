@@ -66,7 +66,7 @@ Measured on the Mac on 26 Dec (`iroh-back.md`); not measured again.
 | `blood/net/tcaddr` | `join`, `split` and their exports: nothing called them | the reader passes over the iroh part, as it did |
 | `blood/net/road` | | a bare `vn...` address is not dialled at all (before, tailcat tried it every half second for 25 s) |
 | `checks/net/iroh`, the Kotlin half of `checks/net/tcaddr` | the test peer, the comparison of `join` and `split` | 34,974 addresses with an iroh part, read as tailcat's library reads them |
-| `mac/`, the library session's | **`git rm -r mac/iroh-shim`, then `git apply reports/net/without-iroh-mac.patch`** | `drop-in.sh` has no `--keep-iroh`; it takes iroh out, as it did without that word. No `vulti_net` is left in either project file of `3f6bfc16` but one comment (RAN on Linux) |
+| `mac/`, the library session's | `mac/iroh-shim`, `--keep-iroh` (done, `2c7c8fe9`) | `drop-in.sh` has no `--keep-iroh`; it takes iroh out, as it did without that word. No `vulti_net` is left in either project file of `3f6bfc16` but one comment (RAN on Linux) |
 | `blood/ui_app`, C's | **`git apply reports/net/without-iroh-app.patch`** | a comment, and a test: a released device's address is kept and passed on whole, a bare iroh one is none |
 
 There was no iroh in `mac/ui-shell`, its bundle, or the library of `blood/net`: `libtailcat.so` has the same size as before.
