@@ -1,0 +1,149 @@
+17:14:31 motion1 waited 96 s, load 3.93 5.45 3.81, idle 4965 s
+17:15:02 motion1 untouched
+17:15:02 motion-old1 waited 0 s, load 3.92 5.30 3.81, idle 4996 s
+17:15:33 motion-old1 untouched
+17:15:33 motion2 waited 0 s, load 3.68 5.11 3.79, idle 5027 s
+17:16:03 motion2 untouched
+17:16:03 motion-old2 waited 0 s, load 3.10 4.83 3.74, idle 5058 s
+17:16:34 motion-old2 untouched
+17:16:34 motion3 waited 0 s, load 2.63 4.55 3.67, idle 5088 s
+17:17:05 motion3 untouched
+17:17:05 motion-old3 waited 0 s, load 2.58 4.35 3.63, idle 5119 s
+17:17:35 motion-old3 untouched
+17:17:35 csvsheet waited 0 s, load 1.94 4.00 3.53, idle 5150 s
+17:17:42 csvsheet untouched
+17:17:42 csvlock waited 0 s, load 2.02 3.98 3.53, idle 5156 s
+17:17:48 csvlock untouched
+17:17:48 ixunset1 waited 0 s, load 1.86 3.91 3.51, idle 5162 s
+17:19:00 ixunset1 untouched
+17:19:00 ixtx1 waited 0 s, load 3.98 3.94 3.54, idle 5234 s
+17:20:09 ixtx1 untouched
+17:20:42 ixkeep1 waited 33 s, load 3.90 3.96 3.59, idle 5337 s
+17:21:50 ixkeep1 untouched
+17:21:50 ixunset2 waited 0 s, load 2.65 3.58 3.47, idle 5404 s
+17:22:52 ixunset2 untouched
+17:22:52 ixtx2 waited 0 s, load 2.06 3.18 3.32, idle 5466 s
+17:23:52 ixtx2 untouched
+17:23:52 ixkeep2 waited 0 s, load 2.15 3.04 3.26, idle 5526 s
+17:24:55 ixkeep2 untouched
+17:24:55 ixunset3 waited 0 s, load 2.63 2.96 3.21, idle 5589 s
+17:26:08 ixunset3 untouched
+17:26:08 ixtx3 waited 0 s, load 2.92 2.96 3.18, idle 5662 s
+17:27:13 ixtx3 untouched
+17:27:13 ixkeep3 waited 0 s, load 2.32 2.77 3.09, idle 5728 s
+17:28:16 ixkeep3 untouched
+17:28:16 pauseunset1 waited 0 s, load 1.65 2.49 2.97, idle 5790 s
+17:28:50 pauseunset1 untouched
+17:28:50 pausetx1 waited 0 s, load 3.11 2.81 3.07, idle 5824 s
+17:29:24 pausetx1 untouched
+17:29:45 pausekeep1 waited 21 s, load 3.74 3.10 3.16, idle 5880 s
+17:30:20 pausekeep1 untouched
+17:30:20 pauseunset2 waited 0 s, load 2.65 2.90 3.08, idle 5914 s
+17:30:54 pauseunset2 untouched
+17:30:54 pausetx2 waited 0 s, load 2.47 2.83 3.05, idle 5948 s
+17:31:28 pausetx2 untouched
+17:31:28 pausekeep2 waited 0 s, load 2.34 2.76 3.02, idle 5983 s
+17:32:02 pausekeep2 untouched
+17:32:02 pauseunset3 waited 0 s, load 1.79 2.58 2.94, idle 6017 s
+17:32:37 pauseunset3 untouched
+17:32:37 pausetx3 waited 0 s, load 1.49 2.42 2.87, idle 6051 s
+17:33:11 pausetx3 untouched
+17:33:11 pausekeep3 waited 0 s, load 1.64 2.36 2.82, idle 6085 s
+17:33:45 pausekeep3 untouched
+17:33:45 nineunset1 waited 0 s, load 1.42 2.23 2.76, idle 6120 s
+17:33:59 nineunset1 untouched
+17:34:00 ninetx1 waited 0 s, load 1.58 2.23 2.75, idle 6134 s
+17:34:13 ninetx1 untouched
+17:34:13 ninekeep1 waited 0 s, load 1.46 2.17 2.72, idle 6148 s
+17:34:27 ninekeep1 untouched
+17:34:27 nineunset2 waited 0 s, load 1.36 2.11 2.69, idle 6162 s
+17:34:41 nineunset2 untouched
+17:34:41 ninetx2 waited 0 s, load 1.49 2.10 2.68, idle 6176 s
+17:34:55 ninetx2 untouched
+17:34:55 ninekeep2 waited 0 s, load 1.56 2.10 2.67, idle 6190 s
+17:35:09 ninekeep2 untouched
+17:35:09 nineunset3 waited 0 s, load 2.02 2.18 2.68, idle 6204 s
+17:35:23 nineunset3 untouched
+17:35:23 ninetx3 waited 0 s, load 1.71 2.10 2.65, idle 6218 s
+17:35:37 ninetx3 untouched
+17:35:37 ninekeep3 waited 0 s, load 1.56 2.05 2.62, idle 6232 s
+17:35:51 ninekeep3 untouched
+17:35:51 inv1 waited 0 s, load 1.83 2.08 2.62, idle 6246 s
+17:36:11 inv1 untouched
+17:36:11 inv2 waited 0 s, load 1.86 2.07 2.60, idle 6266 s
+17:36:29 inv2 untouched
+17:36:29 inv3 waited 0 s, load 2.04 2.10 2.60, idle 6283 s
+17:36:47 inv3 untouched
+17:36:47 inv4 waited 0 s, load 2.04 2.09 2.59, idle 6301 s
+17:37:04 inv4 untouched
+17:37:04 inv5 waited 0 s, load 1.88 2.05 2.56, idle 6319 s
+17:37:22 inv5 untouched
+17:37:22 inv6 waited 0 s, load 2.30 2.13 2.58, idle 6336 s
+17:37:40 inv6 untouched
+17:37:40 inv7 waited 0 s, load 2.49 2.18 2.59, idle 6354 s
+17:37:57 inv7 untouched
+17:37:57 inv8 waited 0 s, load 2.52 2.20 2.58, idle 6372 s
+17:38:15 inv8 untouched
+17:38:15 uncnew1 waited 0 s, load 2.31 2.17 2.57, idle 6389 s
+17:39:04 uncnew1 untouched
+17:39:05 uncold1 waited 0 s, load 3.52 2.57 2.70, idle 6439 s
+17:39:54 uncold1 untouched
+17:39:54 uncnew2 waited 0 s, load 2.90 2.53 2.67, idle 6488 s
+17:40:38 uncnew2 untouched
+17:40:38 uncold2 waited 0 s, load 3.34 2.68 2.71, idle 6533 s
+17:41:23 uncold2 untouched
+17:41:23 pgnew waited 0 s, load 2.43 2.52 2.65, idle 6577 s
+17:41:28 pgnew untouched
+17:41:28 pgold waited 0 s, load 2.32 2.50 2.64, idle 6582 s
+17:41:32 pgold untouched
+ALLDONE
+17:41:33 swipelongnew1 load 2.21 2.47 2.63 idle 6587 (my own posted events count as input)
+17:41:38 swipelongnew2 load 2.19 2.46 2.63 idle 2 (my own posted events count as input)
+17:41:42 swipelongold1 load 2.19 2.46 2.63 idle 2 (my own posted events count as input)
+17:41:47 swipelongold2 load 2.18 2.46 2.62 idle 2 (my own posted events count as input)
+17:41:51 swipethrownew1 load 2.08 2.43 2.62 idle 2 (my own posted events count as input)
+17:41:54 swipethrownew2 load 2.16 2.44 2.62 idle 1 (my own posted events count as input)
+17:41:57 swipethrowold1 load 2.16 2.44 2.62 idle 1 (my own posted events count as input)
+17:42:00 swipethrowold2 load 3.35 2.68 2.70 idle 1 (my own posted events count as input)
+17:42:03 swipeshortnew1 load 3.24 2.67 2.70 idle 1 (my own posted events count as input)
+17:42:07 swipeshortnew2 load 3.24 2.67 2.70 idle 2 (my own posted events count as input)
+17:42:11 swipeshortold1 load 3.14 2.66 2.69 idle 2 (my own posted events count as input)
+17:42:14 swipeshortold2 load 3.53 2.75 2.72 idle 2 (my own posted events count as input)
+17:42:18 a1 load 3.33 2.72 2.71 idle 2 (my own posted events count as input)
+17:42:50 b1 load 2.36 2.54 2.65 idle 26 (my own posted events count as input)
+17:43:20 d1 load 2.50 2.56 2.65 idle 27 (my own posted events count as input)
+17:43:30 a2 load 2.27 2.51 2.63 idle 1 (my own posted events count as input)
+17:44:01 b2 load 1.78 2.36 2.57 idle 26 (my own posted events count as input)
+17:44:30 d2 load 2.34 2.43 2.59 idle 26 (my own posted events count as input)
+17:44:40 a3 load 2.37 2.43 2.59 idle 1 (my own posted events count as input)
+17:45:11 b3 load 1.85 2.29 2.53 idle 26 (my own posted events count as input)
+17:45:41 d3 load 1.52 2.17 2.48 idle 26 (my own posted events count as input)
+17:45:50 create load 1.44 2.13 2.46 idle 1 (my own posted events count as input)
+17:46:04 swift load 1.57 2.12 2.45 idle 14 (my own posted events count as input)
+ALLDONE2
+17:48:09 pgnew waited 21 s, load 3.38 2.69 2.62, idle 120 s
+17:48:16 pgnew untouched
+17:48:16 pgold waited 0 s, load 3.51 2.72 2.64, idle 126 s
+17:48:22 pgold untouched
+17:48:22 inv9 waited 0 s, load 3.31 2.69 2.63, idle 132 s
+17:48:31 inv9 untouched
+17:48:31 csvtx waited 0 s, load 3.40 2.74 2.64, idle 141 s
+17:49:05 csvtx untouched
+17:49:05 csvunset waited 0 s, load 3.06 2.74 2.65, idle 175 s
+17:49:39 csvunset untouched
+17:49:39 csvkeep waited 0 s, load 2.36 2.61 2.60, idle 210 s
+17:50:14 csvkeep untouched
+17:50:14 envcheck waited 0 s, load 2.24 2.55 2.58, idle 244 s
+ALLDONE3
+17:52:59 slnew4 waited 93 s, load 1.90 2.27 2.46, idle 120 s
+17:53:11 slnew4 untouched
+17:53:11 slold4 waited 0 s, load 1.99 2.28 2.46, idle 133 s
+17:53:24 slold4 untouched
+17:53:24 slnew5 waited 0 s, load 2.06 2.28 2.46, idle 145 s
+17:53:36 slnew5 untouched
+17:53:36 slold5 waited 0 s, load 1.97 2.25 2.44, idle 158 s
+17:53:48 slold5 untouched
+17:53:49 slnew6 waited 0 s, load 2.11 2.28 2.45, idle 170 s
+17:54:01 slnew6 untouched
+17:54:01 slold6 waited 0 s, load 1.85 2.21 2.42, idle 183 s
+17:54:13 slold6 untouched

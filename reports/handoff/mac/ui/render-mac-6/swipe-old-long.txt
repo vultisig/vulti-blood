@@ -1,0 +1,245 @@
+230623.2037 picture r0
+230623.2119 picture r0
+230623.2211 picture r0
+230623.2297 picture r0
+230623.2394 picture r0
+230623.2482 picture r0
+230623.2629 picture r0
+230623.2714 picture r0
+230623.2798 picture r0
+230623.2893 picture r0
+230623.2976 picture r0
+230623.3060 picture r0
+230623.3146 picture r0
+230623.3238 picture r0
+230623.3334 picture r0
+230623.3415 picture r0
+230623.3500 picture r0
+230623.3591 picture r0
+230623.3679 picture r0
+230623.3764 picture r0
+230623.3847 picture r0
+230623.3930 picture r0
+230623.4014 picture r0
+230623.4098 picture r0
+230623.4180 picture r0
+230623.4264 picture r0
+230623.4370 picture r0
+230623.4464 picture r0
+230623.4548 picture r0
+230623.4635 picture r0
+230623.4718 picture r0
+230623.4812 picture r0
+230623.4908 picture r0
+230623.4990 picture r0
+230623.5086 picture r0
+230623.5168 picture r0
+230623.5263 picture r0
+230623.5349 picture r0
+230623.5433 picture r0
+230623.5516 picture r0
+230623.5599 picture r0
+230623.5683 picture r0
+230623.5768 picture r0
+230623.5871 picture r0
+230623.5955 picture r0
+230623.6039 picture r0
+230623.6126 picture r0
+230623.6217 picture r0
+230623.6301 picture r0
+230623.6403 picture r0
+230623.6487 picture r0
+230623.6581 picture r0
+230623.6662 picture r0
+230623.6754 picture r0
+230623.6850 picture r0
+230623.6939 picture r0
+230623.7043 picture r0
+230623.7134 picture r0
+230623.7222 picture r0
+230623.7307 picture r0
+230623.7406 picture r0
+230623.7498 picture r0
+230623.7587 picture r0
+230623.7683 picture r0
+230623.7771 picture r0
+230623.7856 picture r0
+230623.7938 picture r0
+230623.8042 picture r0
+230623.8134 picture r0
+230623.8222 picture r0
+230623.8316 picture r0
+230623.8405 picture r0
+230623.8492 picture r0
+230623.8586 picture r0
+230623.8674 picture r0
+230623.8767 picture r0
+230623.8854 picture r0
+230623.8937 picture r0
+230623.9022 picture r0
+230623.9127 picture r0
+230623.9220 picture r0
+230623.9303 picture r0
+230623.9400 picture r0
+230623.9494 picture r0
+230623.9588 picture r0
+230623.9682 picture r0
+230623.9765 picture r0
+230623.9850 picture r0
+230623.9933 picture r0
+230624.0023 picture r0
+230624.0106 picture r0
+230624.0191 picture r0
+230624.0274 picture r0
+230624.0375 picture r0
+230624.0459 picture r0
+230624.0916 picture r0
+230624.1004 picture r0
+230624.2558 sent dx 0 dy 0 phase 128 momentum 0
+230624.2558 sent dx 10 dy 0 phase 1 momentum 0
+230624.2732 sent dx 10 dy 0 phase 2 momentum 0
+230624.2837 picture g0 -9 r10
+230624.2930 sent dx 10 dy 0 phase 2 momentum 0
+230624.3000 picture g0 -19 r20
+230624.3096 sent dx 10 dy 0 phase 2 momentum 0
+230624.3096 picture g0 -29 r30
+230624.3187 picture g0 -29 r30
+230624.3275 picture g0 -39 r40
+230624.3297 sent dx 10 dy 0 phase 2 momentum 0
+230624.3389 picture g0 r49
+230624.3498 sent dx 10 dy 0 phase 2 momentum 0
+230624.3628 picture g0 r59
+230624.3675 sent dx 10 dy 0 phase 2 momentum 0
+230624.3790 picture g0 -68 r69
+230624.3867 sent dx 10 dy 0 phase 2 momentum 0
+230624.3961 picture g0 -78 r79
+230624.4036 sent dx 10 dy 0 phase 2 momentum 0
+230624.4123 picture g0 -88 r89
+230624.4216 sent dx 10 dy 0 phase 2 momentum 0
+230624.4292 picture g0 r98
+230624.4389 sent dx 10 dy 0 phase 2 momentum 0
+230624.4465 picture g0 r108
+230624.4568 sent dx 10 dy 0 phase 2 momentum 0
+230624.4633 picture g0 r118
+230624.4769 sent dx 10 dy 0 phase 2 momentum 0
+230624.4880 picture g0 -127 r128
+230624.4966 sent dx 10 dy 0 phase 2 momentum 0
+230624.5042 picture g0 -137 r138
+230624.5149 sent dx 10 dy 0 phase 2 momentum 0
+230624.5207 picture g0 r147
+230624.5350 sent dx 10 dy 0 phase 2 momentum 0
+230624.5458 picture g0 r157
+230624.5513 sent dx 10 dy 0 phase 2 momentum 0
+230624.5622 picture g0 r167
+230624.5688 sent dx 10 dy 0 phase 2 momentum 0
+230624.5788 picture g0 -176 r177
+230624.5855 sent dx 10 dy 0 phase 2 momentum 0
+230624.5958 picture g0 -186 r187
+230624.6054 sent dx 10 dy 0 phase 2 momentum 0
+230624.6122 picture g0 r196
+230624.6255 sent dx 10 dy 0 phase 2 momentum 0
+230624.6373 picture g0 r206
+230624.6456 sent dx 10 dy 0 phase 2 momentum 0
+230624.6537 picture g0 r216
+230624.6620 sent dx 10 dy 0 phase 2 momentum 0
+230624.6708 picture g0 r226
+230624.6821 sent dx 10 dy 0 phase 2 momentum 0
+230624.6882 picture g0 -235 r236
+230624.7010 sent dx 10 dy 0 phase 2 momentum 0
+230624.7131 picture g0 -245 r246
+230624.7188 sent dx 10 dy 0 phase 2 momentum 0
+230624.7297 picture g0 r255
+230624.7370 sent dx 10 dy 0 phase 2 momentum 0
+230624.7459 picture g0 r265
+230624.7543 sent dx 10 dy 0 phase 2 momentum 0
+230624.7624 picture g0 r275
+230624.7706 sent dx 10 dy 0 phase 2 momentum 0
+230624.7794 picture g0 -284 r285
+230624.7870 sent dx 10 dy 0 phase 2 momentum 0
+230624.7958 picture g0 -294 r295
+230624.8071 sent dx 10 dy 0 phase 2 momentum 0
+230624.8123 picture g0 r304
+230624.8234 sent dx 10 dy 0 phase 2 momentum 0
+230624.8292 picture g0 r314
+230624.8400 sent dx 10 dy 0 phase 2 momentum 0
+230624.8457 picture g0 r324
+230624.8601 sent dx 10 dy 0 phase 2 momentum 0
+230624.8710 picture g0 r334
+230624.8802 sent dx 10 dy 0 phase 2 momentum 0
+230624.8881 picture g0 -343 r344
+230624.9003 sent dx 10 dy 0 phase 2 momentum 0
+230624.9132 picture g0 -353 r354
+230625.2921 picture g0 -353 r354
+230625.3110 sent dx 0 dy 0 phase 4 momentum 0
+230625.3219 picture g0 -353 r354
+230625.3316 picture g0 r360
+230625.3406 picture g0 -368 r369
+230625.3500 picture g0 r380
+230625.3583 picture g0 -392 r393
+230625.3668 picture g0 r405
+230625.3763 picture g0 -418 r419
+230625.3861 picture g0 -431 r432
+230625.3941 picture g0 -445 r446
+230625.4028 picture g0 -457 r555
+230625.4131 picture g0 -480 r561
+230625.4218 picture g0 -491 r564
+230625.4308 picture g0 -501 r567
+230625.4403 picture g0 -510 r569
+230625.4491 picture g0 -518 r571
+230625.4582 picture g0 -572 r573
+230625.4675 picture g0 -574 r575
+230625.4767 picture g0 -576 r577
+230625.4850 picture g0 -577 r578
+230625.4942 picture g0 -578 r579
+230625.5050 picture g0 -581 r582
+230625.5138 picture g0 -581
+230625.5223 picture g0 -582
+230625.5309 picture g0 -584
+230625.5395 picture g0 -584
+230625.5482 picture g0 -585
+230625.5577 picture g0 -585
+230625.5669 picture g0 -586
+230625.5752 picture g0 -586
+230625.5844 picture g0 -587
+230625.5940 picture g0 -587
+230625.6025 picture g0 -587
+230625.6132 picture g0
+230625.6217 picture g0
+230625.6312 picture g0
+230625.6406 picture g0
+230625.6490 picture g0
+230625.6578 picture g0
+230625.6667 picture g0
+230625.6762 picture g0
+230625.6858 picture g0
+230625.6941 picture g0
+230625.7025 picture g0
+230625.7133 picture g0
+230625.7214 picture g0
+230625.7306 picture g0
+230625.7403 picture g0
+230625.7496 picture g0
+230625.7587 picture g0
+230625.7672 picture g0
+230625.7761 picture g0
+230625.7844 picture g0
+230625.7938 picture g0
+230625.8024 picture g0
+230625.8127 picture g0
+230625.8215 picture g0
+230625.8303 picture g0
+230625.8397 picture g0
+230625.8480 picture g0
+230625.8573 picture g0
+230625.8665 picture g0
+230625.8763 picture g0
+230625.8845 picture g0
+230625.8934 picture g0
+230625.9023 picture g0
+230625.9111 picture g0
+230625.9218 picture g0
+230625.9302 picture g0
+230625.9385 picture g0
+230625.9479 picture g0
+230625.9567 picture g0
+230626.4993 picture g0

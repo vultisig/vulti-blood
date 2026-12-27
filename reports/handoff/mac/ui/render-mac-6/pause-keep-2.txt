@@ -1,0 +1,4 @@
+== pause
+after-rest letters 10, of which 10 without a time of display; latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11, of which 0 without a time of display; latency 22.643 27.073 27.073 work 0.934 gpu 0.404
+after-60ms letters 11, of which 0 without a time of display; latency 21.067 24.745 24.745 work 0.719 gpu 0.407

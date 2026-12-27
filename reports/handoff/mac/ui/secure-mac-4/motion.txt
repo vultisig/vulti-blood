@@ -1,0 +1,22 @@
+== d07d plain
+ok listed=0 picked=35 executed=35 passed=35 failed=0 skipped=0 refused=0
+== d07d broken
+PASS never-bare: lock_tests.blood:91
+PASS door-only: lock_tests.blood:91
+PASS key-is-enough: lock_tests.blood:91
+PASS messages-only: lock_tests.blood:95
+PASS all-of-the-page: lock_tests.blood:86
+PASS old-ghosts-stay: lock_tests.blood:91
+FAIL forgets-too-late: not noticed
+PASS letters-for-dots: lock_tests.blood:117
+== 4c2c plain
+ok listed=0 picked=37 executed=37 passed=37 failed=0 skipped=0 refused=0
+== 4c2c broken
+PASS never-bare: lock_tests.blood:91
+PASS door-only: lock_tests.blood:91
+PASS key-is-enough: lock_tests.blood:91
+PASS messages-only: lock_tests.blood:95
+PASS all-of-the-page: lock_tests.blood:86
+PASS old-ghosts-stay: lock_tests.blood:91
+FAIL forgets-too-late: not noticed
+PASS letters-for-dots: lock_tests.blood:117

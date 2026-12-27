@@ -1213,6 +1213,30 @@ opens nothing (`system-row-click.patch` not in main). No real drag was made (a s
 stood in for the mouse and AppKit's side). A signed bundle for the owner's hand tries is built from `dc1a95b9` with
 `a350b25c`, not started (it holds the new fault).
 
+**80, 78** (Mac, 27 Dec, main `dc1a95b9`; 80 at `4c2c2f58` beside `d07d9792`, compiles with no error or warning; 78 at
+`d07d9792`): `ui/render-mac-6.md`, `ui/secure-mac-4.md` and folders.
+80, 5i: (1) **late frames in `sheet` and `lock`: NOT mended, and the mend costs something new**: at load about 2, three
+runs each, in turn: `sheet` 7, 6, 6 (before 6, 6, 6), `lock` 6, 6, 6 (before 6, 6, 6); the second frame goes out 0.2
+to 0.4 ms after the first but is still shown 16.7 ms after it. NEW: from the fourth frame after a rest, handing over
+takes 8 to 9 ms for ten or more frames in a row: 76 to 83 frames of about 450 to 470 a recording, in 8 of 8
+recordings (before: 0 in 6 of 6 now); Metal gives no display time for 2 first pictures in every `sheet` run. The Mac
+recommends taking this mend out or changing it (a guess: later frames wait for a free picture). (2) swipe back:
+MENDED, no colour mixing and no strip in 4 of 4 films (before both, 4 of 4). (3) a frame without a drawable:
+`mac_smoke_tests` 9 of 9, `glyph_budget` ok; old text in sight at most 21 and 58 ms in two films (before 25 and 60);
+the 1.0 s of run 4 appeared in neither. (4) covered double arc: still 8 of 8. (5) the badge in `pages` is still cut
+off on the way back, at the left edge of the place for pages, by up to about half. (6) first letter after a rest:
+neither trial changes it: unset 35.9, 30.7, 26.1 ms; `tx` 36.4, 31.1, 27.5; `keep` 37.3, 29.3, 28.5 (after 0.3 s: 20.7
+to 24.7); memory about 43.5 MB in all three (`keep` keeps nothing); `tx` blocks the main thread about 10 ms in that
+frame; the `pause` summary with `tx` lists the 0.3 s letters as "after-rest".
+78: **the copy is the system's.** One event of 17 made-up characters; copies on the stack of `com.apple.NSEventThread`
+while held / after Lock: (a) `NSSecureTextField` alone 3 of 3 / 0 of 3 (not a fair test: emptied by Cmd+A and Delete,
+keys themselves); (b) our probe with no field in focus 3 of 3 / 3 of 3, also after 25 s; (d) our secret field 3 of 3
+/ 3 of 3, 0 of 3 after 20 more keys or the 20-space event; the Swift test build 1 of 1 / 1 of 1. ONE key after Lock
+erased the copy, 3 of 3. In heap memory after Lock: Apple's field keeps 1 (3 of 3), the Swift build 5, ours 0. (c)
+the paste NOT run: on Cmd+V the toolkit reads the general clipboard and `BLOOD_UI_TEST_PASTEBOARD` does not cover
+pastes (the report names the small change). `motion.sh broken`: 7 of 8 at both commits: `forgets-too-late` not
+noticed, as `secret_residue_tests` returns at once unless on Linux.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
