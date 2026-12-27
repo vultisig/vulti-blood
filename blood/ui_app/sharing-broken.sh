@@ -261,6 +261,7 @@ keypic: a picture is offered without a key~app/screens/key_pictures.blood~s/s.st
 code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Linked \&\& s.flow.peer == peer { s.hang_up("bye") }/if false { s.hang_up("bye") }/~linked by an older link
 code: opened with a key it is shown too~app/groups/sharing.blood~s/s.screen == .Unlocked \&\& !s.by_key \&\& /s.screen == .Unlocked \&\& /~opened with its key
 code: the foot says one way for all~app/screens/devices.blood~s/if all.all({ x => x.2 == way }) {/if all.len() > 0 || way.is_empty() {/~line: one way said once
+get: the size of the store tells how many sites there are~app/core/quick.blood~s/recent, 16 - sites % 16, mut out/recent, 0, mut out/~counted without a point
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

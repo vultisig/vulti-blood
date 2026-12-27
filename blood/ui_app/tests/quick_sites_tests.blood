@@ -1,0 +1,71 @@
+/// The places in the store of Get while locked: counted without a point, and hidden by filler up to the next sixteen.
+namespace app.quick_sites_tests
+
+const T0: u64 = 1766700000
+
+fn login(n: u64, host: str) -> vault.entry.Entry { vault.entry.Entry { id: "0a${n + 10}", host: host.clone(), username: "ada", password: "Test-1!$n", quick: true, created_at: T0, updated_at: T0 } }
+
+fn item(n: u64, kind: str, title: str, move fields: std.BTreeMap<str, str>) -> vault.entry.Entry {
+    vault.entry.Entry { id: "0b${n + 10}", quick: true, created_at: T0, updated_at: T0, item: .Some(vault.entry.Item { kind: kind.clone(), title: title.clone(), fields: move fields, folder: "" }) }
+}
+
+/// Of each kind that has a place, those that share one, and those that have none.
+fn mixed() -> Vec<vault.entry.Entry> {
+    let all: Vec<vault.entry.Entry> = []
+    let hosts: [str; 9] = ["amber.example", "www.amber.example", "Amber.example", "mail.birch.example", "birch.org.au", "10.0.0.7", "intranet", "cedar.example:8443", "\u{6843}.example"]
+    for h in hosts { all.push(login(all.len(), h)) }
+    let gone = login(all.len(), "gone.example")
+    gone.deleted = true
+    all.push(move gone)
+    let retired = login(all.len(), "retired.example")
+    retired.retired_at = T0
+    all.push(move retired)
+    let slow = login(all.len(), "slow.example")
+    slow.quick = false
+    all.push(move slow)
+    let empty = login(all.len(), "empty.example")
+    empty.password = ""
+    all.push(move empty)
+    let file = login(all.len(), "")
+    file.password = ""
+    file.file = .Some(vault.entry.FileRef { label: "Test  Papers", name: "papers.txt", mime: "text/plain", size: 9, blob: "00", key: "", folder: "" })
+    all.push(move file)
+    let card: std.BTreeMap<str, str> = std.BTreeMap.new()
+    card.insert("cardholder", "Ada Test"); card.insert("number", "4242424242424242"); card.insert("expiry", "12/30")
+    all.push(item(1, "card", "Amber", move card))
+    let id: std.BTreeMap<str, str> = std.BTreeMap.new()
+    id.insert("document", "Passport"); id.insert("number", "X1")
+    all.push(item(2, "identity", "My travel paper", move id))
+    all.push(item(3, "note", "Test papers", std.BTreeMap.new()))
+    all
+}
+
+/// (counted, asked for by a rebuild that knows nothing, places in the store made)
+fn three(all: [vault.entry.Entry]) -> (u64, u64, u64) needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let f = app.backup.framed(all)
+    let none = std.bytes.Bytes.new()
+    none.push_u32_le(0)
+    let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+    defer app.call.end(memo)
+    let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, f, none, 0, mut out))?
+    defer app.call.end(r)
+    let asked = std.bytes.load_u32_le(app.quick.points_of(r)?, 0).to_u64()
+    let store = app.quick.made(f, none, memo, 0)?
+    // A place is a tag and what is under it, both in quotes; neither has one in it.
+    let places: u64 = 0
+    for i in 2..store.len() { if store[i - 2] == '"' && store[i - 1] == ':' && store[i] == '"' { places += 1 } }
+    (app.quick.sites(f)?, asked, places)
+}
+
+test "the places of the locked store are counted without a point, as many as a rebuild asks for" {
+    let k = app.core_tests.soft()?
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } {
+        let all = mixed()
+        for n in [0u64, 1, 2, 9, all.len()] {
+            let (counted, asked, places) = three(all[..n])?
+            assert counted == asked
+            assert n < all.len() || counted > 12
+            assert places >= counted && places % 16 == 0
+        }
+    }
+}

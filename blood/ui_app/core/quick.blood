@@ -151,15 +151,18 @@ pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.D
 /// (UnlockedDevice.swift:752-800). 0: it is of no open vault.
 fn still(unlocked: u64) fails { app.call.Fault } { if unlocked != 0 && mac.patient.state(unlocked) == .Gone { fail app.call.Fault { tag: app.call.OTHER, why: "locked" } } }
 
+/// How many sites and names a store of these has a place for (`quickSites`, QuickTier.swift:968): counted by the core, which works out no
+/// point for it. (A rebuild with an empty memo tells it too, at the price of one for each.)
+pub fn sites(entries: [u8]) -> u64 fails { app.call.Fault } {
+    let b = app.call.answer(256, |mut out| mac.quick.vb_mac_quick_key_operations(entries, mut out))?
+    if b.len() != 4 { fail app.call.Fault { tag: app.call.BROKEN, why: "sites" } }
+    std.bytes.load_u32_le(b.view_of(), 0).to_u64()
+}
+
 /// The bytes of a store of these entries: `recent` marks the ids of those in Recent.
 fn made(entries: [u8], recent: [u8], memo: u64, unlocked: u64) -> Vec<u8> needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
-    // Filler up to the next sixteen, so that the store's size does not tell how many
-    // sites there are: they are counted by a rebuild with an empty memo, not finished.
-    let none = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
-    defer app.call.end(none)
-    let count = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(none, entries, recent, 0, mut out))?
-    defer app.call.end(count)
-    let sites = std.bytes.load_u32_le(points_of(count)?, 0).to_u64()
+    // Filler up to the next sixteen, so that the store's size does not tell how many sites there are.
+    let sites = sites(entries)?
     still(unlocked)?
     let r = app.call.made(|mut out| mac.quick.vb_mac_quick_store_rebuild_ranked_begin(memo, entries, recent, 16 - sites % 16, mut out))?
     defer app.call.end(r)
