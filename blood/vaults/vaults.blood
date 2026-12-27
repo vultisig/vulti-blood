@@ -192,11 +192,15 @@ fn random_u32() -> u32 needs { vaults.cryp.Vc } fails { vaults.cryp.Error } {
 /// The text of a QR code for a named vault: the offer QR, a dot, and the
 /// normalised name as upper-case hex (so the QR stays in alphanumeric mode).
 /// The name is not secret from a device that can see the screen.
-pub fn qr_with_vault(offer_qr: str, name: str) -> str fails { vaults.cryp.Error } {
+pub fn qr_with_vault(offer_qr: str, name: str) -> str fails { vaults.cryp.Error } { named_qr(offer_qr, name, 0)? }
+
+/// With room for `more` bytes behind it: the code has a secret in it, and a
+/// text that grows leaves its old block as it is.
+fn named_qr(offer_qr: str, name: str, more: u64) -> str fails { vaults.cryp.Error } {
     let normal: [u8; 264] = [0; 264]
     let .Some(n) = put_normal(name, mut normal) else { fail vaults.cryp.Error.BadVaultName }
     if std.bytes.find_byte_opt(bytes(offer_qr), QR_SEPARATOR).is_some() { fail vaults.cryp.Error.Malformed }
-    let out = std.text.with_capacity(offer_qr.len() + 1 + 2 * n)
+    let out = std.text.with_capacity(offer_qr.len() + 1 + 2 * n + more)
     out.push(offer_qr)
     out.push(".")
     for b in normal[..n] {
@@ -210,10 +214,15 @@ pub fn qr_with_vault(offer_qr: str, name: str) -> str fails { vaults.cryp.Error 
 /// the code can be reached other than on the local network, as unpadded
 /// upper-case base32 of its UTF-8.
 pub fn qr_with_route(offer_qr: str, name: str, route: str) -> str fails { vaults.cryp.Error } {
-    let qr = qr_with_vault(offer_qr, name)?
-    if route.is_empty() || route.len() > MAX_QR_ROUTE { fail vaults.cryp.Error.Malformed }
+    let fits = !route.is_empty() && route.len() <= MAX_QR_ROUTE
+    let coded = if fits { vaults.base32.encode(route) } else { "" }
+    let qr = named_qr(offer_qr, name, 1 + coded.len())?
+    if !fits {
+        std.text.zeroize(mut qr)
+        fail vaults.cryp.Error.Malformed
+    }
     qr.push(".")
-    qr.push(vaults.base32.encode(route))
+    qr.push(coded)
     qr
 }
 
@@ -238,7 +247,10 @@ pub fn split_qr_route(text: str) -> Scanned fails { vaults.cryp.Error } {
         let .Some(r) = utf8(b) else { fail vaults.cryp.Error.Malformed }
         route = .Some(r)
     }
-    Scanned { offer: t[..dot].clone(), name, route }
+    // Not `.clone()`: its owner wipes it, and a wipe of a clone can miss a copy.
+    let offer = std.text.with_capacity(dot + 1)
+    offer.push(t[..dot])
+    Scanned { offer, name, route }
 }
 
 fn bytes(s: view str) -> [u8] from { s } { s }

@@ -32,9 +32,8 @@
 "normalize_login_url 0",
 "normalize_login_url 1",
 "open_site_url 0",
-/* Copies of the ports: a QR's own text when the address is put behind it (blood/vaults), a question asked of an open
+/* Copies of the ports: a question asked of an open
  * vault (blood/quick), a new login's site, name and page (blood/password_import). */
-"qr_with_tailcat 0",
 "quick_find_in_entries_ranked 2",
 "new_login 0",
 "new_login 1",

@@ -155,7 +155,8 @@ fn parse(address: str) -> Option<Parts> {
     let stop = cut
     while stop > 0 && hostport.byte(stop - 1) == '.' { stop = stop - 1 }
     // Copied first: the checker refuses a view here (`view_escapes`).
-    let named = hostport[0..stop].clone()
+    let named = std.text.with_capacity(stop + 1)
+    named.push(hostport[0..stop])
     let lower = std.text.ascii_lower_str(named)
     std.text.zeroize(mut named)
     // Nor must "tel:123" or "login" read as a host.
