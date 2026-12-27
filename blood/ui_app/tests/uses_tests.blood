@@ -47,7 +47,7 @@ test "a login's page shows its uses; the menu to add has How to import" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
             assert w.press("Add") == "" && w.press("How to import") == ""
             assert w.s.menu == 0 && w.s.system.help.open == .Some(app.system.Topic.Importing)
@@ -241,7 +241,7 @@ test "the page says when a login was used before: never, today, yesterday, a day
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, Utc, Days, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, Utc, Days, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
             let id = ""
             for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }

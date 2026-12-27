@@ -190,7 +190,7 @@ fn is_members(at: str) -> bool needs { app.device.Disk } {
 
 /// At unlock (`importProposals`): what waits for this vault goes into it, and it is saved; only then the files go.
 /// How many. A save that fails leaves the files for the next unlock.
-pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let t = into_log(o)?
     if t.names.is_empty() { return 0 }
     o.reconcile(now)?

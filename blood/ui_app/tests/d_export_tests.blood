@@ -233,12 +233,12 @@ test "in the decoy a new key takes the same steps and looks the same; nothing is
 fn disk(o: app.setup_screens_tests.One) -> Vec<str> { provide { app.device.Memory(o.f) } { app.device.Disk.names("slots") } }
 
 /// A vault on one device, opened with its code.
-fn alone(name: str) -> (app.setup_screens_tests.One, str) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn alone(name: str) -> (app.setup_screens_tests.One, str) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let o = app.setup_screens_tests.one(1, "Mac A")?
     let code = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { made(mut o.w.s, name)? } catch { e => { o.end(); fail e } } }
     (move o, code)
 }
-fn made(mut s: app.App, name: str) -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn made(mut s: app.App, name: str) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     s.now = T0
     let f = app.stored.find(name)?
     s.alone = app.keys.alone(name, f.slot, f.decoy_slot, T0)?

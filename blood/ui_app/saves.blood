@@ -72,7 +72,7 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
 }
 
 /// On a job's thread.
-fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
+fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
     let went: Result<(), app.call.Fault> = if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)

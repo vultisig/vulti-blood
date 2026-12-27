@@ -349,7 +349,7 @@ pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.
 }
 
 /// Both keys are read back: the vault is written, and opens.
-fn commit(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn commit(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     if app.system.renewing(s) { app.system.commit_new_keys(mut s)?; return }
     let o = s.alone.commit(s.now)?
     s.open = move o
@@ -415,7 +415,7 @@ fn open_vault(mut s: App) fails { app.call.Fault } {
     let _ = s.start(.Run, .Open { key: std.mem.replace(mut s.key, 0), text: s.scanned.clone(), passphrase: s.typed[PHRASE].text(), name: n, reason, now: s.now })
 }
 
-fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Entering) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match how {
         .Key { share } => { s.stop(); s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
         .Other => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }

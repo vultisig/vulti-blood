@@ -8,7 +8,7 @@ fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refu
 fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
 
 fn state(o: app.setup_screens_tests.One) -> mac.sharing.State { app.shares.state(o.w.s.open) }
-fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
+fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { std.tasks.Tasks, key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
 fn id_of(o: app.setup_screens_tests.One, host: str) -> str { for e in o.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
 fn there(o: app.setup_screens_tests.One, file: str) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(file).is_some() } }
 fn ship(o: app.setup_screens_tests.One) -> Option<app.member.Ship> { provide { app.device.Memory(o.f) } { app.member.ship() } }

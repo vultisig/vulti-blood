@@ -157,7 +157,7 @@ fn half(user: str) -> app.pieces.Piece { app.pieces.Piece { host: "elm.example",
 
 // ------------------------------------------------------------------- two devices
 
-fn with_code(mut o: app.setup_screens_tests.One, site: str, user: str, at: u64, alone: bool) needs { key_shares.Vc, std.sys.Random } {
+fn with_code(mut o: app.setup_screens_tests.One, site: str, user: str, at: u64, alone: bool) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } {
     assert try {
         let e = app.core_tests.login(site, user, "Test-1!amber", "", at)?
         let t = code(0, WHOLE)

@@ -35,7 +35,7 @@ test "a save while locked: sealed, named as the Swift app names it, no secret on
     let k = app.core_tests.soft()?
     let disk = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
         // No vault here: refused, and nothing is written.
         assert try { let _ = app.inbox.add(login("amber.example", "ada", SECRET)?, app.device.Keys.public(), T0)?; "" } catch { e => e.why.clone() } == "No vault on this device"
         assert app.device.Disk.names(app.inbox.FOLDER).is_empty() && app.inbox.waiting() == 0
@@ -86,7 +86,7 @@ test "a new password for a login that is there waits to be settled; the vault's 
     let (k, j) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?)
     let disk = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
         let o = app.keep_tests.open("blood test one")?
         app.device.Disk.write(app.inbox.PEERS, std.bytes.of_str("{\"v\":1,\"keys\":[\"${std.enc.base64_str(j.public, .Standard)}\",\"no key\"]}"))
         let e = login("amber.example", "ada@mail.example", "Test-2!newer")?

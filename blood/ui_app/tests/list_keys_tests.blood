@@ -22,7 +22,7 @@ test "keys in the list: each row in its turn, in sight; to the ends, by pages, a
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(200) { mut w =>
             assert w.type_into("Search", "site") == ""
             w.draw()
@@ -72,7 +72,7 @@ test "keys in the list: headings and letters are passed over; at every window an
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(60) { mut w =>
             for size in app.walk.SIZES {
                 w.resize(size.0, size.1)
@@ -95,7 +95,7 @@ test "a row says its signs in the Swift's order: the site, Recent, the username"
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
             let id = ""
             for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
@@ -124,7 +124,7 @@ test "the search has the cursor on Cmd-F also while the foot says who may sign, 
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
             for edge in ["", "foot", "software", "trouble"] {
                 w.s.system.ssh.allowed = []

@@ -19,7 +19,7 @@ fn drop(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) {
 /// A vault on one device with three entries, on its list, its files and its panels.
 pub struct Stage { w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>> }
 
-pub fn stage() -> Stage needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn stage() -> Stage needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let k = app.core_tests.soft()?
     let f = files()
     errdefer std.sync.Shared.release_mutex<app.device.Files>(move f)
@@ -52,7 +52,7 @@ pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, 
 }
 
 /// A login saved on this device `at`.
-pub fn Stage.save(mut t: Stage, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn Stage.save(mut t: Stage, site: str, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     provide { app.device.Memory(t.f) } { t.w.s.open.save(app.core_tests.login(site, "x", "Test-3!other", "", T0 + at)?, T0 + at)? }
     t.w.s.now = T0 + at
     t.w.s.fill()

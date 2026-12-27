@@ -265,7 +265,7 @@ test "whether a vault is here, as the Swift app says it: the note of a deleted o
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         // Never one.
         assert !app.device_keys.vault_here() && app.stored.has_no_vault()
         let f = app.stored.find("blood test one")?

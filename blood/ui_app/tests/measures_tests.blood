@@ -12,7 +12,7 @@ test "the grouped column: its width and place, its rows, headings and boxes, the
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(20) { mut w =>
             for (across, side, wide) in [(900.0f32, 98.0f32, 704.0f32), (460.0, 20.0, 420.0)] {
                 w.resize(across, 652.0)

@@ -863,7 +863,7 @@ fn leave(mut s: app.App) {
 }
 
 /// What the group does by itself, after each round of work.
-pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, app.Worker, key_shares.Vc } {
+pub fn tend(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, app.Worker, key_shares.Vc } {
     s.poll_setup()
     s.poll_pictures()
     s.poll_adding()

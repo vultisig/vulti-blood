@@ -20,7 +20,7 @@ pub fn stock(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.s
     went is .Ok(_)
 }
 fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
-pub fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool needs { key_shares.Vc } {
+pub fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool needs { std.tasks.Tasks, key_shares.Vc } {
     let s = state(t)
     for m in all { s.members.push(m.clone()) }
     let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, t.w.s.now)? } }

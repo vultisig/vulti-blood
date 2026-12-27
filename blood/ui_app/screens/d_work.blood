@@ -36,7 +36,7 @@ pub fn taken_line(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { if s.s
 pub fn waits(s: app.App) -> bool { s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
-pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     if s.system.front != 0 {
         let taken = std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.was_taken(d) }
         if taken { s.system.taken = true }
@@ -122,7 +122,7 @@ fn home(s: app.App, page: str, username: str) -> str {
 }
 
 /// What the vault or the store has to say before anybody is asked: an answer, or what the person is asked first.
-fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.browser.Answer> needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let open = s.open.there()
     let has = s.has_main || open
     match w {
@@ -214,7 +214,7 @@ fn ask(reason: str) -> app.browse.Look { app.browse.Look { what: .Ask, query: ""
 /// A check, and then a save beside the locked vault. SECRET.
 fn putting(reason: str, move p: app.browse.Put) -> app.browse.Look { app.browse.Look { what: .Put, query: "", reason: reason.clone(), put: .Some(p) } }
 
-fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
+fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let want = w
     if want is .Used { host, username, on } { used(mut s, n, host, username, on); return }
     match move weigh(mut s, want) {

@@ -53,9 +53,9 @@ fn hears(mut e: app.share_host_tests.Eve, wire: std.sync.Shared<std.sync.Mutex<a
 }
 fn pin(e: app.share_host_tests.Eve) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() }) }
 fn state(o: app.setup_screens_tests.One) -> mac.sharing.State { app.shares.state(o.w.s.open) }
-fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
+fn set(mut o: app.setup_screens_tests.One, s: mac.sharing.State) -> bool needs { std.tasks.Tasks, key_shares.Vc } { let went = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { app.shares.change(mut o.w.s.open, s, o.now)?; true } catch { app.call.Fault { .. } => false } }; o.w.s.fill(); went }
 /// Eve is a member, by her device's keys.
-fn join(mut o: app.setup_screens_tests.One, e: app.share_host_tests.Eve, bot: bool) -> bool needs { key_shares.Vc } {
+fn join(mut o: app.setup_screens_tests.One, e: app.share_host_tests.Eve, bot: bool) -> bool needs { std.tasks.Tasks, key_shares.Vc } {
     let s = state(o)
     s.members = [mac.sharing.Member { id: "a1a1", name: "Eve's phone", kind: "phone", key: e.public.clone(), identity: pin(e), added_at: T0, agent: bot, ask: bot }]
     set(mut o, s)

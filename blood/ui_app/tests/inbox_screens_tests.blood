@@ -58,7 +58,7 @@ fn corner_free(mut w: app.walk.Walk) -> bool needs { std.sys.Stdio } {
 fn saves() -> Vec<str> needs { app.device.Disk } { let out: Vec<str> = []; for n in app.device.Disk.names(BOX) { if n.ends_with(".bin") { out.push(n[0..n.len() - 4].clone()) } }; out }
 
 /// A home whose vault is locked.
-fn home() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn home() -> app.walk.Walk needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let o = app.keep_tests.open("blood test one")?
     o.end()
     let s = app.App.new(app.words.Words.english())
@@ -164,7 +164,7 @@ test "one look opens fifty notes and counts the rest; the shared logins' saves a
     provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { try {
         let b = app.items_tests.bench()?
         defer b.end()
-        provide { app.device.Memory(b.files), app.device.Guarded(b.keys) } {
+        provide { std.tasks.PoolTasks, app.device.Memory(b.files), app.device.Guarded(b.keys) } {
             let o = app.keep_tests.open("blood test one")?
             o.end()
             let _ = put(b.files, "first.example", 1)?

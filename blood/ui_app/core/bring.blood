@@ -73,7 +73,7 @@ pub fn plan(name: str, path: str, data: [u8], there: [u8], now: u64) -> Plan nee
 
 /// Import: every new login in one save, but for those that reached the vault
 /// since the sheet opened. How many.
-pub fn Plan.save(p: Plan, mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Plan.save(p: Plan, mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let fresh = p.fresh(o, now)?
     defer mac.wire.wipe_all(mut fresh)
     if !fresh.is_empty() { o.save_all(fresh, now)? }

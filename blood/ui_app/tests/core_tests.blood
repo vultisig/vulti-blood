@@ -27,7 +27,7 @@ test "made, saved, locked, opened with the picture's key and with the code" {
     let s = soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(s) } { try {
         assert !app.stored.has_main()
         let name = app.keys.normal("  Blood  Test ONE") ?? ""
         assert name == NAME
@@ -75,7 +75,7 @@ test "made, saved, locked, opened with the picture's key and with the code" {
 }
 
 /// The vault that opens by that name with the key: the main one, or for any other name the decoy.
-pub fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn opens(name: str, code: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
     let (u, share) = app.keys.unlock_with(v, code)?
@@ -85,7 +85,7 @@ pub fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, 
 
 /// A device with the vault NAME and another, each with a login; the main one, which is NAME, has a file, what Get finds and a save that waits.
 /// The codes of both.
-fn two_vaults() -> (u64, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn two_vaults() -> (u64, u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let codes: Vec<u64> = []
     for name in ["blood test two", NAME] {
         // `find` would give the decoy for a name that no vault here has.
@@ -107,7 +107,7 @@ fn two_vaults() -> (u64, u64) needs { app.device.Disk, app.device.Keys, key_shar
     assert app.device.Disk.write("blobs/00112233445566778899aabbccddeeff", [1, 2, 3])
     (codes[1], codes[0])
 }
-fn at(name: str, code: u64) -> app.App needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn at(name: str, code: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.load()
     // As after the start's turn.
@@ -116,7 +116,7 @@ fn at(name: str, code: u64) -> app.App needs { app.device.Disk, app.device.Keys,
     s.screen = .Unlocked
     s
 }
-fn gone(name: str, code: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } { (try { let m = opens(name, code)?; m.end(); "" } catch { e => e.why }) == "no vault" }
+fn gone(name: str, code: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } { (try { let m = opens(name, code)?; m.end(); "" } catch { e => e.why }) == "no vault" }
 
 /// Decision 42; `deleteEverything`, Storage.swift:791; docs/SPEC.md 6.32; the Swift's own test, DecoyTest.swift:145-151.
 test "Delete vault in the decoy: every vault of the device goes, with all that is theirs, and fillers alone are left" {

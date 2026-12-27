@@ -8,7 +8,7 @@ fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
 fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
 
 /// The locked home of a vault with two logins of one site, one of them retired, and a network; the decoy shows the retired one.
-fn home() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn home() -> app.walk.Walk needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let o = app.keep_tests.open("blood test one")?
     let one = app.core_tests.login("teal.example", "ada", PASS, "", T0)?
     let two = app.core_tests.login("teal.example", "bea", "Test-2!other lamp", "", T0)?

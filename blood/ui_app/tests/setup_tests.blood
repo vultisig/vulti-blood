@@ -51,7 +51,7 @@ fn Dev.scan(mut d: Dev, from: str, wire: std.sync.Shared<std.sync.Mutex<app.devi
 }
 
 /// Saves what the run made, opens it here and adds a login; then what the vault has.
-fn Dev.keep(mut d: Dev) -> app.session.Open needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn Dev.keep(mut d: Dev) -> app.session.Open needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     assert d.s.step == .Done && d.s.unlocked != 0
     provide { app.device.Memory(d.f), app.device.Software(d.k) } {
         assert app.device.Disk.names("slots").is_empty()
@@ -80,7 +80,7 @@ fn together(a: Dev, b: Dev) -> bool needs { key_shares.Vc } fails { app.call.Fau
 }
 
 test "three devices: each opens the vault at once, any two open it later, and each knows the others' names" {
-    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b, c) = (dev(1, "Mac A")?, dev(2, "Phone B")?, dev(3, "Phone C")?)
@@ -113,7 +113,7 @@ fn of(h: u64) -> Vec<u8> { try { app.call.bytes(4096, |mut out| mac.key.vb_mac_k
 fn pic(h: u64) -> Vec<u8> { try { app.call.plain(256, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(h, mut out))? } catch { _ => [] } }
 
 test "two devices: both have the emergency key and the picture's, and either opens the vault with it" {
-    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
         let wire = files()
         defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
         let (a, b) = (dev(1, "Mac A")?, dev(2, "Phone B")?)

@@ -121,7 +121,7 @@ fn news(unlocked: u64) -> app.link.In needs { app.device.Disk } {
 }
 
 /// Whether it counts at a device that has another vault open.
-fn strange(m: app.link.In) -> bool needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn strange(m: app.link.In) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let o = app.backup_tests.stage()?
     let yes = o.w.s.open.there() && app.cosigners.heard(m, o.w.s.open.unlocked)
     let there = o.w.s.open.there()

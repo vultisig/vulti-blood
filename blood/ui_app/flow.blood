@@ -421,14 +421,14 @@ fn App.each_link(mut s: App, f: |mut App| -> ()) {
 }
 
 /// Takes what has come from the other devices.
-pub fn App.poll(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+pub fn App.poll(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     s.poll_flow()
     s.each_link() { mut s => s.poll_flow() }
     s.pass_codes()
     s.pass_own()
 }
 
-fn App.poll_flow(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+fn App.poll_flow(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
@@ -451,7 +451,7 @@ fn App.poll_flow(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.
 fn App.version_up(mut s: App) { s.version += 1 }
 
 /// One message. False: none has come.
-fn App.step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.flow.turn == .Entering { return false }
     let came = s.flow.ch.next()?
     let .Some(got) = move came else { return false }
@@ -606,7 +606,7 @@ fn App.named(mut s: App, name: str) {
 }
 
 /// The guest's part must open the vault before it gets this device's.
-fn App.let_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.let_in(mut s: App, m: app.link.In) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let theirs = m.bytes("partial")?
     defer theirs.zeroize()
     s.flow.where_ = m.maybe("tc") ?? ""
@@ -631,7 +631,7 @@ fn App.let_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.Ke
     s.opened_by_other(u)?
 }
 
-fn App.came_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.came_in(mut s: App, m: app.link.In) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let theirs = m.bytes("partial")?
     defer theirs.zeroize()
     let u = open_both(s.flow.stored, s.flow.key(), s.flow.mine, theirs)?
@@ -639,7 +639,7 @@ fn App.came_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.K
 }
 
 /// The vault was open here: the other device opened it too, and is linked beside those there are.
-fn App.linked_again(mut s: App, u: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.linked_again(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     app.call.end(u)
     s.flow.mine.zeroize()
     s.flow.mine = []
@@ -664,7 +664,7 @@ fn App.linked_again(mut s: App, u: u64) needs { app.device.Disk, app.device.Keys
     if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
 }
 
-fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.opened_by_other(mut s: App, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.open.there() { s.linked_again(u)?; return }
     s.flow.mine.zeroize()
     s.flow.mine = []
@@ -682,7 +682,7 @@ fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.device.K
 }
 
 /// Open, with another device on the link.
-fn App.link_up(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.link_up(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if std.mem.replace(mut s.flow.refreshed, false) { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: "device_refreshed", name: s.device_name(s.open.stored, s.flow.peer) }], s.now) }
     s.flow.turn = .Linked
     // Each side's summary brings it all the other has.

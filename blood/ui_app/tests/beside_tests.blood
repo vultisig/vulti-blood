@@ -8,7 +8,7 @@ fn login(site: str, at: u64) -> vault.entry.Entry needs { std.sys.Random } fails
 fn text(file: str) -> str needs { app.device.Disk } { std.text.from_utf8_lossy(app.device.Disk.read(file) ?? []) }
 fn roster() -> app.link.In needs { app.device.Disk } { app.beside.kept() ?? app.link.In {} }
 /// The vault opened again from its slot, by the keys it has.
-fn again(mut o: app.session.Open, now: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn again(mut o: app.session.Open, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let u = std.mem.replace(mut o.unlocked, 0)
     let f = app.stored.find("blood test one")?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: 1, why: "no vault" } }
@@ -19,7 +19,7 @@ test "the roster beside the vault: this device has seen it all at each save; its
     let k = app.core_tests.soft()?
     let disk = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
         let o = app.keep_tests.open("blood test one")?
         let .Some(m) = app.beside.kept() else { assert false; return }
         assert m.num("v")? == 1 && m.num("device")? == 1 && m.num("seen")? == T0 + 3 && !m.has("mine") && m.map("roster")?.len() == 1
@@ -65,7 +65,7 @@ test "records that come while it is locked: kept beside the vault, in it at the 
     let (disk, other) = (files(), files())
     defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
     defer std.sync.Shared.release_mutex<app.device.Files>(move other)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
         let o = app.keep_tests.open("blood test one")?
         // What is held is what was saved, with no key.
         let .Some(h) = move app.beside.held() else { assert false; return }
@@ -111,7 +111,7 @@ test "another vault becomes the main one: what lay beside the old one goes, and 
     let k = app.core_tests.soft()?
     let disk = files()
     defer std.sync.Shared.release_mutex<app.device.Files>(move disk)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(disk), app.device.Software(k) } { try {
         let o = app.keep_tests.open("blood test one")?
         app.device.Disk.write(app.inbox.PEERS, std.bytes.of_str("{}"))
         app.device.Disk.write("main/inbox/X.note", [1])

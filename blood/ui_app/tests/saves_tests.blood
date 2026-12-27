@@ -31,7 +31,7 @@ fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app
 const NAME: str = "blood test one"
 
 /// The vault as its slot has it, opened again with `code`, which this function ends.
-fn again(name: str, share: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn again(name: str, share: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
     let st = v

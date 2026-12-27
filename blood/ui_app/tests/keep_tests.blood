@@ -7,7 +7,7 @@ const SECRET: str = "Test-1!amber, \"lamp\""
 fn shelf() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
 
 /// An open vault on one device with two logins, one with a comma and quotes in its password.
-pub fn open(name: str) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn open(name: str) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     let a = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
     let o = a.commit(T0)?
@@ -20,7 +20,7 @@ pub fn open(name: str) -> app.session.Open needs { app.device.Disk, app.device.K
 }
 
 /// A file of the vault: its blob is on this device when `here`.
-fn with_file(mut o: app.session.Open, body: str, here: bool) -> str needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn with_file(mut o: app.session.Open, body: str, here: bool) -> str needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let b = app.call.checked(65536, |mut out| mac.files.vb_mac_seal_file(std.bytes.of_str(body), mut out))?
     let i = mac.wire.In.new(b.view_of()[1..])
     let blob = i.bytes() ?? []
@@ -46,7 +46,7 @@ test "a backup: made, opened into the same vault, brings back what was lost and 
     let k = app.core_tests.soft()?
     let files = shelf()
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
         let o = open("blood test one")?
         let here = with_file(mut o, "a file's words", true)?
         let _ = with_file(mut o, "not on this device", false)?
@@ -92,13 +92,13 @@ test "a backup of another vault, a changed one and any other file are refused, a
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     defer std.sync.Shared.release_mutex<app.device.Files>(move others)
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
-        let theirs = provide { app.device.Memory(others) } {
+        let theirs = provide { std.tasks.PoolTasks, app.device.Memory(others) } {
             let o = open("another vault")?
             let m = app.backup.make(o, true, T0 + 5)?
             o.end()
             m
         }
-        provide { app.device.Memory(files) } {
+        provide { std.tasks.PoolTasks, app.device.Memory(files) } {
             let o = open("blood test one")?
             let n = o.contents.entries.len()
             assert try { let _ = app.backup.restore(mut o, theirs.data, T0 + 6)?; "" } catch { e => why(e) } == "this backup is from another vault, or it was changed"
@@ -124,7 +124,7 @@ test "when a backup is asked for, and what the slot keeps of it" {
     let k = app.core_tests.soft()?
     let files = shelf()
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
         let o = open("blood test one")?
         let none = app.backup.kept(o.stored)
         assert none == app.backup.Kept {} && app.backup.due(none, o.contents.entries, T0) && !app.backup.due(none, [], T0)
@@ -160,7 +160,7 @@ test "the CSV: written, read back into another vault, and nothing twice" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     defer std.sync.Shared.release_mutex<app.device.Files>(move others)
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
-        let text = provide { app.device.Memory(files) } {
+        let text = provide { std.tasks.PoolTasks, app.device.Memory(files) } {
             let o = open("blood test one")?
             let _ = with_file(mut o, "not in a CSV", true)?
             let c = app.backup.csv(app.backup.framed(o.contents.entries))?
@@ -172,7 +172,7 @@ test "the CSV: written, read back into another vault, and nothing twice" {
             c
         }
         assert std.text.from_utf8_lossy(text).starts_with("Title,URL,Username,Password,Notes,OTPAuth\r\n") && !std.text.from_utf8_lossy(text).contains("note.txt")
-        provide { app.device.Memory(others) } {
+        provide { std.tasks.PoolTasks, app.device.Memory(others) } {
             let f = app.stored.find("second vault")?
             let a = app.keys.alone("second vault", f.slot, f.decoy_slot, T0)?
             let o = a.commit(T0)?
@@ -210,7 +210,7 @@ test "long values and lines of a backup arrive whole in a vault that never had t
     let files = shelf()
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     let odd = odd_values()
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } { try {
         let o = open("blood test one")?
         let before: Vec<(str, Vec<u8>)> = []
         for n in app.device.Disk.names("slots") { before.push(("slots/$n", app.device.Disk.read("slots/$n") ?? [])) }
@@ -241,7 +241,7 @@ test "long values and lines of a CSV arrive whole" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move others)
     let odd = odd_values()
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Software(k) } { try {
-        let text = provide { app.device.Memory(files) } {
+        let text = provide { std.tasks.PoolTasks, app.device.Memory(files) } {
             let o = open("blood test one")?
             for i in 0..odd.len() { o.save(app.core_tests.login("odd$i.example", "ada", odd[i], odd[i], T0 + 5)?, T0 + 5)? }
             for i in 0..odd.len() { assert o.contents.entries[host_at(o, "odd$i.example")].password == odd[i] }
@@ -249,7 +249,7 @@ test "long values and lines of a CSV arrive whole" {
             o.end()
             c
         }
-        provide { app.device.Memory(others) } {
+        provide { std.tasks.PoolTasks, app.device.Memory(others) } {
             let o = open("second vault")?
             let p = app.bring.plan("x.csv", "files/x.csv", text, app.backup.framed(o.contents.entries), T0 + 9)?
             assert p.save(mut o, T0 + 11)? == odd.len()
