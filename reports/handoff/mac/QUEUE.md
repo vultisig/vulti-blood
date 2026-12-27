@@ -763,6 +763,13 @@ key image dragged OUT to Finder (127, known: not built). Try it right after laun
 runs, with the window in the back, and from a second screen. If one is off and on, say what differs when it fails
 (`ui-shell-probe` output, Console lines of the app). Do the same once in the released Swift app for comparison.
 
+**78. The copy on com.apple.NSEventThread: whose is it? (2026-12-27, from secure, after secure-mac-3.md).**
+Part 11 of `reports/handoff/mac/ui/secure.md`, four short runs, test text only: (a) the same one-event text into an
+NSSecureTextField alone; (b) into our probe with NO field focused, so no code of ours takes the text; (c) a paste
+(Cmd+V) in place of the event; (d) whether later keys write over the copy. Then once the experiment's Swift build with
+a test vault. Say for each: copies on that thread's stack after Lock, of how many runs. Also `motion.sh broken` again:
+8 of 8 should be noticed now.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
