@@ -77,6 +77,9 @@ __attribute__((unused)) static void secrets_only(void) {
     kinds = n;
 }
 
+/* One more pattern: the last 16 bytes of an answer, which is a secret that no input has. Wipe the answer then. */
+__attribute__((unused)) static void also(const char *name, const uint8_t *end) { if (kinds == MOST) exit(2); for (int i = 0; i < 16; i++) want[kinds][i] = end[i - 16] ^ MASK; strcpy(what[kinds++], name); }
+
 /* The number of a new object; the inputs are done with. */
 static uint64_t made(int32_t n) { uint64_t h; if (n != 9 || out[0]) { printf("not made: %d\n", (int)n); exit(1); } memcpy(&h, out + 1, 8); done(); return h; }
 static void good(int32_t n) { if (n <= 0 || out[0]) { printf("not done: %d\n", (int)n); exit(1); } }

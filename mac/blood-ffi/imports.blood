@@ -370,7 +370,13 @@ pub fn vb_mac_import_not_in(existing: [u8], fresh: [u8], mut out: [u8]) -> i32 {
 /// `new_login`: the code is a frame, as `Entry.totp`.
 @export("vb_mac_new_login")
 pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 {
-    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), text(password), text(notes), text(page)) else { return NONE }
+    defer mac.wire.cover_some()
+    provide { std.sys.Random.Live } { new_login_(site, username, password, notes, quick, code, page, now, mut out) }
+}
+
+@inline(never)
+fn new_login_(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 needs { std.sys.Random } {
+    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), vault.text.of_bytes(password), vault.text.of_bytes(notes), text(page)) else { return NONE }
     let e = vault.entry.Entry {}
     e.password = p
     e.notes = m
@@ -393,13 +399,17 @@ pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8],
     e.login_url = login_page.normalize_login_url(a, e.host)
     std.text.zeroize(mut s)
     std.text.zeroize(mut a)
+    std.text.zeroize(mut u)
+    std.text.zeroize(mut clean)
+    std.text.zeroize(mut made.host)
+    std.text.zeroize(mut made.username)
     let b = std.bytes.Bytes.with_capacity(mac.wire.room_of(e) + 32)
     defer b.zeroize()
     // Asked before the id is drawn, which is 32 long.
     e.id = "00000000000000000000000000000000"
     mac.wire.put_entry(mut b, e)
     if b.len() > out.len() { return TOO_SMALL }
-    let .Some(id) = provide { std.sys.Random.Live } { new_id() } else { return NONE }
+    let .Some(id) = new_id() else { return NONE }
     let n = mac.wire.put(b, mut out)
     let _ = std.slice.copy_bytes(mut out[4..36], id)
     n
