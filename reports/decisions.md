@@ -644,3 +644,13 @@ apps (decision 32, the Rust shim, is withdrawn); tailcat and the local
 network carry everything. What upstream lacks goes on our fork and is
 asked for upstream as before. The usage limit of decision 55 is lifted
 by "more agents"; reports stay short.
+
+## 59. Sessions may download what they need (2026-12-27)
+
+The owner: "yes your agents can download what they need". So a child
+session need not ask before fetching a tool or an original to compare
+against (a toolchain, an SDK, an emulator, a reference library, test
+vectors): official source, pinned version, only what the task needs,
+written in its report with source, version and SHA-256. Unchanged: no
+new dependency goes into what the app ships without the owner; a host
+the environment refuses is not worked round.

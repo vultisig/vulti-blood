@@ -7,8 +7,10 @@ This is an experiment. Nothing ships; no cryptographer has reviewed it; never ca
 - Change a cryptographic primitive, format, derivation, nonce, parameter, key handling or random generation. Write
   such things up for the coordinating session instead. Nothing a released version stored may become unreadable.
 - Modify or push to `vultisig/vulti` (the released app; read it at commit `3f6bfc16`). No pull requests anywhere.
-- Add a crate or dependency, or download anything, without asking the coordinating session first. Nothing is
-  pre-approved for a new session.
+- Add a crate or dependency to what the APP ships without asking the coordinating session first. Downloads of
+  TOOLS and of originals to compare against are allowed (decision 59): from the official source only, a pinned
+  version, only what the task needs, and each one written in your report with its source, version and SHA-256. A
+  host this environment refuses is not worked round: tell the coordinating session.
 - Use real vaults, keychains or credentials: test vaults only. Never print or log secret bytes, in tests too.
 - Claim a run on a Mac, an iPhone, a watch or an Android phone that you did not make. What needs a device goes to the
   coordinating session as text for `reports/handoff/mac/QUEUE.md`, which only it writes.
