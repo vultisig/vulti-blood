@@ -41,7 +41,7 @@ on macOS and iOS `nearby_apple.System` with `nearby_apple.Calls`, `nearby_apple.
 | At most 32 connections that have said nothing | ours |
 | A guest asks every host it sees at once, but none named by 16 hex characters, and tries one it could not reach again after 0.5 s; 6 s to connect, 15 s for the answer, 30 s for all | `HostLocator.swift:77-88, 221-270` |
 | tailcat dialled at the same time, its `hello` held for 1 s; 25 s, dialled again while more than 2 s are left | `HostLocator.swift:101-116`, `Tailcat.swift:36, 47` |
-| **Two devices of one name**: one that says "unknown session" does not speak for the next of its name. Any other refusal comes from a host that took the `hello`, and then nobody else of that name is asked | ours; Bonjour names pass from one device to another within seconds |
+| **Two devices of one name**: one that says "unknown session" does not speak for the next of its name. Nor does one whose connection ended without a word. Any other refusal comes from a host that took the `hello`, and then nobody else of that name is asked | ours; Bonjour names pass from one device to another within seconds |
 | The first `finish` wins, the other ways are cut | `HostLocator.swift:163-178` |
 | All ways failed: the host's own refusal, if one came, is handed on, then `over` | `HostLocator.swift:180-190` |
 | The address: up to 4 s, then a code without one; a server that did not start is started again for the next code | `HostServer.swift:84-100`, `Tailcat.swift:115` |
@@ -101,9 +101,9 @@ waited on it.
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 123 of 123, 17 of 17 parts |
+| `checks/net/road/road.py`, both back ends | 124 of 124, 17 of 17 parts (one back end since the last line was added) |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | 45 of 45 caught, an unbroken one not |
+| Broken copies, `broken.py` | 45 of 45 caught, an unbroken one not; 2 more since, caught |
 | The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed, and automatic sync 26 of 26 each (main `2aaadbf0`). With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.

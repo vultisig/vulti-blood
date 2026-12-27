@@ -29,14 +29,16 @@ pub shareable service Sd {
     fn close(op: Op)
 }
 
-/// An instance on one network. `port` is 0 until it is resolved.
-struct Seen { name: Vec<u8>, on: u32, resolve: Option<Op>, lookup: Option<Op>, port: u16, txt: Vec<u8>, at: Vec<std.sys.SocketAddr> }
+/// An instance on one network. `port` is 0 until it is resolved. `resolve` stays open for as long as the instance is there: one that is
+/// announced again within a second of its goodbye may have another port, and the browsing says nothing of it. The Swift app resolves
+/// anew for each connection instead.
+struct Seen { name: Vec<u8>, on: u32, resolve: Option<Op>, lookup: Option<Op>, host: Vec<u8>, port: u16, txt: Vec<u8>, at: Vec<std.sys.SocketAddr> }
 
 /// `events`: the next one last. `heard`: what the system said and nobody has dealt with yet.
 struct Open { kind: str, main: Option<Op>, inbox: u64, heard: Vec<Said>, seen: Vec<Seen>, told: Vec<nearby.Found>, events: Vec<nearby.Event> }
 
-/// Each instance holds a socket, and a program may have 256 files open. Anyone on the network can announce, so there is an end to it.
-const MOST_SEEN: u64 = 64
+/// Each instance holds two sockets, and a program may have 256 files open. Anyone on the network can announce, so there is an end to it.
+const MOST_SEEN: u64 = 48
 const MOST_ADDRESSES: u64 = 16
 /// So many questions wait at most to be closed, each with its socket.
 const MOST_CLOSED: u64 = 16
@@ -142,12 +144,16 @@ fn Open.hear(mut o: Open, x: Said, main: Op, mut closed: Vec<Op>, mut came: Vec<
         .Resolved { op, error, host, port, txt } => {
             for i in 0..o.seen.len() {
                 if o.seen[i].resolve != .Some(op) { continue }
-                // Its first answer is all that is asked for.
-                closed.push(op)
-                o.seen[i].resolve = .None
+                // Not there now; it may come.
                 if error != 0 || port == 0 { return 0 }
-                o.seen[i].port = port
                 o.seen[i].txt = txt.clone()
+                if o.seen[i].lookup is .Some(_) && o.seen[i].port == port && o.seen[i].host == host { return 0 }
+                // Its last answer holds. Until it has an address, what was told before stands.
+                if o.seen[i].lookup is .Some(l) { closed.push(l) }
+                o.seen[i].lookup = .None
+                o.seen[i].at = []
+                o.seen[i].host = host.clone()
+                o.seen[i].port = port
                 if Sd.addresses(host, o.seen[i].on, o.inbox) is .Ok(l) { o.seen[i].lookup = .Some(l) }
                 return 0
             }
@@ -173,13 +179,13 @@ fn Open.place(o: Open, name: [u8], on: u32) -> Option<u64> {
 
 fn Open.find(mut o: Open, name: Vec<u8>, on: u32, mut closed: Vec<Op>) needs { Sd } {
     if o.seen.len() >= MOST_SEEN {
-        // One that never gave an address makes room; without such a one the new one is not looked at.
+        // One that nothing was told of makes room; without such a one the new one is not looked at.
         let idle: Option<u64> = .None
-        for i in 0..o.seen.len() { if idle is .None && o.seen[i].at.is_empty() { idle = .Some(i) } }
+        for i in 0..o.seen.len() { if idle is .None && !o.is_told(o.seen[i].name) { idle = .Some(i) } }
         match idle { .Some(i) => o.drop(i, mut closed), .None => return }
     }
     if Sd.resolve(name, on, o.kind, o.inbox) is .Ok(op) {
-        o.seen.push(Seen { name: name.clone(), on, resolve: .Some(op), lookup: .None, port: 0, txt: [], at: [] })
+        o.seen.push(Seen { name: name.clone(), on, resolve: .Some(op), lookup: .None, host: [], port: 0, txt: [], at: [] })
     }
 }
 
@@ -187,6 +193,11 @@ fn Open.drop(mut o: Open, i: u64, mut closed: Vec<Op>) {
     if o.seen[i].resolve is .Some(op) { closed.push(op) }
     if o.seen[i].lookup is .Some(op) { closed.push(op) }
     let _ = try o.seen.remove(i)
+}
+
+fn Open.is_told(o: Open, name: [u8]) -> bool {
+    for f in o.told { if std.bytes.eq(f.instance, name) { return true } }
+    false
 }
 
 fn Open.untell(mut o: Open, name: [u8]) -> bool {

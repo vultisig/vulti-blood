@@ -88,8 +88,8 @@ linear struct Door { pipe: road.pipe.Pipe, since: u64 }
 /// One way the guest of session `id` tries. `spot`: which address of its `spots`, or -1 for tailcat.
 linear struct Try { id: u64, pipe: road.pipe.Pipe, spot: i64, since: u64, asked: u64 }
 
-/// An address of a host that was seen. `after`: not before that. `done`: it answered, or was asked.
-/// `done`: it was asked. `refused`: and does not know the code; it kept nothing of the `hello`.
+/// An address of a host that was seen. `after`: not before that. `done`: it was asked, and is not again. `refused`: and it does not
+/// know the code, or ended without a word: it does not speak for others of its name.
 struct Spot { instance: Vec<u8>, at: std.sys.SocketAddr, after: u64, trying: bool, done: bool, refused: bool }
 
 /// The connection a session goes by.
@@ -522,6 +522,9 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
             let _ = t.pipe.send(s.sessions[k].hello)
         }
         let answer = got.pop_front()
+        // Its program ended, perhaps before it read the `hello`. Another device may have the name by then. Should it have taken the
+        // code, whoever is asked next says so.
+        let silent = near && t.asked != 0 && t.pipe.over && answer is .None
         let gone = won || late || t.pipe.over || t.asked != 0 && now >= t.asked + ANSWER || near && !t.pipe.open && now >= t.since + CONNECT
         if answer is .None && !gone { s.tries.push_linear(move t) } else {
             s.moved = now
@@ -543,6 +546,7 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
             if wins { s.held.push_linear(Held { id, pipe: p }) } else {
                 leave(mut s, move p, now, true)
                 if near {
+                    if silent { s.sessions[k].spots[i].refused = true }
                     s.sessions[k].spots[i].trying = false
                     // One that never got through: its host has not seen the `hello`.
                     s.sessions[k].spots[i].after = now + AGAIN

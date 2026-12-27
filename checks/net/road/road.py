@@ -155,6 +155,22 @@ def heirs():
     good = b("next dd02 h 0 20000").endswith(hello("dd02")) and b(f"send dd02 h 0 ={FINISH}") == "sent" and g("next dd02 g 0 5000").endswith(FINISH)
     ok("  the next one of the same name is asked too", good, f"{time.monotonic() - began:.1f} s")
     b.end(), g.end()
+    # The first is stopped as it stands: the system takes the connection and the `hello`, and nobody reads it before the end.
+    a, g = Road("l", "Twin", 47911), Road("l", "Phone")
+    a("keep dd03:1")
+    time.sleep(3)
+    g("dial dd04")
+    time.sleep(2)
+    a.p.send_signal(signal.SIGSTOP)
+    g(f"send dd04 g 0 ={hello('dd04')}")
+    time.sleep(2)
+    a.p.kill(), a.p.wait()
+    b = Road("l", "Twin", 47912)
+    b("keep dd04:1")
+    began = time.monotonic()
+    good = b("next dd04 h 0 20000").endswith(hello("dd04")) and b(f"send dd04 h 0 ={FINISH}") == "sent" and g("next dd04 g 0 5000").endswith(FINISH)
+    ok("  and after one that ended without a word", good, f"{time.monotonic() - began:.1f} s")
+    b.end(), g.end()
 
 
 def hasty():

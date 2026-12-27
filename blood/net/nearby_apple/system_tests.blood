@@ -89,8 +89,8 @@ test "an instance is found once it has an address, again when that changes, and 
         says(s, resolved(2, 47823))
         assert all(h) == none()
         assert log(s) == ["browse _x._tcp", "resolve one 4 _x._tcp", "addresses mac.local. 4"]
-        // The question for its host is over with its first answer.
-        assert still_open(s) == 2
+        // The question for its port stays: that can change.
+        assert still_open(s) == 3
         says(s, v4(3, true, 7))
         assert all(h) == ["found one 7 192.168.1.7:47823"]
         assert all(h) == none()
@@ -214,7 +214,8 @@ test "one instance's trouble is its own" {
         says(s, .Address { op: Op { raw: 5 }, error: -65554, add: false, ip: [], scope: 0 })
         says(s, v4(5, true, 7))
         assert all(h) == ["found good 7 192.168.1.7:9"]
-        assert still_open(s) == 2
+        // The looking, the bad one's port, which may come yet, and the good one's port and addresses.
+        assert still_open(s) == 4
         nearby.Nearby.end(h)
         assert still_open(s) == 0
     } }
@@ -234,8 +235,13 @@ test "a crowd holds only so many sockets, and one that answers is not pushed out
         assert told.len() == 1 && told[0].split(" ").len() == 19
         for i in 0..500 { says(s, browsed(true, "x$i", 4)) }
         assert all(h) == none()
-        assert still_open(s) == 1 + MOST_SEEN
-        assert std.hot.with_box<Script, u64>(s) { x => x.most } <= 1 + MOST_SEEN + MOST_CLOSED
+        assert still_open(s) == 1 + MOST_SEEN + 1
+        // One that was told is not pushed out either while its new port has no address yet.
+        says(s, resolved(2, 10))
+        assert all(h) == none()
+        for i in 0..20 { says(s, browsed(true, "y$i", 4)) }
+        assert all(h) == none()
+        assert std.hot.with_box<Script, u64>(s) { x => x.most } <= 1 + MOST_SEEN + 1 + MOST_CLOSED
         says(s, browsed(false, "good", 4))
         assert all(h) == ["lost good"]
         nearby.Nearby.end(h)
@@ -265,6 +271,69 @@ test "a number that the system uses again is a new question" {
         assert all(h).len() == 16
         says(s, v4(19, true, 8))
         assert all(h) == ["found slow 7 192.168.1.8:9"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+// The system keeps an instance's old records for a second after a goodbye. Announced again in that second, the name is only renewed:
+// there is no word that it went or came. (Apple's mDNS.c 9640 to 9655 and 10524 to 10560.)
+test "a name that comes back with another port, without having gone, is found at the new one" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "Phone B", 4))
+        assert all(h) == none()
+        says(s, resolved(2, 50001))
+        assert all(h) == none()
+        says(s, v4(3, true, 7))
+        assert all(h) == ["found Phone B 7 192.168.1.7:50001"]
+        says(s, resolved(2, 50002))
+        assert all(h) == none()
+        // The old port's question is closed.
+        assert still_open(s) == 3
+        says(s, v4(4, true, 7))
+        assert all(h) == ["found Phone B 7 192.168.1.7:50002"]
+        // The same said again is no news and no new question.
+        let _ = log(s)
+        says(s, resolved(2, 50002))
+        assert all(h) == none() && log(s) == none()
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+test "the old port said first and the new one at once: only the new one is told" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "Phone B", 4))
+        assert all(h) == none()
+        says(s, resolved(2, 50001))
+        says(s, resolved(2, 50002))
+        assert all(h) == none()
+        says(s, v4(3, true, 7))
+        says(s, v4(4, true, 7))
+        assert all(h) == ["found Phone B 7 192.168.1.7:50002"]
+        nearby.Nearby.end(h)
+        assert still_open(s) == 0
+    } }
+}
+
+test "a name whose record is missing at first is found when it comes, and its new text is told" {
+    let s = script()
+    provide { Sd.Script(s) } { provide { System } {
+        let h = nearby.Nearby.look("_x._tcp")
+        says(s, browsed(true, "one", 4))
+        assert all(h) == none()
+        says(s, .Resolved { op: Op { raw: 2 }, error: -65554, host: [], port: 0, txt: [] })
+        assert all(h) == none()
+        says(s, resolved(2, 9))
+        assert all(h) == none()
+        says(s, v4(3, true, 7))
+        assert all(h) == ["found one 7 192.168.1.7:9"]
+        says(s, .Resolved { op: Op { raw: 2 }, error: 0, host: b"mac.local.", port: 9, txt: b"" })
+        assert all(h) == ["found one 0 192.168.1.7:9"]
         nearby.Nearby.end(h)
         assert still_open(s) == 0
     } }
