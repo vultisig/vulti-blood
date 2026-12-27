@@ -7,6 +7,7 @@ args = sys.argv[1:]; cut = args.index("--") if "--" in args else len(args)
 roots = [pathlib.Path(a) for a in args[:cut]]; only = args[cut + 1:]
 F, P, R, W = "pkg/ui/inspect/frames_tests.blood", "pkg/ui/session/pacing_tests.blood", "pkg/ui/app/runner_internal_tests.blood", "pkg/ui/window_host_tests.blood"
 E, O, B, S, H = "pkg/ui/motion/ease_tests.blood", "pkg/ui/opt_in_motion_tests.blood", "pkg/ui/backdrop_tests.blood", "pkg/ui/blur_region_tests.blood", "pkg/ui/system_host_tests.blood"
+P = "pkg/ui/pages_tests.blood"
 CASES = [ # name, file, old, new, tests that must fail
  ("recorder: a pause counted as a late frame", "pkg/ui/inspect/frames.blood", "                .Rest => false\n", "                .Rest => true\n", F),
  ("recorder: a hand at rest counted", "pkg/ui/inspect/frames.blood", ".Input => gap <= ui.FRAME_INPUT_PAUSE", ".Input => true", F),
@@ -94,6 +95,20 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: the report's path comes from anywhere", "pkg/ui/ui_system.h", "    return path && path[0] ? path : NULL;", "    return path && path[0] ? path : \"/tmp/ui-frames\";", H),
  ("C: a frame's numbers read backwards", "pkg/ui/ui_system.h", "(uint64_t)data[at + i] << (8u * (i % 8u))", "(uint64_t)data[at + i] << (8u * (7u - i % 8u))", H),
  ("report: a lost frame read as shown", "pkg/ui/examples/frames.blood", "shown_ns: n[5u64]", "shown_ns: n[4u64]", "pkg/ui/examples/frames_tests.blood"),
+ ("pages: a page turned round starts over", "pkg/ui/slab/turns.blood", "        let (x, y, s, a) = match leave_of(prev, id) {", "        let (x, y, s, a) = match leave_of(prev, ui.Id.none()) {", P),
+ ("pages: a message midway stops a page", "pkg/ui/slab/motion.blood", "        if is_turn(decl.turns, i) { continue }\n", "", P),
+ ("pages: back goes the way in went", "pkg/ui/slab/turns.blood", "    if deeper == entering { 1.0 } else { -1.0 }", "    if entering { 1.0 } else { -1.0 }", P),
+ ("pages: a locked window keeps the words", "pkg/ui/slab/turns.blood", "        let end = if bare { r + 1u64 } else", "        let end = if false { r + 1u64 } else", P),
+ ("pages: a page still leaving stays over the lock", "pkg/ui/slab/turns.blood", "        if o.private && t.now.find(decl.id, o.place)", "        if false && t.now.find(decl.id, o.place)", P),
+ ("pages: nothing leaves when the app forgets", "pkg/ui/step.blood", "                if !(pref is .Instant) { w.motion.turn_pref = .Some(pref) }\n", "", P),
+ ("pages: a shared tile is seen twice", "pkg/ui/slab/turns.blood", "s.tag) { shared = true;", "s.tag) {", P),
+ ("pages: a shared tile fades in with its page", "pkg/ui/slab/turns.blood", "    if !t.has_track(decl.id[i], .Shared) { return alpha }", "    if true { return alpha }", P),
+ ("pages: pictures stay behind", "pkg/ui/slab/turns.blood", "    if !image.is_none() { shown.fade_images.push(ImageAt { node: dst, image }) }\n", "", P),
+ ("pages: words stay behind", "pkg/ui/routing/projection.blood", "        if fades || i < kept_to {", "        if fades {", P),
+ ("sheet: goes on up", "pkg/ui/slab/turns.blood", "    if !t.sided { return if t.through && !entering { -1.0 } else { 1.0 } }", "    if !t.sided { return if !entering { -1.0 } else { 1.0 } }", P),
+ ("sheet: a click on it closes it", "pkg/ui/pages.blood", "ui.Style { overlay: true, blocks_input: true, ..v.decl", "ui.Style { ..v.decl", P),
+ ("swap: the old digit falls back", "pkg/ui/slab/turns.blood", "t.through && !entering { -1.0 }", "t.through && !entering { 1.0 }", P),
+ ("press: at once", "pkg/ui/routing/projection.blood", "        motion.transition(id, .Press, pose, to, t_ns,", "        motion.transition(id, .Press, ui.motion.Pose { x: to, v: 0.0 }, to, t_ns,", P),
  ("C: a second report replaces the first", "pkg/ui/ui_system.h", "begun ? \"ab\" : \"wb\"", "\"wb\"", H),
 ]
 todo = queue.Queue(); picked = [c for c in CASES if not only or c[0] in only]
