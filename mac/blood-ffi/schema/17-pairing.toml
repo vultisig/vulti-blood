@@ -65,6 +65,7 @@ throws = "MacError"
 name = "seal_device_package"
 params = [{ name = "device_key", type = "bytes" }, { name = "package", type = "DevicePackage" }]
 result = "bytes"
+room = "package"
 throws = "MacError"
 
 [[functions]]
@@ -189,6 +190,7 @@ result = "bytes"
 name = "secure_session_seal"
 params = [{ name = "session", type = "u64" }, { name = "plaintext", type = "bytes" }]
 result = "bytes"
+room = "plaintext"
 throws = "MacError"
 
 [[functions]]
@@ -196,4 +198,5 @@ name = "secure_session_open"
 doc = "SECRET."
 params = [{ name = "session", type = "u64" }, { name = "ciphertext", type = "bytes" }]
 result = "bytes"
+room = "ciphertext"
 throws = "MacError"

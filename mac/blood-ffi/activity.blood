@@ -663,7 +663,16 @@ fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_fil
     body.push_str(",\"vault\":")
     v.write_json(mut body)
     body.push_str(",\"log\":")
-    if std.hot.try_with_box<sync.VaultLog, bool>(log, |l| { if owns { l.write_json(mut body) }; true }).is_none() { return mac.held.CLOSED }
+    let most = out.len()
+    let there = std.hot.try_with_box<sync.VaultLog, bool>(log, |l| {
+        if !owns { return true }
+        // Too little for the log alone: said before it is written.
+        if most < mac.log.least_of(l) { return false }
+        l.write_json(mut body)
+        true
+    })
+    if there.is_none() { return mac.held.CLOSED }
+    if there == .Some(false) { return TOO_SMALL }
     if !owns { return mac.opening.refusal(.OtherVault, mut out) }
     body.push_str(if with_files == 1 { ",\"with_files\":true,\"blobs\":" } else { ",\"with_files\":false,\"blobs\":" })
     actlog.backup.put_blobs(mut body, list)

@@ -2,6 +2,40 @@
 
 **Linux x86-64, one shared cloud machine (Xeon, 2.3 GHz), load under 3, 2026-12-26.** The Mac's own times are in `../handoff/mac/`; it repeats this with `mac/differential/speed.sh <folder of build.sh -o>`.
 
+## One save, and answers of 30 MB (2026-12-27)
+
+**A correction: the table below was too kind to three calls.** It gives every call 64 MB of room at once. Swift gives 1 MB first and four times as much each time that is too small, and a call that finds that out at its end is made again. Asked so, a log of 10,000 logins (30 MB) was written four times:
+`VaultLog.toBytes` 1.91 of the Rust's time, `deltaPartsFor` 3.24, `QuickStore.toBytes` 1.59. The Blood screens began at 64 KB: six times. Mended: these calls, `summary`, `deltaFor`, a backup's header and `VaultSlot.open` now work out how long the answer is at the least and refuse before they begin; the log and its parts are written straight into the caller's room; Swift asks for enough at once in seven calls more.
+The timing program asks as Swift does now. The other rows below are not timed so yet; in one run of all of them on each back end the rows over 1.00 were those named below, the store's rebuild without its patch, and once a view by date at 1,000 logins (1.08, clang).
+
+**What the Swift app does in the core for one save** (`3f6bfc16`): `VaultOps.save` seals the entry, adds it to the log and reconciles (`VaultOps.swift:111`, `:104`); `VaultStore.save` opens the slot on the disk to see whether it has a newer key share (`Storage.swift:486`), makes the log into bytes (`:455`), seals the slot (`:474`) and makes the log into bytes again for its copy (`:547`); the list then makes its index (`HeldList.swift:68`).
+ms; Rust: mean of three runs; Blood, own back end: mean of two; clang: one. As Swift asks. Linux, the machine busier than for the table below. Without the disk, base64 and the slot's JSON, which are the app's.
+
+| | Rust | Blood | Blood / Rust | Blood, clang | clang / Rust |
+|---|--:|--:|--:|--:|--:|
+| one save: UnlockedVault.sealEntry, 1000 logins | 0.6 | 0.3 | 0.53 to 0.53 | 0.3 | 0.52 |
+| one save: reconcile with one login changed, 1000 logins | 25.3 | 10.5 | 0.40 to 0.41 | 9.6 | 0.39 |
+| one save: VaultSlot.open, 1000 logins | 4.2 | 2.4 | 0.55 to 0.58 | 2.2 | 0.54 |
+| one save: VaultSlot.seal, 1000 logins | 4.5 | 2.1 | 0.46 to 0.48 | 2.0 | 0.46 |
+| one save: entryIndex of the new list, 1000 logins | 1.6 | 1.4 | 0.84 to 0.88 | 1.3 | 0.86 |
+| one save, all of it, 1000 logins | 49.4 | 24.2 | 0.47 to 0.49 | 21.8 | 0.45 |
+| VaultLog.toBytes, 10000 logins | 40.0 | 39.5 | 0.85 to 1.01 | 23.2 | 0.64 |
+| VaultLog.deltaPartsFor a new device, 10000 logins | 52.0 | 69.3 | 1.18 to 1.26 | 33.5 | 0.80 |
+| one save: UnlockedVault.sealEntry, 10000 logins | 0.9 | 0.6 | 0.60 to 0.62 | 0.5 | 0.59 |
+| one save: reconcile with one login changed, 10000 logins | 284 | 173 | 0.55 to 0.60 | 142 | 0.55 |
+| one save: VaultSlot.open, 10000 logins | 103 | 49.1 | 0.45 to 0.50 | 51.5 | 0.51 |
+| one save: VaultSlot.seal, 10000 logins | 117 | 50.4 | 0.42 to 0.45 | 55.1 | 0.46 |
+| one save: entryIndex of the new list, 10000 logins | 28.8 | 17.3 | 0.57 to 0.61 | 14.8 | 0.54 |
+| one save, all of it, 10000 logins | 625 | 381 | 0.57 to 0.61 | 320 | 0.55 |
+| QuickStore.toBytes, 10000 logins | 12.4 | 8.9 | 0.57 to 0.72 | 6.9 | 0.77 |
+
+- **No call of a save is slower than the Rust's but the log's bytes, and that by where its memory comes from:** 0.64 to 1.28 from run to run, 21 to 48 ms on both sides. Into a room that is there already it takes about 9 ms; the rest is the system handing out 30 MB of new pages.
+- **`deltaPartsFor`**, a first sync and no save: between 0.97 and 1.26 on the own back end, 0.80 on clang, for the same reason.
+- **Is the work needed for one changed login?** The Swift app pays all of it too, so it is parity, not a fault of the port. `reconcile` goes over all records (a changed login can be a duplicate, a save that waits, a retirement); the bytes, the seal and the opening are of the whole vault because the slot is one sealed blob ("so this writes all of it", `Storage.swift`). Anything less is another design of the file or of reconcile: a proposal for the owner.
+- **Where the Blood screens can do less for the same bytes on the disk:** ask for the log with the room of the last one and a little more, not 64 KB. They already make it once where Swift does twice.
+
+## All calls
+
 **The library measured: main at `5bfb6795` with `step7/quick-rebuild.patch`,** which is reviewed and waits to be put on main. Without `step7/picture-speed.patch`, and from before the wipe in picture_key's decoder (`5a31fc21`). Own back end sha256 `9e00277452c9c04f`, clang `96794cf0aabf1122`.
 
 - **69 of 74 rows: Blood is as fast or faster.** 2 more are within 5%, 3 slower by more. Unlock 0.46 of the Rust's time, unlock with a first reconcile 0.53 to 0.55, a lock 0.28 to 0.31, words typed at 10,000 logins 0.18 to 0.44.

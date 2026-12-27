@@ -236,13 +236,15 @@ pub fn vb_mac_quick_store_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
 @export("vb_mac_quick_store_to_bytes")
 pub fn vb_mac_quick_store_to_bytes(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
+    let room = out.len()
     let there = std.hot.try_with_box<quick.Store, bool>(h, |s| {
-        // `json_room` counts six bytes for each of a text, which here are hex digits.
+        // `json_room` counts six bytes for each of a text, which here are hex digits: a sixth of it is less than there is.
+        if room < s.json_room() / 6 { return false }
         b = std.bytes.Bytes.with_capacity(64 + s.json_room() / 5)
         s.write_json(mut b)
         true
     })
-    if there.is_none() { mac.held.CLOSED } else { mac.slots.good(b, mut out) }
+    match there { .None => mac.held.CLOSED, .Some(false) => TOO_SMALL, .Some(true) => mac.slots.good(b, mut out) }
 }
 
 /// What asks the store: one point each, but `Files` for a query with nothing in it.

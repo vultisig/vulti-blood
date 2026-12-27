@@ -1,7 +1,7 @@
 # As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
 vault_log_new|mac/log.blood|s/hold(move sync.VaultLog {}, mut out)/hold(move sync.VaultLog { mended: true }, mut out[0..8])/
 vault_log_from_bytes|mac/log.blood|s/hold(move l, mut out), .None => no_json(mut out) }/hold(move l, mut out), .None => hold(move sync.VaultLog {}, mut out) }/
-vault_log_to_bytes|mac/log.blood|s/|l, mut b| l.write_json(mut b))/|l, mut b| { l.write_json(mut b); b.push_byte(10) })/
+vault_log_to_bytes|mac/log.blood|s/^    l.write_json(mut b)$/    l.write_json(mut b); b.push_byte(10)/
 vault_log_count|mac/log.blood|s/|l| l.len())/|l| l.version())/
 vault_log_version|mac/log.blood|s/u64>(h, |l| l.version()), mut out)/u64>(h, |l| l.len()), mut out)/
 vault_log_add|mac/log.blood|s/    mac.key.tag(1, mut out)/    mac.key.tag(0, mut out)/
@@ -28,3 +28,13 @@ unseen_devices|mac/log.blood|s/if me > 255 { return NONE }/let me = me \& 255/
 device_entry|mac/log.blood|s/if seen == n {/if seen >= n + 1 {/
 device_entry|mac/log.blood|s/if watermark == 0 { "" }/if watermark == 1 { "" }/
 object_end|mac/objects.blood|s/|| mac.held.end<sync.VaultLog>.*/|| false/
+# The parts written straight from the log: the size of what a part of retirements holds, its biggest batch, the comma, who has what.
+vault_log_delta_parts_for|mac/log.blood|s/let takes = with - bare - 16 + 6/let takes = with - bare - 16 + 7/
+vault_log_delta_parts_for|mac/log.blood|s/if PART + takes > max { big = std.num.max(big, takes) }//
+vault_log_delta_parts_for|mac/log.blood|s/size += r.id.len() + r.value.len() + 6/size += r.id.len() + r.value.len()/
+vault_log_delta_parts_for|mac/log.blood|s/if p.some { p.o.text(mut out, ",") }/if p.size > PART { p.o.text(mut out, ",") }/
+vault_log_delta_parts_for|mac/log.blood|s/^        p.big = 0$//
+vault_log_delta_parts_for|mac/log.blood|s/if !(has(theirs.records, mut x, id) || has(theirs.retired, mut y, id)) { p.add/if !has(theirs.records, mut x, id) { p.add/
+# More is said to be needed than is.
+vault_log_to_bytes|mac/log.blood|s/    let n: u64 = 25$/    let n: u64 = 1000/
+vault_log_summary|mac/log.blood|s/l.records.for_each { id, _ => n += id.len() + 3 }/l.records.for_each { id, _ => n += id.len() + 300 }/

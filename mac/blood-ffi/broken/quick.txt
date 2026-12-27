@@ -5,6 +5,8 @@ changed_since|mac/quick_calls.blood|s/ \&\& e.retired_at == 0 \&\& e.updated_at 
 changed_since|mac/quick_calls.blood|s/e.updated_at > seen/e.updated_at >= seen/
 quick_store_new|mac/quick_calls.blood|s/    hold_store(quick.Store.new(), mut out)/    if out.len() > 9 { out[9] = 0; return NONE } else { hold_store(quick.Store.new(), mut out) }/
 quick_store_from_bytes|mac/quick_calls.blood|s/mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out)/mac.key.refused(MALFORMED, "sealed data is malformed", mut out)/
+# More room is asked for than the store takes.
+quick_store_to_bytes|mac/quick_calls.blood|s/if room < s.json_room() \/ 6 { return false }/if room < s.json_room() \/ 5 { return false }/
 quick_store_to_bytes|mac/quick_calls.blood|s/        s.write_json(mut b)/        s.write_json(mut b); b.push_byte(' ')/
 quick_store_get_begin|mac/quick_calls.blood|s/fn vb_mac_quick_store_get_begin(host: \[u8\], mut out: \[u8\]) -> i32 { look_begin(.Get, host/fn vb_mac_quick_store_get_begin(host: [u8], mut out: [u8]) -> i32 { look_begin(.Files, host/
 quick_store_find_begin|mac/quick_calls.blood|s/look_begin(.Find, query/look_begin(.Get, query/

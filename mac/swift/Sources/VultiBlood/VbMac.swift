@@ -2573,7 +2573,7 @@ public enum VBMac {
         let vbIn0 = VBFrame()
         try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
         return try vbSlice(vbIn0) { vbP0, vbN0 in
-            try library.require("vb_mac_logins_csv") {
+            try library.require("vb_mac_logins_csv", room: vbN0) {
                 vb_mac_logins_csv(vbP0, vbN0, $0, $1)
             } read: { r in
                 try r.string()
@@ -2926,7 +2926,7 @@ public enum VBMac {
 
     public static func unpackSync(bytes: Data) throws -> Data {
         return try vbSlice(bytes) { vbP0, vbN0 in
-            try library.require("vb_mac_unpack_sync") {
+            try library.require("vb_mac_unpack_sync", room: vbN0) {
                 vb_mac_unpack_sync(vbP0, vbN0, $0, $1)
             } read: { r in
                 let tag = try r.u8()
@@ -3419,7 +3419,7 @@ public enum VBMac {
         try package.write(to: vbIn1)
         return try vbSlice(deviceKey) { vbP0, vbN0 in
             try vbSlice(vbIn1) { vbP1, vbN1 in
-                try library.require("vb_mac_seal_device_package") {
+                try library.require("vb_mac_seal_device_package", room: vbN1) {
                     vb_mac_seal_device_package(vbP0, vbN0, vbP1, vbN1, $0, $1)
                 } read: { r in
                     let tag = try r.u8()
@@ -3744,7 +3744,7 @@ public enum VBMac {
 
     public static func secureSessionSeal(session: UInt64, plaintext: Data) throws -> Data {
         return try vbSlice(plaintext) { vbP0, vbN0 in
-            try library.require("vb_mac_secure_session_seal") {
+            try library.require("vb_mac_secure_session_seal", room: vbN0) {
                 vb_mac_secure_session_seal(session, vbP0, vbN0, $0, $1)
             } read: { r in
                 let tag = try r.u8()
@@ -3761,7 +3761,7 @@ public enum VBMac {
     /// SECRET.
     public static func secureSessionOpen(session: UInt64, ciphertext: Data) throws -> Data {
         return try vbSlice(ciphertext) { vbP0, vbN0 in
-            try library.require("vb_mac_secure_session_open") {
+            try library.require("vb_mac_secure_session_open", room: vbN0) {
                 vb_mac_secure_session_open(session, vbP0, vbN0, $0, $1)
             } read: { r in
                 let tag = try r.u8()
@@ -3891,7 +3891,7 @@ public enum VBMac {
         try vbIn1.list(entries) { vbX0 in try vbX0.write(to: vbIn1) }
         return try vbSlice(vbIn0) { vbP0, vbN0 in
             try vbSlice(vbIn1) { vbP1, vbN1 in
-                try library.require("vb_mac_shared_logins") {
+                try library.require("vb_mac_shared_logins", room: vbN1) {
                     vb_mac_shared_logins(vbP0, vbN0, vbP1, vbN1, $0, $1)
                 } read: { r in
                     try r.list { try Entry(from: &$0) }
@@ -4028,7 +4028,7 @@ public enum VBMac {
         try package.write(to: vbIn1)
         return try vbSlice(memberKey) { vbP0, vbN0 in
             try vbSlice(vbIn1) { vbP1, vbN1 in
-                try library.require("vb_mac_seal_share_package") {
+                try library.require("vb_mac_seal_share_package", room: vbN1) {
                     vb_mac_seal_share_package(vbP0, vbN0, vbP1, vbN1, $0, $1)
                 } read: { r in
                     let tag = try r.u8()

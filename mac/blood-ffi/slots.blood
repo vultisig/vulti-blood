@@ -325,6 +325,8 @@ fn slot_open_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     if there.is_none() { return mac.held.CLOSED }
     if sealed.len() < OVER { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
     let room = sealed.len() - OVER
+    // Before it is opened: padding to a whole bucket is all that is not given back.
+    if out.len() + BUCKET + 4 < 5 + room { return TOO_SMALL }
     let padded = std.bytes.Bytes.zeroed(room)
     defer padded.zeroize()
     let opened = try { let _ = xchacha.open(key, tag, sealed, mut padded.slice_mut(0, room))?; true } catch { _ => false }

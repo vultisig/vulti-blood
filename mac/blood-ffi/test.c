@@ -116,6 +116,12 @@ static int run(void) {
             for (size_t i = 0; i < show; i++) bad |= copy[i] != 0xA5;
             small[op]++; bad |= s != VB_TOO_SMALL || asked || vulti_blood_last_trap_code();
         }
+        /* Just enough (a slot that does not open may ask for more first): taken by those that work out how long the answer is before they make it. */
+        static const char *exact[] = {"vault_log_to_bytes", "vault_log_summary", "vault_log_delta_for", "vault_log_delta_parts_for", "quick_store_to_bytes", "vault_slot_open"};
+        for (size_t e = 0; want > 0 && e < sizeof exact / sizeof *exact; e++) if (!strcmp(FN[op].name, exact[e]) && (strcmp(exact[e], "vault_slot_open") || !r.p[0])) {
+            int32_t s = FN[op].call(a, n, x, copy, want);
+            bad |= s != want || memcmp(copy, r.p, want);
+        }
         wrong[op] += bad;
         /* A damaged argument may be refused or read, but must not trap. */
         int w = k ? (int)(turn >> 21) % k : 0;

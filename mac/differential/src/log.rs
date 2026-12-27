@@ -261,6 +261,13 @@ fn asked(r: &mut Rng, at: u8, l: &VaultLog, summary: &[u8], sketch: &[u8]) {
         case("vault_log_delta_parts_for", &[summary], &[o, max], parts(&l.delta_parts_for(summary.to_vec(), max)));
         case("vault_log_delta_parts_for_sketch", &[sketch], &[o, max], parts(&l.delta_parts_for_sketch(sketch.to_vec(), max)));
     }
+    // Where one part is just enough, and a byte to either side: what a part is counted to hold shows there alone.
+    let one = |max: u64| l.delta_parts_for(summary.to_vec(), max).map_or(true, |p| p.len() == 1);
+    let (mut low, mut high) = (0, whole + 400);
+    while low < high { let mid = (low + high) / 2; if one(mid) { high = mid } else { low = mid + 1 } }
+    for max in [high.saturating_sub(1), high, high + 1] {
+        case("vault_log_delta_parts_for", &[summary], &[o, max], parts(&l.delta_parts_for(summary.to_vec(), max)));
+    }
 }
 
 fn logs(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
