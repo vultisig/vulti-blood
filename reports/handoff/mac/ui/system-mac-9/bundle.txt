@@ -1,0 +1,48 @@
+Identifier=org.vulti.blood.screens
+CodeDirectory v=20500 size=30787 flags=0x10000(runtime) hashes=951+7 location=embedded
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=243DQ8379V
+Runtime Version=27.2.0
+SCRATCH/e90/owner/Vulti Blood Screens.app: valid on disk
+SCRATCH/e90/owner/Vulti Blood Screens.app: satisfies its Designated Requirement
+{
+  "com.apple.security.application-groups" => [
+    0 => "243DQ8379V.org.vulti.blood.screens.shared"
+  ]
+  "com.apple.security.device.camera" => true
+}
+files:       17, bytes: 17620896
+15618912 SCRATCH/e90/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-blood
+355216 SCRATCH/e90/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-mcp
+338352 SCRATCH/e90/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-native-host
+== vulti-blood
+released app's names: 0
+_vulti._tcp: 0
+== vulti-mcp
+released app's names: 0
+_vulti._tcp: 0
+== vulti-native-host
+released app's names: 0
+_vulti._tcp: 0
+== Info.plist
+released app's names: 0
+_vulti._tcp: 0
+   1     <key>com.apple.security.application-groups</key><array><string>243DQ8379V.org.vulti.blood.screens.shared</string></array>
+   1 )243DQ8379V.org.vulti.blood.screens.shared0%
+   1 /Users/Shared/Vulti Blood Screens
+   1 Vulti Blood Screens
+   1 Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE
+   1 _vbuitest._tcp
+   1 _vultiblood._tcp
+   1 com.vulti.blood.screens.host
+   1 org.vulti.blood.mcp
+   1 org.vulti.blood.native-host
+   3 org.vulti.blood.screens
+   1 org.vulti.blood.screens.safari
+   1 org.vulti.blood.screens.shared
+   1 org.vulti.blood.test
+SCRATCH/e90/owner/Vulti Blood Screens.app/Contents/Info.plist: Could not extract value, error: No value at that key path or invalid key path: CFBundleURLTypes
+["_vultiblood._tcp","_vbuitest._tcp"]
+known to Launch Services: 0
+Launch Services knows e79's: 1

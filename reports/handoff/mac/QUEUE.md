@@ -1477,6 +1477,22 @@ the drawn time).
 (`scan_ask` before `bye`); 0 FAIL; the new key opens the vault on both. 85(c): **trio 169 and 0 in all 5 runs**; 9 of
 15 vaults at 66 ms or less (shortest 56), none hung. Not run: our app in a real window with a large vault (a hand).
 
+**89, 90** (Mac, 27 Dec about 16:00 to 16:45 UTC; main `183e155f`, toolkit `93b6799b`): `ui/system-mac-9.md` and folder.
+89: **`93b6799b` is GOOD.** `sysprobe check` twice: 72 ok, 1 failed ("alert: Return presses its only button": the
+probe was not the active program; a plain AppKit alert given Return the same way without the toolkit is not pressed
+either: the probe's check wants changing). Files let go over Settings: held 0.6 s 10 of 10, at once 10 of 10, the two
+in turn 10 of 10: all fly back, none lost, none added. A click on a file's row opens it 5 of 5.
+90, by script (an in-process stand-in for the mouse and AppKit's drag session; no real drag to Finder or Mail): (1)
+the key dragged out: a drag began at the first try 40 of 40 for the code and 40 of 40 for the picture (four ways of
+pulling); it offers a promised file and the PNG ("Emergency code.png" 12,669 bytes, "Picture.png" 4.3 MB); both
+dragged files passed the app's own "Check both"; the pointer carries a 32-point file sign, not the picture. (2) a
+picture dropped on "Choose a picture to hide it in": 10 of 10. (3) the one-time code's page: **2.0 pictures a minute
+and 83 MB** (was 59 to 74 and 367 to 448 MB), from one run with only a 60-point strip of the window on screen; covered
+4.0 a minute, 95 to 101 MB; a window wholly in sight not measured. OPEN: about 3 of some 200 single clicks went
+nowhere, and some pulls inside Files were lost (files moved of 30 a run: 18, 26, 30, 26, then 30 four times; on
+`a350b25c` 29, 25, 30): not new, cause unknown (the stand-in, or the owner at the Mac). THE OWNER'S BUNDLE: main
+`183e155f` + `93b6799b`, 17,620,896 bytes, signed as before, verifies; handed to the owner.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

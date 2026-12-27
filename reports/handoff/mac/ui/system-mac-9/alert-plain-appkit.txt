@@ -1,0 +1,11 @@
+# plain AppKit, no toolkit: a one-button alert without the keyboard, given Return as the probe does (al.m)
+app active 1, alert key 1, button's key 'return'
+performKeyEquivalent: 1
+the button was pressed: 1
+
+#import <Cocoa/Cocoa.h>
+int main(int c,char**v){@autoreleasepool{[NSApplication sharedApplication];NSApp.activationPolicy=NSApplicationActivationPolicyAccessory;NSWindow*w=[[NSWindow alloc]initWithContentRect:NSMakeRect(300,300,400,300) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];[w orderFrontRegardless];
+NSAlert*a=[NSAlert new];a.messageText=@"Plain AppKit";[a addButtonWithTitle:@"OK"];__block int got=0;[a beginSheetModalForWindow:w completionHandler:^(NSModalResponse r){got=1;}];
+dispatch_after(dispatch_time(0,1e9),dispatch_get_main_queue(),^{NSEvent*e=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:a.window.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+printf("app active %d, alert key %d, button's key '%s'\n",NSApp.active,a.window.isKeyWindow,[a.buttons[0].keyEquivalent isEqual:@"\r"]?"return":"other");BOOL t=[a.window performKeyEquivalent:e];printf("performKeyEquivalent: %d\n",t);});
+dispatch_after(dispatch_time(0,2e9),dispatch_get_main_queue(),^{printf("the button was pressed: %d\n",got);exit(0);});[NSApp run];}}
