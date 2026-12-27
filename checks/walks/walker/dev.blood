@@ -216,7 +216,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
     w.s.now = app.device.Now.seconds()
     // Nobody comes to a form or a row under a help card.
     let made_up = false
-    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes"] { if x == at(a, 0) { made_up = true } }
+    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page", "move", "codes", "uncode"] { if x == at(a, 0) { made_up = true } }
     if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } } }
     let said = match at(a, 0) {
         "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
@@ -300,6 +300,21 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                     form = Form.of(w.s)
                     let r = press(mut w, "Save", 0)
                     if r.is_empty() { "" } else { w.send(.Cancel); w.send(.Cancel); "Save: $r" }
+                }
+            }
+        }
+        // The code of a login that has one, out again.
+        "uncode" => {
+            let id = ""
+            for e in w.s.open.contents.entries { if app.agents.is_login(e) && e.totp.is_some() { id = e.id.clone() } }
+            if w.s.screen != .Unlocked || w.s.sheet != .None || id.is_empty() { "no code" } else {
+                w.s.path = []
+                w.send(.Open { id })
+                w.draw()
+                if !press(mut w, "Edit", 0).is_empty() || !press(mut w, "Remove code", 0).is_empty() { w.send(.Cancel); "no such button" } else {
+                    form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
+                    if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
                 }
             }
         }

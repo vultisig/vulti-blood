@@ -82,9 +82,10 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], note
         if noted && f.what.starts_with("note") { m.lives[i].gone = true; m.count("emptied\t$label"); continue }
         // Somebody said Delete to the question about this very entry.
         if m.meant.contains(f.id) { m.lives[i].gone = true; m.count("gone\t$label"); continue }
+        // The one that stays may have another name by now: it is known by its password then.
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
         let other = false
-        for n in now { if !f.login.is_empty() && n.login == f.login && n.id != f.id { other = true } }
+        for n in now { if !f.login.is_empty() && n.id != f.id && (n.login == f.login || (!f.password.is_empty() && n.password == f.password)) { other = true } }
         if other && !(m.asked && !step.is_empty()) && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
         // Its deletion was on its way when the program was killed.
         if opened && half { m.lives[i].gone = true; continue }

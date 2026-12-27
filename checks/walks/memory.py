@@ -29,6 +29,7 @@ def script(walker, seed, steps, folder):
             put("nav\tadd", f"type\t#0\t{host}", f"type\t#1\t{a[2]}", f"typefile\t#2\t{f}", "press\tSave", "nav\tback")
         elif k == "edit" and hosts: put(f"openentry\t{hosts[int(a[1]) % len(hosts)]}", "press\tEdit", f"typefile\t#2\t{secret('')}", "press\tSave", "press\tReveal", "read", "nav\tback")
         elif k == "item" and a[1] == "wifi": put("nav\titem:wifi", "type\t#0\tNet", f"typefile\t#1\t{secret('')}", "press\tSave", "nav\tback")
+        elif k == "note": put("nav\tnewnote", f"typefile\t#0\t{secret('')}", *(["nav\tback"] if len(words) % 2 else ["lock", *OPEN]))
         elif k == "look" and hosts: put(f"openentry\t{hosts[int(a[1]) % len(hosts)]}", "press\tReveal", "read", "press\tCopy password")
         # Not into any field that is there: this program may be at another page than the walk was, a plain field is told of, and then stands in the walk's own log.
         elif k in ("type", "paste") and "Zq7" in m[1]: continue

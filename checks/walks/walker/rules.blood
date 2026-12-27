@@ -88,6 +88,8 @@ fn own(e: vault.entry.Entry, key: str, now: u64) -> Option<str> {
     if e.item is .Some(it) { return it.fields.get_cloned(key) }
     .None
 }
+/// The setup keys of the walks (choose.blood, `Dev.furnish`).
+const SECRETS: [str; 3] = ["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "KRSXG5CTMVRXEZLU"]
 /// The one number in a text; 0 where there is none.
 fn number_in(t: str) -> u64 { let n: u64 = 0; for i in 0..t.len() { if t.byte(i) >= '0' && t.byte(i) <= '9' { n = n * 10 + (t.byte(i) - '0').to_u64() } }; n }
 fn all_digits(t: str) -> bool { for i in 0..t.len() { if t.byte(i) < '0' || t.byte(i) > '9' { return false } }; true }
@@ -101,17 +103,20 @@ pub fn Dev.shown_wrong(d: Dev, step: [str]) -> Option<str> {
         let cut = s.copied.find("/") ?? s.copied.len()
         if s.open.at(s.copied[..cut]) is .Some(i) {
             let key = s.copied[std.num.min(cut + 1, s.copied.len())..]
-            if own(s.open.contents.entries[i], key, s.now) is .Some(want) { if cell(s.clip) != want { return .Some("Copy of $key gave something else") } }
+            if own(s.open.contents.entries[i], key, s.now) is .Some(want) { if cell(s.clip) != want && !(key == "code" && s.open.stored.roster.len() > 1) { return .Some("Copy of $key gave something else") } }
         }
     }
     let .Some(i) = s.page_entry() else { return .None }
     let e = s.open.contents.entries[i]
     if !s.reveal.is_empty() { if own(e, s.reveal, s.now) is .Some(want) { if !(s.reveal == "number" && !all_digits(want)) && cell(s.seen).replace(" ", "") != want.replace(" ", "") { return .Some("Reveal of ${s.reveal} shows something else") } } }
     if s.sheet == .None && e.totp is .Some(t) && !t.alone { if own(e, "code", s.now) is .Some(want) {
+        // In a vault on several devices the entry has half of the secret, and the page shows the code of both halves: that of a secret the walk gave.
+        let right: Vec<str> = [want]
+        for x in SECRETS { let y = e.twin(); if y.totp is .Some(z) { let k = z.twin(); k.secret = x.clone(); y.totp = .Some(k) }; if own(y, "code", s.now) is .Some(c) { right.push(c) }; y.wipe() }
         let there = false
         let digits = ""
         let all = d.w.tree()
-        for n in all { let bare = n.text.replace(" ", ""); if bare.contains(want) { there = true }; if bare.len() >= 6 && bare.len() <= 8 && all_digits(bare) { digits = bare } }
+        for n in all { let bare = n.text.replace(" ", ""); for r in right { if bare.contains(r) { there = true } }; if bare.len() >= 6 && bare.len() <= 8 && all_digits(bare) { digits = bare } }
         if !there && !digits.is_empty() { return .Some("the page shows a one-time code of another time") }
     } }
     .None

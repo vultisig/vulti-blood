@@ -44,6 +44,7 @@ pub fn World.choose(mut w: World) -> str {
             w.stock.push("A\tfolder\tBox 1")
             w.stock.push("A\tdropped\ttext")
             w.stock.push("A\tnote\tNbstock slow heron")
+            for _ in 0..2 { w.stock.push("A\tmove\t${w.lot.below(4)}\t${1 + w.lot.below(2)}") }
             if w.lot.once(3) { w.stock.push("A\tcodes"); w.stock.push("A\thome") }
         }
     }
@@ -97,6 +98,7 @@ pub fn World.choose(mut w: World) -> str {
         if !form && w.lot.once(28) { return "$me\tcode\t${w.lot.below(20)}\t${w.one_of(["JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ", "KRSXG5CTMVRXEZLU"])}" }
         if !form && w.lot.once(24) { return "$me\tmove\t${w.lot.below(20)}\t${w.lot.below(8)}" }
         if !form && w.lot.once(60) { return "$me\tcodes" }
+        if !form && w.lot.once(60) { return "$me\tuncode" }
         if !form && w.lot.once(16) {
             w.made += 1
             let text = "Nb${w.made} ${w.one_of(["slow heron", "é漢 🔑", "**bold** and _it_", "- [ ] a box", "# A heading", "https://example.com/x"])}"

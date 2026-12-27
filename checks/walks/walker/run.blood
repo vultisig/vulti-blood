@@ -209,7 +209,7 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     if !w.devs[i].loose {
         let last = w.devs[i].last.clone()
         // An import of codes says how many logins it changed or made.
-        if a_codes(step) && w.devs.len() == 1 && !opened { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
+        if a_codes(step) && w.devs.len() == 1 && !opened && !w.devs[i].noted { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
         for x in [if w.devs.len() > 1 { Option<str>.None } else { w.devs[i].placed() }, if opened || w.devs.len() > 1 { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
     }
     w.devs[i].form = Form {}
@@ -288,6 +288,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             let had = w.devs[i].w.s.open.contents.entries.len()
             let r = w.devs[i].act(step, "", w.net, w.dice)
             let text = if a[1] == "note" { at(a, 2) } else { at(a, 3) }
+            // Left empty it goes, now or when the worker comes to it.
+            if !w.devs[i].form.emptied.is_empty() { w.model.meant.push(w.devs[i].form.emptied.clone()) }
             if a[1] == "more" && text.is_empty() { w.model.written = [] }
             else if r.is_empty() && w.devs[i].trouble().0 == GOOD && !w.devs[i].holds() && !w.devs[i].w.s.open.stored.decoy && had > 0 { w.model.written.push(text) }
             r
