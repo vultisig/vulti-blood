@@ -560,6 +560,7 @@ pub fn App.close(mut s: App) {
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None
+    app.dates.forget(s.words.book)
     s.by_key = false
     s.let_go(s.key_share)
     s.key_share = 0

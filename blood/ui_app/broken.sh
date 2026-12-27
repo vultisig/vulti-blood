@@ -379,6 +379,14 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+dates: what a draw wants is not asked for~app/core/dates.blood~s/^        if !b.wants.contains((at, kind)) .*$//~days as the system writes
+dates: a day the system does not say is asked for ever~app/core/dates.blood~s/^            b.have.insert(key(w.0, w.1), .*$/            if !text.is_empty() { b.have.insert(key(w.0, w.1), (minute(w.1, now), text.clone())) }/~days as the system writes
+dates: they stay after Lock~app/state.blood~s/^    app.dates.forget(s.words.book)$//~days as the system writes
+dates: nobody looks for them~app/work.blood~s/ || app.dates.wants(s.words.book) }/ }/~a turn of the window's work asks
+dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn of the window's work asks
+dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
+dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
+dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
 wipe: a save's password, a copy of it~app/core/browse.blood~s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/; s/let x = move password/let x = password/; s/let x = move code/let x = code/~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing

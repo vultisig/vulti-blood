@@ -101,9 +101,10 @@ pub fn lost(rows: [Row], kept: [(u8, u64)], me: u8, now: u64) -> Vec<Row> {
 fn many(n: u64, one: str) -> str { if n == 1 { "1 $one ago" } else { "$n ${one}s ago" } }
 
 /// How long ago, as Settings says it ("2 hours ago", "yesterday"): never in the
-/// future, since another device's clock may be ahead. In a language but English the
-/// day itself, until the system's own way with dates is joined (`Words.day`).
+/// future, since another device's clock may be ahead. As the system says it; until it has, in a
+/// language but English, the day itself (`Words.day`).
 pub fn ago(w: app.words.Words, at: u64, now: u64) -> str {
+    if app.dates.said(w.book, at, .Ago, now) is .Some(t) { return t }
     if w.language != "en" { return w.day(at) }
     let s = if now > at { now - at } else { 0 }
     if s == 0 { return "now" }

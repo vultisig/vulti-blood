@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 199 are built, 16 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 201 are built, 14 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -23,10 +23,10 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 80 | 7 | 1 | 1 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 43 | 5 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 37 | 2 | 0 | 3 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 40 | 1 | 0 | 1 | 42 |
-| **All** | **199** | **16** | **1** | **5** | **221** |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 0 | 1 | 42 |
+| **All** | **201** | **14** | **1** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -63,12 +63,10 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
-| 111 | B | A note's menu: move, show in decoy, shared, delete | built but for "Show in decoy" (139) |
 | 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | "no camera view" |
 | 156 | C | Join an existing vault as the new device | no camera view: an image alone |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
 | 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
-| 219 | D | Eleven languages, light and dark | dates in UTC, "2 hours ago" in English alone; the menus' words are provisional |
 
 ## Every row
 
@@ -85,7 +83,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | One-time codes | 11 | 0 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
 | Passkeys | 3 | 0 | 0 | 0 | 86 b, 87 b, 88 b |
 | Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
-| Files, pictures and notes | 8 | 5 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 p |
+| Files, pictures and notes | 9 | 4 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 b |
 | Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
 | Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
 | Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
@@ -102,7 +100,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
 | Activity | 0 | 1 | 0 | 0 | 212 p |
-| Settings, help and the app itself | 7 | 1 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 p, 220 b, 221 b |
+| Settings, help and the app itself | 8 | 0 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
 
 ## Built
 
@@ -206,6 +204,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 104 | B | Drop files on the list, a folder, or the Dock icon; "Open With" |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera |
 | 106 | B | Look through pictures: arrows, Left and Right, Esc |
+| 111 | B | A note's menu: move, show in decoy, shared, delete |
 | 112 | B | Make, rename and delete a folder |
 | 113 | B | Go in and out of folders |
 | 114 | B | Move a file or folder, by menu or by dragging |
@@ -305,6 +304,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 216 | D | Vulti Help window (Command-?) |
 | 217 | D | Docs, Privacy, Terms and Version |
 | 218 | D | Error message in one alert |
+| 219 | D | Eleven languages, light and dark |
 | 220 | D | Window at least 460 by 600; no "New" menu item |
 | 221 | D | Keys: Return for the main button, Esc for Cancel, note shortcuts |
 

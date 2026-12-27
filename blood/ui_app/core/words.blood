@@ -28,6 +28,8 @@ pub struct Words {
     one: std.Map<str, str>
     /// By the text, a bar and the plural's form.
     many: std.Map<str, str>
+    /// The dates the system has written so far (`app.dates`); 0: none, and `Words.day` has its own way.
+    book: u64 = 0
 }
 
 pub fn Words.english() -> Words { Words { one: std.Map.new(), many: std.Map.new() } }
@@ -97,9 +99,9 @@ pub fn Words.count(w: Words, n: u64, en: str, values: [str]) -> str {
 
 const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-/// A day: "3 Mar 2026", or 2026-03-03 where the language is another. In UTC: the
-/// system's own way with dates, and its time zone, wait for the `shell` session.
+/// A day as the system writes it. Until it has, and where nobody asks it: "3 Mar 2026", or 2026-03-03 where the language is another, in UTC.
 pub fn Words.day(w: Words, seconds: u64) -> str {
+    if app.dates.said(w.book, seconds, .Day, 0) is .Some(t) { return t }
     // Howard Hinnant's days to a civil date, from 0000-03-01.
     let z = seconds / 86400 + 719468
     let era = z / 146097

@@ -19,7 +19,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
 | 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is the toolkit's `v.rich_editor`: click, selection, undo, input methods, and every look inside a line, in the Swift's points and colours |
 | 104 Files from other apps | built: dropped on the window or the Dock icon, or opened with the app. One is its form; a folder comes with its folders, 200 at most, hidden files, links and packages left out; locked, one check for all and each waits in the inbox; without a vault they wait in memory |
-| 111, 114 A row's menu, dragging | built but for "Add to decoy": the system's menu by the right button or a screen reader's action (Share, Move to, Rename, Delete); a file dragged onto a folder or the way up. The signs that stood on the rows in its place are gone |
+| 111, 114 A row's menu, dragging | built, "Add to decoy" and a note's "Show in decoy" too: the system's menu by the right button or a screen reader's action (Share, Move to, Rename, Delete); a file dragged onto a folder or the way up. The signs that stood on the rows in its place are gone |
 | 91 An ID's dates | built: the system's own date field (`sh.date_field`), and where there is none the stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
@@ -36,16 +36,14 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 | | Rows | Number |
 |---|---|---|
-| Built | 91, 104, 114, 131, 149, 172, 173, 175-207, 211, 213, 215-218, 220, 221 | 48 |
+| Built | 91, 104, 114, 131, 149, 172, 173, 175-207, 211, 213, 215-221 | 50 |
 | Not offered on a Mac | 16, 174 | 2 |
-| In part | 107-111, 219 | 6 |
+| In part | 107-110 | 4 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
 |---|---|
-| 111 A note's and a row's menu | "Show in decoy" and "Add to decoy": no page of this app sets it yet (row 139) |
-| 107-110 Notes | against NSTextView (`notes-editor.md`): spelling, corrections, Services, Look Up, a right-click menu, dragging selected text. "Show in decoy" in the note's menu is missing, as no page of this app has it (row 139). No note, picture or input method was seen in a window, nor VoiceOver tried on it |
-| 219 Eleven languages | one menu word is from memory, one text is in English alone, days are counted in UTC |
+| 107-110 Notes | against NSTextView (`notes-editor.md`): spelling, corrections, Services, Look Up, a right-click menu, dragging selected text. No note, picture or input method was seen in a window, nor VoiceOver tried on it |
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.
 
@@ -105,6 +103,7 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - The help's file and screenshots were never fetched for real: no request was sent (https://vulti.org/help.json, under 2,000,000 bytes).
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
 - The menus' words in ten languages are the Mac's own, read on one; "Enter Full Screen" alone is from memory.
+- Days, times and "2 hours ago" are the system's, in the person's language and time zone (`core/dates`). A page may not ask while it is drawn: the first frame that needs a day it has not had yet shows the app's own ("3 Mar 2026", in UTC), and the next one the system's. In tests, walks and the web's demo the app's own stays. Not seen on a Mac yet.
 - Which folders are packages macOS says, as in the Swift (`Disk.package`); where it says nothing, and on Linux, the name's ending does, a list of 46. Its answer was not seen by this app on a Mac.
 - Under Open With and on the Dock icon `bundle.sh` offers files to the app as the released one does (decision 44). A real one from there has not come yet.
 - The system's own menu, the drag and the date field were not seen: on Linux the tests stand in for the window's side of them.

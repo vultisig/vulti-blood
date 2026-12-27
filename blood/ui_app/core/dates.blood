@@ -1,0 +1,53 @@
+/// Days, times and "2 hours ago" as the system writes them, in the person's language and time zone (`Date.formatted` in the Swift).
+/// A screen may not ask the system while it is drawn. So it looks here: what is not here yet it wants, and shows its own way with dates for that one
+/// frame; the turn after it asks the system (`App.tell_dates`) and draws again. In tests, walks and the web's demo there is no book, and the app's own way stays.
+namespace app.dates
+
+@derive(Copy, Eq)
+pub enum Kind { Day, DayTime, Ago }
+
+pub struct Book {
+    /// By the moment and the kind. For "ago" the minute it was said in as well: later it is asked again, and until then the old one is shown.
+    have: std.Map<u64, (u64, str)>
+    wants: Vec<(u64, Kind)> = []
+}
+/// More than any page shows. A book that is full begins anew.
+const MOST: u64 = 2000
+
+fn key(at: u64, kind: Kind) -> u64 { at * 4 + match kind { .Day => 0, .DayTime => 1, .Ago => 2 } }
+fn minute(kind: Kind, now: u64) -> u64 { if kind == .Ago { now / 60 } else { 0 } }
+
+/// 0 where there is no room for one: the app's own way then.
+pub fn open() -> u64 { match move std.hot.try_box_new_shared<Book>(Book { have: std.Map.new() }) { .Ok(b) => b, .Err(_) => 0 } }
+pub fn close(book: u64) { if book != 0 { let _ = std.hot.box_take<Book>(book) } }
+/// At Lock: when a login was made or changed is the vault's.
+pub fn forget(book: u64) { if book != 0 { let _ = std.hot.try_with_box_mut<Book, ()>(book, |mut b| { b.have = std.Map.new(); b.wants = [] }) } }
+
+pub fn said(book: u64, at: u64, kind: Kind, now: u64) -> Option<str> {
+    if book == 0 || at > 9_000_000_000_000 { return .None }
+    std.hot.try_with_box_mut<Book, Option<str>>(book, |mut b| -> Option<str> {
+        let had = b.have.lookup(key(at, kind))
+        if had is .Some(h) { if h.0 == minute(kind, now) { return if h.1.is_empty() { .None } else { .Some(h.1.clone()) } } }
+        if !b.wants.contains((at, kind)) { b.wants.push((at, kind)) }
+        if had is .Some(h) { if !h.1.is_empty() { return .Some(h.1.clone()) } }
+        .None
+    }) ?? .None
+}
+
+pub fn wants(book: u64) -> bool { book != 0 && (std.hot.try_with_box<Book, bool>(book, |b| !b.wants.is_empty()) ?? false) }
+
+/// Asks the system for what a draw wanted. Whether there was any. What the system does not say is kept as "": it is not asked for ever.
+pub fn tell(book: u64, now: u64) -> bool needs { app.host.Host } {
+    if book == 0 { return false }
+    let all = std.hot.try_with_box_mut<Book, Vec<(u64, Kind)>>(book, |mut b| std.mem.replace(mut b.wants, [])) ?? []
+    if all.is_empty() { return false }
+    for w in all {
+        let at = w.0.to_i64()
+        let text = app.host.Host.now(match w.1 { .Day => .Day { at }, .DayTime => .DayAndTime { at }, .Ago => .Ago { at, now: now.to_i64() } }).text()
+        let _ = std.hot.try_with_box_mut<Book, ()>(book, |mut b| {
+            if b.have.len() >= MOST { b.have = std.Map.new() }
+            b.have.insert(key(w.0, w.1), (minute(w.1, now), text.clone()))
+        })
+    }
+    true
+}
