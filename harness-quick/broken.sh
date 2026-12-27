@@ -30,7 +30,7 @@ for name in "$@"; do
         whole_code) edit quick.blood 'for c in mut named { keep_quick_code(mut c.totp) }' '' ;;
         merge_passkey) edit quick.blood 'creds[i].username == replacing && creds[i].passkey.is_none()' 'creds[i].username == replacing' ;;
         boundary) edit quick.blood '(4 + json + BUCKET - 1) / BUCKET * BUCKET' '(4 + json + BUCKET) / BUCKET * BUCKET' ;;
-        extra_operation) edit build.blood '        if names.contains(g.by_name[ni].name) { continue }
+        extra_operation) edit build.blood '        if holds(names, g.by_name[ni].name) { continue }
 ' '' ;;
         slot_key) edit quick.blood 'fn Slot.wipe(mut s: Slot) { std.mem.volatile_zero(mut s.key) }' 'fn Slot.wipe(mut s: Slot) { s.tag = "" }' ;;
         utf8) edit sjson.blood 'whole = passed_over(src, at)' 'whole = std.json.scan_string_span(src, at, .Replace)' ;;
