@@ -705,3 +705,12 @@ post-quantum group, primitives and sockets with `blood/net`; upstream's
 and others' Blood work is surveyed first and preferred where it meets
 our requirements (decision 20). Staged: relay-only first, then direct
 paths. Until it is proven, the app stays without iroh (decision 58).
+
+## 65. Wear OS starts now (2026-12-27)
+
+The owner: "start the wearOS port work". This ends decision 55's wait:
+the Wear OS app goes onto the Blood core now (arm64-v8a, and
+armeabi-v7a through the fork, following upstream's work on that
+target). Its Kotlin screens may stay, as the Apple Watch's Swift ones
+(decision 58). Decision 54's bar holds: faster than the Rust for the
+same target.
