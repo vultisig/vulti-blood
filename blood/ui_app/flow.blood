@@ -105,8 +105,10 @@ fn App.offer(mut s: App, purpose: u8) needs { app.device.Keys, app.link.Link, ke
     s.flow.half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(p, key, mut out))?
     let bare = app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(s.flow.half, mut out))?
     defer bare.zeroize()
-    let o = offer_of(std.text.from_utf8_slice(bare) ?? "")?
-    s.flow.bare = std.text.from_utf8_slice(bare) ?? ""
+    std.text.zeroize(mut s.flow.bare)
+    // `from_utf8_slice` would leave a copy.
+    s.flow.bare = vault.text.of_bytes(bare) ?? ""
+    let o = offer_of(s.flow.bare)?
     s.flow.ch = app.link.Channel { sid: std.enc.hex_str(o.sid), host: true }
     s.flow.turn = .Hello
     let _ = s.dress_flow()?

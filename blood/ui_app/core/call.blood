@@ -86,7 +86,8 @@ pub fn plain(room: u64, f: |mut [u8]| -> i32) -> Vec<u8> fails { Fault } {
 pub fn text(room: u64, f: |mut [u8]| -> i32) -> str fails { Fault } {
     let v = bytes(room, f)?
     defer v.zeroize()
-    try { std.text.from_utf8_slice(v)? } catch { std.Malformed { .. } => { fail broken("no text") } }
+    // Of a secret too: `from_utf8_slice` would leave a copy.
+    vault.text.of_bytes(v) ?? { fail broken("no text") }
 }
 
 /// One byte.

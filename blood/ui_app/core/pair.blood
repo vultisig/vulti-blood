@@ -58,7 +58,8 @@ pub fn initiator(purpose: u8) -> (u64, str) needs { app.device.Keys, key_shares.
     let half = app.call.made(|mut out| mac.pairing.vb_mac_session_initiator_new(p, key, mut out))?
     let bare = app.call.plain(1024, |mut out| mac.pairing.vb_mac_session_initiator_qr(half, mut out))?
     defer bare.zeroize()
-    (half, std.text.from_utf8_slice(bare) ?? "")
+    // SECRET: `from_utf8_slice` would leave a copy.
+    (half, vault.text.of_bytes(bare) ?? "")
 }
 
 /// The answer that came to `half`, which it uses up: the session, and what goes back.
