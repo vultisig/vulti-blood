@@ -129,13 +129,14 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
     let said = ""
     if at > 0 {
         let time = app.host.Host.now(.Time { at: at.to_i64() }).text()
-        let d = day_of(at)
-        said = if d == day_of(s.now) { s.words.with("today {0}", [time]) } else if s.now > 86400 && d == day_of(s.now - 86400) { s.words.with("yesterday {0}", [time]) }
-            else { app.host.Host.now(.DayAndTime { at: at.to_i64() }).text() }
+        said = match app.host.Host.now(.When { at: at.to_i64(), now: s.now.to_i64() }).text() {
+            "today" => s.words.with("today {0}", [time])
+            "yesterday" => s.words.with("yesterday {0}", [time])
+            _ => app.host.Host.now(.DayAndTime { at: at.to_i64() }).text()
+        }
     }
     s.used_said = .Some((id, said))
 }
-fn day_of(at: u64) -> str needs { app.host.Host } { app.host.Host.now(.Day { at: at.to_i64() }).text() }
 
 fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 
