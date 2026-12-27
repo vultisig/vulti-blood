@@ -141,7 +141,7 @@ static uint64_t inbox_drain_locked(MacShell *s, HostEvent *out, uint64_t cap) {
     while (n < cap && s->inbox_head != s->inbox_tail) { out[n++] = s->inbox[s->inbox_head]; s->inbox_head = (s->inbox_head + 1u) % INBOX_CAP; }
     return n;
 }
-static bool shell_has_sibling_above_metal(MacShell *s) { (void)s; return false; }
+static bool shell_has_sibling(MacShell *s, bool under_overlay_only) { (void)s; return false; }
 static NSView *hosted_sibling_root(const MacShell *s, NSView *v) { (void)s; (void)v; return nil; }
 static bool hosted_sibling_for_view(const MacShell *s, NSView *v) { (void)s; (void)v; return false; }
 static bool shell_overlay_blocks_view(const MacShell *s, bool o, NSView *v) { (void)s; (void)o; (void)v; return false; }
