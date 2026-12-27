@@ -134,8 +134,8 @@ fn add_locked(mut s: Sketch, w: app.words.Words) {
 fn autofill_switch(mut s: Sketch, w: app.words.Words) {
     s.rect(box(30.0, 18.0, 260.0, 114.0), 14.0, s.paper)
     s.text(w.t("AUTOFILL FROM"), 48.0, 38.0, 10.0, s.muted, true, true)
-    s.rect(box(48.0, 54.0, 22.0, 22.0), 6.0, s.dim.with_alpha(0.7))
-    s.rect(box(80.0, 61.0, 70.0, 8.0), 4.0, s.dim.with_alpha(0.7))
+    s.rect(box(48.0, 54.0, 22.0, 22.0), 6.0, app.look.mixed(s.paper, s.dim, 0.7))
+    s.rect(box(80.0, 61.0, 70.0, 8.0), 4.0, app.look.mixed(s.paper, s.dim, 0.7))
     s.toggle(232.0, 55.0, false)
     s.line([(48.0, 88.0), (270.0, 88.0)], s.dim, 1.0)
     s.shield(44.0, 95.0, 30.0)
@@ -165,7 +165,7 @@ fn fill_field(mut s: Sketch, w: app.words.Words) {
 fn browser(mut s: Sketch, r: ui.Rect, host: str) -> ui.Rect {
     s.card(r, 10.0, s.paper, s.dim, 2.0)
     for i in 0..3 { s.disc(r.x + 12.0 + i.to_f32() * 9.0, r.y + 12.0, 2.6, s.dim) }
-    s.rect(box(r.x + 42.0, r.y + 5.0, r.w - 82.0, 15.0), 7.5, s.dim.with_alpha(0.35))
+    s.rect(box(r.x + 42.0, r.y + 5.0, r.w - 82.0, 15.0), 7.5, app.look.mixed(s.paper, s.dim, 0.35))
     s.text(host, r.x + 52.0, r.y + 12.5, 9.5, s.muted, false, true)
     s.shield(r.right() - 32.0, r.y + 3.0, 19.0)
     s.card(box(r.right() - 35.0, r.y + 1.0, 25.0, 23.0), 6.0, ui.Color.clear(), s.gold, 1.5)
@@ -201,8 +201,8 @@ fn chrome_save(mut s: Sketch, w: app.words.Words) {
     s.text("aj@mail", o.x + 12.0, o.y + 34.0, 10.0, s.muted, false, true)
     s.rect(box(o.right() - 56.0, o.y + 44.0, 46.0, 18.0), 6.0, s.gold)
     s.text(w.t("Save"), o.right() - 33.0, o.y + 53.0, 10.0, s.paper, true, false)
-    s.rect(box(p.x + 16.0, p.y + 20.0, 70.0, 14.0), 4.0, s.dim.with_alpha(0.5))
-    s.rect(box(p.x + 16.0, p.y + 42.0, 70.0, 14.0), 4.0, s.dim.with_alpha(0.5))
+    s.rect(box(p.x + 16.0, p.y + 20.0, 70.0, 14.0), 4.0, app.look.mixed(s.paper, s.dim, 0.5))
+    s.rect(box(p.x + 16.0, p.y + 42.0, 70.0, 14.0), 4.0, app.look.mixed(s.paper, s.dim, 0.5))
 }
 
 // 5. Bringing passwords in
@@ -236,7 +236,7 @@ fn lost_device(mut s: Sketch, _w: app.words.Words) {
     let _ = s.mac(44.0, 30.0, 100.0)
     let _ = s.phone(160.0, 40.0, 44.0, true)
     let _ = s.phone(236.0, 40.0, 44.0, false)
-    s.disc(258.0, 78.0, 13.0, s.error.with_alpha(0.15))
+    s.disc(258.0, 78.0, 13.0, app.look.mixed(s.paper, s.error, 0.15))
     s.symbol("xmark", box(251.0, 71.0, 14.0, 14.0), s.error)
     s.text("?", 290.0, 38.0, 22.0, s.muted, true, false)
 }
@@ -302,7 +302,7 @@ fn share_limits(mut s: Sketch, w: app.words.Words) {
         s.symbol(name, box(x - 11.0, 51.0, 22.0, 22.0), s.gold)
     }
     for (x, name) in [(224.0f32, "lock.open"), (284.0, "eye")] {
-        s.disc(x, 62.0, 22.0, s.dim.with_alpha(0.35))
+        s.disc(x, 62.0, 22.0, app.look.mixed(s.paper, s.dim, 0.35))
         s.symbol(name, box(x - 11.0, 51.0, 22.0, 22.0), s.dim)
         s.line([(x - 15.0, 77.0), (x + 15.0, 47.0)], s.error, 2.5)
     }
