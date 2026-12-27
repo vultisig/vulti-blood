@@ -167,3 +167,15 @@ Checks: 487 fast tests, 11 slow ones, 17 broken copies new or aimed again, all c
 - Every slot's file, changed or not, is written alike: its bytes are put in order before its name (F_BARRIERFSYNC on a Mac), so that after a power cut each file is whole, old or new; another slot may be a second real vault. After the last one the app waits once for the medium (F_FULLFSYNC of the folder), and only then is the save done. By secure's advice: a full flush at the changed file alone would single it out, to whoever watches and perhaps in the file system's own records. That F_FULLFSYNC of one thing empties the whole of the drive's cache is Apple's description; it was not tested. The log's copy may be of the save before after a power cut. secure read the change: whoever watches the folder learns nothing new by it.
 - With no random bytes for the order a save is refused before anything is written.
 - A later share in the slot (a key change by another copy) is looked for only when the file's length or its first or last 64 bytes, nonce and tag, are not those this app wrote or read last. One who changes the middle of the file on purpose makes it unreadable, as before, and the next save now writes over it, where before that save was refused.
+
+## A second and a third device: what a sync leaves in freed memory
+
+2026-12-27, Linux x86-64, the app at 31e80414 with `--symbols`, a build without optimisation. Three programs over a folder: A and B make a vault, A saves a login whose password comes from a file, C is added, B unlocks with C.
+On B and C the login is opened, revealed, its password copied, Edit opened and left; B then saves another password over it. `freed.c` looks at every block as it is given back, for 12 characters in a row of the first password.
+
+| Looked for | A | B | C |
+|---|---|---|---|
+| the password | 0 places | 0 | 0 |
+| control: the login's site, which is no secret | 76 | 144 | 131 |
+
+So a save, a new device's copy of the vault, a sync and a page on the other side give back no copy of it. NOT looked at here: the stack, what lies in memory after Lock, a backup, an import, another person's share.
