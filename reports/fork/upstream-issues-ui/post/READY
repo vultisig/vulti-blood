@@ -9,7 +9,8 @@ shell-2b-panel-types
 shell-2c-scheduled-notifications
 system-6-alerts
 system-1-context-menu
-system-3a-drag-out
+# HELD by the Mac, 27 Dec: upstream issue 167 (open) asks for the same but the file that does not exist yet
+# system-3a-drag-out
 system-3b-pictures-dropped
 system-4-native-views
 system-2-motion-contrast
@@ -20,3 +21,5 @@ render-4a-easing
 render-4b-scaled-entrance
 render-4c-surface-switch
 render-4d-blur-region
+# Added by the Mac after reading 352, 3000, 4259, 4314, 4260: issue 4314 asks only for dots, nothing of wiping or copies.
+secure-1-secret-text

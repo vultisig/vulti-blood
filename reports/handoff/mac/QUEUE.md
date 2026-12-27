@@ -933,6 +933,20 @@ sockets; keychain `org.vulti.blood.screens` has `identity.pq` and `identity.encl
 build is from before finding A's mend); the app listens on one TCP port; the first app's three sockets keep their
 inodes. A second device was not tried on this build: it waits for entry 55's rebuild.
 
+**63** (Mac, 27 Dec about 09:45 UTC, on the owner's word): 20 feature requests posted to upstream by vulti-admin, links in
+`reports/fork/upstream-issues-ui/post/posted.tsv`. Read first: upstream's 352, 3000, 4259, 4314, 4260 in full. Of the
+four to compare: `secure-1-secret-text` POSTED (4314 asks only for dots); `render-1-pacing` NOT (4259 asks for the same:
+at most one draw a display tick, latest pointer position); `system-3c-open-links` NOT (upstream's open issue 355 asks
+for `on_open_url` at launch and later); `a11y-2-actions` NOT (3000 has increment and decrement; new would be only the
+show-menu action, a general `on_action`, and the Mac host reading `describe_range`: narrow it if wanted).
+HELD from READY: `system-3a-drag-out`: upstream's open issue 167 asks for a native drag of file paths out of a window;
+new is only the file that does not exist yet. Partly asked: `system-2-motion-contrast` (issue 438's body covers
+reduced motion on macOS; contrast and transparency are new): posted as it was. Near, for "Related" lines if wanted:
+3081, 6045, 8617, 5725, 329, 3964, 6575. `secure-3-waiting-keys` cites 2859 while ORDER.md names 2858 (2859 fits).
+The correction for issue 13 was not posted. **59**: the failing trio logs are on main in `road-mac/logs/trio-1..4-*`;
+"Not linked" was on C's side in run 3 (twice) and on B's side in run 4; the hang: B at "hosting", C at "working", then
+"The other device stopped"; the walk writes its lines at the end, so no log says how long after B's expect C opened.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
