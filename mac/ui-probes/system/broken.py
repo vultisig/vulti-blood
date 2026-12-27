@@ -5,7 +5,7 @@ import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1]); only = sys.argv[2:] 
 U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
-K, T = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood"
+K, T, CT = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood", "pkg/ui/caret_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
@@ -76,8 +76,18 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: a countdown's times not checked", "pkg/ui/ui_system.h", " && out->last < out->period;", ";", [H]),
  ("C: the arc a second behind", "pkg/ui/ui_system.h", "level[n++] = (float)(period - k) / p;", "level[n++] = (float)(period - k + 1u) / p;", [H]),
  ("Mac: a countdown stands still after sleep", "pkg/ui/mac/system_mac.inc", "selector:@selector(clockMoved:) name:NSWorkspaceDidWakeNotification", "selector:@selector(displayOptionsChanged:) name:NSWorkspaceDidWakeNotification", [H]),
- ("Mac: a countdown stays where it was before a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_countdowns(s);\n        sys_rescaled(s);", "        sys_rescaled(s);", [H]),
- ("Mac: a screen reader's text makes a new picture", "pkg/ui/mac/metal_mac.m", "        TextRun r = runs[i];\n        r.byte_off = 0u;", "        TextRun r = runs[i];", [H]),
+ ("Mac: a countdown stays where it was before a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_countdowns(s);\n        sys_make_caret(s);\n        sys_rescaled(s);", "        sys_make_caret(s);\n        sys_rescaled(s);", [H]),
+ ("Mac: a screen reader's text makes a new picture", "pkg/ui/mac/ui_frame_sig.h", "        TextRun r = runs[i];\n        r.byte_off = 0u;", "        TextRun r = runs[i];", [H]),
+ ("caret: an old word taken", "pkg/ui/window/caret.blood", " || rev != c.caret.rev ||", " ||", [CT, T]),
+ ("caret: the host's word taken before it was told", "pkg/ui/window/caret.blood", "!c.caret.takes || c.caret.unsent || c.caret.out", "!c.caret.takes || c.caret.out", [CT]),
+ ("caret: none when the next letter comes", "pkg/ui/window/caret.blood", "        c.caret.unsent = true\n        c.caret.out = false\n", "        c.caret.unsent = true\n", [CT]),
+ ("caret: two of them", "pkg/ui/window/caret.blood", "if c.caret.out && got is .Some((q, _)) {", "if false && got is .Some((q, _)) {", [CT]),
+ ("caret: over a menu", "pkg/ui/window/caret.blood", "    if !stands_free(decl, shown, n, place, 0.0, 0.0, 0.0) { return .None }\n", "", [CT]),
+ ("caret: cut off by its box ignored", "pkg/ui/window/caret.blood", "if !ui.engine.is_no_clip(k) && !(place.x", "if false && !(place.x", [CT]),
+ ("caret: a sheet's own caret refused", "pkg/ui/window/spins.blood", "if over { j > node && shown.style[j].overlay } else", "if false { j > node && shown.style[j].overlay } else", [CT]),
+ ("caret: another window's word taken", "pkg/ui/app/system.blood", "if r.live[i].sh.host_handle() != host || !r.live", "if !r.live", [T]),
+ ("C: a caret of no size", "pkg/ui/ui_system.h", "out->overlay <= 1u && out->rect[2] > 0.0f && out->rect[3] > 0.0f;", "out->overlay <= 1u;", [H]),
+ ("Mac: an old caret comes back", "pkg/ui/mac/system_mac.inc", "                if (ui_sys_u32(&r) != rev) return;\n", "", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),

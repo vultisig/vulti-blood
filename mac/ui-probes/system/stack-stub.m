@@ -64,6 +64,10 @@ static int g_sets;
 @implementation UiSurfaceBox
 - (BOOL)over { return over; } - (void)setOver:(BOOL)b { over = b; }
 @end
+@interface UiCaretBox : NSView
+@end
+@implementation UiCaretBox
+@end
 typedef struct { NSView *overlay_metal_view; } MacShell;
 #include "stack_cut.inc"
 

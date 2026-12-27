@@ -482,4 +482,15 @@ extern NSString *const NSWorkspaceDidWakeNotification, *const NSSystemClockDidCh
 @end
 void CGPathMoveToPoint(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y);
 void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const void *_Nullable m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
+enum { NSTextInsertionIndicatorDisplayModeAutomatic = 0, NSTextInsertionIndicatorDisplayModeHidden = 1, NSTextInsertionIndicatorDisplayModeVisible = 2 };
+@interface NSTextInsertionIndicator : NSView
+@property NSInteger displayMode;
+@property(null_resettable, strong) NSColor *color;
+@end
+@interface NSView (Caret)
+- (NSRect)convertRect:(NSRect)r fromView:(nullable NSView *)v;
+@end
+@interface NSWindow (Caret)
+@property(readonly, getter=isKeyWindow) BOOL keyWindow;
+@end
 #pragma clang assume_nonnull end

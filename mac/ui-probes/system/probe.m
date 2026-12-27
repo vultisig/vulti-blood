@@ -347,6 +347,11 @@ static NSView *countdown_view(void) {
         if ([NSStringFromClass(v.class) isEqual:@"UiSpinView"] && v.layer.sublayers.count == 2 && [v.layer.sublayers[0] isKindOfClass:[CAShapeLayer class]]) return v;
     return nil;
 }
+// The box with the system's caret, nil while Blood draws its own.
+static NSView *caret_box(void) {
+    for (NSView *v in canvas().subviews) if ([NSStringFromClass(v.class) isEqual:@"UiCaretBox"] && v.subviews.count == 1) return v;
+    return nil;
+}
 static double g_ring_off;
 static NSMutableSet *g_faces;
 static void watch_countdown(void) {
@@ -610,6 +615,26 @@ static void plan_check(void) {
     step(^{});
     step(^{
         verdict(@"countdown: gone with the page's own", !countdown_view());
+        // Into the field "Name".
+        for (int k = 3; k <= 5; k++) blood_ui_post_event(g_host, k, 0, 100 * 16, 247 * 16);
+        key(@"a", 0, 0);
+    });
+    for (int i = 0; i < 3; i++) step(^{});
+    step(^{
+        NSView *box = caret_box();
+        NSTextInsertionIndicator *c = (NSTextInsertionIndicator *)box.subviews.firstObject;
+        before = box ? box.frame : NSZeroRect;
+        printf("    caret: %s at %.1f %.1f, %.1f by %.1f, mode %ld, window key %d, %.1f MB of graphics memory\n", box ? NSStringFromClass(c.class).UTF8String : "none", before.origin.x, before.origin.y,
+            before.size.width, before.size.height, box ? (long)c.displayMode : -1L, window().isKeyWindow, gt_memory().graphics);
+        verdict(@"caret: at rest it is the system's", box && [c isKindOfClass:[NSTextInsertionIndicator class]]);
+        key(@"b", 11, 0);
+    });
+    step(^{
+        verdict(@"caret: Blood's while letters come", !caret_box());
+    });
+    for (int i = 0; i < 2; i++) step(^{});
+    step(^{
+        verdict(@"caret: the system's again, further on", caret_box() && caret_box().frame.origin.x > before.origin.x + 2);
         // Points of Blood's page: the chip at the right, then the box above it.
         blood_ui_post_event(g_host, 3, 0, 820 * 16, 205 * 16);
         blood_ui_post_event(g_host, 4, 0, 820 * 16, 205 * 16);

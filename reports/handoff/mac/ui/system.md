@@ -35,7 +35,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`59 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`62 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
 - `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
@@ -140,10 +140,15 @@ Read in the third run; they are in `blood/ui_app/screens/d_menus.blood`. `menuta
    clock and the memory. By hand, once the app uses it, beside the Swift app: ring, colours and number alike, the red of the last five seconds, the move of the ring at each second.
    Let the Mac sleep for a minute with a code open: ring, number and code agree at once after waking. With VoiceOver on, the seconds are read as before.
 
+16. **The caret** (from b1618a5b). Half a second after the last letter the system's own caret takes the place of Blood's: the three `caret:` lines of section 2 and the line before them
+   (window key must be 1, or macOS shows none). By hand in the field "Name", beside a field of the Swift app: does the caret change its width, height, colour or place when it
+   is handed over, and does it blink alike? Does it go when another window gets the keys, and come back? In a password field, in a note, and in a sheet too; with a menu open
+   over it. System Settings, Accessibility: with a caret that does not blink, does ours stand still? VoiceOver: is anything new read out?
+
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at 8f3ae518: 2,161 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 71 deliberately broken copies: the 16 of the countdown at this commit, the 55 others at 2782de82: all are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at b1618a5b: 2,168 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 81 of 81 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - `mac/ui-probes/system/stack-stub.sh <checkout>` runs the host's own stacking of native views against stub classes: 6 of 6.
 - **Known gaps:** a native view in a sheet lies above everything Blood draws, so a menu or an alert over it is covered by it: the app leaves the slot out meanwhile. no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
