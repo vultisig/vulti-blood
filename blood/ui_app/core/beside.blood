@@ -48,7 +48,8 @@ pub fn is_main(s: app.stored.Stored) -> bool needs { app.device.Disk } {
 
 /// After each save of the main vault (`noteMain`): this device has seen all of it at `now`, so its own saves and the
 /// count of what changed elsewhere are done with; and the plain copy of its log.
-pub fn note_main(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
+/// `log`: the log's bytes, as they were just written with the vault.
+pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.Disk } {
     if !is_main(s) { return }
     let m = app.link.In {}
     m.set_num("v", 1)
@@ -68,8 +69,8 @@ pub fn note_main(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
     app.device.Disk.remove(NEWS)
     // Its own uses are in the vault by its box; what is told from now on is later than this.
     app.device.Disk.remove(app.relay.OWN_USES)
-    let log = try { app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))? } catch { app.call.Fault { .. } => return }
-    if app.device.Disk.read(LOG) != .Some(log.clone()) { let _ = app.device.Disk.write(LOG, log) }
+    let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
+    if !same { let _ = app.device.Disk.write(LOG, log) }
 }
 
 /// The files of a main vault that is not it any more (`clearSyncFiles`).

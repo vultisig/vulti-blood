@@ -1,0 +1,155 @@
+/// A change of the open vault beside the window (saves.blood): the form waits, everything else that would touch the
+/// vault waits its turn, what is refused stays where it was typed, and Lock writes last.
+namespace app.saves_tests
+
+const T0: u64 = 1766700000
+
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn row(s: app.App, host: str) -> Option<vault.entry.Entry> { for e in s.open.contents.entries { if e.host == host && !e.deleted { return .Some(e.clone()) } }; .None }
+
+/// An app with an open vault of two logins, and the vault's emergency code, which opens it again.
+fn vault() -> (app.walk.Walk, u64) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let f = app.stored.find(NAME)?
+    let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
+    let phrase = "test phrase nine lamps"
+    let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
+    let o = a.commit(T0)?
+    a.end()
+    o.save_all([app.core_tests.login("amber.example", "ada@mail.example", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("copper.example", "bob", "other pass 99", "", T0 + 2)?], T0 + 3)?
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    s.open = move o
+    s.has_main = true
+    s.main_one = true
+    s.screen = .Unlocked
+    s.fill()
+    let w = app.screens_tests.walk(move s)
+    w.settle()
+    (move w, code)
+}
+const NAME: str = "blood test one"
+
+/// The vault as its slot has it, opened again with `code`, which this function ends.
+fn again(name: str, share: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let f = app.stored.find(name)?
+    let .Some(v) = move f.vault else { fail app.call.Fault { tag: app.call.OTHER, why: "no vault" } }
+    let st = v
+    let (u, k) = app.keys.unlock_with(st, share)?
+    app.call.end(k)
+    app.call.end(share)
+    app.keys.enter(move st, u, T0 + 500)?
+}
+
+test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes after" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
+        let unlocked = w.s.open.unlocked
+        w.send(.Add)
+        assert w.type_into("Site", "saved.example") == "" && w.type_into("Password", "Test-1!saved") == ""
+        w.send(.Save)
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+        assert w.s.saving() && w.s.sheet == (app.Sheet.Login { id: "" }) && has(seen(mut w), "AXButton Save (disabled)") && row(w.s, "saved.example").is_none()
+        // A password is made at once; the vault is not read or written meanwhile.
+        let ada = row(w.s, "amber.example") ?? { assert false; return }
+        w.s.todo.push(.Generate)
+        w.s.todo.push(.Retire { id: ada.id.clone(), on: true })
+        w.s.todo.push(.Lock)
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+        assert w.s.generated && w.s.todo.len() == 2 && w.s.open.unlocked == unlocked
+        provide { app.Inline(b.waiting) } { w.settle() }
+        // All of it was done, in its order, and nothing of the vault is left.
+        assert w.s.screen == .Locked && w.s.todo.is_empty() && !w.s.saving() && w.s.error.is_empty()
+        assert mac.patient.state(unlocked) == .Gone
+        let o = again(NAME, share)?
+        let (there, off) = (o.contents.entries.len(), 0u64)
+        for e in o.contents.entries { if e.host == "saved.example" { off += 1; assert e.password == "Test-1!saved" }; if e.id == ada.id { off += 10; assert e.retired_at == T0 + 100 } }
+        assert there > 0 && off == 11
+        // Recent went with the vault's last write.
+        assert o.stored.recent.len() > 0
+        o.end()
+        provide { app.Inline(b.waiting) } { w.s.end_app() }
+    }
+}
+
+/// Of the jobs only the first one's answer comes, for as long as a save is behind it.
+layer First(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { provide { app.Inline(waiting) } { app.Worker.start(id, move job) } }
+    fn take() -> Option<(u64, app.Answer)> {
+        let n = std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, u64>(waiting, |mut w: Vec<(u64, app.Job)>| -> u64 { w.len() })
+        if n < 2 { .None } else { provide { app.Inline(waiting) } { app.Worker.take() } }
+    }
+}
+
+test "Lock writes last what was opened, though nothing was changed" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = vault()?
+        let bob = row(w.s, "copper.example") ?? { assert false; return }
+        w.send(.Open { id: bob.id.clone() })
+        w.send(.Lock)
+        w.settle()
+        let o = again(NAME, code)?
+        assert o.stored.recent.contains(bob.id)
+        o.end()
+    }
+}
+
+test "a save and a form that was closed; other jobs' answers wait for it; an item's hardware key goes only after the item has" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = provide { app.Inline(b.waiting) } { app.items_tests.opened()? }
+        provide { app.Inline(b.waiting) } { w.settle() }
+        w.send(.Add)
+        assert w.type_into("Site", "closed.example") == "" && w.type_into("Password", "Test-1!saved") == ""
+        w.send(.Save)
+        // One that ends first, and would change what the screen says of the vault.
+        let _ = w.s.start(.Vault, .Sharing { job: .Count { entries: [] } })
+        w.s.sharing.busy = true
+        w.s.sharing.file_count = 7
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+        w.send(.Cancel)
+        w.send(.Add)
+        assert w.type_into("Username", "typed") == ""
+        // The other's answer is there first: it is kept back.
+        provide { First(b.waiting) } { app.work(mut w.s) }
+        assert w.s.late.len() == 1 && w.s.sharing.file_count == 7 && w.s.sharing.busy && w.s.saving()
+        provide { app.Inline(b.waiting) } { app.work(mut w.s) }
+        assert row(w.s, "closed.example").is_some() && w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.USER].value == "typed"
+        assert w.s.sharing.file_count == 0 && !w.s.sharing.busy && w.s.late.is_empty()
+        w.send(.Cancel)
+
+        let e = row(w.s, "closed.example") ?? { assert false; return }
+        w.s.change_one(app.session.marker(e), .Gone { key: .Some([1, 2, 3]) })
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { app.work(mut w.s) } }
+        assert !w.s.error.is_empty() && w.s.system.ssh.drop.is_empty()
+        w.s.error = ""
+        w.s.change_one(app.session.marker(e), .Gone { key: .Some([1, 2, 3]) })
+        provide { app.Inline(b.waiting) } { app.work(mut w.s) }
+        assert w.s.error.is_empty() && w.s.system.ssh.drop.len() == 1 && row(w.s, "closed.example").is_none()
+        w.s.system.ssh.drop = []
+        provide { app.Inline(b.waiting) } { w.s.end_app() }
+    }
+}
+
+test "the app ends while it saves: the change is on the disk" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, share) = provide { app.Inline(b.waiting) } { vault()? }
+        w.send(.Add)
+        assert w.type_into("Site", "last.example") == "" && w.type_into("Password", "Test-1!saved") == ""
+        w.send(.Save)
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+        provide { app.Inline(b.waiting) } { w.s.end_app() }
+        let o = again(NAME, share)?
+        let n: u64 = 0
+        for e in o.contents.entries { if e.host == "last.example" { n += 1 } }
+        assert n == 1
+        o.end()
+    }
+}

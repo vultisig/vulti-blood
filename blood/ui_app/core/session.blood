@@ -186,8 +186,8 @@ const AGAIN: u64 = 200
 pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
-    o.stored.save()?
-    app.beside.note_main(o.stored, now)
+    let log = o.stored.saved()?
+    app.beside.note_main(o.stored, log, now)
     if failed is .Some(e) { fail e }
     if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
@@ -217,6 +217,29 @@ fn Open.read(mut o: Open, now: u64) needs { key_shares.Vc } fails { app.call.Fau
     o.contents.wipe()
     o.contents = move c
     o.version += 1
+}
+
+/// The same vault for a job: the core's numbers, which stay the owner's, and copies of the rest. `give_back` it.
+pub fn Open.lend(o: Open) -> Open { Open { stored: o.stored.clone(), unlocked: o.unlocked } }
+
+/// Ends nothing: what was lent is another's. Its copies are wiped.
+pub fn Open.give_back(mut o: Open) {
+    let s = o.stored
+    s.slot = 0; s.decoy_slot = 0; s.vault = 0; s.share = 0; s.log = 0
+    s.end()
+    o.contents.wipe()
+    app.call.end(o.index)
+    o = Open.none()
+}
+
+/// What was read by another thread, in place of what was there: that is the caller's to end.
+pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
+    let old = std.mem.replace(mut o.contents, move c)
+    let was = o.index
+    o.index = index
+    o.version += 1
+    o.behind = false
+    (move old, was)
 }
 
 /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.

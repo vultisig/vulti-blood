@@ -256,7 +256,7 @@ pub fn agent_turn(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sy
     while !s.system.messages.is_empty() {
         // Which logins are at risk is said by two of the tools: they wait for a report that is being made. Its message
         // names them; one that has their names in it otherwise waits for nothing worse.
-        if s.open.there() && !s.report_is_new() && s.is_running("items") && says_risk(s.system.messages[0].1) { break }
+        if s.open.there() && !s.report_is_new() && (s.is_running("items") || s.items.report_due) && says_risk(s.system.messages[0].1) { break }
         let m = try { s.system.messages.remove(0)? } catch { std.NotFound { .. } => break }
         agent_message(mut s, m.0, m.1)
         s.version += 1

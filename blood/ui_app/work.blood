@@ -38,16 +38,22 @@ pub fn App.load(mut s: App) needs { app.device.Disk } {
 /// Everything a turn left to do, and what has come from another device.
 pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     s.now = app.device.Now.seconds()
+    let waits: Vec<Do> = []
+    s.copied_all = false
+    if s.items.report_due { s.items.report_due = false; ask_report(mut s) }
     for todo in move std.mem.replace(mut s.todo, []) {
+        // The vault is being saved: this, and what comes after it, once that is done.
+        if s.saving() && !(waits.is_empty() && todo.beside()) { waits.push(move todo); continue }
         let done: Result<(), app.call.Fault> = try one(mut s, move todo)
         if done is .Err(e) {
             s.trouble(e)
         }
     }
-    // What the last reading did not show is read before anything else is done with it.
-    if s.open.there() && s.open.behind { try { s.open.reconcile(s.now)?; s.fill() } catch { e => s.trouble(e) } }
-    s.poll()
-    app.system.turn(mut s)
+    for d in move std.mem.replace(mut s.todo, []) { waits.push(move d) }
+    s.todo = move waits
+    s.catch_up()
+    if !s.saving() { s.poll() }
+    if !s.saving() { app.system.turn(mut s) }
     s.hand_out()
     s.gather()
     s.hear()
@@ -56,9 +62,13 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })
         s.flow = was
     }
-    s.keep_quick()
-    app.sharing.tend(mut s)
-    s.tell()
+    if !s.saving() {
+        s.keep_quick()
+        app.sharing.tend(mut s)
+        s.tell()
+    }
+    // What the turn itself began. Jobs that end have a bell; one is not waited for till the next.
+    s.hand_out()
     s.fit_list()
 }
 
@@ -73,20 +83,22 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
     else { s.fail(why) }
 }
 
-/// Whether something may come that rings no bell: the loop looks often then. Jobs ring (`serve`).
-pub fn App.polls(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+/// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
+pub fn App.polls(s: App) -> bool { !s.todo.is_empty() || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { !s.todo.is_empty() || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
-    if !s.open.there() || s.open.stored.decoy || s.quick_of == s.open.version || s.is_running("quick") { return }
+    if s.copied_all || !s.quick_due() { return }
     s.quick_of = s.open.version
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
-        let _ = s.start(.Vault, .Quick { work: app.quick.work_of(s.open, s.memo) })
+        let _ = s.start(.Vault, .Quick { work: app.quick.work_from(s.frame_for(false), s.open, s.memo) })
         // And the system's list of passkeys and codes (UnlockedDevice.swift:793).
         s.ask(.App, app.fill.listing(s.open.contents.entries), .System { wanted: .Nothing })
     } catch { e => s.error = s.said(e) }
@@ -142,9 +154,10 @@ pub fn App.found(s: App) -> Option<u64> {
 pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     // Asked for twice in one turn: it is locked.
     if !s.open.there() { return }
-    // Recent goes with the vault's last write. Changes are on the disk since they were made, so
-    // a disk that refuses this one does not hold the vault open.
-    try { s.open.stored.save()? } catch { _ => () }
+    s.settle()
+    let o = std.mem.replace(mut s.open, app.session.Open.none())
+    s.open.version = o.version
+    let _ = s.start(.App, .Close { open: move o })
     // A copied password stays its 60 seconds, as in the Swift app.
     s.close()
     s.rest()
@@ -199,10 +212,9 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             let e = s.open.contents.entries[i].clone()
             defer e.wipe()
             e.retired_at = if on { s.now } else { 0 }
-            s.open.save(e, s.now)?
-            s.fill()
+            s.change_one(e.clone(), .Nothing)
         }
-        .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id)?; app.system.ssh_gone(mut s, key); s.fill() }
+        .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id, .Gone { key }) }
         .DeleteVault => {
             // Both slots' files go and filler takes their places (`VaultStore.delete`).
             if !s.open.stored.decoy { for b in s.open.contents.blobs { app.blobs.remove(b) } }
@@ -411,16 +423,8 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
     }
     e.label = s.label.clone()
-    let went: Result<(), app.call.Fault> = try s.open.save(e, s.now)
-    if went is .Err(f) {
-        // The open vault may have it though the disk has not: the form goes on as an edit of that login, or another
-        // try would make a second one. (The Swift makes one at each try: AppModel.swift:2332-2343.)
-        if s.entry(e.id).is_some() { s.sheet = .Login { id: e.id.clone() } }
-        fail f
-    }
-    s.open.note_used(e.id, s.now)
-    s.close_form()
-    s.fill()
+    let at = e.id.clone()
+    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: at, opens: false })
 }
 
 /// The full login address when there is one: Site is where the login is.

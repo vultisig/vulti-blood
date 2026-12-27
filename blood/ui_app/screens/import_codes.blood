@@ -164,10 +164,9 @@ fn save_codes(mut s: App, turn: u64, save: bool, move plan: Vec<Place>, fault: O
         }
         all.push(login_of(code, s.now)?)
     }
-    if !all.is_empty() { s.open.save_all(all, s.now)? }
     let n = all.len()
-    s.items.codes.wipe()
-    s.items.codes.done = .Some(n)
+    if n == 0 { s.items.codes.wipe(); s.items.codes.done = .Some(0); return }
+    s.change(std.mem.replace(mut all, []), .Codes { turn: s.items.codes.turn, n })
     s.fill()
 }
 

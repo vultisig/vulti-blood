@@ -16,6 +16,8 @@ LOOK = "openentry\tamber.example\npress\tReveal\ntree\n%spress\tEdit\ntree\npres
     "press\tTest Bank Visa •• 1111\npress\tReveal\ntree\npress\tEdit\ntree\npress\tCancel\nnav\tback\n"
     "press\tServer\npress\tReveal\ntree\npress\tEdit\npress\tReveal to edit\ntree\npress\tCancel\nnav\tback\n"
     "press\tFiles\npress\tquiet-ledger\npress\tOpen\nsleep\t1\ntree\nnav\tback\npress\tPasswords\n")
+# A change goes through copies of the whole vault (saves.blood).
+SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\tback\n"
 # Written so that neither this file nor the search has them in one piece.
 FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
         "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
@@ -72,7 +74,7 @@ COPY = "press\tCopy password\n"
 missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
 if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
 bad = 0
-for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY)]:
+for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
     f = run(name, OPEN + what + "press\tLock\nwait\tlocked\t5\nhold\t4\nend\n")
     for k, v in f.items() if VERBOSE else []:
         for where, at in v: print(f"    {k}: {where} {at:x}")

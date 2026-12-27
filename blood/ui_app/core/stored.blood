@@ -140,7 +140,10 @@ fn number_at(d: key_shares.sjson.Doc, key: str) -> Option<u32> {
 }
 
 /// The vault in `slot`, or none. `slot` stays the caller's until there is one.
-fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
+fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } { load_with(slot, name, true)? }
+
+/// `log`: with its log, the largest part of it. Without, its number is 0.
+fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
     let .Some(plain) = opened(slot)? else { return .None }
     defer plain.zeroize()
     let .Some(d) = key_shares.sjson.Doc.parse_text(plain, key_shares.sjson.Limits {}) else { fail bad() }
@@ -152,8 +155,10 @@ fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails 
     s.device = app.call.flag(|mut out| mac.key.vb_mac_key_share_device_id(s.share, mut out))?
     let v = bytes_at(d, "vault")?
     s.vault = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(v, mut out))?
-    let l = bytes_at(d, "log")?
-    s.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(l, mut out))?
+    if log {
+        let l = bytes_at(d, "log")?
+        s.log = app.call.made(|mut out| mac.log.vb_mac_vault_log_from_bytes(l, mut out))?
+    }
     s.name = name.clone()
     read_roster(d, mut s)?
     s.key_unchecked = number_at(d, "key_unchecked")
@@ -234,7 +239,7 @@ fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
 /// The slot's share, when that is the same vault's at a later key change than
 /// `s`'s: `s` is a copy from before it, and must not put the older one back.
 fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let held = load(s.slot, s.name)?
+    let held = load_with(s.slot, s.name, false)?
     let .Some(h) = move held else { return .None }
     let there = move h
     // The slot's number is `s`'s own.
@@ -246,25 +251,35 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
 }
 
 /// Writes the whole vault into its slot (`VaultStore.save`).
-pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { let _ = s.saved()? }
+
+/// The same; the log's bytes as they were written, for whoever keeps them beside it.
+pub fn Stored.saved(s: Stored) -> Vec<u8> needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
     prepare()?
     let newer = newer_in_slot(s)?
     if move newer is .Some(n) {
         let at = move n
         defer at.end()
-        at.write(s)?
-    } else { s.write(s)? }
+        at.write(s, log)?
+    } else { s.write(s, log)? }
     level()
+    log
 }
 
 /// `keys` has the share, the roster and what goes with them; `s` the rest.
-fn Stored.write(keys: Stored, s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { keys.write_at(s, s.slot)? }
+fn Stored.write(keys: Stored, s: Stored, log: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { keys.write_in(s, s.slot, log)? }
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+    keys.write_in(s, slot, log)?
+}
+
+/// `log`: the bytes of `s`'s.
+fn Stored.write_in(keys: Stored, s: Stored, slot: u64, log: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(keys.share, mut out))?
     defer share.zeroize()
     let vault = blob_of_vault(s.vault)?
-    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
     let room: u64 = 4096 + 2 * (share.len() + vault.len() + log.len()) + 64 * s.recent.len()
     for r in keys.roster { room += 16 + 2 * r.1.len() }
     for n in keys.names { room += 32 + 6 * n.1.len() }

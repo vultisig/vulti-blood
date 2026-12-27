@@ -150,14 +150,16 @@ test "a hundred saves beside a job that seals without pause: each is shown and o
 }
 
 test "Lock while a job is out: what it may use is ended beside the window, and nothing of it is left" {
-    provide { std.sys.Host, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
         defer std.sync.Shared.release_mutex<app.device.Files>(move files)
         let keys = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft()?)
         defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
         defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-        provide { app.device.Memory(files), app.device.Guarded(keys), app.host.Quiet, app.Inline(waiting) } {
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        provide { app.device.Scrap(paper), app.link.Wire(files, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700000), app.device.Memory(files), app.device.Guarded(keys), app.host.Quiet, app.Inline(waiting) } {
             let s = app.screens_tests.full(0)?
             s.memo = app.quick.memo(s.open.unlocked)?
             let all = [s.memo, s.open.unlocked, s.open.stored.share, s.open.stored.vault, s.open.stored.log, s.key_share]

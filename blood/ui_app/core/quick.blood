@@ -84,16 +84,16 @@ pub struct Work { entries: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, 
 pub fn Work.wipe(mut w: Work) { w.entries.zeroize() }
 
 pub fn work_of(o: app.session.Open, memo: u64) -> Work {
-    let room: u64 = 4
-    for e in o.contents.entries { room += mac.wire.room_of(e) }
-    let entries = std.bytes.Bytes.with_capacity(room)
-    entries.push_u32_le(o.contents.entries.len().to_u32())
-    for e in o.contents.entries { mac.wire.put_entry(mut entries, e) }
+    work_from(app.backup.framed(o.contents.entries), o, memo)
+}
+
+/// The same with its entries framed already.
+pub fn work_from(move entries: std.bytes.Bytes, o: app.session.Open, memo: u64) -> Work {
     let ids: Vec<str> = []
     o.stored.recent.for_each { (id: str, _at: u64) -> () => ids.push(id.clone()) }
     let recent = std.bytes.Bytes.new()
     mac.wire.put_texts(mut recent, ids)
-    Work { entries, recent, memo, unlocked: o.unlocked }
+    Work { entries: move entries, recent, memo, unlocked: o.unlocked }
 }
 
 /// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may

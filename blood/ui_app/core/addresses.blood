@@ -102,7 +102,7 @@ pub fn heard(mut s: app.App, id: u8, m: app.link.In) needs { app.device.Disk, ke
     let new = b.set(id, tc, at, s.now)
     if b.hear(others, me, roster) { new = true }
     if !new { return }
-    if open { into_vault(mut s.open.stored, b); s.open.stored.save()?; app.beside.note_main(s.open.stored, s.now) } else { put_beside(b) }
+    if open { into_vault(mut s.open.stored, b); let log = s.open.stored.saved()?; app.beside.note_main(s.open.stored, log, s.now) } else { put_beside(b) }
 }
 
 /// What this device says of itself and the others, in its first message to `to`.

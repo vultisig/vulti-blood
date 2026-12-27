@@ -19,6 +19,10 @@ pub enum Job {
     /// The key of `key` (a picture key) hidden in a gallery's picture.
     Hide { key: u64, gallery: u64 }
     Quick { work: app.quick.Work }
+    /// A change of the open vault, which is lent (saves.blood). SECRET.
+    Save { open: app.session.Open, all: Vec<vault.entry.Entry>, now: u64, then: Then }
+    /// Lock: the vault is this job's, to write and to end.
+    Close { open: app.session.Open }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
     Seal { share: u64, spare: Vec<u8>, passphrase: str, name: str }
     /// A key out of a code, by its passphrase, or out of a picture.
@@ -47,6 +51,9 @@ pub enum Answer {
     /// Its key and the name go back: a backup may bring the vault here (group C).
     NoVault { key: u64, name: str }
     Done
+    /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
+    Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then }
+    Closed
     Refused { fault: app.call.Fault }
     Items { answer: app.items.Answer }
     /// None: the person said no. SECRET.
@@ -69,7 +76,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .Open { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -165,12 +172,13 @@ fn App.handed(mut s: App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { 
 }
 
 /// What was let go of while a job was out.
-pub struct Old { opens: Vec<app.session.Open> = [], alones: Vec<app.keys.Alone> = [], numbers: Vec<u64> = [] }
+pub struct Old { opens: Vec<app.session.Open> = [], alones: Vec<app.keys.Alone> = [], numbers: Vec<u64> = [], contents: Vec<app.session.Contents> = [] }
 
 pub fn Old.end(mut o: Old) {
     for x in mut o.opens { x.end() }
     for x in mut o.alones { x.end() }
     for h in o.numbers { app.call.end(h) }
+    for c in mut o.contents { c.wipe() }
     o = Old {}
 }
 
@@ -181,7 +189,10 @@ pub fn App.let_go_open(mut s: App, move o: app.session.Open) { let x = move o; i
 pub fn App.let_go_alone(mut s: App, move a: app.keys.Alone) { let x = move a; if s.none_out() { x.end() } else { s.old.alones.push(move x) } }
 
 /// The app ends: what is still to be ended goes to the threads, which finish all they were given.
-pub fn App.end_app(mut s: App) needs { Worker, app.host.Host } {
+pub fn App.end_app(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    s.settle()
+    s.lock()
+    s.settle()
     s.close()
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
@@ -190,7 +201,7 @@ pub fn App.end_app(mut s: App) needs { Worker, app.host.Host } {
 }
 
 fn App.hand_out(mut s: App) needs { Worker } {
-    if !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty()) { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
+    if !(s.old.opens.is_empty() && s.old.alones.is_empty() && s.old.numbers.is_empty() && s.old.contents.is_empty()) { let _ = s.start(.App, .End { old: std.mem.replace(mut s.old, Old {}) }) }
     for j in move std.mem.replace(mut s.jobs, []) {
         let (id, job) = move j
         s.out += 1
@@ -201,9 +212,13 @@ fn App.hand_out(mut s: App) needs { Worker } {
 /// The answers that have come.
 fn App.gather(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     loop {
-        let .Some(got) = move Worker.take() else { return }
+        // What came while the vault was being saved, in its order.
+        let late = !s.saving() && !s.late.is_empty()
+        let next = if late { try { Option<(u64, Answer)>.Some(s.late.remove(0)?) } catch { _ => .None } } else { Worker.take() }
+        let .Some(got) = move next else { return }
         let (id, answer) = move got
-        s.out -= 1
+        if !late { s.out -= 1 }
+        if s.saving() && !answer.beside() { s.late.push((id, move answer)); continue }
         let wanted = false
         for r in s.running { if r.id == id { wanted = true } }
         s.running.retain { r => r.id != id }
@@ -222,7 +237,8 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Opened { open, share } => opened(mut s, move open, share),
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
-        .Done => (),
+        .Done | .Closed => (),
+        .Saved { of, read, contents, frames, index, fault, then } => s.saved(of, read, move contents, move frames, index, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
         .Items { answer } => app.items.land(mut s, move answer)?,
         .Got { site, found } => s.got_it(site, move found),
@@ -239,7 +255,8 @@ fn drop_answer(move a: Answer) {
         .Key { key, .. } => app.call.end(key),
         .Opened { open, share } => { let o = move open; o.end(); app.call.end(share) }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
-        .Done | .Declined | .Kept { .. } => (),
+        .Done | .Closed | .Declined | .Kept { .. } => (),
+        .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
         .Refused { .. } => (),
         .Items { answer } => app.items.drop_answer(move answer),
@@ -261,6 +278,15 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Hidden { picture: app.keys.hide(key, p)? }
         }
         .End { old } => { let o = move old; o.end(); .Done }
+        .Save { open, all, now, then } => run_save(move open, move all, now, move then)
+        .Close { open } => {
+            let o = move open
+            // Recent goes with the vault's last write. Changes are on the disk since they were made: a disk that
+            // refuses this one holds nothing open.
+            try { o.stored.save()? } catch { _ => () }
+            o.end()
+            .Closed
+        }
         .Quick { work } => {
             let w = move work
             defer w.wipe()

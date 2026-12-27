@@ -21,8 +21,8 @@ the code is kept after leaving~app/state.blood~/zeroize(mut s.code)/,+1d~the key
 a check without a picture~app/state.blood~s/if s.step == .Picture \&\& s.picture.is_some()/if s.step == .Picture/~the key screens
 the vault is written before the checks~app/core/keys.blood~/^pub fn alone(/s/needs {/needs { app.device.Disk,/; s/^    a.stored.share = with$/    a.stored.share = with; let _ = app.device.Disk.write("slots\/early", [1])/~made, saved
 a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_slot, name)?/    let other = load(slot, name)?/~made, saved
-a login is not written~app/core/session.blood~s/^    o.stored.save()?$//~made, saved
-lock leaves the vault open~app/state.blood~s/^    s.let_go_open(.*$//~a second device
+a login is not written~app/core/session.blood~s/^    let log = o.stored.saved()?$/    let log: Vec<u8> = []/~made, saved
+lock leaves the vault open~app/jobs.blood~/^        .Close { open } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
@@ -38,6 +38,7 @@ Get shows the password~app/screens/way_in.blood~s/f.password, true, c)/f.passwor
 what Get found stays~app/state.blood~s/if at == GET .*$//~Get while locked
 a refused save says nothing~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.sheet != .None { return }/~a save that is refused
 an error on the list is not told~app/screens/d_help.blood~s/if s.error.is_empty() { return }/if s.error.is_empty() || s.path.is_empty() { return }/~what went wrong is one alert
+a refused save says nothing~app/screens/entry.blood~s/^    if !s.error.is_empty() { app.look.wrap(mut v, "error".*$//~a save that is refused
 whole: what the secret store refuses is dropped~app/core/typed.blood~s/^        if holds(c, text) { return true }$/        let _ = took(c, text); return true/~typed: a value is held
 whole: a value that is held can be typed into~app/core/typed.blood~s/^    if t.held { return false }$//~typed: a value is held
 whole: a copy that was not made says it is done~app/state.blood~s/if !app.typed.holds(clip, t) {/if false {/~a value the block cannot
@@ -199,6 +200,17 @@ breach: the replies stay after Lock~app/groups/system.blood~s/; forget_ranges(mu
 breach: the report does not count with the replies~app/groups/items.blood~s/app.health_with(all, used, now, ranges)/app.health_with(all, used, now, std.BTreeMap.new())/~the breach check: off
 browser: a refusal in the app's language~app/screens/d_work.blood~s/app.throttle.said(app.words.Words.english(), wait)/app.throttle.said(s.words, wait)/~AutoFill: the browser
 ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error = s.t(KEY_STAYS)/let _ = 0u64/~
+a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.clone(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
+a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
+a change: what touches the vault does not wait~app/work.blood~s/^        if s.saving() .*continue }$//~a save beside the window
+a change: other answers do not wait~app/jobs.blood~s/^        if s.saving() \&\& !answer.beside() .*$//~a save and a form
+a change: an item's key goes though the item stayed~app/saves.blood~s/if fault.is_none() { app.system.ssh_gone/if true { app.system.ssh_gone/~a save and a form
+a change: Lock writes no Recent~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/()/~Lock writes last
+while locked: an add without a check~app/core/locked.blood~s/^    if !app.device.Keys.person(w.reason) { return false }$//~a login added while locked
+while locked: Get does not know what was added~app/core/locked.blood~s/^    if store is .Some(b) .*$/    let _ = store.is_some()/~a login added while locked
+while locked: an edit takes all of the login~app/screens/locked_forms.blood~s/^        e.changes = s.edits()$/        e.changes = ["password", "username", "notes"]/~Edit of a found login
+while locked: a photo stays that nobody saved~app/core/locked.blood~s/^        for f in w.photos { app.blobs.remove(f.blob) }$//~an item, a card
+while locked: what came too late is shown~app/work.blood~s/ || s.fields\[GET\].value.trim() != site { app.quick.wipe/ { app.quick.wipe/~Get runs beside
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

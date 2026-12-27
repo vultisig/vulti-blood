@@ -1,0 +1,127 @@
+// A change of the open vault, beside the window: sealed, merged with the log, written to its slot, and the decoy made
+// to follow. At ten thousand logins that is half a second; the turn that asks for it and the one that shows it are
+// short. The Swift does it in an actor of its own (VaultSession.swift).
+//
+// - `App.change` starts it with a copy of what it needs (`Open.lend`); `saved` shows what the vault holds then, and
+//   ends the form it came from (`Then`). The form stays until it is on the disk.
+// - One at a time. Meanwhile whatever else would read or write the vault waits, in its order: what is on `todo`
+//   (`beside`), the other devices, the helpers, and the answers of other jobs (`App.gather`). The window goes on.
+// - Lock hands the vault to a last job (`Close`), which writes what was opened and ends every key. Nothing opens a
+//   vault before that is done.
+// Whoever saves in one go still may, with `Open.save`: where nothing is out, which is everywhere but in `on`.
+namespace app
+
+/// What a save ends.
+pub enum Then {
+    /// The list alone.
+    Nothing
+    /// A form: the entry it saved, and which form it was. `opens`: its page comes on.
+    Form { turn: u64, id: str, opens: bool }
+    /// An item is deleted: the key it had in this device's hardware goes too, and only once the disk has it so.
+    Gone { key: Option<Vec<u8>> }
+    /// `Import codes`, with how many.
+    Codes { turn: u64, n: u64 }
+}
+
+/// A change is being saved, or a vault that was locked is still being closed.
+pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close") }
+
+/// `all` into the vault, as they are, beside the window. SECRET.
+pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then) {
+    // `.App`: it lands also when the screen has gone on.
+    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, now: s.now, then: move then })
+}
+
+/// One entry as a change made now (`Open.save`).
+pub fn App.change_one(mut s: App, move e: vault.entry.Entry, move then: Then) {
+    let x = move e
+    x.updated_at = std.num.max(s.now, x.updated_at + 1)
+    s.change([move x], move then)
+}
+
+/// The entries framed for the health report and for Get, one each: made where they were read, since at ten thousand
+/// logins one takes three milliseconds. SECRET. `of`: the core's list of the entries.
+pub struct Frames { of: u64 = 0, report: std.bytes.Bytes = std.bytes.Bytes.new(), quick: std.bytes.Bytes = std.bytes.Bytes.new() }
+pub fn Frames.wipe(mut f: Frames) { f.report.zeroize(); f.quick.zeroize(); f = Frames {} }
+
+/// The frame of the entries as they are now, for one use: that of the last save, or made here.
+fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
+    if s.frames.of == s.open.contents.list {
+        let b = if report { std.mem.replace(mut s.frames.report, std.bytes.Bytes.new()) } else { std.mem.replace(mut s.frames.quick, std.bytes.Bytes.new()) }
+        if !b.is_empty() { return b }
+    }
+    s.copied_all = true
+    app.backup.framed(s.open.contents.entries)
+}
+
+/// On a job's thread.
+fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
+    let (o, x) = (move open, move all)
+    let went: Result<(), app.call.Fault> = if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
+    mac.wire.wipe_all(mut x)
+    // None: it could not be read. The change may be in the log all the same.
+    let read = o.index != 0
+    let (contents, index) = o.show(app.session.Contents {}, 0)
+    let of = o.unlocked
+    o.give_back()
+    let frames = if read { Frames { of: contents.list, report: app.backup.framed(contents.entries), quick: app.backup.framed(contents.entries) } } else { Frames {} }
+    .Saved { of, read, contents: move contents, frames: move frames, index, fault: match went { .Ok(_) => .None, .Err(e) => .Some(e) }, then: move then }
+}
+
+/// It is done, or refused. Then what was typed stays in its form; and where the vault has it though the disk has not,
+/// the form goes on as an edit of it, or another try would make a second one.
+fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then) fails { app.call.Fault } {
+    let (c, x) = (move contents, move frames)
+    if !s.open.there() || s.open.unlocked != of { x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
+    if read {
+        let (old, was) = s.open.show(move c, index)
+        s.old.contents.push(move old)
+        s.let_go(was)
+        s.frames.wipe()
+        s.frames = x
+    } else { s.open.behind = true; s.behind_at = s.now }
+    match then {
+        .Nothing => ()
+        .Form { turn, id, opens } => {
+            let here = turn == s.items.scan_turn
+            if fault.is_some() { if here { now_an_edit(mut s, id) } }
+            else {
+                s.open.note_used(id, s.now)
+                if here { s.close_form(); if opens && s.path.is_empty() { s.path = [.Entry { id: id.clone() }] } }
+            }
+        }
+        .Gone { key } => if fault.is_none() { app.system.ssh_gone(mut s, key.clone()) }
+        .Codes { turn, n } => if turn == s.items.codes.turn && fault.is_none() {
+            s.items.codes.wipe()
+            s.items.codes.done = .Some(n)
+        }
+    }
+    s.fill()
+    // The copies for the health report and for Get are the next turns'.
+    s.copied_all = true
+    if fault is .Some(f) { fail f.clone() }
+}
+
+/// What the last reading did not show is read again, once a second at most.
+fn App.catch_up(mut s: App) {
+    if s.open.there() && s.open.behind && !s.saving() && s.now != s.behind_at { s.behind_at = s.now; s.change([], .Nothing) }
+}
+
+/// Until nothing is being saved. For Lock and the end of the app: everything else waits its turn.
+pub fn App.settle(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    while s.saving() {
+        s.hand_out()
+        s.gather()
+        if s.saving() { try { std.tasks.sleep(std.time.Duration { ns: 2000000 })? } catch { std.tasks.Cancelled { .. } => () } }
+    }
+}
+
+/// Whether it may be done while the vault is being saved: it neither reads nor writes it.
+fn Do.beside(d: Do) -> bool {
+    match d { .Get | .CopyPlain { .. } | .Generate | .MakeCode | .Hide { .. } | .AddKey | .OpenSite { .. } | .Health => true, _ => false }
+}
+
+/// The same of an answer.
+fn Answer.beside(a: Answer) -> bool {
+    match a { .Saved { .. } | .Closed | .Got { .. } | .Hidden { .. } | .Sealed { .. } | .Done => true, _ => false }
+}

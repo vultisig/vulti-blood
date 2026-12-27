@@ -100,7 +100,9 @@ fn photos_sealed(mut s: App, turn: u64, move photos: Vec<Vec<u8>>, move files: V
 /// entry, the disk has not. The form goes on as an edit of it, so that another try makes no second one.
 fn now_an_edit(mut s: App, id: str) {
     if s.entry(id).is_none() { return }
-    if s.sheet is .Item { kind, .. } { let k = kind.clone(); s.sheet = .Item { id: id.clone(), kind: k } }
+    if s.sheet is .Login { .. } { s.sheet = .Login { id: id.clone() } }
+    else if s.sheet == (Sheet.Items { sheet: .File { id: "" } }) { s.items.draft.zeroize(); s.items.draft = []; s.sheet = .Items { sheet: .File { id: id.clone() } } }
+    else if s.sheet is .Item { kind, .. } { let k = kind.clone(); s.sheet = .Item { id: id.clone(), kind: k } }
     // Its photos are stored ones from here on.
     if s.items.logged {
         wipe_photos(mut s.items.photos)
@@ -112,7 +114,7 @@ fn now_an_edit(mut s: App, id: str) {
 }
 
 /// `saveItem`: the photos' entries, then the item that lists them, then those that were taken off.
-fn save_with_photos(mut s: App, move e: vault.entry.Entry) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn save_with_photos(mut s: App, move e: vault.entry.Entry, move then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let all: Vec<vault.entry.Entry> = []
     defer mac.wire.wipe_all(mut all)
     let x = move e
@@ -142,24 +144,22 @@ fn save_with_photos(mut s: App, move e: vault.entry.Entry) needs { app.device.Di
     all.push(move x)
     for id in s.items.photos_gone { if s.entry(id) is .Some(k) { all.push(gone(s.open.contents.entries[k], s.now)) } }
     s.items.logged = true
-    s.open.save_all(all, s.now)?
-    for f in mut s.items.sealed { std.text.zeroize(mut f.key) }
-    s.items.sealed.clear()
+    s.change(std.mem.replace(mut all, []), move then)
 }
 
 /// `e` as deleted now.
 fn gone(e: vault.entry.Entry, now: u64) -> vault.entry.Entry { let m = app.session.marker(e); m.updated_at = std.num.max(now, e.updated_at + 1); m }
 
 /// `deleteItem`: a card or an ID goes with the photos it lists; anything else alone.
-fn delete_entry(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn delete_entry(mut s: App, id: str, move then: Then) {
     let .Some(i) = s.entry(id) else { return }
     let e = s.open.contents.entries[i]
     let photos: Vec<u64> = if e.item is .Some(it) { s.photos_of(it) } else { [] }
-    if photos.is_empty() { s.open.delete(id, s.now)?; return }
+    if photos.is_empty() { s.change_one(app.session.marker(e), move then); return }
     let all: Vec<vault.entry.Entry> = [gone(e, s.now)]
     defer mac.wire.wipe_all(mut all)
     for p in photos { all.push(gone(s.open.contents.entries[p], s.now)) }
-    s.open.save_all(all, s.now)?
+    s.change(std.mem.replace(mut all, []), move then)
 }
 
 /// Tiles of 96 by 72 (ItemViews.swift:852), narrower where four of them would not fit.

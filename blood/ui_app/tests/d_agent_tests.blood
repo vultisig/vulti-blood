@@ -10,6 +10,7 @@ fn tool(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, nam
     let n = lay(d, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_$name\",\"arguments\":$args}}")
     // The health report that each change asks for is not made here.
     s.running = []
+    s.items.report_due = false
     app.system.turn(mut s)
     told(d, n)
 }
@@ -69,6 +70,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
     // The health report first, which says what is at risk: the turn waits for it.
     s.health = .None
     s.running = []
+    s.items.report_due = false
     s.jobs = []
     let ada = id_of(s, "ada", "bank.com")
     let bob = id_of(s, "bob", "bank.com")
@@ -213,6 +215,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             assert held(s.system.desk) > 20
             let m = lay(d, r#"{"id":1,"method":"tools/call","params":{"name":"vulti_request_access","arguments":{"reason":"more"}}}"#)
             s.running = []
+            s.items.report_due = false
             app.system.turn(mut s)
             assert s.system.asking.is_some()
             allow_after_lock(mut s, d, m)
@@ -229,6 +232,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             s.open.save(e, s.now)?
             s.fill()
             s.running = []
+            s.items.report_due = false
             s.jobs = []
             let _ = allow(mut s, d, [ada.clone(), bob.clone()])?
             let t = tool(mut s, d, "start_rotation", "{\"login_id\":\"$ada\"}")
@@ -260,6 +264,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
             app.system.turn(mut s)
             assert told(d, a) == "-"
             s.running = []
+            s.items.report_due = false
             app.system.turn(mut s)
             assert told(d, a).contains("No access yet")
             // Another sheet is up: the question waits, and no text that is being typed goes.

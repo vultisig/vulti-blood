@@ -475,12 +475,13 @@ layer Full(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device
 }
 
 test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached" {
-    let k = app.core_tests.soft()?
-    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
-    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let files = b.files
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         let s = full(100)?
         let w = walk(move s)
+        provide { app.Inline(b.waiting) } { w.settle() }
         w.send(.Letter { letter: "S" })
         let _ = seen(mut w)
         let at = w.s.list.offset()
@@ -491,17 +492,16 @@ test "a save that is refused says so in the form, which keeps what was typed; a 
         w.s.typed[app.PASSWORD].set("New-1!pass")
         w.send(.Save)
         assert w.s.todo.len() == 1
-        w.s.todo = []
-        let went: Result<(), app.call.Fault> = provide { Full(files) } { try app.save_login(mut w.s) }
-        let .Err(e) = went else { assert false; return }
-        w.s.trouble(e)
+        provide { Full(files) } { provide { app.Inline(b.waiting) } { w.settle() } }
         assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && seen(mut w).contains(w.s.error)
         assert w.s.fields[app.SITE].value == "new.example" && !w.s.typed[app.PASSWORD].is_empty()
         // Save again, refused again, and then taken: it is one login all the same, with what was typed last.
-        let again: Result<(), app.call.Fault> = provide { Full(files) } { try app.save_login(mut w.s) }
-        assert again is .Err(_)
+        w.send(.Save)
+        provide { Full(files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert w.s.sheet is .Login { .. } && !w.s.error.is_empty()
         w.s.fields[app.USER].set("ada")
-        app.save_login(mut w.s)?
+        w.send(.Save)
+        provide { app.Inline(b.waiting) } { w.settle() }
         let n: u64 = 0
         for e in w.s.open.contents.entries { if e.host == "new.example" { n += 1; assert e.username == "ada" && e.password == "New-1!pass" && e.password_history.is_empty() } }
         assert n == 1 && w.s.sheet == .None

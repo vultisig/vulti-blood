@@ -364,6 +364,13 @@ pub struct App {
     /// What the system was asked for and has not answered, and what nobody waits for any more.
     asks: Vec<app.Asked> = []
     left_asks: Vec<u64> = []
+    /// Answers that came while the vault was being saved (saves.blood).
+    late: Vec<(u64, app.Answer)> = []
+    /// This turn has copied every login once (`ask_report`): the next copy is the next turn's (`keep_quick`).
+    copied_all: bool = false
+    frames: app.Frames = app.Frames {}
+    /// When the vault was last read again (`catch_up`).
+    behind_at: u64 = 0
     /// What is ended beside the window, since a job may have it.
     old: app.Old = app.Old {}
 
@@ -435,6 +442,7 @@ pub fn App.clear_fields(mut s: App) {
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
     s.forget_pictures = true
+    s.frames.wipe()
     // The toolkit took the copy at the end of the turn it was asked in; what is on the clipboard has its minute.
     if s.clip is .Some(cell) { cell.clear() }
     s.stop()
@@ -623,6 +631,7 @@ pub fn App.phrase_problem(s: App) -> Option<app.keys.Problem> {
 
 /// Whether the form's Save may be pressed (`EntryForm.canSave`).
 pub fn App.can_save(s: App) -> bool {
+    if s.saving() { return false }
     match s.sheet {
         .Login { .. } if !s.open.there() => s.locked_can_save()
         .Login { .. } => !s.fields[SITE].value.trim().is_empty() || !s.typed[NOTES].is_empty()

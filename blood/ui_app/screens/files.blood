@@ -149,9 +149,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     e.file = .Some(g)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()
-    s.open.save(e, s.now)?
-    s.close_form()
-    s.fill()
+    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
 }
 
 /// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
@@ -168,22 +166,12 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
         return
     }
     try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
-    let went: Result<(), app.call.Fault> = try s.open.save(e, s.now)
-    if went is .Err(f) {
-        // It is in the vault's log, written to the disk or not, and names the blob, which stays. The form
-        // goes on as an edit of it, so that another try makes no second one.
-        if s.entry(e.id).is_some() {
-            let d = move data
-            d.zeroize()
-            if s.waits_for_file() { s.sheet = .Items { sheet: .File { id: e.id.clone() } } }
-        } else { file_back(mut s, move data) }
-        fail f
-    }
-    let d = move data
-    d.zeroize()
-    if s.waits_for_file() { s.close_form() }
-    s.path = [.Entry { id: e.id.clone() }]
-    s.fill()
+    // Once it is in the vault's log its entry names the blob, which stays, written to the disk or not. Refused, the
+    // form goes on as an edit of it (`now_an_edit`), or with its bytes for another try.
+    let here = s.waits_for_file()
+    file_back(mut s, move data)
+    let id = e.id.clone()
+    s.change([e.clone()], if here { .Form { turn: s.items.scan_turn, id, opens: true } } else { .Nothing })
 }
 
 /// The form of the file that a job had: open, and nothing else picked since.

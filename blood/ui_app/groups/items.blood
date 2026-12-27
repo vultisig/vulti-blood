@@ -70,7 +70,7 @@ pub enum Msg {
 /// Work beside the window, with copies alone. SECRET.
 pub enum Job {
     /// `passwordHealth` of the logins, with the uses of each device; `of`: the entries' number.
-    Report { of: u64, now: u64, logins: Vec<health.vault.Entry>, used: Vec<(u8, str)>, ranges: std.BTreeMap<str, str>, version: u64, check: bool }
+    Report { of: u64, now: u64, entries: std.bytes.Bytes, used: Vec<(u8, str)>, ranges: std.BTreeMap<str, str>, version: u64, check: bool }
     /// A new file into the blob store.
     SealFile { data: Vec<u8>, name: str, label: str, notes: str, folder: str }
     PeekFile { file: vault.entry.FileRef }
@@ -139,6 +139,8 @@ pub struct State {
     taken: bool = false
     /// The logins that share a password, by id.
     same: Vec<Vec<str>> = []
+    /// It is to be made at the next turn.
+    report_due: bool = false
     /// The entries the report is of: the number of the core's list of them.
     report_of: u64 = 0
     /// And the breach check's replies it was made with (`app.system.Breach.version`).
@@ -235,7 +237,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .Move { from, to } => app.move_folder(mut s, from, to)?,
         .Place { id, folder } => app.place(mut s, id, folder)?,
         .Retire { id } => app.retire(mut s, id)?,
-        .Delete { id } => { app.delete_entry(mut s, id)?; s.fill() }
+        .Delete { id } => app.delete_entry(mut s, id, .Nothing),
         .OpenSite { id } => {
             let .Some(i) = s.entry(id) else { return }
             let .Some(url) = app.site_url(s.open.contents.entries[i]) else { return }
@@ -251,8 +253,10 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
 /// On a thread of its own.
 pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move j {
-        .Report { of, now, logins, used, ranges, version, check } => {
-            let all = move logins
+        .Report { of, now, entries, used, ranges, version, check } => {
+            let b = move entries
+            let all = app.report_logins(b)
+            b.zeroize()
             defer app.wipe_logins(mut all)
             let r = app.health_with(all, used, now, ranges)
             let same = app.b.groups(r, all)
@@ -344,7 +348,7 @@ pub fn drop_answer(move a: Answer) {
 pub fn filled(mut s: app.App) {
     app.lay_out_files(mut s)
     if s.open.there() && s.items.noted != s.open.unlocked { s.items.noted = s.open.unlocked; if s.flow.peer != 0 { s.todo.push(.Items { work: .NoteUnlock }) } }
-    app.ask_report(mut s)
+    app.report_later(mut s)
     if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
 }
 
