@@ -1,0 +1,17 @@
+wait	locked	8
+press	Add vault
+press	This computer, a phone
+type	Vault name	bench vault one
+type	Vault name again	bench vault one
+press	Create vault
+wait	showqr	10
+savekey	/x/two.png
+wait	emergencyformtrue	30
+press	Saved on my other device
+wait	unlocked	5
+sleep	4
+benchlogins	COUNT
+waitentries	COUNT	60
+sleep	3
+press	Lock
+wait	locked	60

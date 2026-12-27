@@ -1,0 +1,32 @@
+wait	locked	8
+time	launched	state
+press	Unlock
+wait	namefalse	3
+type	Vault name	bench vault one
+time	unlock 1: name entered to code shown	press	Unlock
+wait	hosting	10
+savekey	/x/code.png
+time	unlock 2: code answered to list shown	wait	unlocked	60
+waitentries	COUNT	5
+sleep	6
+time	list: open one letter (A)	nav	letter:A
+time	list: close it	nav	letter:A
+time	search: first key ("a")	nav	query:a
+time	search: "am"	nav	query:am
+time	search: "amber"	nav	query:amber
+time	search: matches every login ("mail")	nav	query:mail
+time	search: cleared	nav	query:
+time	list: every row (All)	press	All
+time	list: a step of the wheel in All	wheel
+time	login: opened	openentry	amber0.example
+time	login: its password copied	press	Copy Password
+nav	back
+nav	add
+type	#0	new-one.example
+type	#1	ada
+type	#2	Test-1!new
+time	login: a new one saved	press	Save
+waitentries	MORE	20
+sleep	3
+time	lock	press	Lock
+wait	locked	60

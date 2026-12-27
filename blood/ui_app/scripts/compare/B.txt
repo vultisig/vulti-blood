@@ -1,0 +1,5 @@
+wait	locked	8
+waitfile	/x/code.png	60
+time	answered	drop	/x/code.png
+wait	unlocked	60
+end

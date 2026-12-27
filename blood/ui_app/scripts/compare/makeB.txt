@@ -1,0 +1,8 @@
+wait	locked	8
+waitfile	/x/two.png	30
+drop	/x/two.png
+wait	emergencyformtrue	30
+press	Saved on my other device
+wait	unlocked	5
+press	Lock
+wait	locked	5

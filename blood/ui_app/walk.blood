@@ -25,6 +25,8 @@ pub struct Walk {
     /// Says how long each line took, from this many milliseconds on.
     times: bool = false
     least: i64 = 50
+    /// `time`: its command is drawn once, and what is left to do then waits.
+    once: bool = false
     width: f32 = 1000.0
     height: f32 = 700.0
 }
@@ -107,6 +109,7 @@ pub fn Walk.draw(mut w: Walk) {
 pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     for _ in 0..16 {
         w.draw()
+        if w.once { return }
         if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
         app.work(mut w.s)
         w.forget_drawn()
@@ -220,17 +223,37 @@ fn Walk.nav(mut w: Walk, to: str) -> str {
         w.s.fields[app.SEARCH].set(to[6..])
         w.s.anew()
     }
+    else if to.starts_with("letter:") { w.s.path = []; w.send(.Letter { letter: to[7..].clone() }) }
     else if to == "sort:recent" { w.send(.Sort { by: list_model.CHANGED }) }
     else { return "no such page here" }
     ""
 }
+
+const BENCH: [str; 26] = ["amber", "bridge", "copper", "delta", "ember", "falcon", "garnet", "harbor", "island", "juniper", "kettle", "lantern", "meadow", "nickel", "orchid", "pepper", "quartz", "ribbon", "saddle", "timber", "umbra", "velvet", "walnut", "xenon", "yarrow", "zephyr"]
 
 /// One line of a script: whether it went well, and what is said of it.
 fn part(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
 
 pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
     let a = raw.split("\t")
+    // time NAME COMMAND...: what a person waits for (compare.sh). Nothing else is left to do when it begins.
+    if a[0] == "time" {
+        w.settle()
+        w.once = true
+        let from = std.sys.Clock.wall().ns
+        let (ok, said) = w.run_line(std.text.join(a[std.num.min(2, a.len())..].to_vec(), "\t"))
+        let drawn = std.sys.Clock.wall().ns
+        w.once = false
+        w.settle()
+        let to = std.sys.Clock.wall().ns
+        return (ok, "$said\ntime\t${part(a, 1)}\t${(drawn - from) / 1000}\t${(to - from) / 1000}\t${from / 1000}\t${to / 1000}\n")
+    }
     w.settle()
+    w.run_line(raw)
+}
+
+fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.sys.Clock } {
+    let a = raw.split("\t")
     match a[0] {
         // Another device may be at work: what a script waits for has happened, or comes by the link.
         "wait" => { w.until(part(a, 2), |s| { for k in part(a, 1).split(",") { if k == s.screen.kind() { return true } }; false }); for k in part(a, 1).split(",") { if k == w.s.screen.kind() { return (true, "") } }; (false, if w.s.screen is .Failed { why } { "failed screen: $why" } else { "" }) }
@@ -270,6 +293,20 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.send(.Image { bytes: b })
             w.settle()
             (true, "")
+        }
+        // benchlogins COUNT: the made-up logins of the Swift app's own run (reports/handoff/mac/baseline-time/BaselineDriver.swift), one save.
+        "benchlogins" => {
+            let all: Vec<vault.entry.Entry> = []
+            for i in 0..std.num.parse_u64(part(a, 1)) ?? 1 {
+                let site = i * 4 / 5
+                let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_new_login("${BENCH[site % 26]}$site.example", "user${i % 97}@mail.example", "Test-$i-${BENCH[i % 26]}-${BENCH[i / 26 % 26]}!", "", 1, [0], "", w.s.now - i, mut out))? } catch { e => return (false, e.why) }
+                let r = mac.wire.In.new(b)
+                if r.entry() is .Some(e) { all.push(e) }
+            }
+            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { e => "refused: ${e.why}" }
+            w.s.fill()
+            w.settle()
+            (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
         }
         // addmany COUNT PREFIX: one save of that many made logins.
         "addmany" => {
