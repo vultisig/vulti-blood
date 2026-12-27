@@ -1281,7 +1281,8 @@ in speed.
 **77/79, the owner's first try by hand** (27 Dec about 15:15 UTC, the bundle from `dc1a95b9` with `a350b25c`, opened by the
 Mac after quitting the morning's copy; his test vault's files and keychain items in place): his words: "I still can't
 drag the code or key out". That is row 127, known as not built in the Blood app: he asks for it, so it is wanted, not
-optional. Nothing said yet of the other three (inside the list, files on, key or code on).
+optional. Of the other three (inside the list, files on, key or code on) he then said: "rest works" (how many tries each he
+did not say).
 
 ## Needs the owner
 
