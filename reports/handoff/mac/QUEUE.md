@@ -595,6 +595,24 @@ anywhere.
     cut of a REVEALED password put on the clipboard (concealed, this
     Mac only, cleared after its time), and that behind dots both are
     refused. Before 39, 48, 31, 32.
+63. **Upstream feature requests (decision 47; ON THE OWNER'S WORD TO
+    YOU, as always for a public post)**: `reports/fork/upstream-issues-ui/post/`
+    at main `36157676` or later: ORDER.md (the table), the texts,
+    post-ready.sh, posted.tsv. 20 are READY. FIRST read upstream's
+    issues 352, 3000, 4259, 4314 and 4260 (the cloud could judge
+    duplicates by titles only) and add a11y-2-actions, render-1-pacing,
+    secure-1-secret-text and system-3c-open-links to READY only where
+    the issue does not ask for the same; look also for new issues of
+    the last hours. The correction for issue 13 (13-comment-for-8569.md)
+    is NOT cleared: the owner has not said yes to it. No commit message
+    names an issue (posted.tsv is a file: fine).
+64. **Pull before timing again**: `mac/differential/speed.sh` ran the
+    OLD program when a library was rebuilt into a folder used before
+    (mended on main, the Mac library's commit "a first reconcile opens
+    its records on all cores"). Say which of your speed-mac figures were
+    taken after a rebuild into the same folder. Then time the first
+    reconcile at 10,000 logins (Linux: 0.79 s, was 3.4; the Rust 6.0)
+    and the app's "10,000 logins shown after".
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
