@@ -1549,6 +1549,33 @@ Control: the same test against the parent commit's `VBRuntime.swift` fails 11 of
 Android (no NDK set), `bench`; `mac/swift/DropIn/vulti_ffi.swift` and `mac/swift/Sources/VultiBlood/VBRuntime.swift`
 are changed by the commit but not built by this script.
 
+**94, 97, 93** (Mac, 27 Dec night; main `274ccd4a`): `ui/system-mac-10.md`, `i18n-mac.md`, `size-mac.md` and folders.
+94: **YES, move ui-all to `e7ba34a6`.** `sysprobe check` on it: 74 ok, 0 failed, twice. With a helper of the Mac's own
+that really takes the keys (120 pulls, 200 clicks a toolkit): `93b6799b` lost 39 pulls and 8 clicks, EVERY one with a
+`windowDidResignKey:` between press and release, none without; `e7ba34a6` lost 0 and 0 (30 pulls and 10 clicks kept
+through a resign). With only the resign and become-key messages sent: old lost 42 pulls and 26 clicks, new kept 43
+and 22, lost none. With nothing taking the keys: pulls lost 2 of 120 (old) and 1 of 120 (new), clicks 0 of 200 each:
+the stand-in's fault (macOS gave its posted events another place). One loss unexplained: a pull on `e7ba34a6`, no
+resign, program stalled at a load of 108, not seen again in 360 pulls. Events were posted by the program, not a hand.
+97: **`bundle.sh --screens` works, no mend.** Bundle 16,609,547 bytes in 8 files (was 17,620,896; 1,011,349 less);
+`words.pack` 217,540 where ten JSON files were 1,292,540. On screen in German and Japanese (locked home, Settings,
+plurals right; pictures in the folder), set by `AppleLanguages` in the scratch copy's own settings. Load of one
+language 224 to 248 microseconds from the pack, 263 to 286 from JSON (load 9.3). `checks/i18n/run.sh` exit 0, five
+broken copies caught. Not covered: the app's own call for the language list; the other eight languages on screen.
+93: the program is 15,757,286 bytes; `__TEXT` 15,424,108. By part: the app 5,050,121 (32.6 %: state and work
+3,189,053, screens 1,720,546, the walk's test driver 75,326); the core's ports 3,064,903 (19.8 %); Blood's std
+2,701,756 (17.4 %; cryptography 362,823); `pkg/ui` 1,657,505 (10.7 %: Blood 1,111,599, the Mac's C with Metal and text
+545,906); network 838,464 (5.4 %: tailcat 701,204, near by 137,260); Blood's runtime 794,702 (5.1 %); `pkg/image`
+609,566 (3.9 %); `ui_shell`, cbor, `ui_keys` 248,593; linker, trap records, padding 544,670. By kind: code 12,042,252;
+unwind 1,164,788; trap records 1,305,881; data 997,359. Tables 703,702 (suffix list 216,311, shaders 166,446, curves
+and ciphers 107,432, word lists 52,736). Generic copies: 1,103 names with several bodies, 2,627,668 bytes beyond the
+largest of each (a ceiling; std's sort 654,408 in 684 bodies). No iroh symbols. `vulti-mcp` 355,216 and
+`vulti-native-host` 338,352: 94 and 96 % Blood's runtime and std. The 20 largest symbols are in the report.
+**The owner (27 Dec about 19:10 UTC): "spool up an agent and hillclimb a binary size optimisation for mac app".** Begun
+on branch `vulti-wip/mac-size` (the Mac pushes it as it grows): build and link settings, stripping, dead code, tables,
+duplicate code; no cryptography, behaviour or look changed; a step that slows the owner's paths by over 3 % is not
+kept; toolkit and compiler steps come as measured diffs.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

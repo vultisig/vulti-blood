@@ -1,0 +1,58 @@
+segments {'__TEXT': 262958, '__DATA_CONST': 736, '__DATA': 304, 'zero fill': 1736}
+   __TEXT __text 222492
+part                                                      code   unwind    traps     data        all     %
+std.rt (the runtime's Blood half)                       137924        0    21140     1505     160569  60.8
+std: the rest                                            60524        0    12572      392      73488  27.8
+Blood's runtime and type glue                            17356        0        0     1140      18496   7.0
+native                                                    3592        0      108      357       4057   1.5
+relay                                                     2584        0      236       25       2845   1.1
+pkg/ui, the C of the Mac (window, Metal, text)             512        0        0     1912       2424   0.9
+trap records of functions with no symbol                     0        0     1181        0       1181   0.4
+other texts                                                  0        0      333        0        333   0.1
+linker (stubs, unwind index, selectors)                      0        0        0      292        292   0.1
+texts and constants of several parts                         0        0        0      241        241   0.1
+texts and constants that nothing names                       0        0        0       64         64   0.0
+padding                                                      0        0        0        8          8   0.0
+sum 263998
+groups [("std.rt (the runtime's Blood half)", 160569), ('std', 73488), ("Blood's runtime and type glue", 18496), ('native', 4057), ('relay', 2845), ('pkg/ui, the C of the Mac (window, Metal, text)', 2424), ('trap records of functions with no symbol', 1181), ('other texts', 333), ('linker (stubs, unwind index, selectors)', 292), ('texts and constants of several parts', 241), ('texts and constants that nothing names', 64), ('padding', 8)]
+tables of 1,000 bytes or more 0
+largest
+4620 __text std: the rest _blood$std.run_child$637be7ce96c3189bf6fcd4ab75d74a87
+3624 __text std.rt (the runtime's Blood half) _blood$std.rt.WidthController.step$48714fdcfaba50270273b3bc34322b7d
+3560 __text native _blood$native_host_native_host.main$89e13c3fa8506079f5a8c5423b589dbb
+3404 __text std.rt (the runtime's Blood half) _blood$std.rt.pool_rescue_loop$04ab8d2c6be9b5641abf0741f40129b2
+3184 __text Blood's runtime and type glue l___blood_unwind_write_body
+1640 __text std: the rest _blood$std.validate_utf8_nonascii$aef21c15d11d27406c95dface774d28b
+1356 __text std.rt (the runtime's Blood half) _blood$std.rt.blocking_run_node_exec$e9d1ed535dfb2d9f500b7ccc31846b4b
+1344 __text std.rt (the runtime's Blood half) _blood$std.rt.pool_wake_or_spawn_on$bba63a6a0f4af20f6e1847b27f0dc47d
+1276 __text std: the rest _blood$std.sys.SystemFs_c32d5ec083ca6846c8fc8283f603a316a09a40cb1193e21$b2afbe07baf0a1b1b7f0a9ebea007d3d
+1132 __text std: the rest _blood$std.abandon$cdecfbed69c5cdd21eef22c791c755be
+1104 __text relay _blood$relay_relay.member$f8938d981987c3be3d1c9d2235a49901
+1076 __text std.rt (the runtime's Blood half) _blood$std.rt.pool_inj_take_batch_on$3b06feb69fa7383f08ee81fd07f5fb6a
+one name, several bodies: 32 names, 109 bodies, 19312 bytes; beyond the largest of each 2632
+   356 5 676 std.sys.Poll.Live
+   224 2 1040 std.rt.rt_sanitize_init
+   220 7 3624 std.rt.pool_rescue_loop
+   208 3 1008 std.rt.lockdep_ensure_graph
+   208 3 312 std.buf.reserve
+   132 4 456 std.rt.pool_retire_stranded_jobs_with
+   128 4 224 std.os.settle
+   124 2 336 std.rt.pool_env_limit_darwin_proc
+   112 8 640 std.rt.pool_worker_run
+   92 4 404 std.rt.pool_try_spawn_replacement_guarded
+   68 3 324 std.rt.blocking_spawn_guarded
+   64 2 336 std.rt.blocking_wait
+   60 6 492 std.rt.blocking_worker_main_on
+   60 3 384 std.rt.pool_rescue_wake_parked_waiters
+   60 2 408 std.rt.lockdep_ensure_atfork_impl
+   56 5 536 std.rt.pool_rescue_main
+   52 2 352 std.rt.guard_ensure
+   48 6 776 std.rt.pool_worker_abort_cleanup_with
+   44 2 372 std.rt.blocking_help_own
+   40 3 992 std.rt.pool_run_on_exec
+   40 3 888 std.rt.pool_worker_loop_body
+   36 3 764 std.rt.pool_worker_recover
+   36 3 564 std.rt.blocking_worker_recover
+   32 2 188 std.rt.pool_retire_slot_on
+   28 4 48 std.os.interrupted
+one source file carried in several ports: 0 functions, beyond the largest of each 0
