@@ -626,7 +626,9 @@ fn camera_page(s: App, mut v: ui.View<Msg>, title: str, under: str, c: app.look.
 
 /// How a key is read back: its image, or the camera; the way of the kind that is looked for comes first (EmergencyViews.swift:615).
 fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
-    if s.w >= 600.0 { v.row("ways", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
+    // Side by side where both have room: Scan is 240 wide, the other its words with their sign and arrow, 24 beside them.
+    let image = v.measure_text(s.t("Choose image"), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 41.0
+    if s.w >= 240.0 + 12.0 + image + 48.0 { v.row("ways", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
     else { v.col("ways", ui.Box { gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
 }
 fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
