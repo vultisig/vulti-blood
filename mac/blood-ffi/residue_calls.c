@@ -23,6 +23,32 @@ static uint8_t *out;
 static void wipe(void *p, size_t n) { volatile uint8_t *v = p; while (n--) *v++ = 0; }
 __attribute__((noinline)) static void clean(void) { uint8_t deep[300000]; wipe(deep, sizeof deep); __asm__ volatile("" : : "r"(deep) : "memory"); }
 
+/* While a call runs, a block that is freed is held as it was left, and given back after the look, overwritten: else the next block may be laid
+ * over a copy before anybody looks, and whether one is hangs on what ran before (reports/windows/core.md found twelve arguments so). Blood's own
+ * store of small blocks is off for it, which Blood reads at its first call, while there is one thread. glibc alone; elsewhere as before. */
+#ifdef __GLIBC__
+#include <malloc.h>
+#include <stdatomic.h>
+extern void __libc_free(void *); extern void *__libc_realloc(void *, size_t);
+enum { HELD = 1 << 16 };
+static void *held_[HELD]; static atomic_int held, holding;
+void free(void *p) { int i; if (p && holding && (i = held++) < HELD) held_[i] = p; else __libc_free(p); }
+void *realloc(void *p, size_t n) {
+    if (!p || !n || !holding) return __libc_realloc(p, n);
+    void *q = malloc(n); size_t old = malloc_usable_size(p);
+    if (q) { memcpy(q, p, old < n ? old : n); free(p); }
+    return q;
+}
+static void hold(void) { held = 0; holding = 1; }
+static void holding_off(void) { holding = 0; }
+static int let_go(void) { holding = 0; int n = held < HELD ? held : HELD; for (int i = 0; i < n; i++) { wipe(held_[i], malloc_usable_size(held_[i])); __libc_free(held_[i]); } return n; }
+#else
+static void hold(void) {}
+static void holding_off(void) {}
+static int let_go(void) { return -1; }
+#endif
+static long all_held;
+
 typedef struct { int off, on; } Found;
 /* The last 16 bytes, which the allocator does not write over when it takes a block back. */
 static Found look(int k) {
@@ -48,12 +74,14 @@ static void one(int op, int arg, int k, int set, Found *worst) {
     for (int i = 0; i < FN[op].slices; i++) { int j = (set + i) % SETS; if (set < SETS) j = set; a[i] = (const uint8_t *)BESIDE[j].p; n[i] = BESIDE[j].n; }
     for (size_t i = 0; i < len[k]; i++) mine[i] = want[k][i] ^ MASK;
     a[arg] = mine; n[arg] = len[k];
-    clean(); Found was = look(k);
+    clean(); Found was = look(k); hold();
     int32_t got = FN[op].call(a, n, x, out, ROOM);
     uint64_t h = 0; if (got == 9 && !out[0]) memcpy(&h, out + 1, 8);
     wipe(mine, 96); wipe(out, ROOM);
     if (h) { vb_mac_object_end(h, out, ROOM); wipe(out, ROOM); }
+    holding_off();
     Found is = look(k); is.off -= was.off - 1; is.on -= was.on;   /* `mine` was there before */
+    all_held += let_go();
     if (is.off > worst->off) worst->off = is.off;
     if (is.on > worst->on) worst->on = is.on;
     free(mine);
@@ -83,12 +111,14 @@ static int within(int w, int op, Found *r) {
     memcpy(mine, WITHIN[w].before, b); for (size_t i = 0; i < len[k]; i++) mine[b + i] = want[k][i] ^ MASK;
     memcpy(mine + b + len[k], WITHIN[w].after, WITHIN[w].e);
     const uint8_t *a[6] = {(const uint8_t *)"\0\0\0\0", (const uint8_t *)"\0\0\0\0", 0}; size_t l[6] = {4, 4, 0}; a[WITHIN[w].arg] = mine; l[WITHIN[w].arg] = n; uint64_t x[8] = {WITHIN[w].arg ? 0 : 1000};   /* `now`; of pending_password whether it keeps the password */
-    clean(); Found was = look(k);
+    clean(); Found was = look(k); hold();
     int32_t got = FN[op].call(a, l, x, out, ROOM); int there = got > 0 && (got != 5 || out[0]);
     uint64_t h = 0; if (got == 9 && !out[0]) memcpy(&h, out + 1, 8);
     wipe(mine, 512); wipe(out, ROOM);
     if (h) { vb_mac_object_end(h, out, ROOM); wipe(out, ROOM); }
+    holding_off();
     Found is = look(k); r->off = is.off - was.off + 1; r->on = is.on - was.on;
+    all_held += let_go();
     free(mine); return there;
 }
 
@@ -97,6 +127,7 @@ int main(void) {
 #include "residue_calls_allowed.h"
         NULL };
     int bad = 0, calls = 0, left = 0;
+    setenv("BLOOD_RT_NOCACHE", "1", 1);
     out = calloc(1, ROOM); setvbuf(stdout, NULL, _IONBF, 0);
     for (int k = 0; k < KINDS; k++) { len[k] = strlen(plain_[k]); memcpy(want[k], plain_[k], len[k]); }
     for (int k = 0; k < KINDS; k++) { Found f = look(k); if (f.off || f.on) { printf("text %d is there before anything\n", k); return 1; } }
@@ -115,6 +146,8 @@ int main(void) {
         if (r.off > 0 || r.on > 0) { printf("  %-52s %d off, %d on   NOT ALLOWED\n", WITHIN[w].call, r.off, r.on); bad = 1; }
     }
     printf("%d arguments of %d calls, %d left something\n", calls, (int)OPS, left);
+    if (all_held >= 0) printf("%ld freed blocks were held for the look\n", all_held);
+    if (all_held >= 0 && all_held < 10000) { puts("Blood kept its freed blocks for itself"); bad = 1; }
     if (!bad) puts("all ended: of what is not allowed, nothing");
     return bad;
 }
