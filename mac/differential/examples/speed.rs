@@ -249,6 +249,11 @@ fn main() {
     t.row("loginsCsv, 1,000 logins", &mut || { black_box(logins_csv(all.clone())); }, &mut || { b("logins_csv").with(&[&whole], &[], whole.len()); });
 
     // Sites and files.
+    // Calls that write over their stack, since they are given a password, a code or a vault's name.
+    t.row("newLogin", &mut || { black_box(new_login("bank.com".into(), "ann".into(), "a password".into(), "a note".into(), true, None, "".into(), 5)); },
+        &mut || { b("new_login").raw(&[b"bank.com", b"ann", b"a password", b"a note", &[0], b""], &[1, 5]); });
+    t.row("totpFromSecret", &mut || { black_box(totp_from_secret("GEZDGNBVGY3TQOJQ".into(), "Bank".into(), "ann".into()).unwrap()); }, &mut || { b("totp_from_secret").raw(&[b"GEZDGNBVGY3TQOJQ", b"Bank", b"ann"], &[]); });
+    t.row("normalizeVaultName", &mut || { black_box(normalize_vault_name("My Vault".into()).unwrap()); }, &mut || { b("normalize_vault_name").raw(&[b"My Vault"], &[]); });
     t.row("siteLabels", &mut || { black_box(site_labels("accounts.shop.example.co.uk".into())); }, &mut || { b("site_labels").raw(&[b"accounts.shop.example.co.uk"], &[]); });
     let megabyte: Vec<u8> = (0..1 << 20).map(|i: u32| (i.wrapping_mul(2654435761) >> 24) as u8).collect();
     t.row("sealFile, 1 MB", &mut || { black_box(seal_file(megabyte.clone()).unwrap()); }, &mut || { b("seal_file").with(&[&megabyte], &[], megabyte.len()); });

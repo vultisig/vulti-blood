@@ -178,6 +178,7 @@ pub fn vb_mac_quick_find_in_entries_ranked(entries: [u8], recent: [u8], query: [
 @inline(never)
 fn find_in_entries_(entries: [u8], recent: [u8], query: [u8], mut out: [u8]) -> i32 needs { vault.sites.Psl } {
     let (.Some(marked), .Some(q)) = (texts_of(recent), mac.slots.text(query)) else { return NONE }
+    defer std.text.zeroize(mut q)
     let .Some(all) = entries_of(entries) else { return NONE }
     defer mac.wire.wipe_all(mut all)
     match move try quick.find_in_entries_ranked(all, marked, q) {
@@ -295,6 +296,7 @@ fn looked(s: quick.Store, what: What, query: str, allow: [Vec<u8>], mut b: std.b
 /// The points of a call that only reads. No store is needed: what is in one changes no point.
 fn look_begin(what: What, query: [u8], mut out: [u8]) -> i32 {
     let .Some(q) = mac.slots.text(query) else { return NONE }
+    defer std.text.zeroize(mut q)
     let state = mac.slots.asking()
     let b = std.bytes.Bytes.new()
     let e: Option<quick.Error> = provide { mac.slots.Asking(state), List } {
@@ -308,6 +310,7 @@ fn look_begin(what: What, query: [u8], mut out: [u8]) -> i32 {
 @inline(never)
 fn look_finish(h: u64, what: What, query: [u8], allow: [Vec<u8>], answers: [u8], mut out: [u8]) -> i32 {
     let .Some(q) = mac.slots.text(query) else { return NONE }
+    defer std.text.zeroize(mut q)
     let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
     defer a.wipe()
     let state = mac.slots.first_turn()
@@ -325,7 +328,13 @@ fn look_finish(h: u64, what: What, query: [u8], allow: [Vec<u8>], answers: [u8],
 }
 
 @export("vb_mac_quick_store_get_begin")
-pub fn vb_mac_quick_store_get_begin(host: [u8], mut out: [u8]) -> i32 { look_begin(.Get, host, mut out) }
+pub fn vb_mac_quick_store_get_begin(host: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    quick_store_get_begin_(host, mut out)
+}
+
+@inline(never)
+fn quick_store_get_begin_(host: [u8], mut out: [u8]) -> i32 { look_begin(.Get, host, mut out) }
 
 @export("vb_mac_quick_store_get_finish")
 pub fn vb_mac_quick_store_get_finish(h: u64, host: [u8], answers: [u8], mut out: [u8]) -> i32 {
@@ -334,7 +343,13 @@ pub fn vb_mac_quick_store_get_finish(h: u64, host: [u8], answers: [u8], mut out:
 }
 
 @export("vb_mac_quick_store_find_begin")
-pub fn vb_mac_quick_store_find_begin(query: [u8], mut out: [u8]) -> i32 { look_begin(.Find, query, mut out) }
+pub fn vb_mac_quick_store_find_begin(query: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    quick_store_find_begin_(query, mut out)
+}
+
+@inline(never)
+fn quick_store_find_begin_(query: [u8], mut out: [u8]) -> i32 { look_begin(.Find, query, mut out) }
 
 @export("vb_mac_quick_store_find_finish")
 pub fn vb_mac_quick_store_find_finish(h: u64, query: [u8], answers: [u8], mut out: [u8]) -> i32 {
@@ -343,7 +358,13 @@ pub fn vb_mac_quick_store_find_finish(h: u64, query: [u8], answers: [u8], mut ou
 }
 
 @export("vb_mac_quick_store_find_with_files_begin")
-pub fn vb_mac_quick_store_find_with_files_begin(query: [u8], mut out: [u8]) -> i32 { look_begin(.Files, query, mut out) }
+pub fn vb_mac_quick_store_find_with_files_begin(query: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    quick_store_find_with_files_begin_(query, mut out)
+}
+
+@inline(never)
+fn quick_store_find_with_files_begin_(query: [u8], mut out: [u8]) -> i32 { look_begin(.Files, query, mut out) }
 
 @export("vb_mac_quick_store_find_with_files_finish")
 pub fn vb_mac_quick_store_find_with_files_finish(h: u64, query: [u8], answers: [u8], mut out: [u8]) -> i32 {
@@ -352,7 +373,13 @@ pub fn vb_mac_quick_store_find_with_files_finish(h: u64, query: [u8], answers: [
 }
 
 @export("vb_mac_quick_store_passkeys_begin")
-pub fn vb_mac_quick_store_passkeys_begin(rp_id: [u8], mut out: [u8]) -> i32 { look_begin(.Passkeys, rp_id, mut out) }
+pub fn vb_mac_quick_store_passkeys_begin(rp_id: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    quick_store_passkeys_begin_(rp_id, mut out)
+}
+
+@inline(never)
+fn quick_store_passkeys_begin_(rp_id: [u8], mut out: [u8]) -> i32 { look_begin(.Passkeys, rp_id, mut out) }
 
 /// SECRET: whole passkeys.
 @export("vb_mac_quick_store_passkeys_finish")
@@ -442,6 +469,11 @@ pub fn vb_mac_quick_store_upsert_begin(h: u64, host: [u8], credential: [u8], mut
 @export("vb_mac_quick_store_upsert_edit_begin")
 pub fn vb_mac_quick_store_upsert_edit_begin(h: u64, host: [u8], was_username: [u8], credential: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
+    quick_store_upsert_edit_begin_(h, host, was_username, credential, mut out)
+}
+
+@inline(never)
+fn quick_store_upsert_edit_begin_(h: u64, host: [u8], was_username: [u8], credential: [u8], mut out: [u8]) -> i32 {
     let .Some(was) = mac.slots.text(was_username) else { return NONE }
     save_begin(h, host, .Some(was), credential, mut out)
 }

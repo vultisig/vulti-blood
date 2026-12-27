@@ -319,3 +319,16 @@ pub fn put(b: [u8], mut out: [u8]) -> i32 {
     if b.len() > out.len() || b.len() > 2147483647 { return -2 }
     std.slice.copy_bytes(mut out, b).to_i32()
 }
+
+/// `unlock.cover_stack` for a call that goes a few kilobytes deep and is made in under two microseconds, which
+/// the whole 96 KiB would double: residue_calls.c looks whether this is enough of each that uses it.
+@inline(never)
+fn overwrite_some() -> u64 {
+    let below: [u8; 8192] = [0; 8192]
+    std.mem.volatile_zero(mut below)
+    let at: u64 = 4096
+    below[at.black_box() % 8192].to_u64().black_box()
+}
+
+@inline(always)
+pub fn cover_some() { let _ = overwrite_some().black_box() }

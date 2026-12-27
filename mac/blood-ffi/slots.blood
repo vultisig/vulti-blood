@@ -207,8 +207,17 @@ fn normal(name: str) -> Option<str> {
 
 @export("vb_mac_normalize_vault_name")
 pub fn vb_mac_normalize_vault_name(name: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    normalize_vault_name_(name, mut out)
+}
+
+@inline(never)
+fn normalize_vault_name_(name: [u8], mut out: [u8]) -> i32 {
     let .Some(n) = text(name) else { return NONE }
-    match normal(n) { .Some(it) => good(it, mut out), .None => bad_name(mut out) }
+    defer std.text.zeroize(mut n)
+    let .Some(it) = normal(n) else { return bad_name(mut out) }
+    defer std.text.zeroize(mut it)
+    good(it, mut out)
 }
 
 /// The point a slot is derived from.
@@ -241,18 +250,29 @@ fn slot_from(input: [u8], answers: Answers, mut out: [u8]) -> i32 {
 @export("vb_mac_vault_slot_derive_begin")
 pub fn vb_mac_vault_slot_derive_begin(name: [u8], mut out: [u8]) -> i32 {
     let .Some(n) = text(name) else { return NONE }
-    match normal(n) { .Some(it) => slot_point(it, mut out), .None => bad_name(mut out) }
+    defer std.text.zeroize(mut n)
+    let .Some(it) = normal(n) else { return bad_name(mut out) }
+    defer std.text.zeroize(mut it)
+    slot_point(it, mut out)
 }
 
 /// A new `VaultSlot`.
 @export("vb_mac_vault_slot_derive_finish")
 pub fn vb_mac_vault_slot_derive_finish(name: [u8], answers: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
+    vault_slot_derive_finish_(name, answers, mut out)
+}
+
+@inline(never)
+fn vault_slot_derive_finish_(name: [u8], answers: [u8], mut out: [u8]) -> i32 {
     let .Some(n) = text(name) else { return NONE }
+    defer std.text.zeroize(mut n)
     let .Some(a) = Answers.read(answers) else { return NONE }
     defer a.wipe()
     if out.len() < a.room() { return TOO_SMALL }
-    match normal(n) { .Some(it) => slot_from(it, a, mut out), .None => bad_name(mut out) }
+    let .Some(it) = normal(n) else { return bad_name(mut out) }
+    defer std.text.zeroize(mut it)
+    slot_from(it, a, mut out)
 }
 
 @export("vb_mac_vault_slot_decoy_begin")
