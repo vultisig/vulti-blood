@@ -47,7 +47,7 @@ f7a3a098). A TEST build of the Blood Mac app and of the iPhone simulator app, te
 memory: crash once by a bad pointer and once by a Swift `fatalError`, (a) as built today, (b) with `sigaction` handlers
 for SEGV, BUS, ILL, FPE, TRAP and ABRT that only `_exit`. Report for each: whether a new `.ips` file appears under
 `~/Library/Logs/DiagnosticReports` (or the simulator's), and what it holds as built (registers, stack words: search it
-for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3.
+for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3. The checklist is `reports/crash/switch-off.md` (main cccb4283), sections "Every platform", "macOS, iOS", "Watch": none of its Apple items is tried; prove first that handlers which only `_exit` leave no `.ips`.
 
 ## Done
 
