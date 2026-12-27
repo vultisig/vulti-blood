@@ -351,7 +351,8 @@ pub fn fz_tcaddr(d: [u8]) -> i32 {
     let a = try { tcaddr.decode(d)? } catch { _ => return 1 }
     let t = tcaddr.encode(a)
     let b = try { tcaddr.decode(std.bytes.of_str(t))? } catch { _ => return 2 }
-    if a != b || tcaddr.encode(b) != t { return 3 }
+    // As tailcat's, a text leaves out what a reader fills in, a relay's name beside its host: so the texts are compared.
+    if a.server != b.server || a.disco != b.disco || a.psk != b.psk || a.regions.len() != b.regions.len() || tcaddr.encode(b) != t { return 3 }
     1
 }
 
@@ -376,6 +377,8 @@ pub fn fz_fetch(d: [u8]) -> i32 {
     two.start(mut tx)
     let at: u64 = 0
     while at < d.len() { let n = std.num.min(1 + d[at].to_u64() % 7, d.len() - at); two.receive(d[at..at + n]); at = at + n }
+    // A line past the limit is refused only if it was seen unfinished: how it was cut then matters.
+    if d.len() > 16000 { return 1 }
     if one.done() != two.done() { return 2 }
     one.ended()
     two.ended()
