@@ -146,6 +146,28 @@ Tests only on Linux, which has no guarded clipboard: there a copy is refused. In
    **which thread's** stack: the system's own event thread is out of reach.
 3. The note after a sheet: VoiceOver or `notes_ax` finds the whole text at once.
 
+**What is still left out of a typed secret**, and nothing says so on the screen:
+
+| | Who meets it | What is lost | `NSSecureTextField` |
+|---|---|---|---|
+| Half a character (a surrogate) whose other half never comes | a program that posts broken text; no keyboard and no paste makes one | that half, which is no character | not known: please post one alone, then letters |
+| U+F700 to U+F747 | a program that posts these as text. On a keyboard they are what AppKit reports for arrows, F-keys, Home and the like | the character. A password that has one, made elsewhere, can still be pasted | not known: please post U+F716 as text |
+
+If `NSSecureTextField` keeps one of them, say so: then ours is to do the same.
+
+## 9. What the fields cost, on both sides (decision 45)
+
+Same Mac, nothing else running, each three times. What Linux could measure is in `reports/ui/secure-cost.md`.
+
+```sh
+BLOOD_SRC="$BLOOD_SRC" sh blood/ui_secure/linux.sh cost      # plain, secret, secret_editor: no window, so without shaping and drawing
+BLOOD_SRC="$BLOOD_SRC" NOTES_OF=real sh blood/ui_secure/linux.sh notes
+swiftc -O blood/ui_secure/cost/appkit.swift -o target/appkit && target/appkit      # NSTextField, NSSecureTextField, NSTextView, in a window
+```
+
+The two sides are **not alike**: ours lack the window, AppKit's lacks the Markdown. For a fair pair, hold a key in the notes window (part 6) and in the Swift app's note with the same text, and take both programs' CPU time and
+memory (`footprint <pid>`). `appkit.swift` was never compiled: no Mac here.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program
