@@ -845,6 +845,13 @@ never compiled on a Mac): `reports/handoff/mac/ui/render.md` 5j, three points (t
 in `pages` on the way back; `pause` counts right). The lead frame, the covered arc's second try and BLOOD_UI_REST are
 out; the six late frames in sheet and lock stay as a listed difference. If good it goes into ui-all.
 
+**89. Files let go over an open sheet (2026-12-27; before 88, it holds what the owner's drags need).** `vultisig/blood`
+`vulti/ui-system` at `93b6799b` (= ui-all e78a75b4 + the mend of system-mac-8's fault + a click on a row that is also
+pulled): `UI_REV=93b6799b`, `sysprobe check` from main 3c213aee or later, 73 ok and 0 failed expected; in the app,
+files let go AT ONCE and after 0.6 s over Settings: both fly back, none lost; a click on a file's row in Files opens
+it (B's 029b0963 is on main). If good, say so and ui-all moves to it; the owner's next bundle is then built on it and
+on A's push (named when it lands) for the key or a code dragged OUT.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
