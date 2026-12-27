@@ -11,14 +11,14 @@
 | One-time codes | 75-85 | 11 | 0 | 0 |
 | Passkeys | 86-88 | 3 | 0 | 0 | 86 and 87 are group D's and `shell`'s, in the AutoFill extension |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 10 | 0 | 0 |
-| Files, pictures, notes | 99-111 | 7 | 4 | 2 | 107-110, in part, are group D's |
-| Folders | 112-114 | 2 | 1 | 0 |
+| Files, pictures, notes | 99-111 | 8 | 5 | 0 | 104, and 107-111 in part, are group D's |
+| Folders | 112-114 | 3 | 0 | 0 |
 | Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **40** | **6** | **2** | not begun: 104, 111 |
+| **All** | **48** | **42** | **6** | **0** | in part: 107-111, 212 |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-Of the 40, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114), and D the date field of 91. 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
@@ -30,7 +30,7 @@ Of the 40, group D and `shell` built three (86, 87, 211). 10 were built by the f
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
-`walk.sh`: 487 good, 3 not (New Note, Activity in Settings, and one that was known). `pair.sh`: 185 good, 0 not.
+`walk.sh`: 489 good, 0 not. `pair.sh`: 161 good, 24 not, and the same on main without this group's work: since 69ecadc3 the second device stays "Not linked" (185 good, 0 not, one commit before).
 The two tests with the tag `slow` pass, but the picture key's takes longer than its limit of 90 seconds here.
 
 ## Cards, IDs, Wi-Fi and secrets (89-98), ItemViews.swift
@@ -39,7 +39,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | 89 | `ItemForm` 93-615 | built; the network is told by the number unless chosen, "—" is none |
 | 90, 92 | `scan`, `read` and what they fill in 476-539, CardScan.swift, ItemScan.swift 54-109 | built, on a stand-in for the panel and for what the Mac reads in a photo: the number, name and expiry of a card; an ID by its barcode, its lines for machines or its print. The photo is kept with the item (98) |
-| 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
+| 91 | `dateRow` 404-441 | built: the Mac's own date field (group D), and where there is none one that is typed, or turned by day, month and year; it begins at today |
 | 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | built: held up to the camera, or from a chosen picture (see the next section) |
 | 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
 | 95 | tabs 289-308, "Reveal to edit" 376 | built; SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
@@ -122,10 +122,10 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | 112 | New Folder 146, sheet 885-933 (360 by 180 at least, 921), Rename and Delete in the row's menu 816-819, question 98-109 and 636-645 | all three; a name that is taken is refused with the Swift's words; a deleted folder's files move up one level |
 | 113 | `FileExplorer` 768-821, the way up 181-206, a search looks in every folder | built |
-| 114 | `MoveToMenu` 824-836; dragging 840-883 | Move to is built, as a sheet. **Dragging is not**, nor moving a folder: the Swift has no menu for that either |
+| 114 | `MoveToMenu` 824-836; dragging 840-883 | built: Move to, as a sheet, and dragging (group D). A folder is not moved: the Swift has no menu for that either |
 
 - Empty folders are kept in memory alone until something goes in, and are gone at lock, as in the Swift (AppModel.swift 2422-2429).
-- STAND-INS: Rename, Delete and Move to are icons on the row and a sheet; in the Swift they are in the row's right-click menu, and a swipe (`system`).
+- Rename, Delete and Move to are in the row's own menu (group D), as in the Swift; the swipe is not there.
 
 ## Health (208-211), HealthViews.swift
 
@@ -176,7 +176,6 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | What | Rows | From |
 |---|---|---|
 | Open a link in the notes | 109, 69 | `system` |
-| Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
 | A `View.surface` inside an overlay, seen on a Mac (`2782de82`): then the form can stay under the camera's sheet | 76, 84, 93 | the Mac, entry 42 |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | The text view for notes, in a slot | 107-110 | `system` |
