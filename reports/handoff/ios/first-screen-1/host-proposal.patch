@@ -1,0 +1,39 @@
+--- a/pkg/ui/ios/BloodViewController.m	2026-12-27 21:43:27
++++ b/pkg/ui/ios/BloodViewController.m	2026-12-27 21:43:27
+@@ -2,6 +2,8 @@
+ #import "BloodApp.h"
+ #import "../mac/ui_abi.h"
+ #import <QuartzCore/CAMetalLayer.h>
++// PROPOSAL (first-screen-1): blood_ui_system_{set,get} from the shared header, with its stubs for a host that has no native half.
++#include "ui_system.h"
+ 
+ // HostEvent on the wire: points in sixteenths, time in monotonic ns.
+ enum { Tick = 1, Resize, Move, Down, Up, Scroll, Key };
+@@ -92,6 +94,27 @@
+ 
+ uint64_t blood_ui_toggle_fullscreen(uint64_t h) { (void)h; return 0; }
+ 
++// PROPOSAL (first-screen-1): the Mac shell's bodies, over this surface's renderer. The app's pictures (the key's picture, QR codes) need them.
++uint64_t blood_ui_image(uint64_t h, uint64_t image, const uint8_t *rgba, uint64_t rgba_len, uint64_t w, uint64_t ht) {
++    BloodSurface *s = surface(h);
++    if (!s || !s.renderer || image > UINT32_MAX || w > UINT32_MAX || ht > UINT32_MAX) return 0;
++    @autoreleasepool { return ui_metal_upload_image(s.renderer, (uint32_t)image, rgba, rgba_len, (uint32_t)w, (uint32_t)ht); }
++}
++uint64_t blood_ui_image_release(uint64_t h, uint64_t image) {
++    BloodSurface *s = surface(h);
++    if (!s || !s.renderer || image == 0 || image > UINT32_MAX) return 0;
++    ui_metal_release_image(s.renderer, (uint32_t)image);
++    return 1;
++}
++
++// PROPOSAL (first-screen-1): the Mac shell's body, over this surface's renderer. Without it the smallest program does not link.
++uint64_t blood_ui_field_offsets(uint64_t h, const uint8_t *text, uint64_t len, float size, uint64_t face,
++                                const uint64_t *bytes, uint64_t count, float *out, uint64_t cap) {
++    BloodSurface *s = surface(h);
++    if (!s || !s.renderer) return 0;
++    @autoreleasepool { return ui_metal_field_offsets(s.renderer, text, len, size, face, bytes, count, out, cap); }
++}
++
+ uint64_t blood_ui_present_frame(uint64_t h, const QuadInst *q, uint64_t nq, const TriInst *tri, uint64_t nt,
+     const IconRun *icons, uint64_t ni, const TextRun *runs, uint64_t nr, const uint8_t *bytes, uint64_t nb,
+     const StrokeInst *lines, uint64_t nl, const ImageInst *images, uint64_t nm, const ClipRect *clips, uint64_t nc,

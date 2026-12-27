@@ -1,0 +1,10 @@
+// The smallest Blood UI program for the toolkit's iOS host. A probe, not a product.
+Package {
+    name: "probe"
+    caps: []
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+    ]
+    ffi: Ffi { symbols: ["blood_ios_*"] }
+}
