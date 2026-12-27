@@ -6,6 +6,8 @@
 #   linux.sh ax      the accessibility bridge with a shown secret, over a stand-in for AppKit (needs GCC's libobjc)
 #   linux.sh keys    the Mac shell's event pump with several keys waiting at once, over the same stand-in: a key goes
 #                    to the field that has the focus when its turn comes
+#   linux.sh loop    the app's loop with many keys waiting at once: each lands where the keys before it put the focus; says how
+#                    many frames it waited for (LOOP_FAST=1 wants few)
 #   linux.sh words   what the Linux host's text caches keep after `forget_drawn`, with the real HarfBuzz, FreeType and Fontconfig
 #                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
@@ -40,6 +42,37 @@ probe)
     mkdir "$work/obj"
     for f in "$work"/ir/*.ll; do clang --target=arm64-apple-macos15.0 -w -c -x ir "$f" -o "$work/obj/$(basename "$f").o"; done
     echo "probe: $(ls "$work/obj" | wc -l) objects for arm64 macOS; Apple's compiler has the Objective-C and the link left" ;;
+loop)
+    . "$here/workspace.sh"; probe_workspace "$work"
+    cp -R "$here/loop" "$work/keyloop"
+    sed -i 's/"uisec", "cost"/"pkg\/ui\/app", "keyloop"/' "$work/workspace.blood"
+    grep -vE 'test_deps:|name: "tests"' "$BLOOD_SRC/pkg/ui/app/package.blood" > "$work/pkg/ui/app/package.blood"
+    # The host made up here takes the place of these functions of the build without a display.
+    sh=$work/pkg/ui/linux/shell_linux.c; cp "$here/loop/key_host.h" "$work/pkg/ui/linux/"
+    { for f in capabilities now_ns open poll poll_live present_frame set_ime_cursor ime_commit system_get; do echo "#define blood_ui_$f left_out_$f"; done; cat "$sh"
+      for f in capabilities now_ns open poll poll_live present_frame set_ime_cursor ime_commit system_get; do echo "#undef blood_ui_$f"; done; echo '#include "key_host.h"'; } > "$sh.new"
+    mv "$sh.new" "$sh"
+    (cd "$work" && blood build keyloop.main --release -o "$work/loop" >/dev/null)
+    bad=0; tab=$(printf '\t'); nl='
+'
+    lands() { # name, Tabs before, keys, what the app must hold at the end
+        got=$(KEYS_TABS=$2 KEYS=$3 "$work/loop" 2>&1) || true
+        if echo "$got" | grep -q ' 0 to the wrong kind' && [ "$(echo "$got" | tail -1)" = "app: $4" ]; then echo "PASS $1:$(echo "$got" | sed -n 's/^host: [0-9]* keys, 0 to the wrong kind of field,//p')"
+        else echo "FAIL $1"; echo "$got"; bad=1; fi
+    }
+    letters=$(printf '%0300d' 0 | tr 0 x)
+    lands "Tab" 2 "ab$tab*correct horse" "name , code ab, password correct horse"
+    lands "a full field" 2 "1234*hunter2" "name , code 1234, password hunter2"
+    lands "Tab there and Tab back" 2 "ab$tab*hun*$tab" "name , code ab, password hun"
+    KEYS_LATE=1; export KEYS_LATE; lands "a field not there yet" 1 "me$nl*hunter2" "name me, code , password hunter2"; unset KEYS_LATE
+    KEYS_TWO=1; export KEYS_TWO; lands "two windows" 2 "ab$tab*hunter2" "name , code ab, password hunter2"; unset KEYS_TWO
+    lands "300 letters and a Tab" 1 "$letters${tab}pw" "name $letters, code pw, password "
+    if [ -n "${LOOP_FAST:-}" ]; then
+        # The screen still moves while they come in, and they do not wait for it one by one.
+        n=$(echo "$got" | sed -n 's/.*field, \([0-9]*\) frames.*/\1/p')
+        if [ "$n" -ge 2 ] && [ "$n" -le 60 ]; then echo "PASS few frames: $n"; else echo "FAIL few frames: $n"; bad=1; fi
+    fi
+    exit $bad ;;
 words)
     src=$BLOOD_SRC/pkg/ui/linux; cd "$here/linux_text"
     for f in words.c "$src/wgpu_linux.c"; do
