@@ -1,0 +1,656 @@
+diff --git a/apple/AutoFill/AutoFill.entitlements b/apple/AutoFill/AutoFill.entitlements
+index 356d1f2..5dc8ccd 100644
+--- a/apple/AutoFill/AutoFill.entitlements
++++ b/apple/AutoFill/AutoFill.entitlements
+@@ -6,11 +6,11 @@
+ 	<true/>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
+-		<string>group.org.vulti.app.shared</string>
++		<string>group.org.vulti.blood.shared</string>
+ 	</array>
+ 	<key>keychain-access-groups</key>
+ 	<array>
+-		<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++		<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ 	</array>
+ </dict>
+ </plist>
+diff --git a/apple/AutoFill/Info.plist b/apple/AutoFill/Info.plist
+index 52beb7a..ad9ee1b 100644
+--- a/apple/AutoFill/Info.plist
++++ b/apple/AutoFill/Info.plist
+@@ -64,6 +64,6 @@
+ 	<key>NSFaceIDUsageDescription</key>
+ 	<string>Vulti checks it is you before filling a login.</string>
+ 	<key>VultiSharedKeychainGroup</key>
+-	<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ </dict>
+ </plist>
+diff --git a/apple/Phone/Info.plist b/apple/Phone/Info.plist
+index aa8afcd..7f52882 100644
+--- a/apple/Phone/Info.plist
++++ b/apple/Phone/Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+ 	<key>CFBundleDisplayName</key>
+-	<string>Vulti</string>
++	<string>Vulti Blood</string>
+ 	<key>CFBundleDocumentTypes</key>
+ 	<array>
+ 		<dict>
+@@ -55,7 +55,7 @@
+ 			<key>CFBundleTypeRole</key>
+ 			<string>Editor</string>
+ 			<key>CFBundleURLName</key>
+-			<string>org.vulti.otpauth</string>
++			<string>org.vulti.blood.otpauth</string>
+ 			<key>CFBundleURLSchemes</key>
+ 			<array>
+ 				<string>otpauth</string>
+@@ -72,7 +72,7 @@
+ 	<string>Vulti checks that your watch is near when it helps you unlock.</string>
+ 	<key>NSBonjourServices</key>
+ 	<array>
+-		<string>_vulti._tcp</string>
++		<string>_vultiblood._tcp</string>
+ 	</array>
+ 	<key>NSCameraUsageDescription</key>
+ 	<string>Vulti scans the code on your other device, reads a card or an ID you add from a photo, and takes photos you add to the vault.</string>
+@@ -95,6 +95,6 @@
+ 		<string>UIInterfaceOrientationPortrait</string>
+ 	</array>
+ 	<key>VultiSharedKeychainGroup</key>
+-	<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ </dict>
+ </plist>
+diff --git a/apple/Phone/VultiPhone.entitlements b/apple/Phone/VultiPhone.entitlements
+index 2ea0d40..dc43612 100644
+--- a/apple/Phone/VultiPhone.entitlements
++++ b/apple/Phone/VultiPhone.entitlements
+@@ -12,12 +12,12 @@
+ 	<true/>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
+-		<string>group.org.vulti.app.shared</string>
++		<string>group.org.vulti.blood.shared</string>
+ 	</array>
+ 	<key>keychain-access-groups</key>
+ 	<array>
+-		<string>$(AppIdentifierPrefix)org.vulti.app</string>
+-		<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++		<string>$(AppIdentifierPrefix)org.vulti.blood</string>
++		<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ 	</array>
+ </dict>
+ </plist>
+diff --git a/apple/ShareAction/Info.plist b/apple/ShareAction/Info.plist
+index 648348a..e8855d3 100644
+--- a/apple/ShareAction/Info.plist
++++ b/apple/ShareAction/Info.plist
+@@ -52,6 +52,6 @@
+ 	<key>NSFaceIDUsageDescription</key>
+ 	<string>Vulti checks it is you before showing a login.</string>
+ 	<key>VultiSharedKeychainGroup</key>
+-	<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++	<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ </dict>
+ </plist>
+diff --git a/apple/ShareAction/ShareAction.entitlements b/apple/ShareAction/ShareAction.entitlements
+index 0a9bba9..ac5a88b 100644
+--- a/apple/ShareAction/ShareAction.entitlements
++++ b/apple/ShareAction/ShareAction.entitlements
+@@ -4,11 +4,11 @@
+ <dict>
+ 	<key>com.apple.security.application-groups</key>
+ 	<array>
+-		<string>group.org.vulti.app.shared</string>
++		<string>group.org.vulti.blood.shared</string>
+ 	</array>
+ 	<key>keychain-access-groups</key>
+ 	<array>
+-		<string>$(AppIdentifierPrefix)org.vulti.app.shared</string>
++		<string>$(AppIdentifierPrefix)org.vulti.blood.shared</string>
+ 	</array>
+ </dict>
+ </plist>
+diff --git a/apple/Shared/Core/AutoSync.swift b/apple/Shared/Core/AutoSync.swift
+index 391e7b7..39fce17 100644
+--- a/apple/Shared/Core/AutoSync.swift
++++ b/apple/Shared/Core/AutoSync.swift
+@@ -2,7 +2,7 @@
+ // "Automatic sync (no QR)").
+ //
+ // Host: a device whose vault is unlocked listens on a port of its own and
+-// advertises `_vulti._tcp` with TXT `auto=1` under a random 16-hex name.
++// advertises `_vultiblood._tcp` with TXT `auto=1` under a random 16-hex name.
+ // For every connection it speaks first (`offer` with a new
+ // `SessionInitiator(.sync)`), pins the vault's other devices and every
+ // phone member, and then, by what the guest says in `sync_hello`: answers
+@@ -25,7 +25,7 @@ enum AutoSync {
+     /// 16 random lowercase hex characters, new each time a host starts.
+     static func instanceName() -> String { Wire.hex(Wire.random(8)) }
+ 
+-    /// A host's own port. `advertise`: `_vulti._tcp` with TXT `auto=1`
++    /// A host's own port. `advertise`: `_vultiblood._tcp` with TXT `auto=1`
+     /// under a new random name; `loopbackOnly`: the harness.
+     static func listener(advertise: Bool, loopbackOnly: Bool) throws -> NWListener {
+         let params = NWParameters.tcp
+@@ -2516,7 +2516,7 @@ final class AutoSyncGuest: @unchecked Sendable {
+     }
+ }
+ 
+-/// Browses for automatic-sync hosts (`_vulti._tcp` with `auto=1`) and hands
++/// Browses for automatic-sync hosts (`_vultiblood._tcp` with `auto=1`) and hands
+ /// each one to the guest once per appearance.
+ final class AutoSyncBrowser: @unchecked Sendable {
+     private let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Wire.serviceType, domain: nil), using: .tcp)
+diff --git a/apple/Shared/Core/HostLocator.swift b/apple/Shared/Core/HostLocator.swift
+index 31db4ef..093f53f 100644
+--- a/apple/Shared/Core/HostLocator.swift
++++ b/apple/Shared/Core/HostLocator.swift
+@@ -26,7 +26,7 @@ struct FixedHosts: HostLocator {
+     func stop() {}
+ }
+ 
+-/// Bonjour browse for `_vulti._tcp`. `also`: the scanned device's last
++/// Bonjour browse for `_vultiblood._tcp`. `also`: the scanned device's last
+ /// known Tailscale addresses (`Tailnet.hosts`), offered after Bonjour has
+ /// had a moment, so a device on the same Wi-Fi is always tried first.
+ final class BonjourHosts: HostLocator, @unchecked Sendable {
+diff --git a/apple/Shared/Core/HostServer.swift b/apple/Shared/Core/HostServer.swift
+index 5e9c755..e2017e1 100644
+--- a/apple/Shared/Core/HostServer.swift
++++ b/apple/Shared/Core/HostServer.swift
+@@ -1,7 +1,7 @@
+ import Foundation
+ import Network
+ 
+-/// A host's TCP listener (any device showing a QR). Advertises `_vulti._tcp`
++/// A host's TCP listener (any device showing a QR). Advertises `_vultiblood._tcp`
+ /// over Bonjour (optional, so the test harness can use plain loopback) and
+ /// routes each incoming `hello` to the offer (QR) whose session id it names.
+ /// The apps create one only while a QR is on screen and stop it once the
+diff --git a/apple/Shared/Core/MacShared.swift b/apple/Shared/Core/MacShared.swift
+index 24d1ed6..49af17f 100644
+--- a/apple/Shared/Core/MacShared.swift
++++ b/apple/Shared/Core/MacShared.swift
+@@ -9,7 +9,7 @@
+ #if os(macOS)
+ import Foundation
+ 
+-/// The Mac app's id until December 2026, before it became org.vulti.app
++/// The Mac app's id until December 2026, before it became org.vulti.blood
+ /// like the others.
+ enum EarlierMacApp {
+     static let bundleId = "org.vulti.mac"
+diff --git a/apple/Shared/Core/SharedContainer.swift b/apple/Shared/Core/SharedContainer.swift
+index 45f5ace..4a222ab 100644
+--- a/apple/Shared/Core/SharedContainer.swift
++++ b/apple/Shared/Core/SharedContainer.swift
+@@ -15,11 +15,11 @@ import Foundation
+ /// over its roster. The Mac keeps the earlier names (MacShared.swift).
+ /// The entitlements and Info.plists name the same groups.
+ enum PhoneShared {
+-    static let appGroup = "group.org.vulti.app.shared"
+-    /// In the keychain group `<team>.org.vulti.app.shared`.
+-    static let keychainService = "org.vulti.app.shared"
++    static let appGroup = "group.org.vulti.blood.shared"
++    /// In the keychain group `<team>.org.vulti.blood.shared`.
++    static let keychainService = "org.vulti.blood.shared"
+     /// The app's own items: the identity, never the extensions'.
+-    static let appService = "org.vulti.app"
++    static let appService = "org.vulti.blood"
+ }
+ 
+ struct SharedContainer: Sendable {
+diff --git a/apple/Shared/Core/Wire.swift b/apple/Shared/Core/Wire.swift
+index d7ea34d..4b7dc81 100644
+--- a/apple/Shared/Core/Wire.swift
++++ b/apple/Shared/Core/Wire.swift
+@@ -7,7 +7,7 @@ import Foundation
+ typealias JSON = [String: Any]
+ 
+ enum Wire {
+-    static let serviceType = "_vulti._tcp"
++    static let serviceType = "_vultiblood._tcp"
+     static let maxFrame = 1 << 20
+ 
+     /// Length prefix + JSON body.
+diff --git a/apple/Shared/UI/BrowserExtensionViews.swift b/apple/Shared/UI/BrowserExtensionViews.swift
+index 4df68e2..061c847 100644
+--- a/apple/Shared/UI/BrowserExtensionViews.swift
++++ b/apple/Shared/UI/BrowserExtensionViews.swift
+@@ -56,7 +56,7 @@ struct ExtensionBrowser: Identifiable {
+     }
+ 
+     /// Must match the VultiSafari target's bundle id (BrowserService.safariIdentifier).
+-    static let safariExtensionId = "org.vulti.app.safari"
++    static let safariExtensionId = "org.vulti.blood.safari"
+ 
+     /// Whether Vulti is turned on in Safari; nil: unknown.
+     static func safariEnabled() async -> Bool? {
+diff --git a/apple/Vulti.xcodeproj/project.pbxproj b/apple/Vulti.xcodeproj/project.pbxproj
+index 9c4078d..f12a5c2 100644
+--- a/apple/Vulti.xcodeproj/project.pbxproj
++++ b/apple/Vulti.xcodeproj/project.pbxproj
+@@ -55,7 +55,7 @@
+ 		0E61A7106DB030589BC43C04 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AD2D2904F448AD3390EABE05 /* InfoPlist.strings */; };
+ 		0ED93EAC15E762265D2C82D8 /* EntryList.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5EB5C8B7B55ADE91A52C10 /* EntryList.swift */; };
+ 		10929992E0358D9D2BD90B4B /* core.json in Resources */ = {isa = PBXBuildFile; fileRef = C6A6BEFBC81BE95DB6088131 /* core.json */; };
+-		11307471C2B3B8F9EF6ECB57 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */; };
++		11307471C2B3B8F9EF6ECB57 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100D0000000000000000001 /* vulti_ffi.swift */; };
+ 		114F3A18D2C96BF2D1114021 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */; };
+ 		120DDAC6BF143BC0B6EC622A /* EmergencyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8DA2FA04A7B30D53AD4AF39 /* EmergencyKey.swift */; };
+ 		12E04F336EE6CDBF64B3CD89 /* CardScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC339412A12566E18E60271 /* CardScan.swift */; };
+@@ -536,7 +536,7 @@
+ 		CA2477C654667C8BBD0DDEC6 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BE75F75ED88CE32DCD88AFB4 /* CoreFoundation.framework */; };
+ 		CA6C1A232B0BBCA210864F59 /* GetThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39CD10885D84E97E2A227713 /* GetThrottle.swift */; };
+ 		CA8CB3E86882BAD5D46026D7 /* EmergencyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA89FA5210A77DD21C990E2 /* EmergencyModel.swift */; };
+-		CC137CAE27EDB14DED3675AC /* VultiFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */; };
++		CC137CAE27EDB14DED3675AC /* VultiFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B100D0000000000000000002 /* VultiFFI.xcframework */; };
+ 		CCA0CF93950104834637CBCE /* CardScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC339412A12566E18E60271 /* CardScan.swift */; };
+ 		CD126BF738C1C482F12E689D /* CosignerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FCE58AC8721E0EBE338EAE0 /* CosignerModel.swift */; };
+ 		CDDFDB0B24CF3C3A86208973 /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 749835E32FE7994C65C32331 /* Connection.swift */; };
+@@ -981,6 +981,7 @@
+ 		C7D80EE75CE5ADAC11BC9C32 /* VultiPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VultiPhoneApp.swift; sourceTree = "<group>"; };
+ 		C8A71CF563B34B9EB8749654 /* BreachCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachCheck.swift; sourceTree = "<group>"; };
+ 		CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vulti_ffi.swift; path = ../bindings/swift/vulti_ffi.swift; sourceTree = "<group>"; };
++		B100D0000000000000000001 /* vulti_ffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vulti_ffi.swift; path = ../bindings/blood/vulti_ffi.swift; sourceTree = "<group>"; };
+ 		CCFEC52B21955CB4ECC2A056 /* WatchHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHome.swift; sourceTree = "<group>"; };
+ 		CEC5FDE585773DD57F34C741 /* Tailcat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tailcat.swift; sourceTree = "<group>"; };
+ 		CF97751C0579ACBBACE6B1AA /* SshAgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SshAgentService.swift; sourceTree = "<group>"; };
+@@ -991,6 +992,7 @@
+ 		D3B98DC846AD46D81BEEAFA4 /* IdScanTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdScanTest.swift; sourceTree = "<group>"; };
+ 		D8305416CC9FB38421ABADEF /* TotpWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TotpWire.swift; sourceTree = "<group>"; };
+ 		DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = VultiFFI.xcframework; path = ../bindings/ios/VultiFFI.xcframework; sourceTree = "<group>"; };
++		B100D0000000000000000002 /* VultiBloodWatch.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = VultiBloodWatch.xcframework; path = ../bindings/blood/VultiBloodWatch.xcframework; sourceTree = "<group>"; };
+ 		DC6A28E70B5FEEBD8D080FEC /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+ 		DCD8BA1032651BB43A1B0736 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+ 		DD99D93BF357D02A12DE942C /* VaultViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultViews.swift; sourceTree = "<group>"; };
+@@ -1281,6 +1283,7 @@
+ 			isa = PBXGroup;
+ 			children = (
+ 				CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */,
++				B100D0000000000000000001 /* vulti_ffi.swift */,
+ 			);
+ 			name = Bindings;
+ 			sourceTree = "<group>";
+@@ -1525,6 +1528,7 @@
+ 				A29ABE28E3C106C1864240A0 /* Security.framework */,
+ 				1BDE643C40135BC41DAAD54B /* SystemConfiguration.framework */,
+ 				DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */,
++				B100D0000000000000000002 /* VultiBloodWatch.xcframework */,
+ 			);
+ 			name = Frameworks;
+ 			sourceTree = "<group>";
+@@ -2686,7 +2690,7 @@
+ 					"@executable_path/../Frameworks",
+ 					"@executable_path/../../../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
+ 				PRODUCT_NAME = VultiMacAutoFill;
+ 				SDKROOT = macosx;
+ 			};
+@@ -2708,7 +2712,7 @@
+ 					"@executable_path/Frameworks",
+ 					"@executable_path/../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.share;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.share;
+ 				PRODUCT_NAME = VultiShare;
+ 				SDKROOT = iphoneos;
+ 				TARGETED_DEVICE_FAMILY = 1;
+@@ -2734,7 +2738,7 @@
+ 					"@executable_path/../Frameworks",
+ 					"@executable_path/../../../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
+ 				PRODUCT_NAME = VultiMacAutoFill;
+ 				SDKROOT = macosx;
+ 			};
+@@ -2760,7 +2764,7 @@
+ 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
+ 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
+ 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
+ 				PRODUCT_NAME = VultiAutoFill;
+ 				SDKROOT = iphoneos;
+ 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
+@@ -2853,7 +2857,7 @@
+ 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(VULTI_RUST_CONDITION)";
+ 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+ 				SWIFT_VERSION = 5.0;
+-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
++				WATCHOS_DEPLOYMENT_TARGET = 10.4;
+ 			};
+ 			name = Debug;
+ 		};
+@@ -2877,7 +2881,7 @@
+ 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
+ 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
+ 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.autofill;
+ 				PRODUCT_NAME = VultiAutoFill;
+ 				SDKROOT = iphoneos;
+ 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
+@@ -2901,7 +2905,7 @@
+ 					"@executable_path/../Frameworks",
+ 					"@executable_path/../../../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.safari;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.safari;
+ 				PRODUCT_NAME = VultiSafari;
+ 				SDKROOT = macosx;
+ 			};
+@@ -2922,7 +2926,7 @@
+ 					"@executable_path/../Frameworks",
+ 					"@executable_path/../../../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.safari;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.safari;
+ 				PRODUCT_NAME = VultiSafari;
+ 				SDKROOT = macosx;
+ 			};
+@@ -2949,7 +2953,7 @@
+ 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
+ 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
+ 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+ 				PRODUCT_NAME = VultiPhone;
+ 				SDKROOT = iphoneos;
+ 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
+@@ -2993,7 +2997,7 @@
+ 				);
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = Watch/Info.plist;
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.watch;
+ 				PRODUCT_NAME = VultiWatch;
+ 				SDKROOT = watchos;
+ 				SKIP_INSTALL = YES;
+@@ -3060,7 +3064,7 @@
+ 				SWIFT_COMPILATION_MODE = wholemodule;
+ 				SWIFT_OPTIMIZATION_LEVEL = "-O";
+ 				SWIFT_VERSION = 5.0;
+-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
++				WATCHOS_DEPLOYMENT_TARGET = 10.4;
+ 			};
+ 			name = Release;
+ 		};
+@@ -3080,7 +3084,7 @@
+ 					"@executable_path/Frameworks",
+ 					"@executable_path/../../Frameworks",
+ 				);
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.share;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.share;
+ 				PRODUCT_NAME = VultiShare;
+ 				SDKROOT = iphoneos;
+ 				TARGETED_DEVICE_FAMILY = 1;
+@@ -3108,7 +3112,7 @@
+ 				);
+ 				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+ 				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+ 				PRODUCT_NAME = Vulti;
+ 				SDKROOT = macosx;
+ 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+@@ -3127,7 +3131,7 @@
+ 				);
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = Watch/Info.plist;
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.watch;
+ 				PRODUCT_NAME = VultiWatch;
+ 				SDKROOT = watchos;
+ 				SKIP_INSTALL = YES;
+@@ -3156,7 +3160,7 @@
+ 				);
+ 				LIBRARY_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos";
+ 				OTHER_LDFLAGS = "$(inherited) -ltailcat_macos -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+ 				PRODUCT_NAME = Vulti;
+ 				SDKROOT = macosx;
+ 				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/macos-arm64_x86_64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/macos/Headers";
+@@ -3222,7 +3226,7 @@
+ 				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64_x86_64-simulator $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios-simulator";
+ 				"OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -ltailcat_ios -lvulti_net";
+ 				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = "$(inherited) -ltailcat_iossim -lvulti_net";
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood;
+ 				PRODUCT_NAME = VultiPhone;
+ 				SDKROOT = iphoneos;
+ 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers";
+diff --git a/apple/Watch/Info.plist b/apple/Watch/Info.plist
+index 25c62fb..628af78 100644
+--- a/apple/Watch/Info.plist
++++ b/apple/Watch/Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+ 	<key>CFBundleDisplayName</key>
+-	<string>Vulti</string>
++	<string>Vulti Blood</string>
+ 	<key>CFBundleExecutable</key>
+ 	<string>$(EXECUTABLE_NAME)</string>
+ 	<key>CFBundleIdentifier</key>
+@@ -43,6 +43,6 @@
+ 	<key>WKApplication</key>
+ 	<true/>
+ 	<key>WKCompanionAppBundleIdentifier</key>
+-	<string>org.vulti.app</string>
++	<string>org.vulti.blood</string>
+ </dict>
+ </plist>
+diff --git a/apple/Watch/WatchModel.swift b/apple/Watch/WatchModel.swift
+index 7e286ae..63be61d 100644
+--- a/apple/Watch/WatchModel.swift
++++ b/apple/Watch/WatchModel.swift
+@@ -40,7 +40,7 @@ final class WatchModel: ObservableObject {
+     /// "Unlocked" or "Code sent", for ten seconds.
+     @Published private(set) var helped: String?
+ 
+-    private let secrets = PasscodeKeychain(service: "org.vulti.app.watch")
++    private let secrets = PasscodeKeychain(service: "org.vulti.blood.watch")
+     private lazy var store = CosignerStore(secrets: secrets)
+     private let system = SystemLink()
+     private let front = Shared(false)
+diff --git a/apple/project.yml b/apple/project.yml
+index 08648da..2653a0c 100644
+--- a/apple/project.yml
++++ b/apple/project.yml
+@@ -4,7 +4,7 @@ options:
+   deploymentTarget:
+     macOS: "14.0"
+     iOS: "17.0"
+-    watchOS: "10.0"
++    watchOS: "10.4"
+   createIntermediateGroups: true
+ # The signing team is not in git: Signing.xcconfig includes Local.xcconfig
+ # (ignored), which sets DEVELOPMENT_TEAM. See Local.xcconfig.example.
+@@ -80,14 +80,14 @@ targets:
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         LSApplicationCategoryType: public.app-category.utilities
+         NSLocalNetworkUsageDescription: Vulti talks to your phones on this network.
+         # Scan: another device's code (unlock, Add device). Photos come
+         # from the system photo picker or Continuity Camera (the iPhone's
+         # camera), which need no permission of the Mac's.
+         NSCameraUsageDescription: Vulti scans the code on your other device.
+-        NSBonjourServices: [_vulti._tcp]
++        NSBonjourServices: [_vultiblood._tcp]
+         NSHumanReadableCopyright: "© 2026 The Vulti contributors"
+         # Passwords > Export to app launches the app with this activity.
+         NSUserActivityTypes: [ASCredentialExchangeActivity]
+@@ -109,7 +109,7 @@ targets:
+         # otpauth:// setup links: lists Vulti under "Set Up Codes In"
+         # (System Settings > AutoFill & Passwords > Verification Codes).
+         CFBundleURLTypes:
+-          - CFBundleURLName: org.vulti.otpauth
++          - CFBundleURLName: org.vulti.blood.otpauth
+             CFBundleTypeRole: Editor
+             CFBundleURLSchemes: [otpauth]
+         # Shared with the AutoFill extension (Shared/Core/MacShared.swift).
+@@ -118,7 +118,7 @@ targets:
+         VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.shared
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood
+         # vulti-net (../bindings/ios/CVultiNet, scripts/build-vulti-net.sh: iroh,
+         # on trial beside tailcat) is linked the same way, here, in the
+         # iPhone app and in the harness.
+@@ -198,12 +198,12 @@ targets:
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+         ITSAppUsesNonExemptEncryption: false
+-        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
+-        CFBundleDisplayName: Vulti
++        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
++        CFBundleDisplayName: Vulti Blood
+         UILaunchScreen: {}
+         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+         NSLocalNetworkUsageDescription: Vulti talks to your other devices on this network.
+-        NSBonjourServices: [_vulti._tcp]
++        NSBonjourServices: [_vultiblood._tcp]
+         # Scan: another device's code; + Take Photo: a photo into the vault;
+         # Scan card / Scan ID: a photo of a card or an ID, read on the phone and kept with it.
+         # Picking photos needs no key (the system photo picker). Saving does:
+@@ -228,12 +228,12 @@ targets:
+         # otpauth:// setup links: lists Vulti under "Set Up Codes In"
+         # (Settings > General > AutoFill & Passwords > Verification Codes).
+         CFBundleURLTypes:
+-          - CFBundleURLName: org.vulti.otpauth
++          - CFBundleURLName: org.vulti.blood.otpauth
+             CFBundleTypeRole: Editor
+             CFBundleURLSchemes: [otpauth]
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood
+         # tailcat: as for the Mac (see the Vulti target), per SDK.
+         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64 $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios
+         "SWIFT_INCLUDE_PATHS[sdk=iphoneos*]": $(inherited) $(PROJECT_DIR)/../bindings/ios/CTailcat.xcframework/ios-arm64/Headers $(PROJECT_DIR)/../bindings/ios/CVultiNet/ios/Headers
+@@ -275,10 +275,10 @@ targets:
+         buildPhase: resources
+       - path: ../i18n/core.json
+         buildPhase: resources
+-      - path: ../bindings/swift/vulti_ffi.swift
++      - path: ../bindings/blood/vulti_ffi.swift
+         group: Bindings
+     dependencies:
+-      - framework: ../bindings/ios/VultiFFI.xcframework
++      - framework: ../bindings/blood/VultiBloodWatch.xcframework
+         embed: false
+     info:
+       path: Watch/Info.plist
+@@ -287,15 +287,15 @@ targets:
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         ITSAppUsesNonExemptEncryption: false
+         WKApplication: true
+-        WKCompanionAppBundleIdentifier: org.vulti.app
++        WKCompanionAppBundleIdentifier: org.vulti.blood
+         NSNearbyInteractionUsageDescription: Vulti measures how near your iPhone is, so it helps unlock only when it's with you.
+         NSBluetoothAlwaysUsageDescription: Vulti checks that your iPhone is near when it helps unlock.
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.watch
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.watch
+         PRODUCT_NAME: VultiWatch
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # scripts/make-icons.swift
+         TARGETED_DEVICE_FAMILY: "4"
+@@ -344,9 +344,9 @@ targets:
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         NSFaceIDUsageDescription: Vulti checks it is you before filling a login.
+-        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
++        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
+         NSExtension:
+           NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+@@ -363,7 +363,7 @@ targets:
+               SupportedCredentialExchangeVersions: ["1.0"]
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.autofill
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.autofill
+         PRODUCT_NAME: VultiAutoFill
+         # tailcat and iroh, as for the app: the code sheet dials the vault's
+         # other devices itself to send a code piece (ExtensionPiece.swift).
+@@ -412,9 +412,9 @@ targets:
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         NSFaceIDUsageDescription: Vulti checks it is you before showing a login.
+-        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
++        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.blood.shared
+         NSExtension:
+           NSExtensionPointIdentifier: com.apple.share-services
+           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+@@ -424,7 +424,7 @@ targets:
+               NSExtensionActivationSupportsWebURLWithMaxCount: 1
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.share
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.share
+         PRODUCT_NAME: VultiShare
+         CODE_SIGN_STYLE: Automatic
+         CODE_SIGN_ENTITLEMENTS: ShareAction/ShareAction.entitlements
+@@ -463,7 +463,7 @@ targets:
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+         # The languages of i18n/words: the system's own buttons and dates follow the app's.
+         CFBundleLocalizations: [en, de, es, fr, it, ja, ko, nl, pl, pt-BR, zh-Hans]
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         VultiAppGroup: $(AppIdentifierPrefix)org.vulti.shared
+         VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.shared
+         NSExtension:
+@@ -480,7 +480,7 @@ targets:
+               SupportedCredentialExchangeVersions: ["1.0"]
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.autofill
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.autofill
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+         PRODUCT_NAME: VultiMacAutoFill
+         CODE_SIGN_STYLE: Automatic
+@@ -503,7 +503,7 @@ targets:
+       properties:
+         CFBundleShortVersionString: $(MARKETING_VERSION)
+         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+-        CFBundleDisplayName: Vulti
++        CFBundleDisplayName: Vulti Blood
+         VultiAppGroup: $(AppIdentifierPrefix)org.vulti.shared
+         NSExtension:
+           NSExtensionPointIdentifier: com.apple.Safari.web-extension
+@@ -522,7 +522,7 @@ targets:
+           if [ -n "$changed" ]; then touch "$dst/manifest.json"; fi
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.safari
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.safari
+         PRODUCT_NAME: VultiSafari
+         CODE_SIGN_STYLE: Automatic
+         CODE_SIGN_ENTITLEMENTS: SafariExtension/SafariExtension.entitlements
