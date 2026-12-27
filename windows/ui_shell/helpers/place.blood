@@ -21,7 +21,7 @@ pub fn enclosing_app(exe: str) -> Option<str> from {} {
 }
 
 /// Starts the app that stands beside this helper; no other is ever started. It outlives the helper, and gets none of its handles.
-pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process, Line } {
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.ProcSys, Plain, Line } {
     if !IN_THE_APP { return open_app(app) }
     Line.start(std.bytes.of_str(app)) == 1
 }

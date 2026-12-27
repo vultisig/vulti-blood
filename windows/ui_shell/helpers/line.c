@@ -30,3 +30,4 @@ int32_t vl_start(const uint8_t *path, uint64_t n) {
     }
     free(w); free(c); return ok;
 }
+void vl_wait(uint32_t ms) { Sleep(ms); }
