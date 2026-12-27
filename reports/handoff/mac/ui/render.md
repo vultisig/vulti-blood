@@ -102,7 +102,7 @@ Build `e6f49289` (before) and the commit above (after) into two folders with `bu
 
 ## 5c. Third run: the faults of the second (about 20 minutes)
 
-Before: `5f311d57` with the Mac's two imports. After: the hash that the coordinator names (tests and broken copies still running when this was written). The two dialogs closed first if the owner allows it. Forecasts are in `reports/ui/render.md`, 2c.
+Before: `5f311d57` with the Mac's two imports. After: `0c65b09f` (`vulti/ui-render`, holds `vulti/ui-all` at `d494b014`). The two dialogs closed first if the owner allows it. Forecasts are in `reports/ui/render.md`, 2c.
 
 1. **Compile**, macOS and the iOS simulator. New: `CGPathAddRelativeArc` and `strokeEnd` in `system_mac.inc`, `ui_frame_hold` in `metal_mac.m`.
 2. **First hand-over of a process**, as in the second run: 60 launches, 0 double arcs wanted. In a film, for the first tenth of a second two arcs lie on each other: do they coincide? A thicker or

@@ -151,6 +151,8 @@ Latency (24.3 to 24.9 ms) and the window server in `type` (9.1 %) are closed. Ne
 - **Still open, against Swift:** `spin` 22.4 % window server against 8.6, as macOS shows 120 pictures a second there and Swift's own spinner 30. A cap of 60 on that one animation would about halve it
   and still be twice as smooth; not done. Its 218.5 MB: a frame a second keeps the driver's memory. `--at-once` typing 2.5 s: the mode without pacing, which `ui.app.run` does not use.
 
+- **Checked on Linux at `0c65b09f`:** `pkg/ui` 2,124 of 2,125 (the one needs clang 19's `#embed`), 71 of 71 broken copies caught, `system_mac.inc` type-checks against stubs. Nothing was compiled by Apple.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,
