@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 182 are built, 27 in part, 7 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 183 are built, 27 in part, 6 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 65 | 17 | 6 | 1 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 66 | 17 | 5 | 1 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 36 | 2 | 1 | 3 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 39 | 2 | 0 | 1 | 42 |
-| **All** | **182** | **27** | **7** | **5** | **221** |
+| **All** | **183** | **27** | **6** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -49,7 +49,6 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 |---|---|---|
 | 19 | The camera opens by itself when another device shows a code to scan | A, on the shell's camera view |
 | 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
-| 26 | A second copy of the app brings the first to the front and quits | shell |
 | 49 | "2FA by kind" | A |
 | 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | A |
 | 139 | Use retired logins as decoys (on by default) | A |
@@ -94,7 +93,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | Section | Built | In part | Not begun | Not here | Rows |
 |---|---|---|---|---|---|
 | First run and setup | 10 | 2 | 0 | 0 | 1 b, 2 b, 3 b, 4 p, 5 b, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
-| Unlock and lock | 7 | 4 | 3 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 p, 19 –, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 –, 27 b |
+| Unlock and lock | 8 | 4 | 2 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 p, 19 –, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 b, 27 b |
 | Locked home and Get | 11 | 5 | 0 | 0 | 28 b, 29 b, 30 b, 31 b, 32 p, 33 b, 34 b, 35 p, 36 b, 37 p, 38 p, 39 p, 40 b, 41 b, 42 b, 43 b |
 | The list and search | 10 | 2 | 2 | 0 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 –, 50 b, 51 b, 52 b, 53 p, 54 p, 55 b, 56 –, 57 b |
 | Logins and editing | 14 | 0 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
@@ -141,6 +140,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 23 | A | Locks after 15 idle minutes (10 more while a question waits, not during a run) |
 | 24 | A | Locks when the Mac sleeps, the screen locks or the account switches |
 | 25 | A | Locks when the window closes, and quits unless the SSH agent is on |
+| 26 | A | A second copy of the app brings the first to the front and quits |
 | 27 | A | Add device locks the open vault first, and the run goes on |
 | 28 | A | Get: type a site, app or file, one device check, see the login |
 | 29 | A | Get finds nothing: "None found", Add, or "Try the full site" |
