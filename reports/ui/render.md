@@ -125,7 +125,7 @@ What was lost there, why, and what is done. **None of the mends has run on a Mac
 - **A spinner** (unlocking, syncing) sent the whole window 120 times a second and kept the memory of a drawing window for as long as the app waits. macOS now turns it by itself: an arc in
   a small layer of its own (`window/spins.blood`, `UI_SYS_SPINS`), and the app draws no frame at all. Only when every moving stroke of the page is such a spinner, whole, with nothing over
   it, and where it was in the frame before; else Blood draws it as until now, at the same angle. What counts as over it is asked the safe way round: everything but a box known to be empty. The views are made again when the zoom or the display changes. In the model: 0 frames in place of 36 in 0.3 s. A second Metal layer the size of the change
-  would have kept the app awake and the memory in use. Not in a picture the app takes of itself. Other small fast motion of an app's own still sends the whole window; Vulti has none.
+  would have kept the app awake and the memory in use. Not in a picture the app takes of itself. Other small fast motion still sends the whole window: in Vulti the dots that run along the wire while a vault is shared (`share_wire`, `Drift.Slide`).
 - **Memory:** even with the 141 MB gone, a window that draws with Metal holds some 200 MB meanwhile. AppKit and SwiftUI do not, as the window server draws for them. Fewer
   frames mean less often, not less.
 - **At rest, 49 MB against an empty SwiftUI window's 19.** By the Mac's two summaries the 30 MB are: 12.3 the window's own picture, which AppKit has in the window server
@@ -133,6 +133,23 @@ What was lost there, why, and what is done. **None of the mends has run on a Mac
   The atlases (2048 x 2048 and 1024 x 1024 from the start) could begin smaller, for some 6 MB. Not done.
 - **The recorder** counted every frame of `resize` as lost: Metal names no time for a frame presented with the window's transaction. Those now have no time, and the hand-over is used.
 - **Curves:** SwiftUI's default measures as `Spring { duration: 0.5, bounce: 0 }`, as assumed.
+
+## 2c. After the second Mac run (`reports/handoff/mac/ui/render-mac-2.md`, toolkit `5f311d57`)
+
+Latency (24.3 to 24.9 ms) and the window server in `type` (9.1 %) are closed. New faults and their mends, **none run on a Mac yet**; "expected" is a forecast.
+
+| Fault | Cause | Certain? | Mend | Expected |
+|---|---|---|---|---|
+| `shell_mac.m` does not compile | Two QuartzCore imports missing | Yes | Added | compiles |
+| At the first spinner hand-over of a process Blood's last arc stays, still, under the one macOS turns (8 of 32) | The frame without the arc went with the window's transaction and overtook one still queued with `presentDrawable`; nothing was drawn after it | Read only | Two steps: the host is told, Blood draws the arc beside it for 12 frames, then a frame without it follows **in the same queue**. And after every frame in the window's transaction one more follows in the queue, for slots of native views too | 0 of 60 |
+| `push`: the second frame after a pause a refresh late (4 / 6 / 6) | After more than some 60 ms without a new picture the display takes its time. Pauses of 5 held-back frames were fine, those of 9 and more were not; never holding back had 1 / 0 / 0 | By the numbers; what in macOS does it is not known | `UiFrameHold` in `ui_frame_same.h`: after a motion (8 pictures that change in a row), or when frames begin, the same picture is handed over again for 0.8 s | 0 or 1 |
+| `ring`: some 60 pictures a second, Swift 120 | The steps of an eighth of a pixel. Without them it would still be some 68: the 16 bits of a stroke's window end tell no more | Yes, by the numbers | macOS moves the ring, as it does the spinner (`strokeEnd` of a small layer), over a still track and with text in its hole. Where Blood draws it, it moves by an angle of 32 bits, a new picture each refresh | 120 a second, the app near 0 %, the window server about as for `spin` (22 %; Swift 22.8) |
+
+- **The price of the third:** 0.8 s of whole pictures after a motion if something keeps the display link running then. In an app nothing usually does: the link stops 0.1 s after the last frame.
+  A pause longer than 0.8 s with the link running can still make one frame late, and so can the first motion after a rest: that is the display's, and Swift's 10 / 6 / 10 are of the same kind if the cause is right.
+- **A ring that Blood must draw** (something lies over it, it slides, a butt cap) costs what it did before the steps: 8.3 % and 36 % in `ring`, more than Swift. None in Vulti today.
+- **Still open, against Swift:** `spin` 22.4 % window server against 8.6, as macOS shows 120 pictures a second there and Swift's own spinner 30. A cap of 60 on that one animation would about halve it
+  and still be twice as smooth; not done. Its 218.5 MB: a frame a second keeps the driver's memory. `--at-once` typing 2.5 s: the mode without pacing, which `ui.app.run` does not use.
 
 ## 3. The recorder
 

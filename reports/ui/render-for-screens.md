@@ -35,7 +35,7 @@ One thread does everything, so while `update` or `draw` runs, nothing moves. **W
 - **`draw` runs more often than once a frame:** after each message, once more for each wheel step, click or key that a view may answer, and at every refresh while a `v.spring` moves. So work done in `draw` counts several times.
 - **Compute in `update`, keep the result in the state, show it in `draw`.** Sorting, filtering, dates and shortened names do not belong in `draw`.
 - **Lists:** `v.list` with a `VList` for anything that can pass 50 rows. `v.scroll` declares every row each time.
-- **Motion that needs no `draw`:** `Style.transition`, `fade_enter`, and a canvas stroke with a `Drift` (a ring running down) cost almost nothing. Prefer them to `v.spring`.
+- **Motion that needs no `draw`:** `Style.transition`, `fade_enter`, and a canvas stroke with a `Drift` (a ring running down) cost almost nothing. Prefer them to `v.spring`. A spinner (`Drift.Spin`) or a filling ring (`Drift.Fill`) with round ends, at rest, whole and with nothing over it, macOS moves without any frame; text inside the ring's hole is fine.
 
 ## 3. The Swift app's motion (`apple/Shared/UI` at 3f6bfc16)
 
