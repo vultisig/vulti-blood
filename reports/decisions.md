@@ -498,3 +498,26 @@ alongside mac".
 - A session of its own; the Mac work keeps its order (decision 42).
 - Report: reports/android/size-arm64.md.
 
+## 49. The landing page: lighter images, and a live demo in the browser (27 Dec, about 07:35 UTC)
+
+Asked whether the landing page should move to Blood; the coordinator
+advised against (seven plain HTML pages; a canvas would be heavier and
+hidden from search engines and screen readers) and offered lighter
+images. The owner: "yes do that, and for fun, build the wasm target
+"Try Demo App Now" and let a user hit a button opens up a canvas of
+laptop phone, watch and let them go thru a real setup (synthetic if
+needed) of creating a vault, adding, search, get, request 2fa codes and
+more".
+
+- Images: a session makes the site's 28 PNGs lighter without a visible
+  change, on a NEW branch `site-images` of the app's repository; no
+  pull request; nothing else in the site changes.
+- Demo: a session builds the app's own Blood screens to WebAssembly,
+  three devices in one page over stand-ins (storage in memory, the
+  devices linked inside the page, made-up data, no network request
+  after loading). A demo, said so on the page; no security claim is
+  made for it. The watch's view is a sketch: its screens are not built
+  in Blood. In `web-demo/` here; the site's button is added on the
+  owner's word later.
+- Both beside the Mac work, which keeps its order (decision 42).
+
