@@ -700,6 +700,10 @@ keychain items `org.vulti.blood.screens`: `identity.pq`, `identity.enclave`; `or
 little: with no vault the new app opened no port). Quit cleanly. Needs the owner: add a TEST vault (Touch ID), quit,
 open, unlock; the bundle is in the Mac session's scratch `mac3/e37/r/target/ui-shell/app/`.
 
+**46. Upstream issue 13 posted** (Mac, 27 Dec, on the owner's yes to the Mac session): https://github.com/anomalyco/blood/issues/8569
+(title from the draft's first line, the body as written, nothing added; labels not sent). `posted.tsv` has the link;
+`READY` has the batch line.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
