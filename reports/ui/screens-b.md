@@ -14,8 +14,10 @@
 | Files, pictures, notes | 99-111 | 8 | 5 | 0 | 104, and 107-111 in part, are group D's |
 | Folders | 112-114 | 3 | 0 | 0 |
 | Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
-| Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **42** | **6** | **0** | in part: 107-111, 212 |
+| Activity | 212 | 1 | 0 | 0 |
+| **All** | **48** | **43** | **5** | **0** | in part: 107-111 |
+
+Each row is reached from the list and the locked home by pressing and typing alone (`tests/reach_tests.blood`); before 2026-12-27 some tests sent the message themselves, which hid that 95 had no way in (it has one since 9585768a).
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
 Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114), and D the date field of 91. 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
@@ -151,7 +153,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
   device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). It is kept only when the events or an entry it shows changed; then a save takes 1 ms longer (12 against 11, 300 logins).
 - A device added is noted, on the device that adds and on the others.
-- **In part:** "Decoy now shows N logins" is not written yet: it waits for the decoy's switch (138, 139). A device's keys pinned anew are noted by group C.
+- "Decoy now shows N logins" is written since the decoy's switch is there (138, 139; `tests/decoy_tests.blood`). A device's keys pinned anew are noted by group C.
 - The locked home puts the login first that was used last since the lock. Each event has its day and time as the system says them, UTC where it says nothing.
 
 ## Passwords (72-74), VaultViews.swift 1240-1500

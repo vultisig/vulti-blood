@@ -185,3 +185,9 @@ rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.it
 rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
 rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
 rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
+opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share() { all.push(e.clone()) }//~opening and saving: the page is drawn
+reach: no Card in the + menu, which every test but this makes by a message~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.CARD \&\& k.kind != item.NOTE/~every row of cards
+reach: no Secret key in the locked home's + menu~app/screens/locked_forms.blood~s/k.kind != item.NOTE .. k.kind != item.CARD { kind_item/k.kind != item.NOTE \&\& k.kind != item.CARD \&\& k.kind != item.SECRET { kind_item/~every row of cards
+reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
+opening: the vault from before a save is let go of at the next event~app/work.blood~s/ .. s.old_waits()//~opening and saving: the page is drawn
+reach: no Secret key in an open vault's + menu, as it was~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.SECRET \&\& k.kind != item.NOTE/~every row of cards

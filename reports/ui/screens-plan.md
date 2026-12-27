@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 207 are built, 9 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 208 are built, 8 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -23,10 +23,10 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 85 | 3 | 0 | 1 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 43 | 5 | 0 | 0 | 48 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 44 | 4 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 1 | 0 | 3 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 0 | 1 | 42 |
-| **All** | **207** | **9** | **0** | **5** | **221** |
+| **All** | **208** | **8** | **0** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -61,7 +61,6 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
-| 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
 
 ## Every row
 
@@ -94,7 +93,7 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
 | AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
-| Activity | 0 | 1 | 0 | 0 | 212 p |
+| Activity | 1 | 0 | 0 | 0 | 212 b |
 | Settings, help and the app itself | 8 | 0 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
 
 ## Built
@@ -300,6 +299,7 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | 209 | B | Not used in six months, with Retire |
 | 210 | B | Change password on the site |
 | 211 | B | Check passwords against known breaches |
+| 212 | B | Last 100 events of this vault |
 | 213 | D | Settings page |
 | 215 | D | Help topics, and (?) buttons that go after "Got it" |
 | 216 | D | Vulti Help window (Command-?) |
