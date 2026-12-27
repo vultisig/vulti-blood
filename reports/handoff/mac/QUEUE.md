@@ -648,8 +648,8 @@ anywhere.
     each, test keys only, no load on public relays.
 **ONE TOOLKIT HASH FOR EVERYTHING WAITING (08:47 UTC)**: `vulti/ui-system`
 `dff9371b` holds render's motion (5bdff386), the system's work (48500343,
-c2c29570), secure's 7de2d60d; ui-all is `4b4cde86` (a11y) and merges into it
-without conflict by its author's word, not tried here. With vulti-blood main
+c2c29570), secure's 7de2d60d; ui-all is `4b4cde86` (a11y, 7 lines more) and is NOT yet in it:
+the system session is asked to take it in; I give that hash when it is there. With vulti-blood main
 `3aff5fdb` or later: sysprobe check 70, resize 10, the `start` table; render.md
 5d and 5f; secure.md parts 6 to 10. One build serves entries 50, 52, 62, 65, 66,
 67. A run under way at an older hash need not be repeated.
