@@ -190,6 +190,7 @@ static FEnt **slot(FDic *d, id k) { FEnt **e = &d->_b[[k hash] * 2654435761u % 4
 @implementation NSWindow
 - (NSRect)convertRectToScreen:(NSRect)r { return r; }
 - (void)invalidateCursorRectsForView:(id)v { (void)v; }
+- (NSWindow *)attachedSheet { return nil; }
 @end
 @implementation NSView
 @dynamic visibleRect;

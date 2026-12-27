@@ -173,6 +173,9 @@ extern unsigned g_posted;  // notifications so far
 @interface NSWindow : NSObject
 - (NSRect)convertRectToScreen:(NSRect)r;
 - (void)invalidateCursorRectsForView:(id)v;
+// A sheet over it: none here (since the alerts of the system).
+- (NSWindow *)attachedSheet;
+@property (readonly) NSWindow *attachedSheet;
 @end
 @interface NSView : NSObject { NSWindow *_window; }
 @property (nonatomic, retain) NSWindow *window;
