@@ -58,8 +58,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
   smaller window; "Choose image" beside it; "not allowed" with the way to the settings, "No camera found.", and the note over a passkey sign-in code. Tested with cameras that have nothing behind them, compiled for the Mac, **never run with a camera.**
 - No camera is left running: Cancel, Esc, Lock, a closed window, a form that is gone, and one that comes after its sheet was closed. Its view is taken out of the window first.
 - **Transfer codes go on one after another**; a code held still is taken once. The Swift's reader stops at the first (`delivered` in QRScanner.swift is never set back), so on the Mac its sheet reads one code for each opening.
-- STAND-IN: the toolkit draws whatever is `overlay` over the Mac's own views, so a sheet would cover the picture. Its panel is drawn in pieces round a hole, and the form under it is not drawn meanwhile (in the Swift it is seen, dimmed).
-- The note over a passkey sign-in code stands above the picture, which is smaller meanwhile (in the Swift it lies on it), and the picture is away while an ask or an alert is up: the toolkit's next version (`2782de82`) lays the Mac's views over all that is drawn.
+- The note over a passkey sign-in code stands above the picture, which is smaller meanwhile (in the Swift it lies on it), and the picture is away while an ask or an alert is up: the toolkit lays the Mac's views over all that is drawn.
 - "No code in that image" is said in the sheet, in red; in the Swift it is an alert over it.
 - For other pages: a case of `app.For`, `eye_open` and `eye_close`, `draw_eye`, a line in `eye_code`.
 - A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
@@ -185,7 +184,6 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | What | Rows | From |
 |---|---|---|
 | Open a link in the notes | 109, 69 | `system` |
-| A `View.surface` inside an overlay, seen on a Mac (`2782de82`): then the form can stay under the camera's sheet | 76, 84, 93 | the Mac, entry 42 |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | The text view for notes, in a slot | 107-110 | `system` |
 | Row "Activity" in Settings | 212 | group D |

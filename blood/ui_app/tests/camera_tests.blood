@@ -173,10 +173,6 @@ test "the camera's sheet lies well in every window, with its picture, without on
             w.s.items.eye.passkey = false
             app.layout.size(mut w, 1000.0, 700.0)
             let (big, _) = slot(w)
-            assert covers(w) == 1
-            w.s.items.eye.shows = true
-            w.draw()
-            assert covers(w) == 0
             // The Mac's view may lie over all that is drawn: the note is beside it, and it is away while a member's ask is up.
             w.s.items.eye.passkey = true
             app.layout.size(mut w, 1000.0, 700.0)
@@ -203,20 +199,6 @@ test "the camera's sheet lies well in every window, with its picture, without on
 fn slot(w: app.walk.Walk) -> (ui.Rect, bool) {
     for p in w.scene.slab.shown.surfaces { if p.slot_id == app.host.CAMERA_SLOT { return (p.rect, p.visible) } }
     (ui.Rect.zero(), false)
-}
-
-/// How many boxes drawn over the Mac's own views hide the middle of the picture.
-fn covers(w: app.walk.Walk) -> u64 {
-    let (r, _) = slot(w)
-    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
-    let n: u64 = 0
-    let shown = w.scene.slab.shown
-    for i in 0..w.scene.slab.v.decl.len() {
-        let (at, st) = (shown.presented[i], shown.style[i])
-        if !st.overlay || x < at.x || x > at.x + at.w || y < at.y || y > at.y + at.h { continue }
-        if st.bg is .Some(c) { if c != ui.Color.clear() { n += 1 } }
-    }
-    n
 }
 
 fn sent(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, n: u8) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.phone.push([0xFF, 0xD8, n, 0xFF, 0xD9])) }
