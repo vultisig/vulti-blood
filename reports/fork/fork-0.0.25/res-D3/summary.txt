@@ -1,4 +1,4 @@
-347 files run; 340 passed whole (5996 tests passed in all files)
+398 files run; 391 passed whole (6425 tests passed in all files)
 OURS: fails on the fork, not on plain 0.0.25: 0 tests in 0 files
 fails on plain 0.0.25 too: 12 tests in 2 files
 needs clang 23: UNTESTED here: 0 tests in 0 files
