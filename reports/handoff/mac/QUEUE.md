@@ -727,6 +727,15 @@ render; VoiceOver over the motion waits for those.
     3.0 s; with the mends 1.8 s, lock 583 -> 30 ms): time now, and
     again when I say they landed.
 
+    Entry 74, newer (10:10 UTC): take `vulti/ui-motion`
+    `d07d9792` in place of `c7b92f6f` (it holds it: one mended
+    test, and two wishes of a11y: a reader hears nothing while
+    fingers push a page about; a padded text in a growing sheet is
+    told once). Suite 2,241 of 2,242 on its parent; a11y's GO for
+    the reader's side. Also entry 75(b): `ui-shell-probe network`
+    (shell.md section 9) is on main `882da3a0`, and so is
+    `VULTI_STAMPS=1` for 75(a).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
