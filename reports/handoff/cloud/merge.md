@@ -1,4 +1,100 @@
-# Step 4: the merge, now `vulti-wip/merge-2`
+# Step 4: the merge, now `vulti-wip/merge-3`
+
+2026-12-27, Linux x86-64 cloud container, 4 cores, rustc 1.100.1, Java 17.0.21, Kotlin 2.4.21. **No Swift was compiled or run.**
+
+**Tip: `13a1b2f7ee4b330ec5bde2971fdd8ea7a068ac28`**, in `vultisig/vulti-blood` only: `merge-2`'s recipe with round 4 of the agent tools in place of round 3. No conflict. **Every Linux suite passes, switch on and off, 0 failed.** It is **not to ship** before the Mac has compiled it.
+
+`merge-1` (`55e70aba`), `merge-2` (`bd171043`) and `align-core` (`3f6bfc16`) are unmoved; the reports of the first two follow.
+
+## merge-3: what was merged
+
+`vulti-wip/align-agent-round4` at `dd7f64f0a0cdad346b825307b42d7aac673528c9` (round 3 and five commits on it), onto `55e70aba` with `--no-ff`.
+
+- **Conflicts: none.** 17 files were changed by both sides: `Controller.kt`, `EntryList.swift`, `AppModel.swift`, `VaultViews.swift`, `sync.rs`, `APP-UI.md`, `SPEC.md`, the ten translation files. In each, what the merge changes is what the agent rounds change; in `sync.rs` both sides had added the same `use` line.
+- **`sync.rs`, read by hand,** as both sides work on merging: `harden-merge-stamp` keeps an entry's change times right after a merge, and round 4's rename rule reads those times. They fit. As I read it, merge stamp also cures what round 4 lists as found and not changed, "an edit made right after a merge claims every field". No test here was written for the two together.
+- **Bindings:** round 4 changes none. Compared with the generator's output in a temporary folder: Kotlin, Swift, header and modulemap are the same to the byte, with merge-1's four hashes. `build-bindings.sh` was not run.
+- No change to `Cargo.lock` or the Gradle files. The translations have 1,673 keys each, none twice.
+- **Not in it:** the `align-agent-delete` branches (the owner has not decided), the `release-26.8` patches, `harden-iroh-split`, `harden-tailcat-address`.
+
+## merge-3: suites at `13a1b2f7`
+
+One at a time. Passed / failed / ignored.
+
+| Suite | merge-2 `bd171043` | merge-3 `13a1b2f7` |
+|---|---|---|
+| fmt; clippy `-D warnings` | clean | clean |
+| workspace, dev | 898 / 0 / 15 | **905 / 0 / 15** |
+| workspace, `--release` | 904 / 0 / 8 | **911 / 0 / 8** |
+| convergence (`--ignored`) | 1 | **1** |
+| desktop, on / off | 490 / 490 | **497 / 497**, 0 failed, 0 skipped |
+| Android unit, on / off | 40 / 40 | **40 / 40** |
+| engine: all, retireddecoy, item, on | 1500, 107, 112 | **1500, 107, 112** |
+| the same, off | first run 1499 of 1500, 107, 112; again: 1500, 107, 112 | **1500, 107, 112** |
+
+- Round 4 adds 7 Rust and 7 desktop tests, which is the whole difference.
+- **The two `protocol_wipes` tests** that fail in dev on round 4 alone pass here: `harden-handshake-wipe` is in the merge.
+- **The engine check that failed once at merge-2** (`ask, passed on: A, away, has not seen it`) passed, but the switch-off suite ran only once here. Its cause is still not proved, and nothing here was meant to mend it.
+- A time limit stopped the script after "Android, on"; the last three suites ran in a second go, on the same clean tree.
+
+## merge-3: each fix's own test
+
+All pass, in the suites above: the tie, the passkey's site id, merge stamp, handshake wipe (dev and release); `RosterOrderTest`, `LockDuringNoteTest`, `browserFillsTheCodeOnlyWhileUnlocked`, the `okta.com` and the quick-race checks (on and off); and round 4's own, `renames.rs`, `what_waits_for_a_login_outlives_its_renames`, `an_agent_pushes_no_password_out_of_the_history`, `an_access_sheet_that_was_not_shown_is_told`, and on the desktop, on and off,
+`anAgentPushes…`, `theAccessSheetDoesNotComeUpWithoutEnd`, `openingTheWindowLets…`, `aRenameElsewhereDropsNoPassword`, `twoCodesAfterALockedRenameBothStay`, `eachUnlockEndsTheRotationsFromBeforeIt`, `deleteNamesWhatWaitsForTheLogin`. `stamp_tie.rs` passes in a scratch tree, dev.
+
+## merge-3: the agent attacks
+
+The third review's two patches, in scratch trees on merge-3 and on `dd7f64f0`. The core patch did not apply to `agent_tools.rs`, so I put its added tests at the end of the file, unchanged. **Both trees fail the same three core tests** (merge-2: 8) **and the same one of 113 on the desktop** (merge-2: 2 of 107).
+
+| Failing | What it is |
+|---|---|
+| `r3_the_access_sheet_without_end` | Closed in the app; the test cannot see it. Its stand-in for the app shows every sheet. The app does the counting, and `theAccessSheetDoesNotComeUpWithoutEnd` holds it |
+| `r3_a_name_taken_tells_of_a_login_not_allowed` | As at merge-2, left of A: a taken name is refused, so a try tells of it; three tries for a login in an access |
+| `r3_the_users_change_after_a_lock_is_seen` | **Passed at merge-2.** It wants an agent allowed again once the user has changed the password of a login with ten earlier ones. Round 4's strict rule refuses that on purpose; I read the refusal, and it is that rule's |
+| desktop `rev3fTwoAlikeAndTheButton` | As at merge-2, J: it reads the vault's list, not the app's. It picks four times, right or wrong by chance, so it can pass: once in 16 runs, on `dd7f64f0`, off. `ofTwoAlikeReviewKnowsWhoseThePasswordIs`, which reads the app's list, passed in all of them |
+
+- **Failing at merge-2 and passing now:** the history (2), H, K (core and desktop), and C at the engine (2).
+- **For the owner, from the third row:** the refusal ends "or change the password themselves". After the user does that, the agent is still refused, as there are still ten earlier ones. The words can be read as a way to let the agent on again; they are not.
+
+## merge-3: not run
+
+- **Anything of Apple's**; `stack_wipe.rs` (4 tests, arm64 only); tailcat, iroh, `netlab`; the apps, a browser, devices, emulators; Windows.
+- Android's unit tests used `onnx-stub.sh`'s stand-in and left out `checkNativeLibs`.
+- The differential harnesses, fuzz and model runs, and checks taken out, on the merge. The second review's patches (run on merge-1 only).
+
+## merge-3: needs a Mac
+
+`W` is a clean worktree of `vulti-wip/merge-3` at `13a1b2f7`; `VB_IOS` a `bindings/ios` with CTailcat and CVultiNet; the screen unlocked. This takes the place of merge-2's list.
+
+```
+# 1. The bindings. The diff should be empty.
+sh $W/scripts/build-bindings.sh && git -C $W diff --exit-code -- bindings
+
+# 2. The typechecks: this Swift has never been compiled together.
+cd vulti-blood/harness-agent-tools/suites
+bash core.sh $W /tmp/core
+VB_IOS=... bash apple.sh $W /tmp/ap-off off
+VB_IOS=... bash apple.sh $W /tmp/ap-on on
+
+# 3. The harness itself, whole run included, then the agent's part again: its unlock check failed on the Mac before.
+bash real.sh $W /tmp/real-off off
+bash real.sh $W /tmp/real-on on
+for i in 1 2 3 4 5; do /tmp/real-off/harness --agent; /tmp/real-on/harness --agent; done
+
+# 4. arm64 only, then the wipes.
+cd $W && cargo test --locked --release -p vulti-core --test stack_wipe
+cd $W && cargo test --locked -p vulti-core --test protocol_wipes --test handshake_wipe
+```
+
+- **Swift that round 4 changed and that was never compiled:** `AgentRotationBefore.swift`, `AgentRotation.swift`, `VaultSession.swift`, `EntryList.swift`, `VaultViews.swift`, `SharingModel.swift`, `AgentTest.swift`.
+- **From round 3, never compiled in this merge:** `AgentService.swift`, `AgentMCPBefore.swift`, `Unlock.swift`, `AgentViews.swift`, `AppModel.swift`. Look first at `EntryList.swift`, `VaultViews.swift` and `AppModel.swift`, which both sides changed; then what merge-1's list names.
+- **New or changed in `--agent`:** "and the next unlock drops the unfilled one", "each time of 20"; "a full history: refused…", "nor in another access…", "over five accesses…"; "the access sheet does not come up without end"; "the delete question names what waits for that login".
+- **By hand, round 4:** close the access sheet three times, ask again, open the window, ask again; delete a login with an agent's password waiting; in Review, "The site took it" for a password with no login.
+- **By hand, round 3:** rename a login while an agent's password for it waits (the message shows, the form stays), also in the popup and for an Edit in Review; the access sheet with a login that has alternate sites. Then the Xcode project in Release, and the lists merge-1's section names.
+- The new texts of rounds 3 and 4 in ten languages are machine-made: they need a native check.
+
+---
+
+# The second merge, `vulti-wip/merge-2`
 
 2026-12-26, Linux x86-64 cloud container, 4 cores, rustc 1.100.1, Java 17.0.21, Kotlin 2.4.21. **No Swift was compiled or run.**
 
