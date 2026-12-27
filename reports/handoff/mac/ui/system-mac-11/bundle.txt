@@ -1,0 +1,57 @@
+SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-mcp: replacing existing signature
+SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-native-host: replacing existing signature
+SCRATCH/e101/owner/Vulti Blood Screens.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.screens: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+app: SCRATCH/e101/owner/Vulti Blood Screens.app
+Identifier=org.vulti.blood.screens
+CodeDirectory v=20500 size=31427 flags=0x10000(runtime) hashes=971+7 location=embedded
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=243DQ8379V
+Runtime Version=27.2.0
+SCRATCH/e101/owner/Vulti Blood Screens.app: valid on disk
+SCRATCH/e101/owner/Vulti Blood Screens.app: satisfies its Designated Requirement
+{
+  "com.apple.security.application-groups" => [
+    0 => "243DQ8379V.org.vulti.blood.screens.shared"
+  ]
+  "com.apple.security.device.camera" => true
+}
+files:        8, bytes: 16883503
+15958624 SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-blood
+355216 SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-mcp
+338352 SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-native-host
+== vulti-blood
+released app's names: 0
+_vulti._tcp: 0
+== vulti-mcp
+released app's names: 0
+_vulti._tcp: 0
+== vulti-native-host
+released app's names: 0
+_vulti._tcp: 0
+== Info.plist
+released app's names: 0
+_vulti._tcp: 0
+   1     <key>com.apple.security.application-groups</key><array><string>243DQ8379V.org.vulti.blood.screens.shared</string></array>
+   1 )243DQ8379V.org.vulti.blood.screens.shared0%
+   1 /Users/Shared/Vulti Blood Screens
+   1 Vulti Blood Screens
+   1 Vulti Blood Screens, in its bundle | vulti-ui walk FOLDER SCRIPT... | window FOLDER | plain FILE
+   1 _vbuitest._tcp
+   1 _vultiblood._tcp
+   1 com.vulti.blood.screens.host
+   1 org.vulti.blood.mcp
+   1 org.vulti.blood.native-host
+   3 org.vulti.blood.screens
+   1 org.vulti.blood.screens.safari
+   1 org.vulti.blood.screens.shared
+   1 org.vulti.blood.test
+SCRATCH/e101/owner/Vulti Blood Screens.app/Contents/Info.plist: Could not extract value, error: No value at that key path or invalid key path: CFBundleURLTypes
+["_vultiblood._tcp","_vbuitest._tcp"]
+known to Launch Services: 0
+Launch Services knows e90's: 1

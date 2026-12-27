@@ -1,0 +1,103 @@
+== what is written after Retire, held: activity.bin
+  on the page or the list: True
+  Lock: pressed
+  locked after 2.27 s
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []} alive True
+  unlocked again: True ; in the list: ['amber.example, ada@mail.example', 'amber.example, ada@mail.example']
+  the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== what is written after Retire, held: roster.json
+  on the page or the list: True
+  Lock: pressed
+  locked after 2.89 s
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []} alive True
+  unlocked again: True ; in the list: ['amber.example, ada@mail.example', 'amber.example, ada@mail.example']
+  the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== what is written after Retire, held: slots/
+  on the page or the list: True
+  Lock: pressed
+  locked after 2.94 s
+  files: {'changed': ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'], 'gone': [], 'new': []}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'], 'gone': [], 'new': []} alive True
+  unlocked again: True ; in the list: []
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== what is written after Retire, held: main.log
+  on the page or the list: True
+  Lock: pressed
+  locked after 2.21 s
+  files: {'changed': ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'], 'gone': [], 'new': []}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'], 'gone': [], 'new': []} alive True
+  unlocked again: True ; in the list: []
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+done
+
+---- the program's own renames, activity.bin held
+820097081.341 slow 9 activity.bin
+820097081.354 press =Retire
+820097081.375 renameat of /activity.bin
+  held 9 s
+820097081.783 press =Lock
+820097090.375 let go
+820097090.400 renameat of /roster.json
+820097096.101 press =Unlock
+---- a slot held
+820097154.642 slow 9 slots/
+820097154.652 press =Retire
+820097154.670 renameat of /activity.bin
+820097154.682 renameat of /roster.json
+820097154.692 renameat of /roster.json
+820097154.703 rename of /bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5
+  held 9 s
+820097155.082 press =Lock
+820097163.708 let go
+820097163.726 rename of /39411c374302dbb2fbe720f024d9507a625d1e7499e854cf77702cc459a09a75
+820097163.740 rename of /12c0f0e558b1ae409333fefa0720d37a94e40f036a24b3057ff229644797efe8
+820097163.746 rename of /activity.bin
+820097163.755 rename of /463c307127aea882779a9c9b30a6ce67f0f5e4f0760e0e83867611d9d1039c26
+820097163.760 rename of /15808fed1e37c9fd9353004aaa9438f428d27db9af2552b622ba606c562c5683
+820097163.764 rename of /a7d069852eb21714b65cee0146e3b20bc96bef52c6439cd79357ecfc51399aa2
+820097163.768 rename of /decc33c4ef62743993f71f24139c5f9142dea5e47a80ee5c1fe0098c6de8a988
+820097163.773 rename of /fea91ea41dcff269fd747078cdddf8180b124d0e1434eb38389ae70c043a9ea4
+820097163.778 rename of /3ce5b96f7de8c9ed7faab4d345e890849560fa3b517614273ffa7edef73fa775
+820097163.782 rename of /roster.json
+820097163.786 rename of /main.log
+820097163.791 rename of /198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91
+820097163.796 rename of /ssh-keys.json
+820097163.800 rename of /ssh-device
+820097163.804 rename of /ssh-root.bin
+820097163.809 rename of /quick.bin
+820097163.814 rename of /quick-memo.bin
+820097163.818 rename of /quick-decoy.bin
+820097170.061 press =Unlock
+---- the two earlier runs, activity.bin held
+== a disk that takes 9 s for one file of the save, lock
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 2.51 s
+  slow: 9, syncs so far 1
+  the home says: nothing new
+  files at the lock: {'changed': [], 'gone': [], 'new': ['main/.activity.bin.blood-tmp-49953-11080336986981574319']}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []} alive True
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== a disk that takes 9 s for one file of the save, idle
+== a disk that takes 9 s for one file of the save, lock
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 2.61 s
+  slow: 9, syncs so far 1
+  the home says: nothing new
+  files at the lock: {'changed': [], 'gone': [], 'new': ['main/.activity.bin.blood-tmp-50751-4708282520193210051']}
+  the home says: nothing new
+  files: {'changed': ['main/activity.bin', 'main/roster.json'], 'gone': [], 'new': []} alive True
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+done

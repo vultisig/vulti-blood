@@ -1,0 +1,103 @@
+== full-refused refused
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK'] | form still there: False
+  after OK: form still there: True typed name kept: ['Username / ada-edited']
+  after Cancel, asked: []
+  Lock: pressed
+  the locked home after 0.02 s
+  the home says: ['software key', 'VULTI', 'Site, App or File', 'Get', 'Help: While locked', 'Unlock', 'Scan', 'Needs your key', 'Help: Unlocking', 'Version 26.6 (1)', 'Inbox']
+  files while full: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18149376
+  after room, unlocked: True username ['ada@mail.example'] notice ['After changing it on the site, Edit this login to save the new passwor']
+  a save now: ['ada-later']
+  Lock: pressed
+  Lock again after 0.03
+  read by a second program: ['ok   state   screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]']
+---- HFS+, Retire, the first and second time
+== full disk, Retire (no form), then Lock 1
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  says: ['Error', 'not written', 'OK']
+  the page now: []
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 0.03 s
+  the home says: nothing new
+  files: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18149376
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== full disk, Retire (no form), then Lock 2
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  says: ['Error', 'not written', 'OK']
+  the page now: []
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 0.03 s
+  the home says: nothing new
+  files: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18149376
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+done
+---- HFS+, idle
+== full disk, idle: unsaved
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+   _NSSwiftProcessInfo: the clock moved 901 s
+  the home after 21.27 s of the told idle (it looks every 30 s)
+  the home says: nothing new
+  files: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18149376
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+== full disk, idle: alert-up
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  says: ['Error', 'not written', 'OK']
+   _NSSwiftProcessInfo: the clock moved 901 s
+  the home after 18.72 s of the told idle (it looks every 30 s)
+  the home says: nothing new
+  files: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18149376
+  unlocked again: True the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+---- HFS+, refused, then room, then another change
+== refused, then room, then another change without a lock between
+  filled: [Errno 28] No space left on device , free by statvfs 0 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  the page now: ['ada-edited', 'Retire']
+  room again, free 18149376
+  says: [] []
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 0.03 s
+  the home says: nothing new
+  files: {'changed': ['quick-decoy.bin', 'quick-memo.bin', 'quick.bin', 'ssh-root.bin', 'main/activity.bin', 'main/main.log', 'main/roster.json', 'slots/198d1d6244646d36b33071f47a69d3c9db5a00d81b6eab8ec18a65d8240ced91', 'slots/bb83919cdbff0f098dfdf9997b3b0b59cd8b595cc909fb31d2e29bee841f09b5'], 'gone': [], 'new': []} alive True
+  unlocked again: True the entry: ['ada-edited', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []
+---- APFS
+== full-refused refused
+  filled: [Errno 28] No space left on device , free by statvfs 1138688 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  after Save, new words: ['Error', 'not written', 'OK'] | form still there: False
+  after OK: form still there: True typed name kept: ['Username / ada-edited']
+  after Cancel, asked: []
+  Lock: pressed
+  the locked home after 0.02 s
+  the home says: ['software key', 'VULTI', 'Site, App or File', 'Get', 'Help: While locked', 'Unlock', 'Scan', 'Needs your key', 'Help: Unlocking', 'Version 26.6 (1)', 'Inbox']
+  files while full: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18030592
+  after room, unlocked: True username ['ada@mail.example'] notice ['After changing it on the site, Edit this login to save the new password.']
+  a save now: ['ada-later']
+  Lock: pressed
+  Lock again after 0.03
+  read by a second program: ['ok   state   screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]']
+== full disk, Retire (no form), then Lock 3
+  filled: [Errno 28] No space left on device , free by statvfs 1138688 ; a new file of ['1 bytes: No space left on device', '4096 bytes: No space left on device', '60000 bytes: No space left on device']
+  says: ['Error', 'not written', 'OK']
+  the page now: []
+   press =Back -> NOT FOUND
+  Lock: pressed
+  locked after 0.03 s
+  the home says: nothing new
+  files: {'changed': [], 'gone': [], 'new': []} alive True
+  room again, free 18030592
+  unlocked again: True ; in the list: ['amber.example, ada@mail.example', 'amber.example, ada@mail.example']
+  the entry: ['ada@mail.example', 'Retire']
+  read by a second program: ['screen unlocked, hasMain true, entries 19, error -, checkError -  [unlocked]'] []

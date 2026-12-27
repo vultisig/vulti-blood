@@ -1611,6 +1611,26 @@ points for twice as long); the new unit test allows 11.9 points and does not cat
 10 / 11 / 11 twice, as counted from the frames. Late frames: `sheet` 6 and `lock` 6 in three of four undisturbed
 runs (10 and 6 in the fourth); the 150-odd slow hand-overs of `4c2c2f58` are gone.
 
+**100** (Mac, 27 Dec night; main `42f902fa`, toolkit `93b6799b`, a renamed scratch copy, made-up vaults):
+`ui/system-mac-11.md` and folder.
+(1) The site's page: no crash, 10 of 10 with 4 accounts (a vault of 83 entries) and 10 of 10 with 2. Measures, points,
+Swift then Blood, light and dark alike: box x and width 98 and 704 (small 20 and 420): the same; row height 62 / 51
+and a 1 pt line; corner's straight edge begins 13 to 14.5 in / 8.5 in (radius 10); arrow 5.5 x 9 at 10.5 from the
+edge, pale / 5 x 7.5 at 14, darker; first box from the top 158 / 88. The head, Recent, All, discs and dates are still
+missing. (2) Lock with the disk FULL: it locks: by hand in 0.02 to 0.03 s 5 of 5 (HFS+ and APFS images), by idle 2 of
+2 (the program's idle clock moved on 901 s). Save says "Error / not written"; Lock and the locked home say nothing;
+the vault whole every time; the edit lost; after Cancel the login's page shows the new name that the disk does not
+have. With one rename of the save held 9 s, Lock came over the save after 2.2 to 2.9 s, 6 of 6.
+**FAULT: when the save is stuck at `activity.bin` or `roster.json` (written before the slot), the edit is LOST
+SILENTLY, 4 of 4, though the disk answered later; stuck at the slot or `main.log` it is saved, 2 of 2.** This
+contradicts `work.blood`'s "What is not written then is Recent alone". Cause not looked for. (3) The Mac's texts: none
+moved (locked home, list, Settings, 7 of 10 help sheets, beside entry 97's build); in the source none removed, 11
+added. (4) `Exchange.swift` compiles through `workspace.sh` (0, nothing printed); `--exports` not used. (5) The
+picture key's gallery is full about 0.4 s after the press, 3 of 3. (6) A bundle for the owner: 16,883,503 bytes,
+program 15,958,624, signed as before, verifies, NOT started (the owner still uses the copy of entry 90). Not run: Lock
+as the Mac sleeps; idle lock over a stuck save; a disk that never answers.
+The id takeover: the question is with the owner (asked 27 Dec about 20:10 UTC), no answer yet.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

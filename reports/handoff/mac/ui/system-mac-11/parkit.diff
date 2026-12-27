@@ -1,0 +1,25 @@
+8a9,10
+> #include <stdio.h>
+> #include <string.h>
+32a35,41
+> static double g_idle = 0; static int g_slow, g_syncs;
+> static char g_only[64]; static void hold(const char *n, const char *p) { if (!strstr(p, "/mnt/v/")) return; const char *b = strrchr(p, '/'); fprintf(stderr, "%.3f %s of %s\n", CFAbsoluteTimeGetCurrent(), n, b); if (g_slow && (!g_only[0] || strstr(p, g_only))) { int s = g_slow; g_slow = 0; g_syncs++; fprintf(stderr, "  held %d s\n", s); sleep((unsigned)s); fprintf(stderr, "%.3f let go\n", CFAbsoluteTimeGetCurrent()); } }
+> static int my_rename(const char *a, const char *b) { hold("rename", b); return rename(a, b); }
+> static int my_renameat(int x, const char *a, int y, const char *b) { hold("renameat", b); return renameat(x, a, y, b); }
+> static int my_renameatx(int x, const char *a, int y, const char *b, unsigned f) { hold("renameatx", b); return renameatx_np(x, a, y, b, f); }
+> #define SWAP(a, b) __attribute__((used)) static struct { const void *n, *o; } i_##b __attribute__((section("__DATA,__interpose"))) = { (const void *)a, (const void *)b }
+> SWAP(my_rename, rename); SWAP(my_renameat, renameat); SWAP(my_renameatx, renameatx_np);
+36a46,47
+>     if ([c isEqual:@"idle"]) { double w = NSProcessInfo.processInfo.systemUptime; g_idle = [x doubleValue]; return [NSString stringWithFormat:@"%@: the clock moved %.0f s", NSStringFromClass(object_getClass(NSProcessInfo.processInfo)), NSProcessInfo.processInfo.systemUptime - w]; }
+>     if ([c isEqual:@"slow"]) { g_slow = [x intValue]; strlcpy(g_only, a.count > 2 ? [a[2] UTF8String] : "", 64); fprintf(stderr, "%.3f slow %s %s\n", CFAbsoluteTimeGetCurrent(), x.UTF8String, g_only); return [NSString stringWithFormat:@"%d, syncs so far %d", g_slow, g_syncs]; }
+42c53
+<     if ([c isEqual:@"frames"]) { NSMutableString *s = [NSMutableString stringWithString:@"depth\trole\tsubrole\ttext\tx\ty\tw\th\n"]; __block int n = 0; BOOL st = NO; walk(w, 0, ^(id e, int d, BOOL *stop) { if (++n > 4000) { *stop = YES; return; } NSRect r = place(e, w); NSString *t = [[text(e) stringByReplacingOccurrencesOfString:@"\n" withString:@" "] stringByReplacingOccurrencesOfString:@"\t" withString:@" "]; if (t.length > 70) t = [t substringToIndex:70]; [s appendFormat:@"%d\t%@\t%@\t%@\t%.1f\t%.1f\t%.1f\t%.1f\n", d, role(e), get(e, @"accessibilitySubrole") ?: @"", t, r.origin.x, r.origin.y, r.size.width, r.size.height]; }, &st); [s writeToFile:x atomically:YES encoding:NSUTF8StringEncoding error:nil]; return [NSString stringWithFormat:@"%d elements", n]; }
+---
+>     if ([c isEqual:@"frames"]) { NSMutableString *s = [NSMutableString stringWithString:@"depth\trole\tsubrole\ttext\tx\ty\tw\th\n"]; __block int n = 0; BOOL st = NO; walk(w, 0, ^(id e, int d, BOOL *stop) { if (++n > 4000) { *stop = YES; return; } NSRect r = place(e, w); NSString *t = [[text(e) stringByReplacingOccurrencesOfString:@"\n" withString:@" "] stringByReplacingOccurrencesOfString:@"\t" withString:@" "]; if (t.length > 900) t = [t substringToIndex:900]; [s appendFormat:@"%d\t%@\t%@\t%@\t%.1f\t%.1f\t%.1f\t%.1f\n", d, role(e), get(e, @"accessibilitySubrole") ?: @"", t, r.origin.x, r.origin.y, r.size.width, r.size.height]; }, &st); [s writeToFile:x atomically:YES encoding:NSUTF8StringEncoding error:nil]; return [NSString stringWithFormat:@"%d elements", n]; }
+44c55
+<     if ([c isEqual:@"press"]) { id e = find(x); if (!e) return @"NOT FOUND"; if (!enabled(e)) return @"DISABLED"; return [e accessibilityPerformPress] ? @"pressed" : @"press said no"; }
+---
+>     if ([c isEqual:@"press"]) { fprintf(stderr, "%.3f press %s\n", CFAbsoluteTimeGetCurrent(), x.UTF8String); id e = find(x); if (!e) return @"NOT FOUND"; if (!enabled(e)) return @"DISABLED"; return [e accessibilityPerformPress] ? @"pressed" : @"press said no"; }
+68a80,81
+>     // "idle N": this program's own clock of its last input is moved N seconds on.
+>     { Method u = class_getInstanceMethod(object_getClass(NSProcessInfo.processInfo), @selector(systemUptime)); double (*was)(id, SEL) = (void *)method_getImplementation(u); method_setImplementation(u, imp_implementationWithBlock(^double(id me) { return was(me, @selector(systemUptime)) + g_idle; })); }
