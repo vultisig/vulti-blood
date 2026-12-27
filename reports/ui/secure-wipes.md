@@ -49,7 +49,8 @@ Found with them, and mended in the patch. Places in memory after the request to 
 - `ssh.keys_in` copied every item, cards and keys too, at each turn. `code_logins` copied every setup key. The item form dropped old values and a card's
   number unwiped. `setup_code` left the pasted code, and a picture's.
 - 33 copies of an entry are `twin()` now.
-- `vb_mac_new_login` (the core, also in the Swift app) took the password inline: two copies on the stack. `vb_mac_*` that take a passphrase or a setup key by
+- `vb_mac_new_login` took the password inline: two copies on the stack. It is in the Blood core (`mac/blood-ffi`), which the experiment's Swift wrapper calls; the released app runs the Rust core, not looked at.
+  `vb_mac_*` that take a passphrase or a setup key by
   `text(..)` have the same form, by reading, not measured: `emergency.blood:143, 376`, `mac.blood:85`, `entries.blood:96`.
 
 With the patch: 482 of 482 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes, `walk_freed.py` has 0 places for the password, the notes, the card's number, the
@@ -74,8 +75,8 @@ A text of up to 23 bytes that lies in its value is seen in memory, never as a fr
 
 ### After A's eb226c6e
 A mended by itself the wipes of copies, `agent_host`, `code_logins` and several buffers that grew. Read: right. The same measurement: 84 places, in 11 functions, and 13 copies
-after Lock. `wipes.patch` is now the rest, on that commit: 8 places, the same two functions, and 0 copies. New in it: `vb_mac_pending_password` (the core, also in the
-Swift app) compared through `std.bytes.of_str(p)`, a copy of each earlier password that nobody wiped; found by reading, not measured.
+after Lock. `wipes.patch` is now the rest, on that commit: 8 places, the same two functions, and 0 copies. New in it: `vb_mac_pending_password`
+(the Blood core (`mac/blood-ffi`), which the experiment's Swift wrapper calls; the released app runs the Rust core, not looked at) compared through `std.bytes.of_str(p)`, a copy of each earlier password that nobody wiped; found by reading, not measured.
 With both patches on eb226c6e: 483 of 483 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes with the browser's requests.
 
 One more form, by A: a function that needs no service, called with the same argument in several places, seems to be kept by the compiler and handed out as a copy; one
