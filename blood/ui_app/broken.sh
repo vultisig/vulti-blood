@@ -201,7 +201,8 @@ places: a slot's time shows~app/core/places.blood~s/{ all.push(\"slots\/$n\") }/
 places: the store's time shows~app/core/places.blood~s/^    for n in BESIDE { all.push(n.clone()) }$//~the slots, their folder
 places: the folder's time shows~app/core/places.blood~s/^    all.push(\"slots\")$//~the slots, their folder
 device keys: a lost identity is made anew~app/core/device_keys.blood~s/ui_keys.identity(own, vault_here)/ui_keys.identity(own, false)/~an identity that is lost
-device keys: a quick key is made where the identity is lost~app/core/device_keys.blood~s/ui_keys.quick(shared, false)/ui_keys.quick(shared, true)/~an identity that is lost
+device keys: no quick key where the identity is lost~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick.*$//~an identity that is lost
+device keys: one is made though the keychain cannot be read~app/core/device_keys.blood~s/if said is .Lost { .. } { put_quick/if true { put_quick/~an identity that is lost
 device keys: the quick key is in the app's own store~app/core/device_keys.blood~s/ui_keys.quick(shared, true)/ui_keys.quick(own, true)/~a new device makes its keys
 device keys: a key works under no check~app/core/device_keys.blood~s/^        if n == 0 { return false }$//~a key works under the check
 device keys: a check stays open after its job~app/core/device_keys.blood~s/^    fn done() {.*$/    fn done() { }/~a key works under the check
@@ -209,7 +210,9 @@ device keys: a lock leaves the vault's check open~app/core/device_keys.blood~s/^
 device keys: a check ends while a key is at work~app/core/device_keys.blood~s/now = o.uses == 0/now = true/~a lock while a key
 device keys: a check that is over is used~app/core/device_keys.blood~s/if o.check == n \&\& !o.over {/if o.check == n {/~a lock while a key
 device keys: an SSH key that stays is told as gone~app/core/device_keys.blood~s/^    fn ssh_drop(.*$/    fn ssh_drop(blob: [u8]) -> bool { let _ = ui_keys.ssh_forget(own, blob); true }/~an SSH key
-device keys: a slot is no vault~app/core/device_keys.blood~s/^    if !app.device.Disk.names(\"slots\").*$//~whether a vault is here
+device keys: a slot is no vault~app/core/device_keys.blood~s/^    if !app.stored.has_no_vault() .*$//~whether a vault is here
+device keys: a deleted vault is not noted~app/core/stored.blood~s/^        let _ = app.device.Disk.write(NO_VAULT, \[\])$//~whether a vault is here
+device keys: the note stays beside a new vault~app/core/stored.blood~s/^    app.device.Disk.remove(NO_VAULT)$//~whether a vault is here
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
 breach: it is on before anybody turned it on~app/screens/d_breach.blood~s/if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() {/if true {/~the breach check: off
 breach: more than four questions at once~app/screens/d_breach.blood~s/^const AT_ONCE: u64 = 4/const AT_ONCE: u64 = 5/~the breach check: off

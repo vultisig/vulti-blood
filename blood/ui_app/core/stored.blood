@@ -264,6 +264,7 @@ pub fn Stored.saved(s: Stored) -> Vec<u8> needs { app.device.Disk, key_shares.Vc
         at.write(s, log)?
     } else { s.write(s, log)? }
     level()
+    app.device.Disk.remove(NO_VAULT)
     log
 }
 
@@ -345,6 +346,11 @@ pub const MAIN: str = "main/vault.bin"
 /// Beside it: whether it is on this device alone (the roster's length).
 pub const ROSTER: str = "main/roster.count"
 
+/// The note that the main vault was deleted here: empty, and gone with the next vault that is saved (Storage.swift:322-335, 480, 615).
+pub const NO_VAULT: str = "no-vault"
+/// `hasNoVault`: this device is known to hold no vault. Not a secret: a locked home that offers Get says as much.
+pub fn has_no_vault() -> bool needs { app.device.Disk } { app.device.Disk.read(NO_VAULT).is_some() || app.device.Disk.names("slots").is_empty() }
+
 pub fn has_main() -> bool needs { app.device.Disk } { app.device.Disk.read(MAIN).is_some() }
 pub fn main_one_device() -> bool needs { app.device.Disk } {
     match app.device.Disk.read(ROSTER) { .Some(b) => b.len() == 1 && b[0] == '1', .None => false }
@@ -417,6 +423,7 @@ pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc }
         app.device.Disk.remove(MAIN)
         app.device.Disk.remove(ROSTER)
         app.beside.clear()
+        let _ = app.device.Disk.write(NO_VAULT, [])
     }
     for h in [s.slot, s.decoy_slot] {
         if h == 0 { continue }

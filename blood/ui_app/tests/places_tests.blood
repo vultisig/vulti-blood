@@ -2,14 +2,14 @@
 namespace app.places_tests
 
 /// Every name the app uses, with the place of it in the Swift: O the app's own folder, G the app group's.
-const TABLE: [(str, str); 37] = [
-    ("slots", "O slots"), ("slots/0a1b", "O slots/0a1b"), ("blobs/77", "O blobs/77"), ("ssh-keys.json", "O ssh-keys.json"), ("ssh-device", "O ssh-device"), ("help.json", "O help.json"),
+const TABLE: [(str, str); 41] = [
+    ("slots", "O slots"), ("slots/0a1b", "O slots/0a1b"), ("blobs/77", "O blobs/77"), ("ssh-keys.json", "O ssh-keys.json"), ("ssh-device", "O ssh-device"), ("help.json", "O help.json"), ("no-vault", "O no-vault"),
     ("quick.bin", "G quick.bin"), ("quick-memo.bin", "G quick-memo.bin"), ("quick-decoy.bin", "G quick-decoy.bin"), ("ssh-root.bin", "G ssh-root.bin"),
     ("main", "G "), ("main/vault.bin", "G vault.bin"), ("main/roster.count", "G roster.count"), ("main/activity.bin", "G activity.bin"), ("main/uses.bin", "G uses.bin"),
     ("main/inbox", "G inbox"), ("main/inbox/A-1.bin", "G inbox/A-1.bin"), ("main/inbox/A-1.meta", "G inbox/A-1.meta"), ("main/done.json", "G done.json"), ("main/peers.json", "G peers.json"),
-    ("main/member", "G member"), ("main/member/vault.bin", "G member/vault.bin"), ("main/member/inbox/A.bin", "G member/inbox/A.bin"), ("main/member/quick.bin", "G member/quick.bin"),
+    ("main/member", "G member"), ("main/member/vault.bin", "G member/vault.bin"), ("main/member/inbox/A.bin", "G member/inbox/A.bin"), ("main/member/quick.bin", "G member/quick.bin"), ("main/member/membership.json", "G member/membership.json"),
     ("main/roster.json", "G roster.json"), ("main/main.log", "G main.log"), ("main/inbox.log", "G inbox.log"), ("main/device.bin", "G device.bin"), ("main/device.json", "G device.json"), ("main/news.json", "G news.json"),
-    ("main/relay.json", "G relay.json"), ("main/activity-peers.json", "G activity-peers.json"), ("main/lost-kept.json", "G lost-kept.json"), ("main/remind-off", "G remind-off"), ("main/remind-asked", "G remind-asked"),
+    ("main/relay.json", "G relay.json"), ("main/activity-peers.json", "G activity-peers.json"), ("main/lost-kept.json", "G lost-kept.json"), ("main/news-uses.json", "G news-uses.json"), ("main/device-name", "G device-name"), ("main/remind-off", "G remind-off"), ("main/remind-asked", "G remind-asked"),
     ("main/codes-out.json", "G codes-out.json"), ("main/codes-in.json", "G codes-in.json"),
 ]
 
@@ -22,9 +22,9 @@ test "every name of the app lies where the Swift app has it, and no two on one p
         assert !all.contains(want)
         all.push(want.clone())
     }
-    // The names the code has are the table's: a new one is added there first.
-    for n in [app.stored.MAIN, app.stored.ROSTER, app.lockbox.BOX, app.inbox.FOLDER, app.inbox.DONE, app.inbox.PEERS, app.inbox.MEMBER, app.inbox.REMIND_OFF, app.inbox.REMIND_ASKED, app.beside.ROSTER, app.beside.LOG, app.beside.INBOX_LOG, app.beside.PACKAGE,
-        app.beside.PACKAGE_OF, app.beside.NEWS, app.devices.KEPT, app.quick.STORE, app.quick.MEMO, app.ssh.LIST, app.ssh.ROOT, app.ssh.ME, app.fill.CODES_OUT, app.fill.CODES_IN, app.help.KEPT] {
+    // The names the code has are the table's. A new one is added here and there.
+    for n in [app.stored.MAIN, app.stored.NO_VAULT, app.stored.ROSTER, app.lockbox.BOX, app.inbox.FOLDER, app.inbox.DONE, app.inbox.PEERS, app.inbox.MEMBER, app.inbox.REMIND_OFF, app.inbox.REMIND_ASKED, app.beside.ROSTER, app.beside.LOG, app.beside.INBOX_LOG, app.beside.PACKAGE,
+        app.beside.PACKAGE_OF, app.beside.NEWS, app.devices.KEPT, app.quick.STORE, app.quick.MEMO, app.ssh.LIST, app.ssh.ROOT, app.ssh.ME, app.fill.CODES_OUT, app.fill.CODES_IN, app.help.KEPT, app.relay.FILE, app.relay.TOLD, app.relay.OWN_USES, app.relay.NAME] {
         let there = false
         for (name, _) in TABLE { if name == n { there = true } }
         if !there { assert "not in the table" == n }

@@ -44,7 +44,7 @@ fn keys() -> bool needs { std.sys.Stdio, std.tasks.Tasks, app.device_keys.Check,
     let other = std.sync.Shared.new_mutex<u64>(0)
     let ok = true
     provide { app.device_keys.Real(all, mine, store(), store()) } {
-        ok = say("where a vault is and no key, nothing is made", app.device.Keys.begin(true) is .Lost { .. } && left() == 0) && ok
+        ok = say("where a vault is and no identity, that is told, and the quick key alone is made", app.device.Keys.begin(true) is .Lost { .. } && left() == 1) && ok
         ok = say("a new device makes its keys", app.device.Keys.begin(false) == .Ready && app.device.Keys.identity().len() == 2017) && ok
         let _ = say("both are in the Secure Enclave", app.device.Keys.enclave())
         ok = say("no key works unasked", !works()) && ok

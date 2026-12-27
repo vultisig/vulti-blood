@@ -65,8 +65,9 @@ pub layer Real(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<
             .Lost { missing } => (.None, .Lost { missing: move missing })
         }
         if whole.is_none() {
-            // Nothing is made. A quick key that is there is of use all the same: what is locked can be looked up.
-            if said is .Lost { .. } { put_quick(all, ui_keys.quick(shared, false)) }
+            // The identity is told as lost, and none is made. The quick key goes its own way, as in the Swift app: loaded where it is, made where there is
+            // none (AppModel.swift:1118-1122 asks for it whatever the identity's answer is). What cannot be read makes nothing at all.
+            if said is .Lost { .. } { put_quick(all, ui_keys.quick(shared, true)) }
             return said
         }
         // Loaded where it is; where there is none it is made, as the Swift app does (AppModel.swift:1122). A keychain that cannot be read gives none, and none is made.
@@ -168,10 +169,9 @@ fn begun(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sy
 fn ended(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.give(n) }) { Check.end(n) } }
 fn end_one(all: std.sync.Shared<std.sync.Mutex<All>>, n: u64) needs { Check } { if n != 0 && std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.over(n) }) { Check.end(n) } }
 
-/// For `begin`: whether this device holds a vault or a membership, or did. Anything in `slots/` counts, so that a doubt makes no new key
-/// (AppModel.swift:1176 looks at the same places, and at a note that the vault was deleted here, which this app does not write).
+/// For `begin`: whether this device holds a vault or a membership, exactly as the Swift app says it (AppModel.swift:1175-1176): slots and no note that the vault
+/// was deleted here, or the main vault's roster, or a membership.
 pub fn vault_here() -> bool needs { app.device.Disk } {
-    if !app.device.Disk.names("slots").is_empty() { return true }
-    for n in [app.stored.MAIN, app.beside.ROSTER, "main/member/vault.bin", "main/member/membership.json"] { if app.device.Disk.read(n).is_some() { return true } }
-    false
+    if !app.stored.has_no_vault() { return true }
+    app.beside.kept().is_some() || app.device.Disk.read("main/member/membership.json").is_some()
 }

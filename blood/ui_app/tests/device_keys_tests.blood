@@ -119,12 +119,12 @@ test "the identity is the same whichever form the key's public half comes in" {
     assert whole.len() == 65 && short.len() == 33 && of.len() == 2017 && of == app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(short, seed, mut out))?
 }
 
-test "an identity that is lost, or a keychain that cannot be read: it is said, and nothing is made or changed" {
+test "an identity that is lost is told and not made anew; a keychain that cannot be read makes nothing at all" {
     let b = bench()
     defer b.end()
     provide { Items(b.desk), Kit(b.desk), Touch(b.desk) } { provide { app.device_keys.Real(b.all, b.mine, store("app"), store("group")) } {
-        // With a vault here and an empty keychain: not even a quick key.
-        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: ["identity.enclave", "identity.software", "identity.pq"] }) && kept(b.desk) == ""
+        // With a vault here and an empty keychain: the quick key alone, as in the Swift app (AppModel.swift:1122).
+        assert app.device.Keys.begin(true) == (app.device.Loaded.Lost { missing: ["identity.enclave", "identity.software", "identity.pq"] }) && kept(b.desk) == "group/quickkey.software"
         assert app.device.Keys.begin(false) == .Ready
         for (gone, missing) in [("identity.pq", "identity.pq"), ("identity.software", "identity.enclave identity.software")] {
             drop_item(b.desk, gone)
@@ -145,6 +145,15 @@ test "an identity that is lost, or a keychain that cannot be read: it is said, a
             assert kept(b.desk) == WHOLE
         } }
         assert app.device.Keys.begin(true) == .Ready
+        // The identity is lost and the quick key cannot be read: that one stays, and none is made beside it.
+        b.again()
+        drop_item(b.desk, "identity.pq")
+        drop_item(b.desk, "quickkey.software")
+        set(b.desk, "quickkey.enclave", true)
+        assert app.device.Keys.begin(true) is .Lost { .. } && app.device.Keys.public().is_empty() && kept(b.desk) == "app/identity.software"
+        set(b.desk, "", true)
+        b.again()
+        assert app.device.Keys.begin(false) == .Ready && kept(b.desk) == WHOLE
         // The quick key alone cannot be read: no other is made in its place.
         b.again()
         set(b.desk, "quickkey.enclave", true)
@@ -252,16 +261,29 @@ test "an SSH key: made and kept, signs under a check alone, and is told when it 
     } }
 }
 
-test "whether a vault is here: anything of one counts" {
+test "whether a vault is here, as the Swift app says it: the note of a deleted one, the roster, a membership" {
+    let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { app.device.Memory(files) } {
-        assert !app.device_keys.vault_here()
-        for n in ["slots/ab", "main/vault.bin", "main/roster.json", "main/member/vault.bin"] {
-            let _ = app.device.Disk.write(n, [1])
-            assert app.device_keys.vault_here()
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        // Never one.
+        assert !app.device_keys.vault_here() && app.stored.has_no_vault()
+        let f = app.stored.find("blood test one")?
+        let s = app.App.new(app.words.Words.english())
+        s.now = 1766700000
+        s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, s.now)?
+        app.commit(mut s)?
+        assert app.device_keys.vault_here() && !app.stored.has_no_vault() && app.device.Disk.read("no-vault").is_none()
+        // Deleted here: the fillers stay, and the note says that none of them is a vault.
+        assert s.open.stored.remove()?
+        assert app.device.Disk.read("no-vault") == .Some([]) && app.device.Disk.names("slots").len() >= 5 && !app.device_keys.vault_here()
+        for n in ["main/roster.json", "main/member/membership.json"] {
+            assert app.device.Disk.write(n, std.bytes.of_str("{\"v\":1}")) && app.device_keys.vault_here()
             app.device.Disk.remove(n)
         }
-        assert app.device.Disk.write("help.json", [1]) && !app.device_keys.vault_here()
+        // The next vault that is saved takes the note away.
+        s.open.stored.save()?
+        assert app.device.Disk.read("no-vault").is_none() && app.device_keys.vault_here()
+        s.close()
     }
 }

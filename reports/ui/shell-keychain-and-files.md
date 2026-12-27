@@ -42,13 +42,35 @@ A `.Quick` job without a kept check fails with "device key". The Swift asks "Upd
 
 | | Swift | Here |
 |---|---|---|
-| The identity is lost, and there is no quick key either | makes a new quick key at once (`AppModel.swift:1122`) | makes nothing until the person asks for a new key. As the coordinator decided |
-| The vault was deleted here, and later the identity is lost | the note `no-vault` says that none is here, and a new identity is made | the slots' fillers count as a vault: it is told as lost, and the person asks |
 | CryptoKit opens the identity but gives no public half | the core fails when it is used | `Unavailable`, -26275. Nothing is made |
-| Rights of a new file | 0644, but for two | 0600 for all: std's own |
-| Files the Swift has not | | `roster.count` in the group's folder, `ssh-device` in the app's |
+| Rights of a new file | 0644, but for two | 0600 for all: std's own. Stricter; who reads what: below |
+| Files the Swift has not | | `roster.count` in the group's folder, `ssh-device` in the app's: below |
 
 Keys, their form, their access classes, their names within a service, and when one is made are otherwise the Swift's.
+
+**A lost identity and a deleted vault are as in the Swift.** A quick key is made where there is none, also when the identity is lost (`AppModel.swift:1118-1122`). `vault_here` is its rule (`:1175-1176`), with the note `no-vault`: written
+when the main vault is deleted (`Storage.swift:615`), gone when a vault is saved (`:480`). Both are done in `app.stored` already, in `saved` and `remove`: **A has nothing to call for it.** The decoy's Delete vault, once it is built, must write it too (`:797`).
+
+**Who reads which file, now that all are 0600.** Every reader runs as the same account, and 0600 lets that account's programs read. By the code; not tried on a Mac.
+
+| Program | Files of the app it opens |
+|---|---|
+| The app | all |
+| AutoFill's extension | in the group's folder, as traced on Linux while it did everything it does: `quick.bin`, `vault.bin`, `activity.bin`, `uses.bin`, `roster.json`, `peers.json`, `device-name`, `inbox/`, `codes-in.json`, `codes-out.json` and its lock. The app group's entitlement lets it in, not the rights |
+| Safari's extension | none: a socket in the group's folder |
+| `vulti-mcp`, `vulti-native-host`, the SSH client | none: the sockets `agent.sock`, `browser.sock`, `ssh-agent.sock`, which are 0600 in the Swift too (`blood/helpers` has no other path of the app) |
+| The browsers | the extension's folders and the host files, which `app.extension` writes by itself, 0644 |
+| Another account of this Mac | none. In the Swift only `/Users/Shared/Vulti` is for it, which is not built here |
+
+**The two files of our own**
+
+| | Holds | Why the Swift needs none |
+|---|---|---|
+| `roster.count` | how many devices the main vault has, as digits. The locked home shows "Open the vault with your key to see it" for a vault on this device alone | it counts the roster in `roster.json` (`Storage.swift:806`). Ours was made before that file was kept |
+| `ssh-device` | this device's number in the vault, as digits, for the agent while locked | it takes it from `roster.json` too (`Mac/SshAgentService.swift:52`) |
+
+Neither is secret. **A Swift app over these folders is not confused by them:** it opens every file at the top of both by its name, and lists only `slots/`, `inbox/`, `blobs/` and `drops/` (all of `contentsOfDirectory` and `enumerator` under `Shared/Core` and `Mac` were looked at).
+Nor by the lock or a half-written `.<name>.blood-tmp-…`, which is beside its file: in `slots/` one left by a crash would count there as one filler more, in both apps. Since `roster.json` is kept now, A could take both numbers from it and drop the two files.
 
 ## Keychain items
 
@@ -80,16 +102,16 @@ Without the group G is S (`Storage.swift:244`). Every write is whole or not at a
 |---|---|---|---|
 | `slots/<tag>` | S | `Storage.swift:274, 316` | `slots/<tag>` |
 | `slots.<random>`, moved to `slots` once full | S | `Storage.swift:342` | not made so: the fillers are written one by one |
-| `no-vault` | S | `Storage.swift:322-334` | none |
+| `no-vault` | S | `Storage.swift:322-334` | `no-vault` |
 | `blobs/<id>`; of members `member/blobs/<id>` | S | `Storage.swift:243`, `BlobStore.swift:16, 50` | `blobs/<id>`; members' none |
 | `ssh-keys.json`, rights 0600 | S | `SshAgent.swift:39-49` | `ssh-keys.json`, and `ssh-device`, which the Swift has not |
 | `ssh-agent.sock`, `browser.sock`, `agent.sock`, rights 0600, folder 0700 | S | `SshAgent.swift:281, 362, 383`; `BrowserBridge.swift:614-642`; `Mac/AgentService.swift:44` | doors, own names |
 | `Vulti Extension`, `Vulti Extension (Firefox)` | S | `Mac/ExtensionInstall.swift:23-24` | `app.extension` |
 | `quick.bin`, `quick-memo.bin`, `quick-decoy.bin`, `ssh-root.bin` | **G** | `SharedContainer.swift:28-31`, `QuickTier.swift:183, 216, 220` | the same, at the root; `quick-decoy.bin` none |
-| `vault.bin`, `inbox/`, `activity.bin`, `uses.bin` | **G** | `SharedContainer.swift:33-45` | `main/…`; `uses.bin` none |
-| `codes-in.json`, `codes-out.json` and its lock, `device-name` | **G** | `SharedContainer.swift:369, 421-422, 607` | `main/…`, lock `codes-out.lock`; `device-name` none |
-| `roster.json`, `device.bin`, `device.json`, `main.log`, `inbox.log`, `news.json`, `activity-peers.json`, `pending.bin`, `updated.json` | **G** | `AutoSync.swift:93-99, 244, 379-383, 537` | `main/…`; the last three are not written |
-| `done.json`, `peers.json`, `relay.json`, `news-uses.json` | **G** | `LockedInbox.swift:252, 265, 317, 427` | `main/…`; the last two are not written |
+| `vault.bin`, `inbox/`, `activity.bin`, `uses.bin` | **G** | `SharedContainer.swift:33-45` | `main/…` |
+| `codes-in.json`, `codes-out.json` and its lock, `device-name` | **G** | `SharedContainer.swift:369, 421-422, 607` | `main/…`, lock `codes-out.lock` |
+| `roster.json`, `device.bin`, `device.json`, `main.log`, `inbox.log`, `news.json`, `activity-peers.json`, `pending.bin`, `updated.json` | **G** | `AutoSync.swift:93-99, 244, 379-383, 537` | `main/…`; the last two are not written |
+| `done.json`, `peers.json`, `relay.json`, `news-uses.json` | **G** | `LockedInbox.swift:252, 265, 317, 427` | `main/…` |
 | `remind-off`, `remind-asked`, `lost-kept.json` | **G** | `UnsyncedReminder.swift:36-37`, `LostDeviceViews.swift:14` | `main/…` |
 | `member/`: `membership.json`, `package.bin`, `blobs.keep`, and a `vault.bin`, `inbox/`, `quick.bin` of its own | **G** | `SharedContainer.swift:313`, `Sharing.swift:320-368` | `main/member/…`, in part |
 | `safari.sock` | **G** | `Mac/BrowserService.swift:36-37` | none |
@@ -98,12 +120,12 @@ Without the group G is S (`Storage.swift:244`). Every write is whole or not at a
 | the sharing between accounts | `/Users/Shared/Vulti` | `SharedFolder.swift:34` | none. **Never that path in the experiment** |
 | settings | `UserDefaults` of the bundle id | | `ui_shell.settings` |
 
-`tests/places_tests.blood` has every name with its place; a new name fails there until it is in the table.
+`tests/places_tests.blood` has every name with its place. A new name goes by the same rule without a change; add it there.
 
 **One time for all (`Storage.swift:291-315`).** After each change and each unlock, real or decoy, the slot files are written again in a random order, and then all get one creation and one modification time, with `slots/` itself and
 `quick.bin`, `quick-decoy.bin`, `activity.bin`, `uses.bin`, `main.log`, `inbox.log`, `activity-peers.json`, `news.json`, `relay.json`. `app.stored.level` does the first half, `app.places.even` the second. **Until A calls it, a real disk shows which slots were
 written last.** The time is the newest that any of them has, where the Swift takes the clock's.
 
-**Two programs, one file.** `Disk.alone` locks `codes-out.json`. `main/activity.bin` is there already (`app.lockbox`, since AutoFill's work): read, changed and written with no lock. The app and AutoFill both do it.
+**Two programs, one file.** `Disk.alone` locks `codes-out.json`. The app and AutoFill also both read, change and write `main/activity.bin`, `main/uses.bin` and `main/roster.json`, with no lock, as the Swift does: two at the same moment can lose one line.
 
 **Moving an older place.** `MacShared.migrate` (`:61-101`) and `ui_keys.move` move the quick key and three files from S to G. The experiment starts anew, so it has nothing to move unless a test copy of the Swift is taken over.

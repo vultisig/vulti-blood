@@ -82,6 +82,21 @@ layer Quick(check: std.sync.Shared<std.sync.Mutex<u64>>): app.device.Keys needs 
     fn ssh_drop(_blob: [u8]) -> bool { false }
 }
 
+/// For the main thread, where nobody is asked and no key works: the public point alone, which seals what is left for the app.
+layer Shown: app.device.Keys needs { Mac } {
+    fn public() -> Vec<u8> { Mac.public() }
+    fn person(_reason: str) -> bool { false }
+    fn ecdh(_peer: [u8], mut _out: [u8]) -> bool { false }
+    fn identity() -> Vec<u8> { [] }
+    fn identity_key() -> Vec<u8> { [] }
+    fn sign(_message: [u8]) -> Vec<u8> { [] }
+    fn seed() -> Vec<u8> { [] }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
 /// The limit on lookups asks these three things, and nothing else is asked here. It is one limit with the app's: the same item.
 layer Limit: app.host.Host needs { Mac } {
     fn start(move job: ui_shell.jobs.Job) -> u64 { app.host.spent(move job); 0 }
@@ -126,7 +141,7 @@ pub fn vulti_fill_open(kind: i32, site: [u8], rp_id: [u8], user_name: [u8], user
 pub fn vulti_fill_tell(h: u64, what: i32, i: u64, typed: [u8]) -> i64 {
     let .Some(p) = std.hot.try_box_take<Panel>(h) else { return GONE }
     let now = provide { std.sys.Clock.Live } { seconds() }
-    provide { SYSTEM } { provide { Files(p.folder.clone()), Limit, key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
         if what == app.fill.TYPE { if p.flow.end.is_none() { p.flow.typed.set(text(typed)) } }
         else if app.fill.msg_of(what, i) is .Some(m) { app.fill.on(mut p.flow, move m, now) }
         app.fill.turn(mut p.flow, now)
@@ -186,7 +201,7 @@ pub fn vulti_fill_land(h: u64, got: u64) -> i64 {
     let g = std.hot.try_box_into_inner<app.fill.Got>(got) ?? app.fill.Got {}
     let .Some(p) = std.hot.try_box_take<Panel>(h) else { g.wipe(); return GONE }
     let now = provide { std.sys.Clock.Live } { seconds() }
-    provide { SYSTEM } { provide { Files(p.folder.clone()), Limit, key_shares.Os, key_shares.System } { app.fill.land(mut p.flow, move g, now) } }
+    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } { app.fill.land(mut p.flow, move g, now) } }
     back(h, move p)
 }
 
