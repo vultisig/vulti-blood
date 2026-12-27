@@ -62,6 +62,16 @@ The Swift app opens a link with `sketch` and `fp`; this app knows neither and sa
 | 2 | Ten more on the Swift side, then lock and unlock both | all there on both, once each |
 | 3 | The record (`screens-c.md`) of 1 | `summary` and `delta` both ways; which side sent `sketch` or `fp`, and that nothing ended because of it |
 
+## 4. A device whose ML-DSA key changed (row 157)
+
+One **test** vault on both apps. Make the Swift scratch build's ML-DSA seed anew as `apple/Harness/RefreshTest.swift` does (its P-256 key stays); never on a real identity.
+
+| # | Do | Must be |
+|---|---|---|
+| 1 | Swift: Unlock, its code; Blood: Scan, approve | Blood: "<the Mac's name> will refresh its key", "Its key changed. ..." |
+| 2 | Cancel | both "Denied"; again from 1, Continue: both open |
+| 3 | Lock both, unlock again, each showing the code once | nothing is asked |
+
 ## If a step fails
 
 Say which, what each screen says, and what the Swift app logged with `-v` or Console. The record of names and lengths (`screens-c.md`, the

@@ -139,6 +139,19 @@ pub fn Stored.confirmed(mut s: Stored, ids: Option<Vec<u8>>) needs { app.device.
     }
 }
 
+/// `VaultStore.repinned`, the decoy's half: the vault's own slot is saved already.
+pub fn Stored.repin_decoy(s: Stored, roster: [(u8, Vec<u8>)]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if s.decoy || s.decoy_slot == 0 { return }
+    let held = load(s.decoy_slot, s.name)?
+    if move held is .Some(h) {
+        let d = move h
+        defer d.end_keeping_slot()
+        d.decoy = true
+        d.roster = roster.to_vec()
+        d.save()?
+    }
+}
+
 fn Stored.confirm(mut s: Stored, ids: Option<Vec<u8>>) -> bool {
     let .Some(p) = s.prev() else { return false }
     defer p.bytes.zeroize()

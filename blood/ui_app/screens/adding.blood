@@ -40,6 +40,16 @@ pub fn draw_root_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+/// `refreshAsk` (RootView.swift 273 to 280).
+pub fn draw_refresh_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "key.horizontal.fill", c)
+        app.look.guide(mut v, s.words.with("{0} will refresh its key", [name.clone()]), s.t("Its key changed. It opens the vault only if it holds its part."), c)
+        say_button(s, mut v, "go", "Continue", .Primary, true, c, .Sharing { msg: .Refresh { yes: true } })
+        say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Sharing { msg: .Refresh { yes: false } })
+    }
+}
+
 /// `CheckKeyView`, while it reads the emergency key that stands in for the lost device `name`.
 fn draw_replace_key(s: App, mut v: ui.View<Msg>, name: str, code: bool, c: app.look.Ink) {
     page(mut v, 24.0) { mut v =>

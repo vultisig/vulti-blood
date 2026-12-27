@@ -164,6 +164,8 @@ pub struct State {
     AddCode
     Adding
     RootAsk
+    /// "<name> will refresh its key": a device of the vault whose key changed.
+    RefreshAsk { name: str }
     /// Another person's device: the code, "Share with <name>?", how it goes, and how it ended.
     ShareCode
     ShareAsk { name: str }
@@ -201,6 +203,8 @@ pub enum Msg {
     Rename
     /// "SSH keys for two devices will stop working": Continue. Cancel is `Done`.
     GoOn
+    /// Continue or Cancel for a device whose key changed.
+    Refresh { yes: bool }
     // Sharing.
     Give { member: str, give: app.shares.Give }
     AskRemove { id: str }
@@ -231,7 +235,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -357,7 +361,7 @@ pub enum Answer {
     WithMe { yes: bool, names: Option<Vec<str>> }
 }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share | .ShareFiles { .. } => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
+pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .RefreshAsk { .. } => "refreshask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share | .ShareFiles { .. } => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
 
 /// Something of these pages begins: one thing at a time.
 fn begin(mut s: app.App, move d: Do) {
@@ -370,6 +374,7 @@ fn begin(mut s: app.App, move d: Do) {
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if app.inbox_msg(mut s, m, mut c) || app.with_me_msg(mut s, m) { return }
     if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.asks.is_empty() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
+    if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -401,7 +406,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -510,6 +515,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
     if d is .RestoreFile { s.restore_file(); return }
     if d is .ChooseImage { choose_image(mut s); return }
     if d is .GoOn { s.root_go_on(); return }
+    if d is .Refresh { yes } { s.answer_refresh(yes); return }
     if !s.open.there() { return }
     s.error = ""
     let done: Result<bool, app.call.Fault> = try one(mut s, move d)
@@ -565,7 +571,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -888,7 +894,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
-    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c) }
+    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .RefreshAsk { name } => app.draw_refresh_ask(s, mut v, name, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c) }
 }
 
 /// Settings' first row, over every section.

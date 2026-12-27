@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 157 are built, 39 in part, 25 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 158 are built, 39 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -24,9 +24,9 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 |---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 55 | 19 | 15 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 33 | 2 | 7 | 42 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 34 | 2 | 6 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
-| **All** | **157** | **39** | **25** | **221** |
+| **All** | **158** | **39** | **24** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -64,7 +64,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 137 | In the decoy, making an emergency key looks the same, but the key is for show | A |
 | 139 | Use retired logins as decoys (on by default) | A |
 | 149 | Share with another account on this Mac; "Use" or "Not now" there | C |
-| 157 | "‹name› will refresh its key" question | C |
 
 ## In part, and what is missing
 
@@ -253,6 +252,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 153 | C | A member edits a shared note, or opens a shared file |
 | 154 | C | The vault's devices, with last sync |
 | 155 | C | Add a third device, or replace one |
+| 157 | C | "‹name› will refresh its key" question |
 | 158 | C | "SSH keys for two devices will stop working" question |
 | 159 | C | Rename the vault |
 | 160 | C | "Hasn't synced in a month. Still have it?" |

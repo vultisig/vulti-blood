@@ -1,0 +1,50 @@
+// A device whose ML-DSA key changed while its P-256 key is the same is pinned again at an ordinary unlock (Refresh.swift,
+// `Repin`; docs/APP-PROTOCOL.md "Refreshing a device's key"). The rules alone; the unlock is flow.blood's. A device with a new
+// P-256 key is not refreshed: that is Add device. The new pin is written only after the vault has opened with that device's part.
+namespace app.refresh
+
+/// `Pin.valid`: both halves.
+fn whole(pin: [u8]) -> bool { pin.len() == app.adding.WHOLE }
+fn pin_of(roster: [(u8, Vec<u8>)], id: u8) -> Vec<u8> { for r in roster { if r.0 == id { return r.1.clone() } }; [] }
+
+/// Which device of the vault that is, by its P-256 key; 0: none.
+pub fn device(roster: [(u8, Vec<u8>)], pin: [u8]) -> u8 { for r in roster { if app.pair.same(r.1, pin) { return r.0 } }; 0 }
+
+/// `Repin.changed`: whole, and other than the kept one in its ML-DSA key alone.
+pub fn changed(roster: [(u8, Vec<u8>)], id: u8, pin: [u8]) -> bool {
+    let kept = pin_of(roster, id)
+    whole(pin) && app.pair.same(kept, pin) && !std.bytes.eq(kept, pin)
+}
+
+/// `Repin.entry`: the roster with that device's pin replaced. None for a new P-256 key, or one that another device has.
+pub fn entry(roster: [(u8, Vec<u8>)], id: u8, pin: [u8]) -> Option<Vec<(u8, Vec<u8>)>> {
+    if !whole(pin) || !app.pair.same(pin_of(roster, id), pin) { return .None }
+    for r in roster { if r.0 != id && app.pair.same(r.1, pin) { return .None } }
+    let out: Vec<(u8, Vec<u8>)> = []
+    for r in roster { out.push((r.0, if r.0 == id { pin.to_vec() } else { r.1.clone() })) }
+    .Some(out)
+}
+
+/// Whom an unlock may go on with: another device of the vault as it is pinned, or one whose ML-DSA key changed.
+pub fn admits(v: app.stored.Stored, pin: [u8]) -> bool {
+    let id = device(v.roster, pin)
+    id != 0 && id != v.device && (std.bytes.eq(pin_of(v.roster, id), pin) || changed(v.roster, id, pin))
+}
+
+/// `Repin.afterUnlock`, once the vault has opened with `peer`'s part: its pin, and this device's own, as they are now, in the
+/// vault's slot and in its decoy's. True: the other device was pinned again. A decoy writes nothing; what cannot be written
+/// leaves the roster as it was, and the unlock goes on.
+pub fn after_unlock(mut v: app.stored.Stored, peer: u8, pin: [u8], own: [u8]) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if v.decoy { return false }
+    let was = v.roster.clone()
+    let new = was.clone()
+    let other = false
+    if changed(new, peer, pin) { if entry(new, peer, pin) is .Some(r) { new = r; other = true } }
+    if changed(new, v.device, own) { if entry(new, v.device, own) is .Some(r) { new = r } }
+    if new == was { return false }
+    v.roster = new.clone()
+    try { v.save()? } catch { app.call.Fault { .. } => { v.roster = was; return false } }
+    // The decoy's copy pins the same devices.
+    try { v.repin_decoy(new)? } catch { app.call.Fault { .. } => () }
+    other
+}

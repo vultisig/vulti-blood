@@ -1,0 +1,161 @@
+/// A device whose ML-DSA key changed and whose P-256 key did not: pinned again at an ordinary unlock, in either role, as
+/// apple/Harness/RefreshTest.swift has it. Three devices, each with its own disk and keys.
+namespace app.refresh_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+/// Another ML-DSA seed, and with `ec` another P-256 key.
+fn change(mut o: app.setup_screens_tests.One, n: u8, ec: bool) -> bool {
+    std.sync.Shared.with_mutex<app.device.Soft, bool>(o.k, |mut s: app.device.Soft| -> bool {
+        let d: [u8; 32] = [0; 32]
+        let (key, seed): (Vec<u8>, Vec<u8>) = (if ec { Vec.filled(32, n) } else { s.ec.clone() }, Vec.filled(32, n))
+        d[31] = 1
+        let new = try { app.device.Soft.of(d, key, seed)? } catch { app.call.Fault { .. } => return false }
+        s.ec = new.ec.clone(); s.seed = new.seed.clone(); s.identity = new.identity.clone()
+        true
+    })
+}
+fn pin(o: app.setup_screens_tests.One) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(o.k, |mut s: app.device.Soft| -> Vec<u8> { s.identity.clone() }) }
+/// The pin of device `id` as `o` has it: in its vault's slot, in the decoy's, and beside the main vault. "" unless all are one.
+fn kept(o: app.setup_screens_tests.One, id: u8) -> Vec<u8> {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try {
+        let f = app.stored.find(app.setup_screens_tests.NAME)?
+        let .Some(v) = move f.vault else { app.call.end(f.slot); app.call.end(f.decoy_slot); return [] }
+        let x = v
+        let a = app.refresh.pin_of(x.roster, id)
+        let same = true
+        if move app.stored.load(x.decoy_slot, x.name)? is .Some(d) { let y = d; same = app.refresh.pin_of(y.roster, id) == a; y.end_keeping_slot() }
+        x.end()
+        if app.beside.kept() is .Some(k) { if app.refresh.pin_of(k.map("roster")?, id) != a { same = false } }
+        if same { a } else { [] }
+    } catch { app.call.Fault { .. } => [] } }
+}
+fn events(o: app.setup_screens_tests.One, kind: str) -> u64 { let n: u64 = 0; for a in o.w.s.open.contents.activity { if a.kind == kind { n += 1 } }; n }
+
+/// `host` shows its code and `guest` scans it; the person at `guest` answers `yes` if asked. What was asked, and how both ended.
+fn unlock(mut host: app.setup_screens_tests.One, mut guest: app.setup_screens_tests.One, yes: bool, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } { unlock_as(app.setup_screens_tests.NAME, mut host, mut guest, yes, wire) }
+fn unlock_as(name: str, mut host: app.setup_screens_tests.One, mut guest: app.setup_screens_tests.One, yes: bool, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Stdio } {
+    for k in [host.kind(), guest.kind()] { assert k == "locked" }
+    host.w.send(.AskUnlock)
+    assert host.w.type_into("Vault name", name) == ""
+    host.w.send(.Submit)
+    host.turn(wire)
+    guest.scan(host.w.s.shown_code(), wire)
+    let asked = ""
+    for _ in 0..6 {
+        host.turn(wire)
+        guest.turn(wire)
+        if guest.kind() == "refreshask" {
+            let t = guest.seen()
+            assert t.contains("AXHeading Mac A will refresh its key") && t.contains("Its key changed. It opens the vault only if it holds its part.") && say(app.layout.everywhere(mut guest.w))
+            // Nothing has gone that opens anything.
+            assert host.kind() == "working" && !host.w.s.open.there() && guest.w.s.flow.mine.is_empty()
+            asked = "asked "
+            assert guest.w.press(if yes { "Continue" } else { "Cancel" }) == ""
+        }
+    }
+    "$asked${host.kind()} ${guest.kind()}"
+}
+fn close(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { app.adding_tests.lock(mut o, wire) }
+
+@timeout(ms: 120000)
+test "a changed ML-DSA key: asked for, Cancel changes nothing, Continue pins it on both; the other way round nothing is asked; then as ever" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        let old = pin(t.a)
+        assert old == kept(t.b, 1) && old == kept(t.a, 1) && change(mut t.a, 200, false) && pin(t.a) != old && app.pair.same(pin(t.a), old)
+        // A pair with no change: nothing is asked, nothing written.
+        assert unlock(mut t.b, mut t.c, true, t.wire) == "unlocked unlocked" && events(t.b, "device_refreshed") == 0
+        close(mut t.b, t.wire)
+        close(mut t.c, t.wire)
+        // Cancel: both are told, both rosters are as they were.
+        assert unlock(mut t.a, mut t.b, false, t.wire) == "asked failed failed" && t.b.seen().contains("Denied") && t.a.seen().contains("Denied")
+        assert kept(t.b, 1) == old && kept(t.a, 1) == old
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        // Under another name both open the decoy: the same question, and nothing is written, there or in the vault.
+        assert unlock_as("made-up other name", mut t.a, mut t.b, true, t.wire) == "asked unlocked unlocked" && t.a.w.s.open.stored.decoy && t.b.w.s.open.stored.decoy
+        assert kept(t.b, 1) == old && kept(t.a, 1) == old
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        // Continue.
+        assert unlock(mut t.a, mut t.b, true, t.wire) == "asked unlocked unlocked"
+        assert kept(t.b, 1) == pin(t.a) && kept(t.a, 1) == pin(t.a) && kept(t.b, 2) == pin(t.b) && kept(t.b, 3) == pin(t.c)
+        assert events(t.b, "device_refreshed") == 1 && t.a.w.s.is_own_device() && t.b.w.s.is_own_device()
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        assert unlock(mut t.b, mut t.a, true, t.wire) == "unlocked unlocked"
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        // C holds the old one still. It shows the code and A scans: no question, since A opens nothing without its share.
+        assert kept(t.c, 1) == old && unlock(mut t.c, mut t.a, true, t.wire) == "unlocked unlocked" && kept(t.c, 1) == pin(t.a)
+        close(mut t.a, t.wire)
+        close(mut t.c, t.wire)
+        assert unlock(mut t.a, mut t.c, true, t.wire) == "unlocked unlocked"
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a new P-256 key is refused by either side with nothing asked, and a stranger gets no finish; one whose key changed is taken for an unlock alone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        let old = pin(t.a)
+        // Add device by a device whose key changed: the other is no part of it.
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        close(mut t.b, t.wire)
+        assert change(mut t.a, 200, false)
+        t.a.w.send(.AddDevice)
+        t.a.turn(t.wire)
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..4 { t.a.turn(t.wire); t.b.turn(t.wire) }
+        assert t.b.kind() == "failed" && t.b.seen().contains("Not one of your devices") && kept(t.b, 1) == old
+        for _ in 0..1 { t.b.w.send(.Done); t.a.w.send(.Done); t.a.turn(t.wire) }
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        // Another P-256 key.
+        assert change(mut t.a, 201, true) && !app.pair.same(pin(t.a), old)
+        assert !unlock(mut t.a, mut t.b, true, t.wire).contains("asked") && !t.a.w.s.open.there() && !t.b.w.s.open.there() && kept(t.b, 1) == old
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        assert unlock(mut t.b, mut t.a, true, t.wire) == "failed failed" && t.b.seen().contains("Not one of your devices") && kept(t.b, 1) == old
+        // The one that asked got `error` in the handshake, and no `finish`: it has no session.
+        assert t.a.seen().contains("AXHeading The other device stopped") && !t.a.w.s.flow.on() && kept(t.b, 2) == pin(t.b)
+        // On the wire: what a stranger gets is that word, and never the `finish` that makes a session.
+        close(mut t.a, t.wire)
+        close(mut t.b, t.wire)
+        t.b.w.send(.AskUnlock)
+        assert t.b.w.type_into("Vault name", app.setup_screens_tests.NAME) == ""
+        t.b.w.send(.Submit)
+        t.b.turn(t.wire)
+        let sid = t.b.w.s.flow.ch.sid.clone()
+        t.a.scan(t.b.w.s.shown_code(), t.wire)
+        t.b.turn(t.wire)
+        let got = std.sync.Shared.with_mutex<app.device.Files, str>(t.wire, |mut f: app.device.Files| -> str { std.text.from_utf8_lossy(f.get("$sid.host.0") ?? []) })
+        assert !sid.is_empty() && got.contains("unknown device") && !got.contains("finish")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn id(n: u8, m: u8) -> Vec<u8> { let p: Vec<u8> = Vec.filled(65, n); for _ in 0..1952 { p.push(m) }; p }
+test "the rules: a pin that is the same, another device's, a half one, a new P-256 key; the decoy writes nothing" {
+    let r: Vec<(u8, Vec<u8>)> = [(1, id(1, 1)), (2, id(2, 1)), (3, id(3, 1))]
+    assert app.refresh.changed(r, 1, id(1, 9)) && !app.refresh.changed(r, 1, id(1, 1)) && !app.refresh.changed(r, 1, id(2, 9)) && !app.refresh.changed(r, 4, id(1, 9))
+    // An identity without its ML-DSA key is no change: it is refused.
+    let half: Vec<u8> = Vec.filled(65, 1)
+    assert !app.refresh.changed(r, 1, half) && app.refresh.entry(r, 1, half).is_none() && app.refresh.entry(r, 1, id(2, 9)).is_none() && app.refresh.entry(r, 1, id(7, 9)).is_none() && app.refresh.entry(r, 9, id(1, 9)).is_none()
+    assert app.refresh.entry(r, 1, id(1, 9)) == .Some([(1u8, id(1, 9)), (2u8, id(2, 1)), (3u8, id(3, 1))])
+    let v = app.stored.Stored.empty()
+    v.device = 2
+    v.roster = r.clone()
+    assert app.refresh.admits(v, id(1, 1)) && app.refresh.admits(v, id(1, 9)) && !app.refresh.admits(v, id(2, 1)) && !app.refresh.admits(v, id(7, 1)) && !app.refresh.admits(v, half) && !app.refresh.admits(v, [])
+    v.decoy = true
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    provide { app.device.Memory(files), key_shares.Os, key_shares.System, std.sys.Host } { assert !app.refresh.after_unlock(mut v, 1, id(1, 9), id(2, 9)) && app.device.Disk.names("slots").is_empty() }
+    assert v.roster == r
+    std.sync.Shared.release_mutex<app.device.Files>(move files)
+    v.end()
+}

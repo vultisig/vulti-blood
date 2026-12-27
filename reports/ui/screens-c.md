@@ -62,6 +62,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 | This device as a member | 3 tests (`joined_tests`) and 2 (`with_me_tests`): two apps in one program, each with its own disk and keys; 12 of 12 and 11 of 11 broken copies caught. No Swift app has shared with it: entry `screens-c-share.md`, section 2 |
 | The devices dialled in vain | 3 tests (`tries_tests`): three devices, each end of a try; 7 of 7 broken copies |
 | A first sync's progress (167) | 1 test: from whom, a bar and a count over the list, part by part; an ordinary sync shows nothing; 4 of 4. The window is drawn between the parts now, where a first sync held it until all was in. It costs 2 ms a sync with 10,000 entries (release, here). The Swift app has no progress for files, only this |
+| A device whose key changed (157) | 3 tests (`refresh_tests`), after `apple/Harness/RefreshTest.swift`: asked for, Cancel, Continue, both roles, a new P-256 key and a stranger refused, the decoy writes nothing; 11 of 11. The rules of `Repin` are unchanged. As in the Swift app the code of an unlock pins nobody now, and each side looks at the other's whole identity after the handshake, before `finish` or before anything that opens the vault. Not run against a Swift device |
 | "Send code…" | 1 test (`share_host_tests`): the code goes once to the system's menu, at the button; 3 of 3 |
 | The system's panels and Trash | the tests of backup, import, export and the key's files, by `app.host`; 4 of 4. Not run on a Mac |
 

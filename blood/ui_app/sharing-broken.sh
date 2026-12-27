@@ -222,6 +222,17 @@ fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
 mine: a file from another app opens a form that cannot save~app/screens/d_drops.blood~s/(s.at_locked_home() \&\& s.has_main)/s.at_locked_home()/~only shared logins here
 map: what came is not handed on~app/groups/sharing.blood~s/^        .RelayMap => { app.link.Link.map_read(.*; app.host.wipe(move a) }$/        .RelayMap => app.host.wipe(move a)/~the relay map is read
+refresh: a stranger gets a session~app/flow.blood~s/^    if !app.refresh.admits(s.flow.stored, pin) {$/    if false {/~a new P-256 key
+refresh: nobody is asked~app/flow.blood~s/^    if s.flow.changed {$/    if false {/~a changed ML-DSA key
+refresh: Cancel is not said~app/flow.blood~s/s.flow.ch.send(app.link.message("denied"))?/s.flow.ch.send(app.link.message("bye"))?/~a changed ML-DSA key
+refresh: its own new pin is not written~app/core/refresh.blood~s/if changed(new, v.device, own) {/if false {/~a changed ML-DSA key
+refresh: the other's is not~app/core/refresh.blood~s/if changed(new, peer, pin) {/if false {/~a changed ML-DSA key
+refresh: the decoy's copy keeps the old one~app/core/refresh.blood~s/v.repin_decoy(new)?/v.repin_decoy(was)?/~a changed ML-DSA key
+refresh: the decoy writes~app/core/refresh.blood~s/^    if v.decoy { return false }$//~a changed ML-DSA key
+refresh: any P-256 key will do~app/core/refresh.blood~s/whole(pin) \&\& app.pair.same(kept, pin) \&\& /whole(pin) \&\& /~the rules: a pin
+refresh: a half identity will do~app/core/refresh.blood~s/{ pin.len() == app.adding.WHOLE }/{ pin.len() > 0 }/~the rules: a pin
+refresh: another device's key~app/core/refresh.blood~s/if !whole(pin) || !app.pair.same(pin_of(roster, id), pin) { return .None }/if !whole(pin) { return .None }/~the rules: a pin
+refresh: it is not in the activity~app/flow.blood~s/^    if refreshed { let _ = /    if false { let _ = /~a changed ML-DSA key
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
