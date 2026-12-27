@@ -86,6 +86,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("caret: cut off by its box ignored", "pkg/ui/window/caret.blood", "if !ui.engine.is_no_clip(k) && !(place.x", "if false && !(place.x", [CT]),
  ("caret: a sheet's own caret refused", "pkg/ui/window/spins.blood", "if over { j > node && shown.style[j].overlay } else", "if false { j > node && shown.style[j].overlay } else", [CT]),
  ("caret: another window's word taken", "pkg/ui/app/system.blood", "if r.live[i].sh.host_handle() != host || !r.live", "if !r.live", [T]),
+ ("caret: beside a selection", "pkg/ui/slab/field.blood", "        if anchor == head {\n            shown.field_paints", "        if true {\n            shown.field_paints", [CT]),
+ ("caret: beside a selection of several rows", "pkg/ui/slab/field.blood", "    if anchor == head { shown.field_paints", "    if true { shown.field_paints", [CT]),
  ("C: a caret of no size", "pkg/ui/ui_system.h", "out->overlay <= 1u && out->rect[2] > 0.0f && out->rect[3] > 0.0f;", "out->overlay <= 1u;", [H]),
  ("Mac: an old caret comes back", "pkg/ui/mac/system_mac.inc", "                if (ui_sys_u32(&r) != rev) return;\n", "", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
