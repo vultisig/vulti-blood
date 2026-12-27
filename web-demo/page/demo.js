@@ -113,8 +113,12 @@ function hands(d) {
   d.pen = pen
   d.match = () => {
     if (composing || d.key === 'watch') return
-    const n = d.focus?.field && d.said.nodes.find(n => n.id === d.focus.id), type = n?.role === 72 ? 'password' : 'text'
-    const label = n ? `${n.name || n.value}, ${d.key}` : `Keys for the ${d.key}`, value = n && n.name ? n.value : ''
+    // The app's cursor is on a field, or on a button that Tab came to: either way the box is called what the app has there.
+    const n = d.focus && d.said.nodes.find(n => n.id === d.focus.id && n.text), field = n && FIELD.has(n.role), type = n?.role === 72 ? 'password' : 'text'
+    const label = n ? `${n.name || n.value}, ${d.key}` : `Keys for the ${d.key}`, value = field && n.name ? n.value : ''
+    // A reader does not tell that a name has changed under the focus: it is told.
+    if (n && d.on !== undefined && d.on !== n.id && document.activeElement === pen && !d.pressed) tell(`${n.name || n.value}, ${kind(n)}`)
+    d.on = n ? n.id : null
     if (pen.type !== type) pen.type = type
     if (pen.getAttribute('aria-label') !== label) pen.setAttribute('aria-label', label)
     if (pen.value !== value) { pen.value = value; if (document.activeElement === pen) pen.setSelectionRange(value.length, value.length) }
@@ -209,6 +213,12 @@ async function copied(d, text, ms) {
   await sleep(ms)
   if (mine !== copies || leftPage || !document.hasFocus()) return
   try { await navigator.clipboard.writeText(''); note(d, 'Taken off the clipboard', 1600) } catch {}
+}
+
+/// What a node is, in words; of a secret field never whether anything is in it, for the app does not say.
+function kind(n) {
+  const on = n.flags & 5 ? 'on' : 'off', what = n.role === 72 ? 'secret field' : n.role === 8 ? 'field' : n.role === 9 ? `switch, ${on}` : n.role === 65 ? `check box, ${on}` : n.role === 12 ? `radio button, ${on}` : n.role === 73 ? 'menu button' : 'button'
+  return n.role === 8 ? `${what}, ${n.name && n.value ? n.value : 'empty'}` : n.flags & 8 ? `${what}, dimmed` : what
 }
 
 /// What happened, for who listens: one place that is always there, and only its words change.
@@ -404,13 +414,29 @@ function read() {
     const nodes = d.tree().nodes.filter(n => n.text), key = nodes.map(n => [n.id, n.role, n.flags, n.text]).join('\n')
     if (d.read === key && box.childNodes.length) continue
     d.read = key
-    const held = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement.dataset.node : null, had = box.contains(document.activeElement)
+    const had = box.contains(document.activeElement)
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', id + ' screen')
-    box.replaceChildren(...nodes.map(n => part(d, n)))
-    if (!had) continue
-    // What was pressed is still there; or its screen has gone, and the place is where the app has its cursor, or the new screen's name.
-    const same = held && box.querySelector(`[data-node="${held}"]:not(:disabled)`)
-    ;(same || (d.focus?.field && d.pen) || box.querySelector('h3') || box).focus({ preventScroll: true })
+    // Each part stays the element it was, and only what is new in it changes: who is reading keeps the place while a code ticks.
+    const old = new Map([...box.children].map(e => [e.dataset.node, e])), want = []
+    for (const n of nodes) {
+      const name = `${id}${n.id}`, fresh = part(d, n), e = old.get(name)
+      if (!e || e.tagName !== fresh.tagName) { want.push(fresh); continue }
+      old.delete(name)
+      if (e.textContent !== fresh.textContent) e.textContent = fresh.textContent
+      for (const a of [...e.attributes]) if (!fresh.hasAttribute(a.name) && !(a.name === 'tabindex' && e === document.activeElement)) e.removeAttribute(a.name)
+      for (const a of fresh.attributes) if (e.getAttribute(a.name) !== a.value) e.setAttribute(a.name, a.value)
+      e.onclick = fresh.onclick
+      want.push(e)
+    }
+    for (const e of [...box.children]) if (!want.includes(e)) e.remove()
+    want.forEach((e, i) => { if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null) })
+    if (!had || (box.contains(document.activeElement) && document.activeElement !== box && !document.activeElement.disabled)) continue
+    // What was pressed went with its screen: the place is where the app has its cursor, or the new screen's name, if that stands
+    // before everything but Back, or its first part.
+    const head = want.findIndex(e => e.tagName === 'H3'), first = want.findIndex(e => e.tagName === 'BUTTON' && !/^(Back|Lock)$/.test(e.textContent))
+    const place = d.focus?.field && d.pen ? d.pen : head >= 0 && (first < 0 || head < first) ? want[head] : want.find(e => !e.disabled && !/^software key$/.test(e.textContent)) || box
+    if (!place.hasAttribute('tabindex')) place.tabIndex = -1
+    place.focus({ preventScroll: true })
   }
 }
 function part(d, n) {
@@ -425,11 +451,13 @@ function part(d, n) {
   else if (n.role === 12) { e.setAttribute('role', 'radio'); e.setAttribute('aria-checked', on) }
   else if (n.role === 66 || n.flags & 16) e.setAttribute('aria-pressed', on)
   if (n.role === 73) { e.setAttribute('aria-haspopup', 'menu'); e.setAttribute('aria-expanded', String(!!(n.flags & 2))) }
-  if (field) e.setAttribute('aria-description', n.name && n.value ? 'field, ' + (n.role === 72 ? 'filled in' : n.value) : 'field, empty')
+  if (field) e.setAttribute('aria-description', kind(n))
   e.onclick = () => {
+    // The press itself moves the cursor: the reader hears the box or the new place, not both.
+    d.pressed = true
     const done = d.act(n.id, field)
     if (field) { d.pen.type = n.role === 72 ? 'password' : 'text'; d.pen.focus({ preventScroll: true }) }
-    done.then(look)
+    done.then(() => { look(); d.pressed = false })
   }
   return e
 }
