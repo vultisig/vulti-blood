@@ -218,6 +218,7 @@ typedef struct CGColor *CGColorRef; typedef struct CGColorSpace *CGColorSpaceRef
 extern const CFStringRef kCGColorSpaceLinearSRGB;
 CGMutablePathRef CGPathCreateMutable(void);
 void CGPathAddArc(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, bool clockwise);
+void CGPathAddRelativeArc(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat d);
 void CGPathRelease(CGPathRef _Nullable p);
 CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(CFStringRef n);
 void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
