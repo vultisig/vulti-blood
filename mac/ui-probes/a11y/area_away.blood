@@ -1,0 +1,95 @@
+// A check of flush_areas (pkg/ui/window/shell.blood) and of what the Mac's a11y_mac.m does with a node that goes: append this file
+// to pkg/ui/rich_tests.blood of a checkout of vultisig/blood and run that file. The scene, the tree's updates and the editor are the
+// toolkit's; `area_flush` is flush_areas copied word for word, with a host written here in place of the C call. After the mend the
+// copy must be replaced by what flush_areas then does.
+// At 5ae75d24 both tests fail: "13 0 0" (the text is gone for good) and "13 2" (it stays, and a piece passes for the whole).
+struct AreaApp { r: RichApp, open: bool = true, sheet: bool = false }
+priv fn area_draw(s: AreaApp, mut v: ui.View<RichMsg>) {
+    v.stack("all", ui.Box.fill()) { mut v =>
+        if s.open { rich_draw(s.r, mut v) } else { v.text("locked", "Locked", ui.StyleId.none()) }
+        if s.sheet {
+            let st = v.style(ui.Style { overlay: true, blocks_input: true })
+            v.col("sheet", ui.Box.with_style(ui.Box.fill(), st)) { mut v => v.text("t", "Sheet", ui.StyleId.none()) }
+        }
+    }
+}
+/// The host as a11y_mac.m is: a node that goes takes its text along; a piece needs a text to go in.
+priv struct AreaHost { has: bool = false, len: u64 = 0u64, calls: u64 = 0u64 }
+priv fn rd(b: [u8], at: u64) -> u64 { b[at].to_u64() + b[at + 1u64].to_u64() * 256u64 + b[at + 2u64].to_u64() * 65536u64 + b[at + 3u64].to_u64() * 16777216u64 }
+priv fn AreaHost.take(mut h: AreaHost, b: [u8]) -> u64 {
+    h.calls += 1u64
+    let whole = rd(b, 12u64) == 0xFFFF_FFFFu64
+    if !whole && !h.has { if rd(b, 8u64) > 0u64 || rd(b, 12u64) > 0u64 { return 0u64 } }
+    h.len = if whole { rd(b, 16u64) } else { h.len - rd(b, 12u64) + rd(b, 16u64) }
+    h.has = true
+    1u64
+}
+/// flush_areas, word for word but for the host.
+priv fn area_flush(mut sh: ui.Window, mut h: AreaHost) {
+    if sh.area_refused >= 3u32 || sh.areas.is_empty() { return }
+    let msg = std.mem.replace(mut sh.area_msg, [])
+    let next: Vec<u8> = []
+    for a in sh.areas {
+        let more = true
+        while more {
+            let (goes_on, changed) = (false, false)
+            a.text.tell(|mut s: RichBook| { let (m, c) = s.tell_host(a.id.bits, mut next); goes_on = m; changed = c })
+            more = goes_on
+            if next.is_empty() || (!changed && std.bytes.eq(next, msg)) { break }
+            if h.take(next.view_of()) == 0u64 {
+                a.text.tell(|mut s: RichBook| { s.told = false })
+                sh.area_refused += 1u32
+                break
+            }
+            sh.area_refused = 0u32
+        }
+        std.mem.swap(mut msg, mut next)
+    }
+    sh.area_msg = move msg
+}
+priv fn area_turn(s: AreaApp, mut w: ui.Scene<RichMsg>, mut sh: ui.Window, mut h: AreaHost) {
+    w.pending = w.pending.join(.Rebuild(.Msg))
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, area_draw)
+    area_flush(mut sh, mut h)
+    let (nodes, removed, bytes): (Vec<ui.engine.A11yNode>, Vec<u64>, Vec<u8>) = ([], [], [])
+    let _ = w.a11y.pack_update(mut nodes, mut removed, mut bytes)
+    for id in removed { if id == ui.key("all").child("page").child("f").bits { h.has = false; h.len = 0u64 } }
+}
+priv fn area_story(sheet: bool, twice: u64) -> str {
+    let s = AreaApp { r: RichApp { t: ui.RichText.new("one two three", rich_test_looks) } }
+    let w = ui.Scene.new<RichMsg>(340.0, 200.0)
+    let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+    let h = AreaHost {}
+    let said = ""
+    for _ in 0u64..3u64 { area_turn(s, mut w, mut sh, mut h) }
+    said.push("${h.len} ")
+    if sheet { s.sheet = true } else { s.open = false }
+    for _ in 0u64..twice { area_turn(s, mut w, mut sh, mut h) }
+    said.push("${h.len} ")
+    s.sheet = false
+    s.open = true
+    for _ in 0u64..5u64 { area_turn(s, mut w, mut sh, mut h) }
+    said.push("${h.len} calls ${h.calls}")
+    said
+}
+/// The editor comes, or its text is told again, while a sheet covers it; then all is locked.
+priv fn area_left(first: bool) -> str {
+    let s = AreaApp { r: RichApp { t: ui.RichText.new("one two three", rich_test_looks) }, sheet: first }
+    let w = ui.Scene.new<RichMsg>(340.0, 200.0)
+    let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+    let h = AreaHost {}
+    for _ in 0u64..3u64 { area_turn(s, mut w, mut sh, mut h) }
+    s.sheet = true
+    area_turn(s, mut w, mut sh, mut h)
+    if !first { let _ = s.r.t.edit(ui.RichEdit { at: 0u64, len: 0u64, with: [97u16, 98u16], sel: 2u64 }, rich_test_looks); for _ in 0u64..3u64 { area_turn(s, mut w, mut sh, mut h) } }
+    s.open = false
+    s.sheet = false
+    for _ in 0u64..3u64 { area_turn(s, mut w, mut sh, mut h) }
+    "${h.len}"
+}
+test "an editor that was closed, or covered by a sheet, has its text again when it is back" {
+    for story in [area_story(false, 1u64), area_story(true, 1u64), area_story(true, 3u64)] { assert story.starts_with("13 0 13 ") }
+}
+test "once the editor is gone the host has nothing of its text, whatever covered it before" {
+    assert "${area_left(true)} ${area_left(false)}" == "0 0"
+}
