@@ -116,7 +116,7 @@ open(os.environ["SSL_CERT_FILE"], "w").write(open("ca.pem").read() + relay["derp
 l.l.tc_server_start_nearest.argtypes = [C.c_char_p, C.c_char_p, U64, VP, VP, VP]
 
 
-def start(kept=None, token=NONE, conf=None, raw=None):
+def start(kept=None, token=NONE, conf=None, raw=None, wanted=False):
     """(status, server, choice or message, seconds); counts begin anew."""
     for x in [M, *R.values()]:
         x.asked = x.met = x.probed = 0
@@ -125,7 +125,7 @@ def start(kept=None, token=NONE, conf=None, raw=None):
     began = time.monotonic()
     s = l.l.tc_server_start_nearest(J({**CONF, "derp_map_url": URL} if conf is None else conf), k, token, C.byref(h), C.byref(choice), C.byref(e))
     took = time.monotonic() - began
-    assert (s == OK) == (h.value != 0) == bool(choice.value) == (not e.value), (s, h.value, choice.value, e.value)
+    assert (s == OK) == (h.value != 0 or wanted) == bool(choice.value) == (not e.value), (s, h.value, choice.value, e.value)
     v = choice if s == OK else e
     text = C.string_at(v.value).decode()
     l.l.tc_free(v)
@@ -239,6 +239,37 @@ def refusals():
         l.close(h)
 
 
+def by_the_app():
+    """derp_map: the app reads the map, the library never does."""
+    A, all_ = {**CONF, "derp_map_url": URL}, lambda m: {**A, "derp_map": m}
+    s, h, c, took = start(conf=all_(""), wanted=True)
+    ok("the app reads the map, nothing kept: it is wanted, and nobody was asked", s == OK and h == 0 and c == {"region": None, "region_map": URL, "why": "map wanted", "kept_ms": None, "near_ms": None} and M.met == 0 and took < 0.2, (s, h, c))
+    right("  with it: the nearest", start(conf=all_(the_map)), "chosen", FOUR["303"], None, (20, 80))
+    ok("  and the map's server was not asked", M.met == 0)
+    right("kept and quick: no map is wanted", start({"region": FOUR["302"], "region_map": URL}, conf=all_("")), "kept", FOUR["302"], (70, 150), None)
+    ok("  nor read", M.met == 0)
+    R[302].ms = 260
+    SLOW = {"region": FOUR["302"], "region_map": URL}
+    s, h, c, took = start(SLOW, conf=all_(""), wanted=True)
+    ok("kept and slow: it is wanted", s == OK and h == 0 and c["why"] == "map wanted" and c["kept_ms"] > 200 and M.met == 0, (s, h, c))
+    right("  with it: left for the nearest", start(SLOW, conf=all_(the_map)), "switched", FOUR["303"], (200, 400), (20, 80))
+    right("  no map came: it stays", start(SLOW, conf=all_({})), "kept", FOUR["302"], (200, 400), None)
+    R[302].ms = 80
+    s, h, c, took = start(conf=all_({}))
+    ok("no map came, nothing kept: no server, and the library does not read it either", s == FAILURE and M.met == 0, (s, c))
+    s, h, c, took = start(conf=all_({**the_map, "x": "y" * (1 << 20)}))
+    ok("a map above 1 MiB is no map", s == FAILURE and M.met == 0, (s, c))
+    s, h, c, took = start(conf=all_({"Regions": {"1": 5, "2": {"Nodes": "x"}, "3": None}}))
+    ok("nor is one of another shape", s == FAILURE and M.met == 0, (s, c))
+    for what, m in (("a number", 5), ("text", "x"), ("a list", [])):
+        s, h, c, took = start(conf=all_(m))
+        ok(f"refused: a map that is {what}", s == INVALID and M.met == 0, (s, c))
+    h, e = U64(7), VP()
+    s = l.l.tc_server_new(J({**CONF, "region": FOUR["302"], "derp_map": {}}), C.byref(h), C.byref(e))
+    ok("refused: a map for tc_server_new, as by Go", s == INVALID and "unknown field" in C.string_at(e.value).decode(), s)
+    l.l.tc_free(e)
+
+
 def in_blood(way):
     """The same call from a program in Blood (../direct)."""
     open("map.txt", "w").write(URL)
@@ -270,6 +301,27 @@ def in_road(road):
     json.dump({**i, "region_map": "https://elsewhere/"}, open("i5", "w"))
     c, k = one("i5", "i6")
     ok("  a relay of another map: chosen anew", c == a and k == i)
+    # The caller reads the map (`m`): asked once, and only where it is needed.
+    json.dump(the_map, open("m1", "w"))
+    open("m2", "w").write('{"Regions": {}}, "region_id": 7')
+    M.met = 0
+
+    def asked(identity, to, lines):
+        for f in ("address", to):
+            if os.path.exists(f):
+                os.unlink(f)
+        r = subprocess.run([road, "Mac", "_vbroad._tcp", "47823", identity, "map.txt", os.environ["SSL_CERT_FILE"], "tm"], input=f"{lines}\naddress 9000 address\nidentity {to}\nend\n",
+                           capture_output=True, text=True, timeout=40)
+        return r.stdout, open("address").read() if os.path.exists("address") else "", json.load(open(to)) if os.path.exists(to) else None
+
+    said, c, k = asked("i3", "i7", "map 5000 m1\nmap 500 m1")
+    ok("  the road's caller reads the map: wanted once, and the nearest chosen", f"wanted {URL}" in said and "not wanted" in said and c == a and k == i, said[:200])
+    said, c, k = asked("i1", "i8", "map 2500 m1")
+    ok("  a relay kept and quick: not wanted", "not wanted" in said and c == a and k is None, said[:200])
+    for what, f in (("none", "none"), ("not JSON", "m2")):
+        said, c, k = asked("i3", "i9", f"map 5000 {f}")
+        ok(f"  the map that came is {what}: no address, and the road goes on", f"wanted {URL}" in said and c == "" and "closed" in said, (said[:200], c[:20]))
+    ok("  the map's server was never asked by the library", M.met == 0)
 
 
 def leaks():
@@ -358,6 +410,7 @@ if judged:
 else:
     rules()
     refusals()
+    by_the_app()
     patience()
     if os.environ.get("VN_WAY"):
         in_blood(os.environ["VN_WAY"])

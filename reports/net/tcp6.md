@@ -43,7 +43,7 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
 | Sequence numbers, ports | RFC 6528: 4 us clock + SipHash-2-4 of both ends; RFC 6056 algorithm 3 | |
 | Kept per connection | 1 MiB each way at most, 256 pieces out of order; 4096 connections, backlog 64 | 8 and 6 MiB |
 
-**Five places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
+**Six places that are not to the letter of the RFCs, or where they leave a choice that matters**, all needed (RAN, with broken copies that show it):
 
 1. *A segment that begins exactly at the end of the window is looked at* (RFC 9293 3.10.7.4 drops it). When both sides have filled the other's
    window and something is lost, each side's ACKs begin there, and with the RFC's test they refuse each other's for ever: a transfer with 4 KiB buffers
@@ -59,6 +59,23 @@ Upstream used: `std.crypto.SipKey` (SipHash-2-4), `std.SecureMap`, `std.sys.Rand
    still there until both give up.
 5. *A SYN that was sent again is no loss: the first window stays ten segments, and nothing ends fast growth* (RFC 5681 section 3.1, RFC 6298 5.7), as in gVisor. The tunnel's own handshake takes longer than the second a SYN waits when the relay is 125 ms
    or more from both sides, so there a client's first connection began so, and the first exchange took twice as long (`libtailcat.md`).
+6. *In slow start a window that was not used grows all the same, up to 32 segments* (RFC 2861 and Linux want half of it used; gVisor never asks, READ `reno.go:42`, `cubic.go:186`). The
+   Mac found it (`../handoff/mac/relay-again.md`): after a few small messages 25 kB took two round trips where Go took one. 32 is what Tailscale's relay keeps for a client; above
+   that half has to be used, as before. RAN: `far.py ... 76 app` (10 kB, five of 2 kB, 25 kB; 304 ms there and back): the 25 kB in 0.61 s before and 0.31 s now, 5 of 5 each, in all
+   three pairs with Blood, Go with Go 0.31. Without the limit the relay of 32 packets loses more (a broken copy, caught). Counting small segments as whole ones, as Linux does, was tried and is not enough.
+   **Why not gVisor's rule whole:** it is, up to 32. Beyond, a window that only grew by small messages would leave as one burst into a relay that keeps 32: with no limit "100 kB through a relay that
+   keeps 32 packets" fails here (RAN, broken copy 128).
+
+   One way, 152 ms, `far.py ... 76 one`, seconds, 8 runs each, there and back:
+
+   | | 25 kB | 250 kB, middle | 250 kB, all |
+   |---|---:|---:|---|
+   | Go with Go | 0.154 | 1.69 there, 1.85 back | 1.69 to 3.32 |
+   | Blood with Blood | 0.154 | **2.00** | 1.996 to 1.999 |
+   | Blood to Go (before / now) | 0.154 / 0.154 | 1.85 / 1.69 | 1.69 to 3.37 / 1.39 to 3.03 |
+
+   **25 kB is level. 250 kB is not accepted yet** (decision 13): one round trip more than Go in the middle, though never the 3 s Go sometimes takes; before the change it was the same. In the runs looked at the relay dropped
+   25 to 30 packets with Blood at both ends (once 147) and 5 to 7 with Go. Bursts are the likely cause, not a proven one; spreading them out ("For the owner", 1) is what is left to try.
 
 ## Run
 

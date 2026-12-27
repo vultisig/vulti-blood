@@ -12,6 +12,8 @@ priv const GRAIN: u64 = 200
 priv const ACK_DELAY: u64 = 40
 /// The first congestion window, in segments (RFC 6928, as gVisor; RFC 5681 has 3).
 priv const FIRST_WINDOW: u64 = 10
+/// Up to this window, in segments, slow start does not ask whether it was used: what a relay of Tailscale's keeps for one device.
+priv const FREE_WINDOW: u64 = 32
 /// The least MSS believed of a peer, so that it cannot ask for a header a byte. gVisor's `TCPMinimumMSS`.
 priv const LEAST_MSS: u64 = 88
 /// What an MSS option that is not there means for IPv6 (RFC 9293 section 3.7.1).

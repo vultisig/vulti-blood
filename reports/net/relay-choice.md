@@ -2,7 +2,19 @@
 
 2026-12-26, Linux x86-64, upstream's Blood 0.0.23. **An experiment: nothing here ships.** RAN = seen in a run here, READ = read in source. App sources at vulti 3f6bfc16.
 
-**Done here:** one call, `tc_server_start_nearest`, starts a server on the relay the app's Swift would choose and tells which and why, so the app only keeps a region. The Swift for it is a patch that **nobody has compiled**. **Not run: a Mac, iOS, a public relay** (the run was not permitted in this session; the steps are below).
+**Done here:** one call, `tc_server_start_nearest`, starts a server on the relay the app's Swift would choose and tells which and why, so the app only keeps a region. **The Mac has run it** (`../handoff/mac/relay-again.md`): the first Swift patch compiled, and on public relays New York (306 ms) was left for Tokyo (151 ms) and Tokyo kept. **It found that the library cannot read tailcat's own map**; mended here since, see the next part. That mend, and the Swift for it, have **not been on a Mac**. Not run: iOS.
+
+RAN here with `relay-choice/app-map.patch` (on main dc9f2403): the app with tailcat's own map address and nothing kept reads the map (a file in the folder that stands in for the web), and a second device joins through the relay; pair 185, trio 169, automatic sync 26 lines, 0 failed, by `lt`, `tr` and `l`. The Mac half compiles.
+
+## The map is the app's to read
+
+`tailcat.dev` speaks TLS 1.2 and no 1.3 (RAN here with openssl, once each: 1.2 answers, 1.3 is broken off); the library speaks 1.3 alone, and a second TLS for one public file is not worth its risk. So:
+
+- `"derp_map": ""` in the configuration: the library never reads the map. Where the rules need it (nothing kept, or the kept relay slow or not starting) the call returns no server and `"why": "map wanted"`.
+- The app reads `region_map` as it always did (`URLSession`), and calls again with `"derp_map"` the JSON object, or `{}` if none came. A kept and quick relay costs no request, as in the Swift of before.
+- Without `derp_map` everything is as it was: for a map whose server speaks 1.3.
+- In Blood: `road.Options.reads_map`, then `map_wanted()` and `map_read(text)`; 8 s for it. The lines for the Blood app: `relay-choice/app-map.patch`.
+- After a wanted map the kept relay is measured a second time: one connection more, in the slow case alone.
 
 ## The parts
 
@@ -62,18 +74,18 @@ The map and the relays are checked as every relay is: by the system's roots, or 
 |---|---|
 | `blood test blood/net/relaymap` | 16 of 16: the table of cases (199, 200, 201 ms; exactly two thirds and one less, at 201, 300, 301, 4000 ms), starts that fail in every order, regions, map answers |
 | `checks/net/relaymap/swift.py`: **the Swift's own lines** beside the Blood, both back ends | 22,800 of 22,800 the same. How far that goes: there is no Swift here, so the 20 lines of `startTailcatServer` are taken out of the file and turned into Python line by line, by a table that stops at any line it does not know. Conditions, order and the 200 are the Swift's; what measuring and starting give is made up. Rules 1 to 6, not 7 to 9 |
-| `live.sh ... nearest`, both back ends: relays of 1 to 260 ms and a map server on 127.0.0.x, and Tailscale's own relay | 52 of 52: each `why`, who was asked how often (3 requests, 1 connection), relays and maps that say nothing, are gone, or have another's certificate; tokens; a Go and a Blood client through the relay chosen; no thread or descriptor left after 40, none after a cancel |
+| `live.sh ... nearest`, both back ends: relays of 1 to 260 ms and a map server on 127.0.0.x, and Tailscale's own relay | 74 of 74, with the map read by the app and by the road's caller: each `why`, who was asked how often (3 requests, 1 connection), relays and maps that say nothing, are gone, or have another's certificate; tokens; a Go and a Blood client through the relay chosen; no thread or descriptor left after 40, none after a cancel |
 | the same built as for iOS, with a judge | 3 of 3 |
-| Broken copies | `checks/net/relaymap/broken.py` 36 of 36 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 15 of 15 (28 to 42), and the 28 older ones; an unbroken copy passes. At first a hang of the test itself counted as a finding for some; mended, all run again |
+| Broken copies | `checks/net/relaymap/broken.py` 36 of 36 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 19 of 19 (28 to 46), and the 28 older ones; an unbroken copy passes. At first a hang of the test itself counted as a finding for some; mended, all run again |
 
 Rules 7 to 9 are compared by reading and by the live test, not with the app's code.
 
 ## For the Mac
 
 1. `build.sh` as before; it says **26 functions** now. Copy the library as before, and the folder beside the header: `cp -R OUT/CTailcatNearest $H/Headers/` (H: the slice, `bindings/ios/CTailcat.xcframework/macos-arm64_x86_64`). The app's `SWIFT_INCLUDE_PATHS` names that folder; a module in a folder of its own name is found there (from memory of clang, not tried).
-2. `git apply reports/net/relay-choice/Tailcat.swift.patch` in the experiment's worktree. It applies to 3f6bfc16 (RAN). Should it not after the experiment's own changes: only `Tailcat.swift` is touched, by four pieces.
+2. `git apply reports/net/relay-choice/Tailcat.swift.patch` in the experiment's worktree. It applies to 3f6bfc16 (RAN); it replaces the one of `vulti-wip/first-mac-build-15`, so take that one back first. Should it not after the experiment's own changes: only `Tailcat.swift` is touched, by four pieces.
 3. Build twice: with the folder, and without it and with Go's library. **The second is the old code, line for line, but for two pieces moved into functions of their own (`listen`, `up`)**: when it builds, Go's library still works behind the same Swift. When Go's goes, everything under `#if !canImport(CTailcatNearest)` and its `#else` goes with it, some 110 lines.
-4. Start the app twice with test keys: the log has `tailcat: relay chosen (kept: not measured, nearest: 41 ms)`, then `relay kept (kept: 41 ms, nearest: not measured)`, and the address is the same. That is 13 and 3 small requests to the public relays: once is enough.
+4. Start the app twice with test keys: the log has `tailcat: relay chosen (kept: not measured, nearest: 41 ms)`, then `relay kept (kept: 41 ms, nearest: not measured)`, and the address is the same. The first line comes with the map the app read. That is 13 and 3 small requests to the public relays: once is enough.
 5. To see it leave a relay: put another region of the map into the kept identity of a test device, far from there.
 6. A probe build whose map is `http://` gets no map from this library: leave the folder out there, or give the map by `https`.
 

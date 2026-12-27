@@ -55,6 +55,8 @@ pub struct Config {
     pub area: Option<tcaddr.Region> = .None,
     pub region_id: i64 = 0,
     pub map_url: str = "",
+    /// For tailcat_nearest.h alone: "" for a map the app will read if it is wanted, or its JSON.
+    pub map: Option<str> = .None,
     pub allowed: Vec<[u8; 32]> = [],
 }
 
@@ -83,13 +85,19 @@ fn fields(mut c: Config, json: [u8], server: bool) fails { Bad, std.json.Bad } {
     while all.next_field()? is .Some(f) {
         let name = f.key_str()?
         let low = lower(name)
-        let known = low == "key" || low == "derp_map_url" || (if server { low == "preshared_key" || low == "region" || low == "region_id" || low == "allowed_clients" || low == "udp_idle_timeout" } else { low == "address" })
+        let known = low == "key" || low == "derp_map_url" || (if server { low == "preshared_key" || low == "region" || low == "region_id" || low == "allowed_clients" || low == "udp_idle_timeout" || low == "derp_map" } else { low == "address" })
         if !known { fail invalid("json: unknown field ${js(name)}") }
         if f.value.kind()? is .Null { continue }
         if low == "address" {
             c.address = f.value.as_str()?
         } else if low == "derp_map_url" {
             c.map_url = f.value.as_str()?
+        } else if low == "derp_map" {
+            c.map = .Some(match f.value.kind()? {
+                .Object => std.bytes.to_str(f.value.raw()?) ?? "",
+                .Str => { if !f.value.as_str()?.is_empty() { fail invalid("invalid relay map") }; "" },
+                _ => fail invalid("invalid relay map"),
+            })
         } else if low == "key" {
             let t = f.value.as_str()?
             if !t.is_empty() {

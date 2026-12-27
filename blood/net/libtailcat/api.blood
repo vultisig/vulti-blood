@@ -264,6 +264,8 @@ const NOWHERE: str = "relay.invalid"
 fn server_new(json: str) -> Got needs { std.sys.Clock, std.sys.Random } fails { Bad } {
     let c = config(json, true)?
     defer c.wipe()
+    // Ours, for the call that chooses; as with any other it does not know.
+    if c.map is .Some(_) { fail invalid("json: unknown field \"derp_map\"") }
     server_made(mut c)?
 }
 

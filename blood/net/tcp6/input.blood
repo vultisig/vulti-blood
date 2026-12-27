@@ -230,7 +230,9 @@ priv fn progress(mut c: Conn, l: Limits, ack: u32, now: u64) {
             // the 8 segments of RFC 9406 section 4.2 the window grows by 8 a round trip. After a timeout for one, as in RFC
             // 5681: it may jump over what was kept.
             let most = if before(c.recover, ack) { n } else { c.mss }
-            let used = if c.cwnd < c.ssthresh { c.flown * 2 >= c.cwnd } else { c.flown + c.mss > c.wide }
+            // gVisor never asks whether the window was used. Here, as in Linux, half of it has to be, but only for more than one burst
+            // may be: messages of a few kB would else hold the window for a longer one after them, which then takes a round trip more.
+            let used = if c.cwnd < c.ssthresh { c.cwnd < FREE_WINDOW * c.mss || c.flown * 2 >= c.cwnd } else { c.flown + c.mss > c.wide }
             grow(mut c, n, most, used, now)
         }
     }

@@ -118,7 +118,7 @@ Lock: end the connections of the vault. The server may stay up, as in the Swift 
 | Threads | std's | yours |
 | **Who judges the relay's certificate** | the system's roots, Let's Encrypt's four beside them (decision 33). On iOS the app's layer, see below | `secure.Channel.shared`, or `judged` and its `question` and `verdict`; never `insecure` |
 | Reading the roots once, 5 minutes long, again after a refusal (0.1 s on a Mac each) | in the `Net` | yours |
-| **Relay choice** | `nearest`. **The app keeps `region` and `region_map` with the keys whenever `why` is not `"kept"`**, and gives them back at the next start. Without that the address changes | `relaymap.Choice`, `candidates`, `Probe`, `Fetch`, and all sockets |
+| **Relay choice** | `nearest`. **Give `"derp_map": ""` and read the map yourself when it says `map wanted`** (`relay-choice.md`): tailcat's own map cannot be read by the library. **The app keeps `region` and `region_map` with the keys whenever `why` is not `"kept"`**, and gives them back at the next start. Without that the address changes | `relaymap.Choice`, `candidates`, `Probe`, `Fetch`, and all sockets |
 | **Joining again** | done: after a loss, after 2 minutes of silence, with growing waits, another relay of the region | `Node.lost`, `rejoin_at`, `rejoin`, `hurry` |
 | **Direct paths** | done (UDP, STUN, disco). `route` says which way it goes | `Node.local`, `datagram`, `outgoing`, one UDP socket |
 | Time to connect | done: DERP fast start | `Channel.relay_key`, `Node.hurry` before anything is sent |

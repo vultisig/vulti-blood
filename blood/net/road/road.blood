@@ -14,6 +14,8 @@ pub struct Options {
     pub identity: str = "",
     /// The relay map; empty: tailcat's own.
     pub map: str = "",
+    /// The caller reads that map, when `map_wanted` says so: the library speaks TLS 1.3 alone, and the server of tailcat's own map does not.
+    pub reads_map: bool = false,
     pub local: bool = true,
     pub tailcat: bool = true,
     /// For tests: a region instead of a choice by the map, a PEM file instead of the system's roots, no direct paths.
@@ -36,6 +38,9 @@ const AGAIN: u64 = 500
 const NEXT_ADDRESS: u64 = 300
 /// How long what was sent may take to leave after a session ended (Connection.swift `closeSoon`).
 const LEAVE: u64 = 15_000
+/// For the caller to read the relay map: a little more than the Swift app's own patience (Tailcat.swift 98).
+const MAP_WAIT: u64 = 8000
+const MOST_MAP: u64 = 1 << 20
 /// Hosting goes on this long after the last code was answered: a setup shows its second code right after the first.
 const LINGER: u64 = 5000
 /// Connections that have not said which session they want.
@@ -124,6 +129,9 @@ linear struct State {
     /// SECRET: what is to be kept.
     identity: str,
     fresh: bool,
+    /// The address of a map the caller is to read, until it is told; `None` in `map` until what came of it is there.
+    wanted_map: str,
+    map: Option<str>,
     last: u64,
     sessions: Vec<Session>,
     held: Vec<Held>,
@@ -165,7 +173,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let identity = o.identity.clone()
     let want_server = o.tailcat
     let all = std.sync.Shared.new_mutex<State>(State {
-        o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false,
+        o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
         announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], changed: false, news: false, closing: false,
     })
@@ -192,6 +200,15 @@ pub fn Road.close(move r: Road) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
 // ---- app.link.Link's calls
 
 pub fn Road.name(r: Road) -> str { r.all.with_mutex({ mut s => s.o.name.clone() }) }
+
+/// With `reads_map`: the address of the relay map to be read now, once each time it is needed. What came of it goes to `map_read` within
+/// `MAP_WAIT`; until then, or until something else gives one, this device has no address.
+pub fn Road.map_wanted(r: Road) -> Option<str> {
+    r.all.with_mutex({ mut s => if s.wanted_map.is_empty() { .None } else { .Some(std.mem.replace(mut s.wanted_map, "")) } })
+}
+
+/// The map as its server sent it; "" if it could not be read.
+pub fn Road.map_read(r: Road, text: str) { r.all.with_mutex({ mut s => s.map = .Some(text.clone()) }) }
 
 /// Frame `n` of one side. False: the session is over, was never there, or the frame is above 1 MiB.
 pub fn Road.send(r: Road, sid: str, host: bool, n: u64, frame: [u8]) -> bool needs { std.sys.Net, std.sys.Clock } {
@@ -772,7 +789,7 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
         token = net.token(60_000)?
         let closing = all.with_mutex({ mut s => s.token = token; s.closing })
         if closing { fail libtailcat.cancelled() }
-        let (h, text) = started(net, o, kept, token)?
+        let (h, text) = started(net, o, kept, token, all)?
         server = h
         if !text.is_empty() { all.with_mutex({ mut s =>
             std.text.zeroize(mut s.identity)
@@ -835,7 +852,7 @@ fn serve(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, 
 
 /// A server on the relay kept, or on a new one, and what is to be kept now, if that is something new. The form is the Swift app's
 /// (Tailcat.swift 487-508): `private_key`, `preshared_key`, and `region` with `region_map` where the relay was chosen by a map.
-fn started(net: libtailcat.Net, o: Options, kept: str, token: u64) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } fails { libtailcat.Bad } {
+fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync.Shared<std.sync.Mutex<State>>) -> (u64, str) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust } fails { libtailcat.Bad } {
     let (key, psk) = keys_in(kept)
     let relay = ""
     let made = key.is_empty() || psk.is_empty()
@@ -853,7 +870,7 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64) -> (u64, str)
     }
     let keys = "\"private_key\":\"$key\",\"preshared_key\":\"$psk\""
     let where_ = if !o.area.is_empty() { ",\"region\":${o.area}" } else if !o.map.is_empty() { ",\"derp_map_url\":\"${o.map}\"" } else { "" }
-    let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_}"
+    let config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_${if o.reads_map && o.area.is_empty() { ",\"derp_map\":\"\"" } else { "" }}}"
     defer { std.text.zeroize(mut keys); std.text.zeroize(mut key); std.text.zeroize(mut psk); std.text.zeroize(mut config) }
     if !o.area.is_empty() {
         let server = net.server(config)?
@@ -861,10 +878,47 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64) -> (u64, str)
         return (server, if made { "{$keys}" } else { "" })
     }
     let (server, why) = net.nearest(config, relay, token)?
+    if server == 0 {
+        // It needs the map.
+        let map = read_by_caller(all, try { std.json.Cursor.new(std.bytes.of_str(why)).str_or("region_map", "")? } catch { _ => "" })?
+        std.text.zeroize(mut config)
+        config = "{\"key\":\"$key\",\"preshared_key\":\"$psk\"$where_,\"derp_map\":$map}"
+        let (h, w) = net.nearest(config, relay, token)?
+        server = h
+        why = w
+    }
     let word = try { std.json.Cursor.new(std.bytes.of_str(why)).str_or("why", "")? } catch { _ => "" }
     let (area, map) = relay_in(why)
     if (word == "kept" || area.is_empty()) && !made { return (server, "") }
     (server, if area.is_empty() { "{$keys}" } else { "{$keys,\"region\":$area,\"region_map\":$map}" })
+}
+
+/// Asks for the map and waits; `{}` if none came, or if it is no JSON object: it goes into the configuration as it is.
+fn read_by_caller(all: std.sync.Shared<std.sync.Mutex<State>>, url: str) -> str needs { std.sys.Clock } fails { libtailcat.Bad } {
+    all.with_mutex({ mut s =>
+        s.map = .None
+        s.wanted_map = url.clone()
+        s.news = true
+    })
+    let end = ms() + MAP_WAIT
+    loop {
+        let (came, closing) = all.with_mutex({ mut s => (std.mem.replace(mut s.map, .None), s.closing) })
+        if closing { fail libtailcat.cancelled() }
+        if came is .Some(t) { return if t.len() <= MOST_MAP && is_object(t) { t } else { "{}" } }
+        if ms() >= end { break }
+        std.sys.Clock.sleep(std.time.nanos(20_000_000))
+    }
+    all.with_mutex({ mut s => s.wanted_map = "" })
+    "{}"
+}
+
+fn is_object(json: str) -> bool {
+    try {
+        let all = std.json.Cursor.new(std.bytes.of_str(json))
+        let end = all
+        end.skip_value()?
+        end.at_end() && all.kind()? is .Object
+    } catch { _ => false }
 }
 
 /// SECRET: both. "" for what is not there.

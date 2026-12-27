@@ -138,6 +138,9 @@ COPIES = [
     (S, "now.wrapping_mul(250).wrapping_add(secret_hash(s, 1, peer, peer_port, port)).to_u32()", "now.wrapping_mul(250).to_u32()", "first numbers without the keyed hash"),
     (S, "h.ack = plus(g.seq, g.to - g.from + one + fin)", "h.ack = plus(g.seq, one)", "a reset that does not fit its segment"),
     (S, "if s.conns[i].inn.len > 0 || s.conns[i].phase is .Dialling { s.abort(id) }", "", "released with something unread, and no reset"),
+    # Small messages in slow start.
+    (I, "c.cwnd < FREE_WINDOW * c.mss || ", "", "small messages hold the window for what comes after them"),
+    (I, "c.cwnd < FREE_WINDOW * c.mss || ", "true || ", "an unused window grows without end"),
 ]
 
 

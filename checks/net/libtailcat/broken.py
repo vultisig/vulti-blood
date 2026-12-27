@@ -49,6 +49,11 @@ COPIES = [
     ("nearest.blood", "if Judge.mode() == 0 { MOST_AT_ONCE } else { MOST_JUDGED }", "64", "more questions than the judge takes", "nearest judged"),
     ("nearest.blood", "    for (_, id) in threads { Thread.leave(id, common) }\n", "    let _ = threads\n", "threads never let go", "nearest"),
     ("tc.c", "    if (s == TC_OK) *out = r.n; else", "    if (s != TC_OK)", "the server not handed out", "nearest"),
+    ("nearest.blood", "if m.is_empty() { return", "if false { return", "the map not asked for", "nearest"),
+    ("nearest.blood", "if theirs is .Some(_) { \"\" } else { url.clone() }", "url.clone()", "a map read here though the app reads it", "nearest"),
+    ("api.blood", "if c.map is .Some(_) { fail", "if false { fail", "a map for tc_server_new passed over", "nearest"),
+    ("nearest.blood", "if m.len() <= relaymap.MAX_MAP { map", "if true { map", "a map of any size", "nearest"),
+    ("text.blood", "{ if !f.value.as_str()?.is_empty() { fail invalid(\"invalid relay map\") }; \"\" }", "\"\"", "a map that is text passed over", "nearest"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))

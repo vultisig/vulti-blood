@@ -20,6 +20,7 @@ cryptographer has read any of it. RAN on Linux x86-64 with upstream's Blood 0.0.
 |---|---|
 | `name` | the device's, and its Bonjour name |
 | `kind`, `port` | `_vulti._tcp` and 47823; the experiment beside the real app has others |
+| `map`, `reads_map` | the relay map's address; whether the caller reads it: then `map_wanted()` gives the address once each time it is needed, and what came goes to `map_read` within 8 s (`relay-choice.md`) |
 | `identity` | what `identity()` gave last; empty, or not whole, makes a new one, and with it a new address. The Swift app's own form (`Tailcat.swift:487-508`): `private_key`, `preshared_key`, `region`, `region_map` |
 | `local`, `tailcat` | both on; for tests |
 | `area`, `roots`, `relay_only` | for tests alone: a relay of one's own |

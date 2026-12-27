@@ -59,15 +59,16 @@ def echoes(l, ln):
         threading.Thread(target=echo, args=(l, h), daemon=True).start()
 
 
-def there_and_back(l, h, size):
-    """The time it took, or None if other bytes came back."""
+def there_and_back(l, h, size, part=0):
+    """The time it took, or None if other bytes came back. In writes of `part` bytes, or one."""
     data = os.urandom(65536) * (size // 65536 + 1)
     data = data[:size]
     got = []
     t = threading.Thread(target=lambda: got.append(l.read_all(h, NONE, size)))
     began = time.monotonic()
     t.start()
-    s, k, why = l.write_all(h, NONE, data)
+    for i in range(0, size, part or size):
+        s, k, why = l.write_all(h, NONE, data[i:i + (part or size)])
     t.join()
     took = time.monotonic() - began
     if s != OK or got[0][0] != OK or hashlib.sha256(got[0][1]).digest() != hashlib.sha256(data).digest():

@@ -18,6 +18,12 @@ extern "C" {
  * config: as for tc_server_new, with key and preshared_key, without region and region_id. derp_map_url is the relay map, an https
  * address; if there is none, tailcat's own map.
  *
+ * derp_map, in config: for an app that reads the map itself. The library speaks TLS 1.3 alone, and the server of tailcat's own map does
+ * not. With derp_map "" the map is not read here: if it is needed (nothing kept, or the kept relay is slow or does not start), the call
+ * returns TC_OK, *out is 0, no server runs, and "why" is "map wanted". The app then reads region_map and calls again with the same
+ * config and kept, and derp_map the JSON object that came, or {} if none did. With {} a kept region is used as it is, and without
+ * one the call fails.
+ *
  * kept: what an earlier call told, as {"region": ..., "region_map": "..."}; NULL or empty if nothing was kept. A region kept from
  * another map does not count.
  *
@@ -29,7 +35,8 @@ extern "C" {
  *             "switched"   it takes more than 200 ms, and this one at least a third less
  *             "chosen"     nothing was kept, or it was of another map
  *             "fell back"  a server did not start on the kept one
- *             After each but the first the app keeps region and region_map.
+ *             "map wanted" see derp_map; nothing runs and there is nothing to keep
+ *             After "switched", "chosen" and "fell back" the app keeps region and region_map.
  *   kept_ms, near_ms       what the kept and the nearest relay took to answer an HTTPS request on an open connection; null if not
  *                          measured, or without an answer.
  *

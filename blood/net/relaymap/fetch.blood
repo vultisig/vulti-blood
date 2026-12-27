@@ -8,7 +8,7 @@ pub const DEFAULT_MAP: str = "https://tailcat.dev/derpmap.json"
 /// The app's patience with it.
 pub const MAP_PATIENCE_MS: u64 = 5_000
 /// Tailscale's general map has 30 KB.
-const MAX_MAP: u64 = 1_048_576
+pub const MAX_MAP: u64 = 1_048_576
 
 @derive(Copy, Eq)
 enum Part { Head, Fixed(u64), Rest, Size, Chunk(u64), ChunkEnd, Trailer, Done, Bad }

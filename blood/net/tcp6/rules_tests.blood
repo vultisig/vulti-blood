@@ -68,6 +68,9 @@ fn first(mut t: T) -> tcp6.Segment fails { std.Malformed } {
 }
 
 /// A dial by this side, answered: MSS 1000, no scale, and a window of 60000.
+/// A silence, after which the congestion window is what it was at first: ten segments. For tests of what comes after them.
+fn ten(mut t: T) { t.now = t.now + 5000 }
+
 fn dialled(move o: tcp6.Options) -> T fails { std.os.Errno, std.Malformed } { dialled_with(o, [2, 4, 0x03, 0xe8])? }
 
 fn dialled_with(move o: tcp6.Options, options: [u8]) -> T fails { std.os.Errno, std.Malformed } {
@@ -632,13 +635,27 @@ test "the timeout follows the round trip" {
     assert wait(mut u) == 150 + 225
 }
 
+test "slow start: a window that was not used grows, but not above 32 segments" {
+    // Messages of 1000, each acknowledged: far from half of the window.
+    for (messages, then) in [(5u64, 15u64), (22, 32), (40, 32)] {
+        let t = dialled(tcp6.Options {})?
+        for k in 1..messages + 1 {
+            let _ = write(mut t, 1000)
+            let _ = said(mut t)
+            give(mut t, 1, 1 + 1000 * k, ACK, 60000, [])
+        }
+        assert write(mut t, 60000) == 60000
+        assert said(mut t).split(",").len() == then
+    }
+}
+
 test "three duplicate ACKs: sent again at once, and NewReno's partial ACKs" {
     let t = dialled(tcp6.Options {})?
     let _ = write(mut t, 1000)
     let _ = said(mut t)
     give(mut t, 1, 1001, ACK, 60000, [])
+    ten(mut t)
     assert write(mut t, 20000) == 20000
-    // cwnd: 10 segments. It did not grow, for the first write did not use it.
     let s = said(mut t)
     assert s.split(",").len() == 10
     give(mut t, 1, 1001, ACK, 60000, [])
@@ -1033,6 +1050,7 @@ fn selective(n: u64) -> T fails { std.os.Errno, std.Malformed } {
     let _ = write(mut t, 1000)
     let _ = said(mut t)
     has(mut t, 1001, [])
+    ten(mut t)
     assert write(mut t, n) == n
     assert said(mut t).split(",").len() == std.num.clamp(n / 1000, 1, 10)
     t
