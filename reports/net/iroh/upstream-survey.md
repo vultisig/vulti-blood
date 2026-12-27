@@ -13,7 +13,7 @@
 ## Answer so far
 
 1. **Upstream has no QUIC in Blood**, neither released nor on `dev`. `pkg/quic` is a C layer over ngtcp2 and OpenSSL. No issue asks for one in Blood.
-2. **Upstream has written TLS for QUIC in Blood and not merged it**: `pkg/tls/quic.blood`, 900 lines, on the branch `bn/pr10-tls`. It is the best find that could be read: both roles, client certificates, secrets per level.
+2. **Upstream has written TLS for QUIC in Blood and not merged it**: `pkg/tls/quic.blood`, 900 lines, on the branch `bn/pr10-tls`. Both roles, client certificates, secrets per level: the best of upstream's, and second to point 4.
 3. **Raw public keys (RFC 7250) exist nowhere upstream**, and no issue or pull request asks for them by name.
 4. **`deepso7/bquic` is a whole QUIC v1 in Blood, MIT, with no C in its engine. Adapt it**: it takes the place of the 6,000 to 9,000 lines the plan had for a QUIC of our own. It has no raw public keys, no client certificates, no post-quantum group and one path only; those are ours to add.
 
