@@ -186,6 +186,10 @@ listed: a site's logins are one already~app/core/fill.blood~s/    for l in code_
 help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$//~the help's file
 help: it is fetched again and again~app/screens/d_docs.blood~s/^    if s.system.about.loading { return }$//~the help's file
 help: a reply that does not read is told over the copy~app/screens/d_docs.blood~s/else if s.system.about.doc.is_none() {/else {/~the help's file
+fill panel: a row has the password~app/core/fill_panel.blood~s/two: all\[i\].site.clone()/two: all[i].password.clone()/~the panel as data has every word
+fill panel: it does not warn of another site~app/core/fill_panel.blood~s/else if f.similar {/else if false {/~the panel as data has every word
+fill panel: no way to the page's passwords~app/core/fill_panel.blood~s/^    if site.is_some() { out.push(.*$//~the panel as data has every word
+fill panel: a row picks the one before it~app/core/fill_panel.blood~s/what: PICK, i, clock/what: PICK, i: i + 1, clock/~the panel as data has every word
 agents: how long an access was is forgotten~app/screens/d_agent.blood~s/let _ = app.host.Host.now(.Keep { key: KEPT_MINUTES, value: s.system.minutes })/let _ = 0u64/~how long an agent's access
 breach: it is on before anybody turned it on~app/screens/d_breach.blood~s/if app.host.Host.now(.Flag { key: KEPT_BREACH }).yes() {/if true {/~the breach check: off
 breach: more than four questions at once~app/screens/d_breach.blood~s/^const AT_ONCE: u64 = 4/const AT_ONCE: u64 = 5/~the breach check: off

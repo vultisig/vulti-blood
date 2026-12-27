@@ -30,8 +30,3 @@ test "an answer that is too long, empty or no frame is no answer" {
     assert answered(b"\xff\xff\xff\xff", 8)?.0 == CLOSED
     }
 }
-
-test "the made-up login is for this Mac's own pages only" {
-    for yes in ["localhost", "http://localhost", "http://localhost:8000", "http://localhost:8000/login.html", "https://localhost/"] { assert is_this_mac(std.bytes.of_str(yes)) }
-    for no in ["", "example.com", "localhost.example.com", "http://localhost.example.com/", "http://localhost:x@example.com/", "http://localhost@example.com", "http://localhost:80@example.com", "http://localhost:", "xlocalhost", "ftp://localhost"] { assert !is_this_mac(std.bytes.of_str(no)) }
-}

@@ -1,0 +1,66 @@
+// For stock.m on a Mac: the made-up vault in the group's folder, under the real quick key of the shared keychain, which it makes if there is none. **Where
+// there is a vault already it does nothing**, and it takes away only what it made itself: a file of its own says so.
+namespace app.fill_ext
+
+const MADE: str = "made-by-fill-stock"
+
+/// The quick key is this Mac's; the identity, which AutoFill never uses, is made up.
+layer Mixed(check: std.sync.Shared<std.sync.Mutex<u64>>, soft: view app.device.Soft): app.device.Keys needs { Mac } {
+    fn person(reason: str) -> bool { provide { Quick(check) } { app.device.Keys.person(reason) } }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool { provide { Quick(check) } { app.device.Keys.ecdh(peer, mut out) } }
+    fn public() -> Vec<u8> { Mac.public() }
+    fn identity() -> Vec<u8> { provide { app.device.Software(soft) } { app.device.Keys.identity() } }
+    fn identity_key() -> Vec<u8> { provide { app.device.Software(soft) } { app.device.Keys.identity_key() } }
+    fn sign(message: [u8]) -> Vec<u8> { provide { app.device.Software(soft) } { app.device.Keys.sign(message) } }
+    fn seed() -> Vec<u8> { provide { app.device.Software(soft) } { app.device.Keys.seed() } }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+/// 8: it is made. -1: no folder. -2: something is there already, and nothing was done. -3: no key could be read or made. -4: the person said no. -5: it did not work.
+@export("vulti_fill_stock")
+pub fn vulti_fill_stock(folder: [u8]) -> i64 {
+    if folder.is_empty() { return GONE }
+    let now = provide { std.sys.Clock.Live } { seconds() }
+    let (d, ec, seed): ([u8; 32], [u8; 32], [u8; 32]) = ([1; 32], [41; 32], [91; 32])
+    let check = std.sync.Shared.new_mutex<u64>(0)
+    defer std.sync.Shared.release_mutex<u64>(move check)
+    provide { SYSTEM } { provide { app.device.Folder(text(folder)), key_shares.Os, key_shares.System } {
+        if app.device.Disk.read(app.stored.MAIN).is_some() || app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(MADE).is_some() || !app.device.Disk.names("slots").is_empty() { return -2 }
+        let s = shared()
+        if s.group.is_empty() { return -3 }
+        let had = !Mac.public().is_empty()
+        if !had { if ui_keys.quick(s, true) is .Some(k) { let x = k; x.wipe() } else { return -3 } }
+        // Written first: whatever comes of the rest, `unstock` takes it away.
+        if !app.device.Disk.write(MADE, std.bytes.of_str(if had { "vault" } else { "vault and key" })) { return -5 }
+        try {
+            let soft = app.device.Soft.of(d, ec, seed)?
+            provide { Mixed(check, soft) } {
+                if !app.device.Keys.person("make a test vault for AutoFill") { return -4 }
+                stock(now)?
+            }
+            HERE
+        } catch { _ => -5 }
+    } }
+}
+
+/// 8: what `stock` made is gone. -2: it had made nothing here, and nothing was done. -5: something of it would not go.
+@export("vulti_fill_unstock")
+pub fn vulti_fill_unstock(folder: [u8]) -> i64 {
+    if folder.is_empty() { return GONE }
+    let at = text(folder)
+    provide { SYSTEM } { provide { app.device.Folder(at.clone()) } {
+        let .Some(b) = app.device.Disk.read(MADE) else { return -2 }
+        let whole = true
+        if text(b).contains("key") {
+            for a in [ui_keys.QUICK_ENCLAVE, ui_keys.QUICK_SOFTWARE, app.throttle.ACCOUNT] { if shared().delete(a) is .Refused { .. } { whole = false } }
+        }
+        for name in LEFT { let _ = try std.sys.Fs.remove_tree("$at/$name") }
+        if whole { app.device.Disk.remove(MADE) }
+        if whole { HERE } else { -5 }
+    } }
+}
+/// All that the app writes in its folder.
+const LEFT: [str; 5] = ["main", "slots", "blobs", "quick.bin", "quick-memo.bin"]

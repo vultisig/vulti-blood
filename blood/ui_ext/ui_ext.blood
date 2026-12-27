@@ -1,4 +1,4 @@
-/// Two functions for Objective-C. A trap in a library makes the call return 0, so 0 is never a good answer here.
+/// One function for Objective-C. A trap in a library makes the call return 0, so 0 is never a good answer here.
 namespace ui_ext
 
 /// The app is not there, or it closed. `NO_ROOM`: the answer is longer than `out`.
@@ -39,32 +39,4 @@ fn exchange(app: std.os.Fd, message: [u8], mut out: [u8]) -> i64 needs { std.os.
     }
     room.zeroize()
     n
-}
-
-/// The made-up login that the test provider fills, as "name\npassword", only for a page of this Mac's own: 0 for any
-/// other site. It is no secret and belongs to nobody.
-@export("vultix_test_login")
-pub fn vultix_test_login(site: [u8], mut out: [u8]) -> i64 {
-    if !is_this_mac(site) { return 0 }
-    let made = b"test-name\nvulti-made-up-password"
-    if out.len() < made.len() { return 0 }
-    std.slice.copy_bytes(mut out, made).to_i64()
-}
-
-/// `localhost`, as a host or as the address of a page there, with or without a port.
-fn is_this_mac(site: [u8]) -> bool {
-    let rest = site
-    if std.bytes.starts_with(site, b"http://") { rest = site[7..] } else if std.bytes.starts_with(site, b"https://") { rest = site[8..] }
-    let name = b"localhost"
-    if !std.bytes.starts_with(rest, name) { return false }
-    if rest.len() == name.len() || rest[name.len()] == '/' { return true }
-    if rest[name.len()] != ':' { return false }
-    // Digits up to the end or the path: "localhost:x@elsewhere" is another host.
-    let digits: u64 = 0
-    for c in rest[name.len() + 1..] {
-        if c == '/' { break }
-        if c < '0' || c > '9' { return false }
-        digits += 1
-    }
-    digits > 0
 }

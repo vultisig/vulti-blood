@@ -1,0 +1,30 @@
+// A vault of made-up logins for AutoFill to look in: fill_test.c's, and on a Mac stock.m's. TEST VALUES ALONE.
+namespace app.fill_ext
+
+fn login(site: str, user: str, password: str, now: u64) -> vault.entry.Entry needs { key_shares.Vc } fails { app.call.Fault } {
+    vault.entry.Entry { id: app.fill.new_id()?, host: site.clone(), username: user.clone(), password: password.clone(), quick: true, created_at: now, updated_at: now }
+}
+
+/// Makes it, writes its store for a locked lookup, and locks it.
+fn stock(now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.now = now
+    let f = app.stored.find("blood test one")?
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, now)?
+    app.commit(mut s)?
+    let all = [login("bank.com", "ada", "pass one", now)?, login("bank.com", "bob", "pass two", now)?, login("only.example", "eve", "pass three", now)?, login("otp.example", "ann", "pass four", now)?, login("half.example", "ann", "pass five", now)?,
+        login("localhost", "test-name", "vulti-made-up-password", now)?]
+    for i in 3..5 { all[i].totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: i == 3, fixed: false }) }
+    s.open.save_all(all, now)?
+    s.memo = app.quick.memo(s.open.unlocked)?
+    let w = app.quick.work_of(s.open, s.memo)
+    defer w.wipe()
+    // This device's half of the code that needs two, as the Swift app's store has it (UnlockedDevice.swift:162).
+    let halves = app.call.checked(65536, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(s.open.unlocked, w.entries, 1, mut out))?
+    w.entries.zeroize()
+    w.entries = std.bytes.Bytes.new()
+    w.entries.push_bytes(halves.view_of()[1..])
+    app.quick.rebuild(w)?
+    app.lockbox.ensure()
+    s.close()
+}

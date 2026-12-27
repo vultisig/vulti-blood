@@ -83,6 +83,9 @@ pub struct Flow {
     waiting: Option<Waiting> = .None
     task: Option<Task> = .None
     end: Option<End> = .None
+    /// The login that `end` fills has a code: its site and username, for the system's list, whose code suggestion for that site names it from then on
+    /// (CredentialProviderViewController.swift:117).
+    coded: Option<(str, str)> = .None
     /// The first lookup, which nobody has to press for, was started.
     begun: bool = false
 }
@@ -198,6 +201,7 @@ fn Flow.pick(mut f: Flow, i: u64, now: u64) needs { app.device.Disk, key_shares.
     let half = if l.totp is .Some(t) { t.piece != 0 } else { false }
     let _ = note_use(l, f.page(), now)
     let id = if half { leave_piece(l, f.codes(), now) } else { "" }
+    if l.totp.is_some() && !(half && f.codes()) { f.coded = .Some((sites.clean(l.site), l.username.clone())) }
     if !f.codes() { f.end = .Some(.Password { username: l.username.clone(), password: vault.text.own(l.password) }); return }
     // This device has one half of the code: the app sends it, and the other device sends the code back.
     if half { f.waiting = .Some(Waiting { site: l.site.clone(), username: l.username.clone(), id, since: now }); return }

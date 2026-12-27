@@ -173,7 +173,7 @@ follows when the window changes size.
 ## 5. Extensions with no Swift
 
 The question: does macOS load a class written in Objective-C over Blood where the app has a Swift one? **These are test extensions with
-their own ids and an own socket name. They hold no login but a made-up one.**
+their own ids and an own socket name. They hold no login but made-up ones.**
 
 ```sh
 E=target/ui-shell/extensions
@@ -186,7 +186,7 @@ pluginkit -a "target/ui-shell/app/Vulti Blood Probe.app/Contents/PlugIns/VultiSa
 pluginkit -m -i org.vulti.blood.probe.safari                         # listed: macOS accepts the bundle
 ```
 
-The build itself must say "it has the class …: yes" and "it links Swift: no". Compiler errors in the two `.m` files are likely the first
+For Safari the build must say "it has the class …: yes" and "it links Swift: no". Compiler errors in the two `.m` files are likely the first
 result: they were checked against headers I wrote from memory, not Apple's.
 
 **Safari** (a person; the first run needs no app):
@@ -206,9 +206,39 @@ c.sendall(struct.pack("<I", 11) + b'{"ok":true}'); os.unlink(p)
 PY
 ```
 
-**AutoFill** (a person, and two profiles that only the owner can have made): System Settings > General > AutoFill & Passwords > switch on
-Vulti Blood Probe. Serve a page with a login form on `localhost`, and choose the provider on its password field. "Fill" must put
-`test-name` in the form. On any other site it says "nothing for this site". **Switch it off afterwards.**
+**AutoFill: the real one now** (a person, and two profiles that only the owner can have made: for `org.vulti.blood.probe`, with the keychain group
+`243DQ8379V.org.vulti.blood.shared`, and for `org.vulti.blood.probe.autofill`, with that group and AutoFill). The rules, the lookup, the passkeys and
+the texts are Blood's; the class in Objective-C asks and shows. It looks in the app group's folder under this Mac's quick key, so a program beside it
+first makes a vault of made-up logins there. **It does nothing where a vault or a slot is already: then stop and say so.** Nothing of the real app is named anywhere.
+
+```sh
+export BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>      # as for the app: blood/ui_app/workspace.sh
+mac/ui-shell/extensions/build.sh --sign <certificate hash> --profile <autofill's> --words <vulti>/i18n/words
+mac/ui-shell/bundle.sh --exe $E/fill-stock --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe \
+  --sign <certificate hash> --profile <the app's> --plugin $E/VultiAutoFill.appex
+F="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
+```
+
+The build must say "60 of 60 checks", "the Objective-C reads: yes", "it has the class VultiAutoFill: yes", "a name of the real app is in it: no" and, new and right,
+"it links Swift: YES": the one file that CryptoKit needs. **Send every compiler message:** the class was read here over declarations I wrote by hand. Then register the bundle as above, switch on
+Vulti Blood Probe in System Settings > General > AutoFill & Passwords, and serve a page with a login form on `localhost`.
+
+| | Do | Wanted |
+|---|---|---|
+| 1 | before any vault: choose the provider on the password field | a panel of 380 by 320: a blue shield, "Vulti", "No vault on this device. Open Vulti and set one up first.", Cancel. No Touch ID. Escape closes it |
+| 2 | `"$F" make` | Touch ID once, "a vault of made-up logins is there: yes" |
+| 3 | the password field on `localhost` | Touch ID at once ("Get localhost"), then `test-name` and its password are in the form with nothing pressed |
+| 4 | the same, and Cancel in Touch ID | the panel stays, with `localhost` in its field and Get to press |
+| 5 | in the panel: type `bank`, Return | Touch ID, two rows, ada and bob, "bank.com" under each. A click fills; try also Tab and Space, and VoiceOver: "ada, bank.com" |
+| 6 | type `nothing`, Return, six times | "None found. …", and then "Too many tries. Wait 10 minutes." with no Touch ID |
+| 7 | a field with `autocomplete="one-time-code"`, on a page of a host that `/etc/hosts` calls `otp.example` | a code of six digits. If macOS does not offer the provider there, say so |
+| 8 | the same on `half.example` | "Send the code from your other device", a spinner, Cancel. `notifyutil -1 243DQ8379V.org.vulti.blood.shared.codes-out`, started before, ends |
+| 9 | make a passkey on webauthn.io with a made-up name, provider Vulti Blood Probe; then sign in with it | "Save a passkey", Site, Account; Return saves after Touch ID; the site takes it. Signing in asks once and works. Then making it again under the same name is refused |
+| 10 | macOS in German for one of them | the panel in German |
+| 11 | a picture of 1, 5 and 8, light and dark, beside the Swift app's if it is there | nothing cut off, the rows scroll, 16 points at the sides |
+| 12 | `"$F" clean` | "it is gone: yes". A second time: "no: nothing here was made by this program" |
+
+Rows 7 and 8 need a page over https or macOS may offer nothing: a no there is no fault of the panel. **Switch the provider off afterwards**, and delete the passkey's account at the site.
 
 Clean up: switch both off, `pluginkit -r <each .appex>`, `lsregister -u` for the app.
 

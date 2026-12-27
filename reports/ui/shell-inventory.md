@@ -113,6 +113,24 @@ The app's end of a helper socket is `door.blood`: the only way to a connection t
 
 Two things seen in the Swift while porting are in `shell-for-the-owner.md`.
 
+## AutoFill's extension
+
+`mac/ui-shell/extensions/AutoFill.m` is the class macOS starts; everything it decides is `app.fill` (group D's `core/fill`), behind twelve calls for C (`extensions/fill/fill_ext.blood`).
+
+| Question | Answer |
+|---|---|
+| Who draws the panel? | The Mac's own controls, as SwiftUI does. macOS gives the extension a view of its own, and the toolkit draws only into a window that it opened (`pkg/ui/mac/shell_mac.m`). What stands in it, in which order, and what may be pressed is Blood's: `core/fill_panel.blood`, as plain data. A test holds it to every word of the drawn panel (`screens/d_fill`) in 29 states |
+| Which thread? | Calls with the panel's number on the main thread. `run` on another: Touch ID waits in it, and the check ends with that lookup |
+| Which key? | The quick key of the shared keychain group, through the one Swift file (`ui_keys`). Never made here: without it, "No vault on this device" |
+| Which files? | The app group's folder itself is the root: `quick.bin`, `main/vault.bin`, `main/codes-out.json`, and so on. **The app must keep these there**, not in Application Support, or AutoFill finds nothing |
+| Which limit? | The app's own: the item `get.throttle` in the same keychain service |
+| When does the app hear of a code? | When `main/codes-out.json` was written: a notice named `<app group>.codes-out` (`ui_shell.notice.watch`). The app then calls `app.fill.take_pieces` |
+| What does macOS list? | A new passkey, and the login whose code was filled, before the request is completed. The app gives the whole list after each rebuild of the store: `app.fill.listing` |
+
+**Two that write at once.** `app.device.Disk.alone(name) { … }` holds a file lock (`.<name>.lock` beside it, made with the rights 0644 and empty) while a file is read and written again. `codes-out.json` is
+written and taken in it, in both programs. The Swift's lock is named `codes-out.lock`: the two apps never share a folder. `main/activity.bin` is read and written with no lock, in the Swift too: two lookups at the
+same moment can lose one line of the activity. `alone` would do for it.
+
 ## For the screens: how to call it
 
 **What waits goes through `ui_shell.jobs`.** Blood 0.0.23 does not let a forked task use Objective-C blocks or autorelease pools, so no task

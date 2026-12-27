@@ -1,0 +1,53 @@
+// For fill_test.c on Linux: `app.fill_ext.Mac` and the system's list with nothing behind them, and a vault to look in. The folder is $VULTI_STAND: what
+// was asked goes into its `log`, a line each; a file `no` there is a person who says no, a file `nokey` a keychain without the key. TEST VALUES ALONE.
+namespace app.fill_ext
+
+fn at() -> str needs { std.sys.Env } { std.sys.Env.var("VULTI_STAND") ?? "/nowhere" }
+fn has(name: str) -> bool needs { std.sys.Env, std.sys.Fs } { std.sys.Fs.exists("${at()}/$name") ?? false }
+fn log(line: str) needs { std.sys.Env, std.sys.Fs } {
+    let had = std.sys.Fs.read_text("${at()}/log") ?? ""
+    let _ = try std.sys.Fs.write("${at()}/log", std.bytes.of_str("$had$line\n"))
+}
+fn soft() -> app.device.Soft fails { app.call.Fault } {
+    let d: [u8; 32] = [1; 32]
+    for i in 0..31 { d[i + 1] = (i + 2).to_u8() }
+    let (ec, seed): ([u8; 32], [u8; 32]) = ([41; 32], [91; 32])
+    app.device.Soft.of(d, ec, seed)?
+}
+
+const CHECK: u64 = 7
+layer StandIn: Mac needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    fn public() -> Vec<u8> { if has("nokey") { return [] }; try { soft()?.public.clone() } catch { _ => [] } }
+    fn person(reason: str) -> u64 { log("person $reason"); if has("no") { 0 } else { CHECK } }
+    fn agree(check: u64, peer: [u8], mut out: [u8]) -> bool {
+        if check != CHECK { log("a key without a check"); return false }
+        try { let k = soft()?; provide { app.device.Software(k) } { app.device.Keys.ecdh(peer, mut out) } } catch { _ => false }
+    }
+    fn done(check: u64) { log(if check == CHECK { "done" } else { "done with nothing" }) }
+    fn item(account: str) -> app.host.Said { try { .Text { text: std.sys.Fs.read_text("${at()}/item-$account")? } } catch { _ => .No } }
+    fn set_item(account: str, text: str) -> bool { try { std.sys.Fs.write("${at()}/item-$account", std.bytes.of_str(text))?; true } catch { _ => false } }
+    fn nanoseconds() -> u64 { 1000000000000 }
+    fn post() { log("post") }
+}
+
+layer ListStandIn: ui_shell.listed.List needs { std.sys.Env, std.sys.Fs } {
+    fn replace(_passkeys: [ui_shell.listed.Passkey], _codes: [ui_shell.listed.Code]) -> bool { false }
+    fn add(passkeys: [ui_shell.listed.Passkey], codes: [ui_shell.listed.Code]) -> bool {
+        for p in passkeys { log("list passkey ${p.site} ${p.user} ${p.id.len()} ${p.handle.len()}") }
+        for c in codes { log("list code ${c.site} ${c.label}") }
+        true
+    }
+    fn codes(site: Option<str>) -> Vec<ui_shell.listed.Code> { let s = site ?? "all"; [ui_shell.listed.Code { site: s.clone(), label: s.clone() }] }
+    fn remove(codes: [ui_shell.listed.Code]) -> bool { for c in codes { log("unlist ${c.site}") }; true }
+    fn clear() -> bool { false }
+}
+
+/// A vault in $VULTI_STAND/group, its store for a locked lookup written, and the device locked.
+@export("vulti_fill_stock")
+pub fn vulti_fill_stock() -> i64 {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { try {
+        let k = soft()?
+        provide { app.device.Folder("${at()}/group"), app.device.Software(k) } { stock(seconds())? }
+        HERE
+    } catch { e => { log("stock: ${e.tag} ${e.why}"); 0 } } }
+}

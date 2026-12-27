@@ -1,0 +1,60 @@
+// `app.fill_ext.Mac` as it is on a Mac: the keychain, Touch ID and CryptoKit through the shell session's parts (blood/ui_shell, blood/ui_keys).
+// The names are the experiment's own, never the real app's (reports/handoff/mac/APP-IDENTITY.md): the service of the app itself
+// (blood/ui_app/on_mac/host_mac.blood), in the group that the extension's Info.plist names.
+namespace app.fill_ext
+
+const SHARED: str = "org.vulti.blood.shared"
+fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { ui_shell.keychain.Store { service: SHARED.clone(), group: ui_shell.app.info("VultiSharedKeychainGroup") ?? "" } }
+
+/// `CLOCK_MONOTONIC_RAW`, as the app's.
+const MONOTONIC_RAW: i32 = 4
+extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_nsec_np" }
+
+pub layer Live: Mac needs { ui_shell.app.Mac, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.auth.La, ui_shell.notice.Sys, ui_shell.keychain.Items, ui_keys.Keys, objc.BlockRuntime, Clock } {
+    fn public() -> Vec<u8> {
+        // Without its group the store would be another one, and what is there is not the app's key.
+        let s = shared()
+        if s.group.is_empty() { return [] }
+        let .Some(k) = ui_keys.quick(s, false) else { return [] }
+        defer k.wipe()
+        let b = std.bytes.Bytes.new()
+        if k.public(mut b) { b.view_of().to_vec() } else { [] }
+    }
+    fn person(reason: str) -> u64 {
+        match move ui_shell.auth.ask(reason) {
+            .Some(g) => match move std.hot.try_box_new_shared<ui_shell.auth.Passing>(g.pass()) { .Ok(n) => n, .Err(p) => { p.claim().end(); 0 } }
+            .None => 0
+        }
+    }
+    fn agree(check: u64, peer: [u8], mut out: [u8]) -> bool {
+        let .Some(p) = std.hot.try_box_take<ui_shell.auth.Passing>(check) else { return false }
+        let g = p.claim()
+        let b = std.bytes.Bytes.with_capacity(32)
+        defer b.zeroize()
+        let ok = false
+        if ui_keys.quick(shared(), false) is .Some(k) {
+            let key = k
+            ok = key.agree(.Some(g.context()), peer, mut b) && b.len() == 32 && out.len() >= 32
+            key.wipe()
+        }
+        let _ = std.hot.try_box_put<ui_shell.auth.Passing>(check, g.pass())
+        ok && std.slice.copy_bytes(mut out, b.view_of()) == 32
+    }
+    fn done(check: u64) { if std.hot.try_box_into_inner<ui_shell.auth.Passing>(check) is .Some(p) { p.claim().end() } }
+    fn item(account: str) -> app.host.Said {
+        let b = std.bytes.Bytes.with_capacity(1024)
+        defer b.zeroize()
+        match shared().read(account, mut b) {
+            .Found => try { .Text { text: std.text.from_utf8_slice(b.view_of())?.clone() } } catch { _ => .Failed }
+            .Missing => .No
+            .Unavailable { .. } => .Failed
+        }
+    }
+    fn set_item(account: str, text: str) -> bool { !(shared().set(account, std.bytes.of_str(text)) is .Refused { .. }) }
+    fn nanoseconds() -> u64 { Clock.nanoseconds(MONOTONIC_RAW) }
+    /// `SharedContainer.codesOutNotification`: a sandboxed program may only use names that begin with its group.
+    fn post() {
+        let .Some(group) = ui_shell.app.info("VultiAppGroup") else { return }
+        provide { std.mem.Arena } { try { let _ = ui_shell.notice.post(std.ffi.CStr.from_str("$group.codes-out")?) } catch { std.Malformed { .. } => () } }
+    }
+}

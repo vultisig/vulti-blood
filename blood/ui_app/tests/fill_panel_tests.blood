@@ -1,0 +1,84 @@
+/// The panel that the AutoFill extension shows with the Mac's own controls says what the drawn one does, in every state, and nothing secret.
+namespace app.fill_panel_tests
+
+fn found(user: str, site: str, recent: bool) -> app.quick.Found { app.quick.Found { site: site.clone(), username: user.clone(), password: "hunter2 secret", recent } }
+fn open(move a: app.fill.Ask) -> app.fill.Flow { let f = app.fill.Flow.open(move a, app.words.Words.english()); f.ready = true; f.begun = true; f }
+fn sign_in(site: Option<str>) -> app.fill.Flow { open(.SignIn { rp_id: "login.example", allow: [], hash: [], site: site.clone() }) }
+fn key(user: str) -> vault.entry.Passkey { vault.entry.Passkey { credential_id: [1, 2], private_key: std.bytes.of_str("private secret"), rp_id: "login.example", user_handle: [3], user_name: user.clone(), user_display_name: "", created_at: 1 } }
+
+/// Every state the panel has.
+fn states() -> Vec<app.fill.Flow> {
+    let out: Vec<app.fill.Flow> = []
+    for codes in [false, true] {
+        let ask: app.fill.Ask = if codes { .Code { site: "bank.com" } } else { .Login { site: "bank.com" } }
+        let f = open(ask.clone()); f.ready = false; out.push(f)
+        let f = open(ask.clone()); f.busy = true; out.push(f)
+        let f = open(ask.clone()); f.blocked = "Too many tries. Wait 3 minutes."; out.push(f)
+        let f = open(ask.clone()); f.found = .Some([]); out.push(f)
+        let f = open(ask.clone()); f.found = .Some([found("ada", "bank.com", true), found("", "bank.com", false)]); out.push(f)
+        let f = open(ask.clone()); f.found = .Some([found("ada", "bank.org", true)]); f.asked = "bank.com"; f.similar = true; out.push(f)
+    }
+    for site in [Option<str>.None, .Some("page.example")] {
+        let f = sign_in(site); f.ready = false; out.push(f)
+        out.push(sign_in(site))
+        let f = sign_in(site); f.busy = true; out.push(f)
+        let f = sign_in(site); f.found = .Some([]); out.push(f)
+        let f = sign_in(site); f.found = .Some([found("ada", "page.example", false)]); f.keys = [key("jo"), key("")]; out.push(f)
+    }
+    for (busy, failed, user) in [(false, "", "jo"), (true, "", ""), (false, "It was not saved.", "jo")] {
+        let f = open(.Save { rp_id: "login.example", user_name: user.clone(), user_handle: [1], hash: [], excluded: [] })
+        f.busy = busy; f.failed = failed.clone(); out.push(f)
+    }
+    for (id, late, declined, user) in [("a", false, false, "ann"), ("a", true, false, ""), ("a", false, true, "ann"), ("", false, false, "ann")] {
+        let f = open(.Code { site: "half.example" })
+        f.waiting = .Some(app.fill.Waiting { site: "half.example", username: user.clone(), id: id.clone(), since: 1, late, declined })
+        out.push(f)
+    }
+    out
+}
+
+test "the panel as data has every word of the drawn one, in its order, and its buttons; no password or key is in it" {
+    let n: u64 = 0
+    for f in states() {
+        n += 1
+        let (drawn, _) = app.d_fill_tests.tree(f, app.fill.WIDE, 2000.0)
+        let all = app.fill.panel(f)
+        // What a part says, as the drawn one names it.
+        let said: Vec<str> = []
+        for p in all {
+            if p.shape == .Row { said.push(if p.sign.is_empty() { "${p.text}, ${p.two}" } else { "${p.text}, ${p.two}, ${p.sign}" }); continue }
+            for t in [p.text, p.two] { if !t.is_empty() { said.push(t.clone()) } }
+        }
+        let shown: Vec<str> = []
+        for t in drawn { if !t.is_empty() { shown.push(t.clone()) } }
+        for t in said { if t != "Site or name, e.g. northbank" && !shown.contains(t) { assert "state $n lacks" == t } }
+        let at: u64 = 0
+        for t in shown { if at < said.len() && (t == said[at] || (said[at] == "Site or name, e.g. northbank" && t.contains(said[at]))) { at += 1 } }
+        if at != said.len() { assert "state $n: ${std.text.join(shown, " | ")}" == std.text.join(said, " | ") }
+        // And nothing is drawn that it lacks, but what a field holds.
+        for t in shown {
+            let there = t.contains("Site or name, e.g. northbank")
+            for s in said { if s.contains(t) || t.contains(s) { there = true } }
+            if !there { assert "state $n does not say" == t }
+        }
+        let json = app.fill.panel_json(all).to_str() ?? "not text"
+        assert key_shares.sjson.Doc.parse_text(std.bytes.of_str(json), key_shares.sjson.Limits {}).is_some() && !json.contains("secret")
+        // Cancel is always there, and no message is for something that is not.
+        let cancels: u64 = 0
+        for p in all {
+            if p.what == app.fill.CANCEL { cancels += 1 }
+            if p.what != 0 { assert app.fill.msg_of(p.what, p.i).is_some() }
+            if p.what == app.fill.PICK { assert if f.found is .Some(x) { p.i < x.len() } else { false } }
+            if p.what == app.fill.PICK_KEY { assert p.i < f.keys.len() }
+        }
+        assert cancels == 1
+    }
+    assert n == 29 && app.fill.msg_of(0, 0).is_none() && app.fill.msg_of(app.fill.TYPE, 0).is_none() && app.fill.msg_of(9, 0).is_none() && app.fill.msg_of(-1, 0).is_none()
+}
+
+test "the panel's data as the extension reads it" {
+    let f = open(.Login { site: "bank.com" })
+    f.busy = true
+    f.found = .Some([found("a \"b\"\n", "bank.com", true), found("", "bank.com", false)])
+    assert app.fill.panel_json(app.fill.panel(f)).to_str()? == r#"[{"shape":"head","text":"Vulti","sign":"shield.lefthalf.filled"},{"shape":"field","text":"Site or name, e.g. northbank","two":"Get","value":"bank.com","what":2,"i":0,"off":true},{"shape":"wait","text":""},{"shape":"group","text":"Recent","clock":true},{"shape":"row","text":"a \"b\"\n","two":"bank.com","sign":"Recent","what":3,"i":0,"clock":true},{"shape":"group","text":"All"},{"shape":"row","text":"—","two":"bank.com","what":3,"i":1},{"shape":"foot","text":"Cancel","what":8,"i":0}]"#
+}

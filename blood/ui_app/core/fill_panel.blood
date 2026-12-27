@@ -1,0 +1,131 @@
+// AutoFill's panel as plain data, for the extension itself: macOS gives that a view of its own to draw in, and the toolkit draws only into a
+// window that it opened. So the texts, their order and what may be pressed are decided here, and mac/ui-shell/extensions/AutoFill.m shows them
+// with the Mac's own controls, as SwiftUI does in the Swift app (apple/MacAutoFill/CredentialProviderViewController.swift 185-608).
+// screens/d_fill.blood draws the same with the toolkit, for the tests; tests/fill_panel_tests.blood holds the two to the same words.
+namespace app.fill
+
+/// How a part is shown. `Head`: with its sign, over all. `Field`: `text` is what stands in it while it is empty, `value` what was
+/// typed, `two` its button. `Row`: two lines that
+/// are pressed as one. `Group`: a name over rows. `Pair`: a name and its value. `Step`: a line with its sign. `Wait`: a spinner, and words if there are any.
+/// `Foot`: a button at the panel's foot.
+@derive(Copy, Eq) pub enum Shape { Head, Text, Field, Row, Group, Pair, Step, Wait, Button, Foot }
+@derive(Copy, Eq) pub enum Tone { Plain, Soft, Review, Error }
+@derive(Copy, Eq) pub enum Size { Body, Caption, Callout, Title }
+
+/// `what`, `i`: what pressing it sends (`msg_of`), 0: nothing. `off`: it cannot be pressed now. `clock`: the sign of a recent login.
+pub struct Part {
+    shape: Shape, text: str, two: str = "", sign: str = "", tone: Tone = .Plain, size: Size = .Body
+    what: i32 = 0, i: u64 = 0, off: bool = false, clock: bool = false, value: str = ""
+}
+
+pub const TYPE: i32 = 1
+pub const SEARCH: i32 = 2
+pub const PICK: i32 = 3
+pub const PICK_KEY: i32 = 4
+pub const SIGN_IN: i32 = 5
+pub const USE_PASSWORD: i32 = 6
+pub const SAVE: i32 = 7
+pub const CANCEL: i32 = 8
+
+/// None: no such message. `TYPE` is not one of these: its text goes to `f.typed`.
+pub fn msg_of(what: i32, i: u64) -> Option<Msg> {
+    if what == SEARCH { .Some(.Search) } else if what == PICK { .Some(.Pick { i }) } else if what == PICK_KEY { .Some(.PickKey { i }) } else if what == SIGN_IN { .Some(.SignIn) }
+    else if what == USE_PASSWORD { .Some(.UsePassword) } else if what == SAVE { .Some(.Save) } else if what == CANCEL { .Some(.Cancel) } else { .None }
+}
+
+/// From the top down. No password, code or key is ever in it.
+pub fn panel(f: Flow) -> Vec<Part> {
+    let out: Vec<Part> = []
+    if f.waiting is .Some(w) { wait_parts(f, w, mut out) }
+    else { match f.ask { .Save { rp_id, user_name, .. } => save_parts(f, rp_id, user_name, mut out), .SignIn { rp_id, site, .. } => sign_in_parts(f, rp_id, site, mut out), _ => list_parts(f, mut out) } }
+    out
+}
+
+fn foot_cancel(f: Flow) -> Part { Part { shape: .Foot, text: f.words.t("Cancel"), what: CANCEL } }
+fn no_vault(f: Flow) -> Part { Part { shape: .Text, text: f.words.t(NO_VAULT), tone: .Soft } }
+fn busy_parts(f: Flow, mut out: Vec<Part>) {
+    if f.busy { out.push(Part { shape: .Wait, text: "" }) }
+    if !f.blocked.is_empty() { out.push(Part { shape: .Text, text: f.blocked.clone(), tone: .Review }) }
+}
+
+fn list_parts(f: Flow, mut out: Vec<Part>) {
+    out.push(Part { shape: .Head, text: "Vulti", sign: "shield.lefthalf.filled" })
+    if !f.ready { out.push(no_vault(f)); out.push(foot_cancel(f)); return }
+    out.push(Part { shape: .Field, text: f.words.t("Site or name, e.g. northbank"), two: f.words.t("Get"), what: SEARCH, off: f.busy, value: f.typed.value.clone() })
+    busy_parts(f, mut out)
+    if f.found is .Some(all) {
+        if all.is_empty() { out.push(Part { shape: .Text, text: f.words.t(if f.codes() { "No one-time code found. Try the site's name, e.g. northbank." } else { "None found. Try the site's name, e.g. northbank." }), tone: .Soft }) }
+        else if f.similar { out.push(Part { shape: .Text, text: f.words.with("Saved for other sites named like {0}. Check this page really is that site before you fill.", [f.asked.clone()]), tone: .Review, size: .Caption }) }
+        // Recent as a group of its own where there are others too.
+        let recent: u64 = 0
+        for l in all { if l.recent { recent += 1 } }
+        let groups = recent > 0 && recent < all.len()
+        for i in 0..all.len() {
+            if groups && i == 0 { out.push(Part { shape: .Group, text: f.words.t("Recent"), clock: true }) }
+            if groups && i == recent { out.push(Part { shape: .Group, text: f.words.t("All") }) }
+            out.push(Part { shape: .Row, text: label(f, all[i], f.codes()), two: all[i].site.clone(), sign: if all[i].recent { f.words.t("Recent") } else { "" }, what: PICK, i, clock: all[i].recent })
+        }
+    }
+    out.push(foot_cancel(f))
+}
+
+fn sign_in_parts(f: Flow, rp_id: str, site: Option<str>, mut out: Vec<Part>) {
+    out.push(Part { shape: .Head, text: f.words.with("Sign in to {0}", [rp_id.clone()]), sign: "person.badge.key.fill" })
+    let logins: u64 = 0
+    if !f.ready { out.push(no_vault(f)) }
+    else {
+        busy_parts(f, mut out)
+        if f.found is .Some(all) {
+            logins = all.len()
+            if f.keys.is_empty() && all.is_empty() { out.push(Part { shape: .Text, text: f.words.with(if site.is_none() { "No passkey for {0} in Vulti." } else { "No passkey or password for {0} in Vulti." }, [rp_id.clone()]), tone: .Soft }) }
+            for i in 0..f.keys.len() { out.push(Part { shape: .Row, text: if f.keys[i].user_name.is_empty() { f.words.t("Passkey") } else { f.keys[i].user_name.clone() }, two: f.words.with("Passkey · {0}", [rp_id.clone()]), what: PICK_KEY, i }) }
+            for i in 0..all.len() { out.push(Part { shape: .Row, text: label(f, all[i], false), two: f.words.with("Password · {0}", [all[i].site.clone()]), what: PICK, i }) }
+        } else if !f.busy { out.push(Part { shape: .Button, text: f.words.t("Sign in with Touch ID"), what: SIGN_IN }) }
+    }
+    if site.is_some() { out.push(Part { shape: .Foot, text: f.words.t(if logins == 0 { "Use a password instead" } else { "Search" }), what: USE_PASSWORD }) }
+    out.push(foot_cancel(f))
+}
+
+fn save_parts(f: Flow, rp_id: str, user_name: str, mut out: Vec<Part>) {
+    out.push(Part { shape: .Head, text: f.words.t("Save a passkey"), sign: "person.badge.key.fill" })
+    out.push(Part { shape: .Pair, text: f.words.t("Site"), two: rp_id.clone() })
+    out.push(Part { shape: .Pair, text: f.words.t("Account"), two: if user_name.is_empty() { "—" } else { user_name.clone() } })
+    out.push(Part { shape: .Text, text: f.words.with("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", [rp_id.clone()]), tone: .Soft, size: .Caption })
+    if !f.failed.is_empty() { out.push(Part { shape: .Text, text: f.failed.clone(), tone: .Error }) }
+    out.push(foot_cancel(f))
+    out.push(Part { shape: .Foot, text: f.words.t("Save"), what: SAVE, off: f.busy })
+}
+
+fn wait_parts(f: Flow, w: Waiting, mut out: Vec<Part>) {
+    out.push(Part { shape: .Head, text: f.words.t("Send the code from your other device"), size: .Title })
+    out.push(Part { shape: .Text, text: if w.username.is_empty() { w.site.clone() } else { "${w.site} · ${w.username}" }, tone: .Soft, size: .Callout })
+    out.push(Part { shape: .Step, text: f.words.t("Asked. On your other device, press Share."), sign: "1.circle", size: .Callout })
+    out.push(Part { shape: .Step, text: f.words.t("The code is filled in here."), sign: "2.circle", size: .Callout })
+    if w.declined { out.push(Part { shape: .Text, text: f.words.t("Declined on your other device."), tone: .Review, size: .Callout }) }
+    else if w.late || w.id.is_empty() { out.push(Part { shape: .Text, text: f.words.t("No code came. Open Vulti on your other device, press Show code there and type it in."), tone: .Review, size: .Callout }) }
+    else { out.push(Part { shape: .Wait, text: f.words.t("Waiting for the code…"), tone: .Soft, size: .Callout }) }
+    out.push(foot_cancel(f))
+}
+
+/// A list of objects, in JSON: what is empty, 0 or false is left out. The names are the ones AutoFill.m reads.
+pub fn panel_json(all: [Part]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_str("[")
+    for k in 0..all.len() {
+        let p = all[k]
+        if k > 0 { b.push_str(",") }
+        b.push_str("{\"shape\":\"${match p.shape { .Head => "head", .Text => "text", .Field => "field", .Row => "row", .Group => "group", .Pair => "pair", .Step => "step", .Wait => "wait", .Button => "button", .Foot => "foot" }}\",\"text\":")
+        std.json.push_str(mut b, p.text)
+        for (name, value) in [("two", p.two), ("value", p.value), ("sign", p.sign), ("tone", match p.tone { .Plain => "", .Soft => "soft", .Review => "review", .Error => "error" }), ("size", match p.size { .Body => "", .Caption => "caption", .Callout => "callout", .Title => "title" })] {
+            if value.is_empty() { continue }
+            b.push_str(",\"$name\":")
+            std.json.push_str(mut b, value)
+        }
+        if p.what != 0 { b.push_str(",\"what\":${p.what},\"i\":${p.i}") }
+        if p.off { b.push_str(",\"off\":true") }
+        if p.clock { b.push_str(",\"clock\":true") }
+        b.push_str("}")
+    }
+    b.push_str("]")
+    b
+}
