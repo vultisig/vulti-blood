@@ -154,6 +154,8 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     // Asked for twice in one turn: it is locked.
     if !s.open.there() { return }
     s.settle()
+    note_locks(mut s)
+    s.settle()
     app.device.Keys.let_go()
     let o = std.mem.replace(mut s.open, app.session.Open.none())
     s.open.version = o.version

@@ -12,6 +12,8 @@ namespace app.host
 pub enum Now {
     /// A site in the browser: http and https alone.
     Site { url: str }
+    /// A mailto: address, in the person's mail program.
+    Mail { url: str }
     /// The same in a named browser (its bundle's name), and whether it is there.
     SiteIn { url: str, app: str }
     Has { app: str }
@@ -167,6 +169,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { if ask is .Site { url } { t.asked.push("site $url") } })
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
+            .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
             .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } => .Yes
             .Has { .. } => .No
             .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }

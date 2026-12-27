@@ -48,6 +48,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Site { url } => yes(ui_shell.open.site(url))
+            .Mail { url } => yes(url.lower().starts_with("mailto:") && ui_shell.open.Elsewhere.open(url, .None))
             .SiteIn { url, app } => yes(ui_shell.open.Elsewhere.open(url, .Some(app.clone())))
             .Has { app } => yes(ui_shell.open.Elsewhere.has(app))
             .Finder { path } => yes(ui_shell.open.Elsewhere.reveal(path))

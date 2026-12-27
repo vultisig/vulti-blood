@@ -6,10 +6,10 @@
 namespace app
 
 /// What a picture is for: it decides how large it is asked for.
-@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery }
-fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery" } }
+@derive(Copy, Eq) pub enum View { Tile, Peek, Gallery, Note }
+fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gallery => "gallery", .Note => "note" } }
 /// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
-fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048 } }
+fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280 } }
 
 pub struct Shown { key: str, id: ui.ImageId, w: f32, h: f32 }
 /// Pixels that wait for the window. SECRET.

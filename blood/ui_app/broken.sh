@@ -191,6 +191,15 @@ helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is
 bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
 bots: an end that was refused is tried at once and for ever~app/screens/d_bots.blood~s/!late.is_empty() \&\& s.now >= s.system.bots.late_at/!late.is_empty()/~the person ticks and allows
 agent: Esc in the times closes the sheet~app/screens/d_agent.blood~s/^                v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })$//~the agent's two sheets
+notes: an empty note is kept~app/screens/d_note.blood~s/if n.there || no_words(t) {/if n.there {/~a new note: typed
+notes: a note left is not saved~app/screens/d_note.blood~s/if note_entry(mut s, mut n)? is .Some(e) { all.push(e) }/()/~a new note: typed
+notes: an early pause saves too~app/screens/d_note.blood~s/if s.items.note.on \&\& stamp == s.items.note.stamp/if s.items.note.on/~a new note: typed
+notes: Lock forgets what was typed~app/work.blood~s/^    note_locks(mut s)$//~Lock keeps what
+notes: one deleted elsewhere comes back~app/screens/d_note.blood~s/if n.there || no_words(t) {/if no_words(t) {/~Lock keeps what
+notes: any address opens~app/core/note_text.blood~/^pub fn openable/,/^}/s/^    false$/    true/~a note's title
+notes: a picture another note shows goes~app/screens/d_note.blood~s/if used.contains(id) { continue }//~a note's pictures
+notes: pictures outlive their note~app/screens/d_note.blood~/^fn gone_with_note/,/^}/s/if !is_note(e) { return \[\] }/return []/~a note's pictures
+notes: a list does not go on~app/screens/d_note.blood~s/app.note_text.newline(n.text, at) ?? //~a new note: typed
 activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record

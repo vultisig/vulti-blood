@@ -1,6 +1,6 @@
 # Screens D: SSH agent, browser, AutoFill, agents and bots, settings and help
 
-Group D's 42 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
+Group D's 47 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
 ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are two states in one program; no run has gone over a network.
 
 ## What is there
@@ -17,31 +17,34 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
+| 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is typed in a stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
 
 ## The count
 
-43 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
+47 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 107-110, 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
 
 | | Rows | Number |
 |---|---|---|
-| Built | 175-188, 190-196, 198-205, 211, 213, 215, 218, 220 | 34 |
-| In part | 189, 197, 206, 207, 216, 217, 219, 221 | 8 |
+| Built | 175-188, 190-196, 198-205, 211, 213, 215, 218, 220, 221 | 35 |
+| In part | 107-110, 189, 197, 206, 207, 216, 217, 219 | 11 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
 |---|---|
+| 107-110 Notes | the Mac's own text view (`NSTextView`). In its place is a cursor that the arrows move: no click into the text, no selection but all of it, no undo, no input methods or spelling, no bold or italic inside a line. "Show in decoy" in the note's menu is missing, as no page of this app has it. No picture was seen in a window |
 | 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
 | 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
 | 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
 | 216, 217 The help window, Docs | the screenshots |
 | 219 Eleven languages | the menus' standard words are provisional in ten languages, one text is in English alone |
-| 221 Keys | the shortcuts of notes, which come with the notes (107 to 110) |
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.
 
-The walks' one known failure: `nav newnote` in `items.txt` is New Note (107), not built yet. `press Unlock` in `novault.txt` is left out of the walk: a device with no vault has no Unlock, in the Swift app too (RootView.swift 883).
+The rules of a note's text (`core/note_text.blood`: what each line looks like, where the cursor may stand, Return, Backspace, the bar) are held against a second reading of NoteEditor.swift in Python (`note_check.py`): 4000 made-up notes agree, 150 of them are in the tests. Neither is a run of the Swift itself.
+
+`press Unlock` in `novault.txt` is left out of the walk: a device with no vault has no Unlock, in the Swift app too (RootView.swift 883).
 
 ## Sizes and texts
 

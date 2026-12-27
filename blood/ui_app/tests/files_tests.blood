@@ -31,6 +31,8 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             // A picture's pixels, as many as "picture/pixels" says; and what was asked of Photos.
             .Pixels { image, side } => pixels_asked(files, "pixels", move image, side)
             .Page { pdf, side } => pixels_asked(files, "page", move pdf, side)
+            // Pixels as a JPEG: five bytes, of which the third tells one from another.
+            .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); (1 << 50) + n }
             .Photos { most } => { provide { app.device.Memory(files) } { assert app.device.Disk.write("asked/photos", std.bytes.of_str("$most")) }; 4 }
             .Save { name, bytes } => {
                 let b = move bytes
@@ -64,6 +66,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             for n in 0..b[0].to_u64() { all.push([0xFF, 0xD8, n.to_u8(), 0xFF, 0xD9]) }
             return .Some(.Photos { photos: ui_shell.show.Photos { files: move all, missed: b[1].to_u64() } })
         }
+        if ticket >= 1 << 50 { return .Some(.Bytes { bytes: [0xFF, 0xD8, (ticket & 255).to_u8(), 0xFF, 0xD9] }) }
         if ticket == 5 { return match beside(files, "picture/code") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
         if ticket == 8 { return match beside(files, "picture/plain") { .Some(b) => .Some(.Bytes { bytes: b }), .None => .Some(.No) } }
         if ticket == 6 {

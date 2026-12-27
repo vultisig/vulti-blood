@@ -23,6 +23,7 @@ fn App.value_shown(s: App, e: vault.entry.Entry, key: str) -> str {
 }
 
 fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.Item, c: app.look.Ink) {
+    if it.kind == item.NOTE { draw_note(s, mut v, c); return }
     let (title, name) = app.listing.item_title(it, s.words)
     let kinds = item.KINDS
     let known = item.kind(kinds, it.kind)
