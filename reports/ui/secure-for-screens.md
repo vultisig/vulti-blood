@@ -51,7 +51,8 @@ on Linux and Windows character by character, without.
 | | Swift, dots (`SecureField`) | Swift, revealed (a plain `TextField`) | here, both |
 |---|---|---|---|
 | paste | yes | yes | yes |
-| copy, cut, undo, dragging text out | no | yes | **no** |
+| copy | no | yes | revealed only, once the store allows it (below) |
+| cut, undo, dragging text out | no | yes | **no** |
 | selecting with the mouse, by word when revealed | yes | yes | yes; new with 99d90ee, in every field |
 | input method | no | yes | **no**; dead keys work |
 | secure keyboard input | yes | no | **yes** |
@@ -70,7 +71,7 @@ v.secret_editor("key", tr("Private key"), s.key, ui.SecretEditorSpec { width: 44
 - `width` is the whole field's, in points: where lines wrap depends on it. Monospaced, as the Swift's. It grows with its text; the Swift stops at 12 lines and scrolls: put it in a `v.scroll`
   of that height, and the caret stays in view.
 - Enter and paste put in line breaks. Arrows, Home, End and clicks go by row, Up and Down remember the column, Option goes by word. The mouse selects by dragging, by word with a double click,
-  by line with a triple one; Shift extends. Input method, copy, undo and VoiceOver: as in the field.
+  by line with a triple one; Shift extends. Input method, copy, cut, undo and VoiceOver: as in the field.
 - A key and its frame on Linux, without a display: 0.03 ms at 400 bytes, 0.04 ms at 3,400 (a long private key), 0.5 ms at 100,000. Only the rows in view are drawn.
 - Not as in the Swift: after a double click, dragging extends by character, not by word.
 
@@ -88,13 +89,34 @@ v.scroll("box", ui.Box { w: .Fill, h: .Fixed { pt: 200.0 } }) { mut v =>
 }
 ```
 
-It sets the text as `secret_editor` does, from the store, and takes no focus and no keys. The last argument is `spoken`: `true` on the item's page only (row 4 of `visual-differences.md`, proposed, not decided).
+It sets the text as `secret_editor` does, from the store, and takes no keys that change it. The last argument is `spoken`: `true` on the item's page only (row 4 of `visual-differences.md`, proposed, not decided).
 
 **The height.** The editor and `secret_lines` tell other programs the height of the part in view, not the whole. That hides the number of lines only where the scroll is full: a text shorter than
 its box still shows it. And give them a scroll of their own: the position of whatever stands below them in the same scroll tells their full height.
 
 Of one line (`secret_text`): monospaced; the Swift's `CopyRow` is too. Hidden, draw ten dots with `v.text`, as the Swift does: the true number would tell the length. `spoken: true` lets a screen
-reader read it. Not selectable; the Swift's is.
+reader read it. Not selectable; the Swift's is. For one that is, take `secret_lines` with `hug`, below.
+
+## Select and copy by hand (decision 43)
+
+One line, where the store is made: `s.secrets.let_copy(SECRET_FOR)`. Without it nothing in this section happens.
+
+| Where | What a person can do |
+|---|---|
+| `secret_field` with `reveal`, `secret_editor` | select and Cmd+C; nothing else changes |
+| `secret_lines` | becomes selectable: mouse, double and triple click, Shift, Cmd+A, Cmd+C. No caret, no Tab stop, no message to the app |
+| `secret_field` behind dots | nothing: Cmd+C is refused |
+| `secret_text` | nothing: it cannot be selected |
+
+- The copy goes the way of the Copy button (`copy_secret`): marked as concealed, on this Mac only, cleared after the time given to `let_copy`. The app gets no message; `Scene.secret_copy` says how it
+  went. On Linux and Windows it is refused, as with the button.
+- **To change in the app:** `screens/entry.blood:32` (`copy_row`) shows a revealed value by `secret_text`. For a selectable one:
+  ```blood
+  v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font, style, min_rows: 1u64, hug: true }, true)
+  ```
+  `hug` makes it as wide as its one row; a longer text takes `width` and wraps, at a space where there is one. It has the padding of a field: give `style` the one the row needs.
+  `screens/items.blood:103` and the fields of `screens/fields.blood` need nothing more.
+- Stricter than the Swift, whose selected text goes to the clipboard as plain text and stays there. **Cut is still refused**: the decision speaks of copying.
 
 ## Ask, compare, hand to the core
 

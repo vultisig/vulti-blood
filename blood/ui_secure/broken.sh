@@ -128,6 +128,16 @@ area note-area-turned         $V 's/            if \(was_field && n->role != UI_
 area note-area-piece-is-all   $V 's/if \(ui_text_u32\(msg \+ 12\) != UI_TEXT_AREA_ALL \|\| /if (/'
 area note-area-not-dropped    $V 's/\{ \[self dropArea:nodeId\]; return YES; \}/return YES;/'
 area note-area-not-forgotten  $V 's/\[store_of\(a\) dropArea:0uLL\];//'
+broke copy-of-dots            $F 's/if !f\.by_word \|\| ms == 0u64/if ms == 0u64/' $T
+broke copy-unasked            $F 's/ \|\| ms == 0u64 \|\| sel/ || sel/' $T
+broke copy-as-plain           $F 's/        w\.secret_out = \.Some\(part\)\n/        w.secret_out = .Some(part)\n        w.clipboard_dirty = true\n/' $T
+broke copy-counts-dots        $F 's/t\.bytes_at\(sel\.start\(\) \/ ui\.SECRET_DOT_LEN, /t.bytes_at(sel.start(), /' $T
+broke copy-read-typed         $F 's/    if f\.held \{ return CommitPrep [^\n]*\n//; s/    if current_field\(w, field\) is \.Some\(f\) && f\.held \{ return \.None \}\n//' $T
+broke copy-read-edited        pkg/ui/step.blood 's/    if f\.held \{\n/    if false {\n/' $T
+broke copy-read-caret         $F 's/    if f\.held \{ return \}\n//' $T
+broke copy-read-span          $F 's/is \.Some\(f\) && f\.held \{\n        return \.Some\(\(if/is .Some(f) \&\& false {\n        return .Some((if/' $T
+broke copy-read-unasked       pkg/ui/view.blood 's/read_only && t\.copy_ms\(\) > 0u64/read_only/' $T
+broke copy-read-wide          pkg/ui/view.blood 's/if spec\.hug && set == 1u64/if spec.hug/' $T
 O=pkg/ui/window/areas.blood H=pkg/ui/rich_a11y_tests.blood
 broke note-away-sent-anyway   $O 's/if a\.text\.is_live\(\) && sh\.has_area_node\(a\.id\.bits\) \{/if a.text.is_live() {/' $H
 broke note-away-left          $O 's/    let _ = TextAreaHost\.tell\(sh\.core\.host_handle\(\), msg\)\n//' $H

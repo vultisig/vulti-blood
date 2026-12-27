@@ -129,6 +129,14 @@ The second opens a window with a made-up note, asks it what a screen reader asks
 4. With VoiceOver on, open a sheet over the note in the app, close it, and read the note: all of it is there at once. Then Lock with the sheet open, and search the memory as in part 4.
 5. Hold a key down in a long note beside the Swift editor: which of them is smoother? A figure for both, if your tools have one.
 
+## 7. Copying a revealed secret by hand (toolkit 8949a2a5 or later)
+
+Tests only on Linux, which has no guarded clipboard: there a copy is refused. In the app, once it calls `let_copy` (`reports/ui/secure-for-screens.md`), with a test password:
+
+1. Reveal it in the form, select a part with the mouse, Cmd+C, paste into another program: that part. Behind dots Cmd+C does nothing. Cmd+X does nothing in either.
+2. The same with a key of several lines on an item's page: no caret, no change by typing or Cmd+V, and the selection shows across lines.
+3. A clipboard manager does not list the copy, and it is gone after a minute.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program
