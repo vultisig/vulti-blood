@@ -2,7 +2,7 @@ Title: [std] `std.text.push_utf8` copies a text of more than 46 bytes once more,
 Labels: bug, performance
 
 **Problem**
-`push_utf8` appends up to 46 bytes without an allocation. From 47 on it does `s.push(raw_str_view(bytes))`, which makes an owned text, copies out of it and frees it. So an append into a text that has the room allocates and copies twice, and where the bytes are a password or a key they stay in the freed block, out of the caller's reach: `std.text.zeroize(mut s)` cannot get at it. Seen on 0.0.23 and 0.0.25 (427981f4); dev reads the same (08cf1146).
+`push_utf8` appends up to 46 bytes without an allocation. From 47 on it does `s.push(raw_str_view(bytes))`, which makes an owned text, copies out of it and frees it. So an append into a text that has the room allocates and copies twice, and where the bytes are a password or a key they stay in the freed block, out of the caller's reach: `std.text.zeroize(mut s)` cannot get at it. Into an empty text without room the copy becomes the text's own block, and nothing is left. Seen on 0.0.23 and 0.0.25 (427981f4); dev reads the same (08cf1146).
 
 **Reproduce**
 ```blood
