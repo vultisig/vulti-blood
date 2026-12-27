@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**6 faults on 75 screens** (99 at b81318eb): A 5, D 1. All are parts of the app that are not there yet, but D's pop-up "For".
+**3 faults on 75 screens** (99 at b81318eb): A 2, "Choose another picture" and the link's line at the foot, which are not in the app yet; D 1, the pop-up "For".
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -33,7 +33,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 | A | a site's page: no sign and no word for a login's 2FA code. The list itself has none in the Swift either | VaultViews 2563 |
 | A | the link's line at the foot is text and no button | VaultViews 616 |
 | done | the list by keys: up, down, page up and down, Home, End; the row is scrolled into sight and Return opens it. **Not compared with the Swift:** its list is a plain `List` (VaultViews 492) with no key of its own in the source, so what macOS does there is for the Mac agent to say | `App.row_after`, `show_line` in `list.blood` |
-| A | not there yet: help (?), the version, + on the locked home, Inbox, Import Codes and How to import in the menu, Open site, the bars of use, another picture | in the table |
+| A | not there yet: another picture, the link's line at the foot | in the table |
 | B | the icons Rename, Delete, Move to beside a row do not say of what; stand-ins for the context menu: `v.on_action(ui.ACT_SHOW_MENU, ..)` | VaultViews 450, 816 |
 | D | the agent's three times are buttons with "✓" in the name: `v.describe_radio(on)` | AgentViews 80 |
 
@@ -41,7 +41,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 - Seven kinds: no name; no role; read twice; never reached by Tab; Tab out of order; a secret's text or a run of dots that is not one of the Swift's fixed ones; the start, Return and Escape. And 90 lines
   of the Swift's.
-- 29 wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
+- 34 wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
 - **Order:** Tab follows the order of reading on all screens.
 - **Not looked at:** photos, a file's page, the note editor, the scanner, Inbox, asks for a code: not on main. English alone. What macOS makes of the tree is for the Mac.
 - A secret revealed on purpose is spoken, as in the Swift.

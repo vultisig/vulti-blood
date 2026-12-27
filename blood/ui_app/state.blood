@@ -144,6 +144,7 @@ pub enum Msg {
     Wheel { dy: f32 }
     /// A screen reader goes to a row out of view.
     RevealRow { row: u64 }
+    Big { on: bool }
     /// A key in the list, on line `from`.
     Row { from: u64, to: app.Hop }
     Open { id: str }
@@ -253,6 +254,10 @@ pub struct App {
     screen: Screen = .Loading
     /// The screen the cursor was last put in the first field of.
     begun: u8 = 0
+    /// The code of the key screen fills the window (`FullScreenOnTap`).
+    big: bool = false
+    /// The uses of the entry whose page is up, by its id.
+    uses: Option<(str, app.uses.Uses)> = .None
     has_main: bool = false
     main_one: bool = false
     open: app.session.Open
@@ -578,9 +583,19 @@ pub fn App.fill(mut s: App) {
     s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
     s.lay_out()
     std.text.zeroize(mut query)
+    s.count_uses()
     app.items.filled(mut s)
     app.sharing.filled(mut s)
     app.system.filled(mut s)
+}
+
+/// The uses of the login whose page is up: read once for a page, not for each frame.
+fn App.count_uses(mut s: App) {
+    s.uses = .None
+    let .Some(i) = s.page_entry() else { return }
+    let id = s.open.contents.entries[i].id.clone()
+    let u = try { app.uses.of(s.open.contents, id, s.now)? } catch { _ => app.uses.Uses {} }
+    s.uses = .Some((id, u))
 }
 
 /// When entries were opened: here, and on the vault's other devices.
@@ -726,6 +741,9 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     tend_note(mut s, mut c)
     app.system.tend_shots(mut s)
     // `.onAppear { focused = true }`
+    if s.screen != .EmergencyKey { s.big = false }
+    // A page may be opened with nothing else changed.
+    if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
     if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
 }
@@ -816,6 +834,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
         .RevealRow { row } => s.show_line(row),
+        .Big { on } => s.big = on && s.screen == .EmergencyKey && !s.code.is_empty(),
         .Row { from, to } => if from < s.lines.len() { let i = s.row_after(from, to); s.show_line(i); c.focus(s.row_id(i)) },
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {

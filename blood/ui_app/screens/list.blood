@@ -254,6 +254,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     }
                     menu_item(mut v, "import", s.t("Import Passwords…"), false, c, .Sharing { msg: .PickImport })
                     menu_item(mut v, "codes", s.t("Import Codes…"), false, c, .Items { msg: .Ask { sheet: .ImportCodes } })
+                    menu_item(mut v, "how", s.t("How to import"), false, c, .System { msg: .Help { topic: .Importing } }) // VaultViews.swift:153
                 } else if s.menu == MENU_SORT {
                     for (by, name) in SORTS { menu_item(mut v, name, s.t(name), s.sort == by, c, .Sort { by }) }
                     if s.shown.retired || s.sort == list_model.RETIRED { menu_item(mut v, "retired", s.t("Retired"), s.sort == list_model.RETIRED, c, .Sort { by: list_model.RETIRED }) }
