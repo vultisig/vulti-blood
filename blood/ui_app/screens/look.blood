@@ -12,20 +12,21 @@ namespace app.look
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
 
+/// Common.swift:286 to 303.
 pub fn ink(dark: bool) -> Ink {
     if dark {
         Ink {
-            primary: rgb(0xE9C088), on_primary: rgb(0x563B0F), container: rgb(0x6A4D20), on_container: rgb(0xFFDEB4)
-            surface: rgb(0x120D08), text: rgb(0xF3E3D1), soft: rgb(0xB7A998), line: rgb(0x514639)
-            card: rgb(0x1F1810), high: rgb(0x261E15), error: rgb(0xF97758), review: rgb(0xFFB951), green: rgb(0x6DD58C)
-            box: rgb(0x1A1510), rule: rgb(0x2A241E), raised: rgb(0x241D17)
+            primary: rgb(0xFF4A55), on_primary: rgb(0x26000A), container: rgb(0x7A1020), on_container: rgb(0xFFDAD9)
+            surface: rgb(0x120809), text: rgb(0xEFD5D7), soft: rgb(0xB39C9E), line: rgb(0x503A3C)
+            card: rgb(0x1E1112), high: rgb(0x251617), error: rgb(0xF0A0F5), review: rgb(0xFFB951), green: rgb(0x6DD58C)
+            box: rgb(0x190F10), rule: rgb(0x241B1C), raised: rgb(0x26191B)
         }
     } else {
         Ink {
-            primary: rgb(0x7D581D), on_primary: rgb(0xFFF8F2), container: rgb(0xFFCC85), on_container: rgb(0x644206)
-            surface: rgb(0xFFF8F4), text: rgb(0x3A3125), soft: rgb(0x695D4F), line: rgb(0xBEB09F)
-            card: rgb(0xFAECDD), high: rgb(0xF5E6D6), error: rgb(0xA73B21), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
-            box: rgb(0xF7F1ED), rule: rgb(0xEBE5E1), raised: rgb(0xFFFDFB)
+            primary: rgb(0xB3122A), on_primary: rgb(0xFFF7F7), container: rgb(0xFFB3B3), on_container: rgb(0x5F0A17)
+            surface: rgb(0xFEF5F6), text: rgb(0x392628), soft: rgb(0x665254), line: rgb(0xBAA3A5)
+            card: rgb(0xF6E1E2), high: rgb(0xF1DADC), error: rgb(0x8B1D8F), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
+            box: rgb(0xF7EEEF), rule: rgb(0xECE3E4), raised: rgb(0xFFFBFC)
         }
     }
 }
