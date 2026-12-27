@@ -22,7 +22,7 @@ for f in glob.glob(str(ws / "app/tests/*.blood")):
     for k in ("JBSWY3DPEHPK3PXP", "GEZDGNBVGY3TQOJQ"): s = re.sub(rf"\b{k}\b", k + k, s)
     if s != old: Path(f).write_text(s)
 subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
-OWN = re.compile(r"\w*_tests\.|device\.(Memory|Files|Png|Scrap)|walk\.|host\.(Table|Told|in_view)|helpers_app|a11y\w*\.|measures|filer\.(Clerk|open_in)|entry\.report")
+OWN = re.compile(r"\w*_tests\.|device\.(Memory|Files|Png|Scrap)|walk\.|host\.(Table|Told|in_view)|helpers_app|a11y\w*\.|measures|layout\.|filer\.(Clerk|open_in)|entry\.report")
 bad = 0
 for k in sys.argv[2:] or WORDS:
     word, piece = WORDS[k]; out = room / re.sub(r"\W", "_", k)
@@ -32,11 +32,11 @@ for k in sys.argv[2:] or WORDS:
     found = subprocess.run([sys.executable, here / "freed.py", out], capture_output=True, text=True).stdout; at = collections.defaultdict(set)
     for p in re.split(r"(?m)^UTF-\d+ from \d+\n", found)[1:]:
         f = [re.sub(r"_[0-9a-f]{10,}$", "", l.strip()).replace("vulti_app_app.", "").replace("vulti_app_", "") for l in p.split("\n") if l.startswith("    ")]
-        f = [l for l in f if not re.match(r"~|std\.(Vec|Show|sync|text|update|mem|OrderedMap)|ui\.Hash", l)]
+        f = [l for l in f if not re.match(r"~|std\.(Vec|Show|sync|text|update|mem|OrderedMap|om_|sys)|ui\.Hash", l)]
         if f and not OWN.match(f[0]): at[f[0]].add(" < ".join(f[1:4]))
     tests = re.findall(r"picked=(\d+) .*?failed=(\d+)", said)
     print(f"{k}: {len(at)} functions free one as it is; {tests[-1][0]} tests, {tests[-1][1]} fail with the longer words" if tests else f"{k}: the tests did not end\n" + said[-800:])
-    for l in re.findall(r"assertion_failed in \S+?:([\w.]+)", said): print("    failed: " + l)
+    for l in re.findall(r"assert(?:ion_| )failed in vulti_app:([^#\n]+)#", said): print("    failed: " + l)
     for f, w in sorted(at.items()): print(f"    {f}, {len(w)} ways: {sorted(w)[0]}")
     bad |= bool(at) or not tests
 shutil.rmtree(room); sys.exit(1 if bad else 0)
