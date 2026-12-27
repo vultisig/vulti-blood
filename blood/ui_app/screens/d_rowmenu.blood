@@ -34,6 +34,8 @@ pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more: 
 
 /// How far the pointer goes before a press is a drag.
 const DRAG_FROM: f32 = 4.0
+/// Whether it has gone that far. The toolkit sends no click for what can be dragged, so a release before that is one, and the view says it itself.
+fn pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
 const CARRIED: str = "vulti-file:"
 
 fn on_row(mut s: App, move msg: RowMsg) {
@@ -141,13 +143,14 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
     let lit = if of is .Folder { path } { s.items.rows.over == .Some(path.clone()) } else { false }
     v.stack(key, ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), h: .Fixed { pt: h } }) { mut v =>
         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
-        v.button_box("do", said, .Fill, .Fill, st, move msg)
+        v.button_box("do", said, .Fill, .Fill, st, msg.clone())
         v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x: s.w / 2.0, y: s.h / 3.0 } } })
         if of is .Entry { id } {
             v.on_drag { e => match e.kind {
-                .Move => if std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
+                .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
+                .End => .Some(if s.items.rows.carry.is_empty() && !pulled(e) { msg.clone() } else { Msg.Items { msg: .Row { msg: .End } } })
                 // The start too: a drag whose row went while it was held may never have ended.
-                _ => .Some(Msg.Items { msg: .Row { msg: .End } })
+                .Start | .Cancel => .Some(Msg.Items { msg: .Row { msg: .End } })
             } }
         }
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }

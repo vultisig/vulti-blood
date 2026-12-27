@@ -182,4 +182,6 @@ wipes: the network of a join code is let go of at each drawing~app/screens/items
 wipes: an item's old value is let go of in Save~app/work_items.blood~s/ is .Some(x) { let y = move x; std.text.zeroize(mut y) }/ is .Some(x) { let _ = move x }/~a network's join code and the look
 rows: a file's row goes by its place~app/screens/folders.blood~s/v.row("file-${e.id}"/v.row("file-$i"/~a held file's row
 rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.items.rows.carry.is_empty() .. s.items.rows.carry != id { return }//~a held file's row
-rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                _ => .Some(Msg.Items { msg: .Row { msg: .End } })/                .Start => .None\n&/~a held file's row
+rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
+rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
+rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
