@@ -294,7 +294,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
         ui_shell.peer.Sys, ui_shell.peer.Files, ui_shell.peer.Code.Live,
         std.tasks.PoolTasks, std.sys.Clock.Live, Look, ui_shell.iphone.Kit, ui_shell.jobs.Entry, ui_shell.wait.Main, ui_shell.show.Kit, ui_shell.kept.Kit, ui_shell.kept.Files.Live, ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.picture.Images.Live,
         ui_shell.words.Cf, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live, ui_shell.open.Kit, ui_shell.open.Elsewhere.Live, ui_shell.notice.Sys, ui_shell.account_door.Sys, ui_shell.account_door.Account.Live, ui_shell.asker.Sys, ui_shell.asker.Processes.Live,
-        ui_shell.reminder.Kit, ui_shell.reminder.Notices.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live, ui_shell.times.Sys, ui_shell.times.Times.Live,
+        ui_shell.reminder.Kit, ui_shell.reminder.Notices.Live, ui_shell.listed.Kit, ui_shell.listed.List.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, std.sys.Random.Live, std.sys.FsSys, ui_shell.shared.Accounts, ui_shell.shared.Folder.Live(ALL_ACCOUNTS.clone()),
     } {
         try {
             match which {
@@ -324,6 +324,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "apple" => apple()
                 "account-door" => account_door(a)?
                 "jobs" => many_jobs()
+                "shared" => shared(a)
                 "files" => files(std.sys.Env.var("TMPDIR") ?? "/tmp")?
                 "picture" => picture(a, b)?
                 "page" => page(a)?
@@ -335,7 +336,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.os.Libc 
                 "listing" => listing()
                 "overwritten" => overwritten()
                 "windows" => windows(a, b)
-                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, fetch, words, others [site | camera | autofill | safari | reveal | page], notice, remind, listing, windows WHICH [FILE]"); return 2 }
+                _ => { std.sys.Stdio.eprintln("one of: names, keychain [GROUP], keychain-put, keychain-get, keychain-clean, app [ID], group GROUP, settings, peer-serve SOCKET PROGRAM ID, peer-call SOCKET, door SOCKET PROGRAM ID, extension, cosigner, touch, enclave, enclave-touch, enclave-kept [GROUP], enclave-grant [GROUP], cryptokit BLOB PUBLIC, qr PICTURE TEXT, camera, login [change], lock, account-door SOCKET, apple, jobs, files, picture FILE WORD, page PDF, shared [lay | look | clean], fetch, words, others [site | camera | autofill | safari | reveal | page], notice, remind, listing, windows WHICH [FILE]"); return 2 }
             }
             0
         } catch {

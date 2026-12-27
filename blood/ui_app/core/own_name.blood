@@ -3,7 +3,7 @@
 // released one (reports/handoff/mac/APP-IDENTITY.md; reports/handoff/mac/ui/screens-mac.md, finding 1).
 //
 // mac/ui-shell/bundle.sh, helpers.sh, extension/own.py and extensions/build.sh read them from here. On the day the owner says that this app replaces the
-// first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari" and "com.vulti.blood.host", and nothing else changes.
+// first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
 namespace app.own_name
 
 pub const NAME: str = "Vulti Blood Screens"
@@ -11,6 +11,8 @@ pub const ID: str = "org.vulti.blood.screens"
 pub const SHARED: str = "org.vulti.blood.screens.shared"
 /// The extension in Safari.
 pub const SAFARI: str = "org.vulti.blood.screens.safari"
+/// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
 pub const HOST: str = "com.vulti.blood.screens.host"
 
 /// Its folder in ~/Library/Application Support.

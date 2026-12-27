@@ -336,7 +336,7 @@ Do this after section 1. `B` is the bare program, `A` the one in the bundle of s
 
 ```sh
 B=target/ui-shell/ui-shell-probe
-for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exit $?"; done
+for w in apple jobs files shared notice others words; do echo "== $w"; $B $w; echo "exit $?"; done
 ```
 
 | Probe | Must print | It means |
@@ -344,6 +344,7 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 | `apple` | "all 57 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
 | `jobs` | five times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
 | `files` | yes, but no on the five "(must be no)" lines | what macOS shows as one file, bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
+| `shared` | yes, but no on the two "(must be no)" lines | a file that the accounts of this Mac share, whose it is, no link followed. In `/Users/Shared/Vulti Blood Probe`, which it takes away again. Another account: below |
 | `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
 | `others` | your browsers; Finder yes; nobody's program no; the extension "unknown" or "no" | reads only |
 | `words` | see below | dates, sizes, numbers |
@@ -428,6 +429,17 @@ s=$(mktemp -d)/s; $P account-door $s & sleep 1; SSH_AUTH_SOCK=$s ssh-add -l; wai
 
 `ssh-add` then says that the agent refused or closed: right, since the probe answers nothing. Another account's program is not tried here; if the Mac
 has a second account that you may use, `sudo -u <it> nc -U $s` must not come in (the socket's mode alone keeps it out, all but root).
+
+
+**Two accounts of one Mac** (row 149; a person with a second account, or one made for it, on the owner's word). The probe has to lie where both can start it: `cp $B "/Users/Shared/blood-probe"; chmod 755 "/Users/Shared/blood-probe"`.
+
+| | Account | Do | Must print |
+|---|---|---|---|
+| 1 | first | `/Users/Shared/blood-probe shared lay` | as `shared` alone, without the last line |
+| 2 | second | `/Users/Shared/blood-probe shared look` | five times yes: another account's file, read, that account named, one written beside it, that one its own |
+| 3 | first | `/Users/Shared/blood-probe shared clean`, then `rm /Users/Shared/blood-probe` | "nothing is left: yes" |
+
+**The app itself shares through `/Users/Shared/Vulti Blood Screens`** (`app.own_name.ACCOUNTS`, one line). `/Users/Shared/Vulti` is the released app's and `/Users/Shared/Vulti Blood` the first experiment app's: before the first start and after any with that row, `ls -laR` of both must be the same.
 
 ## 10. The app's device keys and its disk
 

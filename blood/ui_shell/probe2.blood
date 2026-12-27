@@ -216,6 +216,40 @@ fn others(change: str) needs { std.sys.Stdio, ui_shell.open.Elsewhere, std.tasks
     }
 }
 
+/// `ui_shell.shared` in a folder of its own that every account of this Mac can write in. `lay`: leaves a file there for another account. `look`, by that other
+/// account: whose it is. Names are personal: only that there are any. Nothing goes near the apps' own folders in /Users/Shared.
+const ALL_ACCOUNTS: str = "/Users/Shared/Vulti Blood Probe"
+fn shared(what: str) needs { std.sys.Stdio, std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random, ui_shell.shared.Folder, ui_shell.shared.Accounts } {
+    if what == "look" {
+        let .Some(o) = ui_shell.shared.Folder.read("lay/a", 100) else { say("a file of another account is there", false); return }
+        say("a file of another account is there", o.owner != ui_shell.shared.Folder.me())
+        say("it can be read, and is what was written", o.bytes == b"for all".to_vec())
+        say("its account has a name", ui_shell.shared.Folder.name_of(o.owner) is .Some(_))
+        say("a file is put beside it", ui_shell.shared.Folder.write("lay/b", b"mine"))
+        say("which is this account's", ui_shell.shared.Folder.owner("lay/b", 100) == .Some(ui_shell.shared.Folder.me()))
+        return
+    }
+    if what == "clean" {
+        for n in ["a", "b"] { let _ = ui_shell.shared.Folder.remove("lay/$n") }
+        let _ = ui_shell.shared.Folder.remove_folder("lay")
+        if ui_shell.shared.Folder.names("").is_empty() { let _ = try std.sys.Fs.remove_tree(ALL_ACCOUNTS) }
+        say("nothing is left", !(std.sys.Fs.exists(ALL_ACCOUNTS) ?? true))
+        return
+    }
+    let mine = ui_shell.shared.Folder.me()
+    say("a file is written", ui_shell.shared.Folder.write("lay/a", b"for all"))
+    say("it is this account's", ui_shell.shared.Folder.read("lay/a", 100) is .Some(o) && o.owner == mine && o.bytes == b"for all".to_vec())
+    say("every account can read it, and write beside it", mode_of("$ALL_ACCOUNTS/lay/a") == 0o644 && mode_of("$ALL_ACCOUNTS/lay") == 0o777 && mode_of(ALL_ACCOUNTS) == 0o777)
+    say("this account has a name", ui_shell.shared.Folder.name_of(mine) is .Some(_))
+    say("an account that nobody has (must be no)", ui_shell.shared.Folder.name_of(3999999999) is .Some(_))
+    say("a link to it is made", (try std.sys.Fs.symlink("$ALL_ACCOUNTS/lay/a", "$ALL_ACCOUNTS/lay/l")) is .Ok(_))
+    say("the link is read as a file (must be no)", ui_shell.shared.Folder.read("lay/l", 100) is .Some(_) || ui_shell.shared.Folder.owner("lay/l", 100) is .Some(_))
+    say("the link goes, and the file stays", ui_shell.shared.Folder.remove("lay/l") && ui_shell.shared.Folder.owner("lay/a", 100) == .Some(mine))
+    say("the system's own file is the system's", provide { ui_shell.shared.Folder.Live("/private/etc") } { ui_shell.shared.Folder.owner("hosts", 1000000) } == .Some(0))
+    if what != "lay" { shared("clean") }
+}
+fn mode_of(path: str) -> u64 needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.mode.to_u64() & 0o777 } catch { _ => 0 } }
+
 fn heard() needs { std.sys.Stdio, ui_shell.notice.Sys, ui_shell.asker.Processes, std.os.Libc } fails { std.os.Errno } {
     match move ui_shell.notice.watch(c"org.vulti.blood.probe.codes") {
         .Some(w) => {

@@ -1,0 +1,195 @@
+/// The folder through which the accounts of one Mac share (`SharedFolder`, apple/Shared/Core/SharedFolder.swift:33-240). Every account can write in it, so
+/// **who owns a file is the only thing that is trusted about it**, and that is asked of the opened file, which nobody can swap meanwhile. What the files
+/// mean is the app's. None of it waits for anybody; from a job all the same, for a blob is large.
+///
+/// Every path is one under the folder ("shares/502/x.bin"), of plain names. Stricter than the Swift in one thing: a link among the FOLDERS on the way
+/// is refused by every call here; the Swift looks at them only before it writes or empties one.
+namespace ui_shell.shared
+
+/// SECRET or not, as its writer made it.
+pub struct Owned { pub owner: u32, pub bytes: Vec<u8> }
+
+pub service Folder {
+    /// This account's number (`getuid`).
+    fn me() -> u32
+    /// An account's full name as this Mac has it, or its short one: never out of a file. None: there is no such account.
+    fn name_of(account: u32) -> Option<str>
+    /// A regular file, no link, of at most `most` bytes, and who owns it (`readAny`). The caller compares the owner.
+    fn read(path: str, most: u64) -> Option<Owned>
+    /// The owner of such a file; nothing is read (`isFile`).
+    fn owner(path: str, most: u64) -> Option<u32>
+    /// What is in a folder, sorted; also names that begin with a dot. Nothing for one that is not there. "" is the shared folder itself.
+    fn names(path: str) -> Vec<str>
+    /// A new file for every account to read (0644), beside `path` and then in its place, whole. The folders on the way are made, for every account to write in (0777).
+    fn write(path: str, bytes: [u8]) -> bool
+    /// One file, or a link itself. True: it is gone.
+    fn remove(path: str) -> bool
+    /// A folder that is empty. True: it is gone.
+    fn remove_folder(path: str) -> bool
+}
+
+/// The parts of a path under the folder, none of which leads out of it.
+fn parts(path: str) -> Option<Vec<str>> {
+    let out: Vec<str> = []
+    if path.is_empty() || path.contains("\0") { return .None }
+    for p in path.split("/") { if p.is_empty() || p == "." || p == ".." { return .None }; out.push(p.clone()) }
+    .Some(out)
+}
+
+fn is_folder(path: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.kind == .Dir } catch { _ => false } }
+
+/// The whole path, if `root` and all folders down to its last part are folders and no links.
+fn way(root: str, path: str) -> Option<str> needs { std.sys.Fs } {
+    let all = parts(path)?
+    let at = root.clone()
+    for i in 0..all.len() {
+        if !is_folder(at) { return .None }
+        at = "$at/${all[i]}"
+    }
+    .Some(at)
+}
+
+fn read_at(root: str, path: str, most: u64) -> Option<Owned> needs { std.sys.Fs, std.os.Libc } {
+    let at = way(root, path)?
+    try {
+        // Never waits, also not on a pipe that somebody laid there.
+        let fd = std.sys.Fs.open(at, .ReadNonBlockNoFollow)?
+        defer std.sys.Fs.close_quiet(move fd)
+        let st = std.sys.stat_of(0, 0)
+        let _ = std.os.Libc.fstat(fd.borrow().raw_fd(), mut st)?
+        let b = std.sys.Fs.read_regular_bounded_fd(fd, most)?
+        let out = b.view_of().to_vec()
+        b.zeroize()
+        .Some(Owned { owner: std.sys.stat_uid(st), bytes: move out })
+    } catch { _ => .None }
+}
+
+fn owner_at(root: str, path: str, most: u64) -> Option<u32> needs { std.sys.Fs, std.sys.FsSys } {
+    let at = way(root, path)?
+    let st = std.sys.stat_of(0, 0)
+    try { let _ = std.sys.FsSys.lstat(at, mut st)? } catch { _ => return .None }
+    let m = std.sys.stat_meta(st)
+    if m.kind != .File || m.len > most { return .None }
+    .Some(std.sys.stat_uid(st))
+}
+
+fn names_at(root: str, path: str) -> Vec<str> needs { std.sys.Fs } {
+    let at = if path.is_empty() { root.clone() } else { way(root, path) ?? return [] }
+    if !is_folder(at) { return [] }
+    let out: Vec<str> = []
+    try { for e in std.sys.Fs.list(at)? { out.push(e.name.clone()) } } catch { _ => () }
+    out.sort()
+    out
+}
+
+/// `makeDirs`: only a folder that is made here gets its rights here; another account's stays as it made it.
+fn make(at: str) -> bool needs { std.sys.Fs, std.sys.FsSys } {
+    if try { std.sys.Fs.exists(at)? } catch { _ => return false } { return is_folder(at) }
+    if (try std.sys.Fs.create_dir_mode(at, 0o777)) is .Err(_) { return is_folder(at) }
+    try {
+        // The umask took some away. Through the opened folder, so that no link is followed.
+        let fd = std.sys.Fs.open(at, .ReadNonBlockNoFollow)?
+        defer std.sys.Fs.close_quiet(move fd)
+        let _ = std.sys.FsSys.fchmod(fd.borrow().raw_fd(), 0o777)?
+        is_folder(at)
+    } catch { _ => false }
+}
+
+fn write_at(root: str, path: str, bytes: [u8]) -> bool needs { std.sys.Fs, std.sys.FsSys, std.sys.Random } {
+    let random = try { std.bytes.load_u64_le(std.sys.Random.bytes(8)?, 0) } catch { _ => return false }
+    let .Some(all) = parts(path) else { return false }
+    let above = root[0..root.rfind("/") ?? 0].clone()
+    if !above.is_empty() && !(std.sys.Fs.exists(above) ?? false) { let _ = try std.sys.Fs.make_dir_all(above) }
+    let folder = root.clone()
+    if !make(folder) { return false }
+    for i in 0..all.len() - 1 { folder = "$folder/${all[i]}"; if !make(folder) { return false } }
+    let name = all[all.len() - 1]
+    let next = "$folder/.$name.$random.tmp"
+    let well = try {
+        // New, or it fails: it writes through nothing that somebody laid there.
+        let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(next), .CreateNew, 0o644)?
+        defer std.sys.Fs.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, bytes)?
+        let _ = std.sys.FsSys.fchmod(fd.borrow().raw_fd(), 0o644)?
+        true
+    } catch { std.sys.IoError { .. } => false, std.os.Errno { .. } => false }
+    if well && (try std.sys.Fs.rename(next, "$folder/$name")) is .Ok(_) { return true }
+    let _ = try std.sys.Fs.remove(next)
+    false
+}
+
+fn remove_at(root: str, path: str) -> bool needs { std.sys.Fs } {
+    let at = way(root, path) ?? return false
+    if is_folder(at) { return false }
+    (try std.sys.Fs.remove(at)) is .Ok(_)
+}
+fn remove_folder_at(root: str, path: str) -> bool needs { std.sys.Fs, std.sys.FsSys } {
+    let at = way(root, path) ?? return false
+    // Refused for a file and for a link, by the call itself.
+    try { let _ = std.sys.FsSys.rmdir(at)?; true } catch { _ => false }
+}
+
+extern service Accounts {
+    priv fn mine() -> u32 = "getuid"
+    priv fn account(id: u32, @ptr mut record: [u64], @ptr mut texts: [u8], room: u64, mut found: u64) -> i32 = "getpwuid_r"
+    priv fn text(@ptr mut into: [u8], from_: u64, n: u64) -> u64 = "strncpy"
+}
+/// `struct passwd`: `pw_name` is its first word; `pw_gecos` the sixth on a Mac, the fourth on Linux.
+const FULL: u64 = if std.os.linux() { 3 } else { 5 }
+
+fn text_at(at: u64) -> str needs { Accounts } {
+    if at == 0 { return "" }
+    let b: [u8; 512] = [0; 512]
+    let _ = Accounts.text(mut b, at, 511)
+    let n: u64 = 0
+    while n < 511 && b[n] != 0 { n += 1 }
+    try { std.text.from_utf8_slice(b[0..n])?.clone() } catch { _ => "" }
+}
+
+/// `systemName`: what stands before the first comma of the full name, if that is more than spaces.
+fn best(full: str, short: str) -> Option<str> {
+    let f = full[0..full.find(",") ?? full.len()].clone()
+    if !f.trim().is_empty() { .Some(f) } else if short.is_empty() { .None } else { .Some(short.clone()) }
+}
+
+fn system_name(id: u32) -> Option<str> needs { Accounts } {
+    let record: [u64; 16] = [0; 16]
+    let texts: [u8; 8192] = [0; 8192]
+    let found: u64 = 0
+    if Accounts.account(id, mut record, mut texts, 8192, mut found) != 0 || found == 0 { return .None }
+    best(text_at(record[FULL]), text_at(record[0]))
+}
+
+/// `root`: `app.own_name.ACCOUNTS`, never the released app's.
+pub layer Folder.Live(move root: str): Folder needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random, Accounts } {
+    fn me() -> u32 { Accounts.mine() }
+    fn name_of(account: u32) -> Option<str> { system_name(account) }
+    fn read(path: str, most: u64) -> Option<Owned> { read_at(root, path, most) }
+    fn owner(path: str, most: u64) -> Option<u32> { owner_at(root, path, most) }
+    fn names(path: str) -> Vec<str> { names_at(root, path) }
+    fn write(path: str, bytes: [u8]) -> bool { write_at(root, path, bytes) }
+    fn remove(path: str) -> bool { remove_at(root, path) }
+    fn remove_folder(path: str) -> bool { remove_folder_at(root, path) }
+}
+
+/// The accounts of a Mac that is played: their numbers and names, and which of them wrote each file.
+pub struct Played { names: Vec<(u32, str)>, wrote: Vec<(str, u32)> }
+pub fn Played.new(move names: Vec<(u32, str)>) -> Played { Played { names: move names, wrote: [] } }
+
+/// For tests (the Swift's `FileOwners`): the account `mine` over the same files, which are all of one real account; two of these on one `root` and one `mac`
+/// share as two accounts do. A file that neither of them wrote belongs to its real owner.
+pub layer Folder.As(move root: str, mine: u32, mac: std.sync.Shared<std.sync.Mutex<Played>>): Folder needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } {
+    fn me() -> u32 { mine }
+    fn name_of(account: u32) -> Option<str> { mac.with_mutex { mut m => let out: Option<str> = .None; for n in m.names { if n.0 == account { out = .Some(n.1.clone()) } }; out } }
+    fn read(path: str, most: u64) -> Option<Owned> { let r = read_at(root, path, most)?; let o = r; o.owner = wrote(mac, path, o.owner); .Some(move o) }
+    fn owner(path: str, most: u64) -> Option<u32> { .Some(wrote(mac, path, owner_at(root, path, most)?)) }
+    fn names(path: str) -> Vec<str> { names_at(root, path) }
+    fn write(path: str, bytes: [u8]) -> bool {
+        if !write_at(root, path, bytes) { return false }
+        mac.with_mutex { mut m => m.wrote.retain { w => w.0 != path }; m.wrote.push((path.clone(), mine)) }
+        true
+    }
+    fn remove(path: str) -> bool { remove_at(root, path) }
+    fn remove_folder(path: str) -> bool { remove_folder_at(root, path) }
+}
+fn wrote(mac: std.sync.Shared<std.sync.Mutex<Played>>, path: str, real: u32) -> u32 { mac.with_mutex { mut m => let out = real; for w in m.wrote { if w.0 == path { out = w.1 } }; out } }

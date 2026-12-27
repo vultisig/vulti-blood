@@ -157,6 +157,17 @@ one "a time ago cut off" 's/largest(Calendar.between(Calendar.last_second(l.0, n
 one "half an hour not rounded" 's/if s % 3600 \/ 60 >= half { 1 }/if false { 1 }/'
 one "a leading nought" 's/if !twice {/if true {/'
 one "quoted text narrowed" 's/let twice = !quoted \&\& /let twice = /'
+file=ui_shell/shared.blood
+one "a link read as a file" 's/std.sys.Fs.open(at, .ReadNonBlockNoFollow)?$/std.sys.Fs.open(at, .ReadNonBlock)?/'
+one "a pipe waited on" 's/let fd = std.sys.Fs.open(at, .ReadNonBlockNoFollow)?$/let fd = std.sys.Fs.open(at, .Read)?/'
+one "a linked folder walked through" 's/^        if !is_folder(at) { return .None }$//'
+one "a file's owner made up" 's/owner: std.sys.stat_uid(st), bytes/owner: 0, bytes/'
+one "the owner of a file too long told" 's/ || m.len > most { return .None }/ { return .None }/'
+one "a path that leads out" 's/if p.is_empty() || p == "." || p == ".." { return .None }/if p.is_empty() || p == "." { return .None }/'
+one "a file for one account alone" 's/\(borrow().raw_fd(), \)0o644)?/\10o600)?/'
+one "a folder for one account alone" 's/\(borrow().raw_fd(), \)0o777)?/\10o755)?/'
+one "written through what lies there" 's/std.sys.Fs.rename(next, "$folder\/$name")/std.sys.Fs.write("$folder\/$name", bytes.to_vec())/'
+one "the whole gecos for a name" 's/let f = full\[0..full.find(",") ?? full.len()\]/let f = full[0..full.len()]/'
 file=ui_keys/keys.blood
 one "a locked Enclave item taken for none" 's/^    if enclave.status() is .Some(status) { return .Unavailable { status } }$//'
 one "a locked seed taken for none" 's/^    if pq.status() is .Some(status) { return .Unavailable { status } }$//'
