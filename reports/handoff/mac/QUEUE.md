@@ -1195,6 +1195,24 @@ a rule I prefer user-speed over device ram usage." Read by the Mac: where a memo
 (the `MallocLargeCache=0` run: 504 to 97 MB for a save about 15 % slower; `give-back.patch`'s 15 to 27 ms a save), speed
 wins; savings that cost no such time stay welcome.
 
+**79** (Mac, 27 Dec, main `dc1a95b9`, `UI_REV=a350b25c`; no timings): `ui/system-mac-8.md` and folder.
+**NEW FAULT at `a350b25c`: after one drop in a window, files let go over an open sheet are accepted and LOST**: in the
+app with Settings open 10 of 10 drops said "taken", 0 files added (the old toolkit sent them back). Cause:
+`send_drop_verdict` (`pkg/ui/app/system.blood`): the drop's own last "over" stores "no" again, so the next drag's "no"
+is never sent to the Mac side. A 4-line scratch mend (`system-mac-8/mend-verdict.diff`): a drag held 0.6 s over
+Settings goes back 5 of 5, all 50 pulls and drops still work; files thrown at a sheet and let go AT ONCE still vanish
+5 of 5 (the answer is yes until Blood has replied).
+`sysprobe check` twice: 70 ok, 2 failed (72 expected); `check ask=1`: no crash, the same; the old probe (d07d9792)
+today 69 ok, 1 failed; with the scratch mend 71 ok, 1 failed. Failing: "sheet: its layer hands files on" (the new
+fault) and "alert: Return presses its only button" (also in the old probe now: the probe was not the active program).
+Toolkit tests 108 of 108. The four faults by script, old then new: (1) a quick pull inside the Files list 0 of 20,
+20 of 20; (2) a drag out with other events right behind the press 0 of 20, 20 of 20; (3) two files let go at once
+over the list 0 of 10, 10 of 10; (4) a layer over the page: AppKit asked the page anyway before, so not a real fault
+on this macOS. Slow pulls and drops 10 of 10 with both. Drops with the backup banner up work. A click on a file's row
+opens nothing (`system-row-click.patch` not in main). No real drag was made (a small library in the Mac's own copies
+stood in for the mouse and AppKit's side). A signed bundle for the owner's hand tries is built from `dc1a95b9` with
+`a350b25c`, not started (it holds the new fault).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

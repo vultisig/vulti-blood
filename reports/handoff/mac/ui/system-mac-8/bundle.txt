@@ -1,0 +1,18 @@
+ok: check
+ok: built mcp.main -> SCRATCH/e79/helpers/vulti-mcp
+ok: built native_host.main -> SCRATCH/e79/helpers/vulti-native-host
+built SCRATCH/e79/helpers/vulti-mcp and SCRATCH/e79/helpers/vulti-native-host for the folder Vulti Blood Screens
+helpers rc 0
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e79/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-blood
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e79/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-mcp
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip: warning: changes being made to the file will invalidate the code signature in: SCRATCH/e79/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-native-host
+SCRATCH/e79/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-mcp: replacing existing signature
+SCRATCH/e79/owner/Vulti Blood Screens.app/Contents/MacOS/vulti-native-host: replacing existing signature
+SCRATCH/e79/owner/Vulti Blood Screens.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.screens: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+app: SCRATCH/e79/owner/Vulti Blood Screens.app
+bundle rc 0

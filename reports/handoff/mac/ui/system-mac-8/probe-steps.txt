@@ -1,0 +1,225 @@
+say	1 pull slow: chip onto the box
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+pull	slow	630,202	300,150
+wait	0.35
+say	1 pull flick: chip onto the box
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+pull	flick	630,202	300,150
+wait	0.35
+say	1 pull burst: chip onto the box
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+pull	burst	630,202	300,150
+wait	0.35
+say	2 out plain: a file
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+out	plain	134,202
+wait	0.3
+say	2 out woken: a file
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+out	woken	134,202
+wait	0.3
+say	2 out woken: a picture
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+out	woken	371,202
+wait	0.3
+say	3 drop slow: two files on the box
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.35
+say	3 drop quick: two files on the box
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.35
+say	3b quick on the box, then held 0.6 s over a place that takes none
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+say	3c the same after a slow drop
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	slow	350,535	/etc/hosts	/etc/shells
+wait	0.35
+say	4 a sheet over the page
+link	sysprobe://sheet
+wait	1
+asks	100,150
+asks	300,500
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+drop	quick	100,150	/etc/hosts	/etc/shells
+wait	0.4
+link	sysprobe://page
+wait	1
+say	4 closed again
+drop	slow	100,150	/etc/hosts	/etc/shells
+wait	0.4
+quit

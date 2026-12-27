@@ -1,0 +1,49 @@
+## new-1
+   dk AppKit asks UiSurfaceBox about files at 100,150
+   dk AppKit asks UiOverlayMetalView about files at 300,500
+1 pull slow: chip onto the box: [chip ended: 10] [chip put: 10]
+1 pull flick: chip onto the box: [chip ended: 10] [chip put: 10]
+1 pull burst: chip onto the box: [chip ended: 10] [chip put: 10]
+2 out plain: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a picture: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+3 drop slow: two files on the box: [app got 2 files: 10] [AppKit told taken: 10]
+3 drop quick: two files on the box: [app got 2 files: 10] [AppKit told taken: 10]
+3b quick on the box, then held 0.6 s over a place that takes none: [app got 2 files: 5] [AppKit told taken: 10]
+3c the same after a slow drop: [app got 2 files: 5] [AppKit told taken: 10]
+4 a sheet over the page: [AppKit told taken: 2]
+4 closed again: [app got 2 files: 1] [AppKit told taken: 1]
+## old-1
+   dk AppKit asks UiMetalView about files at 100,150
+   dk AppKit asks UiMetalView about files at 300,500
+1 pull slow: chip onto the box: [chip ended: 10] [chip put: 10]
+1 pull flick: chip onto the box: [chip ended: 10] [chip put: 10]
+1 pull burst: chip onto the box: [chip ended: 10] [chip put: 10]
+2 out plain: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a picture: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+3 drop slow: two files on the box: [app got 2 files: 10] [AppKit told taken: 10]
+3 drop quick: two files on the box: [flew back: 10]
+3b quick on the box, then held 0.6 s over a place that takes none: [flew back: 10]
+3c the same after a slow drop: [app got 2 files: 5] [flew back: 5] [AppKit told taken: 5]
+4 a sheet over the page: [flew back: 2]
+4 closed again: [app got 2 files: 1] [AppKit told taken: 1]
+## new-2
+2 out plain: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out plain: a picture: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a file: [app told: ended: 10] [app asked to drag: 10] [begin with event type 1; NSApp's last is type 15: 10] [began: 10]
+2 out woken: a picture: [app told: ended: 10] [app asked to drag: 10] [begin with event type 1; NSApp's last is type 15: 10] [began: 10]
+## old-2
+2 out plain: a file: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out plain: a picture: [begin with event type 1; NSApp's last is type 1: 10] [app told: ended: 10] [app asked to drag: 10] [began: 10]
+2 out woken: a file: [app told: ended: 10] [NO DRAG: 10] [app asked to drag: 10]
+2 out woken: a picture: [app told: ended: 10] [NO DRAG: 10] [app asked to drag: 10]
+## mend-3
+   dk AppKit asks UiSurfaceBox about files at 100,150
+   dk AppKit asks UiOverlayMetalView about files at 300,500
+3 drop slow: two files on the box: [app got 2 files: 10] [AppKit told taken: 10]
+3 drop quick: two files on the box: [app got 2 files: 10] [AppKit told taken: 10]
+3b quick on the box, then held 0.6 s over a place that takes none: [app got 2 files: 5] [flew back: 5] [AppKit told taken: 5]
+3c the same after a slow drop: [app got 2 files: 5] [flew back: 5] [AppKit told taken: 5]
+4 a sheet over the page: [flew back: 1] [AppKit told taken: 1]
+4 closed again: [app got 2 files: 1] [AppKit told taken: 1]
