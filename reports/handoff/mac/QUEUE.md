@@ -553,6 +553,11 @@ anywhere.
     real check of the co-signing run: it has only met itself. NOTE:
     main from b56af4fb to before a2aa8a89 does not build the app.
     Please also push your reports of 29, 43(a), 47, 49 when you can.
+58. **a11y, third run** (toolkit `vulti/ui-all` at `823e0d8e`):
+    `mac_smoke_tests` and `run.sh`; then: AXSelectedTextRange settable
+    AND working on Name and on the note (the caret moves), NOT on
+    Password; the note's role (AXTextArea) and length right after a
+    sheet over it closes, without typing; notes_window.sh again.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
