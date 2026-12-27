@@ -302,3 +302,11 @@ hunk for the background task). After the merge: `check.sh` reads all three files
   in the red look; no first field takes focus by itself; 300x500 scrolls.
 - **Not done:** text size, bold, contrast (fixed font sizes, no text scale in the toolkit); real touch, fling, edge
   swipe, fold while typing (mine, by the simulator tool); a signed device build.
+
+**The owner (2026-12-27), on the id:** asked "should the Mac screens app take over `org.vulti.blood` from the first
+experiment app, or keep its own id until it replaces it?", the answer is "takeover". So the Mac screens app takes
+`org.vulti.blood` (with its group and shared names) from the first experiment app; that change, its timing against
+the first agent's measuring, and what becomes of the first app's keychain items and group are yours and the Mac
+agent's. For iOS it means `4-app-own-name.patch` is superseded: once `ID` in `own_name.blood` is `org.vulti.blood`
+the separate `PHONE_*` names are not needed (`ios/ui_shell/build.sh` already falls back to `ID`), and
+`tests/own_name_tests.blood` must stop refusing that name. Until it lands the iOS workspace keeps patch 4.
