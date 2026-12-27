@@ -1005,8 +1005,11 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     }
 }
 
-/// What the screens lie in: one box more while the foot says who may sign (`draw` in screens/entry.blood).
-fn App.base(s: App) -> ui.Id { if app.system.has_foot(s) { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
+/// Whether something stands over or under every screen: who may sign, or what is wrong with this device's keys.
+fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.own.software || !s.own.trouble.is_empty() }
+
+/// What the screens lie in: one box more then (`draw` in screens/entry.blood).
+fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
 
 pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("bar").child("q") }
 

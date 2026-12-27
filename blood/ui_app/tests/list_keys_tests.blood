@@ -120,14 +120,17 @@ test "a row says its signs in the Swift's order: the site, Recent, the username"
     }
 }
 
-test "the search has the cursor on Cmd-F also while the foot says who may sign" {
+test "the search has the cursor on Cmd-F also while the foot says who may sign, and under a line on this device's keys" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         app.screens_tests.with_vault(0) { mut w =>
-            for foot in [false, true] {
-                if foot { w.s.system.ssh.allowed.push(app.system.Allowed { key_id: [1], from: 1, key_name: "a key", device: "Mac A", until: w.s.now + 600, till: "later", share: 0 }) }
+            for edge in ["", "foot", "software", "trouble"] {
+                w.s.system.ssh.allowed = []
+                w.s.own.software = edge == "software"
+                w.s.own.trouble = if edge == "trouble" { "test trouble" } else { "" }
+                if edge == "foot" { w.s.system.ssh.allowed.push(app.system.Allowed { key_id: [1], from: 1, key_name: "a key", device: "Mac A", until: w.s.now + 600, till: "later", share: 0 }) }
                 w.draw()
                 w.scene.input_with(mut w.s, .Key { key: .Char { ch: 102 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
                 w.draw()
