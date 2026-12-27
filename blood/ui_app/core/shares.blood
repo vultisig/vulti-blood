@@ -231,7 +231,7 @@ pub fn blobs_for(o: app.session.Open, member: str) -> Vec<str> fails { app.call.
     if s.place(member).is_none() { return [] }
     s.for_member(member)
     let files: Vec<vault.entry.Entry> = []
-    for e in o.contents.entries { if e.file.is_some() { files.push(e.clone()) } }
+    for e in o.contents.entries { if e.file.is_some() { files.push(e.twin()) } }
     defer app.session.wipe_entries(mut files)
     let all = entries_frame(files)
     defer all.zeroize()

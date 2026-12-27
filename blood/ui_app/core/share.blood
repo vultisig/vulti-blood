@@ -281,7 +281,7 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
 }
 
 /// What is in the log goes to the disk, with that change if there is one.
-pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.clone(), move then) } else { s.change([], move then) } }
+pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.twin(), move then) } else { s.change([], move then) } }
 
 /// The vault holds it now, or not (`app.sharing.saved`).
 pub fn saved(mut s: app.App, n: u64, good: bool) { if s.sharing.share.n == n && s.sharing.share.step == .Saving { s.sharing.share.step = if good { .Saved } else { .Refused } } }
@@ -437,5 +437,5 @@ fn done(mut s: app.App, mut h: Host) needs { app.device.Disk, app.link.Link, key
     if picture is .Some(p) { let x = p.clone(); x.receiving = true; x.done = x.total; x.end = .Done; s.sharing.sending = .Some(x) }
     s.screen = .Sharing { screen: .ShareEnd { title: s.words.with("Shared with {0}", [name]), good: true } }
     s.version += 1
-    if record is .Some(e) { s.change_one(e.clone(), .Nothing) }
+    if record is .Some(e) { s.change_one(e.twin(), .Nothing) }
 }

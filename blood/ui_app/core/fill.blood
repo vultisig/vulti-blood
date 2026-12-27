@@ -359,7 +359,7 @@ fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
 
 fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.device.Disk, key_shares.Vc } {
     let all: Vec<(str, str, str)> = []
-    for l in found { all.push((l.site.clone(), l.username.clone(), l.password.clone())) }
+    for l in found { all.push((l.site.clone(), l.username.clone(), vault.text.own(l.password))) }
     let _ = if all.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record(kind, site, "", all, now) }
     for x in mut all { std.text.zeroize(mut x.2) }
 }

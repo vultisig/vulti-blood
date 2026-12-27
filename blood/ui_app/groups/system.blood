@@ -252,7 +252,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
         .Accounts { work } => .Accounts { came: run_accounts(move work) }
         .Bot { n, reason } => .Bot { n, yes: app.device.Keys.person(reason) }
-        .Look { n, look, now } => match move try app.browse.look(look, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
+        .Look { n, look, now } => {
+            let l = move look
+            defer l.wipe()
+            match move try app.browse.look(l, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
+        }
     }
 }
 /// The answer of a job that is still wanted.

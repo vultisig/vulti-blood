@@ -148,7 +148,7 @@ fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool nee
     for i in app.browser.logins_on(home, .Some(e.name.clone()), o.contents.entries) {
         let id = o.contents.entries[i].id.clone()
         let k = o.at(id) ?? continue
-        let x = o.contents.entries[k].clone()
+        let x = o.contents.entries[k].twin()
         defer x.wipe()
         let with = x.alt_hosts.clone()
         with.push(alt.clone())

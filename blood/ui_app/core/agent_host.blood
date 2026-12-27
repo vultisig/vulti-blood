@@ -102,7 +102,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
     b
 }
 
-fn Lent.entry(l: Lent, id: str) -> Option<vault.entry.Entry> { if l.open.at(id) is .Some(i) { .Some(l.open.contents.entries[i].clone()) } else { .None } }
+fn Lent.entry(l: Lent, id: str) -> Option<vault.entry.Entry> { if l.open.at(id) is .Some(i) { .Some(l.open.contents.entries[i].twin()) } else { .None } }
 
 /// Whether one more password would push one out of the login's history: decision 34, the user's own must stay. The history
 /// does not say who set which, so an agent changes no login whose history is full. `new`: a password it had before pushes

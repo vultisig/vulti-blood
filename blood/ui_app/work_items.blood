@@ -105,7 +105,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     }
     let e = vault.entry.Entry {}
     defer app.session.wipe_entry(mut e)
-    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
+    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].twin() }
     else {
         if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
         e.id = new_id()?
@@ -132,10 +132,10 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     e.item = .Some(it)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()
-    if !s.open.there() { s.keep_locked(e.clone(), std.mem.replace(mut s.items.sealed, [])); return }
+    if !s.open.there() { s.keep_locked(e.twin(), std.mem.replace(mut s.items.sealed, [])); return }
     // After Save the list shows the item and opens its detail.
     let then: Then = .Form { turn: s.items.scan_turn, id: e.id.clone(), opens: true }
-    if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { s.change_one(e.clone(), move then) } else { save_with_photos(mut s, e.clone(), move then)? }
+    if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { s.change_one(e.twin(), move then) } else { save_with_photos(mut s, e.twin(), move then)? }
 }
 
 /// The Edit of a note that somebody shared (`editSharedNoteLocked`): the note as edited goes to them, by its id, with what changed.
@@ -150,7 +150,7 @@ fn send_note(mut s: App) needs { key_shares.Vc } fails { app.call.Fault } {
     // Nothing changed: the form is done with.
     if changes.is_empty() { s.close_form(); return }
     let it = vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: "" }
-    let e = vault.entry.Entry { id: new_id()?, item: .Some(it), notes: notes.clone(), created_at: s.now, updated_at: s.now, edit_of: .Some(f.id.clone()), changes }
+    let e = vault.entry.Entry { id: new_id()?, item: .Some(it), notes: vault.text.own(notes), created_at: s.now, updated_at: s.now, edit_of: .Some(f.id.clone()), changes }
     s.keep_locked(move e, [])
 }
 
@@ -287,7 +287,7 @@ fn folder_of(e: vault.entry.Entry) -> Option<str> {
 
 /// `FileTree.placed`, as a change made now. The caller wipes it.
 fn placed(e: vault.entry.Entry, folder: str, now: u64) -> vault.entry.Entry {
-    let x = e.clone()
+    let x = e.twin()
     x.updated_at = std.num.max(now, e.updated_at + 1)
     if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = folder.clone(); x.file = .Some(g) }
     else if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; if j.kind == item.NOTE { j.folder = folder.clone() }; x.item = .Some(j) }
@@ -312,10 +312,10 @@ fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str>
 
 fn retire(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(i) = s.entry(id) else { return }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
     defer app.session.wipe_entry(mut e)
     e.retired_at = s.now
-    s.change_one(e.clone(), .Nothing)
+    s.change_one(e.twin(), .Nothing)
 }
 
 /// Where Open site and Change password on site go (`openSiteUrl`); none for a login with no site.

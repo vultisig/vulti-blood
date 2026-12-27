@@ -120,7 +120,7 @@ fn decoy_of(o: app.session.Open) -> std.bytes.Bytes {
     let all: Vec<vault.entry.Entry> = []
     defer app.session.wipe_entries(mut all)
     if o.contents.decoy is .Some(d) {
-        if !d.shown.is_empty() { for e in o.contents.entries { if !e.deleted && d.shown.contains(e.id) { let x = e.clone(); x.retired_at = 0; all.push(move x) } } }
+        if !d.shown.is_empty() { for e in o.contents.entries { if !e.deleted && d.shown.contains(e.id) { let x = e.twin(); x.retired_at = 0; all.push(move x) } } }
     }
     app.backup.framed(all)
 }

@@ -280,10 +280,10 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .SaveItem => save_item(mut s)?,
         .Retire { id, on } => {
             let .Some(i) = s.entry(id) else { return }
-            let e = s.open.contents.entries[i].clone()
+            let e = s.open.contents.entries[i].twin()
             defer e.wipe()
             e.retired_at = if on { s.now } else { 0 }
-            s.change_one(e.clone(), .Nothing)
+            s.change_one(e.twin(), .Nothing)
         }
         .Decoy { id, on } => {
             let .Some(i) = s.entry(id) else { return }
@@ -477,9 +477,9 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
     defer e.wipe()
     if s.entry(id) is .Some(i) {
         // An edit keeps the id, the dates and what the form does not show.
-        let before = s.open.contents.entries[i].clone()
+        let before = s.open.contents.entries[i].twin()
         defer before.wipe()
-        e = before.clone()
+        e = before.twin()
         // And what was not touched, byte for byte.
         if !s.untouched(SITE, stored_page(before) ?? before.host) {
             e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
@@ -487,11 +487,11 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         }
         if !s.untouched(USER, before.username) { std.text.zeroize(mut e.username); e.username = user.trim().clone() }
         std.text.zeroize(mut e.password)
-        e.password = password.clone()
+        e.password = vault.text.own(password)
         std.text.zeroize(mut e.notes)
-        e.notes = notes.clone()
+        e.notes = vault.text.own(notes)
         e.quick = s.quick
-        e.totp = s.totp.clone()
+        if std.mem.replace(mut e.totp, s.totp.clone()) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
         if e.host != before.host || !s.untouched(ALTERNATE, std.text.join(before.alt_hosts, ", ")) { e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host) }
         let (a, b) = (app.session.frame(before), app.session.frame(e))
         defer a.zeroize()
@@ -515,7 +515,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
     e.label = s.label.clone()
     e.second_factor = s.factor_now(e.second_factor)
     let at = e.id.clone()
-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: at, opens: false })
+    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: at, opens: false })
 }
 
 /// The full login address when there is one: Site is where the login is.

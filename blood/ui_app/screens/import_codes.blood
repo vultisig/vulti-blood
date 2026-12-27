@@ -155,7 +155,7 @@ fn save_codes(mut s: App, turn: u64, save: bool, move plan: Vec<Place>, fault: O
             let twice = false
             for e in all { if e.id == to { twice = true } }
             if !twice {
-                let e = s.open.contents.entries[k].clone()
+                let e = s.open.contents.entries[k].twin()
                 e.updated_at = std.num.max(s.now, e.updated_at + 1)
                 e.totp = .Some(code.clone())
                 all.push(move e)

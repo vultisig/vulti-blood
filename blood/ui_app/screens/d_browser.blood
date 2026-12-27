@@ -212,7 +212,10 @@ fn site_of_page(host: str) -> Option<str> {
 fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> needs { app.device.Pictures } {
     let typed = text(m, "text")
     defer std.text.zeroize(mut typed)
-    let t = typed.trim()
+    // Not `typed.trim()`: that makes a copy, which nobody wipes. This one lends.
+    let v: view str = sites.trim(typed)
+    let t = vault.text.own(v)
+    defer std.text.zeroize(mut t)
     if !t.is_empty() { return code_of(t, host) }
     let images = m.get("images")?
     if !images.is_array() { return .None }
@@ -223,8 +226,10 @@ fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> ne
         n += 1
         let b = x.own() ?? continue
         let image = try { std.enc.base64_decode_vec(b, .Standard)? } catch { std.Malformed { .. } => continue }
+        defer image.zeroize()
         if image.len() > MOST_IMAGE { continue }
         let s = app.device.Pictures.code_in(image) ?? continue
+        defer std.text.zeroize(mut s)
         if begins_otpauth(s) { if parsed(s) is .Some(c) { return .Some(c) } }
     }
     .None
@@ -242,7 +247,8 @@ fn parsed(address: str) -> Option<vault.entry.Totp> {
 /// `SetupCode.parse`.
 fn code_of(t: str, host: str) -> Option<vault.entry.Totp> {
     if begins_otpauth(t) { return parsed(t) }
-    let key = ""
+    // Room for all of it: a text that grows leaves its old block as it was.
+    let key = std.text.with_capacity(t.len() + 1)
     defer std.text.zeroize(mut key)
     let i: u64 = 0
     while i < t.len() {
@@ -493,7 +499,7 @@ pub fn cards_of(all: [vault.entry.Entry], w: app.words.Words) -> Vec<Card> {
     let out: Vec<Card> = []
     for e in all {
         if e.deleted { continue }
-        let it = e.item ?? continue
+        let .Some(it) = e.item else { continue }
         if it.kind != item.CARD { continue }
         let typed = it.fields.get_cloned("number") ?? ""
         let number = sites_digits(typed)

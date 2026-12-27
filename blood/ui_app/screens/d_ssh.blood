@@ -419,7 +419,7 @@ fn form_signer(s: app.App) -> str {
     if kind != item.SSH { return "" }
     if s.system.ssh.made is .Some(m) { return m.signer.clone() }
     let i = s.entry(id) ?? { return "" }
-    let it = s.open.contents.entries[i].item ?? { return "" }
+    let .Some(it) = s.open.contents.entries[i].item else { return "" }
     it.fields.get_cloned(sshroot.ssh.SIGNER) ?? ""
 }
 pub fn ssh_signs(s: app.App) -> bool { !form_signer(s).is_empty() }

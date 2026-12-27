@@ -304,7 +304,7 @@ breach: the replies stay after Lock~app/groups/system.blood~s/; forget_ranges(mu
 breach: the report does not count with the replies~app/groups/items.blood~s/app.health_with(all, used, now, ranges)/app.health_with(all, used, now, std.BTreeMap.new())/~the breach check: off
 browser: a refusal in the app's language~app/screens/d_work.blood~s/app.throttle.said(app.words.Words.english(), wait)/app.throttle.said(s.words, wait)/~AutoFill: the browser
 ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error = s.t(KEY_STAYS)/let _ = 0u64/~
-a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.clone(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
+a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.twin(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
 a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2; return/s.own.again_at = 1; return/~a locked keychain is asked again

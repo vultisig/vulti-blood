@@ -325,7 +325,7 @@ pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
 
 /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
 pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let x = e.clone()
+    let x = e.twin()
     defer x.wipe()
     x.updated_at = std.num.max(now, e.updated_at + 1)
     let record = sealed(o.unlocked, o.stored.vault, x)?
@@ -457,7 +457,7 @@ fn Open.mirrored(mut o: Open, now: u64) -> Option<Mirrored> needs { std.tasks.Ta
     b.push_u32_le(wanted)
     for e in o.contents.entries {
         if !state.shown.contains(e.id) || e.deleted || e.file.is_some() { continue }
-        let x = e.clone()
+        let x = e.twin()
         x.retired_at = 0
         mac.wire.put_entry(mut b, x)
         x.wipe()

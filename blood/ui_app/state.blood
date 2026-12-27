@@ -843,7 +843,7 @@ pub fn App.can_save(s: App) -> bool {
 /// Every entry's own field by the name the detail gives it. The caller wipes it.
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     if key == "username" { return e.username.clone() }
-    if key == "password" { return e.password.clone() }
+    if key == "password" { return vault.text.own(e.password) }
     if key == "site" { return e.host.clone() }
     if key == "code" {
         let .Some(t) = e.totp else { return "" }
@@ -851,7 +851,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     }
     if key.starts_with("past:") {
         let n = std.num.parse_u64(key[5..]) ?? 0
-        return if n < e.password_history.len() { e.password_history[n].password.clone() } else { "" }
+        return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
     }
     if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
     ""
@@ -1256,8 +1256,12 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
 /// Edit, of the page's entry.
 fn edit(mut s: App) {
     let .Some(i) = s.page_entry() else { return }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
+    // In a function of its own: what it holds of `e` is let go before `e` is wiped, or the wipe has a copy made and wipes that.
     defer e.wipe()
+    fill_form(mut s, e)
+}
+fn fill_form(mut s: App, e: vault.entry.Entry) {
     s.close_form()
     // What a field cannot hold it holds whole, unedited (`Typed.set`).
     let _ = s.typed[NOTES].set(e.notes)
