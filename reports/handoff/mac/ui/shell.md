@@ -304,14 +304,17 @@ A="target/ui-shell/app/Vulti Blood Screens.app/Contents/MacOS/vulti-blood"; O="$
 | | Do | Must be |
 |---|---|---|
 | 1 | `ls -li "$O"/*.sock` and `shasum` of the browsers' `com.vulti.blood.host.json`, before 2 and after 7 | the same inodes, the same sums |
-| 2 | `"$A" window <test folder>`, unlock, Get once, SSH agent on | `lsof -p` names nothing under `$O/` or `Group Containers/243DQ8379V.org.vulti.blood.shared`; the sockets are in `$N` |
+| 2 | `"$A"` **with no argument** (since `69ecadc3` that is the real app; `window <folder>` is the same app over a test folder with test keys), make a test vault, unlock, Get once, SSH agent on | `lsof -p` names nothing under `$O/` or `Group Containers/243DQ8379V.org.vulti.blood.shared`; the sockets are in `$N` |
 | 3 | the same command again while it runs | "it runs already", exit 0, the first window comes to the front, its sockets answer still |
 | 4 | quit it. `nc -lU "$N/agent.sock" &`, start it again | the first screen says "Another app already answers your browser, agents or ssh. …"; `nc`'s socket has the same inode after the app's end |
 | 5 | quit it, kill `nc` (its socket stays), start again | no such line; the socket is a new one |
 | 6 | `bundle.sh` with `--name "Vulti Blood Wrong" --id org.vulti.blood.wrong` in place of `--screens`, start that | "this program is for a bundle of the identifier org.vulti.blood.screens …", exit 3, no window, nothing new in `$N` |
 | 7 | SSH agent off, quit | "Vulti Blood Screens" is not in Login Items; the first app still is, if it was |
 
-A window's test folder still holds the vault, as section 6 of `screens.md` says; what is in `$N` are the sockets and the extension's copy.
+With no argument the vault is in `$N` and in `Group Containers/243DQ8379V.org.vulti.blood.screens.shared`, and its keys are in the keychain under `org.vulti.blood.screens`.
+
+**Both apps have the Bonjour type `_vultiblood._tcp`, on purpose:** the phones' Vulti Blood has it too. Read, not run: they see each other and connect, and with vaults that do not know each other the handshake is refused and nothing of a vault is sent.
+Say if either shows the other as a device, or asks anything, without a code having been scanned: neither may. Both want port 47823 while a code is on screen; the second takes another.
 
 ## 9. Files, pictures, dates, other programs and macOS's own windows
 
