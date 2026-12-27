@@ -64,8 +64,15 @@ while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; 
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
 group=$team.org.vulti.blood.shared
 
+# otpauth: links open the app, which macOS then lists under "Set Up Codes In" (apple/Mac/Info.plist:77-89 at 3f6bfc16). The app itself alone: a probe, with
+# another id, does nothing with a link, and must not stand in that list. The released app claims the scheme too; which one opens a link is the person's to
+# choose, or macOS's while they have not.
+links=
+[ "$id" != org.vulti.blood ] || links='<key>CFBundleURLTypes</key>
+    <array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>org.vulti.blood.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>'
+
 # What Xcode made from project.yml's `Vulti` target, with the experiment's names. Not claimed yet, because a build that
-# is only tried must not come up in the person's menus: the otpauth: link, file types ("Open With"), and the import
+# is only tried must not come up in the person's menus: file types ("Open With"), and the import
 # from Passwords (NSUserActivityTypes).
 cat > "$c/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -83,6 +90,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleName</key><string>$name</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
+    $links
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>

@@ -129,6 +129,7 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 - **`--extension` takes the folder `extension/` of vultisig/vulti and makes the copy the experiment's own:** the id `giombcnemgpojlaibciioemelcgpcjmm` (Firefox: `vulti-blood@vulti.app`), the
   host `com.vulti.blood.host`, the name "Vulti Blood". The script takes the bundle away again if the real app's host or ids are anywhere in it. **A bundle made before this has the real extension's key and host: do not load
   its extension in a browser, and remove it from any browser that has it.** `mac/ui-shell/extension/test.sh <extension>` shows that the check can fail.
+- **The app's own bundle (`org.vulti.blood`) claims `otpauth:` links; a probe does not.** Once it was opened, macOS may give such a link to it and not to the released app. After a trial: `lsregister -u <the .app>`, then `open 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP'` must open what it opened before. Say so if not.
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
 
 **With a provisioning profile** for `org.vulti.blood.probe` (needs the owner's Apple account in Xcode, still missing in
