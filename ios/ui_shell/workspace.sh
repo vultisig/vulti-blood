@@ -4,7 +4,7 @@
 # UI_TREE=FOLDER takes the toolkit from a checkout as it lies there, for whoever works on it. VB_LOOK: below.
 set -eu
 # vulti/ui-ios.
-PIN=65272463328f999692bd0cf92cf01e95757fe1a1
+PIN=1137f818ee1494694910052c954876118d981875
 here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../..
 # The stand-ins of core/, not the Mac's: VB_FOR is what the app's own script asks.
 # The look: the owner's red for every Blood app, a patch of screens/look.blood that goes onto the workspace's copy alone.
