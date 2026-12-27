@@ -15,6 +15,9 @@ import org.bloodlang.ui.BloodView;
 public final class Main extends Activity {
     /** Between onStart and onStop. */
     volatile boolean shown;
+    /** Blood's view, and the camera's picture over it. */
+    android.widget.FrameLayout over;
+    private Runnable leave;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,7 +35,9 @@ public final class Main extends Activity {
         view.setInitialSnapshot((getNoBackupFilesDir().getPath() + "\n" + getResources().getConfiguration().getLocales().toLanguageTags()
                 + "\n" + (dark ? "dark" : "light")).getBytes(StandardCharsets.UTF_8));
         view.setDarkStatusBarIcons(!dark);
-        setContentView(view);
+        over = new android.widget.FrameLayout(this);
+        over.addView(view);
+        setContentView(over);
         Phone.shows(view);
     }
 
@@ -41,6 +46,7 @@ public final class Main extends Activity {
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {
         shown = false;
+        Eye.stop();
         if (!isChangingConfigurations() && !Phone.away) Phone.tell(Phone.HIDDEN);
         super.onStop();
     }
@@ -53,6 +59,22 @@ public final class Main extends Activity {
     void awake(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** `then` once the person has said whether the camera may be used, now or before. While Android asks, the app does not lock. */
+    void leaveForCamera(Runnable then) {
+        if (checkSelfPermission("android.permission.CAMERA") == android.content.pm.PackageManager.PERMISSION_GRANTED) { then.run(); return; }
+        leave = then;
+        Phone.away = true;
+        requestPermissions(new String[] {"android.permission.CAMERA"}, 2);
+    }
+    @Override public void onRequestPermissionsResult(int code, String[] what, int[] said) {
+        super.onRequestPermissionsResult(code, what, said);
+        Runnable then = leave;
+        if (code != 2) return;
+        Phone.away = false;
+        leave = null;
+        if (then != null) then.run();
     }
 
     /** Android 13 asks once; before, there is nothing to ask. */

@@ -57,11 +57,12 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28;
     // The jobs of START. phone.blood: `start`.
-    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16;
+    private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18;
     // What an answer begins with. phone.blood: `answered`.
-    private static final byte YES = 1, NO = 2, CANCELLED = 3, FAILED = 4, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
+    static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
+    private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
     static final int RANG = 1, WOKE = 2, HIDDEN = 3;
 
@@ -108,6 +109,17 @@ final class Phone {
                 case SETTINGS: return yes(go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
                 case AWAKE: { Main m = front; if (m == null) return null; boolean on = a[0] != 0; main.post(() -> m.awake(on)); return yes(true); }
                 case ASSET: try (InputStream in = app.getAssets().open(text(a))) { return whole(in, 16 << 20, Long.MAX_VALUE); }
+                case FRAME: return Eye.frame(read(a).getLong());
+                case FINISH: Eye.finish(read(a).getLong()); return yes(true);
+                case PLACE: {
+                    ByteBuffer r = read(a);
+                    int x = r.getInt(), y = r.getInt(), w = r.getInt(), h = r.getInt(), round = r.getInt();
+                    float k = app.getResources().getDisplayMetrics().density / 16;
+                    main.post(() -> Eye.place(Math.round(x * k), Math.round(y * k), Math.round(w * k), Math.round(h * k), round * k));
+                    return yes(true);
+                }
+                // To whoever makes passkeys here, as the camera app does; with nobody for it, the camera app itself (QrScanner.kt).
+                case PASSKEY: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a)))) || go(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
                 case LEAVE: leave(read(a).getLong()); return yes(true);
@@ -218,6 +230,13 @@ final class Phone {
                 done(n, said(go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(b)), null)) ? YES : FAILED));
                 wipe(b);
                 break;
+            case CAMERA: {
+                Main m = front;
+                if (m == null) { done(n, said(FAILED)); break; }
+                main.post(() -> m.leaveForCamera(() -> Eye.open(m, came -> done(n, said(came)))));
+                break;
+            }
+            case CAMERA_STOP: main.post(Eye::stop); done(n, said(YES)); break;
             case NOTIFY: { Main m = front; if (m != null) main.post(m::askToNotify); done(n, said(YES)); break; }
             default: beside.execute(() -> {
                 byte[] out;

@@ -5,11 +5,14 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); so=$(realpath "$1"); mkdir -p "$(dirname "$2")"; out=$(realpath "$(dirname "$2")")/$(basename "$2")
 bt=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -n 1) pf=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -n 1); w=$out.build abi=${ABI:-arm64-v8a}; rm -rf "$w"; mkdir -p "$w/c" "$w/lib/$abi"
-javac -nowarn -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $(find "$here/java" "$BLOOD_SRC/pkg/ui/android/java" -name '*.java')
+src=$(find "$here/java" -name '*.java')
+# APP_ID=...: another name, to have two side by side. TEST_KEYS=1: keys that lie open in a file, for a test vault that was made elsewhere.
+[ -z "${TEST_KEYS:-}" ] || src="$(printf '%s\n' $src | grep -v /DeviceKeys.java) $here/emulator/keys/DeviceKeys.java"
+javac -nowarn -source 17 -target 17 -cp "$pf/android.jar" -d "$w/c" $src $(find "$BLOOD_SRC/pkg/ui/android/java" -name '*.java')
 "$bt/d8" --release --lib "$pf/android.jar" --min-api 31 --output "$w" $(find "$w/c" -name '*.class')
 "$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" --strip-unneeded -o "$w/lib/$abi/libapp.so" "$so"
 "$bt/aapt2" compile --dir "$here/res" -o "$w/res.zip"
-"$bt/aapt2" link --debug-mode -o "$w/a.apk" -I "$pf/android.jar" --manifest "$here/AndroidManifest.xml" "$w/res.zip"
+"$bt/aapt2" link --debug-mode ${APP_ID:+--rename-manifest-package $APP_ID --rename-resources-package $APP_ID} -o "$w/a.apk" -I "$pf/android.jar" --manifest "$here/AndroidManifest.xml" "$w/res.zip"
 if [ -n "${WORDS:-}" ]; then mkdir -p "$w/assets/words"; python3 "$here/../../blood/i18n/pack.py" "$WORDS" "$w/assets/words.pack"; cp "$WORDS/en.json" "$w/assets/words/"; (cd "$w" && zip -q -r a.apk assets); fi
 (cd "$w" && zip -q a.apk classes.dex && zip -q -0 a.apk lib/$abi/libapp.so)
 "$bt/zipalign" -f -P 16 4 "$w/a.apk" "$w/b.apk"

@@ -13,7 +13,7 @@ SAME = {
     "Copy": "doc.on.doc square.on.square", "Visibility": "eye", "VisibilityOff": "eye.slash", "Inbox": "tray tray.full", "Sort": "arrow.up.arrow.down list.bullet line.3.horizontal.decrease.circle",
     "Settings": "gearshape gear", "Lock": "lock lock.fill", "CheckCircle": "checkmark.circle.fill", "Cancel": "xmark.circle.fill",
     "Alert": "exclamationmark.circle.fill exclamationmark.octagon.fill exclamationmark.shield externaldrive.badge.exclamationmark", "Chevron": "chevron.right", "Check": "checkmark",
-    "File": "doc doc.text doc.fill", "Key": "key key.fill key.horizontal key.horizontal.fill person.badge.key.fill", "Edit": "pencil square.and.pencil", "Archive": "archivebox externaldrive",
+    "File": "doc doc.text doc.fill doc.text.fill", "Key": "key key.fill key.horizontal key.horizontal.fill person.badge.key.fill", "Edit": "pencil square.and.pencil", "Archive": "archivebox externaldrive",
     "OpenInNew": "arrow.up.right.square safari", "Recent": "clock clock.arrow.circlepath externaldrive.badge.timemachine", "Help": "questionmark.circle questionmark.circle.fill",
     "Gallery": "photo photo.on.rectangle.angled", "CreditCard": "creditcard", "IdCard": "person.text.rectangle", "Wifi": "wifi wifi.exclamationmark", "Note": "note.text text.quote", "Terminal": "terminal chevron.left.forwardslash.chevron.right",
     "Download": "arrow.down tray.and.arrow.down.fill", "Folder": "folder folder.fill", "NewFolder": "folder.badge.plus", "Shuffle": "wand.and.stars arrow.clockwise exclamationmark.arrow.triangle.2.circlepath",

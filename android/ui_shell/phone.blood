@@ -31,6 +31,10 @@ const ANSWER: i32 = 21
 const LEAVE: i32 = 22
 const AWAKE: i32 = 23
 const ASSET: i32 = 24
+const FRAME: i32 = 25
+const PLACE: i32 = 26
+const PASSKEY: i32 = 27
+const FINISH: i32 = 28
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front.
 pub const RANG: i32 = 1
@@ -154,8 +158,33 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
 
 // ------------------------------------------------------------- the rest
 
-/// Tickets of Phone.java's, and those of `codes` as well: an image in which a QR code is looked for here.
-pub struct Desk { codes: Vec<u64> = [] }
+/// Tickets of Phone.java's, and those of `codes` as well: an image in which a QR code is looked for here. `seen`: what the camera read last, until the
+/// app takes it. SECRET. `mark`: which view of the app's this is.
+pub struct Desk { mark: u64 = 0, codes: Vec<u64> = [], seen: Option<str> = .None }
+pub fn Desk.wipe(mut d: Desk) { if move std.mem.replace(mut d.seen, .None) is .Some(t) { let x = t; std.text.zeroize(mut x) } }
+
+/// On a thread of its own, until `finish`: reads the codes held up to the camera (`Reader.camera`, blood/pkg_zxing).
+pub fn watch(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } {
+    let r = zxing.Reader.new()
+    let mark = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.mark })
+    loop {
+        let .Some(f) = asked(FRAME, big(mark), []) else { return }
+        defer f.zeroize()
+        if f.len() < 13 { continue }
+        let .Some(t) = r.camera(f[12..], len4(f, 8), len4(f, 0), len4(f, 4)) else { continue }
+        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.wipe(); d.seen = .Some(t) })
+        ring()
+    }
+}
+pub fn finish(desk: std.sync.Shared<std.sync.Mutex<Desk>>) needs { Java } { let _ = asked(FINISH, big(std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.mark })), []) }
+
+/// Where the camera's picture lies on the screen now, in points; None: nowhere.
+pub fn place(at: Option<(ui.Rect, f32)>) needs { Java } {
+    let a: Vec<u8> = []
+    let (r, round) = at ?? (ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, 0.0)
+    for x in [r.x, r.y, r.w, r.h, round] { a.push_bytes(big4((std.num.max(x, 0.0) * 16.0).to_u64())) }
+    let _ = asked(PLACE, a, [])
+}
 
 /// `root`: the app's folder. `table`: of the stand-in.
 pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>): app.host.Host needs { Java, std.sys.Fs, std.os.Libc } {
@@ -173,7 +202,7 @@ pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host
         .Some(if code { code_of(move a) } else { a })
     }
     fn leave(ticket: u64) { let _ = asked(LEAVE, big(ticket), []); std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.codes.retain { x => x != ticket }) }
-    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn end(move a: ui_shell.jobs.Answer) { if a is .Camera { .. } { let _ = begin(18, [], []) }; app.host.plain(move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
             .Site { url } => yes(ui_shell.open.is_web(url) && asked(SITE, std.bytes.of_str(url), []).is_some())
@@ -189,10 +218,17 @@ pub layer Handset(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host
             .Device => told(NAME, [], [])
             // Android tells no app who the person is.
             .Person => .No
+            .CameraView { .. } => .Yes
+            .CameraSees { .. } => {
+                let .Some(t) = std.sync.Shared.with_mutex<Desk, Option<str>>(desk, |mut d: Desk| -> Option<str> { std.mem.replace(mut d.seen, .None) }) else { return .No }
+                // A passkey sign-in code: Android's to answer.
+                if t.upper().starts_with("FIDO:/") { let _ = asked(PASSKEY, std.bytes.of_str(t.trim()), []); return .No }
+                .Text { text: t }
+            }
             .Remind { oldest, body, .. } => yes(asked(REMIND, big(whole(oldest ?? 0)), std.bytes.of_str(body)).is_some())
             .Version => told(VERSION, [], [])
             .Boot => .Text { text: "${Java.boot()}" }
-            .CameraView { .. } | .CameraSees { .. } | .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
+            .Finder { .. } | .SiteIn { .. } | .OpenAtLogin { .. } | .InstallExtension | .SafariSettings { .. } | .PhonePhoto | .Phone { .. } | .Has { .. } => .No
             _ => { provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) } }
         }
     }
@@ -233,14 +269,15 @@ fn started(move job: ui_shell.jobs.Job) -> u64 needs { Java } {
         // Five digits of the hash are all that ever leaves the phone.
         .BreachRange { prefix } => { let b = std.bytes.of_str(prefix); if b.len() != 5 || b.any({ c => !((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)) }) { return 0 }; begin(14, [], move b) }
         .AskToNotify => begin(15, [], [])
-        // The camera's own scanner is not here yet; a code in a picture is.
+        .Camera => begin(17, [], [])
+        .CameraStop { .. } => begin(18, [], [])
         .Code { image } => begin(16, big(CODE_SIDE), move image)
         x => { app.host.spent(move x); 0 }
     }
 }
 fn size_of(p: ui_shell.picture.Pixels) -> Vec<u8> { let a = big4(p.width); a.push_bytes(big4(p.height)); a }
 /// The longest side a QR code is looked for at.
-const CODE_SIDE: u64 = 1600
+const CODE_SIDE: u64 = 2400
 
 /// Phone.java's answer: a kind, and what that has.
 fn answered(b: [u8]) -> ui_shell.jobs.Answer {
@@ -264,6 +301,8 @@ fn answered(b: [u8]) -> ui_shell.jobs.Answer {
             while at + 4 <= b.len() { let k = len4(b, at); if at + 4 + k > b.len() { break }; files.push(b[at + 4..at + 4 + k].to_vec()); at += 4 + k }
             .Photos { photos: ui_shell.show.Photos { files: move files, missed: len4(b, 1) } }
         }
+        // There is one at the most, so it needs no number.
+        13 => .Camera { camera: ui_shell.camera.of_the_phone() }
         _ => .Failed
     }
 }
@@ -273,11 +312,11 @@ fn code_of(move a: ui_shell.jobs.Answer) -> ui_shell.jobs.Answer {
     match move a {
         .Pixels { pixels } => {
             let x = move pixels
-            let p = app.keys.Pixels { width: x.width, height: x.height, rgba: std.mem.replace(mut x.rgba, []) }
-            defer p.rgba.zeroize()
-            let .Some(q) = app.qr.found(p) else { return .No }
-            let .Some(t) = app.qr.decode(q) else { return .No }
-            .Bytes { bytes: t }
+            defer x.wipe()
+            let r = zxing.Reader.new()
+            let t = r.key(x.rgba, x.width, x.height) ?? r.picture(x.rgba, x.width, x.height) ?? { return .No }
+            defer std.text.zeroize(mut t)
+            .Bytes { bytes: std.bytes.of_str(t) }
         }
         x => { app.host.plain(move x); .No }
     }

@@ -2,6 +2,8 @@
   <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/>
   <!-- The help, the breach check and other devices; the reminder. As the app's manifest, no more. -->
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
   <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

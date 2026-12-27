@@ -8,8 +8,8 @@ namespace app
 /// What a person sees and does.
 /// `said`: a message came, and a round of work follows it. `sized`: the room is another.
 /// `woken`: when the view will be told to look again, in milliseconds since the phone started; 0: it was not asked. `touched`: when a person last
-/// did something, by the same clock. `lit`: the screen was asked to stay on.
-struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
+/// did something, by the same clock. `lit`: the screen was asked to stay on. `eye`: where the camera's picture was put last.
+struct Front { s: App, said: bool = false, sized: bool = false, woken: u64 = 0, touched: u64 = 0, lit: bool = false, eye: Option<ui.Rect> = .None, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
 struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
@@ -90,6 +90,7 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
         let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
         let words_ = words(line[1])
         std.sync.Shared.with_mutex<app.phone.Held, ()>(keys, |mut h: app.phone.Held| { h.why = words_.t("Update quick access") })
+        let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk { mark: app.phone.since_start_ms() })
         let threads = Vec.new_linear<std.sys.Thread<()>>()
         provide { std.sys.Threads.Live } {
             for _ in 0..THREADS {
@@ -99,11 +100,17 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
                 }
             }
         }
+        provide { std.sys.Threads.Live } {
+            match move std.sys.Thread.spawn(desk.share(), std.sys.Thread.Options { name: .Some("vulti-eye") }, { move d => app.phone.watch(d); std.sync.Shared.release_mutex<app.phone.Desk>(move d) }) {
+                .Ok(t) => threads.push_linear(move t),
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; std.sync.Shared.release_mutex<app.phone.Desk>(move arg) },
+            }
+        }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
             keys: move keys
             table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
-            desk: std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk {})
+            desk: move desk
             mine: std.sync.Shared.new_mutex<bool>(false)
             jobs: move jobs, answers: move answers, threads: move threads
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
@@ -169,6 +176,10 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     }
     let r = d.view.requests(d.view.typing(), false)
     d.view.copied(h)
+    if ev.kind == ui.engine.EV_TICK {
+        let (at, round): (Option<ui.Rect>, f32) = match d.view.inner.window.surface(app.host.CAMERA_SLOT) { .Some(p) => if p.visible && !p.leaving { (.Some(p.rect), p.radii.tl) } else { (.None, 0.0) }, .None => (.None, 0.0) }
+        if at != d.front.eye { d.front.eye = at; app.phone.place(if at is .Some(r) { .Some((r, round)) } else { .None }) }
+    }
     if d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.rang { r = r | ui.android.REQ_WANTS_FRAME }
     // Answers ring. What does not is looked at now and then, and nothing else wakes a phone on which nothing moves.
     else {
@@ -239,6 +250,7 @@ pub fn droid_close(h: u64) -> bool {
     let _ = droid_event(h, END, 0, 0, 0, 0, false, [])
     let at = std.hot.with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept })
     std.hot.box_drop<Droid>(h)
+    std.hot.with_box_mut<Kept, ()>(at, |mut k: Kept| { provide { app.phone.Java } { app.phone.finish(k.desk) } })
     mac.held.end<Kept>(at, ended)
 }
 
@@ -253,6 +265,7 @@ fn ended(move k: Kept) {
     std.sync.Shared.with_mutex<app.phone.Held, ()>(keys, |mut h: app.phone.Held| h.wipe())
     std.sync.Shared.release_mutex<app.phone.Held>(move keys)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
+    std.sync.Shared.with_mutex<app.phone.Desk, ()>(desk, |mut d: app.phone.Desk| d.wipe())
     std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
     std.sync.Shared.release_mutex<bool>(move mine)
     let_go(move jobs, move answers)
