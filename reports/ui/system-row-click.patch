@@ -1,0 +1,64 @@
+diff --git a/blood/ui_app/screens/d_rowmenu.blood b/blood/ui_app/screens/d_rowmenu.blood
+index 38d53f8d..5587a4e7 100644
+--- a/blood/ui_app/screens/d_rowmenu.blood
++++ b/blood/ui_app/screens/d_rowmenu.blood
+@@ -34,6 +34,8 @@ pub struct Choice { name: str, on: bool = true, msg: Option<Msg> = .None, more:
+ 
+ /// How far the pointer goes before a press is a drag.
+ const DRAG_FROM: f32 = 4.0
++/// Whether it has gone that far. The toolkit sends no click for what can be dragged, so a release before that is one, and the view says it itself.
++fn pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
+ const CARRIED: str = "vulti-file:"
+ 
+ fn on_row(mut s: App, move msg: RowMsg) {
+@@ -137,13 +139,14 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
+     let lit = if of is .Folder { path } { s.items.rows.over == .Some(path.clone()) } else { false }
+     v.stack(key, ui.Box { style: v.style(ui.Style { radius: 8.0, bg: .Some(if lit { c.primary.with_alpha(0.14) } else { ui.Color.clear() }) }), h: .Fixed { pt: h } }) { mut v =>
+         let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+-        v.button_box("do", said, .Fill, .Fill, st, move msg)
++        v.button_box("do", said, .Fill, .Fill, st, msg.clone())
+         v.on_action(ui.ACT_SHOW_MENU, .Items { msg: .Row { msg: .Open { of: of.clone(), x: s.w / 2.0, y: s.h / 3.0 } } })
+         if of is .Entry { id } {
+             v.on_drag { e => match e.kind {
+-                .Move => if std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
++                .Move => if pulled(e) { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
+                 .Start => .None
+-                _ => .Some(Msg.Items { msg: .Row { msg: .End } })
++                .End => .Some(if s.items.rows.carry.is_empty() && !pulled(e) { msg.clone() } else { Msg.Items { msg: .Row { msg: .End } } })
++                .Cancel => .Some(Msg.Items { msg: .Row { msg: .End } })
+             } }
+         }
+         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v => body(mut v) }
+diff --git a/blood/ui_app/tests/d_rowmenu_tests.blood b/blood/ui_app/tests/d_rowmenu_tests.blood
+index 5259a7d7..9ddd3a68 100644
+--- a/blood/ui_app/tests/d_rowmenu_tests.blood
++++ b/blood/ui_app/tests/d_rowmenu_tests.blood
+@@ -189,3 +189,28 @@ test "an ID's date in the desktop's own field: it has the day, what is chosen th
+         w.s.close()
+     }
+ }
++
++test "a file's row is opened by a click, also one that trembles; a pull that comes back is none" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    provide { app.host.Quiet, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
++        let w = app.items_tests.opened()?
++        assert w.press("Files") == ""
++        w.settle()
++        let (x, y) = middle(mut w, "Passport")
++        input(mut w, .Down { x, y })
++        input(mut w, .Move { x: x + 60.0, y })
++        assert !w.s.items.rows.carry.is_empty()
++        input(mut w, .Move { x: x + 1.0, y })
++        input(mut w, .Up { x: x + 1.0, y })
++        w.settle()
++        assert w.s.path.is_empty() && w.s.items.rows.carry.is_empty()
++        input(mut w, .Down { x, y })
++        input(mut w, .Move { x: x + 2.0, y })
++        input(mut w, .Up { x: x + 2.0, y })
++        w.settle()
++        let n = w.s.path.len()
++        w.s.close()
++        assert n == 1
++    }
++}
