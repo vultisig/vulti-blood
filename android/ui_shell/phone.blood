@@ -40,12 +40,22 @@ const LOOK: i32 = 31
 const NEXT: i32 = 32
 const END: i32 = 33
 const CHANGES: i32 = 34
+const GIVE: i32 = 40
+const LINKS: i32 = 41
+const FILE: i32 = 42
+const BESIDE: i32 = 43
+const OVER: i32 = 44
+const HANDED: i32 = 45
+const LENT: i32 = 46
 
 /// What `EV_EXTERNAL` says: an answer is there; the time asked for by `wake` is over; the app is no longer in front; it is again.
 pub const RANG: i32 = 1
 pub const WOKE: i32 = 2
 pub const HIDDEN: i32 = 3
 pub const SHOWN: i32 = 4
+/// Something came from elsewhere (`handed`); an errand of the sheet's is done, and its answer's number is the text.
+pub const HANDS: i32 = 5
+pub const DONE: i32 = 6
 
 /// SECRET, some of it: the caller wipes it. None: no.
 fn asked(what: i32, a: [u8], b: [u8]) -> Option<Vec<u8>> needs { Java } {
@@ -75,8 +85,43 @@ pub fn called() -> str needs { Java } { std.text.from_utf8_lossy(asked(NAME, [],
 pub fn asset(name: str) -> Option<Vec<u8>> needs { Java } { asked(ASSET, std.bytes.of_str(name), []) }
 /// And `WOKE` after so many milliseconds.
 pub fn wake(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), []) }
+/// The same for the sheet over another app.
+pub fn wake_sheet(ms: u64) needs { Java } { let _ = asked(WAKE, big(ms), [1]) }
 /// The screen stays on, or no more.
 pub fn awake(on: bool) needs { Java } { let _ = asked(AWAKE, [if on { 1 } else { 0 }], []) }
+// ---- the sheet over another app (sheet.blood)
+
+/// The answer to the call of Java's that this thread is in.
+pub fn give(b: [u8]) needs { Java } { let _ = asked(GIVE, b, []) }
+/// `app.fill`'s links of apps, as the process keeps them: 4 bytes of length, what they were sealed in, and their words.
+pub fn links() -> Option<(Vec<u8>, str)> needs { Java } {
+    let b = asked(LINKS, [], []) ?? { return .None }
+    let n = len4(b, 0)
+    if b.len() < 4 + n { return .None }
+    .Some((b[4..4 + n].to_vec(), std.text.from_utf8_lossy(b[4 + n..])))
+}
+pub fn keep_links(l: (Vec<u8>, str)) needs { Java } { let b = big4(l.0.len()); b.push_bytes(l.0); b.push_bytes(std.bytes.of_str(l.1)); let _ = asked(LINKS, b, []) }
+/// What a host says of its apps. Empty: it has no such file. None: no answer.
+pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { asked(FILE, std.bytes.of_str(host), []) }
+/// `n` to `blood_phone_call` (RUN) on a thread that may wait, and its answer to the sheet's view as `DONE`.
+pub fn beside(n: u64) needs { Java } { let _ = asked(BESIDE, big(n), []) }
+/// The sheet is over, and this is its answer. SECRET.
+pub fn over(b: [u8]) needs { Java } { let _ = asked(OVER, [], b) }
+/// `parts` of it: `login`, a site, user name, password and page; `link` and it; `files` and their paths. SECRET: the caller wipes it.
+pub fn handed() -> Option<Vec<u8>> needs { Java } { asked(HANDED, [], []) }
+pub fn frame(all: [str]) -> Vec<u8> {
+    let room: u64 = 0
+    for x in all { room += 4 + x.len() }
+    let b: Vec<u8> = Vec.with_capacity(room)
+    for x in all { b.push_bytes(big4(x.len())); b.push_bytes(std.bytes.of_str(x)) }
+    b
+}
+/// SECRET, some of it.
+pub fn parts(b: [u8]) -> Vec<str> {
+    let (out, at): (Vec<str>, u64) = ([], 0)
+    while at + 4 <= b.len() { let n = len4(b, at); if at + 4 + n > b.len() { return [] }; out.push(std.text.from_utf8_lossy(b[at + 4..at + 4 + n])); at += 4 + n }
+    out
+}
 pub fn since_start_ms() -> u64 needs { Java } { Java.boot() / 1000000 }
 
 // ------------------------------------------------------------- the keys
@@ -163,6 +208,33 @@ pub layer Keystore(all: std.sync.Shared<std.sync.Mutex<Held>>, mine: std.sync.Sh
     fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
     fn ssh_drop(_blob: [u8]) -> bool { true }
 }
+
+// ------------------------------------------------------------- files
+
+/// The app's folder (`app.device.Folder`), and the files that another app lent: `/lent/<number>/<name>`, which Phone.java holds in memory.
+pub layer Lent(move root: str): app.device.Disk needs { Java, std.sys.Fs, std.os.Libc } {
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Folder(root.clone()) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.write(name, bytes) } }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { provide { app.device.Folder(root.clone()) } { app.device.Disk.soon(name, bytes) } }
+    fn settled(folder: str) -> bool { provide { app.device.Folder(root.clone()) } { app.device.Disk.settled(folder) } }
+    fn remove(name: str) { provide { app.device.Folder(root.clone()) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Folder(root.clone()) } { app.device.Disk.names(folder) } }
+    fn changed(name: str) -> u64 { provide { app.device.Folder(root.clone()) } { app.device.Disk.changed(name) } }
+    fn alone(name: str, f: || -> ()) { provide { app.device.Folder(root.clone()) } { app.device.Disk.alone(name) { f() } } }
+    fn one_time(names: [str]) { provide { app.device.Folder(root.clone()) } { app.device.Disk.one_time(names) } }
+    fn given(path: str) -> app.device.Given {
+        let .Some(n) = lent(path) else { return .Nothing }
+        let .Some(b) = asked(LENT, big(n), []) else { return .Nothing }
+        .File { size: (len4(b, 0) << 32) | len4(b, 4) }
+    }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> {
+        let .Some(n) = lent(path) else { return .None }
+        let .Some(b) = asked(LENT, big(n), [1]) else { return .None }
+        if b.len() > most { b.zeroize(); return .None }
+        .Some(b)
+    }
+}
+fn lent(path: str) -> Option<u64> { let p = path.split("/"); if p.len() == 4 && p[1] == "lent" { .Some(std.num.parse_u64(p[2]) ?? 0) } else { .None } }
 
 // ------------------------------------------------------------- the rest
 

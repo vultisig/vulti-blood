@@ -6,11 +6,13 @@ EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any 
 |---|---|
 | `entry.blood` | in the place of `blood/ui_app/main.blood`: the four functions the toolkit's View calls |
 | `phone.blood`, `phone.c` | the phone's side of the app's services `Keys` and `Host`, and the way to Java |
-| `java/` | `Main`, the one Activity; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
+| `sheet.blood`, `sheet_host.blood` | what Vulti shows over another app: AutoFill's search and questions, a page that was shared. Its rules are `app.fill`'s and the released app's; mostly nothing is drawn |
+| `java/` | `Main`, the app's Activity; `Fill` and `Form`, AutoFill's service and what a form is; `FillActivity` and `ShareActivity`, over other apps; `Phone`, what Blood asks for; `DeviceKeys`, Android's keystore; `Reminder`. All else that is Java is the toolkit's |
 | `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one Android library |
 | `apk.sh` | the library as a test app, without Gradle |
 | `res/`, `symbols.py` | the screens' symbols as Android drawables, and what made them |
 | `uname.c` | a way round a fault of Blood's std on emulators that translate arm64 |
+| `tests/` | what of it runs on Linux, and `broken.sh`, which shows that the tests can fail |
 | `emulator/` | for such an emulator alone, never in an app |
 
 ```sh

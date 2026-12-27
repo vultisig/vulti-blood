@@ -1,0 +1,210 @@
+// The sheet of sheet.blood as Java has it: what it asks first is asked and found on one of Java's threads before anything is drawn, and mostly nothing
+// is. Only then is there a view, whose events are entry.blood's.
+namespace app
+
+/// Made on one of Java's threads; the one that draws makes a `Lying` of it.
+struct Made { sheet: app.fill.Sheet, folder: str }
+struct Lying { sheet: app.fill.Sheet, view: ui.android.Surface<app.fill.Tap>, look: Showing, folder: str }
+@derive(Copy) struct Showing { edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0, said: bool = true, now: u64 = 0 }
+struct Tapped { sheet: app.fill.Sheet, look: Showing, taps: Vec<app.fill.Tap> }
+struct Errands { errand: app.fill.Errand, words: app.words.Words, folder: str }
+struct Back { was: app.fill.Errand, got: app.fill.Brought }
+
+// What Phone.java calls (`Phone.blood`), never on the main thread.
+const SAY: u32 = 1
+const SERVES: u32 = 2
+const ASK: u32 = 3
+const RUN: u32 = 4
+const FORGET: u32 = 5
+
+fn seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
+
+enum Deed {
+    First
+    Run { errand: app.fill.Errand, words: app.words.Words }
+    Land { was: app.fill.Errand, got: app.fill.Brought }
+    Taps { taps: Vec<app.fill.Tap> }
+    Known { by: app.fill.Caller, page: str }
+}
+struct Did { got: app.fill.Brought = app.fill.Brought {}, main: bool = false, known: str = "" }
+
+/// All that one errand or one message of a sheet is done over: a table and keys of its own, for as long as it takes. `s`: `Sheet.none()` where it is about none.
+fn over_phone(folder: str, waits: bool, mut s: app.fill.Sheet, move d: Deed) -> Did needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+    let done = Did {}
+    provide { key_shares.System } {
+        let keys = std.sync.Shared.new_mutex<app.phone.Held>(app.phone.Held {})
+        let mine = std.sync.Shared.new_mutex<bool>(false)
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        let desk = std.sync.Shared.new_mutex<app.phone.Desk>(app.phone.Desk {})
+        provide { app.device.Folder(folder.clone()), app.phone.Keystore(keys, mine, waits), app.phone.Handset(folder.clone(), table, desk) } {
+            let now = seconds()
+            match move d {
+                .First => {
+                    app.fill.begin(mut s, now)
+                    // What is asked of the person before anything is drawn. A question to a site is drawn: it may take a while.
+                    loop {
+                        let e: app.fill.Errand = match move std.mem.replace(mut s.errand, .None) { .Some(e) => move e, .None => break }
+                        if e is .Ask { .. } { s.errand = .Some(move e); break }
+                        let got = app.fill.do_errand(e, s.flow.words, s.links, now)
+                        app.fill.landed(mut s, move got, e, seconds())
+                    }
+                }
+                .Run { errand, words } => done.got = app.fill.do_errand(errand, words, app.phone.links(), now)
+                .Land { was, got } => app.fill.landed(mut s, move got, was, now)
+                .Taps { taps } => { for m in move taps { app.fill.tap(mut s, move m, now) }; app.fill.look(mut s, now) }
+                .Known { by, page } => { done.main = app.stored.has_main(); done.known = if by.package.is_empty() { "" } else { app.fill.known(by, page, app.phone.links()) } }
+            }
+        }
+        std.sync.Shared.release_mutex<app.phone.Held>(move keys)
+        std.sync.Shared.release_mutex<bool>(move mine)
+        std.sync.Shared.release_mutex<app.host.Table>(move table)
+        std.sync.Shared.release_mutex<app.phone.Desk>(move desk)
+    }
+    done
+}
+
+/// `text`: parts, each after 4 bytes of its length. What there is to say goes back by `give`.
+@export("vulti_phone_call")
+pub fn phone_call(what: u32, n: u64, text: [u8]) -> u64 {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, app.phone.Java } {
+        if what == FORGET { forget(n); return 0 }
+        if what == RUN { return errand(n) }
+        let a = app.phone.parts(text)
+        if what == SAY && a.len() >= 2 {
+            // Texts in the person's language: the first part, and then each with one name in it or none.
+            let (w, out): (app.words.Words, Vec<str>) = (words(a[0]), [])
+            for i in 1..a.len() { out.push(w.t(a[i])) }
+            app.phone.give(app.phone.frame(out))
+            return 1
+        }
+        if what == SERVES && a.len() == 6 {
+            // Whether there is a vault, the site the app is linked to, the site its name says, and the page it shows.
+            let by = app.fill.Caller { package: a[1].clone(), label: "", signers: some(a[2]), past: some(a[3]) }
+            let (page, served): (str, bool) = match app.fill.one_page(a[4]) { .Some(x) => (x, true), .None => ("", false) }
+            let none = app.fill.Sheet.none()
+            let guess = app.fill.site_guess(by.package)
+            let d = over_phone(a[0], false, mut none, .Known { by, page: page.clone() })
+            app.phone.give(app.phone.frame([if d.main { "1" } else { "" }, d.known, guess, if served { page } else { "-" }]))
+            return 1
+        }
+        if what == ASK && a.len() >= 4 { return first(a) }
+        0
+    }
+}
+fn some(s: str) -> Vec<str> { let out: Vec<str> = []; for x in s.split(",") { if !x.is_empty() { out.push(x.clone()) } }; out }
+
+/// `a`: the folder, the languages, `dark` or `light`, and `Sheet.open`'s lines. 0: it is over, and `give` had its end; or the sheet, to be drawn.
+fn first(a: Vec<str>) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+    let .Some(made) = app.fill.Sheet.open(a[3..], words(a[1])) else { return 0 }
+    let s = move made
+    s.flow.dark = a[2] == "dark"
+    s.links = app.phone.links()
+    let _ = over_phone(a[0], true, mut s, .First)
+    if s.links is .Some(l) { app.phone.keep_links(l) }
+    if move std.mem.replace(mut s.over, .None) is .Some(o) { let x = o; let b = told_of(x); app.phone.give(b); b.zeroize(); x.wipe(); s.wipe(); return 0 }
+    match move std.hot.try_box_new_shared<Made>(Made { sheet: move s, folder: a[0].clone() }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.sheet.wipe(); 0 } }
+}
+/// 0: there is no such sheet.
+fn lay(n: u64) -> u64 {
+    let .Some(m) = std.hot.try_box_into_inner<Made>(n) else { return 0 }
+    let Made { sheet, folder } = move m
+    std.hot.box_new<Lying>(Lying { sheet: move sheet, view: ui.android.Surface.new<app.fill.Tap>(1024, app.look.theme(false)), look: Showing {}, folder })
+}
+
+/// What goes back: `0`; `L`, whether it is the only one there can be, and the logins, five parts each; or `A`, a site and a page.
+fn told_of(o: app.fill.Over) -> Vec<u8> {
+    match o {
+        .Nothing => app.phone.frame(["0"])
+        .Add { site, page } => app.phone.frame(["A", site.clone(), page.clone()])
+        .Logins { all, one } => {
+            let x: Vec<str> = ["L", if one { "1" } else { "" }]
+            for g in all { x.push(vault.text.own(g.username)); x.push(vault.text.own(g.password)); x.push(vault.text.own(g.code)); x.push(g.account.clone()); x.push(if g.recent { "1" } else { "" }) }
+            let b = app.phone.frame(x)
+            for t in mut x { std.text.zeroize(mut t) }
+            b
+        }
+    }
+}
+
+fn errand(n: u64) -> u64 needs { std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+    let .Some(e) = std.hot.try_box_into_inner<Errands>(n) else { return 0 }
+    let Errands { errand, words, folder } = move e
+    let none = app.fill.Sheet.none()
+    let had = errand.clone()
+    let Did { got, .. } = over_phone(folder, true, mut none, .Run { errand: move errand, words })
+    if got.links is .Some(l) { app.phone.keep_links(l) }
+    match move std.hot.try_box_new_shared<Back>(Back { was: move had, got: move got }) { .Ok(n) => n, .Err(lost) => { let x = lost; x.got.wipe(); 0 } }
+}
+/// A sheet that was never drawn, an answer that nobody waits for.
+fn forget(n: u64) {
+    if std.hot.try_box_into_inner<Made>(n) is .Some(d) { let x = d; x.sheet.wipe(); return }
+    if std.hot.try_box_into_inner<Back>(n) is .Some(b) { let x = b; x.got.wipe(); return }
+    let _ = std.hot.try_box_into_inner<Errands>(n)
+}
+
+// ------------------------------------------------------------- drawn
+
+/// An event of the sheet's view; None: `h` is no sheet.
+fn sheet_event(h: u64, ev: ui.engine.HostEvent, text: [u8]) -> Option<u32> needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+    let .Some(d) = std.hot.try_box_take<Lying>(h) else { return .None }
+    let r = sheet_turn(mut d, h, ev, text)
+    if move std.hot.try_box_put<Lying>(h, move d) is .Some(lost) { let x = lost; x.sheet.wipe() }
+    .Some(r)
+}
+
+fn sheet_turn(mut d: Lying, h: u64, ev: ui.engine.HostEvent, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.os.Libc, key_shares.Os, app.phone.Java } {
+    let now = seconds()
+    d.look.now = now
+    let taps: Vec<app.fill.Tap> = []
+    if ev.kind == ui.android.EV_EXTERNAL {
+        if ev.a == app.phone.DONE && text.len() == 8 {
+            let n: u64 = 0
+            for x in text { n = (n << 8) | x.to_u64() }
+            if std.hot.try_box_into_inner<Back>(n) is .Some(b) {
+                let Back { was, got } = move b
+                let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Land { was, got: move got })
+            } else { d.sheet.over = .Some(.Nothing) }
+        }
+        d.look.said = true
+    } else if ev.kind == ui.android.EV_EDGES {
+        if ui.android.Edges.decode(text) is .Some(e) { d.look.edge = e.combined(); d.look.said = true }
+    } else {
+        if ev.kind == ui.engine.EV_RESIZE { d.look.w = ev.a.to_f32() / 16.0; d.look.h = ev.b.to_f32() / 16.0; d.look.said = true }
+        let t = Tapped { sheet: std.mem.replace(mut d.sheet, app.fill.Sheet.none()), look: d.look, taps: [] }
+        ui.android.route_text_with(mut d.view.inner.window, mut t, ev, text, sheet_picture, sheet_heard)
+        d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
+        taps = std.mem.replace(mut t.taps, [])
+    }
+    if !taps.is_empty() || d.sheet.waits() { let _ = over_phone(d.folder.clone(), false, mut d.sheet, .Taps { taps: move taps }) }
+    if move std.mem.replace(mut d.sheet.errand, .None) is .Some(e) {
+        match move std.hot.try_box_new_shared<Errands>(Errands { errand: move e, words: d.sheet.flow.words.clone(), folder: d.folder.clone() }) { .Ok(n) => app.phone.beside(n), .Err(_) => () }
+        d.look.said = true
+    }
+    if move std.mem.replace(mut d.sheet.over, .None) is .Some(o) { let x = o; let b = told_of(x); app.phone.over(b); b.zeroize(); x.wipe() }
+    if !d.sheet.copy.is_empty() { let _ = ui.WindowHost.clipboard_write_secret(h, std.bytes.of_str(d.sheet.copy), 60000); std.text.zeroize(mut d.sheet.copy); d.sheet.copy = "" }
+    if ev.kind == ui.engine.EV_TICK {
+        let said = std.mem.replace(mut d.look.said, false)
+        let t = Tapped { sheet: std.mem.replace(mut d.sheet, app.fill.Sheet.none()), look: d.look, taps: [] }
+        // The tree is made anew by a message alone, and one from outside is said right before the frame, as entry.blood's.
+        if said { d.view.inner.send_with(mut t, .Look, { mut x, move m, mut c => { let had = std.mem.replace(mut c, ui.Cmds.new<app.fill.Tap>()); c = sheet_heard(mut x, move m, move had) } }) }
+        d.view.frame_with(t, h, sheet_picture)
+        d.sheet = std.mem.replace(mut t.sheet, app.fill.Sheet.none())
+        if d.sheet.waits() { app.phone.wake_sheet(400) }
+    }
+    let r = d.view.requests(d.view.typing(), false) | ui.android.REQ_BACK
+    d.view.copied(h)
+    if d.look.said { r = r | ui.android.REQ_WANTS_FRAME }
+    r
+}
+
+fn sheet_heard(mut t: Tapped, move m: app.fill.Tap, move c: ui.Cmds<app.fill.Tap>) -> ui.Cmds<app.fill.Tap> {
+    if m is .Look { return move c }
+    t.look.said = true
+    // What is typed must be in the field before the next letter comes.
+    match move m { .Type { change } => { let _ = t.sheet.flow.typed.apply_change(change) }, x => t.taps.push(move x) }
+    move c
+}
+fn sheet_picture(t: Tapped, mut v: ui.View<app.fill.Tap>) {
+    let e = t.look.edge
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { pad: ui.Insets { left: e.left, top: e.top, right: e.right, bottom: e.bottom } }) }) { mut v => app.fill.draw_sheet(t.sheet, t.look.w - e.left - e.right, t.look.now, mut v) }
+}

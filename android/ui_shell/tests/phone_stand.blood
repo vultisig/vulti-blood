@@ -1,0 +1,5 @@
+// In the place of phone.blood, on Linux: the sites answer from the test.
+namespace app.phone
+
+pub service Java { fn file(host: str) -> Option<Vec<u8>>; }
+pub fn site_file(host: str) -> Option<Vec<u8>> needs { Java } { Java.file(host) }

@@ -37,11 +37,24 @@ public final class Main extends Activity {
         view.setDarkStatusBarIcons(!dark);
         over = new android.widget.FrameLayout(this);
         over.addView(view);
+        // Vulti's own fields are nobody's to fill, Vulti's AutoFill among them.
+        over.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         setContentView(over);
         Phone.shows(view);
+        takes(getIntent());
     }
 
-    @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); takes(i); }
+    /** Something came for the app: from here, or a code's link that any app may open. Another app may say `handed` too, and then nothing waits. */
+    private void takes(Intent i) {
+        if (i == null) return;
+        android.net.Uri u = Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : null;
+        if (u != null) { i.setData(null); Phone.hand("link", u.toString()); } else if (i.getBooleanExtra("handed", false)) i.removeExtra("handed"); else return;
+        if (shown) Phone.tell(Phone.HANDS); else wants = true;
+    }
+    private boolean wants;
+
+    @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); if (wants) { wants = false; Phone.tell(Phone.HANDS); } }
 
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {
