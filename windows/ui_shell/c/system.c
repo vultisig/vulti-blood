@@ -159,10 +159,87 @@ void vw_panel_leave(uint64_t ticket) {
     ReleaseSRWLockExclusive(&g_mu);
 }
 
+// ---- The daily reminder of saves that wait, as TrayReminder.kt and Reminder.kt of the released app: a message of an icon in the tray, which Windows 10 and
+// 11 show as a toast and keep. The icon stays while the reminder stands; a click on either brings the window. Its window is the one of the locks, below.
+
+static HWND g_lock_window;
+enum { SAID = WM_APP + 1, CLICKED = WM_APP + 2, EACH_MINUTE = 1, TRAY = 1 };
+static SRWLOCK g_remind_mu = SRWLOCK_INIT; static int64_t g_oldest = -1; static wchar_t g_words[256], g_fired_at[600];
+static bool g_shown; static UINT g_bar_made; static HICON g_icon;   // the window's thread alone
+
+static int64_t unix_now(void) { FILETIME f; GetSystemTimeAsFileTime(&f); return (int64_t)((((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ull) - 11644473600ll; }
+// 10:00 of the day that `at` is in, by the clock on the wall; -1: there is none.
+static int64_t ten(int64_t at) {
+    SYSTEMTIME l, u; FILETIME f; TIME_ZONE_INFORMATION z;   // of that year: its summer time
+    if (at < 0 || at > 200000000000ll) return -1;
+    uint64_t t = (uint64_t)(at + 11644473600ll) * 10000000ull; f = (FILETIME){ (DWORD)t, (DWORD)(t >> 32) };
+    if (!FileTimeToSystemTime(&f, &u) || !GetTimeZoneInformationForYear(u.wYear, NULL, &z) || !SystemTimeToTzSpecificLocalTime(&z, &u, &l)) return -1;
+    l.wHour = 10; l.wMinute = l.wSecond = l.wMilliseconds = 0;
+    if (!TzSpecificLocalTimeToSystemTime(&z, &l, &u) || !SystemTimeToFileTime(&u, &f)) return -1;
+    return (int64_t)((((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime) / 10000000ull) - 11644473600ll;
+}
+// `Reminder.decide`: once a day, at or after its 10:00, if the oldest save had waited for more than 12 hours then. `last`: when it was shown, 0 for never.
+bool vw_reminder_due(int64_t oldest, int64_t now, int64_t last) {
+    int64_t today = oldest < 0 ? -1 : ten(now);
+    if (today < 0 || now < today) return false;
+    return (last > now ? 0 : last) < today && today - oldest > 12 * 3600;
+}
+
+static int64_t fired(const wchar_t *path) {
+    int64_t t = 0; DWORD n = 0; HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!ReadFile(h, &t, 8, &n, NULL) || n != 8) t = 0;
+    CloseHandle(h); return t;
+}
+static bool now_fired(const wchar_t *path, int64_t t) {
+    DWORD n = 0; HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    bool ok = WriteFile(h, &t, 8, &n, NULL) && n == 8; CloseHandle(h); return ok;
+}
+
+static NOTIFYICONDATAW tray(HWND h) { return (NOTIFYICONDATAW){ .cbSize = sizeof(NOTIFYICONDATAW), .hWnd = h, .uID = TRAY }; }
+static void tray_gone(HWND h) { if (!g_shown) return; NOTIFYICONDATAW d = tray(h); Shell_NotifyIconW(NIM_DELETE, &d); g_shown = false; }
+static bool tray_there(HWND h) {
+    NOTIFYICONDATAW d = tray(h);
+    if (!g_icon) {   // the installer's, beside the program
+        wchar_t p[700]; DWORD k = GetModuleFileNameW(NULL, p, 600);
+        while (k && k < 600 && p[k - 1] != L'\\') k--;
+        if (k && k < 600) { wcscpy_s(p + k, 700 - k, L"vulti.ico"); g_icon = LoadImageW(NULL, p, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE); }
+        if (!g_icon) g_icon = LoadIconW(NULL, IDI_APPLICATION);
+    }
+    d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP; d.uCallbackMessage = CLICKED; d.hIcon = g_icon; wcscpy_s(d.szTip, 128, L"Vulti");
+    if (!Shell_NotifyIconW(NIM_ADD, &d)) return false;
+    d.uVersion = NOTIFYICON_VERSION_4; Shell_NotifyIconW(NIM_SETVERSION, &d); return g_shown = true;
+}
+static void remind(HWND h) {
+    int64_t oldest, now = unix_now(); wchar_t words[256], at[600];
+    AcquireSRWLockShared(&g_remind_mu); oldest = g_oldest; wcscpy_s(words, 256, g_words); wcscpy_s(at, 600, g_fired_at); ReleaseSRWLockShared(&g_remind_mu);
+    if (oldest < 0) { tray_gone(h); return; }
+    // What cannot be noted is not shown: it would come again each minute.
+    if (!*at || !vw_reminder_due(oldest, now, fired(at)) || !now_fired(at, now)) return;
+    if (!g_shown && !tray_there(h)) return;
+    NOTIFYICONDATAW d = tray(h); d.uFlags = NIF_INFO; d.dwInfoFlags = NIIF_INFO; wcscpy_s(d.szInfoTitle, 64, L"Vulti"); wcscpy_s(d.szInfo, 256, words);
+    Shell_NotifyIconW(NIM_MODIFY, &d);
+}
+static void bring_window(void) {
+    HWND w = FindWindowW(NULL, L"Vulti"); DWORD pid = 0; if (!w) return;
+    GetWindowThreadProcessId(w, &pid); if (pid != GetCurrentProcessId()) return;
+    if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+    SetForegroundWindow(w);
+}
+// What waits now. `oldest`: when its oldest save was made, -1 for nothing. `path`: where it is kept when the reminder was last shown.
+void vw_remind(int64_t oldest, const uint8_t *words, uint64_t n, const uint8_t *path, uint64_t pn) {
+    wchar_t *w = wide(words, n), *p = wide(path, pn); if (p) for (wchar_t *c = p; *c; c++) if (*c == L'/') *c = L'\\';
+    AcquireSRWLockExclusive(&g_remind_mu);
+    g_oldest = w && *w && p && wcslen(p) < 600 ? oldest : -1; wcsncpy_s(g_words, 256, w ? w : L"", _TRUNCATE); if (g_oldest >= 0) wcscpy_s(g_fired_at, 600, p);
+    ReleaseSRWLockExclusive(&g_remind_mu); free(w); free(p);
+    if (g_lock_window) PostMessageW(g_lock_window, SAID, 0, 0);
+}
+
 // ---- When the vault locks: as WindowsSession.kt of the released app. A hidden top-level window, for a message-only one hears no broadcasts.
 
 enum { SLEEP = 1, OTHER_ACCOUNT = 2, SCREEN_LOCKED = 3 };
-static SRWLOCK g_lock_mu = SRWLOCK_INIT; static int g_events[16]; static int g_count; static HANDLE g_dealt; static int32_t g_lock_bell; static HWND g_lock_window; static HANDLE g_lock_thread;
+static SRWLOCK g_lock_mu = SRWLOCK_INIT; static int g_events[16]; static int g_count; static HANDLE g_dealt; static int32_t g_lock_bell; static HANDLE g_lock_thread;
 static void heard(int e) {
     AcquireSRWLockExclusive(&g_lock_mu); if (g_count < 16) g_events[g_count++] = e; ReleaseSRWLockExclusive(&g_lock_mu);
     if (g_lock_bell) SetEvent((HANDLE)(LONG_PTR)g_lock_bell);
@@ -177,8 +254,11 @@ static LRESULT CALLBACK lock_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         // Windows goes on when this returns, and gives a program two seconds before it sleeps: the vault locks first.
         if (e == SLEEP || m == WM_ENDSESSION) WaitForSingleObject(g_dealt, 1500);
     }
+    if (m == SAID || (m == WM_TIMER && w == EACH_MINUTE)) { remind(h); return 0; }
+    if (m == CLICKED) { int what = LOWORD(l); if (what == NIN_SELECT || what == NIN_KEYSELECT || what == NIN_BALLOONUSERCLICK) bring_window(); return 0; }
+    if (m == g_bar_made && g_bar_made && g_shown) { tray_there(h); return 0; }   // the taskbar began anew, without our icon
     if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
-    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    if (m == WM_DESTROY) { tray_gone(h); PostQuitMessage(0); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
 static DWORD WINAPI lock_loop(LPVOID ready) {
@@ -186,6 +266,7 @@ static DWORD WINAPI lock_loop(LPVOID ready) {
     HWND h = g_lock_window = CreateWindowExW(0, c.lpszClassName, L"Vulti session", 0, 0, 0, 0, 0, NULL, NULL, c.hInstance, NULL);
     HPOWERNOTIFY power = h ? RegisterSuspendResumeNotification(h, DEVICE_NOTIFY_WINDOW_HANDLE) : NULL;
     bool told = h && WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
+    g_bar_made = RegisterWindowMessageW(L"TaskbarCreated"); if (h) SetTimer(h, EACH_MINUTE, 60000, NULL);
     SetEvent((HANDLE)ready); MSG m;
     while (h && GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
     if (told) WTSUnRegisterSessionNotification(h);

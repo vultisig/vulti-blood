@@ -50,10 +50,30 @@ The same build with one line changed, from the lists in `mac/blood-ffi/broken/`:
 | opening:1 | `vault_from_bytes` | 519 |
 | ssh:1 | `key_share_ssh_new_key` | 8 |
 
+## What it leaves of a secret in memory
+
+The search programs of `mac/blood-ffi` (`residue*.c`), their POSIX calls answered by Windows (`checks/windows/win_posix.h`), over the same library, under Wine: every writable page of the process, on the stack and off it.
+
+**14 programs of 15: nothing is left once the object is ended.** Each finds the secret while the object lives, so the search works.
+
+| Program | Places looked at after the end | | Program | Places |
+|---|--:|---|---|--:|
+| residue | 7 | | residue_opening | 1 |
+| residue_activity | 1 | | residue_pairing | 18 |
+| residue_cosign | 1 | | residue_quick | 4 |
+| residue_emergency | 1 | | residue_sessions | 5 |
+| residue_key | 2 | | residue_sharing | 1 |
+| residue_list | 2 | | residue_short | 7 |
+| residue_log | 1 | | residue_ssh | 4 |
+
+- The fifteenth, `residue_calls` (each argument of each call), is slow under Wine and **has not ended**: no result is claimed.
+- At first `pairing` and `activity` stopped with a page fault and seven others did not link. The faults were the test's: `unsigned long` has 32 bits on Windows and cut the addresses.
+
 ## By hand
 
 ```sh
 export WIN=/opt/win GEN=<mac/differential's vb-mac-cases> PATH=<the fork's blood>:$PATH BLOOD_STD_STORE=<its std>
 checks/windows/core.sh build $OUT && checks/windows/core.sh cases $OUT          # 16 minutes on 4 cores, beside other work
+checks/windows/residue.sh $OUT
 checks/windows/broken.sh $OUT2 key:1 files:1 files:2 imports:1 opening:1 ssh:1
 ```

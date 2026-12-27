@@ -1,5 +1,5 @@
 // What the app asks of the system, answered by Windows: links, the panels, the Recycle Bin, dates, sizes and names in the person's own way. In a Windows
-// workspace alone, around `app.host.Desk`, which still answers for what is not written yet: a camera, a picture's words, a PDF, notices
+// workspace alone, around `app.host.Desk`, which still answers for what is not written yet: a camera, a picture's words, a PDF
 // (reports/windows/plan.md). c/system.c does the calls.
 namespace app.host
 
@@ -11,6 +11,7 @@ pub shareable extern service Win32 {
     fn lock_watch(bell: i32) -> i32 = "vw_lock_watch"
     fn lock_next() -> i32 = "vw_lock_next"
     fn lock_end() = "vw_lock_end"
+    fn remind(oldest: i64, words: [u8], shown_at: [u8]) = "vw_remind"
 }
 /// The experiment's own number, never the released app's. windows/pkg/installer.sh reads it here.
 pub const VERSION: str = "0.0.1"
@@ -97,6 +98,7 @@ pub layer Windows(root: str, table: std.sync.Shared<std.sync.Mutex<Table>>, pane
             .Tongue => text_of(asked(TONGUE, "", 0))
             .Boot => { let ms = count(BOOT, "", 0); if ms <= 0 { .Failed } else { .Text { text: "${ms * 1000000}" } } }
             .Version => .Text { text: "$VERSION, an experiment" }
+            .Remind { oldest, now: _, body } => { Win32.remind(oldest ?? -1, std.bytes.of_str(body), std.bytes.of_str("$root/reminded")); .Yes }
             // Nothing decrypted is written for a look at it, as in the released app here.
             .LookCopy { .. } => .No
             .LookGone => .Yes
