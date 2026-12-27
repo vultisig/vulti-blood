@@ -15,7 +15,7 @@ a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a 
 the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
 a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
 the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0))/SHEET/~at every size
-the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 76.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
+the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 53.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
 items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
 items: a date that is none is saved~app/work_items.blood~s/        if x != was { return false }//~an ID's dates

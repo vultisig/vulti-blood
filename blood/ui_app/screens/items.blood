@@ -252,6 +252,7 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
 }
 
 /// The network the sheet is for: an entry's, or "" the one that Get found (`FoundItemView.wifi`, RootView.swift:1450). SECRET.
+/// The caller wipes it (`wipe_item`): the password is in it.
 fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
     if !id.is_empty() { let i = s.entry(id)?; return s.open.contents.entries[i].item.clone() }
     let n = s.found()?
@@ -279,4 +280,8 @@ fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
             app.look.hint(mut v, "how", s.t("Scan with the camera to join"), c)
         }
     }
+    wipe_item(move it)
 }
+
+/// Whether what Get found is a network (`wifi_of("")`), with no copy of it.
+fn App.found_wifi(s: App) -> bool { if s.found() is .Some(n) { if s.got is .Some(all) { return all[n].kind == item.WIFI } }; false }

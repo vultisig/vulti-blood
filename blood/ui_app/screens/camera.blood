@@ -84,7 +84,7 @@ fn camera_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.
 fn eye_turn(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.host.Host, key_shares.Vc } {
     eye_of_scan(mut s)
     // What Get found has gone, and its sheet with it.
-    if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && s.wifi_of("").is_none() { s.close_form() }
+    if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && !s.found_wifi() { s.close_form() }
     if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
     for c in std.mem.replace(mut s.items.eye.ending, []) {
         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }

@@ -331,7 +331,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
         .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false) }; return }
         .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true) }; return }
-        .ShowFound => { if !s.open.there() && s.sheet == .None && s.wifi_of("").is_some() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
+        .ShowFound => { if !s.open.there() && s.sheet == .None && s.found_wifi() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
@@ -458,11 +458,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         }
         .MemberCode { id, host, username, theirs, reason, open } => {
             let t = move theirs
+            // Also when the store cannot be read.
+            defer { if t is .Some(x) { let y = x; std.text.zeroize(mut y.secret) } }
             let got = app.member_code(host, username, t, reason, open)?
-            if t is .Some(x) { let y = x; std.text.zeroize(mut y.secret) }
             .MemberCode { id, open, got: move got }
         }
-        .JoinCode { theirs, reason, share, now } => { let got = app.join_code(theirs, reason, now)?; .CodeJoined { theirs: move theirs, share, got: move got } }
+        .JoinCode { theirs, reason, share, now } => { let p = move theirs; errdefer p.wipe(); let got = app.join_code(p, reason, now)?; .CodeJoined { theirs: move p, share, got: move got } }
         .SealMany { photos, now, folder } => {
             let p = move photos
             let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(p, now)
