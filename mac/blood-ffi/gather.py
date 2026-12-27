@@ -2,7 +2,7 @@
 """Puts the ports side by side in one package, with one copy of what several of
 them carry.
 
-  gather.py <ports folder> <package folder>
+  gather.py <ports folder> <package folder> [--app]
 
 A port that stands on another has its files as copies in a namespace of its own
 (harness-*/sync-copies.sh), so `cosign.shares.s384.KeyShare` and
@@ -31,6 +31,12 @@ SAME = [
     ("quick.entry", "vault.entry"), ("quick.text", "vault.text"), ("quick.sites", "vault.sites"), ("quick.sjson", "key_shares.sjson"), ("quick.p256", "key_shares.p256"), ("quick.xchacha", "xchacha"),
     ("passkey.entry", "vault.entry"), ("passkey.sjson", "key_shares.sjson"), ("passkey.p256", "key_shares.p256"),
 ]
+# For the app of blood/ui_app, which has all of the ports in one program: the readers of JSON and of texts that each port has its own copy of. The
+# library is left as it is.
+APP = [(f"{port}.sjson", "key_shares.sjson") for port in ("code_import", "csv", "device", "health", "item", "share", "totp")] + [
+    ("item.text", "vault.text"), ("sites.text", "vault.text"), ("sync.vault.totp", "totp"), ("vault.totp", "totp"),
+]
+if "--app" in sys.argv[3:]: SAME = APP + SAME
 MARK = "\u2060"   # In no source: it keeps a name that was called back apart until the check.
 
 
