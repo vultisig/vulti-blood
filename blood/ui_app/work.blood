@@ -491,7 +491,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         std.text.zeroize(mut e.notes)
         e.notes = vault.text.own(notes)
         e.quick = s.quick
-        if std.mem.replace(mut e.totp, s.totp.clone()) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
+        if std.mem.replace(mut e.totp, if s.totp is .Some(t) { .Some(t.twin()) } else { .None }) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
         if e.host != before.host || !s.untouched(ALTERNATE, std.text.join(before.alt_hosts, ", ")) { e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host) }
         let (a, b) = (app.session.frame(before), app.session.frame(e))
         defer a.zeroize()

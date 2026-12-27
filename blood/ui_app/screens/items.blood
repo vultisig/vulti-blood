@@ -254,12 +254,12 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
 /// The network the sheet is for: an entry's, or "" the one that Get found (`FoundItemView.wifi`, RootView.swift:1450). SECRET.
 /// The caller wipes it (`wipe_item`): the password is in it.
 fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
-    if !id.is_empty() { let i = s.entry(id)?; return s.open.contents.entries[i].item.clone() }
+    if !id.is_empty() { let i = s.entry(id)?; if s.open.contents.entries[i].item is .Some(it) { return .Some(it.twin()) }; return .None }
     let n = s.found()?
-    let all = s.got?
+    let .Some(all) = s.got else { return .None }
     if all[n].kind != item.WIFI { return .None }
     let it = vault.entry.Item { kind: item.WIFI, title: all[n].site.clone(), fields: std.BTreeMap.new(), folder: "" }
-    for p in all[n].fields { let _ = it.fields.insert(p.0.clone(), p.1.clone()) }
+    for p in all[n].fields { let _ = it.fields.insert(p.0.clone(), vault.text.own(p.1)) }
     .Some(move it)
 }
 

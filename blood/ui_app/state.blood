@@ -1282,6 +1282,6 @@ fn fill_form(mut s: App, e: vault.entry.Entry) {
     s.quick = e.quick
     s.label = e.label.clone()
     if e.second_factor is .Some(f) { s.factor = f.method.clone(); s.fields[FACTOR].set(f.detail) }
-    s.totp = e.totp.clone()
+    s.totp = if e.totp is .Some(t) { .Some(t.twin()) } else { .None }
     s.sheet = .Login { id: e.id.clone() }
 }

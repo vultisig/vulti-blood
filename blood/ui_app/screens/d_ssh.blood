@@ -486,7 +486,7 @@ fn new_key(mut s: app.App, two: bool) needs { app.device.Keys, app.link.Link, ke
 /// The key of an item that is in this device's hardware: it goes with the item. Asked before the item is deleted.
 pub fn ssh_here(s: app.App, id: str) -> Option<Vec<u8>> {
     let i = s.entry(id)?
-    let it = s.open.contents.entries[i].item?
+    let .Some(it) = s.open.contents.entries[i].item else { return .None }
     if it.kind != item.SSH || !signs_here(s, it) { return .None }
     app.ssh.blob_of(it.fields.get_cloned("public_key")?)
 }

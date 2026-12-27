@@ -130,7 +130,7 @@ asks: a login not shared is shown as passed on~app/core/code_asks.blood~s/if !al
 asks: closing declines nothing~app/screens/member_codes.blood~s/^        s.items.asks.decline(m.id, s.now, mut done)$//~the owner's sheet
 asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { s.note(.*/if s.open.there() { }/~the owner's sheet
 asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
-asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.clone())$//~a locked device: its half
+asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.twin())$//~a locked device: its half
 asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { owner_code_row(s, mut v, f, c) }//~a locked device: its half
 asks: what is for our own devices goes to a member~app/core/auto.blood~s/((r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/((r.step == .Kept \&\& (to == 0/~a member's session
 asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
