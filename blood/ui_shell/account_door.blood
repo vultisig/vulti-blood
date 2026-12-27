@@ -11,23 +11,23 @@ pub service Account {
     fn mine() -> u32
 }
 
-pub linear struct AccountDoor { priv listener: std.os.Fd, priv path: str }
+pub linear struct AccountDoor { priv at: ui_shell.door.Listener }
 
 /// Some program of this account. `claimed_name`: "ssh (git)", for the question on screen and nothing else (`ui_shell.asker`).
 pub linear struct AnyProgram { priv fd: std.os.Fd, pub claimed_name: str }
 
-/// Listens at `path` as `ui_shell.door.open` does: a folder of 0700 where it makes it, a socket of 0600, over a dead app's.
+/// Listens at `path` as `ui_shell.door.open` does: a folder of 0700 where it makes it, a socket of 0600, over a dead app's and never a living one's.
 pub fn open(path: str) -> AccountDoor needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
-    AccountDoor { listener: ui_shell.door.listening(path)?, path: path.clone() }
+    AccountDoor { at: ui_shell.door.listening(path)? }
 }
 
 /// The listener, to poll on: readable means that `one` has somebody to look at. For nothing else.
-pub fn AccountDoor.lend(d: AccountDoor) -> view std.os.Fd { d.listener }
+pub fn AccountDoor.lend(d: AccountDoor) -> view std.os.Fd { d.at.lend() }
 
 /// The one who is at the door (`acceptOne`, SshAgent.swift:302-309): let in if it runs as this account, else closed unread. Waits
 /// if nobody is there.
 pub fn AccountDoor.one(d: AccountDoor) -> Option<AnyProgram> needs { std.os.Libc, Account, ui_shell.asker.Processes } fails { std.os.Errno } {
-    let fd = std.os.unix_accept(d.listener)?
+    let fd = std.os.unix_accept(d.at.lend())?
     if Account.of(fd) is .Some(who) {
         if who == Account.mine() {
             let claimed_name = ui_shell.asker.program(fd.borrow().raw_fd())
@@ -44,9 +44,8 @@ pub fn AnyProgram.close(move p: AnyProgram) needs { std.os.Libc } {
     std.os.close_quiet(move fd)
 }
 pub fn AccountDoor.close(move d: AccountDoor) needs { std.os.Libc, std.sys.Fs } {
-    let AccountDoor { listener, path } = d
-    std.os.close_quiet(move listener)
-    let _ = try std.sys.Fs.remove(path)
+    let AccountDoor { at } = d
+    at.close()
 }
 
 shareable extern service Sys {

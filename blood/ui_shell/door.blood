@@ -4,33 +4,61 @@
 namespace ui_shell.door
 
 /// Who may come in, and the socket. `close` ends it.
-pub linear struct Door { priv listener: std.os.Fd, priv path: str, priv check: ui_shell.peer.Check }
+pub linear struct Door { priv at: Listener, priv check: ui_shell.peer.Check }
 
 /// A caller that was let in. `from_browser`: a browser started it; an agent's fill is answered only then.
 pub linear struct Caller { priv fd: std.os.Fd, pub from_browser: bool }
 
-/// Listens at `path`, for this account only, in a folder of its own. A socket that is there already is a dead app's, since
-/// only one copy of the app runs (`ui_shell.app.another_runs` is asked first): it is taken away, as the Swift does.
+/// Listens at `path`, for this account only, in a folder of its own. EADDRINUSE: another process answers there, and nothing was done to it.
 pub fn open(path: str, move check: ui_shell.peer.Check) -> Door needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
-    Door { listener: listening(path)?, path: path.clone(), check: move check }
+    Door { at: listening(path)?, check: move check }
 }
 
+/// A socket that is listened on, and which file it is: whoever ends it takes away that one and no other.
+pub linear struct Listener { priv fd: std.os.Fd, priv path: str, priv file: Option<std.sys.FileId> }
+
 /// `UnixSocket.listen`, and what `BrowserBridge.start` does alike: a folder and a socket for this account alone.
-pub fn listening(path: str) -> std.os.Fd needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+/// Unlike the Swift, a socket is taken away only when nobody answers on it. The Swift trusts that one copy of the app runs, but two apps of different
+/// identifiers can be given one folder (reports/handoff/mac/ui/screens-mac.md, finding 1). Two that start in the same moment can still miss each other.
+pub fn listening(path: str) -> Listener needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
     // Refused unless the folder can be made or is there; the listen below says which.
     let _ = try std.sys.Fs.create_dir_mode(std.path.parent(path) ?? "", 0o700)
-    let _ = try std.sys.Fs.remove(path)
-    std.os.unix_listen_with_mode(path, 8, 0o600)?
+    free(path)?
+    let fd = std.os.unix_listen_with_mode(path, 8, 0o600)?
+    let file = try { std.sys.Fs.stat(path)?.file_id() } catch { _ => Option<std.sys.FileId>.None }
+    Listener { fd: move fd, path: path.clone(), file }
+}
+
+/// Takes away what a dead app left at `path`. Somebody who is there sees one connection that ends at once.
+fn free(path: str) needs { std.os.Libc, std.sys.Fs } fails { std.os.Errno } {
+    match move try std.os.unix_connect_nonblocking(path) {
+        .Ok(fd) => { std.os.close_quiet(move fd); fail std.os.Errno { code: std.os.EADDRINUSE } }
+        .Err(e) => {
+            if e.code == std.os.ENOENT { return }
+            // Refused: nobody listens. No socket at all: a file, which the Swift takes away too. All else may be somebody who is busy.
+            if e.code != std.os.ECONNREFUSED && e.code != std.os.ENOTSOCK { fail std.os.Errno { code: if e.code == std.os.EAGAIN { std.os.EADDRINUSE } else { e.code } } }
+            let _ = try std.sys.Fs.remove(path)
+        }
+    }
+}
+
+pub fn Listener.lend(l: Listener) -> view std.os.Fd { l.fd }
+/// The file goes only if it is still the one that was made here.
+pub fn Listener.close(move l: Listener) needs { std.os.Libc, std.sys.Fs } {
+    let Listener { fd, path, file } = l
+    std.os.close_quiet(move fd)
+    let there: Option<std.sys.FileId> = try { std.sys.Fs.stat(path)?.file_id() } catch { _ => Option<std.sys.FileId>.None }
+    if file.is_some() && there == file { let _ = try std.sys.Fs.remove(path) }
 }
 
 /// The listener, to poll on beside other sockets: readable means that `one` has somebody to look at. For nothing else: a
 /// connection accepted on it by other means has passed no check.
-pub fn Door.lend(d: Door) -> view std.os.Fd { d.listener }
+pub fn Door.lend(d: Door) -> view std.os.Fd { d.at.lend() }
 
 /// The one who is at the door: a caller, if it may come in; else it is closed unread, and there is none. Waits if nobody is
 /// there, so ask `lend` first.
 pub fn Door.one(d: Door) -> Option<Caller> needs { std.os.Libc, ui_shell.peer.Code } fails { std.os.Errno } {
-    let fd = std.os.unix_accept(d.listener)?
+    let fd = std.os.unix_accept(d.at.lend())?
     let raw = fd.borrow().raw_fd()
     if d.check.allows(raw) {
         let from_browser = ui_shell.peer.started_by_browser(raw)
@@ -53,7 +81,6 @@ pub fn Caller.close(move c: Caller) needs { std.os.Libc } {
 }
 
 pub fn Door.close(move d: Door) needs { std.os.Libc, std.sys.Fs } {
-    let Door { listener, path, .. } = d
-    std.os.close_quiet(move listener)
-    let _ = try std.sys.Fs.remove(path)
+    let Door { at, .. } = d
+    at.close()
 }

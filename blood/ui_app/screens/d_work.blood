@@ -27,11 +27,20 @@ fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
     r.zeroize()
 }
 
+/// Said on the first screen and under the SSH agent's switch. The Swift has no words for it, since it takes the socket: so they are English everywhere, and
+/// here (reports/ui/shell-keychain-and-files.md).
+const TAKEN: str = "Another app already answers your browser, agents or ssh. Quit it, then open this one again."
+pub fn taken_line(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { if s.system.taken { app.look.hint(mut v, "taken", TAKEN, c) } }
+
 /// Whether a helper may ask or waits: the loop looks often then.
 pub fn waits(s: app.App) -> bool { s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+    if s.system.front != 0 {
+        let taken = std.hot.with_box<std.sync.Shared<std.sync.Mutex<app.doors.Table>>, bool>(s.system.front) { d => app.doors.was_taken(d) }
+        if taken { s.system.taken = true }
+    }
     read_help(mut s)
     help_once(mut s)
     browsers_turn(mut s)

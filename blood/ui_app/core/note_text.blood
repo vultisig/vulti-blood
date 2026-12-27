@@ -1,0 +1,654 @@
+// The Markdown a note understands: how its page shows it, what the keys and the bar's buttons do to it, its title and its
+// pictures (`NoteMarkdown` and `NoteEditorController`, apple/Shared/UI/NoteEditor.swift 48 to 478 and 590 to 874). What is saved is the
+// text, word for word: a mark is shown as what it means, never taken out.
+//
+// Places and lengths are in UTF-16 units, as the Mac's text view counts them. Nothing here is slow, or knows of a window.
+namespace app.note_text
+
+/// A stretch of the text and how it looks. The later one wins where two say the same of a letter.
+@derive(Copy, Eq) pub struct Look { at: u32, len: u32, what: What, a: u32 = 0, b: u32 = 0 }
+@derive(Copy, Eq) pub enum What {
+    /// Letters of one width, nine tenths of the size.
+    Mono
+    /// Quiet: a mark that shows.
+    Faint
+    /// Behind code.
+    Back
+    /// Laid out as nothing.
+    Hidden
+    /// An empty item's mark: laid out, so that its line has its place, and not shown.
+    Clear
+    /// On a line's own mark: what is drawn in its place, `a` as `Drawn.number`.
+    Drawn
+    /// A heading of level `a`: its size and weight, for the whole line.
+    Heading
+    /// The whole line begins `a` points in, and goes on there.
+    In
+    /// A number's line begins `a` points in, and goes on after the number, which is this stretch.
+    Number
+    /// Struck through.
+    Struck
+    /// In the second colour, and in gold.
+    Muted
+    Gold
+    /// A link's words, in gold and underlined; its address is `b` units from `a`.
+    Link
+    Bold
+    Italic
+    /// On a checklist's mark: the `[` of its box is at `a`.
+    Box
+    /// A picture's line: its file entry's id is `b` units from `a`.
+    Picture
+}
+
+/// What the page draws in place of a line's hidden mark.
+@derive(Copy, Eq) pub enum Drawn { Heading, Bullet, Check, Checked, Quote, Rule }
+pub fn Drawn.number(d: Drawn) -> u32 { match d { .Heading => 1, .Bullet => 2, .Check => 3, .Checked => 4, .Quote => 5, .Rule => 6 } }
+
+/// The body's size on the Mac, how far a list moves in at each level, and a checklist's round box.
+pub const SIZE: u32 = 14
+pub const STEP: u32 = 21
+pub const BOX: u32 = 16
+
+pub fn units(s: str) -> Vec<u16> { std.utf16.utf8_to_utf16(s) }
+pub fn text(u: [u16]) -> str { std.utf16.utf16_to_utf8_lossy(u) }
+
+// ------------------------------------------------------------- the letters
+
+const LF: u16 = 10
+const HASH: u16 = 35
+const STAR: u16 = 42
+const PLUS: u16 = 43
+const MINUS: u16 = 45
+const DOT: u16 = 46
+const OPEN: u16 = 91
+const SHUT: u16 = 93
+const UNDER: u16 = 95
+const TICK: u16 = 96
+const BAR: u16 = 124
+const TILDE: u16 = 126
+
+/// `[ \t]`
+fn blank(u: u16) -> bool { u == 32 || u == 9 }
+/// `\s`
+fn space(u: u16) -> bool { if std.text.Char.check(u.to_u32()) is .Some(c) { std.text.is_whitespace(c) } else { false } }
+fn digit(u: u16) -> bool { u >= 48 && u <= 57 }
+/// What ends a line, as `getLineStart` has it.
+fn ends(u: u16) -> bool { u == LF || u == 13 || u == 0x85 || u == 0x2028 || u == 0x2029 }
+/// `\w`, of the letter that begins or ends at `i`.
+fn wordy(c: u32) -> bool { (if std.text.Char.check(c) is .Some(x) { std.text.is_alphanumeric(x) } else { false }) || c == 95 || (c >= 0x300 && c <= 0x36F) || c == 0x200C || c == 0x200D || c == 0x203F || c == 0x2040 }
+fn word_at(t: [u16], i: u64, to: u64) -> bool {
+    if i >= to { return false }
+    if std.utf16.is_high_surrogate(t[i]) && i + 1 < to && std.utf16.is_low_surrogate(t[i + 1]) { return wordy(std.utf16.surrogate_scalar(t[i], t[i + 1])) }
+    wordy(t[i].to_u32())
+}
+fn word_before(t: [u16], i: u64, from: u64) -> bool {
+    if i <= from { return false }
+    if std.utf16.is_low_surrogate(t[i - 1]) && i >= from + 2 && std.utf16.is_high_surrogate(t[i - 2]) { return wordy(std.utf16.surrogate_scalar(t[i - 2], t[i - 1])) }
+    wordy(t[i - 1].to_u32())
+}
+fn skip(t: [u16], i: u64, to: u64) -> u64 { let k = i; while k < to && blank(t[k]) { k += 1 }; k }
+/// Whether nothing but blanks stands there.
+fn bare(t: [u16], from: u64, to: u64) -> bool { for i in from..to { if !space(t[i]) || ends(t[i]) { return false } }; true }
+fn is(t: [u16], at: u64, to: u64, s: str) -> bool {
+    if at + s.len() > to { return false }
+    for i in 0..s.len() { if t[at + i] != s.byte(i).to_u16() { return false } }
+    true
+}
+
+// --------------------------------------------------------------- the lines
+
+/// The line that has `at` in it: its beginning, the end of what is written on it, and where the next one begins.
+@derive(Copy) pub struct Line { from: u64, to: u64, next: u64 }
+fn line_from(t: [u16], from: u64) -> Line {
+    let to = from
+    while to < t.len && !ends(t[to]) { to += 1 }
+    let next = if to >= t.len { to } else if t[to] == 13 && to + 1 < t.len && t[to + 1] == LF { to + 2 } else { to + 1 }
+    Line { from, to, next }
+}
+pub fn line_at(t: [u16], at: u64) -> Line {
+    let from = std.num.min(at, t.len)
+    // Between the two of a CR LF is still that line's end.
+    if from > 0 && from < t.len && t[from] == LF && t[from - 1] == 13 { from -= 1 }
+    while from > 0 && !ends(t[from - 1]) { from -= 1 }
+    line_from(t, from)
+}
+
+@derive(Copy, Eq) pub enum Kind { Heading, Bullet, Number, Check, Quote }
+/// A line's own mark (`lineMark`): where it ends, how far in it is, and what it is. `at`: a heading's or a quote's marks, a list's bullet, a number's
+/// digits; `n`: how many. `box`: a checklist's state.
+@derive(Copy) struct Mark { kind: Kind, indent: u64, end: u64, at: u64, n: u64, box: u64 }
+
+fn mark_of(t: [u16], from: u64, to: u64) -> Option<Mark> {
+    let i = skip(t, from, to)
+    let indent = i - from
+    if i >= to { return .None }
+    let u = t[i]
+    if u == HASH {
+        let k = i
+        while k < to && t[k] == HASH { k += 1 }
+        let end = skip(t, k, to)
+        return if k - i <= 6 && end > k { .Some(Mark { kind: .Heading, indent, end, at: i, n: k - i, box: 0 }) } else { .None }
+    }
+    if u == MINUS || u == STAR || u == PLUS {
+        let k = skip(t, i + 1, to)
+        if k == i + 1 { return .None }
+        if k + 2 < to && t[k] == OPEN && (t[k + 1] == 32 || t[k + 1] == 120 || t[k + 1] == 88) && t[k + 2] == SHUT {
+            let end = skip(t, k + 3, to)
+            if end > k + 3 || end == to { return .Some(Mark { kind: .Check, indent, end, at: i, n: 1, box: k + 1 }) }
+        }
+        return .Some(Mark { kind: .Bullet, indent, end: k, at: i, n: 1, box: 0 })
+    }
+    if digit(u) {
+        let k = i
+        while k < to && digit(t[k]) { k += 1 }
+        if k - i > 9 || k >= to || !(t[k] == DOT || t[k] == 41) { return .None }
+        let end = skip(t, k + 1, to)
+        return if end > k + 1 { .Some(Mark { kind: .Number, indent, end, at: i, n: k - i, box: 0 }) } else { .None }
+    }
+    if u == 62 {
+        let k = i
+        while k < to && t[k] == 62 { k += 1 }
+        return .Some(Mark { kind: .Quote, indent, end: if k < to && blank(t[k]) { k + 1 } else { k }, at: i, n: k - i, box: 0 })
+    }
+    .None
+}
+
+/// Three or more of `-`, `*` or `_`, and nothing else.
+fn is_rule(t: [u16], from: u64, to: u64) -> bool {
+    let i = skip(t, from, to)
+    if i >= to { return false }
+    let u = t[i]
+    if !(u == MINUS || u == STAR || u == UNDER) { return false }
+    let n: u64 = 0
+    for k in i..to { if t[k] == u { n += 1 } else if !blank(t[k]) { return false } }
+    n >= 3
+}
+
+/// "```" at its beginning.
+fn is_fence(t: [u16], from: u64, to: u64) -> bool { let i = from; while i < to && space(t[i]) { i += 1 }; is(t, i, to, "```") }
+
+/// `![](vulti:<file entry id>)` on a line of its own: where the id is.
+fn picture_of(t: [u16], from: u64, to: u64) -> Option<(u64, u64)> {
+    if !is(t, from, to, "![") { return .None }
+    let i = from + 2
+    while i < to && t[i] != SHUT { i += 1 }
+    if !is(t, i, to, "](vulti:") { return .None }
+    let at = i + 8
+    let end = at
+    while end < to && (digit(t[end]) || (t[end] >= 65 && t[end] <= 90) || (t[end] >= 97 && t[end] <= 122) || t[end] == UNDER || t[end] == MINUS) { end += 1 }
+    if end == at || end - at > 64 || end >= to || t[end] != 41 || skip(t, end + 1, to) != to { return .None }
+    .Some((at, end - at))
+}
+
+fn is_row(t: [u16], from: u64, to: u64) -> bool {
+    let i = skip(t, from, to)
+    let e = to
+    while e > i && blank(t[e - 1]) { e -= 1 }
+    e >= i + 2 && t[i] == BAR && t[e - 1] == BAR
+}
+
+// ---------------------------------------------------------------- the look
+
+fn put(mut out: Vec<Look>, at: u64, to: u64, what: What, a: u64 = 0, b: u64 = 0) { if to > at { out.push(Look { at: at.to_u32(), len: (to - at).to_u32(), what, a: a.to_u32(), b: b.to_u32() }) } }
+
+/// The whole note's look.
+pub fn looks(t: [u16]) -> Vec<Look> {
+    let out: Vec<Look> = []
+    let (at, fence) = (0u64, false)
+    while at < t.len { let l = line_from(t, at); line_look(t, l, mut fence, mut out); at = l.next }
+    out
+}
+/// The looks of the line that has `at` in it.
+fn looks_at(t: [u16], at: u64) -> Vec<Look> {
+    let out: Vec<Look> = []
+    let here = line_at(t, at)
+    let (i, fence) = (0u64, false)
+    while i < here.from { let l = line_from(t, i); if is_fence(t, l.from, l.to) { fence = !fence }; i = l.next }
+    line_look(t, here, mut fence, mut out)
+    out
+}
+
+fn line_look(t: [u16], l: Line, mut fence: bool, mut out: Vec<Look>) {
+    let (from, to) = (l.from, l.to)
+    if is_fence(t, from, to) { put(mut out, from, to, .Mono); put(mut out, from, to, .Faint); fence = !fence; return }
+    if fence { put(mut out, from, to, .Mono); put(mut out, from, to, .Back); return }
+    if from == to { return }
+    if is_rule(t, from, to) { put(mut out, from, to, .Hidden); put(mut out, from, to, .Drawn, Drawn.Rule.number().to_u64()); return }
+    if picture_of(t, from, to) is .Some((at, n)) { put(mut out, from, to, .Picture, at, n); return }
+    if is_row(t, from, to) {
+        put(mut out, from, to, .Mono)
+        row_marks(t, from, to, mut out)
+        inline(t, from, to, mut out)
+        return
+    }
+    let rest = from
+    if mark_of(t, from, to) is .Some(m) {
+        rest = m.end
+        let empty = bare(t, rest, to)
+        let hide = if empty { What.Clear } else { What.Hidden }
+        let wide: u64 = 0
+        for i in from..from + m.indent { wide += if t[i] == 9 { 2 } else { 1 } }
+        let level = wide / 2
+        let drawn: Drawn = match m.kind {
+            .Heading => { put(mut out, from, to, .Heading, m.n); .Heading }
+            .Check => {
+                let ticked = t[m.box] != 32
+                put(mut out, from, to, .In, level * STEP.to_u64() + BOX.to_u64() + 8)
+                put(mut out, from, m.end, .Box, m.box - 1)
+                if ticked { put(mut out, rest, to, .Struck); put(mut out, rest, to, .Muted) }
+                if ticked { .Checked } else { .Check }
+            }
+            .Bullet => { put(mut out, from, to, .In, (level + 1) * STEP.to_u64()); .Bullet }
+            .Number => {
+                put(mut out, m.at, m.at + m.n + 1, .Gold)
+                put(mut out, from, m.at, .Hidden)
+                put(mut out, m.at, m.end, .Number, level * STEP.to_u64())
+                inline(t, rest, to, mut out)
+                return
+            }
+            .Quote => { put(mut out, from, to, .In, level * STEP.to_u64() + m.n * 14); put(mut out, rest, to, .Muted); .Quote }
+        }
+        put(mut out, from, m.end, .Drawn, drawn.number().to_u64())
+        put(mut out, from, m.end, hide)
+    }
+    inline(t, rest, to, mut out)
+}
+
+/// A table's `|`, `:` and `---`.
+fn row_marks(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
+    let i = from
+    while i < to {
+        if t[i] == BAR || t[i] == 58 { put(mut out, i, i + 1, .Faint); i += 1; continue }
+        if i > from && t[i - 1] == BAR {
+            let k = skip(t, i, to)
+            let e = k
+            while e < to && t[e] == MINUS { e += 1 }
+            let end = skip(t, e, to)
+            if e - k >= 3 && end < to && t[end] == BAR { put(mut out, i, end, .Faint); i = end; continue }
+        }
+        i += 1
+    }
+}
+
+/// Bold, italic, struck, code, links and addresses within a line.
+fn inline(t: [u16], from: u64, to: u64, mut out: Vec<Look>) {
+    let taken: Vec<(u64, u64)> = []
+    let i = from
+    // `code`
+    while i < to {
+        if t[i] == TICK {
+            let e = i + 1
+            while e < to && t[e] != TICK { e += 1 }
+            if e < to && e > i + 1 {
+                put(mut out, i, e + 1, .Mono)
+                put(mut out, i + 1, e, .Back)
+                put(mut out, i, i + 1, .Hidden)
+                put(mut out, e, e + 1, .Hidden)
+                taken.push((i, e + 1))
+                i = e + 1
+                continue
+            }
+        }
+        i += 1
+    }
+    // ![a picture of another kind](anywhere)
+    i = from
+    while i < to {
+        if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true) is .Some((_, _, end)) { if free(taken, i, end) { put(mut out, i, end, .Faint); taken.push((i, end)) }; i = end; continue } }
+        i += 1
+    }
+    // [words](address)
+    i = from
+    while i < to {
+        if t[i] == OPEN && !(i > from && t[i - 1] == 33) {
+            if link_of(t, i, to, false) is .Some((label, url, end)) {
+                if free(taken, i, end) {
+                    put(mut out, i, i + 1, .Hidden)
+                    put(mut out, label, end, .Hidden)
+                    if openable(t[url..end - 1]) { put(mut out, i + 1, label, .Link, url, end - 1 - url) }
+                    taken.push((i, end))
+                }
+                i = end
+                continue
+            }
+        }
+        i += 1
+    }
+    // https://an.address
+    i = from
+    while i < to {
+        // `\b` looks past the marks that stand on a letter.
+        let k = i
+        while k > from && t[k - 1] >= 0x300 && t[k - 1] <= 0x36F { k -= 1 }
+        let head: u64 = if word_before(t, k, from) { 0 } else if is(t, i, to, "https://") { 8 } else if is(t, i, to, "http://") || is(t, i, to, "mailto:") { 7 } else { 0 }
+        if head > 0 {
+            let e = i + head
+            while e < to && !space(t[e]) && !among(t[e], "<>()[]") { e += 1 }
+            while e > i + head && among(t[e - 1], ".,;:!?'\"") { e -= 1 }
+            if e >= i + head + 2 {
+                if free(taken, i, e) { put(mut out, i, e, .Link, i, e - i); taken.push((i, e)) }
+                i = e
+                continue
+            }
+        }
+        i += 1
+    }
+    pairs(t, from, to, taken, .Bold, mut out)
+    pairs(t, from, to, taken, .Italic, mut out)
+    pairs(t, from, to, taken, .Struck, mut out)
+}
+
+fn among(u: u16, s: str) -> bool { for i in 0..s.len() { if s.byte(i).to_u16() == u { return true } }; false }
+fn free(taken: Vec<(u64, u64)>, from: u64, to: u64) -> bool { for x in taken { if from < x.1 && x.0 < to { return false } }; true }
+
+/// `[label](address)` at `i`: where the label ends, where the address begins, and the end of it all. `empty`: the label may be.
+fn link_of(t: [u16], i: u64, to: u64, empty: bool) -> Option<(u64, u64, u64)> {
+    let label = i + 1
+    while label < to && t[label] != SHUT { label += 1 }
+    if (label == i + 1 && !empty) || !is(t, label, to, "](") { return .None }
+    let end = label + 2
+    while end < to && t[end] != 41 && !space(t[end]) { end += 1 }
+    if end >= to || t[end] != 41 || end == label + 2 { return .None }
+    .Some((label, label + 2, end + 1))
+}
+
+/// Two marks of a kind with something between them: `**`, `__`; `*`, `_`; `~~`.
+fn pairs(t: [u16], from: u64, to: u64, taken: Vec<(u64, u64)>, what: What, mut out: Vec<Look>) {
+    let i = from
+    while i < to {
+        let end = match what { .Bold => bold_of(t, i, to), .Struck => two_of(t, i, to, TILDE), _ => one_of(t, i, from, to) }
+        if end == 0 { i += 1; continue }
+        let n: u64 = if what == .Italic { 1 } else { 2 }
+        if free(taken, i, end) {
+            put(mut out, i, end, what)
+            put(mut out, i, i + n, .Hidden)
+            put(mut out, end - n, end, .Hidden)
+        }
+        i = end
+    }
+}
+fn bold_of(t: [u16], i: u64, to: u64) -> u64 { let a = two_of(t, i, to, STAR); if a != 0 { a } else { two_of(t, i, to, UNDER) } }
+/// The end of a pair of `uu`, 0 for none.
+fn two_of(t: [u16], i: u64, to: u64, u: u16) -> u64 {
+    if i + 5 > to || t[i] != u || t[i + 1] != u || space(t[i + 2]) { return 0 }
+    for e in i + 3..to - 1 { if t[e] == u && t[e + 1] == u && !space(t[e - 1]) { return e + 2 } }
+    0
+}
+/// The same of one `*` or `_`, which stands at the edge of a word.
+fn one_of(t: [u16], i: u64, from: u64, to: u64) -> u64 {
+    let u = t[i]
+    if !(u == STAR || u == UNDER) || i + 2 >= to || word_before(t, i, from) || (i > from && t[i - 1] == u) || space(t[i + 1]) || t[i + 1] == u { return 0 }
+    for e in i + 2..to {
+        if t[e] != u || space(t[e - 1]) || t[e - 1] == u { continue }
+        if u == STAR && e + 1 < to && t[e + 1] == STAR { continue }
+        if u == UNDER && word_at(t, e + 1, to) { continue }
+        return e + 1
+    }
+    0
+}
+
+/// Only web and mail addresses open; anything else in a note is just text.
+pub fn openable(u: [u16]) -> bool {
+    for s in ["https:", "http:", "mailto:"] {
+        if u.len < s.len() { continue }
+        let same = true
+        for i in 0..s.len() { let x = if u[i] >= 65 && u[i] <= 90 { u[i] + 32 } else { u[i] }; if x != s.byte(i).to_u16() { same = false } }
+        if same { return true }
+    }
+    false
+}
+
+// -------------------------------------------------------------- the cursor
+
+/// Whether each unit of the line at `at` is hidden or an empty item's mark, and whether a line's own mark begins at its beginning.
+struct Marks { from: u64, off: Vec<bool>, hidden: Vec<bool>, own: bool }
+fn marks_at(t: [u16], at: u64) -> Marks {
+    let l = line_at(t, at)
+    let m = Marks { from: l.from, off: [], hidden: [], own: false }
+    for _ in l.from..l.next { m.off.push(false); m.hidden.push(false) }
+    for x in looks_at(t, at) {
+        if x.what == .Drawn && x.at.to_u64() == l.from { m.own = true }
+        if !(x.what == .Hidden || x.what == .Clear) { continue }
+        for i in x.at.to_u64()..(x.at + x.len).to_u64() { m.off[i - l.from] = true; if x.what == .Hidden { m.hidden[i - l.from] = true } }
+    }
+    m
+}
+
+/// Where the cursor may stand when it lands on `p`, coming from `old`: never inside a hidden mark, and on a line with a mark of its own after
+/// it. Back over that mark goes to the line above.
+pub fn caret(t: [u16], p: u64, old: u64) -> u64 {
+    if p >= t.len { return std.num.min(p, t.len) }
+    let m = marks_at(t, p)
+    let k = p - m.from
+    if k >= m.off.len() || !m.off[k] { return p }
+    let (lo, hi) = (k, k)
+    while lo > 0 && m.off[lo - 1] { lo -= 1 }
+    while hi < m.off.len() && m.off[hi] { hi += 1 }
+    let (from, to) = (m.from + lo, m.from + hi)
+    if lo == 0 && m.own { return if p < old && old <= to && from > 0 { from - 1 } else { to } }
+    if p == from { return p }
+    if p >= old { to } else { from }
+}
+
+// --------------------------------------------------------------- the edits
+
+/// `len` units at `at` become `with`; then `sel_len` units at `sel` are selected.
+@derive(Eq) pub struct Edit { at: u64, len: u64, with: Vec<u16>, sel: u64, sel_len: u64 = 0 }
+
+pub fn Edit.on(e: Edit, t: [u16]) -> Vec<u16> {
+    let out: Vec<u16> = Vec.with_capacity(t.len - e.len + e.with.len())
+    for u in t[0..e.at] { out.push(u) }
+    for u in e.with { out.push(u) }
+    for u in t[e.at + e.len..t.len] { out.push(u) }
+    out
+}
+
+/// Return at `at` in a list goes on with it: the next number, an empty box. On an empty item it ends the list. None: an ordinary Return.
+pub fn newline(t: [u16], at: u64) -> Option<Edit> {
+    if at > t.len { return .None }
+    let l = line_at(t, at)
+    let m = mark_of(t, l.from, l.to)?
+    if m.kind == .Heading || at < m.end { return .None }
+    if bare(t, m.end, l.to) { return .Some(Edit { at: l.from, len: l.to - l.from, with: [], sel: l.from }) }
+    let with: Vec<u16> = [LF]
+    if m.kind == .Check {
+        for u in t[l.from..m.at + 1] { with.push(u) }
+        for u in units(" [ ] ") { with.push(u) }
+    } else if m.kind == .Number {
+        for u in t[l.from..m.at] { with.push(u) }
+        let n: u64 = 0
+        for u in t[m.at..m.at + m.n] { n = n * 10 + u.to_u64() - 48 }
+        for u in units("${n + 1}") { with.push(u) }
+        with.push(t[m.at + m.n])
+        with.push(32)
+    } else { for u in t[l.from..m.end] { with.push(u) } }
+    let n = with.len()
+    .Some(Edit { at, len: 0, with, sel: at + n })
+}
+
+/// Backspace with the cursor at `at`: at the beginning of an item, a heading or a quote its mark goes, and the line is plain; just after a
+/// hidden mark the letter before it goes. None: an ordinary Backspace.
+pub fn backspace(t: [u16], at: u64) -> Option<Edit> {
+    if at == 0 || at > t.len { return .None }
+    let l = line_at(t, at - 1)
+    if mark_of(t, l.from, l.to) is .Some(m) { if at == m.end { return .Some(Edit { at: l.from, len: m.end - l.from, with: [], sel: l.from }) } }
+    let m = marks_at(t, at - 1)
+    if at - 1 - l.from >= m.hidden.len() || !m.hidden[at - 1 - l.from] { return .None }
+    let q = at - 1
+    while q > l.from && m.hidden[q - 1 - l.from] { q -= 1 }
+    if q == l.from { return .None }
+    // Both halves of a letter that has two.
+    let n: u64 = if q >= l.from + 2 && std.utf16.is_low_surrogate(t[q - 1]) && std.utf16.is_high_surrogate(t[q - 2]) { 2 } else { 1 }
+    .Some(Edit { at: q - n, len: n, with: [], sel: q - n })
+}
+
+/// Bold, italic, struck or code: round what is selected, or off again if it has it; with nothing selected the two marks, the cursor between.
+pub fn wrap(t: [u16], at: u64, len: u64, mark: str) -> Edit {
+    let m = units(mark)
+    let n = m.len()
+    if len == 0 { let with = m.clone(); for u in m { with.push(u) }; return Edit { at, len: 0, with, sel: at + n } }
+    if at >= n && at + len + n <= t.len && equal(t[at - n..at], m) && equal(t[at + len..at + len + n], m) {
+        return Edit { at: at - n, len: len + 2 * n, with: t[at..at + len].to_vec(), sel: at - n, sel_len: len }
+    }
+    if len >= 2 * n && equal(t[at..at + n], m) && equal(t[at + len - n..at + len], m) {
+        return Edit { at, len, with: t[at + n..at + len - n].to_vec(), sel: at, sel_len: len - 2 * n }
+    }
+    let with = m.clone()
+    for u in t[at..at + len] { with.push(u) }
+    for u in m { with.push(u) }
+    Edit { at, len, with, sel: at + n, sel_len: len }
+}
+fn equal(a: [u16], b: [u16]) -> bool { if a.len != b.len { return false }; for i in 0..a.len { if a[i] != b[i] { return false } }; true }
+
+/// A list, a checklist, a quote or a heading on every selected line, or off again where they all have it. A heading goes # to ## to ### to none.
+pub fn line(t: [u16], at: u64, len: u64, kind: Kind) -> Edit {
+    let from = line_at(t, at).from
+    let end = if len == 0 { line_at(t, at).next } else { line_at(t, at + len - 1).next }
+    // By line feeds alone, as the Swift parts them; the last one ends the block.
+    let rows: Vec<(u64, u64)> = []
+    let i = from
+    for k in from..end { if t[k] == LF { rows.push((i, k)); i = k + 1 } }
+    let trailing = !rows.is_empty() && i == end
+    if !trailing { rows.push((i, end)) }
+    let all = true
+    for r in rows { if !(kind_of(t, r) == .Some(kind)) { all = false } }
+    let level: u64 = 1
+    if kind == .Heading { if mark_of(t, rows[0].0, rows[0].1) is .Some(m) { if m.kind == .Heading { level = m.n + 1 } } }
+    let with: Vec<u16> = []
+    let (number, first) = (1u64, 0u64)
+    for r in 0..rows.len() {
+        let (a, b) = rows[r]
+        if r > 0 { with.push(LF) }
+        let (indent, body, k): (u64, u64, Option<Kind>) = if mark_of(t, a, b) is .Some(m) { (m.indent, m.end, .Some(m.kind)) } else { (skip(t, a, b) - a, skip(t, a, b), .None) }
+        for u in t[a..a + indent] { with.push(u) }
+        if !(body == b && rows.len() > 1 && k.is_none()) {
+            let mark = match kind {
+                .Heading => if level > 3 { "" } else { "${std.text.repeat("#", level)} " }
+                .Bullet => if all { "" } else { "- " }
+                .Check => if all { "" } else { "- [ ] " }
+                .Quote => if all { "" } else { "> " }
+                .Number => { number += 1; if all { "" } else { "${number - 1}. " } }
+            }
+            for u in units(mark) { with.push(u) }
+            for u in t[body..b] { with.push(u) }
+        }
+        if r == 0 { first = with.len() }
+    }
+    if trailing { with.push(LF) }
+    // The selection keeps its letters: moved by what the first line grew, and longer by what the others did.
+    let (was, total) = ((rows[0].1 - rows[0].0).to_i64(), with.len().to_i64() - (end - from).to_i64())
+    let grew = first.to_i64() - was
+    Edit { at: from, len: end - from, with, sel: std.num.max(from.to_i64(), at.to_i64() + grew).to_u64(), sel_len: std.num.max(0, len.to_i64() + total - grew).to_u64() }
+}
+fn kind_of(t: [u16], r: (u64, u64)) -> Option<Kind> { if mark_of(t, r.0, r.1) is .Some(m) { .Some(m.kind) } else { .None } }
+
+/// A click on a checklist's box, whose `[` is at `box`. The cursor stays where it is.
+pub fn tick(t: [u16], box: u64, sel: u64, sel_len: u64) -> Option<Edit> {
+    if box + 2 > t.len { return .None }
+    .Some(Edit { at: box + 1, len: 1, with: [if t[box + 1] != 32 { 32u16 } else { 120u16 }], sel, sel_len })
+}
+
+/// What is selected becomes the link's words, and the cursor goes where its address is typed; an address becomes the address.
+pub fn link(t: [u16], at: u64, len: u64) -> Edit {
+    let chosen = t[at..at + len]
+    if openable(chosen) {
+        let with = units("[](")
+        for u in chosen { if u == 32 { for x in units("%20") { with.push(x) } } else { with.push(u) } }
+        with.push(41)
+        return Edit { at, len, with, sel: at + 1 }
+    }
+    let words = if len == 0 { units("link") } else { chosen.to_vec() }
+    let n = words.len()
+    let with: Vec<u16> = [OPEN]
+    for u in words { with.push(u) }
+    for u in units("](https://)") { with.push(u) }
+    Edit { at, len, with, sel: at + n + 3, sel_len: 8 }
+}
+
+fn begins(t: [u16], at: u64) -> bool { at == 0 || t[at - 1] == LF }
+
+/// A table of two columns, on lines of its own.
+pub fn table(t: [u16], at: u64, len: u64) -> Edit {
+    let lead = if begins(t, at) { "" } else { "\n" }
+    Edit { at, len, with: units("$lead| Column | Column |\n| --- | --- |\n|  |  |\n"), sel: at + lead.len() + 2, sel_len: 6 }
+}
+
+/// Code in its line, or a block of it over several.
+pub fn code(t: [u16], at: u64, len: u64) -> Edit {
+    let many = false
+    for u in t[at..at + len] { if u == LF { many = true } }
+    if !many { return wrap(t, at, len, "`") }
+    let with = units("```\n")
+    for u in t[at..at + len] { with.push(u) }
+    for u in units("\n```") { with.push(u) }
+    Edit { at, len, with, sel: at + 4, sel_len: len }
+}
+
+/// A picture's mark, on a line of its own at the cursor.
+pub fn picture(t: [u16], at: u64, len: u64, id: str) -> Edit {
+    let with = units("${if begins(t, at) { "" } else { "\n" }}![](vulti:$id)\n")
+    let n = with.len()
+    Edit { at, len, with, sel: at + n }
+}
+
+// ---------------------------------------------------------- the whole note
+
+/// Its first line with words in it, without the marks; a hundred letters at most.
+pub fn title(s: str) -> str {
+    let t = units(s)
+    let at: u64 = 0
+    while at < t.len() {
+        let end = at
+        while end < t.len() && t[end] != LF { end += 1 }
+        let (from, to) = (at, end)
+        at = end + 1
+        if from == to || is_fence(t, from, to) || is_rule(t, from, to) { continue }
+        if mark_of(t, from, to) is .Some(m) { from = m.end }
+        let out: Vec<u16> = []
+        let i = from
+        while i < to {
+            if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true) is .Some((_, _, e)) { i = e; continue } }
+            out.push(t[i])
+            i += 1
+        }
+        let bare_: Vec<u16> = []
+        i = 0
+        while i < out.len() {
+            if out[i] == OPEN && !(i > 0 && out[i - 1] == 33) { if link_of(out, i, out.len(), false) is .Some((label, _, e)) { for u in out[i + 1..label] { bare_.push(u) }; i = e; continue } }
+            bare_.push(out[i])
+            i += 1
+        }
+        let words = text(bare_).replace("**", "").replace("__", "").replace("~~", "").replace("`", "").replace("|", " ")
+        let line = ""
+        let gap = false
+        for c in words.chars() { if std.text.is_whitespace(c) { gap = true } else { if gap && !line.is_empty() { line.push(" ") }; gap = false; std.text.push_char(mut line, c) } }
+        let only = true
+        for c in line.chars() { if !(c == 45 || c == 58 || c == 42 || c == 95 || c == 32) { only = false } }
+        if only { continue }
+        return first(line, 100)
+    }
+    ""
+}
+/// So many letters of it, as a person counts them.
+fn first(s: str, n: u64) -> str {
+    let (i, k) = (0u64, 0u64)
+    while i < s.len() && k < n { i += std.num.max(std.text.decode_char(s, i).len, 1); k += 1 }
+    s[0..i].clone()
+}
+
+/// An older note kept its title apart from its text: the page shows it as the first line.
+pub fn opening(name: str, notes: str) -> str {
+    let t = name.trim()
+    if t.is_empty() || title(notes) == t { return notes.clone() }
+    if notes.is_empty() { "# $t\n" } else { "# $t\n\n$notes" }
+}
+
+/// The file entries of the pictures it shows, in their order.
+pub fn pictures(s: str) -> Vec<str> {
+    let t = units(s)
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < t.len() { let l = line_from(t, at); if picture_of(t, l.from, l.to) is .Some((i, n)) { out.push(text(t[i..i + n])) }; at = l.next }
+    out
+}

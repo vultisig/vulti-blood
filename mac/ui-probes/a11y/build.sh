@@ -9,7 +9,8 @@ f="-fobjc-runtime=objfw -fconstant-string-class=NSConstantString -Ifake -I$src -
 python3 mrc.py "$src/a11y_mac.m" > "$out/a11y_mac_mrc.m"
 clang $f -c "$out/a11y_mac_mrc.m" -o "$out/a11y.o"
 clang $f -w -c fake/fake.m -o "$out/fake.o"
-python3 mrc.py "$src/smoke_mac.m" make_ax_node ax_parent_chain_acyclic verify_a11y_row_updates verify_a11y_headless > "$out/upstream.inc"
+actions=; grep -q verify_a11y_actions "$src/smoke_mac.m" && actions="AxAsked record_ax_action ax_offers verify_a11y_actions"
+python3 mrc.py "$src/smoke_mac.m" make_ax_node ax_parent_chain_acyclic verify_a11y_row_updates $actions verify_a11y_headless > "$out/upstream.inc"
 caret=; grep -q ui_mac_a11y_caret_moved "$src/ui_abi.h" && caret=-DHAS_CARET
 clang $f $caret -I"$out" -c rows.m -o "$out/rows.o"
 clang "$out/fake.o" "$out/a11y.o" "$out/rows.o" -L"$gcc" -lobjc -lm -Wl,--wrap=__objc_exec_class -o "$out/rows"

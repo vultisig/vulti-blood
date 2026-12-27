@@ -53,6 +53,7 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: 30 February accepted", "pkg/ui/ui_system.h", "label.len <= 255u && ui_system_day_ok(year, month, day)", "label.len <= 255u", [H]),
  ("C: an event nobody reads ends every wait", "pkg/ui/ui_system.h", "bool any = g_sys_reader && g_sys_events.count > 0u;", "bool any = g_sys_events.count > 0u;", [H]),
  ("Mac: a zoom leaves the slots where they were", "pkg/ui/mac/shell_mac.m", "        sys_rescaled(s);\n", "", [H]),
+ ("Mac: a dragged picture's bytes only promised", "pkg/ui/mac/system_mac.inc", "return (NSPasteboardWritingOptions)0;", "return NSPasteboardWritingPromised;", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),

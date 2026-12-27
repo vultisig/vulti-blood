@@ -5,13 +5,13 @@ namespace app.auto_tests
 const T0: u64 = 1766700000
 const SECRET: str = "Test-1!amber lamp"
 
-struct Three { a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, c: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, met: u64 = 0 }
+pub struct Three { a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, c: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, met: u64 = 0 }
 
 fn login(site: str, user: str) -> vault.entry.Entry needs { std.sys.Random } fails { app.call.Fault } { app.core_tests.login(site, user, SECRET, "", T0)? }
-fn there(o: app.setup_screens_tests.One, host: str) -> bool { for e in o.w.s.open.contents.entries { if e.host == host { return true } }; false }
+pub fn there(o: app.setup_screens_tests.One, host: str) -> bool { for e in o.w.s.open.contents.entries { if e.host == host { return true } }; false }
 
 /// Vault on `n` devices, all open, their links ended. `locked`: and closed.
-fn Three.new(n: u64, locked: bool) -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+pub fn Three.new(n: u64, locked: bool) -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let t = Three { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, c: app.setup_screens_tests.one(3, "Phone C")?, wire: app.setup_screens_tests.files() }
     app.adding_tests.vault_of(mut t.a, mut t.b, mut t.c, n, t.wire)
     t.rounds(3)
@@ -22,7 +22,7 @@ fn Three.new(n: u64, locked: bool) -> Three needs { key_shares.Vc, std.sys.Rando
     t
 }
 /// The vault just made on three devices: all are open still, which takes no unlock, and no two are linked.
-fn Three.made() -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+pub fn Three.made() -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
     let t = Three { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, c: app.setup_screens_tests.one(3, "Phone C")?, wire: app.setup_screens_tests.files() }
     app.adding_tests.vault_of(mut t.a, mut t.b, mut t.c, 3, t.wire)
     t.rounds(3)
@@ -30,19 +30,19 @@ fn Three.made() -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks,
     assert !t.a.w.s.flow.on() && !t.b.w.s.flow.on() && !t.c.w.s.flow.on()
     t
 }
-fn Three.end(move t: Three) {
+pub fn Three.end(move t: Three) {
     let Three { a, b, c, wire, .. } = move t
     a.end()
     b.end()
     c.end()
     std.sync.Shared.release_mutex<app.device.Files>(move wire)
 }
-fn Three.rounds(mut t: Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { t.a.turn(t.wire); t.b.turn(t.wire); t.c.turn(t.wire) } }
+pub fn Three.rounds(mut t: Three, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { t.a.turn(t.wire); t.b.turn(t.wire); t.c.turn(t.wire) } }
 /// `rounds`, some seconds apart.
-fn Three.pass(mut t: Three, seconds: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..seconds { t.a.now += 1; t.b.now += 1; t.c.now += 1; t.rounds(1) } }
+pub fn Three.pass(mut t: Three, seconds: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..seconds { t.a.now += 1; t.b.now += 1; t.c.now += 1; t.rounds(1) } }
 
 /// A and B open, and their link ended: what follows is automatic sync's alone.
-fn Three.open(mut t: Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn Three.open(mut t: Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
     t.rounds(3)
     provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.hang_up("bye") }
@@ -51,7 +51,7 @@ fn Three.open(mut t: Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tas
 }
 
 /// A connection between two of them: the first is the host.
-fn Three.meet(mut t: Three, host: str, guest: str) {
+pub fn Three.meet(mut t: Three, host: str, guest: str) {
     t.met += 1
     let id = "conn${t.met}"
     for x in [(host.clone(), "host"), (guest.clone(), "guest")] {
@@ -66,12 +66,12 @@ fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std
     o.turn(wire)
 }
 /// A change on an open one.
-fn change(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } { assert try { app.adding_tests.save(mut o, site, at)?; true } catch { app.call.Fault { .. } => false } }
+pub fn change(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } { assert try { app.adding_tests.save(mut o, site, at)?; true } catch { app.call.Fault { .. } => false } }
 /// Records came while it was locked, and wait beside its vault.
 fn records_wait(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
-fn waiting(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.inbox.waiting() } }
+pub fn waiting(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.inbox.waiting() } }
 fn news(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.beside.news() } }
-fn steps(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { t.push("${if r.step == .Kept { "kept" } else { "on the way" }} ") }; t }
+pub fn steps(o: app.setup_screens_tests.One) -> str { let t = ""; for r in o.w.s.sharing.auto.runs { t.push("${if r.step == .Kept { "kept" } else { "on the way" }} ") }; t }
 /// Get on the locked home.
 fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     assert o.w.type_into("Site, App or File", site) == "" && o.w.press("Get") == ""

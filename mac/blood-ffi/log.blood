@@ -65,15 +65,135 @@ pub fn vb_mac_vault_log_from_bytes(blob: [u8], mut out: [u8]) -> i32 {
     match move log { .Some(l) => hold(move l, mut out), .None => no_json(mut out) }
 }
 
-/// What `body` writes of a log, as u8 0 and bytes.
-fn told(h: u64, mut out: [u8], body: |sync.VaultLog, mut std.bytes.Bytes|) -> i32 {
+// A log of 10,000 logins is 30 MB. Whoever asks for it gives 1 MB first and four times as much each time that is too
+// small (VBRuntime.swift), so an answer that is made before its length is looked at is made four times. These say
+// what it takes at the least, from the texts' lengths: quotes, colons and commas, and no escape counted.
+
+/// `VaultLog.write_json`: no more than it writes.
+pub fn least_of(l: sync.VaultLog) -> u64 {
+    let n: u64 = 25
+    l.records.for_each { id, blob => n += id.len() + blob.len() + 6 }
+    l.retired.for_each { id, value => n += id.len() + value.len() + 6 }
+    n
+}
+
+/// `Summary.write_json`: no more than it writes.
+fn least_ids(l: sync.VaultLog) -> u64 {
+    let n: u64 = 0
+    l.records.for_each { id, _ => n += id.len() + 3 }
+    l.retired.for_each { id, _ => n += id.len() + 3 }
+    n
+}
+
+/// `VaultLog.delta_for`, its records alone: no more than are sent.
+fn least_for(l: sync.VaultLog, theirs: sync.Summary) -> u64 {
+    let n: u64 = 0
+    let (a, b) = (0u64, 0u64)
+    l.records.for_each { id, blob => if !(has(theirs.records, mut a, id) || has(theirs.retired, mut b, id)) { n += blob.len() + 3 } }
+    n
+}
+
+/// Whether `id` is in the list from `at` on: both are in the order of the ids.
+fn has(list: sync.Ids, mut at: u64, id: str) -> bool {
+    while at < list.len() {
+        match std.bytes.cmp(list.at(at), id) {
+            .Less => at += 1,
+            .Equal => return true,
+            .Greater => return false,
+        }
+    }
+    false
+}
+
+/// What `body` writes of a log, as u8 0 and bytes. `least`: how long that is at the least.
+fn told(h: u64, mut out: [u8], least: |sync.VaultLog| -> u64, body: |sync.VaultLog, mut std.bytes.Bytes|) -> i32 {
     let b = std.bytes.Bytes.new()
-    if std.hot.try_with_box<sync.VaultLog, bool>(h, |l| { body(l, mut b); true }).is_none() { return mac.held.CLOSED }
-    good(b.view_of(), mut out)
+    let room = out.len()
+    let there = std.hot.try_with_box<sync.VaultLog, bool>(h, |l| {
+        let n = least(l)
+        if room < 5 + n { return false }
+        // Most often it is just that.
+        b = std.bytes.Bytes.with_capacity(n + 64)
+        body(l, mut b)
+        true
+    })
+    match there { .None => mac.held.CLOSED, .Some(false) => TOO_SMALL, .Some(true) => good(b.view_of(), mut out) }
 }
 
 @export("vb_mac_vault_log_to_bytes")
-pub fn vb_mac_vault_log_to_bytes(h: u64, mut out: [u8]) -> i32 { told(h, mut out, |l, mut b| l.write_json(mut b)) }
+pub fn vb_mac_vault_log_to_bytes(h: u64, mut out: [u8]) -> i32 {
+    // Leased, not lent to a block: a block may not write into the caller's room.
+    match std.hot.try_box_lease<sync.VaultLog>(h, std.hot.box_key<sync.VaultLog>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            let l = move v
+            let n = written(mut l, mut out)
+            std.hot.box_restore(move lease, move l)
+            n
+        },
+        .Invalid => mac.held.CLOSED,
+        .Busy => mac.held.CLOSED,
+    }
+}
+
+/// `VaultLog.write_json` as u8 0 and bytes. The records go into the caller's room one by one: a second block
+/// of 30 MB took as long as the rest of it.
+fn written(mut l: sync.VaultLog, mut out: [u8]) -> i32 {
+    let least = 5 + least_of(l)
+    if out.len() < least { return TOO_SMALL }
+    // What follows the records is the port's own writing of a log that has none.
+    let records = std.mem.replace(mut l.records, std.BTreeMap.new())
+    let b = std.bytes.Bytes.new()
+    l.write_json(mut b)
+    l.records = records
+    if !roomy(least + b.len(), out.len()) {
+        let all = std.bytes.Bytes.with_capacity(least + 64)
+        l.write_json(mut all)
+        return good(all.view_of(), mut out)
+    }
+    let o = Straight { at: 5 }
+    o.text(mut out, "{\"records\":{")
+    let first = true
+    l.records.for_each { id, blob =>
+        if !first { o.text(mut out, ",") }
+        first = false
+        o.quoted(mut out, id)
+        o.text(mut out, ":")
+        o.quoted(mut out, blob)
+    }
+    o.text(mut out, "}")
+    o.raw(mut out, b.view_of()[NO_RECORDS..])
+    if o.small || o.at > 2147483000 { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, (o.at - 5).to_u32())
+    o.at.to_i32()
+}
+
+/// `{"records":{}`, with which a log without records begins.
+const NO_RECORDS: u64 = 13
+
+/// Whether an answer of at least `least` bytes is sure to fit, but for texts full of what JSON escapes, which no log of
+/// ours has. An answer that does not fit is to leave the room as it was, so a near one is made elsewhere first.
+fn roomy(least: u64, room: u64) -> bool { room >= least + least / 8 + 1024 }
+
+/// Writes into the caller's room as long as it fits.
+struct Straight { at: u64, small: bool = false, one: std.bytes.Bytes = std.bytes.Bytes.new() }
+
+fn Straight.raw(mut o: Straight, mut out: [u8], b: [u8]) {
+    if o.small || b.len() > out.len() - o.at { o.small = true; return }
+    let _ = std.slice.copy_bytes(mut out[o.at..(o.at + b.len())], b)
+    o.at += b.len()
+}
+/// The length of the part that began at `from`, before it.
+fn Straight.length(mut o: Straight, mut out: [u8], from: u64) { if !o.small { std.bytes.store_u32_le_slice(mut out, from, (o.at - from - 4).to_u32()) } }
+fn Straight.text(mut o: Straight, mut out: [u8], s: str) { o.raw(mut out, s) }
+fn Straight.quoted(mut o: Straight, mut out: [u8], s: str) {
+    let one = std.mem.replace(mut o.one, std.bytes.Bytes.new())
+    one.clear()
+    std.json.push_str(mut one, s)
+    o.raw(mut out, one.view_of())
+    o.one = one
+}
 
 fn number(there: Option<u64>, mut out: [u8]) -> i32 {
     let .Some(n) = there else { return mac.held.CLOSED }
@@ -97,13 +217,13 @@ pub fn vb_mac_vault_log_add(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
 }
 
 @export("vb_mac_vault_log_summary")
-pub fn vb_mac_vault_log_summary(h: u64, mut out: [u8]) -> i32 { told(h, mut out, |l, mut b| l.summary().write_json(mut b)) }
+pub fn vb_mac_vault_log_summary(h: u64, mut out: [u8]) -> i32 { told(h, mut out, |l| least_ids(l), |l, mut b| l.summary().write_json(mut b)) }
 
 @export("vb_mac_vault_log_delta_for")
 pub fn vb_mac_vault_log_delta_for(h: u64, their_summary: [u8], mut out: [u8]) -> i32 {
     let s = sync.Summary.parse(their_summary)
     let .Some(theirs) = move s else { return no_json_of(h, mut out) }
-    told(h, mut out, |l, mut b| l.delta_for(theirs).write_json(mut b))
+    told(h, mut out, |l| least_for(l, theirs), |l, mut b| l.delta_for(theirs).write_json(mut b))
 }
 
 /// A refusal, or `CLOSED` when `h` is no log.
@@ -111,29 +231,162 @@ fn no_json_of(h: u64, mut out: [u8]) -> i32 {
     if std.hot.try_with_box<sync.VaultLog, bool>(h, |_| true).is_none() { mac.held.CLOSED } else { no_json(mut out) }
 }
 
+/// Retirements and batches, which `least` does not count.
+fn d_has_more(parts: [sync.Delta]) -> bool {
+    for p in parts { if p.retired.len() > 0 { return true } }
+    false
+}
+
 /// u8 0 and the parts of `d`, each as JSON.
 fn put_parts(move d: sync.Delta, max: u64, mut out: [u8]) -> i32 {
+    let least: u64 = 5
+    for r in d.records { least += r.len() + 3 }
+    if out.len() < least { return TOO_SMALL }
     let parts = sync.Delta.split(move d, max)
+    if !roomy(least + 64 * parts.len(), out.len()) || d_has_more(parts) {
+        let b = std.bytes.Bytes.with_capacity(least + 64 * parts.len() + 64)
+        b.push_byte(OK)
+        b.push_u32_le(parts.len().to_u32())
+        for p in parts {
+            let at = b.len()
+            b.push_u32_le(0)
+            p.write_json(mut b)
+            b.put_u32_le(at, (b.len() - at - 4).to_u32())
+        }
+        return mac.wire.put(b, mut out)
+    }
+    let o = Straight { at: 5 }
+    // One part after another in the same block, and from there into the caller's room.
     let b = std.bytes.Bytes.new()
-    b.push_byte(OK)
-    b.push_u32_le(parts.len().to_u32())
     for p in parts {
-        let at = b.len()
+        b.clear()
         b.push_u32_le(0)
         p.write_json(mut b)
-        b.put_u32_le(at, (b.len() - at - 4).to_u32())
+        b.put_u32_le(0, (b.len() - 4).to_u32())
+        o.raw(mut out, b.view_of())
     }
-    mac.wire.put(b, mut out)
+    if o.small || o.at > 2147483647 { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, parts.len().to_u32())
+    o.at.to_i32()
 }
 
 @export("vb_mac_vault_log_delta_parts_for")
 pub fn vb_mac_vault_log_delta_parts_for(h: u64, their_summary: [u8], max_bytes: u64, mut out: [u8]) -> i32 {
     let s = sync.Summary.parse(their_summary)
     let .Some(theirs) = move s else { return no_json_of(h, mut out) }
-    let there = std.hot.try_with_box<sync.VaultLog, sync.Delta>(h, |l| l.delta_for(theirs))
-    let .Some(d) = move there else { return mac.held.CLOSED }
-    put_parts(move d, max_bytes, mut out)
+    match std.hot.try_box_lease<sync.VaultLog>(h, std.hot.box_key<sync.VaultLog>()) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            let l = move v
+            let n = parts_of(mut l, theirs, max_bytes, mut out)
+            std.hot.box_restore(move lease, move l)
+            n
+        },
+        .Invalid => mac.held.CLOSED,
+        .Busy => mac.held.CLOSED,
+    }
 }
+
+fn parts_of(mut l: sync.VaultLog, theirs: sync.Summary, max: u64, mut out: [u8]) -> i32 {
+    let least = 5 + least_for(l, theirs)
+    if out.len() < least { return TOO_SMALL }
+    // The port parts the retirements and their batches, of a log that has no records. The records follow in the last of
+    // those parts and in new ones, by `Delta.split`'s rule and without a copy of them all: that is most of the time.
+    let records = std.mem.replace(mut l.records, std.BTreeMap.new())
+    let few = l.delta_for(theirs)
+    l.records = records
+    let parts = sync.Delta.split(move few, max)
+    let last = parts.len() - 1
+    let b = std.bytes.Bytes.new()
+    for i in 0..last {
+        let at = b.len()
+        b.push_u32_le(0)
+        parts[i].write_json(mut b)
+        b.put_u32_le(at, (b.len() - at - 4).to_u32())
+    }
+    let whole = b.len()
+    parts[last].write_json(mut b)
+    if !roomy(least + b.len() + 64 * (parts.len() + 1 + least / std.num.max(max, 64)), out.len()) { return put_parts(l.delta_for(theirs), max, mut out) }
+    let (size, big) = held(mut parts[last], b.len() - whole, max)
+    let o = Straight { at: 5 }
+    o.raw(mut out, b.view_of()[0..whole])
+    let p = Parts { from: o.at, o: o, max, n: parts.len().to_u32(), size, big, tail: b.view_of()[(whole + RECORDS_NONE)..].to_vec() }
+    p.o.text(mut out, OPENS)
+    let (x, y) = (0u64, 0u64)
+    l.records.for_each { id, blob => if !(has(theirs.records, mut x, id) || has(theirs.retired, mut y, id)) { p.add(mut out, blob) } }
+    p.close(mut out)
+    if p.o.small || p.o.at > 2147483647 { return TOO_SMALL }
+    out[0] = OK
+    std.bytes.store_u32_le_slice(mut out, 1, p.n)
+    p.o.at.to_i32()
+}
+
+/// `Delta.split`'s count for a part of retirements, which takes `long` as JSON: how much is in it, and its biggest
+/// batch that no part has room for.
+fn held(mut d: sync.Delta, long: u64, max: u64) -> (u64, u64) {
+    let (size, big) = (PART, 0u64)
+    for r in d.retired { size += r.id.len() + r.value.len() + 6 }
+    // How long it is without its batches, or with one alone of several. 16 bytes are around the names and the batches;
+    // the port counts 6 with them.
+    let all = std.mem.replace(mut d.batches, std.BTreeMap.new())
+    let b = std.bytes.Bytes.new()
+    if all.len() > 0 { d.write_json(mut b) }
+    let bare = b.len()
+    let one = all.len() == 1
+    all.for_each { name, batch =>
+        let with = long
+        if !one {
+            d.batches.insert(name.clone(), batch.clone())
+            b.clear()
+            d.write_json(mut b)
+            with = b.len()
+            d.batches.clear()
+        }
+        let takes = with - bare - 16 + 6
+        size += takes
+        if PART + takes > max { big = std.num.max(big, takes) }
+    }
+    d.batches = all
+    (size, big)
+}
+
+/// The parts written so far: how many, where the last began, what `Delta.split` counts for it, and how it ends.
+struct Parts { o: Straight, max: u64, n: u32, from: u64, size: u64, big: u64, tail: Vec<u8>, some: bool = false }
+
+fn Parts.close(mut p: Parts, mut out: [u8]) {
+    p.o.raw(mut out, p.tail)
+    p.o.length(mut out, p.from)
+}
+
+fn Parts.add(mut p: Parts, mut out: [u8], blob: str) {
+    let n = blob.len() + 3
+    if p.size + n - p.big > p.max && p.size > PART {
+        p.close(mut out)
+        p.n += 1
+        p.from = p.o.at
+        p.size = PART
+        p.big = 0
+        let end = std.bytes.Bytes.new()
+        end.push_str(CLOSES)
+        p.tail = end.into_vec()
+        p.some = false
+        p.o.text(mut out, OPENS)
+    }
+    if p.some { p.o.text(mut out, ",") }
+    p.some = true
+    p.size += n
+    p.o.quoted(mut out, blob)
+}
+
+/// `{"records":[`, with which a delta without records begins.
+const RECORDS_NONE: u64 = 12
+
+/// What `Delta.split` counts for a part that has nothing in it.
+const PART: u64 = 64
+/// A part's length, written when it is known, and what a delta of records alone begins and ends with.
+const OPENS: str = "\u{0}\u{0}\u{0}\u{0}{\"records\":["
+const CLOSES: str = "],\"retired\":{}}"
 
 @export("vb_mac_vault_log_delta_parts_for_sketch")
 pub fn vb_mac_vault_log_delta_parts_for_sketch(h: u64, sketch: [u8], max_bytes: u64, mut out: [u8]) -> i32 {

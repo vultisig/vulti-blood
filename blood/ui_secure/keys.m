@@ -65,7 +65,7 @@ static int slept; static double longest;
 @end
 @class UiMetalView;
 static void method_types(UiMetalView *v, const char *c);
-@interface UiMetalView : NSView { @public char seen[64]; }
+@interface UiMetalView : NSView { @public char seen[256]; }
 @property (readonly) NSRect bounds; @property (readonly) id inputContext;
 - (NSRect)bounds;
 - (NSPoint)convertPoint:(NSPoint)p fromView:(NSView *)v;
@@ -153,12 +153,47 @@ static bool event_is_close_key(NSEvent *e) { (void)e; return false; }
 static bool menu_bar_perform_key(NSEvent *e, bool skip) { (void)e; (void)skip; return false; }
 static uint32_t translate_mods(NSEventModifierFlags f) { return (uint32_t)f; }
 static uint32_t pack_wheel_mods(NSEventModifierFlags f, NSUInteger a, NSUInteger b, bool p) { (void)f; (void)a; (void)b; (void)p; return 0; }
-enum { TAB = 2, ENTER = 1 };
-static int32_t named_key_code(unsigned short code) { return code == 48 ? TAB : code == 36 ? ENTER : 0; }
+enum { TAB = 9, ENTER = 13 };
+static int32_t named_key_code(unsigned short code) { return code == 48 ? 9 : code == 36 ? 13 : code == 51 ? 127 : code == 49 ? ' ' : code == 126 ? 0xF700 : 0; }
+#define UI_KEY_SPACE ' '
 static uint32_t first_scalar(NSString *s) { return (uint8_t)[s UTF8String][0]; }
-static uint32_t g_secure_dead;
-static void mac_secure_dead_reset(void) {}
-static size_t mac_secure_key_utf8(NSEvent *e, uint8_t out[32]) { out[0] = (uint8_t)[e.characters UTF8String][0]; return 1; }
+static void CFRelease(const void *p) { (void)p; }
+@interface NSString (Units)
+- (unichar)characterAtIndex:(NSUInteger)i;
+@end
+@implementation NSString (Units)
+- (unichar)characterAtIndex:(NSUInteger)i {
+    const char *s = [self UTF8String]; size_t n = strlen(s);
+    for (size_t at = 0; at < n;) {
+        uint32_t c = ui_utf8_scalar_at((const uint8_t *)s, n, at);
+        if (i == 0) return (unichar)(c < 0x10000 ? c : 0xD800 + ((c - 0x10000) >> 10));
+        if (c >= 0x10000 && --i == 0) return (unichar)(0xDC00 + ((c - 0x10000) & 0x3FF));
+        i--; at += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    }
+    return 0;
+}
+@end
+// A keyboard layout made up here: letters and digits by a table, Option and `e` is a dead acute.
+typedef uint32_t UInt32, OptionBits; typedef uint16_t UniChar; typedef unsigned long UniCharCount; typedef int OSStatus; typedef const void *CFDataRef, *TISInputSourceRef;
+typedef struct { int none; } UCKeyboardLayout;
+enum { noErr = 0, shiftKey = 1 << 9, alphaLock = 1 << 10, optionKey = 1 << 11, kUCKeyActionDown = 0, kUCKeyTranslateNoDeadKeysMask = 1, kTISPropertyUnicodeKeyLayoutData = 0 };
+enum { NSEventModifierFlagCapsLock = 1 << 16, NSEventModifierFlagShift = 1 << 17, NSEventModifierFlagOption = 1 << 19 };
+static const char LAYOUT[] = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.";
+static bool no_layout;
+static TISInputSourceRef TISCopyCurrentKeyboardLayoutInputSource(void) { return LAYOUT; }
+static const void *TISGetInputSourceProperty(TISInputSourceRef s, int k) { (void)k; return no_layout ? NULL : s; }
+static const uint8_t *CFDataGetBytePtr(CFDataRef d) { return d; }
+static uint32_t LMGetKbdType(void) { return 0; }
+static OSStatus UCKeyTranslate(const UCKeyboardLayout *l, uint16_t code, int act, UInt32 mods, UInt32 type, OptionBits o, UInt32 *dead, UniCharCount cap, UniCharCount *got, UniChar *u) {
+    (void)l; (void)act; (void)type; (void)cap; *got = 0;
+    bool option = mods & (optionKey >> 8), acute = option && code == 14;
+    if (acute && !(o & kUCKeyTranslateNoDeadKeysMask)) { *dead = 1; return noErr; }
+    if (code != 49 && (code >= sizeof LAYOUT - 1 || !LAYOUT[code])) return noErr;
+    UniChar c = acute ? 0xB4 : code == 49 ? ' ' : (UniChar)LAYOUT[code];
+    if ((mods & (shiftKey >> 8)) && c >= 'a' && c <= 'z') c -= 32;
+    if (*dead) { *dead = 0; if (c == 'e') { u[(*got)++] = 0xE9; return noErr; } u[(*got)++] = 0xB4; if (c == ' ') return noErr; }
+    u[(*got)++] = c; return noErr;
+}
 static bool secure_input;
 static void sync_secure_input(NSWindow *w) { (void)w; secure_input = sh[0].ime_cursor.active == UI_IME_SECURE || sh[1].ime_cursor.active == UI_IME_SECURE; }
 
@@ -202,7 +237,7 @@ static int bad, checks;
 
 // The app: each window has the fields Name (0) and Password (1). Tab and a click go to the password,
 // Enter too, but `slow` frames later, as when the field first has to be drawn or scrolled to.
-static int field[2], due[2], slow, full, button; static char name[2][64], pw[2][64], leaked[64]; static unsigned moves, polls, plain;
+static int field[2], due[2], slow, full, button; static char name[2][256], pw[2][256], leaked[256]; static unsigned moves, polls, plain;
 static void tell(int w) {
     UiImeCursor c = { .active = field[w] == 2 ? 0u : field[w] ? UI_IME_SECURE : 1u, .pad = due[w] > 0 };
     blood_ui_set_ime_cursor((uint64_t)w + 1, &c, 1);
@@ -225,7 +260,7 @@ static void app_takes(int w, const HostEvent *e) {
         if (e->b && field[w] == 1) add(leaked, (char)e->b);
         if (full && e->b == full) field[w] = 1;
     } else if (e->kind == UI_INBOX_EV_TEXT) add(field[w] == 1 ? leaked : name[w], (char)e->b);
-    else if (e->kind == UI_INBOX_EV_KEY && e->a > 32) add(field[w] == 1 ? leaked : name[w], (char)e->a);
+    else if (e->kind == UI_INBOX_EV_KEY && e->a > 32 && e->a < 127) add(field[w] == 1 ? leaked : name[w], (char)e->a);
     else if (e->kind == 3u) moves++;
 }
 // One turn of the app's loop, as `ui.app.Runner` runs it: every window polled, then all of it handled,
@@ -324,6 +359,30 @@ int main(void) {
     CHECK(queued == 20);
     for (int i = 0; i < 100; i++) turn(1);
     CHECK(queued == 0 && strcmp(name[0], "twenty letters of it") == 0 && SEEN(0)[0] == 0 && plain == 0);
+    // A key press can bring a text of its own, which is not what its key types: from programs that type for a person,
+    // all with key code 0. The text counts, as in AppKit's own fields, however long it is.
+    #define SECRET() do { fresh(); field[0] = 1; tell(0); mac_secure_dead_reset(); } while (0)
+    #define TURNS(n) for (int i = 0; i < (n); i++) turn(1)
+    SECRET(); put(0, NSEventTypeKeyDown, "h", 0); put(0, NSEventTypeKeyDown, "9", 0); put(0, NSEventTypeKeyDown, "a", 0); TURNS(6);
+    CHECK(strcmp(pw[0], "h9a") == 0 && leaked[0] == 0 && plain == 0 && SEEN(0)[0] == 0);
+    SECRET(); put(0, NSEventTypeKeyDown, "correct h\xC3\xA9 \xF0\x9F\x94\x91 staple", 0); TURNS(3);
+    CHECK(strcmp(pw[0], "correct h\xC3\xA9 \xF0\x9F\x94\x91 staple") == 0 && leaked[0] == 0);
+    char all[200] = {0}; for (int i = 0; i < 63; i++) all[i] = 'b'; strcat(all, "\xF0\x9F\x94\x91"); for (int i = 0; i < 100; i++) strcat(all, "c");
+    SECRET(); put(0, NSEventTypeKeyDown, all, 0); TURNS(3); CHECK(strcmp(pw[0], all) == 0);
+    // Also under the code of a key that types nothing by itself, and with no layout to ask.
+    SECRET(); put(0, NSEventTypeKeyDown, "xy", 36); put(0, NSEventTypeKeyDown, "z", 49); TURNS(4); CHECK(strcmp(pw[0], "xyz") == 0);
+    SECRET(); no_layout = true; put(0, NSEventTypeKeyDown, "q", 12); TURNS(2); no_layout = false; CHECK(strcmp(pw[0], "q") == 0);
+    // Return as a text is the key.
+    SECRET(); slow = 9; put(0, NSEventTypeKeyDown, "\r", 0); TURNS(1); CHECK(pw[0][0] == 0 && leaked[0] == 0 && due[0] == 8);
+    // Real keys as before: by the layout, with a dead key, whose event brings no text, and capitals.
+    SECRET(); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; put(0, NSEventTypeKeyDown, "e", 14); put(0, NSEventTypeKeyDown, "e", 14);
+    put(0, NSEventTypeKeyDown, "Q", 12); queue[queued - 1]->flags_ = NSEventModifierFlagShift; put(0, NSEventTypeKeyDown, " ", 49); TURNS(10);
+    CHECK(strcmp(pw[0], "\xC3\xA9" "eQ") == 0 && SEEN(0)[0] == 0);
+    // The accent also when the event has it composed; one that waited does not touch a text from a program.
+    SECRET(); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; put(0, NSEventTypeKeyDown, "\xC3\xA9", 14); TURNS(4); CHECK(strcmp(pw[0], "\xC3\xA9") == 0);
+    SECRET(); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; put(0, NSEventTypeKeyDown, "e", 0); put(0, NSEventTypeKeyDown, "e", 14); TURNS(6); CHECK(strcmp(pw[0], "ee") == 0);
+    // An arrow types nothing.
+    SECRET(); put(0, NSEventTypeKeyDown, "\xEF\x9C\x80", 126); TURNS(2); CHECK(pw[0][0] == 0);
     // With nothing held back the loop sleeps as before.
     fresh(); turn(1); CHECK(slept == 1 && longest > 0.015);
     // The other window has handled a key and is polled second: the next key does not wait for a sleep.

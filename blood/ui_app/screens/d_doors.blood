@@ -23,10 +23,17 @@ pub struct Table {
     bell: Option<ui_shell.bell.Bell> = .None
     /// Where the SSH agent's socket is to be; "": the agent is off.
     ssh: str = ""
+    /// Another process answers on one of the sockets: that one was left alone, and its helpers reach the other process.
+    taken: bool = false
 }
 
 /// What the sockets' thread and the app share (`d` below). Everything in it is wiped as it goes. `end` it after `run`.
 pub fn desk() -> std.sync.Shared<std.sync.Mutex<Table>> { std.sync.Shared.new_mutex<Table>(Table { next: 1, asks: [], done: [], closed: false, waker: .None }) }
+
+/// Another process has a socket of these: the window is told, once for each time.
+fn note_taken(d: std.sync.Shared<std.sync.Mutex<Table>>) needs { std.os.Libc } { ui_shell.bell.ring(d.with_mutex { mut t => t.taken = true; t.bell }) }
+/// Whether that was so since the last look.
+pub fn was_taken(d: std.sync.Shared<std.sync.Mutex<Table>>) -> bool { d.with_mutex { mut t => std.mem.replace(mut t.taken, false) } }
 
 /// Before `run`.
 pub fn rings(d: std.sync.Shared<std.sync.Mutex<Table>>, bell: Option<ui_shell.bell.Bell>) { d.with_mutex { mut t => t.bell = bell } }

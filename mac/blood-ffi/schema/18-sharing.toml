@@ -136,6 +136,7 @@ name = "shared_logins"
 doc = "SECRET."
 params = [{ name = "state", type = "SharedState" }, { name = "entries", type = "list<Entry>" }]
 result = "list<Entry>"
+room = "entries"
 
 [[functions]]
 name = "shared_blobs"
@@ -187,6 +188,7 @@ throws = "MacError"
 name = "seal_share_package"
 params = [{ name = "member_key", type = "bytes" }, { name = "package", type = "SharePackage" }]
 result = "bytes"
+room = "package"
 throws = "MacError"
 
 [[functions]]

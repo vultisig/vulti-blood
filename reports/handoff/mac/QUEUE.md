@@ -72,7 +72,7 @@ anywhere.
     without your three lines and rerun `sysprobe check`.
 11. **Toolkit, accessibility part**: `reports/handoff/mac/ui/a11y.md`
     parts 1 and 2 only (they need no person), vultisig/blood
-    `vulti/ui-all` at `969c6db7` or later, with vulti-blood main pulled (NOT `5480e506` or `7b05d1b8`, which has a
+    `vulti/ui-all` at `d494b014` or later, with vulti-blood main pulled (NOT `5480e506` or `7b05d1b8`, which has a
     known fault and does not build with today's vulti-blood main), probe in `mac/ui-probes/a11y/`. Expect
     compile errors: no Objective-C there and not `ax.swift` either has met
     Apple's headers. Answer its two questions: does VoiceOver's scroll
@@ -130,7 +130,7 @@ anywhere.
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
 16. **Toolkit, secure part**: `reports/handoff/mac/ui/secure.md`,
-    vultisig/blood `vulti/ui-all` at `969c6db7` (after pulling vulti-blood main:
+    vultisig/blood `vulti/ui-all` at `d494b014` (after pulling vulti-blood main:
     system, secure and accessibility together; NOT `e9630447`, which the
     probe on main no longer builds against). Entry 11's accessibility
     steps use this same commit. It needs the fork's compiler and a std
@@ -178,7 +178,7 @@ anywhere.
     the table whole, also where Blood loses. Step 5 is partly for a person.
     This entry comes before 12 to 17 if you have to choose: the screens'
     design waits for its answer.
-19. **Toolkit, system part again**: `vulti/ui-all` at `969c6db7` holds
+19. **Toolkit, system part again**: `vulti/ui-all` at `d494b014` holds
     system, secure and accessibility together, with the Mac's three lines
     of entry 3 in it and new Mac code never compiled with Apple's SDK
     (Cmd+Q apart from closing, Dock click reopens, windows keep their
@@ -297,7 +297,7 @@ anywhere.
     asked ("Needs the owner"). Change no setting.
 30. **What is left in memory after Lock, the Swift app and ours**
     (`reports/handoff/mac/ui/secure.md`, part 4 and step 13; main at
-    `066a0aca` or later, toolkit `vulti/ui-all` `969c6db7`).
+    `066a0aca` or later, toolkit `vulti/ui-all` `d494b014`).
     `blood/ui_secure/left.c` counts known TEST texts in a running program
     and prints counts only; it refuses anything under /Applications. Run
     it on the Swift build with the test vault of first-build-probe-3, then
@@ -325,6 +325,51 @@ anywhere.
     unless the owner is there. No profile needed. Everything is under
     `org.vulti.blood.probe.device` and a temporary folder; nothing of the
     real app's group, service or files is read or written.
+33. **Secret fields and what programs type into them** (toolkit
+    `vulti/ui-all` at `d494b014`; `reports/handoff/mac/ui/secure.md`
+    step 1, `probe.sh check` (46 lines now) and part 5; then part 4 and
+    step 13, which entry 16 did not reach). Part 5 also puts the same
+    posted events into an `NSSecureTextField` beside ours: write what
+    each field ends up holding (lengths only).
+34. **Thank you for entries 13 to 27** (cloud, 02:32 UTC): read, and each
+    finding is with the session that owns it. Please write later results
+    under "Done" here as well as in their reports. Do NOT start the
+    Blood screens app from a bundle until the cloud names the commit
+    that gives it its own folder, keychain service and sockets
+    (your finding 1). Reruns will be queued as mends land: a11y
+    (`run.sh`, `mac_smoke_tests`), render, the 25 kB one way, the
+    app's own map address, "mail" with the compiler's arm64 mend.
+35. **System probe again** (toolkit `vulti/ui-all` at `d494b014`, main
+    `6da30e0f` or later, NOT `fc9d22a4`): `build.sh`, then `sysprobe
+    check`: expected "49 ok, 0 failed" (the dragged picture now reaches
+    another program; the mark is no longer kept by the search). Then
+    `parts .. upload` (`system.md` section 4), the WHOLE output: it now
+    has a third way for new glyphs (no GPU pass, a shared texture; the
+    first line says "unified memory: 1/0") and, under every step that
+    drew, the last frame's times split (nextDrawable, encoding, commit,
+    kernel, GPU). The probe's new lines were not compiled with Apple's
+    SDK: a compile error there is a result; write it with its text.
+36. **Render, third run: the four mends** (toolkit branch
+    `vulti/ui-render` at `0c65b09f`, which holds `vulti/ui-all`
+    `d494b014`; `reports/handoff/mac/ui/render.md` section 5c). None of
+    it has been compiled on a Mac. What decides: it compiles as written;
+    60 first launches with 0 double arcs; late frames in `push` 0 or 1;
+    `ring` at about 120 pictures a second. This run decides whether the
+    branch goes into `vulti/ui-all`, so it comes BEFORE 29 to 32 if you
+    have not begun them. Step 7 (a cap of 60 Hz for `spin`) last.
+37. **The Blood screens app under its own names** (your finding 1,
+    mended; main `024aee51` or later; `reports/handoff/mac/ui/shell.md`
+    section 8, seven steps, with the signed Vulti Blood app LEFT RUNNING:
+    read the names before the first start). Bundle ONLY with
+    `bundle.sh --screens` ("Vulti Blood Screens",
+    `org.vulti.blood.screens`); in a bundle of any other id the program
+    ends with code 3 before it touches anything. Check before and after
+    that the signed app's sockets and files are the same. Then section 9:
+    `apple` (57 methods), `words` beside the Swift, `notice`,
+    `account-door`, `windows share`, `windows share-away`, `overwritten`.
+    Still shared with the first app: the Bonjour type `_vultiblood._tcp`
+    and the browser extension's id, so keep the extension out of the
+    bundle and `VULTI_NET` unset unless a step says otherwise.
 
 ## Done
 

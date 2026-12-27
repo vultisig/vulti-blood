@@ -154,7 +154,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
             let went: Result<(), app.call.Fault> = try {
                 let x = app.shares.state(w.s.open)
                 if x.place("a1").is_none() { x.members.push(app.share_tests.member("a1", "Eve's phone")); app.shares.change(mut w.s.open, x, w.s.now)?; w.s.fill() }
-                w.s.sharing.given = .Some(app.shares.reckon(w.s.open.version, app.shares.state(w.s.open), app.shares.entries_frame(w.s.open.contents.entries))?)
+                w.s.sharing.given = .Some(app.shares.reckon(w.s.open.version, app.shares.state(w.s.open), app.shares.entries_frame(w.s.open.contents.entries), w.s.now, std.BTreeMap.new())?)
             }
             if went is .Err(e) { return e.why }
             page(mut w, if name == "Sharing" { .Sharing { page: .Share } } else if name == "a kind to share" { .Sharing { page: .ShareKind { kind: "login", member: "" } } } else { .Sharing { page: .Member { id: "a1" } } })

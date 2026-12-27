@@ -46,21 +46,57 @@ test "only the caller that is let in gets through; the others are closed unread"
     } }
 }
 
-test "a dead app's socket is replaced, and only this account can come near" {
+test "a dead app's socket is replaced, a living one's is left alone, and only this account can come near" {
     provide { std.sys.Host } { provide { std.os.Libc } {
         let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
         let own = "${dir.path()}/own"
         let path = "$own/a.sock"
-        let box = std.hot.box_new<Seen>(Seen { lets: [], asked: 0 })
-        provide { ui_shell.peer.Code.Listed(box) } {
-            let first = open(path, ui_shell.peer.Check.bundled("/exe", "x"))?
+        let _ = try std.sys.Fs.create_dir_mode(own, 0o700)
+        // As a crash leaves it: the file is there, and nobody listens.
+        let dead = std.os.unix_listen_with_mode(path, 8, 0o600)?
+        std.os.close_quiet(move dead)
+        assert std.sys.Fs.exists(path)?
+        {
+            let first = listening(path)?
             defer first.close()
-            let second = open(path, ui_shell.peer.Check.bundled("/exe", "x"))?
-            defer second.close()
             assert std.sys.Fs.stat(own)?.mode & 0o777 == 0o700
             assert std.sys.Fs.stat(path)?.mode & 0o777 == 0o600
+            let was = std.sys.Fs.stat(path)?.file_id()
+            for _ in 0..12 {
+                // Also when its backlog is full.
+                match move try listening(path) { .Ok(l) => { l.close(); assert false }, .Err(e) => assert e.code == std.os.EADDRINUSE }
+                assert std.sys.Fs.stat(path)?.file_id() == was
+            }
         }
+        assert !(std.sys.Fs.exists(path)?)
+        // A file that is no socket goes, as in the Swift.
+        std.sys.Fs.write(path, [1])?
+        let third = listening(path)?
+        third.close()
+    } }
+}
+
+test "whoever closes takes away its own socket, not one that came in its place" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        // Bound at one name and moved away: what comes in its place is another file.
+        let first = listening(path)?
+        let moved = try std.sys.Fs.rename(path, "$path.old")
+        let second = try listening(path)
+        first.close()
+        assert moved is .Ok(_)
+        match move second {
+            .Ok(l) => {
+                defer l.close()
+                let c = std.os.unix_connect(path)?
+                std.os.close_quiet(move c)
+            }
+            .Err(_) => assert false
+        }
+        assert !(std.sys.Fs.exists(path)?)
     } }
 }
 

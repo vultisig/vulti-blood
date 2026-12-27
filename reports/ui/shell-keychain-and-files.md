@@ -10,7 +10,7 @@ Compiled for macos-arm64 up to Apple's linker, tested on Linux over made-up keyc
 | | |
 |---|---|
 | The disk: `app.places.Two(own, group)` (`core/places`) | On disk the Swift's layout; the app's names stay. `main/x` is `x` in the group's folder. AutoFill's library uses the same layer |
-| The keys: `app.device_keys.Real(all, mine, own, shared)` (`core/device_keys`) | over `ui_keys` and the keychain. `on_mac/keys_mac` has Touch ID (`Touch`), the two stores (`own()` is `org.vulti.blood`, `shared()`) and the two folders (`folders(home)`) |
+| The keys: `app.device_keys.Real(all, mine, own, shared)` (`core/device_keys`) | over `ui_keys` and the keychain. `on_mac/keys_mac` has Touch ID (`Touch`), the two stores (`own()` is `app.own_name.ID`, `shared()`) and the two folders (`folders(home)`) |
 | One time for the slots: `app.places.even()` | creation, modification and access time, by `setattrlist` (`ui_shell.times`) |
 | CryptoKit's Swift file | `workspace.sh` builds it on a Mac and puts `ui_keys` beside the app, so the app's own build links it |
 
@@ -95,7 +95,13 @@ First the data-protection keychain, then the login keychain if the build has no 
 
 ## Files
 
-Folders: **S** = `~/Library/Application Support/Vulti` (`Storage.swift:265-268`), here `Vulti Blood`. **G** = the app group's folder (`MacShared.swift:43-48`), here of `243DQ8379V.org.vulti.blood.shared`.
+Folders: **S** = `~/Library/Application Support/Vulti` (`Storage.swift:265-268`), here `app.own_name.NAME`. **G** = the app group's folder (`MacShared.swift:43-48`), here of `243DQ8379V.<app.own_name.SHARED>`.
+
+**The names (`core/own_name.blood`, 2026-12-27).** All of them are in that one file: `Vulti Blood Screens`, `org.vulti.blood.screens`, `….shared`, `com.vulti.blood.screens.host`. So the app of the screens shares nothing with the first experiment app until the owner says that it
+replaces it; then the four lines change and nothing else. A bundle of another id is refused at the start, and a group of another app counts as none. **Still in common with the first app:** the Bonjour type `_vultiblood._tcp`, and the browser extension's id.
+
+**Sockets.** The Swift removes whatever socket is at its place. Here one that answers is left alone (`ui_shell.door.listening`, EADDRINUSE), the app goes on without that door and says so in English (`app.system.TAKEN`): **a text that i18n does not have, for the owner.** At the end the app
+removes only the socket it made. Two apps that start in the same moment can still miss each other.
 Without the group G is S (`Storage.swift:244`). Every write is whole or not at all (`.atomic`); `Folder` does that too. The Swift also asks for iOS file protection on most of them; on a Mac I know of no effect.
 
 | Swift | Folder | Line | Name in Blood |

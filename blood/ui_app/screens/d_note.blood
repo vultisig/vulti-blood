@@ -1,0 +1,486 @@
+// A note on a page of its own (`NotePage` and `NoteFormatBar`, apple/Shared/UI/NoteEditor.swift 1134 to 1397): the text, saved as it is typed, a
+// second and a half after the last key and when it is left; one that is left empty goes. Its rules are `app.note_text`.
+//
+// STAND-IN for the text itself, in place of the Mac's own text view: it is typed at a cursor that the arrows move, and drawn line by line with its
+// marks hidden. What a key, a button or a click does is the same `app.note_text` in both.
+namespace app
+
+/// Of the note that is open. SECRET.
+pub struct Note {
+    on: bool = false
+    /// Its entry; "" until a new one is first saved. `there`: the vault has shown it.
+    id: str = ""
+    there: bool = false
+    folder: str = ""
+    text: Vec<u16> = []
+    saved: str = ""
+    sel: u64 = 0
+    sel_len: u64 = 0
+    /// Each change's number: what waits to save is for the last one alone.
+    stamp: u64 = 0
+    /// The pictures' entries that were added on this page.
+    added: Vec<str> = []
+    picking: bool = false
+}
+pub fn Note.wipe(mut n: Note) { for i in 0..n.text.len() { n.text[i] = 0 }; std.text.zeroize(mut n.saved); n = Note {} }
+
+pub enum NoteMsg {
+    New
+    Typed { text: str }
+    Return
+    Backspace
+    Step { back: bool }
+    All
+    /// A button of the bar.
+    Tool { tool: Tool }
+    Tick { box: u64 }
+    Link { at: u64, len: u64 }
+    /// Typing has stopped, since the change of that number.
+    Still { stamp: u64 }
+    More
+    Delete
+}
+@derive(Copy, Eq) pub enum Tool { Heading, Bold, Italic, Strike, Check, Bullet, Number, Quote, Code, Link, Table, Picture }
+
+/// NoteEditor.swift 1355 to 1366: a name, a sign, and the key that does it with Command, and with Shift too.
+const TOOLS: [(Tool, str, str, u32, bool); 12] = [
+    (Tool.Heading, "Heading", "textformat.size", 0, false), (Tool.Bold, "Bold", "bold", 98, false), (Tool.Italic, "Italic", "italic", 105, false)
+    (Tool.Strike, "Strikethrough", "strikethrough", 120, true), (Tool.Check, "Checklist", "checklist", 108, true), (Tool.Bullet, "Bulleted list", "list.bullet", 55, true)
+    (Tool.Number, "Numbered list", "list.number", 56, true), (Tool.Quote, "Quote", "text.quote", 39, false), (Tool.Code, "Code", "chevron.left.forwardslash.chevron.right", 0, false)
+    (Tool.Link, "Link", "link", 107, false), (Tool.Table, "Table", "tablecells", 0, false), (Tool.Picture, "Picture", "photo", 0, false)
+]
+/// A second and a half.
+const STILL: i64 = 1500000000
+/// Where a note's pictures are kept among the files, and how large they are made.
+const NOTE_PICTURES: str = "Note pictures"
+const NOTE_SIDE: u64 = 2048
+pub const MENU_NOTE: u8 = 9
+
+// --------------------------------------------------------------- the page
+
+/// Whether the page that is on is a note's, and its entry when it has one.
+enum NotePage { None, New, Of { at: u64 } }
+fn App.note_page(s: App) -> NotePage {
+    if s.path.is_empty() || !s.open.there() { return .None }
+    if s.path[s.path.len() - 1] == (Page.Items { page: .NewNote }) { return .New }
+    if s.page_entry() is .Some(i) { if is_note(s.open.contents.entries[i]) { return .Of { at: i } } }
+    .None
+}
+fn is_note(e: vault.entry.Entry) -> bool { if e.item is .Some(it) { it.kind == item.NOTE } else { false } }
+
+/// After each message: a note's page that has come on is opened, and one that has gone is saved.
+fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
+    let page = s.note_page()
+    if s.items.note.on {
+        let same = match page {
+            .None => false
+            .New => s.items.note.id.is_empty() || !s.items.note.there
+            .Of { at } => s.open.contents.entries[at].id == s.items.note.id
+        }
+        if !same { leave_note(mut s) }
+        else {
+            // The vault holds one that was added since.
+            if !s.items.note.added.is_empty() { want_note_pictures(mut s) }
+            if !s.items.note.id.is_empty() && !s.items.note.there && s.entry(s.items.note.id).is_some() { s.items.note.there = true }
+            // Saved for the first time: from here on it is its entry's page.
+            if page is .New && s.items.note.there { let id = s.items.note.id.clone(); let last = s.path.len() - 1; s.path[last] = .Entry { id } }
+        }
+    }
+    if s.items.note.on || page is .None { return }
+    let n = Note { on: true, folder: if s.items.files { s.items.folder.clone() } else { "" } }
+    if page is .Of { at } {
+        let e = s.open.contents.entries[at]
+        let name = if e.item is .Some(it) { it.title.clone() } else { "" }
+        let t = app.note_text.opening(name, e.notes)
+        n.id = e.id.clone()
+        n.there = true
+        n.text = app.note_text.units(t)
+        n.saved = e.notes.clone()
+        n.sel = app.note_text.caret(n.text, n.text.len(), 0)
+        std.text.zeroize(mut t)
+    }
+    s.items.note = n
+    want_note_pictures(mut s)
+    c.focus(note_field())
+}
+fn note_field() -> ui.Id { ui.key("root").child("note").child("text") }
+
+/// `NotePage.leave`: what is left unsaved is saved by the work after this turn, with the note taken off the page.
+fn leave_note(mut s: App) {
+    let n = std.mem.replace(mut s.items.note, Note {})
+    s.todo.push(.Items { work: .LeaveNote { note: move n } })
+}
+
+/// Lock, however it comes: what is typed goes into the vault first.
+fn note_locks(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if s.items.note.on { leave_note(mut s) }
+    let rest: Vec<Do> = []
+    for d in move std.mem.replace(mut s.todo, []) {
+        match move d {
+            .Items { work } => match move work { .LeaveNote { note } => { let _ = try left_note(mut s, move note); s.settle() }, w => rest.push(.Items { work: move w }) }
+            x => rest.push(move x)
+        }
+    }
+    s.todo = move rest
+}
+
+fn on_note(mut s: App, move msg: NoteMsg, mut c: ui.Cmds<Msg>) {
+    match move msg {
+        .New => { s.menu = 0; if s.open.there() { s.path.push(.Items { page: .NewNote }) }; return }
+        .More => { s.menu = if s.menu == MENU_NOTE { 0 } else { MENU_NOTE }; return }
+        .Delete => { s.menu = 0; if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } }; return }
+        .Still { stamp } => { if s.items.note.on && stamp == s.items.note.stamp { s.todo.push(.Items { work: .KeepNote }) }; return }
+        m => note_does(mut s, move m, mut c)
+    }
+}
+
+/// What is typed, pressed or clicked in the text.
+fn note_does(mut s: App, move msg: NoteMsg, mut c: ui.Cmds<Msg>) {
+    let n = s.items.note
+    if !n.on { return }
+    let (at, len) = (std.num.min(n.sel, n.text.len()), std.num.min(n.sel_len, n.text.len() - std.num.min(n.sel, n.text.len())))
+    let e: Option<app.note_text.Edit> = match move msg {
+        .Typed { text } => { let w = app.note_text.units(text.replace("\r", "")); let k = w.len(); .Some(app.note_text.Edit { at, len, with: w, sel: at + k }) }
+        .Return => if len == 0 { .Some(app.note_text.newline(n.text, at) ?? app.note_text.Edit { at, len, with: [10], sel: at + 1 }) } else { .Some(app.note_text.Edit { at, len, with: [10], sel: at + 1 }) }
+        .Backspace => if len > 0 { .Some(app.note_text.Edit { at, len, with: [], sel: at }) } else if at == 0 { return } else { .Some(app.note_text.backspace(n.text, at) ?? app.note_text.Edit { at: before(n.text, at), len: at - before(n.text, at), with: [], sel: before(n.text, at) }) }
+        .Step { back } => {
+            let to = if len > 0 { if back { at } else { at + len } } else if back { before(n.text, at) } else { after(n.text, at) }
+            s.items.note.sel = app.note_text.caret(n.text, to, at)
+            s.items.note.sel_len = 0
+            return
+        }
+        .All => { let all = n.text.len(); s.items.note.sel = 0; s.items.note.sel_len = all; return }
+        .Tick { box } => app.note_text.tick(n.text, box, at, len)
+        .Link { at: from, len: most } => {
+            if from + most <= n.text.len() && app.note_text.openable(n.text[from..from + most]) { s.todo.push(.Items { work: .NoteLink { url: app.note_text.text(n.text[from..from + most]) } }) }
+            return
+        }
+        .Tool { tool } => match tool {
+            .Heading => .Some(app.note_text.line(n.text, at, len, .Heading)), .Check => .Some(app.note_text.line(n.text, at, len, .Check)), .Bullet => .Some(app.note_text.line(n.text, at, len, .Bullet))
+            .Number => .Some(app.note_text.line(n.text, at, len, .Number)), .Quote => .Some(app.note_text.line(n.text, at, len, .Quote))
+            .Bold => .Some(app.note_text.wrap(n.text, at, len, "**")), .Italic => .Some(app.note_text.wrap(n.text, at, len, "*")), .Strike => .Some(app.note_text.wrap(n.text, at, len, "~~"))
+            .Code => .Some(app.note_text.code(n.text, at, len)), .Link => .Some(app.note_text.link(n.text, at, len)), .Table => .Some(app.note_text.table(n.text, at, len))
+            .Picture => { pick_note_picture(mut s); return }
+        }
+        _ => return
+    }
+    if e is .Some(x) { note_edit(mut s, x, mut c) }
+}
+fn before(t: [u16], at: u64) -> u64 { if at >= 2 && std.utf16.is_low_surrogate(t[at - 1]) && std.utf16.is_high_surrogate(t[at - 2]) { at - 2 } else if at > 0 { at - 1 } else { 0 } }
+fn after(t: [u16], at: u64) -> u64 { if at + 1 < t.len && std.utf16.is_high_surrogate(t[at]) && std.utf16.is_low_surrogate(t[at + 1]) { at + 2 } else { std.num.min(at + 1, t.len) } }
+
+fn note_edit(mut s: App, e: app.note_text.Edit, mut c: ui.Cmds<Msg>) {
+    let old = std.mem.replace(mut s.items.note.text, [])
+    s.items.note.text = e.on(old)
+    for i in 0..old.len() { old[i] = 0 }
+    s.items.note.sel = e.sel
+    s.items.note.sel_len = e.sel_len
+    note_changed(mut s, mut c)
+}
+fn note_changed(mut s: App, mut c: ui.Cmds<Msg>) {
+    s.items.note.stamp += 1
+    c.after(std.time.Duration { ns: STILL }, .Items { msg: .Note { msg: .Still { stamp: s.items.note.stamp } } })
+    want_note_pictures(mut s)
+}
+
+// ---------------------------------------------------------------- saving
+
+fn no_words(t: str) -> bool { t.trim().is_empty() }
+
+/// Typing has stopped (`commit`).
+fn keep_note(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let n = std.mem.replace(mut s.items.note, Note {})
+    if !n.on { return }
+    let went: Result<(), app.call.Fault> = try save_note(mut s, mut n)
+    s.items.note = n
+    if went is .Err(e) { fail e }
+}
+
+/// The page is left (`leave`).
+fn left_note(mut s: App, move note: Note) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let n = note
+    defer n.wipe()
+    if !s.open.there() { return }
+    let t = app.note_text.text(n.text)
+    defer std.text.zeroize(mut t)
+    if no_words(t) {
+        let ids = n.added.clone()
+        if s.entry(n.id) is .Some(i) { delete_note(mut s, i, ids) } else { drop_pictures(mut s, ids, n.id) }
+        return
+    }
+    // One change for both, so that neither waits for the other.
+    let shown = app.note_text.pictures(t)
+    let gone_: Vec<str> = []
+    for x in n.added { if !shown.contains(x) { gone_.push(x.clone()) } }
+    let all = unused_pictures(s, gone_, n.id)
+    if note_entry(mut s, mut n)? is .Some(e) { all.push(e) }
+    if !all.is_empty() { s.change(move all, .Nothing) }
+}
+
+fn save_note(mut s: App, mut n: Note) needs { key_shares.Vc } fails { app.call.Fault } {
+    if note_entry(mut s, mut n)? is .Some(e) { s.change([move e], .Nothing) }
+}
+
+/// The entry as it is to be now; none when nothing changed, or when another device deleted it. A new one has its id from here on.
+fn note_entry(mut s: App, mut n: Note) -> Option<vault.entry.Entry> needs { key_shares.Vc } fails { app.call.Fault } {
+    let t = app.note_text.text(n.text)
+    if t == n.saved { std.text.zeroize(mut t); return .None }
+    let title = app.note_text.title(t)
+    if s.entry(n.id) is .Some(i) {
+        // `Items.edited`: what a note has not goes.
+        let x = s.open.contents.entries[i].clone()
+        x.updated_at = std.num.max(s.now, x.updated_at + 1)
+        if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; j.title = title; x.item = .Some(j) }
+        std.text.zeroize(mut x.notes)
+        x.notes = t.clone()
+        s.open.note_used(n.id, s.now)
+        std.text.zeroize(mut n.saved)
+        n.saved = t
+        return .Some(x)
+    }
+    if n.there || no_words(t) { std.text.zeroize(mut t); return .None }
+    if n.id.is_empty() { n.id = new_id()? }
+    let e = vault.entry.Entry { id: n.id.clone(), notes: t.clone(), created_at: s.now, updated_at: s.now, item: .Some(vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: n.folder.clone() }) }
+    s.open.note_used(n.id, s.now)
+    std.text.zeroize(mut n.saved)
+    n.saved = t
+    .Some(e)
+}
+
+/// The note goes, and with it its pictures that no other note shows.
+fn delete_note(mut s: App, i: u64, also: Vec<str>) {
+    let id = s.open.contents.entries[i].id.clone()
+    let all: Vec<vault.entry.Entry> = [gone(s.open.contents.entries[i], s.now)]
+    for x in unused_pictures(s, with_shown(s.open.contents.entries[i].notes, also), id) { all.push(x.clone()) }
+    s.change(move all, .Nothing)
+}
+fn with_shown(notes: str, also: Vec<str>) -> Vec<str> { let out = app.note_text.pictures(notes); for x in also { if !out.contains(x) { out.push(x.clone()) } }; out }
+
+/// Of these pictures those that no note but `of` shows, as deleted now (`deletePictures`).
+fn unused_pictures(s: App, ids: Vec<str>, of: str) -> Vec<vault.entry.Entry> {
+    let out: Vec<vault.entry.Entry> = []
+    if ids.is_empty() { return out }
+    let used: Vec<str> = []
+    for e in s.open.contents.entries { if is_note(e) && e.id != of && !e.deleted { for x in app.note_text.pictures(e.notes) { used.push(x.clone()) } } }
+    for id in ids {
+        if used.contains(id) { continue }
+        if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file.is_some() && !s.open.contents.entries[k].deleted { out.push(gone(s.open.contents.entries[k], s.now)) } }
+    }
+    out
+}
+fn drop_pictures(mut s: App, ids: Vec<str>, of: str) { let all = unused_pictures(s, ids, of); if !all.is_empty() { s.change(move all, .Nothing) } }
+
+/// For Delete, of any entry: what goes with a note.
+fn gone_with_note(s: App, i: u64) -> Vec<vault.entry.Entry> {
+    let e = s.open.contents.entries[i]
+    if !is_note(e) { return [] }
+    let also: Vec<str> = if s.items.note.id == e.id { s.items.note.added.clone() } else { [] }
+    unused_pictures(s, with_shown(e.notes, also), e.id)
+}
+
+// -------------------------------------------------------------- its pictures
+
+/// One at a time, from Photos.
+fn pick_note_picture(mut s: App) {
+    if s.items.note.picking || !s.items.note.on { return }
+    s.items.note.picking = true
+    s.ask(.Vault, .Photos { most: 1 }, .Items { wanted: .NotePicture { step: 0 } })
+}
+
+/// The photo, then its pixels at 2048 at most, then those as a JPEG that says nothing else (`addPicture`).
+fn note_picture_came(mut s: App, step: u8, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
+    if !s.items.note.on { app.host.wipe(move a); return }
+    match move a {
+        .Cancelled => { s.items.note.picking = false; return }
+        .Photos { photos } => {
+            let p = move photos
+            if !p.files.is_empty() {
+                let image = try { p.files.remove(0)? } catch { _ => return }
+                for f in mut p.files { f.zeroize() }
+                s.ask(.Vault, .Pixels { image: move image, side: NOTE_SIDE }, .Items { wanted: .NotePicture { step: 1 } })
+                return
+            }
+        }
+        .Pixels { pixels } => { s.ask(.Vault, .Jpeg { pixels: move pixels }, .Items { wanted: .NotePicture { step: 2 } }); return }
+        .Bytes { bytes } => { let _ = s.start(.Vault, .Items { job: .SealNotePicture { photos: [move bytes], now: s.now } }); return }
+        x => app.host.wipe(move x)
+    }
+    s.items.note.picking = false
+    fail app.call.Fault { tag: app.call.OTHER, why: s.t("The picture could not be read") }
+}
+
+/// Sealed: its entry, and its mark at the cursor.
+fn note_picture_sealed(mut s: App, move files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let f = move files
+    s.items.note.picking = false
+    if fault is .Some(e) { fail e.clone() }
+    if !s.items.note.on || !s.open.there() || f.is_empty() { forget_sealed(mut f); return }
+    let id = try { new_id()? } catch { e => { forget_sealed(mut f); fail e } }
+    let g = f[0].clone()
+    g.folder = NOTE_PICTURES.clone()
+    for x in mut f { app.session.wipe_file(mut x) }
+    s.change_one(vault.entry.Entry { id: id.clone(), created_at: s.now, file: .Some(move g) }, .Nothing)
+    s.items.note.added.push(id.clone())
+    let n = s.items.note
+    let e = app.note_text.picture(n.text, std.num.min(n.sel, n.text.len()), std.num.min(n.sel_len, n.text.len() - std.num.min(n.sel, n.text.len())), id)
+    // No message is at hand here: the next turn saves it, as typing would.
+    let old = std.mem.replace(mut s.items.note.text, [])
+    s.items.note.text = e.on(old)
+    for i in 0..old.len() { old[i] = 0 }
+    s.items.note.sel = e.sel
+    s.items.note.sel_len = 0
+    s.todo.push(.Items { work: .KeepNote })
+}
+
+/// Those that the note shows and that are here.
+fn want_note_pictures(mut s: App) {
+    let t = app.note_text.text(s.items.note.text)
+    let ids = app.note_text.pictures(t)
+    std.text.zeroize(mut t)
+    for id in ids { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Note, g) } } }
+}
+
+// ---------------------------------------------------------------- drawn
+
+fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let n = s.items.note
+    let name = { let t = app.note_text.text(n.text); let x = app.note_text.title(t); std.text.zeroize(mut t); if x.is_empty() { s.t("Note") } else { x } }
+    v.col("note", ui.Box.fill()) { mut v =>
+        for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Up)
+            app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, c.text)
+            v.describe_heading()
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            if s.page_entry().is_some() { app.look.menu_icon(mut v, "more", s.t("More"), "ellipsis.circle", c.primary, .Items { msg: .Note { msg: .More } }) }
+        }
+        draw_tools(s, mut v, c)
+        note_box(s, mut v, c)
+    }
+}
+
+/// `NoteFormatBar`: twelve of 40 by 34, 2 between them; narrower where the window is, which the Swift scrolls.
+fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
+    v.row("tools", ui.Box { gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
+        for t in TOOLS {
+            v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 34.0 } }) { mut v =>
+                let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
+                v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
+                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", t.2, app.look.BODY, c.primary) }
+            }
+        }
+    }
+}
+
+/// STAND-IN for the Mac's text view.
+fn note_box(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let n = s.items.note
+    v.stack("text", ui.Box.fill()) { mut v =>
+        v.scroll("in", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets.xy(28.0, 20.0) }) { mut v =>
+            let (at, i) = (0u64, 0u64)
+            while at < n.text.len() || i == 0 {
+                let l = app.note_text.line_at(n.text, at)
+                note_line(s, mut v, i, l, c)
+                i += 1
+                if l.next == at || l.next >= n.text.len() && l.next == l.to { break }
+                at = l.next
+                // A line feed at the end begins a line more.
+                if at == n.text.len() { note_line(s, mut v, i, app.note_text.line_at(n.text, at), c); break }
+            }
+        }
+    }
+    v.on_input { move e =>
+        match move e.kind {
+            .Text { text } => ui.Reply.Send(.Items { msg: .Note { msg: .Typed { text: text.clone() } } })
+            .Key { key, .. } => if e.mods.cmd || e.mods.ctrl { if key == (ui.KeyIn.Char { ch: 97 }) { ui.Reply.Send(.Items { msg: .Note { msg: .All } }) } else { ui.Reply.Pass } } else { match key {
+                .Space => ui.Reply.Send(.Items { msg: .Note { msg: .Typed { text: " " } } })
+                .Enter => ui.Reply.Send(.Items { msg: .Note { msg: .Return } })
+                .Backspace => ui.Reply.Send(.Items { msg: .Note { msg: .Backspace } })
+                .Left => ui.Reply.Send(.Items { msg: .Note { msg: .Step { back: true } } })
+                .Right => ui.Reply.Send(.Items { msg: .Note { msg: .Step { back: false } } })
+                _ => ui.Reply.Pass
+            } }
+            .Down { button: .Left, .. } => ui.Reply.Take
+            _ => ui.Reply.Pass
+        }
+    }
+    // A group, for it holds boxes, links and pictures of its own.
+    v.describe_role(.Group)
+    v.describe_name(s.t("Text"))
+}
+
+/// A line as it is meant: its marks hidden, what stands for its own mark before it, a picture in place of its line.
+fn note_line(s: App, mut v: ui.View<Msg>, i: u64, l: app.note_text.Line, c: app.look.Ink) {
+    let n = s.items.note
+    let off: Vec<bool> = []
+    for _ in l.from..l.to { off.push(false) }
+    let (drawn, heading, inset, box, mono, soft, struck) = (0u32, 0u32, 0u32, 0u32, false, false, false)
+    let links: Vec<(u64, u64, u64, u64)> = []
+    let picture: Option<str> = .None
+    for x in app.note_text.looks_at(n.text, l.from) {
+        let whole = x.at.to_u64() == l.from && x.len.to_u64() == l.to - l.from
+        match x.what {
+            .Hidden | .Clear => for k in x.at.to_u64()..(x.at + x.len).to_u64() { off[k - l.from] = true }
+            .Drawn => drawn = x.a
+            .Heading => heading = x.a
+            .In => inset = x.a
+            .Box => box = x.a
+            .Mono => if whole { mono = true }
+            .Muted => soft = true
+            .Struck => if soft || box > 0 { struck = true }
+            .Link => links.push((x.at.to_u64(), x.len.to_u64(), x.a.to_u64(), x.b.to_u64()))
+            .Picture => picture = .Some(app.note_text.text(n.text[x.a.to_u64()..(x.a + x.b).to_u64()]))
+            _ => ()
+        }
+    }
+    let here = s.items.note.sel >= l.from && s.items.note.sel <= l.to
+    v.row_ix(i, ui.Box { gap: 8.0, pad: ui.Insets { left: if drawn == 0 || drawn == 1 { 0.0 } else { std.num.max(inset.to_f32() - 24.0, 0.0) }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+        if picture is .Some(id) { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { if s.picture(.Note, f.blob) is .Some(p) {
+            // NoteEditor.swift 450 to 457: the page's width at most, and never higher than 420.
+            v.image_styled("picture", fitted(p, std.num.min(p.w, std.num.min(s.w - 66.0, 640.0)), 420.0), p.id, v.style(ui.Style { radius: 10.0 }))
+            v.describe_image(s.t("Picture"))
+            return
+        } } } }
+        if drawn == app.note_text.Drawn.Rule.number() { v.rect("rule", ui.Box { style: v.style(ui.Style { bg: .Some(c.soft.with_alpha(0.45)) }), h: .Fixed { pt: 1.0 } }); v.decorative(); return }
+        if drawn == app.note_text.Drawn.Check.number() || drawn == app.note_text.Drawn.Checked.number() {
+            let on = drawn == app.note_text.Drawn.Checked.number()
+            v.stack("box", ui.Box { w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 } }) { mut v =>
+                v.button_box("do", s.t("Checklist"), .Fill, .Fill, v.style(ui.Style { radius: 10.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)) }), .Items { msg: .Note { msg: .Tick { box: box.to_u64() } } })
+                v.describe_checkbox(on)
+                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", if on { "checkmark.circle.fill" } else { "circle" }, app.look.BODY, if on { c.primary } else { c.soft }) }
+            }
+        }
+        if drawn == app.note_text.Drawn.Bullet.number() { app.look.say(mut v, "dot", "•", 14.0, ui.FACE_REGULAR, c.primary); v.decorative() }
+        if drawn == app.note_text.Drawn.Quote.number() { v.rect("bar", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary.with_alpha(0.55)) }), w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 18.0 } }); v.decorative() }
+        let shown: Vec<u16> = []
+        for k in l.from..l.to { if here && k == s.items.note.sel { shown.push(0x2502) }; if !off[k - l.from] { shown.push(n.text[k]) } }
+        if here && s.items.note.sel == l.to { shown.push(0x2502) }
+        // NoteEditor.swift 187: the six sizes.
+        let pt: f32 = match heading { 1 => 22.0, 2 => 19.0, 3 => 16.0, 4 => 15.0, _ => 14.0 }
+        let face = if heading > 0 { ui.FACE_SEMIBOLD } else if mono { ui.FACE_MONO } else { ui.FACE_REGULAR }
+        v.col("words", ui.Box { gap: 2.0 }) { mut v =>
+            v.text_box("t", app.note_text.text(shown), .Fill, .Hug, v.style(ui.Style { font: app.look.font(pt, face), color: .Some(if soft { c.soft } else { c.text }), opacity: if struck { 0.7 } else { 1.0 } }))
+            for k in 0..links.len() {
+                let (a, len, url, most) = links[k]
+                v.button_box("link$k", app.note_text.text(n.text[a..a + len]), .Hug, .Hug, v.style(ui.Style { font: app.look.font(12.0, ui.FACE_REGULAR), color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 3.0, hover_bg: .Some(c.primary.with_alpha(0.12)) }), .Items { msg: .Note { msg: .Link { at: url, len: most } } })
+                v.describe_role(.Link)
+            }
+        }
+    }
+}
+
+/// The page's ⋯ (NoteEditor.swift 1227 to 1245).
+fn note_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let i = s.page_entry() ?? { return }
+    let id = s.open.contents.entries[i].id.clone()
+    menu_item(mut v, "move", s.t("Move to"), false, c, .Items { msg: .Ask { sheet: .Move { id: id.clone() } } })
+    if s.sharing.given is .Some(g) { if g.kinds.lookup(id) is .Some(kind) {
+        let state = app.shares.state(s.open)
+        // On, and not to be changed here, while Notes is on in Settings.
+        let whole = app.shares.is_on(state, kind)
+        let on = whole || state.ids.contains(id)
+        if whole { app.look.say(mut v, "all", s.t("Shared"), app.look.BODY, ui.FACE_REGULAR, c.soft) } else { menu_item(mut v, "shared", s.t("Shared"), on, c, .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }) }
+    } }
+    menu_item(mut v, "delete", s.t("Delete"), false, c, .Items { msg: .Note { msg: .Delete } })
+}

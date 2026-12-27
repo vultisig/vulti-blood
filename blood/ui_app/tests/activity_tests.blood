@@ -73,6 +73,9 @@ test "an unlock with another device is noted with its name, once; one by a key a
         assert n == 1
         let todo = move std.mem.replace(mut w.s.todo, [])
         app.note_unlock(mut w.s)
+        // Beside the window, as every change.
+        assert w.s.saving() && w.s.open.contents.activity.is_empty()
+        app.d_work_tests.saves(mut w.s)?
         assert w.s.open.contents.activity.len() == 1 && w.s.open.contents.activity[0].kind == "unlock" && w.s.open.contents.activity[0].name == w.s.device_name(w.s.open.stored, 7)
         w.s.flow.turn = .None
         w.s.flow.peer = 0

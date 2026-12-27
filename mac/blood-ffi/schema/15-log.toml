@@ -109,6 +109,7 @@ room = "delta"
 name = "unpack_sync"
 params = [{ name = "bytes", type = "bytes", c_name = "data" }]
 result = "bytes"
+room = "bytes"
 throws = "MacError"
 
 [[functions]]

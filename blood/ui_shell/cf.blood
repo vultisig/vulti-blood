@@ -33,6 +33,11 @@ pub shareable extern service Sys {
     priv fn string(alloc: Option<Ref>, @ptr b: [u8], n: i64, how: u32, external: u8) -> Option<Own> = "CFStringCreateWithBytes"
     priv fn data_over(alloc: Option<Ref>, @ptr b: [u8], n: i64, free_with: Ref) -> Option<Own> = "CFDataCreateWithBytesNoCopy"
     priv fn data_copy(alloc: Option<Ref>, @ptr b: [u8], n: i64) -> Option<Own> = "CFDataCreate"
+    priv fn data_empty(alloc: Option<Ref>, room: i64) -> Option<Own> = "CFDataCreateMutable"
+    priv fn data_add(d: Ref, @ptr b: [u8], n: i64) = "CFDataAppendBytes"
+    priv fn data_put(d: Ref, move r: Range, @ptr b: [u8], n: i64) = "CFDataReplaceBytes"
+    priv fn data_at(d: Ref) -> u64 = "CFDataGetMutableBytePtr"
+    priv fn string_over(alloc: Option<Ref>, at: u64, n: i64, how: u32, external: u8, free_with: Ref) -> Option<Own> = "CFStringCreateWithBytesNoCopy"
     priv fn data_len(d: Ref) -> i64 = "CFDataGetLength"
     priv fn data_read(d: Ref, move r: Range, @ptr mut into: [u8]) = "CFDataGetBytes"
     priv fn number(alloc: Option<Ref>, kind: i64, mut v: i64) -> Option<Own> = "CFNumberCreate"
@@ -45,6 +50,7 @@ pub shareable extern service Sys {
     priv fn kind_number() -> u64 = "CFNumberGetTypeID"
     priv fn bool_value(o: Ref) -> u8 = "CFBooleanGetValue"
     priv fn number_value(o: Ref, kind: i64, mut v: i64) -> u8 = "CFNumberGetValue"
+    priv fn text_unit(s: Ref, i: i64) -> u16 = "CFStringGetCharacterAtIndex"
     priv fn text_len(s: Ref) -> i64 = "CFStringGetLength"
     priv fn text_room(units: i64, how: u32) -> i64 = "CFStringGetMaximumSizeForEncoding"
     priv fn text_read(s: Ref, @ptr mut into: [u8], room: i64, how: u32) -> u8 = "CFStringGetCString"
@@ -122,6 +128,28 @@ pub fn data_over(b: [u8]) -> Own needs { Sys } fails { Refused } {
 }
 
 pub fn end_data(move d: Own, _b: [u8]) needs { Sys } { d.drop() }
+
+/// A CFData with a copy of `b` that `overwrite` can take away again: for a secret that macOS keeps for a while.
+pub fn writable(b: [u8]) -> Own needs { Sys } fails { Refused } {
+    let d = made(move Sys.data_empty(.None, 0))?
+    Sys.data_add(d.lend(), b, b.len().to_i64())
+    d
+}
+pub fn overwrite(d: Ref) needs { Sys } {
+    let n = Sys.data_len(d)
+    if n <= 0 { return }
+    let zeros = std.Vec.zeroed_u8(n.to_u64())
+    Sys.data_put(d, move Range { at: 0, len: n }, zeros, n)
+}
+/// The first `n` letters of a plain text, one by one: also those that are 0, where every other reading ends.
+pub fn units(s: Ref, n: u64) -> Vec<u8> needs { Sys } {
+    let out: Vec<u8> = []
+    if Sys.text_len(s) < n.to_i64() { return out }
+    for i in 0..n { out.push((Sys.text_unit(s, i.to_i64()) & 255).to_u8()) }
+    out
+}
+/// A text over the `n` bytes of a `writable`, with no copy of its own if they are plain ASCII: overwritten with it. **`d` must never be let go of.**
+pub fn text_over(d: Ref, n: u64) -> Own needs { Sys } fails { Refused } { made(move Sys.string_over(.None, Sys.data_at(d), n.to_i64(), UTF8, 0, constant(c"kCFAllocatorNull")?))? }
 
 pub fn number(v: i64) -> Own needs { Sys } fails { Refused } {
     let at = v

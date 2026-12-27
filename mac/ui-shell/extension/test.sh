@@ -12,7 +12,8 @@ bad=0
 ok() { if eval "$2" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: NO"; bad=1; fi; }
 ok "the copy is the experiment's" 'python3 "$here/own.py" check "$app"'
 ok "only the manifest and one line differ" '[ "$(diff -rq "$src" "$app/$e" | wc -l)" -eq 2 ] && [ "$(diff "$src/background.js" "$app/$e/background.js" | grep -c "^>")" -eq 1 ]'
-ok "the app installs hosts by the same name" 'grep -q "pub const HOST: str = \"com.vulti.blood.host\"" "$here/../../../blood/ui_app/core/extension.blood"'
+host=$("$here/../own-name.sh" HOST)
+ok "it asks for the host that the app installs" 'grep -qx "const NATIVE_HOST = \"$host\";" "$app/$e/background.js"'
 broken() {
     cp -R "$app" "$w/b.app"; (cd "$w/b.app/$e" && eval "$2")
     if diff -r "$app" "$w/b.app" > /dev/null; then echo "$1: nothing was changed"; bad=1
@@ -22,7 +23,7 @@ broken() {
 }
 broken "the real host" 'cp "$src/background.js" .'
 broken "no host" 'grep -v "^const NATIVE_HOST" background.js > x; mv x background.js'
-broken "another host" 'sed "s/com.vulti.blood.host/com.example.host/" background.js > x; mv x background.js'
+broken "another host" 'sed "s/$host/com.example.host/" background.js > x; mv x background.js'
 broken "the real key" 'cp "$src/manifest.json" .'
 broken "no key" 'grep -v "\"key\"" manifest.json > x; mv x manifest.json'
 broken "the real host in another file" 'echo "com.vulti.host" >> popup.js'
@@ -32,7 +33,7 @@ broken "the earlier id" 'echo "chrome-extension://cdjidhmjomifpbpcpkfaafcplpjeff
 broken "the real add-on in Firefox" 'echo "\"vulti@vulti.app\"" > ../firefox.json'
 broken "the extension cut short" 'rm background.js'
 # Ours has the same ending, and must pass.
-cp -R "$app" "$w/b.app"; echo '"vulti-blood@vulti.app" com.vulti.blood.host' > "$w/b.app/$e/../ours.json"
+cp -R "$app" "$w/b.app"; echo '"vulti-blood@vulti.app" com.vulti.blood.host '"$host"'' > "$w/b.app/$e/../ours.json"
 ok "the experiment's own names pass" 'python3 "$here/own.py" check "$w/b.app"'
 # bundle.sh itself: a helper that knows the real host ends it, and no bundle is left.
 printf 'x com.vulti.host' > "$w/vulti-native-host"

@@ -12,3 +12,5 @@ vault_slot_seal|mac/slots.blood|s/xchacha.seal(key, nonce, tag, padded/xchacha.s
 vault_slot_seal|mac/slots.blood|s/(plaintext.len() + 4 + BUCKET - 1)/(plaintext.len() + 4 + BUCKET)/
 vault_slot_open|mac/slots.blood|s/    if sealed.len() < OVER { return mac.key.refused(MALFORMED/    if sealed.len() < 24 { return mac.key.refused(MALFORMED/;s/    let room = sealed.len() - OVER/    let room = std.num.max(sealed.len(), OVER) - OVER/
 vault_slot_open|mac/slots.blood|s/if r.take(len.to_u64()) is .Some(plain)/if r.take(std.num.min(len.to_u64(), r.remaining())) is .Some(plain)/
+# More room is asked for than a slot that opens needs.
+vault_slot_open|mac/slots.blood|s/if out.len() + BUCKET + 4 < 5 + room { return TOO_SMALL }/if out.len() < 5 + room { return TOO_SMALL }/

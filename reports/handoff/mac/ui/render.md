@@ -100,6 +100,21 @@ Build `e6f49289` (before) and the commit above (after) into two folders with `bu
 5. **Memory:** not here; queue entry 23 (`mac/ui-probes/system/parts.sh`) does it.
 6. Should `latency` stay at 32: `ui_metal_note_tick`'s neighbour `ui_drain_note` never fired. Print its three arguments for one scene and send them. As a second try set the main layer's `maximumDrawableCount` to 2.
 
+## 5c. Third run: the faults of the second (about 20 minutes)
+
+Before: `5f311d57` with the Mac's two imports. After: `0c65b09f` (`vulti/ui-render`, holds `vulti/ui-all` at `d494b014`). The two dialogs closed first if the owner allows it. Forecasts are in `reports/ui/render.md`, 2c.
+
+1. **Compile**, macOS and the iOS simulator. New: `CGPathAddRelativeArc` and `strokeEnd` in `system_mac.inc`, `ui_frame_hold` in `metal_mac.m`.
+2. **First hand-over of a process**, as in the second run: 60 launches, 0 double arcs wanted. In a film, for the first tenth of a second two arcs lie on each other: do they coincide? A thicker or
+   darker edge, or a jump when Blood's goes: say so. Then the end of a spinner: no still arc, no gap, and the text that changed with it is right.
+3. **The same for `ring`** (new): place, size, colour, round ends, direction (clockwise from the top), no jump at the hand-over or at the wrap after 30 s, the digits change each second. A full circle must
+   grow from a dot, never show whole at the start. Zoom, hide and show, a menu over it.
+4. `./ui-frames all` three times: late frames in **`push`** (0 or 1 wanted), and alone, `./ui-frames push`, three times. Still late: run `push` with `UI_HOLD_AWAKE_S` set to `1e9` and send both frame lists.
+   In `ring` the recorder now sees about one frame a second; that is right.
+5. Instruments for `ring`, `push`, `spin`: pictures a second in `ring` (120 wanted) and Swift's.
+6. CPU, app and window server, for `ring`, `type`, `spin`, `push`: `type` must stay near 9 %. In `ring` the window server draws the arc itself now: more than Swift's 22.8 is a loss, say so.
+7. If time is left: in `sys_spin_view` add `turn.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);` for spinners only and measure the window server in `spin` (22.4 before, Swift 8.6).
+
 ## 6. Two facts to read for me
 
 - `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.

@@ -1,6 +1,6 @@
 # What the Swift app asks of the desktop, and what the toolkit gives
 
-2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at 14f06bb7. Tested on Linux;
+2026-12-26, for the screen sessions. The Swift: vultisig/vulti 3f6bfc16. The toolkit: vultisig/blood `vulti/ui-system` at 44739c6f. Tested on Linux;
 the parts marked **new** have not been compiled or run on a Mac yet (`reports/handoff/mac/ui/system.md`). The rest passed `sysprobe check` there.
 
 | Row | The Swift | In Blood | State |
@@ -30,8 +30,8 @@ the parts marked **new** have not been compiled or run on a Mac yet (`reports/ha
 
 **Words of the standard menus** (Undo, Hide Others, Bring All to Front, ...). The app gives them to `sh.role`; the toolkit cannot ask macOS for them. In the Swift app SwiftUI and
 AppKit take them from tables of their own, in the language macOS picks from `CFBundleLocalizations` in the bundle (`project.yml` 82) and the person's list. No public call
-hands them out. `mac/ui-probes/system/menuwords.sh` reads them off a real SwiftUI app, for a table of the app's own. **Do not use the key "About {0}" of the present tables:** there it
-means "approximately" (German "Etwa {0}"). The bundle needs `CFBundleLocalizations` in Blood too: macOS adds items by itself (Dictation, Emoji, the Help search) and
+hands them out. They were read off a SwiftUI app on macOS 26.6 and stand in `blood/ui_app/screens/d_menus.blood` (`app.system.standard`), the Mac's before ours: our tables have
+some as a button's word, and a menu has another. The bundle needs `CFBundleLocalizations` in Blood too: macOS adds items by itself (Dictation, Emoji, the Help search) and
 draws its panels in that language.
 
 No picture passes through a temporary file. Blood's one copy is overwritten after use; the system's and the other program's copies are out of reach.

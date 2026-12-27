@@ -34,6 +34,9 @@ pub enum Job {
     /// Quick Look at a file, a decrypted copy that the app made: Yes once it is closed, or Failed if it could not be shown. `leave`
     /// closes it. Either way the app then deletes the copy.
     Look { path: str }
+    /// The system's share menu, at that place of the window ("Send code…"): Yes (a service was chosen, and has it), Cancelled (closed with nothing chosen) or
+    /// Failed. `leave` closes it. What is shared is wiped here, and what macOS had of it once it is over.
+    Share { what: ui_shell.show.Item, at: ui_shell.show.Spot }
     /// The key's picture as a file, and as it goes to the other devices: Bytes or No. The pixels are wiped here afterwards.
     Png { pixels: ui_shell.picture.Pixels }
     Jpeg { pixels: ui_shell.picture.Pixels }
@@ -89,6 +92,8 @@ pub service Person {
     fn photos(most: u64) -> Option<ui_shell.show.Photos>
     /// Until it is closed, or `gone` comes. False: not shown.
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool
+    /// Until it is closed, or `gone` comes.
+    fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot, gone: ui_shell.wait.Semaphore) -> ui_shell.show.Shared
     /// Whether it may be used, asked now if it never was.
     fn camera_allowed() -> bool
     fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running>
@@ -146,6 +151,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         }
         .Photos { most } => match move Person.photos(most) { .Some(photos) => .Photos { photos: move photos }, .None => .Failed }
         .Look { path } => if Person.look(path, gone) { .Yes } else { .Failed }
+        .Share { what, at } => match Person.share(move what, at, gone) { .Yes => .Yes, .Dismissed => .Cancelled, .Failed => .Failed }
         .Png { pixels } => {
             defer pixels.wipe()
             match move ui_shell.picture.png(pixels) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .No }
@@ -244,6 +250,7 @@ pub layer Person.Live: Person needs { ui_shell.auth.La, ui_shell.camera.Av, ui_s
     fn touch(reason: str) -> Option<ui_shell.auth.Passing> { match move ui_shell.auth.ask(reason) { .Some(g) => .Some(g.pass()), .None => .None } }
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { ui_shell.show.photos(most) }
     fn look(path: str, gone: ui_shell.wait.Semaphore) -> bool { ui_shell.show.look_until_closed(path, gone) }
+    fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot, gone: ui_shell.wait.Semaphore) -> ui_shell.show.Shared { ui_shell.show.share(move what, at, gone) }
     fn camera_allowed() -> bool { ui_shell.camera.ask() }
     fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running> {
         let made: Option<ui_shell.camera.Scan> = try ui_shell.camera.start(bell)

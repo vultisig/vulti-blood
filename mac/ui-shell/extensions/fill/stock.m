@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
         if (!make && !clean) { fprintf(stderr, "make or clean\n"); return 2; }
         NSString *group = [NSBundle.mainBundle objectForInfoDictionaryKey:@"VultiAppGroup"];
         // The experiment's own group, whatever the bundle says.
-        if (![group hasSuffix:@".org.vulti.blood.shared"]) { fprintf(stderr, "the bundle names no group of the experiment: no\n"); return 1; }
+        if (![group hasSuffix:@"." VULTI_SHARED]) { fprintf(stderr, "the bundle names no group of the experiment: no\n"); return 1; }
         NSData *folder = [[NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group].path dataUsingEncoding:NSUTF8StringEncoding];
         int64_t n = make ? vulti_fill_stock(folder.bytes, folder.length) : vulti_fill_unstock(folder.bytes, folder.length);
         const char *why = n == 8 ? "yes" : n == -1 ? "no: this program has no folder of the group" : n == -2 ? (make ? "no: something is there already, and nothing was done" : "no: nothing here was made by this program")

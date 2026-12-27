@@ -721,6 +721,8 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     turned(mut s, move msg, mut c)
     if s.forget_drawn && !s.open.there() { s.forget_drawn = false; c.forget_drawn() }
     s.fit_list()
+    tend_note(mut s, mut c)
+    app.system.tend_shots(mut s)
     // `.onAppear { focused = true }`
     let (here, at) = s.first_field()
     if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }

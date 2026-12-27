@@ -191,6 +191,11 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
         let _ = r.with_window(.Main) { mut w => app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
+        let more = false
+        // Closed, the help window took its picture with it.
+        let there = r.with_window(.Help) { mut w => more = app.system.help_shots(mut s, mut w) }
+        if !there && !s.system.about.window { s.system.about.window_shot = Pictures {} }
+        if more { let _ = r.send(mut s, .Help, .Now { at: s.now }, on) }
         // Pictures that wait in the toolkit are the vault's.
         if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
     }

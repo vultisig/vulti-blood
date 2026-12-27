@@ -211,7 +211,7 @@ fn land_ssh(mut s: app.App, a: SshAnswer) needs { app.device.Disk, app.link.Link
 
 fn whole(move o: app.link.Out) -> Vec<u8> { let m = move o; m.b.push_byte('}'); m.b.view_of().to_vec() }
 
-/// STAND-IN's end: nobody fetches these until the ways to this vault's devices are there (`take_ssh`), so that few are kept.
+/// For `take_ssh`. With no way to another device nobody fetches them, so that few are kept.
 fn send(mut s: app.App, m: [u8]) { if s.system.ssh.out.len() >= 64 { s.system.ssh.out = [] }; s.system.ssh.out.push(m.to_vec()) }
 
 /// For the ways to the other devices of this vault, locked or open; never to a member's: what is to be sent to every one of
@@ -544,6 +544,7 @@ pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         app.toggle(s, mut v, "on", s.t("SSH agent"), s.system.ssh.on, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         app.look.wrap(mut v, "what", s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), app.look.SMALL, c.soft)
         if !s.system.ssh.on { return }
+        taken_line(s, mut v, c)
         v.col("config", ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
             app.look.say(mut v, "t", s.t("Add to ~/.ssh/config"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
             v.text_box("lines", config_lines(s), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.text) }))

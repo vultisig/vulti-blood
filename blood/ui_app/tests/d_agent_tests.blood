@@ -333,6 +333,18 @@ test "the agent's two sheets at every size of the window: nothing cut off, the S
                     for x in w.tree() { if x.role == 8 { f = w.scene.rect_of(ui.Id { bits: x.id }) ?? f } }
                     if std.f32.abs(f.x - ((size.0 - 480.0) / 2.0 + 24.0)) > 1.5 { wrong.push("${size.0}: the filter begins at ${f.x}") }
                 }
+                // For how long: a pop-up button, its times over it and in the window; Esc closes them and not the sheet.
+                let under = app.layout.place(w, "For, 1 hour") ?? ui.Rect { x: -1.0, y: -1.0, w: 0.0, h: 0.0 }
+                assert w.press("For, 1 hour") == ""
+                w.draw()
+                let shown = cut_off(w)
+                if !shown.is_empty() { wrong.push("${size.0} by ${size.1}, the times: $shown") }
+                let place = app.layout.place(w, "1 week") ?? ui.Rect { x: -1.0, y: -1.0, w: 0.0, h: 0.0 }
+                if place.y < 0.0 || (size.1 >= 660.0 && (place.y + place.h > under.y || under.y - place.y - place.h > 40.0)) { wrong.push("${size.0} by ${size.1}: the times at ${place.y}, the button at ${under.y}") }
+                w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+                assert !w.s.system.picking && w.s.system.asking.is_some()
+                assert w.press("For, 1 hour") == "" && w.press("1 week") == "" && !w.s.system.picking && w.s.system.minutes == 10080
+                w.s.system.minutes = 60
                 // Scrolled to its end, the last login is there; past it is nothing.
                 w.send(.System { msg: .Scroll { by: 1.0e9 } })
                 w.draw()

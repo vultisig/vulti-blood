@@ -172,10 +172,12 @@ fn delete_entry(mut s: App, id: str, move then: Then) {
     let .Some(i) = s.entry(id) else { return }
     let e = s.open.contents.entries[i]
     let photos: Vec<u64> = if e.item is .Some(it) { s.photos_of(it) } else { [] }
-    if photos.is_empty() { s.change_one(app.session.marker(e), move then); return }
+    let with = gone_with_note(s, i)
+    if photos.is_empty() && with.is_empty() { s.change_one(app.session.marker(e), move then); return }
     let all: Vec<vault.entry.Entry> = [gone(e, s.now)]
     defer app.session.wipe_entries(mut all)
     for p in photos { all.push(gone(s.open.contents.entries[p], s.now)) }
+    for x in with { all.push(x.clone()) }
     s.change(std.mem.replace(mut all, []), move then)
 }
 

@@ -213,6 +213,7 @@ fn Walk.nav(mut w: Walk, to: str) -> str {
     if to == "add" { w.send(.Add) }
     else if to == "back" { w.send(.Up) }
     else if to == "settings" { w.send(.Settings) }
+    else if to == "newnote" { w.s.path = []; w.send(.Items { msg: .Note { msg: .New } }) }
     else if to.starts_with("item:") { w.send(.AddItem { kind: to[5..].clone() }) }
     else if to.starts_with("query:") {
         w.s.path = []

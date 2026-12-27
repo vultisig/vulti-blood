@@ -1,0 +1,84 @@
+/// The help's screenshots: their addresses, which one is fetched, for which window, and the room they take.
+namespace app.d_shots_tests
+
+const T0: u64 = 1766700000
+fn pixels(w: u64, h: u64) -> ui_shell.picture.Pixels { let rgba: Vec<u8> = []; for i in 0..w * h { for c in [(i % w).to_u8(), (i / w).to_u8(), 7, 255] { rgba.push(c) } }; ui_shell.picture.Pixels { width: w, height: h, rgba } }
+/// What the window does after a turn (`shots_in`).
+fn into_window(mut p: app.Pictures) { for x in std.mem.replace(mut p.fresh, []) { app.system.shot_in(mut p, x.key, x.w, x.h, ui.ImageId { raw: 5 }) } }
+/// Nothing of it is kept, and the window's copy is to go.
+fn left(p: app.Pictures, was: bool) -> bool { p.have.is_empty() && p.fresh.is_empty() && p.asked.is_empty() && p.none.is_empty() && p.gone.len() == (if was { 1u64 } else { 0u64 }) }
+
+const HELP: str = r#"{"v":1,"updated":"x","docs":{"title":"Docs","intro":"i","topics":[
+ {"id":"a","group":"g","title":"With one","desc":"d","image":{"light":"img/a-light.png","dark":"img/a-dark.png","alt":"The first screen"},"use":[{"p":"Do it."}],"tech":[{"p":"So."}]},
+ {"id":"b","group":"g","title":"Without","desc":"d","image":null,"use":[],"tech":[]}]},
+ "privacy":{"title":"Privacy","intro":[],"updated":"","note":null,"body":[]},
+ "terms":{"title":"Terms","intro":[],"updated":"","note":null,"body":[]}}"#
+
+test "a screenshot's address: beside the help's file, or https; nothing else" {
+    for (path, want) in [("img/a.png", "https://vulti.org/img/a.png"), ("/img/a.png", "https://vulti.org/img/a.png"), ("https://x.example/a.png", "https://x.example/a.png"), ("http://x.example/a.png", ""), ("file:///etc/passwd", ""), ("//x.example/a.png", ""), ("", "")] {
+        assert (app.help.address(path) ?? "") == want
+    }
+    let d = app.help.read(std.bytes.of_str(HELP)) ?? { assert false; return }
+    assert d.subjects[0].image is .Some(i) && i.light == "img/a-light.png" && i.dark == "img/a-dark.png" && i.alt == "The first screen"
+    assert d.subjects[1].image.is_none()
+    // Half of one is a file that is not whole.
+    assert app.help.read(std.bytes.of_str(HELP.replace(",\"alt\":\"The first screen\"", ""))).is_none()
+}
+
+fn draw_window(s: app.App, mut v: ui.View<app.Msg>) { app.system.draw_help_window(s, mut v) }
+fn step_window(mut w: app.walk.Walk) { w.scene.invalidate(); let _ = w.scene.step_with(w.s, mut w.shell, ui.OutlineText {}, draw_window) }
+
+test "the help's screenshot: the light's or the dark's, 280 wide at most, its place kept while it comes, and no room if it does not" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { app.host.Told(table), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.system.about.doc = app.help.read(std.bytes.of_str(HELP))
+        w.settle()
+        for window in [false, true] {
+            for dark in [false, true] {
+                for comes in [0u64, 1, 2] {
+                    w.s.dark = dark
+                    w.s.system.about.main_shot = app.Pictures {}
+                    w.s.system.about.window_shot = app.Pictures {}
+                    let say: Vec<ui_shell.jobs.Answer> = []
+                    if comes == 0 { say.push(.Failed) } else { say.push(.Bytes { bytes: [1, 2, 3] }); if comes == 1 { say.push(.No) } else { say.push(.Pixels { pixels: pixels(69, 150) }) } }
+                    std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| { t.say = move say; t.asked = [] })
+                    let p = app.system.Paper.Subject { id: "a" }
+                    if window { w.s.system.about.window = true; w.s.system.about.over = [move p] } else { w.s.path = [.Settings, .System { page: .Help { paper: move p } }] }
+                    w.send(.Now { at: T0 + 100 })
+                    // It is asked for once, for the window that shows it.
+                    w.send(.Now { at: T0 + 100 })
+                    let url = "https://vulti.org/img/a-${if dark { "dark" } else { "light" }}.png"
+                    let (mine, other) = if window { (w.s.system.about.window_shot.asked.clone(), w.s.system.about.main_shot.asked.clone()) } else { (w.s.system.about.main_shot.asked.clone(), w.s.system.about.window_shot.asked.clone()) }
+                    assert mine == [url] && other.is_empty()
+                    // Its place while it comes: 690 by 1500, 280 wide.
+                    let at: Vec<str> = if window { ["in1", "shot", "picture"] } else { ["over", "in", "shot", "picture"] }
+                    if window { step_window(mut w) } else { w.draw() }
+                    let clear = app.items_tests.frame(w, at)
+                    assert clear.w == 280.0 && std.f32.abs(clear.h - 608.7) < 0.1
+                    w.settle()
+                    if window { into_window(mut w.s.system.about.window_shot) } else { into_window(mut w.s.system.about.main_shot) }
+                    if window { step_window(mut w) } else { w.s.version += 1; w.draw() }
+                    let shot = app.items_tests.frame(w, at)
+                    let images: u64 = 0
+                    for i in w.scene.slab.v.decl.images { if !i.image.is_none() { images += 1 } }
+                    let names = ""
+                    for n in w.tree() { names.push("${n.text}\n") }
+                    if comes == 2 { assert shot.w == 280.0 && std.f32.abs(shot.h - 608.7) < 0.1 && images == 1 && names.contains("The first screen") }
+                    else { assert shot.w == -1.0 && images == 0 && !names.contains("The first screen") }
+                    let asked = std.sync.Shared.with_mutex<app.host.Table, str>(table, |mut t: app.host.Table| -> str { std.text.join(t.asked, " ") })
+                    assert "$window $asked" == "$window ${if comes == 0 { "fetch" } else { "fetch pixels" }}"
+                    // Another page, or the window closed: it goes.
+                    if window { w.send(.System { msg: .HelpWindow { on: false } }); assert left(w.s.system.about.window_shot, comes == 2) }
+                    else { w.send(.Up); assert left(w.s.system.about.main_shot, comes == 2) }
+                    w.s.path = []
+                    w.settle()
+                }
+            }
+        }
+        w.s.close()
+    }
+}

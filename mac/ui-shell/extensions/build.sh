@@ -8,7 +8,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd)
 sign= profile= words= fillid=org.vulti.blood.probe.autofill out=$root/target/ui-shell/extensions
-team=243DQ8379V; group=$team.org.vulti.blood.shared
+team=243DQ8379V; shared=$("$here/../own-name.sh" SHARED); group=$team.$shared
 while [ $# -gt 0 ]; do
     case "$1" in
         --sign) sign=${2:?}; shift 2 ;;
@@ -106,6 +106,6 @@ with="-L$sdk/usr/lib/swift -L/usr/lib/swift -framework CryptoKit -framework Loca
 make_one VultiAutoFill AutoFill com.apple.authentication-services-credential-provider-ui AuthenticationServices VultiAutoFill autofill \
     "-I $src/mac $src/mac/libvulti_fill.a $src/libvulti_keys.a $with -framework AppKit" \
     '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/></dict></dict>' "$fillid"
-xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -O2 -Wall -Wextra -Wl,-dead_strip -I "$src/stock" "$fill/stock.m" "$src/stock/libvulti_fill.a" "$src/libvulti_keys.a" $with \
+xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -O2 -Wall -Wextra -Wl,-dead_strip "-DVULTI_SHARED=\"$shared\"" -I "$src/stock" "$fill/stock.m" "$src/stock/libvulti_fill.a" "$src/libvulti_keys.a" $with \
     -framework AppKit -framework AuthenticationServices -o "$out/fill-stock"
 echo "made: $out/fill-stock"

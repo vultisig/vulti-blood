@@ -24,7 +24,7 @@ pub fn reckon_shares(mut s: App) {
     if !s.open.there() || s.sharing.reckoning { return }
     if s.sharing.given is .Some(g) { if g.version == s.open.version { return } }
     s.sharing.reckoning = true
-    let _ = s.start(.Vault, .Sharing { job: .Reckon { version: s.open.version, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries) } })
+    let _ = s.start(.Vault, .Sharing { job: .Reckon { version: s.open.version, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries), now: s.now, ranges: s.system.breach.ranges.clone() } })
 }
 
 /// The rows of the page of a kind that is open. `anew`: from the first one.

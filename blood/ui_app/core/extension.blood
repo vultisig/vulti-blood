@@ -10,8 +10,7 @@ namespace app.extension
 
 pub const FOLDER: str = "Vulti Extension"
 pub const FIREFOX_FOLDER: str = "Vulti Extension (Firefox)"
-/// The name the extension in the bundle asks for (its background.js), and the add-on's in Firefox.
-pub const HOST: str = "com.vulti.blood.host"
+/// The add-on's name in Firefox. That of the host, which the extension's background.js asks for, is `app.own_name.HOST`.
 pub const FIREFOX_ID: str = "vulti-blood@vulti.app"
 const FIREFOX_MIN: str = "128.0"
 
@@ -101,7 +100,7 @@ fn host_file(helper: str, id: str, for_firefox: bool) -> Vec<u8> {
     let b = std.bytes.Bytes.new()
     b.push_str("{\n  ")
     b.push_str(if for_firefox { "\"allowed_extensions\": [\"$id\"]" } else { "\"allowed_origins\": [\"chrome-extension://$id/\"]" })
-    b.push_str(",\n  \"description\": \"Vulti\",\n  \"name\": \"$HOST\",\n  \"path\": ")
+    b.push_str(",\n  \"description\": \"Vulti\",\n  \"name\": \"${app.own_name.HOST}\",\n  \"path\": ")
     std.json.push_str(mut b, helper)
     b.push_str(",\n  \"type\": \"stdio\"\n}\n")
     b.view_of().to_vec()
@@ -123,7 +122,7 @@ pub fn install(from: str, to: str) -> Option<bool> needs { std.sys.Fs } {
     } catch { _ => .None }
 }
 
-/// <hosts>/com.vulti.blood.host.json for each browser that is here, in `support` (~/Library/Application Support). How many
+/// <hosts>/<own_name.HOST>.json for each browser that is here, in `support` (~/Library/Application Support). How many
 /// are in place. `from`: the extension in the bundle, whose id alone may talk to `helper`.
 pub fn hosts(from: str, support: str, helper: str) -> u64 needs { std.sys.Fs } {
     let manifest = try { std.sys.Fs.read("$from/manifest.json")? } catch { _ => return 0 }
@@ -134,7 +133,7 @@ pub fn hosts(from: str, support: str, helper: str) -> u64 needs { std.sys.Fs } {
         if id.is_none() && !for_firefox { continue }
         let who = if for_firefox { FIREFOX_ID.clone() } else { id.clone() ?? "" }
         let file = host_file(helper, who, for_firefox)
-        let to = "$support/$place/$HOST.json"
+        let to = "$support/$place/${app.own_name.HOST}.json"
         let well = try {
             let had = try std.sys.Fs.read(to)
             let is_there = if had is .Ok(b) { b == file } else { false }

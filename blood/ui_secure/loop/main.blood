@@ -1,0 +1,50 @@
+/// A form with a plain field, one that is full after four characters and a secret one, that may not be there yet.
+/// It says what each field holds at the end: test texts only.
+namespace keyloop
+
+@derive(Copy, Eq, Show)
+enum Win { Main, Second }
+enum Msg { Name { change: ui.FieldChange }, Code { change: ui.FieldChange }, Pw { change: ui.FieldChange }, Open, Quit }
+
+struct Form { name: ui.TextField = ui.TextField {}, code: ui.TextField = ui.TextField {}, store: ui.Secrets, pw: ui.SecretText, open: bool = true, done: bool = false }
+
+fn draw(_w: Win, s: Form, mut v: ui.View<Msg>) {
+    v.key(.Enter, ui.Mods {}, Msg.Open)
+    v.col("form", ui.Box.fill()) { mut v =>
+        v.text_field("name", "Name", s.name, ui.FieldSpec {}, |move c| Msg.Name { change: move c })
+        v.text_field("code", "Code", s.code, ui.FieldSpec {}, |move c| Msg.Code { change: move c })
+        if s.open { v.secret_field("pw", "Password", s.pw, false, ui.FieldSpec {}, |move c| Msg.Pw { change: move c }) }
+    }
+}
+
+fn update(mut s: Form, move m: Msg, mut c: ui.Cmds<Msg>) {
+    match move m {
+        .Name { change } => { let _ = s.name.apply_change(change) }
+        // A field that is full gives the focus away by itself.
+        .Code { change } => { let _ = s.code.apply_change(change); if s.code.value.len() == 4u64 { c.focus(ui.key("form").child("pw")) } }
+        .Pw { change } => { let _ = s.pw.apply_change(change) }
+        // The field is not there yet: its focus waits for the frame that has it.
+        .Open => { s.open = true; c.focus(ui.key("form").child("pw")) }
+        .Quit => { s.done = true; c.quit() }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio } {
+        let store = ui.Secrets.new()
+        let s = Form { store, pw: store.text(), open: std.sys.Env.var("KEYS_LATE") is .None }
+        let two = std.sys.Env.var("KEYS_TWO") is .Some(_)
+        let r = ui.app.Runner.open<Win, Msg>()
+        defer r.close()
+        // PACED
+        let turns = 0u64
+        while turns < 20_000u64 && !s.done && r.next(mut s, { _s, mut sh =>
+            sh.window(.Main, "Main", 400.0, 300.0)
+            if two { sh.window(.Second, "Second", 200.0, 200.0) }
+            sh.on_quit(.Quit)
+        }, draw, update) { turns += 1u64 }
+        let pw = s.pw.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b) }) ?? ""
+        let _ = try { std.sys.Stdio.write_out("app: name ${s.name.value}, code ${s.code.value}, password ${pw}\n")? } catch { _ => () }
+        if s.done { 0u8 } else { 3u8 }
+    }
+}

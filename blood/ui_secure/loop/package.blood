@@ -1,0 +1,6 @@
+/// The app's loop (`ui.app.Runner`) with several keys waiting at once, against a host made up in key_host.h.
+/// Built and run by ../linux.sh loop.
+Package {
+    name: "keyloop"
+    deps: [ Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.app" }, Dep { name: "ui.tokens" } ]
+}

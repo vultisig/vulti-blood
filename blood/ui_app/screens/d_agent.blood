@@ -211,6 +211,7 @@ fn refuse_unseen(mut s: app.App, n: u64, call: u64) {
 /// a sheet that was closed.
 fn answer_agent(mut s: app.App, with: Option<(u64, Vec<str>)>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
     let .Some(a) = move std.mem.replace(mut s.system.asking, .None) else { return }
+    s.system.picking = false
     if s.sheet is .System { sheet } { if sheet == .AgentAccess || sheet == .AgentSite { s.sheet = .None } }
     let b: std.bytes.Bytes = std.bytes.Bytes.new()
     match a.question {
@@ -376,11 +377,17 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         v.no_tab_stop()
         v.row("foot", ui.Box { gap: 8.0, align: .Center }) { mut v =>
             app.look.say(mut v, "for", s.t("For"), app.look.BODY, ui.FACE_REGULAR, c.text)
-            // STAND-IN for the pop-up button: the three beside one another, a mark before the one that is chosen.
-            for (m, t) in TIMES {
-                if s.system.minutes == m { app.look.symbol(mut v, "mark", "checkmark", app.look.SMALL, c.primary); v.decorative() }
-                app.look.button(mut v, "for$m", s.t(t), .Link, true, c, .System { msg: .Minutes { n: m } })
-                v.describe_radio(s.system.minutes == m)
+            // `Picker`: a pop-up button.
+            let name = minutes_name(s)
+            v.stack("pick", ui.Box { w: .Fixed { pt: v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 40.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+                let st = v.style(ui.Style { radius: 6.0, bg: .Some(c.high), color: .Some(ui.Color.clear()), border_w: 1.0, border: .Some(c.line.with_alpha(0.6)), hover_bg: .Some(c.primary.with_alpha(0.12)) })
+                v.button_box("do", "${s.t("For")}, $name", .Fill, .Fill, st, .System { msg: .PickMinutes { open: true } })
+                v.describe_role(.PopUpButton)
+                v.row("face", ui.Box { w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center }) { mut v =>
+                    app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_REGULAR, c.text)
+                    v.decorative()
+                    app.look.symbol(mut v, "sign", "chevron.up.chevron.down", 9.0, c.primary)
+                }
             }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.say(mut v, "count", s.words.with("{0} of {1}", ["${s.system.chosen.len()}", "${ask.logins.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.soft)
@@ -388,6 +395,26 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         v.col("buttons", ui.Box { gap: 4.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 16.0 } }) { mut v =>
             app.look.button(mut v, "allow", s.t("Allow"), .Primary, s.system.chosen.len() > 0 && may_answer(s), c, .System { msg: .Allow })
             app.look.button(mut v, "cancel", s.t("Cancel"), .Quiet, true, c, .Cancel)
+        }
+    }
+}
+
+fn minutes_name(s: app.App) -> str { for (m, t) in TIMES { if s.system.minutes == m { return s.t(t) } }; "" }
+
+/// The times to choose from, over the button that opens them: 120 of buttons lie under its row.
+fn draw_minutes(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let left = std.num.max((s.w - std.num.min(480.0, s.w - 24.0)) / 2.0, 0.0) + 24.0
+    let under = std.num.max((s.h - sheet_height(s)) / 2.0, 0.0) + 154.0
+    v.stack("times", ui.Box { style: v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) }), w: .Fill, h: .Fill }) { mut v =>
+        v.rect("away", ui.Box.fill())
+        v.on_click(.System { msg: .PickMinutes { open: false } })
+        v.decorative()
+        v.col("place", ui.Box { h: .Fill, justify: .End, pad: ui.Insets { left, top: 0.0, right: 0.0, bottom: under } }) { mut v =>
+            let st = v.style(ui.Style { overlay: true, bg: .Some(c.card), radius: 10.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(6.0) })
+            v.col("items", ui.Box { style: st, w: .Fixed { pt: 160.0 } }) { mut v =>
+                v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })
+                for (m, t) in TIMES { app.menu_item(mut v, "for$m", s.t(t), s.system.minutes == m, c, .System { msg: .Minutes { n: m } }) }
+            }
         }
     }
 }

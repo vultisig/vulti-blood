@@ -42,7 +42,54 @@ pub service Words {
 const EPOCH: f64 = 978307200.0
 
 /// Never a time to come, as `min(self, Date())` of the Swift: a clock of another device may be ahead.
-pub fn ago(at: i64, now: i64) -> str needs { Words } { Words.ago(std.num.min(at, now), now) }
+pub fn ago(at: i64, now: i64) -> str needs { Words, Calendar } { Words.ago(counted(std.num.min(at, now), now), now) }
+
+@derive(Copy, Eq, Show)
+pub enum Unit { Year, Month, Week, Day }
+
+/// The person's own calendar.
+pub service Calendar {
+    /// The whole years, months, weeks and days from `now` back to `at`, each of what the one before leaves.
+    fn between(now: i64, at: i64) -> [i64; 4]
+    /// The last second of the unit that `at` lies in.
+    fn last_second(of: Unit, at: i64) -> i64
+    fn back(n: i64, of: Unit, from: i64) -> i64
+}
+
+fn largest(n: [i64; 4]) -> Option<(Unit, i64)> {
+    for (u, x) in [(Unit.Year, n[0]), (.Month, n[1]), (.Week, n[2]), (.Day, n[3])] { if x != 0 { return .Some((u, x)) } }
+    .None
+}
+
+/// The moment whose distance from `now` is the whole number the Swift says for `at`. `NSRelativeDateTimeFormatter` cuts off (60 days: "last month"), while
+/// `Date.RelativeFormatStyle` counts days and more from the end of the present one ("2 months ago"), and rounds hours, minutes and seconds by half of the next
+/// smaller (`_largestNonZeroComponent`, swift-foundation, Date+RelativeFormatStyle.swift).
+fn counted(at: i64, now: i64) -> i64 needs { Calendar } {
+    if largest(Calendar.between(now, at)) is .Some(l) {
+        let (unit, n) = largest(Calendar.between(Calendar.last_second(l.0, now), at)) ?? l
+        return Calendar.back(n, unit, now)
+    }
+    let s = now - at
+    let half: i64 = 30
+    if s >= 3600 { now - (s / 3600 + if s % 3600 / 60 >= half { 1 } else { 0 }) * 3600 }
+    else if s >= 60 { now - (s / 60 + if s % 60 >= half { 1 } else { 0 }) * 60 }
+    else { at }
+}
+
+/// Hours and days with no leading nought where the language has one ("HH:mm" of German): `Date.FormatStyle` asks ICU for the lengths that were wanted
+/// (UDATPG_MATCH_ALL_FIELDS_LENGTH, ICUPatternGenerator.swift), and CoreFoundation does not. What stands between quotes is text.
+fn narrow(pattern: str) -> str {
+    let out = ""
+    let quoted = false
+    let last: std.text.Char = ' '
+    for c in pattern.chars() {
+        if c == '\'' { quoted = !quoted }
+        let twice = !quoted && c == last && (c == 'H' || c == 'h' || c == 'K' || c == 'k' || c == 'd')
+        if !twice { std.text.push_char(mut out, c) }
+        last = c
+    }
+    out
+}
 
 @derive(Copy, Eq, Show)
 pub enum When { Today, Yesterday, Earlier }
@@ -71,6 +118,15 @@ extern service Cf {
     priv fn locale_of(alloc: Option<ui_shell.cf.Ref>, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFLocaleCreate"
     priv fn pattern(alloc: Option<ui_shell.cf.Ref>, letters: ui_shell.cf.Ref, how: u64, l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateDateFormatFromTemplate"
     priv fn dates(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, day: i64, time: i64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreate"
+    priv fn calendar() -> Option<ui_shell.cf.Own> = "CFCalendarCopyCurrent"
+    priv fn unit(c: ui_shell.cf.Ref, unit: u64, at: f64, @ptr mut start: [f64], @ptr mut long: [f64]) -> u8 = "CFCalendarGetTimeRangeOfUnit"
+    @objc("components:fromDate:toDate:options:") priv fn parts(c: ui_shell.cf.Ref, units: u64, from: ui_shell.cf.Ref, to: ui_shell.cf.Ref, how: u64) -> Option<ui_shell.cf.Ref>
+    @objc("dateByAddingUnit:value:toDate:options:") priv fn adding(c: ui_shell.cf.Ref, unit: u64, n: i64, to: ui_shell.cf.Ref, how: u64) -> Option<ui_shell.cf.Ref>
+    @objc("year") priv fn years(p: ui_shell.cf.Ref) -> i64
+    @objc("month") priv fn months(p: ui_shell.cf.Ref) -> i64
+    @objc("weekOfMonth") priv fn weeks(p: ui_shell.cf.Ref) -> i64
+    @objc("day") priv fn days(p: ui_shell.cf.Ref) -> i64
+    @objc("timeIntervalSince1970") priv fn seconds(d: ui_shell.cf.Ref) -> f64
     priv fn use_pattern(f: ui_shell.cf.Ref, p: ui_shell.cf.Ref) = "CFDateFormatterSetFormat"
     priv fn date(alloc: Option<ui_shell.cf.Ref>, f: ui_shell.cf.Ref, at: f64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateStringWithAbsoluteTime"
     priv fn numbers(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, how: i64) -> Option<ui_shell.cf.Own> = "CFNumberFormatterCreate"
@@ -90,6 +146,47 @@ extern service Cf {
     @objc("stringFromByteCount:countStyle:") priv fn bytes(c: objc.ObjcClass, n: i64, how: i64) -> Option<ui_shell.cf.Ref>
     @objc("currentHost") priv fn host(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
     @objc("localizedName") priv fn its_name(h: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+}
+
+/// `NSCalendarUnit`, the same numbers as `CFCalendarUnit`.
+fn Unit.number(u: Unit) -> u64 { match u { .Year => 4, .Month => 8, .Week => 4096, .Day => 16 } }
+
+/// Where macOS answers nothing the moment stays as it is.
+pub layer Calendar.Live: Calendar needs { Cf, ui_shell.cf.Sys, objc.AutoreleasePool } {
+    fn between(now: i64, at: i64) -> [i64; 4] {
+        let n: [i64; 4] = [0; 4]
+        objc.with_autorelease_pool() {
+            if move Cf.calendar() is .Some(c) {
+                if Cf.moment(Cf.date_class(), now.to_f64()) is .Some(a) {
+                    if Cf.moment(Cf.date_class(), at.to_f64()) is .Some(b) {
+                        if Cf.parts(c.lend(), 4 | 8 | 4096 | 16, a, b, 0) is .Some(p) { n = [-Cf.years(p), -Cf.months(p), -Cf.weeks(p), -Cf.days(p)] }
+                    }
+                }
+                c.drop()
+            }
+        }
+        n
+    }
+    fn last_second(of: Unit, at: i64) -> i64 {
+        let out = at
+        if move Cf.calendar() is .Some(c) {
+            let start: [f64; 1] = [0.0]
+            let long: [f64; 1] = [0.0]
+            if Cf.unit(c.lend(), of.number(), at.to_f64() - EPOCH, mut start, mut long) != 0 { out = (start[0] + long[0] + EPOCH).to_i64() - 1 }
+            c.drop()
+        }
+        out
+    }
+    fn back(n: i64, of: Unit, from: i64) -> i64 {
+        let out = from
+        objc.with_autorelease_pool() {
+            if move Cf.calendar() is .Some(c) {
+                if Cf.moment(Cf.date_class(), from.to_f64()) is .Some(d) { if Cf.adding(c.lend(), of.number(), -n, d, 0) is .Some(e) { out = Cf.seconds(e).to_i64() } }
+                c.drop()
+            }
+        }
+        out
+    }
 }
 
 /// "" where macOS makes no text of it, which does not happen for a real date or number.
@@ -154,7 +251,9 @@ fn dated(at: i64, how: Style) -> str needs { Cf, ui_shell.cf.Sys } fails { ui_sh
     defer p.drop()
     let f = whole(move Cf.dates(.None, l.lend(), 0, 0))?
     defer f.drop()
-    Cf.use_pattern(f.lend(), p.lend())
+    let q = ui_shell.cf.text(narrow(ui_shell.cf.text_of(p.lend()) ?? ""))?
+    defer q.drop()
+    Cf.use_pattern(f.lend(), q.lend())
     let t = whole(move Cf.date(.None, f.lend(), at.to_f64() - EPOCH))?
     defer t.drop()
     ui_shell.cf.text_of(t.lend()) ?? ""

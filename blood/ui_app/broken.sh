@@ -78,6 +78,12 @@ an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { r
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
+a living app's socket is taken~shell/ui_shell/door.blood~s/fail std.os.Errno { code: std.os.EADDRINUSE } }$/let _ = try std.sys.Fs.remove(path) }/~a socket that another process
+a taken socket is not said~app/screens/d_sockets.blood~s/, .Err(e) => if e.code == std.os.EADDRINUSE { note_taken(d) } }/, .Err(_) => () }/~a socket that another process
+a taken SSH socket is not said~app/screens/d_sockets.blood~s/.Err(e) => { if e.code == std.os.EADDRINUSE { note_taken(d) }; return }/.Err(_) => return/~a socket that another process
+the first app's keychain items~app/core/own_name.blood~s/"org.vulti.blood.screens.shared"/"org.vulti.blood.shared"/~no name is the first
+another app's group~app/core/own_name.blood~s/dot > 0 \&\& g\[dot + 1..\] == SHARED/dot > 0/~no name is the first
+it starts in any bundle~app/core/own_name.blood~s/{ i == ID }/{ true }/~no name is the first
 a stranger at the door~shell/ui_shell/door.blood~s/if d.check.allows(raw) {/if true {/~a stranger is closed unread
 a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes { fail_with("Cancelled") }/else if false { fail_with("Cancelled") }/~a check that is refused
 no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check
@@ -190,6 +196,21 @@ helpers: no turn comes for what waited~app/screens/d_work.blood~s/s.system.turne
 helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
 bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
 bots: an end that was refused is tried at once and for ever~app/screens/d_bots.blood~s/!late.is_empty() \&\& s.now >= s.system.bots.late_at/!late.is_empty()/~the person ticks and allows
+agent: Esc in the times closes the sheet~app/screens/d_agent.blood~s/^                v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })$//~the agent's two sheets
+notes: an empty note is kept~app/screens/d_note.blood~s/if n.there || no_words(t) {/if n.there {/~a new note: typed
+notes: a note left is not saved~app/screens/d_note.blood~s/if note_entry(mut s, mut n)? is .Some(e) { all.push(e) }/()/~a new note: typed
+notes: an early pause saves too~app/screens/d_note.blood~s/if s.items.note.on \&\& stamp == s.items.note.stamp/if s.items.note.on/~a new note: typed
+notes: Lock forgets what was typed~app/work.blood~s/^    note_locks(mut s)$//~Lock keeps what
+notes: one deleted elsewhere comes back~app/screens/d_note.blood~s/if n.there || no_words(t) {/if no_words(t) {/~Lock keeps what
+notes: any address opens~app/core/note_text.blood~/^pub fn openable/,/^}/s/^    false$/    true/~a note's title
+notes: a picture another note shows goes~app/screens/d_note.blood~s/if used.contains(id) { continue }//~a note's pictures
+notes: pictures outlive their note~app/screens/d_note.blood~/^fn gone_with_note/,/^}/s/if !is_note(e) { return \[\] }/return []/~a note's pictures
+notes: a list does not go on~app/screens/d_note.blood~s/app.note_text.newline(n.text, at) ?? //~a new note: typed
+help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || path.contains(":\/\/") || path.starts_with("\/\/")/path.is_empty()/~a screenshot's address
+help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
+help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
+help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
+activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes

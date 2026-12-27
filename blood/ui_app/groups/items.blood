@@ -13,6 +13,8 @@ namespace app.items
     /// The logins with this one's password (`ReusedWithPage`).
     With { id: str }
     Activity
+    /// A note that is not saved yet; one that is, is its entry's page (screens/d_note.blood).
+    NewNote
 }
 
 @derive(Eq) pub enum Sheet {
@@ -37,6 +39,7 @@ namespace app.items
 }
 
 pub enum Msg {
+    Note { msg: app.NoteMsg }
     // The two sides of the list, and the folders.
     Files { on: bool }
     Folder { path: str }
@@ -87,6 +90,8 @@ pub enum Job {
     ReadPicture { key: str, file: vault.entry.FileRef, kind: app.View, pdf: bool }
     /// Several photos at once, each a file of its own.
     SealMany { photos: Vec<Vec<u8>>, now: u64, folder: str }
+    /// A picture for the note that is open.
+    SealNotePicture { photos: Vec<Vec<u8>>, now: u64 }
     /// The new photos of a card or an ID.
     SealPhotos { turn: u64, photos: Vec<Vec<u8>>, now: u64 }
     /// For Export, or for Quick Look.
@@ -105,6 +110,7 @@ pub enum Answer {
     /// Opened; empty when it could not be.
     PictureRead { key: str, kind: app.View, pdf: bool, data: Vec<u8> }
     ManySealed { files: Vec<vault.entry.FileRef>, folder: str, fault: Option<app.call.Fault> }
+    NotePictureSealed { files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     PhotosSealed { turn: u64, photos: Vec<Vec<u8>>, files: Vec<vault.entry.FileRef>, fault: Option<app.call.Fault> }
     /// A file opened, to be saved where the person says.
     FileOut { name: str, data: Vec<u8>, look: bool, of: str }
@@ -119,6 +125,10 @@ pub fn Screen.kind(s: Screen) -> str { match s { .Nothing => "nothing" } }
 
 /// What needs the core or the device: one function each in work_items.blood.
 pub enum Do {
+    /// The note that is open, once typing has stopped; and one whose page was left. SECRET.
+    KeepNote
+    LeaveNote { note: app.Note }
+    NoteLink { url: str }
     Move { from: str, to: str }
     Place { id: str, folder: str }
     Retire { id: str }
@@ -189,6 +199,8 @@ pub struct State {
     missed: u64 = 0
     many: bool = false
     pictures: app.Pictures = app.Pictures {}
+    /// The note that is open (screens/d_note.blood). SECRET.
+    note: app.Note = app.Note {}
     cleaning: bool = false
     photos_gone: Vec<str> = []
     sealed: Vec<vault.entry.FileRef> = []
@@ -238,6 +250,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
             if sheet is .Rename { path } { s.items.name.set(app.b.leaf(path)) }
             s.sheet = .Items { sheet }
         }
+        .Note { msg } => app.on_note(mut s, move msg, mut c),
         .Name { change } => if s.items.name.apply_change(change) is .Changed { s.items.taken = false },
         .Go => app.items_go(mut s),
         .MoveTo { id, folder } => { s.close_form(); s.todo.push(.Items { work: .Place { id, folder } }) }
@@ -282,6 +295,9 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             if !app.host.Host.now(.Site { url }).yes() { fail app.failed() }
         }
         .SaveFile { id } => app.file_edited(mut s, id)?,
+        .KeepNote => app.keep_note(mut s)?,
+        .LeaveNote { note } => app.left_note(mut s, move note)?,
+        .NoteLink { url } => if !(if url.lower().starts_with("mailto:") { app.host.Host.now(.Mail { url }) } else { app.host.Host.now(.Site { url }) }).yes() { fail app.failed() },
         .LookAtFile => app.look_at_file(mut s),
         .Used { site, username } => { let _ = app.fill.used(site, username, s.now) }
         .LinkTo { id } => app.link_to(mut s, id),
@@ -319,6 +335,12 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
             let f = move file
             defer app.session.wipe_file(mut f)
             .PictureRead { key, kind, pdf, data: try { app.blobs.open(f)? } catch { _ => [] } }
+        }
+        .SealNotePicture { photos, now } => {
+            let p = move photos
+            let r: Result<Vec<vault.entry.FileRef>, app.call.Fault> = try app.seal_photos(p, now)
+            app.wipe_photos(mut p)
+            match move r { .Ok(files) => .NotePictureSealed { files: move files, fault: .None }, .Err(e) => .NotePictureSealed { files: [], fault: .Some(e) } }
         }
         .SealMany { photos, now, folder } => {
             let p = move photos
@@ -373,6 +395,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         .PhotosSealed { turn, photos, files, fault } => app.photos_sealed(mut s, turn, move photos, move files, fault)?,
         .PictureRead { key, kind, pdf, data } => app.picture_read(mut s, move key, kind, pdf, move data),
         .ManySealed { files, folder, fault } => app.photos_saved(mut s, move files, folder, fault)?,
+        .NotePictureSealed { files, fault } => app.note_picture_sealed(mut s, move files, fault)?,
         .Peek { blob, text } => {
             let t = move text
             if s.items.peek_of == blob { std.text.zeroize(mut s.items.peek); s.items.peek = t } else { std.text.zeroize(mut t) }
@@ -395,6 +418,7 @@ pub fn drop_answer(move a: Answer) {
         .PhotosSealed { photos, files, .. } => { let (p, f) = (move photos, move files); app.wipe_photos(mut p); for x in mut f { app.session.wipe_file(mut x) } }
         .PictureRead { data, .. } => { let d = move data; d.zeroize() }
         .ManySealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
+        .NotePictureSealed { files, .. } => { let f = move files; for x in mut f { app.session.wipe_file(mut x) } }
         .Peek { text, .. } => { let t = move text; std.text.zeroize(mut t) }
         .FileOut { data, .. } => { let d = move data; d.zeroize() }
     }
@@ -458,6 +482,7 @@ pub fn close(mut s: app.App) {
     let made = s.items.photos_made
     app.drop_code(mut s.items.link)
     app.drop_code(mut s.items.link_waits)
+    s.items.note.wipe()
     app.leave_file(mut s)
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
@@ -470,6 +495,7 @@ pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) 
         .Weak => app.draw_health_logins(s, mut v, true, c)
         .With { id } => app.draw_same_as(s, mut v, id, c)
         .Activity => app.draw_activity(s, mut v, c)
+        .NewNote => app.draw_note(s, mut v, c)
     }
 }
 
@@ -506,13 +532,15 @@ pub enum Wanted {
     Kept { turn: u64 }
     /// The pixels of a file.
     Drawn { key: str, kind: app.View }
+    /// A note's picture: from Photos, as pixels, as a JPEG.
+    NotePicture { step: u8 }
     Photos
     Plain
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.

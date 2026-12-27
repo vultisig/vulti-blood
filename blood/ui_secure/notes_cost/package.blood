@@ -1,0 +1,6 @@
+/// What a key costs in a note, before the notes editor is built (reports/ui/notes-editor.md): `notes.bench` times today's
+/// `v.editor` and the app's `note_text`, `notes.proto` a stand-in for the planned way. Built and run by ../linux.sh notes.
+Package {
+    name: "notes"
+    deps: [ Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }, Dep { name: "ui.doc" } ]
+}

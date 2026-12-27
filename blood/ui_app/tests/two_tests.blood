@@ -142,7 +142,8 @@ test "a second device: added, both open; its new code checked; an unlock by the 
         // One change on each side, both at once.
         provide { app.device.Memory(t.da) } { t.a.open.save(app.core_tests.login("copper.example", "x", "Test-2!other", "", T0 + 60)?, T0 + 60)? }
         provide { app.device.Memory(t.db) } { t.b.open.save(app.core_tests.login("delta.example", "x", "Test-2!other", "", T0 + 60)?, T0 + 60)? }
-        t.both(5)
+        // The line of the unlock is a save of its own first, one a turn.
+        t.both(8)
         assert t.a.open.contents.entries.len() == 3 && t.b.open.contents.entries.len() == 3
         // A change made here while the other side's is on its way is not forgotten.
         provide { app.device.Memory(t.da) } { t.a.open.save(app.core_tests.login("elm.example", "x", "Test-3!other", "", T0 + 70)?, T0 + 70)? }

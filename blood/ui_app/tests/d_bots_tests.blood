@@ -99,14 +99,14 @@ test "two devices of the vault: an answer on one takes the ask from the other, a
         let (wa, wb) = (a.open_way("bot-1", k.public, T0), b.open_way("bot-1", k.public, T0))
         a.hello(read(hello([ask("s", ["login-6"], "")]))?, .Some(who.clone()), wa, T0)
         b.hello(read(hello([ask("s", ["login-6"], "")]))?, .Some(who.clone()), wb, T0)
-        let e = app.core_tests.login("login-6.example", "u", "pw6", "", T0)?
+        let e = app.core_tests.login("login-6.example", "u", "pw6-lamp-word-6", "", T0)?
         e.id = "login-6"
         let g = a.allow("s", ["login-6"], 525600, [e], k.public, T0 + 5)?
         assert g is .Some(_)
         let _ = did(mut b)
         let from_a = sent(mut a)
         assert told(from_a, 0) == "{\"t\":\"login_ask_done\",\"id\":\"s\",\"member\":\"bot-1\",\"at\":${T0 + 5},\"until\":${T0 + 5 + 365 * DAY},\"logins\":[\"login-6\"],\"keys\":0,\"purpose\":\"use\"}"
-        assert told(from_a, wa).starts_with("{\"t\":\"login_grant\",\"id\":\"s\",\"grant\":\"") && !told(from_a, wa).contains("pw6")
+        assert told(from_a, wa).starts_with("{\"t\":\"login_grant\",\"id\":\"s\",\"grant\":\"") && !told(from_a, wa).contains("pw6-lamp-word-6")
         assert b.heard_own(read(told(from_a, 0))?, T0 + 6)
         assert waiting(b) == "" && b.running("bot-1", T0 + 6).len() == 1 && b.running("bot-1", T0 + 6)[0].until == T0 + 5 + 365 * DAY
         let _ = did(mut a)

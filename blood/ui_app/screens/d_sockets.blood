@@ -115,7 +115,7 @@ pub struct Place { pub from: From, pub path: str, pub executable: str, pub ident
 /// helpers look for the sockets there (blood/helpers/relay/place.blood). None for a home that is no folder.
 pub fn places(home: str, programs: str) -> Vec<Place> {
     if !home.starts_with("/") || !programs.starts_with("/") { return [] }
-    let at = "$home/Library/Application Support/Vulti Blood"
+    let at = app.own_name.folder(home)
     [
         Place { from: .Browser, path: "$at/browser.sock", executable: "$programs/vulti-native-host", identifier: "org.vulti.blood.native-host" }
         Place { from: .Agent, path: "$at/agent.sock", executable: "$programs/vulti-mcp", identifier: "org.vulti.blood.mcp" }
@@ -123,13 +123,13 @@ pub fn places(home: str, programs: str) -> Vec<Place> {
 }
 
 /// Opens the doors and serves them until `stop`: on a thread of its own, since it waits. A door that cannot be
-/// opened is left out, as the Swift does. The SSH agent's comes and goes as `ssh` says. False: the system took the poller
+/// opened is left out, as the Swift does; one that another process has is said (`was_taken`). The SSH agent's comes and goes as `ssh` says. False: the system took the poller
 /// away; then nobody is heard any more.
 pub fn run(d: std.sync.Shared<std.sync.Mutex<Table>>, places: [Place]) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Poll, ui_shell.peer.Code, ui_shell.account_door.Account, ui_shell.asker.Processes } {
     let doors = Vec.new_linear<Entrance>()
     for p in places {
         let made = try ui_shell.door.open(p.path, ui_shell.peer.Check.bundled(p.executable, p.identifier))
-        if move made is .Ok(x) { doors.push_linear(Entrance { from: p.from, door: move x }) }
+        match move made { .Ok(x) => doors.push_linear(Entrance { from: p.from, door: move x }), .Err(e) => if e.code == std.os.EADDRINUSE { note_taken(d) } }
     }
     let well = listen(d, doors)
     std.Vec.drain_with(move doors) { move e => let Entrance { door, .. } = move e; door.close() }
@@ -157,7 +157,7 @@ fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bo
     let events: Vec<std.sys.PollEvent> = []
     while !d.with_mutex({ mut t => t.closed }) {
         let wants = d.with_mutex { mut t => t.ssh.clone() }
-        if wants != ssh_at { ssh_at = wants; move_ssh(mut ssh, ssh_at, mut poller) }
+        if wants != ssh_at { ssh_at = wants; move_ssh(d, mut ssh, ssh_at, mut poller) }
         events.clear()
         let waited = try { std.sys.Poll.wait(mut poller, mut events, .None)?; true } catch { _ => false }
         if !waited { well = false; break }
@@ -199,14 +199,14 @@ fn listen(d: std.sync.Shared<std.sync.Mutex<Table>>, doors: Vec<Entrance>) -> bo
 }
 
 /// Opens the SSH agent's socket at `path`, after closing the one that was there; "": none.
-fn move_ssh(mut all: Vec<ui_shell.account_door.AccountDoor>, path: str, mut poller: std.sys.Poller) needs { std.os.Libc, std.sys.Fs, std.sys.Poll } {
+fn move_ssh(d: std.sync.Shared<std.sync.Mutex<Table>>, mut all: Vec<ui_shell.account_door.AccountDoor>, path: str, mut poller: std.sys.Poller) needs { std.os.Libc, std.sys.Fs, std.sys.Poll } {
     while move std.Vec.try_remove(mut all, 0) is .Some(x) {
         let _ = try std.sys.Poll.deregister_fd(mut poller, x.lend().borrow())
         x.close()
     }
     if path.is_empty() { return }
     let made = try ui_shell.account_door.open(path)
-    let .Ok(x) = move made else { return }
+    let x = match move made { .Ok(x) => x, .Err(e) => { if e.code == std.os.EADDRINUSE { note_taken(d) }; return } }
     let ok = try { std.sys.Poll.register_fd(mut poller, x.lend().borrow(), std.sys.Token { raw: SSH_DOOR }, std.sys.Interest.of(.Readable))?; true } catch { _ => false }
     if ok { all.push_linear(move x) } else { x.close() }
 }

@@ -3,14 +3,13 @@
 namespace app.keys_mac
 
 /// `KeychainStore(service: MacShared.appService)`: the identity, the SSH keys, the network's identity, an agent's access.
-const OWN: str = "org.vulti.blood"
-pub fn own() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: OWN.clone() } }
+pub fn own() -> ui_shell.keychain.Store { ui_shell.keychain.Store { service: app.own_name.ID.clone() } }
 /// For the quick key and the limit on lookups; `own` in a build without the group (VultiMacApp.swift:212).
 pub fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { let s = app.host_mac.shared(); if s.group.is_empty() { own() } else { s } }
 
 /// The app's own folder, and the app group's; "" without one: then all is in the first.
 pub fn folders(home: str) -> (str, str) needs { ui_shell.app.Mac, ui_shell.cf.Sys, objc.AutoreleasePool } {
-    ("$home/Library/Application Support/Vulti Blood", if ui_shell.app.info("VultiAppGroup") is .Some(g) { ui_shell.app.group_folder(g) ?? "" } else { "" })
+    (app.own_name.folder(home), ui_shell.app.group_folder(app.own_name.group(ui_shell.app.info("VultiAppGroup"))) ?? "")
 }
 
 /// Touch ID, asked on a thread of macOS's while this one waits: a task may use it. Never on the thread that draws.

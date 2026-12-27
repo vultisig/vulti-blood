@@ -291,7 +291,7 @@ test "boxes: only of a device of the vault, of the right size, and newer; the fi
 fn end_message(id: str, until: u64) -> Vec<u8> { std.bytes.of_str("{\"t\":\"login_end\",\"id\":\"$id\",\"member\":\"m-1\",\"until\":$until}") }
 fn ended(o: app.setup_screens_tests.One, id: str) -> bool { o.w.s.system.bots.model.is_ended(id) }
 
-test "what is for all the vault's devices goes to each there is a way to, linked or locked, and again to one that comes later; what is a member's waits" {
+test "what is for all the vault's devices goes to each there is a way to, linked or locked, and again to one that comes later; what is a member's goes to none of them" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(3, false)?
         // A is linked to B; C is locked and in a session with A.
@@ -306,7 +306,8 @@ test "what is for all the vault's devices goes to each there is a way to, linked
         t.a.w.s.system.ssh.out.push(std.bytes.of_str("{\"t\":\"ssh_done\",\"id\":\"made-up\"}"))
         t.rounds(3)
         assert ended(t.b, "one") && ended(t.c, "one") && !ended(t.b, "two") && !ended(t.c, "two")
-        assert t.a.w.s.system.bots.model.out.len() == 1 && t.a.w.s.system.bots.model.out[0].way == 7 && t.a.w.s.system.ssh.out.is_empty()
+        // That one was for a member's session, which is not there any more.
+        assert t.a.w.s.system.bots.model.out.is_empty() && t.a.w.s.system.ssh.out.is_empty()
         // Ended on C, locked, which has A alone: A hears it, and B by A.
         t.c.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: end_message("three", until) })
         t.rounds(3)

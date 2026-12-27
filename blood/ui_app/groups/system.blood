@@ -9,6 +9,8 @@ namespace app.system
 pub struct State {
     /// The app's end of the helpers' doors (screens/d_work.blood). 0: none.
     front: u64 = 0
+    /// Another process has one of the doors, and was left alone (`app.doors.was_taken`).
+    taken: bool = false
     /// Asks that wait for the person, in their order, and the one that is asked now.
     held: Vec<Held> = []
     looking: u64 = 0
@@ -32,6 +34,8 @@ pub struct State {
     rows: Vec<ui.VList> = []
     rows_room: f32 = 0.0
     minutes: u64 = 60
+    /// The menu of these times is open.
+    picking: bool = false
     /// As they are kept on this Mac. 0: not read yet.
     minutes_kept: u64 = 0
     closed: Closed = Closed {}
@@ -87,6 +91,7 @@ pub enum Msg {
     Filter { change: ui.FieldChange }
     Scroll { by: f32 }
     Minutes { n: u64 }
+    PickMinutes { open: bool }
     Allow
     AllowSite { yes: bool }
     EndAgent
@@ -139,7 +144,8 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Tick { what } => on_tick(mut s, what)
         .Filter { change } => if s.system.filter.apply_change(change) is .Changed { lay_rows(mut s, true) }
         .Scroll { by } => if s.system.rows.len() == 1 && std.f32.is_finite(by) { let _ = s.system.rows[0].scroll_by(by) }
-        .Minutes { n } => for t in TIMES { if t.0 == n { s.system.minutes = n } }
+        .Minutes { n } => { s.system.picking = false; for t in TIMES { if t.0 == n { s.system.minutes = n } } }
+        .PickMinutes { open } => s.system.picking = open,
         .Allow => if may_answer(s) && s.system.chosen.len() > 0 { s.todo.push(.System { work: .Allow }) }
         .AllowSite { yes } => if !yes || may_answer(s) { s.todo.push(.System { work: .AllowSite { yes } }) }
         .EndAgent => s.todo.push(.System { work: .EndAgent })
@@ -226,16 +232,17 @@ pub fn filled(mut _s: app.App) { }
 pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
-pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, SafariOn, Help, Range { prefix: str, turn: u64 } }
+pub enum Wanted { Nothing, SafariOn, Help, Range { prefix: str, turn: u64 }, Shot { url: str, window: bool } }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if w is .SafariOn { s.system.browsers.safari = if a is .Yes { .Some(true) } else if a is .No { .Some(false) } else { .None } }
     if w is .Help { if a is .Bytes { bytes } { help_came(mut s, bytes) } else { help_came(mut s, []) } }
+    if w is .Shot { url, window } { shot_came(mut s, url, window, move a); return }
     if w is .Range { prefix, turn } { range_came(mut s, prefix, turn, if a is .Bytes { bytes } { app.system.reply_of(bytes) } else { .None }) }
     app.host.wipe(move a)
 }
@@ -250,4 +257,4 @@ pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut _s: app.App, _ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) { }
 /// After the turn's work, with the window itself: pictures go in here.
-pub fn window(mut _s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { }
+pub fn window(mut s: app.App, mut w: ui.Window) needs { ui.WindowHost } { if shots_in(mut s.system.about.main_shot, mut w) { s.todo.push(.Items { work: .Shown }) } }

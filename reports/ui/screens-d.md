@@ -1,24 +1,49 @@
 # Screens D: SSH agent, browser, AutoFill, agents and bots, settings and help
 
-Group D's 42 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
+Group D's 47 rows of `screens-plan.md`. Everything here RAN on Linux with no window, unless it says otherwise. **Nothing here has run on a Mac**: no real
 ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are two states in one program; no run has gone over a network.
 
 ## What is there
 
 | Rows | State |
 |---|---|
-| 175-181 SSH agent | built: the setting and its lines, the agent's socket, keys made on this device and for two devices, a program's request with one check, another device's ask (Sign once, Allow for 15 minutes, Decline), the banner, the menu bar item. The asks between two devices wait for a way that carries them (below) |
+| 175-181 SSH agent | built: the setting and its lines, the agent's socket, keys made on this device and for two devices, a program's request with one check, another device's ask (Sign once, Allow for 15 minutes, Decline), the banner, the menu bar item. The asks go over every open way to this vault's other devices |
 | 182, 192, 194 Browser steps, Safari, AutoFill's switch | built: the steps for each browser, the extension's two folders and its host files, Safari's state, the way to the system's AutoFill settings |
 | 183-188, 190, 191 The browser's requests | built, open and locked. A save, an edit and a code while locked go into `core/inbox` for the next unlock, and Get finds them here at once |
-| 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner; they need the way between devices |
+| 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner (`CodePieces`, `CodeAsks`), which are rows 80 to 82 |
 | 193 Only Vulti's own helpers | built, over the shell's door |
 | 195-197 AutoFill | built, but not run on a Mac: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists), and the shell's class over it (`mac/ui-shell/extensions/AutoFill.m`, words and order from `core/fill_panel`, held to `screens/d_fill` in 29 states). The system's list is written after each rebuild of the quick store |
 | 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
-| 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
+| 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs with the site's screenshots (fetched when their page is on; no real one was), Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
+| 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is typed in a stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
+
+## The count
+
+47 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 107-110, 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
+
+| | Rows | Number |
+|---|---|---|
+| Built | 175-188, 190-196, 198-205, 211, 213, 215-218, 220, 221 | 37 |
+| In part | 107-110, 189, 197, 206, 207, 219 | 9 |
+| Not begun | 214 | 1 |
+
+| In part | What it lacks |
+|---|---|
+| 107-110 Notes | the Mac's own text view (`NSTextView`). In its place is a cursor that the arrows move: no click into the text, no selection but all of it, no undo, no input methods or spelling, no bold or italic inside a line. "Show in decoy" in the note's menu is missing, as no page of this app has it. No picture was seen in a window |
+| 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
+| 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
+| 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
+| 219 Eleven languages | the menus' standard words are provisional in ten languages, one text is in English alone |
+
+214, iroh, is there only in a build with iroh in it, and is left out on purpose.
+
+The rules of a note's text (`core/note_text.blood`: what each line looks like, where the cursor may stand, Return, Backspace, the bar) are held against a second reading of NoteEditor.swift in Python (`note_check.py`): 4000 made-up notes agree, 150 of them are in the tests. Neither is a run of the Swift itself.
+
+`press Unlock` in `novault.txt` is left out of the walk: a device with no vault has no Unlock, in the Swift app too (RootView.swift 883).
 
 ## Sizes and texts
 
@@ -61,15 +86,14 @@ A grant that the app seals for a bot is opened in the test with the bot's key by
 The activity of a locked device is read a few seconds after an unlock, beside the window: every cell of its box is tried, which takes 116 ms on this Linux machine
 (`--release`), and making the box once 106 ms.
 
-What a browser saves, edits or uses, and the bots' record, is saved beside the window (`App.change`). The helper is told once the disk has it or has refused it; what is asked meanwhile waits. The app and AutoFill both
+What a browser saves, edits or uses, the bots' record and their activity, is saved beside the window (`App.change`). The helper is told once the disk has it or has refused it; what is asked meanwhile waits. The app and AutoFill both
 write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.alone`). The Swift app has a lock for the first alone.
 
 ## Known gaps
 
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
 - An agent's access ends when the app does; the Swift app of `3f6bfc16` keeps it over a restart (AgentRotation.swift 268 to 325). Which of the two it is to be is asked.
-- What an agent changes through the tools is still saved while the window waits (`d_agent.with_desk`); so is the vault's activity of bots (`shares.note`). What a browser saves is not.
-- How long an agent's access lasts is chosen from three links beside one another, not from a pop-up button.
+- **Open:** what an agent changes through its tools is saved while the window waits, since the tools want the answer in the same step: 500 to 547 ms for each change with 10,000 logins (12 changes; Linux, `--release`, files on a disk). A call that only reads takes 9 to 13 ms.
 - The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
   fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.

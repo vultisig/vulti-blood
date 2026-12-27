@@ -29,7 +29,7 @@ if [ "$(uname -s)" = Darwin ]; then
     blood build ui_shell.main --release -o "$out/ui-shell-probe"
     echo "built $out/ui-shell-probe"
     # The program itself, each command that needs no person and changes nothing that stays: none may answer with the help.
-    "$here/commands.sh" "$out/ui-shell-probe" "$pkg/main.blood" names enclave extension login lock app settings
+    "$here/commands.sh" "$out/ui-shell-probe" "$pkg/main.blood" names enclave extension login lock app settings overwritten
     exit 0
 fi
 "$here/commands.sh"

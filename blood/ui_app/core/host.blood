@@ -12,6 +12,8 @@ namespace app.host
 pub enum Now {
     /// A site in the browser: http and https alone.
     Site { url: str }
+    /// A mailto: address, in the person's mail program.
+    Mail { url: str }
     /// The same in a named browser (its bundle's name), and whether it is there.
     SiteIn { url: str, app: str }
     Has { app: str }
@@ -142,7 +144,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
-        .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
+        .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
 }
 
@@ -167,6 +169,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| { if ask is .Site { url } { t.asked.push("site $url") } })
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
+            .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
             .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } => .Yes
             .Has { .. } => .No
             .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
@@ -219,6 +222,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Photo { image, most: _ } => { let b = move image; b.zeroize() }
         .Read { image, barcodes: _ } => { let b = move image; b.zeroize() }
         .Png { pixels } => { let p = move pixels; p.wipe() }
+        .Share { what, at: _ } => what.wipe()
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
@@ -263,6 +267,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
             match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
         }
         .Photo { image, .. } => .Bytes { bytes: move image }
+        // A service was chosen at once.
+        .Share { what, at: _ } => { what.wipe(); .Yes }
         // Looked at, and closed at once.
         .Look { .. } => .Yes
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes

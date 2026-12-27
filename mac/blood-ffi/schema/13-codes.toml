@@ -52,3 +52,4 @@ name = "logins_csv"
 doc = "SECRET: every password is readable in it."
 params = [{ name = "entries", type = "list<Entry>", c_name = "entries_in" }]
 result = "string"
+room = "entries"

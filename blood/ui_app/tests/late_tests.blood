@@ -52,3 +52,24 @@ test "a refused save at an unlock: what waited in the inbox stays, and joins the
         t.end()
     } catch { e => why(e) } }
 }
+
+test "a restored backup that the disk refuses: the page says why and can be pressed again, and then it is done" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        t.w.s.path = [.Settings]
+        t.w.send(.Sharing { msg: .Page { page: .Backup } })
+        t.turn(100)
+        assert t.w.press("Save encrypted backup…") == ""
+        t.turn(100)
+        app.backup_tests.put(t.f, "panel/backup", "Vulti backup 2025-12-25.vultibackup")
+        t.w.s.sharing.said = ""
+        t.w.send(.Sharing { msg: .Restore })
+        full(mut t)
+        assert !t.w.s.sharing.busy && t.w.s.sharing.merging.is_none() && t.w.s.sharing.said == "" && !t.w.s.error.is_empty()
+        t.w.s.error = ""
+        t.w.send(.Sharing { msg: .Restore })
+        t.turn(101)
+        assert !t.w.s.sharing.busy && t.w.s.sharing.merging.is_none() && t.w.s.sharing.said.contains("nothing was missing") && t.w.s.error.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}

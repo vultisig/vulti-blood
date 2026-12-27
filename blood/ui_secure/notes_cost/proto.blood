@@ -1,0 +1,119 @@
+/// A stand-in for the planned editor's work a key: splice, looks of the line, its wrapping, the frame with the rows in view.
+namespace notes.proto
+
+@derive(Copy) struct L { bytes: u32, units: u32, h: f32, rows: u32, carry: u32, a: u32 = 0u32, b: u32 = 0u32 }
+@derive(Copy) struct Piece { at: u32, len: u32, x: f32, y: f32, w: f32, face: u8 }
+struct App { t: Vec<u8>, lines: Vec<L>, top: u64, caret: u64 }
+enum Msg { None }
+
+fn pieces(t: [u8], width: f32, y0: f32, mut out: Vec<Piece>) -> L {
+    let s = std.text.from_utf8_lossy(t)
+    let u = std.utf16.utf8_to_utf16(s)
+    let looks = notes.note_text.looks(u)
+    // One face a byte (the prototype's lines are ASCII), 255 hidden.
+    let face: Vec<u8> = []
+    for _ in 0u64..t.len { face.push(0u8) }
+    for l in looks { for k in l.at.to_u64()..(l.at + l.len).to_u64() {
+        match l.what { .Hidden | .Clear => face[k] = 255u8, .Bold | .Heading => if face[k] != 255u8 { face[k] = 3u8 }, .Mono => if face[k] != 255u8 { face[k] = 4u8 }, .Gold | .Link => if face[k] != 255u8 { face[k] = 1u8 }, _ => () }
+    } }
+    let x = 0.0f32
+    let y = y0
+    let (from, x0) = (0u64, 0.0f32)
+    let rows = 1u32
+    let blank = 0u64
+    let i = 0u64
+    while i <= t.len {
+        let cut = i == t.len || (i > from && face[i] != face[from])
+        if cut && i > from {
+            if face[from] != 255u8 { out.push(Piece { at: from.to_u32(), len: (i - from).to_u32(), x: x0, y, w: x - x0, face: face[from] }) }
+            from = i; x0 = x
+        }
+        if i == t.len { break }
+        if t[i] == 32u8 { blank = i + 1u64 }
+        if face[i] != 255u8 { x += if face[i] == 3u8 { 8.0f32 } else { 7.2f32 } }
+        if x > width && blank > from { out.push(Piece { at: from.to_u32(), len: (blank - from).to_u32(), x: x0, y, w: x - x0, face: face[from] }); from = blank; x = 0.0f32; x0 = 0.0f32; y += 19.0f32; rows += 1u32; i = blank; continue }
+        i += 1u64
+    }
+    L { bytes: t.len.to_u32() + 1u32, units: u.len().to_u32() + 1u32, h: rows.to_f32() * 19.0f32 + 4.2f32, rows, carry: 0u32 }
+}
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.stack("text", ui.Box.fill()) { mut v =>
+        let at = 0u64
+        for k in 0u64..s.top { at += s.lines[k].bytes.to_u64() }
+        let y = 0.0f32
+        let k = s.top
+        while k < s.lines.len() && y < 500.0f32 {
+            let l = s.lines[k]
+            let t: [u8] = s.t[at..at + l.bytes.to_u64() - 1u64]
+            let out: Vec<Piece> = []
+            let _ = pieces(t, 440.0f32, y, mut out)
+            for p in out {
+                let _ = v.paint_text(std.text.from_utf8_lossy(t[p.at.to_u64()..(p.at + p.len).to_u64()]), ui.PaintText { at: ui.Rect.new(p.x, p.y, p.w, 19.0f32), color: ui.Color.srgb(220u8, 220u8, 220u8, 1.0f32), font: ui.Font.sized(14.0f32, p.face) })
+            }
+            y += l.h
+            at += l.bytes.to_u64()
+            k += 1u64
+        }
+    }
+}
+
+fn splice(t: Vec<u8>, at: u64, gone: u64, add: Vec<u8>) -> Vec<u8> {
+    let o: Vec<u8> = Vec.with_capacity<u8>(t.len() + 64u64)
+    o.push_bytes(t[0u64..at])
+    o.push_bytes(add.view_of())
+    o.push_bytes(t[at + gone..t.len()])
+    o
+}
+
+fn say(t: str) needs { std.sys.Stdio } { let _ = try { std.sys.Stdio.write_out(t)? } catch { _ => () } }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        for size in [400u64, 3400u64, 100_000u64] {
+            let t = notes.bench.sample(size)
+            let s = App { t: [], lines: [], top: 0u64, caret: 0u64 }
+            s.t.push_bytes(std.bytes.of_str(t))
+            let from = 0u64
+            let a = std.sys.Clock.now()
+            for i in 0u64..s.t.len() { if s.t[i] == 10u8 { let o: Vec<Piece> = []; s.lines.push(pieces(s.t[from..i], 440.0f32, 0.0f32, mut o)); from = i + 1u64 } }
+            let open = std.sys.Clock.now() - a
+            s.top = s.lines.len() / 2u64
+            let w = ui.Scene.new<Msg>(460.0, 500.0)
+            let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            let (edit, frame) = (0u64, 0u64)
+            let n = 400u64
+            for i in 0u64..n {
+                let b = std.sys.Clock.now()
+                let at = 0u64
+                for k in 0u64..s.top { at += s.lines[k].bytes.to_u64() }
+                let len = s.lines[s.top].bytes.to_u64()
+                let p = at + len / 2u64
+                if i % 2u64 == 0u64 { s.t = splice(s.t, p, 0u64, [98u8]); len += 1u64 } else { s.t = splice(s.t, p, 1u64, []); len -= 1u64 }
+                let o: Vec<Piece> = []
+                s.lines[s.top] = pieces(s.t[at..at + len - 1u64], 440.0f32, 0.0f32, mut o)
+                let c = std.sys.Clock.now()
+                // The app's data changed: the whole draw runs.
+                w.invalidate()
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+                edit += c - b
+                frame += std.sys.Clock.now() - c
+            }
+            let u = notes.note_text.units(t)
+            let q = std.sys.Clock.now()
+            let sink = 0u64
+            for i in 0u64..100u64 { sink += notes.note_text.caret(u, u.len() - 30u64 - i % 3u64, 0u64) }
+            let r = std.sys.Clock.now()
+            for i in 0u64..100u64 { if notes.note_text.backspace(u, u.len() - 30u64 - i % 3u64) is .Some(_) { sink += 1u64 } }
+            let z = std.sys.Clock.now()
+            for i in 0u64..100u64 { if notes.note_text.newline(u, u.len() - 30u64 - i % 3u64) is .Some(_) { sink += 1u64 } }
+            let z2 = std.sys.Clock.now()
+            let h = 0u64
+            for _ in 0u64..100u64 { h = h ^ std.hash.fnv1a_from(h, s.t.view_of()) }
+            let z3 = std.sys.Clock.now()
+            say("${size}: ${s.lines.len()} lines, all of them ${open / 1000u64} us; a key ${edit / n / 100u64}/10 us, its frame ${frame / n / 1000u64} us; hooks at the end: caret ${(r - q) / 100_000u64}, backspace ${(z - r) / 100_000u64}, newline ${(z2 - z) / 100_000u64}; hash of all ${(z3 - z2) / 100_000u64} us (${(sink ^ h) % 10u64})\n")
+        }
+    }
+    0u8
+}

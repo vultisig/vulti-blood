@@ -196,7 +196,8 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, k
 }
 
 /// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
-pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [] }
+/// `more`: there are more of the members' than one turn looks at.
+pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false }
 pub fn Taken.gone(t: Taken) needs { app.device.Disk } {
     for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
     add_done(t.hashes)
@@ -213,6 +214,19 @@ pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { 
     }
     drop_strays()
     Taken { names: mine, hashes }
+}
+
+/// The members' saves that wait here, without the vault's mark: into `saves`, and what they are called into `t`.
+const MEMBERS_AT_ONCE: u64 = 16
+pub fn of_members(o: app.session.Open, mut t: Taken, mut saves: Vec<Vec<u8>>) needs { app.device.Disk } fails { app.call.Fault } {
+    for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
+        if !is_members(n) { continue }
+        if saves.len() == MEMBERS_AT_ONCE { t.more = true; return }
+        let .Some(b) = app.device.Disk.read("$FOLDER/$n.bin") else { continue }
+        saves.push(b[8..].to_vec())
+        t.hashes.push(hash_of(b))
+        t.names.push(n.clone())
+    }
 }
 
 /// What is said of an item that is gone, taken between its writes.
@@ -462,7 +476,7 @@ fn json_at(file: str) -> Option<app.link.In> needs { app.device.Disk } {
     try { .Some(app.link.read(b)?) } catch { app.call.Fault { .. } => .None }
 }
 /// `isMemberId`, `isAcceptedId`
-fn is_member_id(s: str) -> bool {
+pub fn is_member_id(s: str) -> bool {
     if s.is_empty() || s.len() > 128 { return false }
     let b: [u8] = s
     for c in b { if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_') { return false } }

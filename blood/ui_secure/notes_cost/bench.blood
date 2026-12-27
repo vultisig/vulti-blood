@@ -1,0 +1,63 @@
+/// The app's `note_text` over a whole note and over one line, and a key and its frame in today's `v.editor`.
+namespace notes.bench
+
+struct App { doc: ui.SharedDocument, pane: ui.authority.Owner }
+enum Msg { None }
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.editor("f", "Note", s.doc, s.pane) }
+}
+
+pub fn sample(size: u64) -> str {
+    let parts: [str; 9] = ["# A heading of the note\n", "Some words with **bold** ones, *slanted* ones and `code` in the line, long enough to wrap once.\n",
+        "- [ ] a box to tick\n", "- [x] one that is ticked\n", "- a bullet with a [link](https://example.com/a/b) in it\n", "12. a number and ~~struck~~ words\n",
+        "> a quote that says something\n", "\n", "Plain text of a paragraph, as most of a note is: it says what it has to say, in one or two sentences.\n"]
+    let out: str = ""
+    let i = 0u64
+    while out.len + parts[i % 9u64].len <= size { out.push(parts[i % 9u64]); i += 1u64 }
+    out
+}
+
+fn say(t: str) needs { std.sys.Stdio } { let _ = try { std.sys.Stdio.write_out(t)? } catch { _ => () } }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        for size in [400u64, 3400u64, 100_000u64] {
+            let t = sample(size)
+            let sink = 0u64
+            let n = 50u64
+            let a = std.sys.Clock.now()
+            for _ in 0u64..n { let u = notes.note_text.units(t); sink += u.len() }
+            let b = std.sys.Clock.now()
+            let u = notes.note_text.units(t)
+            for _ in 0u64..n { let x = notes.note_text.text(u); sink += x.len }
+            let c = std.sys.Clock.now()
+            for _ in 0u64..n { sink += notes.note_text.looks(u).len() }
+            let d = std.sys.Clock.now()
+            let line = notes.note_text.units("Some words with **bold** ones, *slanted* ones and `code` in the line, long enough to wrap once.")
+            for _ in 0u64..n * 100u64 { sink += notes.note_text.looks(line).len() }
+            let e = std.sys.Clock.now()
+            for _ in 0u64..n { sink += std.bytes.count_byte(t, 10u8) }
+            let f = std.sys.Clock.now()
+            say("${t.len} bytes, ${notes.note_text.looks(u).len()} looks: to units ${(b - a) / n / 1000u64} us, back ${(c - b) / n / 1000u64}, looks of all ${(d - c) / n / 1000u64}, looks of one line ${(e - d) / n / 100u64} ns, count lines ${(f - e) / n} ns (${sink % 10u64})\n")
+            let .Some(doc) = ui.SharedDocument.new(ui.key("doc"), t.clone(), ui.doc.HistoryLimit {}, 1u64) else { return 1u8 }
+            let w = ui.Scene.new<Msg>(460.0, 300.0)
+            let .Some(pane) = doc.mount(ui.key("pane"), 1u64) else { return 2u8 }
+            let s = App { doc: move doc, pane }
+            let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            let id = ui.key("page").child("f")
+            let from = std.sys.Clock.now()
+            let done = 0u64
+            for i in 0u64..40u64 {
+                let at = t.len / 2u64
+                let edit = if i % 2u64 == 0u64 { ui.doc.Edit.Replace { selection: ui.doc.Selection { anchor: at, caret: at }, text: "b" } } else { ui.doc.Edit.Replace { selection: ui.doc.Selection { anchor: at, caret: at + 1u64 }, text: "" } }
+                let rev = 0u64 + i
+                if w.edit_document(mut s.doc, id, rev, edit) is .Some(_) { done += 1u64 }
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            }
+            say("   v.editor: ${(std.sys.Clock.now() - from) / 40_000u64} us a key and frame, ${done} of 40 edits done\n")
+        }
+    }
+    0u8
+}

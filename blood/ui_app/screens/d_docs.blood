@@ -1,6 +1,6 @@
 // Docs, Privacy and Terms, drawn here: `HelpDocsView`, `HelpTopicView`, `HelpPageView`, `HelpBlocks` and `HelpText` of
 // apple/Shared/UI/HelpViews.swift 908 to 1138; Settings, About (893 to 907); and the help window (VultiMacApp.swift 57 to 63).
-// The site's screenshots are not here yet: a page has no room for one that could not be fetched, in the Swift too.
+// The site's screenshots are in screens/d_shots.blood.
 namespace app.system
 
 /// A page of the help, in Settings or in the window.
@@ -19,6 +19,9 @@ pub struct About {
     window: bool = false
     wide: f32 = 640.0
     over: Vec<Paper> = []
+    /// The screenshot of the main window's page, and the help window's: each window has its own copy.
+    main_shot: app.Pictures = app.Pictures {}
+    window_shot: app.Pictures = app.Pictures {}
 }
 
 /// `HelpStore.load`: the kept copy at once, and a newer one when it comes.
@@ -207,6 +210,7 @@ fn draw_paper(s: app.App, mut v: ui.View<app.Msg>, p: Paper, room: f32, window: 
             app.look.say(mut v, "how", s.t("How to use"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             draw_blocks(mut v, "use", x.use_, room, window, c)
+            draw_shot(s, mut v, x, room, window, c)
             app.do_row(s, mut v, "tech", if s.system.about.tech { "chevron.down" } else { "chevron.right" }, s.t("How it works"), app.look.BODY, c, .System { msg: .HelpTech })
             if s.system.about.tech { draw_blocks(mut v, "works", x.tech, room, window, c) }
         }

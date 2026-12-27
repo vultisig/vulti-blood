@@ -1,0 +1,308 @@
+/// The notes: how their Markdown looks, what the keys and the bar do to it, the page that saves as it is typed, and its pictures.
+/// More of the first two: note_check.py.
+namespace app.d_note_tests
+
+fn named(w: app.note_text.What) -> str {
+    match w { .Mono => "Mono", .Faint => "Faint", .Back => "Back", .Hidden => "Hidden", .Clear => "Clear", .Drawn => "Drawn", .Heading => "Heading", .In => "In", .Number => "Number", .Struck => "Struck", .Muted => "Muted", .Gold => "Gold", .Link => "Link", .Bold => "Bold", .Italic => "Italic", .Box => "Box", .Picture => "Picture" }
+}
+/// Every look, each once, in the order of its letters.
+fn said(t: [u16]) -> str {
+    let out: Vec<str> = []
+    for x in app.note_text.looks(t) { let y = "${x.at},${x.len},${named(x.what)},${x.a},${x.b}"; if !out.contains(y) { out.push(y) } }
+    std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b))
+    std.text.join(out, " ")
+}
+fn hex(u: [u16]) -> str { std.enc.hex_str(std.bytes.of_str(app.note_text.text(u))) }
+fn edit(e: Option<app.note_text.Edit>) -> str { if e is .Some(x) { "${x.at},${x.len},${hex(x.with)},${x.sel},${x.sel_len}" } else { "-" } }
+
+/// Each line of `cases` (note_check.py). How many there were.
+fn hold(cases: str) -> u64 {
+    let n: u64 = 0
+    for l in cases.split("\n") {
+        let f = l.split(";")
+        let s = std.text.from_utf8_lossy(std.enc.hex_decode_vec(f[0]) ?? [])
+        let t = app.note_text.units(s)
+        let (a, len, old) = (std.num.parse_u64(f[1]) ?? 0, std.num.parse_u64(f[2]) ?? 0, std.num.parse_u64(f[3]) ?? 0)
+        let got = [
+            said(t), "${app.note_text.caret(t, a, old)}", edit(app.note_text.newline(t, a)), edit(app.note_text.backspace(t, a))
+            edit(.Some(app.note_text.wrap(t, a, len, "**"))), edit(.Some(app.note_text.wrap(t, a, len, "*"))), edit(.Some(app.note_text.wrap(t, a, len, "~~")))
+            edit(.Some(app.note_text.line(t, a, len, .Heading))), edit(.Some(app.note_text.line(t, a, len, .Bullet))), edit(.Some(app.note_text.line(t, a, len, .Number)))
+            edit(.Some(app.note_text.line(t, a, len, .Check))), edit(.Some(app.note_text.line(t, a, len, .Quote)))
+            edit(.Some(app.note_text.link(t, a, len))), edit(.Some(app.note_text.table(t, a, len))), edit(.Some(app.note_text.code(t, a, len)))
+            std.enc.hex_str(std.bytes.of_str(app.note_text.title(s)))
+        ]
+        for i in 0..got.len() { if got[i] != f[4 + i] { assert "case $n, part $i, at $a, $len, from $old: ${f[0]}: ${got[i]}" == f[4 + i] } }
+        n += 1
+    }
+    n
+}
+
+test "made-up notes of a second reading of the Swift's rules look and change as it says" {
+    provide { std.sys.Host } {
+        let from = std.sys.Env.var("NOTE_CASES") ?? ""
+        assert hold(app.d_note_cases.CASES) == 150
+        if !from.is_empty() { assert hold(std.sys.Fs.read_text(from)?) > 0 }
+    }
+}
+
+fn u(s: str) -> Vec<u16> { app.note_text.units(s) }
+fn done(t: str, e: Option<app.note_text.Edit>) -> str { if e is .Some(x) { let r = app.note_text.text(x.on(u(t))); let k = u(r); "${app.note_text.text(k[0..x.sel])}<${app.note_text.text(k[x.sel..x.sel + x.sel_len])}>${app.note_text.text(k[x.sel + x.sel_len..k.len()])}" } else { "-" } }
+
+test "the keys and the bar, by hand: lists go on and end, marks come and go, a letter of two units stays whole" {
+    assert done("- [x] milk", app.note_text.newline(u("- [x] milk"), 10)) == "- [x] milk\n- [ ] <>" && done("  9. a", app.note_text.newline(u("  9. a"), 6)) == "  9. a\n  10. <>"
+    assert done("a\n- ", app.note_text.newline(u("a\n- "), 4)) == "a\n<>" && app.note_text.newline(u("# a"), 3).is_none() && app.note_text.newline(u("- a"), 1).is_none() && app.note_text.newline(u("- a"), 9).is_none()
+    assert done("- a", app.note_text.backspace(u("- a"), 2)) == "<>a" && done("**b** ", app.note_text.backspace(u("**b** "), 5)) == "**<>** " && app.note_text.backspace(u("ab"), 2).is_none()
+    assert done("**\u{1F600}**", app.note_text.backspace(u("**\u{1F600}**"), 6)) == "**<>**"
+    assert done("a b", .Some(app.note_text.wrap(u("a b"), 2, 1, "**"))) == "a **<b>**" && done("a **b**", .Some(app.note_text.wrap(u("a **b**"), 4, 1, "**"))) == "a <b>" && done("", .Some(app.note_text.wrap(u(""), 0, 0, "~~"))) == "~~<>~~"
+    assert done("one\ntwo\n", .Some(app.note_text.line(u("one\ntwo\n"), 1, 5, .Number))) == "1. o<ne\n2. tw>o\n"
+    for (t, w) in [("a", "# a<>"), ("# a", "## a<>"), ("### a", "a<>")] { assert done(t, .Some(app.note_text.line(u(t), t.len(), 0, .Heading))) == w }
+    assert done("- [ ] a", app.note_text.tick(u("- [ ] a"), 2, 7, 0)) == "- [x] a<>" && done("- [X] a", app.note_text.tick(u("- [X] a"), 2, 0, 0)) == "<>- [ ] a" && app.note_text.tick(u("a"), 9, 0, 0).is_none()
+    assert done("see it", .Some(app.note_text.link(u("see it"), 4, 2))) == "see [it](<https://>)" && done("https://a.example", .Some(app.note_text.link(u("https://a.example"), 0, 17))) == "[<>](https://a.example)"
+    assert done("a", .Some(app.note_text.picture(u("a"), 1, 0, "ab12"))) == "a\n![](vulti:ab12)\n<>"
+}
+
+test "a note's title, its older title, and the pictures it shows" {
+    for (t, w) in [("\n\n## **Trip** to `Rome`\nx", "Trip to Rome"), ("---\n```\nlet x", "let x"), ("- [ ] [a list](https://a.example)", "a list"), ("![](vulti:ab)\n", ""), ("| a | b |", "a b"), ("", ""), (std.text.repeat("é", 120), std.text.repeat("é", 100))] { assert app.note_text.title(t) == w }
+    assert app.note_text.opening("Trip", "pack") == "# Trip\n\npack" && app.note_text.opening("Trip", "") == "# Trip\n" && app.note_text.opening("Trip", "Trip\npack") == "Trip\npack" && app.note_text.opening(" ", "x") == "x"
+    assert app.note_text.pictures("a\n![](vulti:one)\r\n![x](vulti:two)  \n ![](vulti:no)\n![](vulti:no) x\n![](https://no)") == ["one", "two"]
+    for (t, w) in [("https://a", true), ("HTTP://a", true), ("mailto:a", true), ("javascript:x", false), ("file:///x", false), ("", false), ("vulti:x", false)] { assert app.note_text.openable(u(t)) == w }
+}
+
+// -------------------------------------------------------------- the page
+
+const T0: u64 = 1766700000
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn say(mut w: app.walk.Walk, move m: app.NoteMsg) { w.send(.Items { msg: .Note { msg: move m } }) }
+fn text(w: app.walk.Walk) -> str { app.note_text.text(w.s.items.note.text) }
+/// A second and a half goes by.
+fn still(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } { say(mut w, .Still { stamp: w.s.items.note.stamp }); w.settle() }
+fn key(mut w: app.walk.Walk, k: ui.KeyIn, cmd: bool, shift: bool) { w.draw(); w.scene.input_with(mut w.s, .Key { key: k, mods: ui.Mods { cmd, shift } }, app.draw, app.walk.on) }
+fn notes(s: app.App) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if e.item is .Some(it) { if it.kind == item.NOTE && !e.deleted { out.push(e.clone()) } } }; out }
+fn named_note(s: app.App, title: str) -> Option<vault.entry.Entry> { for e in notes(s) { if e.item is .Some(it) { if it.title == title { return .Some(e.clone()) } } }; .None }
+
+test "a new note: typed, saved when typing stops and when it is left, in the folder that was open; an empty one is none, and one emptied goes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let before = notes(w.s).len()
+        w.send(.Items { msg: .Files { on: true } })
+        w.send(.Items { msg: .Folder { path: "Taxes" } })
+        w.send(.Menu { which: app.MENU_ADD })
+        assert w.press("New Note") == "" && has(seen(mut w), "AXHeading Note") && w.s.items.note.on
+        // Nothing typed: nothing kept, however it is left.
+        still(mut w)
+        assert notes(w.s).len() == before
+        // Nor are spaces a note.
+        say(mut w, .Typed { text: "  " })
+        still(mut w)
+        assert notes(w.s).len() == before
+        w.send(.Up)
+        w.settle()
+        assert notes(w.s).len() == before && !w.s.items.note.on
+        say(mut w, .New)
+        for t in ["# Journey", "", "- socks"] { if t.is_empty() { say(mut w, .Return) } else { say(mut w, .Typed { text: t.clone() }) } }
+        // A change that is not the last one saves nothing.
+        say(mut w, .Still { stamp: 1 })
+        w.settle()
+        assert notes(w.s).len() == before && has(seen(mut w), "AXHeading Journey")
+        still(mut w)
+        let e = named_note(w.s, "Journey") ?? { assert false; return }
+        assert e.notes == "# Journey\n- socks" && e.created_at == T0 + 100 && e.item is .Some(it) && it.folder == "Taxes" && w.s.path == [app.Page.Entry { id: e.id.clone() }] && w.s.items.note.on && w.s.error.is_empty()
+        // Return goes on with the list; typed on, and left before a second and a half: one note all the same.
+        say(mut w, .Return)
+        say(mut w, .Typed { text: "shoes" })
+        w.send(.Up)
+        w.settle()
+        assert (named_note(w.s, "Journey") ?? e).notes == "# Journey\n- socks\n- shoes" && notes(w.s).len() == before + 1 && w.s.items.note.text.is_empty()
+        // Opened again it is as it was, the cursor at its end; emptied and left, it goes.
+        w.send(.Open { id: e.id.clone() })
+        w.settle()
+        assert text(w) == "# Journey\n- socks\n- shoes" && w.s.items.note.sel == 25
+        let same = w.s.open.version
+        w.send(.Up)
+        w.settle()
+        assert w.s.open.version == same
+        w.send(.Open { id: e.id.clone() })
+        say(mut w, .All)
+        say(mut w, .Backspace)
+        w.send(.Up)
+        w.settle()
+        assert notes(w.s).len() == before && w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+test "Lock keeps what was typed a moment before; a refused save is told and tried with the next key; one deleted elsewhere does not come back" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = app.saves_tests.vault()?
+        say(mut w, .New)
+        say(mut w, .Typed { text: "before the lock" })
+        w.s.lock()
+        w.settle()
+        assert !w.s.open.there() && !w.s.items.note.on && w.s.items.note.text.is_empty()
+        let o = app.saves_tests.again("blood test one", code)?
+        let kept = false
+        for e in o.contents.entries { if e.notes == "before the lock" { kept = true } }
+        assert kept
+        o.end()
+        // Left and locked in one turn.
+        let (w, code) = app.saves_tests.vault()?
+        say(mut w, .New)
+        say(mut w, .Typed { text: "left, then locked" })
+        w.send(.Up)
+        w.s.lock()
+        w.settle()
+        let o = app.saves_tests.again("blood test one", code)?
+        let kept = false
+        for e in o.contents.entries { if e.notes == "left, then locked" { kept = true } }
+        assert kept
+        o.end()
+        // The disk is full.
+        let (w, _) = app.saves_tests.vault()?
+        say(mut w, .New)
+        say(mut w, .Typed { text: "one" })
+        say(mut w, .Still { stamp: w.s.items.note.stamp })
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert !w.s.error.is_empty() && text(w) == "one" && w.press("OK") == ""
+        say(mut w, .Typed { text: " two" })
+        still(mut w)
+        let n: u64 = 0
+        for e in notes(w.s) { if e.notes == "one two" { n += 1 } }
+        assert n == 1 && w.s.error.is_empty()
+        // Another device deletes it while it is open.
+        let e = named_note(w.s, "one two") ?? { assert false; return }
+        w.s.open.delete(e.id, T0 + 300)?
+        w.s.fill()
+        // Later than that, or the deletion would win anyway.
+        provide { app.device.Fixed(T0 + 400) } {
+            w.s.now = T0 + 400
+            say(mut w, .Typed { text: " three" })
+            still(mut w)
+            w.send(.Up)
+            w.settle()
+        }
+        assert named_note(w.s, "one two three").is_none() && named_note(w.s, "one two").is_none()
+        w.s.close()
+    }
+}
+
+test "the bar, its keys, a box that is ticked and a link that opens; Delete asks and takes the note" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        say(mut w, .New)
+        let t = seen(mut w)
+        for n in ["Heading", "Bold", "Italic", "Strikethrough", "Checklist", "Bulleted list", "Numbered list", "Quote", "Code", "Link", "Table", "Picture"] { assert has(t, "AXButton $n") }
+        for (name, k, shift, want) in [("Bold", 98u32, false, "****"), ("Italic", 105, false, "**"), ("Strikethrough", 120, true, "~~~~"), ("Checklist", 108, true, "- [ ] "), ("Bulleted list", 55, true, "- "), ("Numbered list", 56, true, "1. "), ("Quote", 39, false, "> "), ("Link", 107, false, "[link](https://)"), ("Heading", 0, false, "# "), ("Code", 0, false, "``"), ("Table", 0, false, "| Column | Column |\n| --- | --- |\n|  |  |\n")] {
+            assert w.press(name) == "" && text(w) == want
+            say(mut w, .All)
+            say(mut w, .Backspace)
+            if k != 0 { key(mut w, .Char { ch: k }, true, shift); assert text(w) == want; say(mut w, .All); say(mut w, .Backspace) }
+        }
+        say(mut w, .Typed { text: "- [ ] milk\nsee [the shop](https://shop.example/a) or mail mailto:a@b.example\n[no](javascript:x)" })
+        let u = seen(mut w)
+        assert has(u, "AXCheckBox Checklist") && has(u, "AXLink the shop") && !u.contains("AXLink no") && !u.contains("[ ]") && !u.contains("](")
+        let cursor = w.s.items.note.sel
+        // What the box in the text sends; the cursor stays.
+        say(mut w, .Tick { box: 2 })
+        assert text(w).starts_with("- [x] milk") && w.s.items.note.sel == cursor
+        assert w.press("the shop") == ""
+        w.settle()
+        assert std.text.from_utf8_lossy(app.device.Disk.read("asked/site") ?? []) == "https://shop.example/a"
+        // Places that are none do nothing.
+        for m in [app.NoteMsg.Tick { box: 9999 }, .Link { at: 9999, len: 3 }, .Link { at: 0, len: 5 }, .Step { back: true }, .Step { back: false }] { say(mut w, move m.clone()) }
+        still(mut w)
+        let many = notes(w.s).len()
+        assert w.press("More") == "" && has(seen(mut w), "AXMenuItem Move to") && w.press("Delete") == ""
+        assert has(seen(mut w), "AXHeading Delete this note?") && seen(mut w).contains("Deletes it from all your devices")
+        assert w.press("Delete") == ""
+        w.settle()
+        assert notes(w.s).len() + 1 == many && !w.s.items.note.on && w.s.path.is_empty() && w.s.error.is_empty()
+        w.s.close()
+    }
+}
+
+/// The live files in "Note pictures".
+fn shown(s: app.App) -> u64 { let n: u64 = 0; for e in s.open.contents.entries { if e.file is .Some(f) { if f.folder == "Note pictures" && !e.deleted { n += 1 } } }; n }
+
+test "a note's pictures: from Photos, sealed among the files, drawn in place of their line; one taken out, and those of a deleted note, go unless another note has them" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        assert app.device.Disk.write("picture/pixels", [40, 30]) && app.device.Disk.write("picture/photos", [1, 0])
+        say(mut w, .New)
+        say(mut w, .Typed { text: "the lamp" })
+        assert w.press("Picture") == ""
+        w.settle()
+        assert shown(w.s) == 1 && w.s.items.note.added.len() == 1 && w.s.error.is_empty() && std.text.from_utf8_lossy(app.device.Disk.read("asked/photos") ?? []) == "1"
+        let id = w.s.items.note.added[0].clone()
+        assert text(w) == "the lamp\n![](vulti:$id)\n" && (named_note(w.s, "the lamp") ?? vault.entry.Entry {}).notes == text(w)
+        // The window has it: drawn, and its mark is not.
+        loop { let .Some(f) = move app.next_picture(mut w.s) else { break }; let x = move f; app.picture_in(mut w.s, x.key, x.w, x.h, ui.ImageId { raw: 5 }) }
+        w.settle()
+        assert has(seen(mut w), "AXImage Picture") && !seen(mut w).contains("vulti:")
+        // A second note shows it too.
+        w.send(.Up)
+        w.settle()
+        say(mut w, .New)
+        say(mut w, .Typed { text: "again\n![](vulti:$id)" })
+        w.send(.Up)
+        w.settle()
+        assert shown(w.s) == 1
+        w.send(.Open { id: (named_note(w.s, "the lamp") ?? vault.entry.Entry {}).id })
+        w.settle()
+        w.send(.Items { msg: .Note { msg: .Delete } })
+        w.send(.Delete)
+        w.settle()
+        assert named_note(w.s, "the lamp").is_none() && shown(w.s) == 1
+        // Another one is added there, and taken out again before the note is left.
+        w.send(.Open { id: (named_note(w.s, "again") ?? vault.entry.Entry {}).id })
+        assert w.press("Picture") == ""
+        w.settle()
+        assert shown(w.s) == 2
+        say(mut w, .All)
+        say(mut w, .Typed { text: "again\n![](vulti:$id)" })
+        w.send(.Up)
+        w.settle()
+        assert shown(w.s) == 1
+        // The last note that shows it is deleted.
+        w.send(.Open { id: (named_note(w.s, "again") ?? vault.entry.Entry {}).id })
+        w.settle()
+        w.send(.Items { msg: .Note { msg: .Delete } })
+        w.send(.Delete)
+        w.settle()
+        assert shown(w.s) == 0
+        // One that cannot be read is told, and the note goes on.
+        app.device.Disk.remove("picture/pixels")
+        say(mut w, .New)
+        assert w.press("Picture") == ""
+        w.settle()
+        assert w.s.error == "The picture could not be read" && !w.s.items.note.picking && w.s.items.note.on
+        w.s.close()
+    }
+}
+
+test "a note's page at every size of the window: twelve buttons in a row of 34, and its text under them, nothing over the edge" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        say(mut w, .New)
+        say(mut w, .Typed { text: "# ${std.text.repeat("A long title ", 12)}\n\n- [x] done\n  - deeper\n> said\n---\n| a | b |\n| --- | --- |\n1. one\n```\nlet x = 1\n```\n${std.text.repeat("words ", 200)}" })
+        assert app.layout.everywhere(mut w) == ""
+        for (ww, hh) in app.walk.SIZES {
+            w.resize(ww, hh)
+            w.draw()
+            let (one, last, box) = (app.items_tests.frame(w, ["note", "tools", "Heading"]), app.items_tests.frame(w, ["note", "tools", "Picture"]), app.items_tests.frame(w, ["note", "text"]))
+            assert one.x == 16.0 && one.h == 34.0 && one.w <= 40.0 && one.w >= 28.0 && last.x + last.w <= ww - 15.9 && box.w == ww && box.y + box.h == hh && box.y == 52.0 + 46.0
+            if ww >= 560.0 { assert one.w == 40.0 && app.items_tests.frame(w, ["note", "tools", "Bold"]).x == 58.0 }
+        }
+        w.s.close()
+    }
+}

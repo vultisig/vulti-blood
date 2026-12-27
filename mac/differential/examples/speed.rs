@@ -37,7 +37,7 @@ extern "C" {
     fn vulti_blood_thread_enter() -> i32;
 }
 
-const ROOM: usize = 1 << 26;
+const ROOM: usize = 1 << 28;
 static mut OUT: Vec<u8> = Vec::new();
 #[derive(Clone, Copy)]
 struct B(i32);
@@ -50,12 +50,22 @@ fn b(name: &'static str) -> B {
 }
 fn found(name: &str) -> i32 { let n = std::ffi::CString::new(name).unwrap(); let op = unsafe { blood_op(n.as_ptr()) }; assert!(op >= 0, "no {name}"); op }
 impl B {
-    fn raw(self, s: &[&[u8]], x: &[u64]) -> usize {
+    fn raw(self, s: &[&[u8]], x: &[u64]) -> usize { self.with(s, x, 0) }
+    /// As Swift asks (VBRuntime.swift): room for 1 MB, or as much as `room` where the schema says so, and four times as
+    /// much each time it is too small. A call that finds that out at its end is made, and paid, several times.
+    fn with(self, s: &[&[u8]], x: &[u64], room: usize) -> usize {
+        let mut cap = (1 << 20).max(room);
         // On the stack: a list made for each call would count as Blood's time.
         let (mut a, mut n) = ([std::ptr::null(); 6], [0; 6]);
         for (i, s) in s.iter().enumerate() { a[i] = s.as_ptr(); n[i] = s.len(); }
         #[allow(static_mut_refs)]
-        let got = unsafe { blood_call(self.0, a.as_ptr(), n.as_ptr(), x.as_ptr(), OUT.as_mut_ptr(), ROOM) };
+        let got = loop {
+            // Swift keeps a buffer of up to 4 MB; a larger one is new for each call. Neither writes zeros into it.
+            unsafe { if cap > 4 << 20 || OUT.len() < cap { OUT = Vec::new(); OUT = Vec::with_capacity(cap); OUT.set_len(cap); } }
+            let got = unsafe { blood_call(self.0, a.as_ptr(), n.as_ptr(), x.as_ptr(), OUT.as_mut_ptr(), cap) };
+            if got != -2 || cap >= ROOM { break got; }
+            cap = (cap * 4).min(ROOM);
+        };
         assert!(got > 0, "refused: {got}");
         got as usize
     }
@@ -133,7 +143,7 @@ impl IdentityKeyProvider for Me {
 
 fn main() {
     #[allow(static_mut_refs)]
-    unsafe { assert!(vulti_blood_thread_enter() >= 0); OUT = vec![0; ROOM]; }
+    unsafe { assert!(vulti_blood_thread_enter() >= 0); OUT = vec![0; 1 << 20]; }
     let mut t = Table { only: std::env::args().nth(1), over: vec![] };
     let mut r = Rng(7);
     println!("| Call | Rust µs | Blood µs | Blood / Rust |\n|---|--:|--:|--:|");
@@ -154,16 +164,16 @@ fn main() {
     t.row("passwordHealth, 1,000 logins", &mut || { black_box(password_health(all.clone(), 1_800_000_000, HashMap::new(), vec![])); },
         &mut || { b("password_health").raw(&[&health, &[0; 4], &[0; 4]], &[1_800_000_000]); });
     let whole = F::default().entries(&all).0;
-    t.row("loginsCsv, 1,000 logins", &mut || { black_box(logins_csv(all.clone())); }, &mut || { b("logins_csv").raw(&[&whole], &[]); });
+    t.row("loginsCsv, 1,000 logins", &mut || { black_box(logins_csv(all.clone())); }, &mut || { b("logins_csv").with(&[&whole], &[], whole.len()); });
 
     // Sites and files.
     t.row("siteLabels", &mut || { black_box(site_labels("accounts.shop.example.co.uk".into())); }, &mut || { b("site_labels").raw(&[b"accounts.shop.example.co.uk"], &[]); });
     let megabyte: Vec<u8> = (0..1 << 20).map(|i: u32| (i.wrapping_mul(2654435761) >> 24) as u8).collect();
-    t.row("sealFile, 1 MB", &mut || { black_box(seal_file(megabyte.clone()).unwrap()); }, &mut || { b("seal_file").raw(&[&megabyte], &[]); });
+    t.row("sealFile, 1 MB", &mut || { black_box(seal_file(megabyte.clone()).unwrap()); }, &mut || { b("seal_file").with(&[&megabyte], &[], megabyte.len()); });
     let sealed = seal_file(megabyte.clone()).unwrap();
     let file = || FileRef { label: String::new(), name: "a".into(), mime: String::new(), size: megabyte.len() as u64, blob: sealed.blob_id.clone(), key: sealed.key.clone(), folder: String::new() };
     let ff = F::default().file(&file()).0;
-    t.row("openFile, 1 MB", &mut || { black_box(open_file(file(), sealed.blob.clone()).unwrap()); }, &mut || { b("open_file").raw(&[&ff, &sealed.blob], &[]); });
+    t.row("openFile, 1 MB", &mut || { black_box(open_file(file(), sealed.blob.clone()).unwrap()); }, &mut || { b("open_file").with(&[&ff, &sealed.blob], &[], sealed.blob.len()); });
     let csv = format!("name,url,username,password\n{}", (0..1000).map(|i| format!("Site {i},https://www.site{i}.com/login,user{i},pass-{i}-word\n")).collect::<String>());
     t.row("planPasswordImport, 1,000 rows", &mut || { black_box(plan_password_import(Wiped(csv.clone().into_bytes()), Wiped(vec![]), 5).unwrap()); },
         &mut || end(b("plan_password_import").number(&[csv.as_bytes(), &[0; 4]], &[5])));
@@ -228,6 +238,41 @@ fn main() {
         let delta = rl.delta_for(none.clone()).unwrap();
         t.row(&format!("VaultLog.apply to an empty log, {n} logins"), &mut || { let l = VaultLog::new(); black_box(l.apply(&made.vault, delta.clone()).unwrap()); },
             &mut || { let l = b("vault_log_new").number(&[], &[]); b("vault_log_apply").raw(&[&delta], &[l, v]); end(l); });
+        // One save, as VaultOps.save and VaultStore.save do it: the entry sealed and put in the log, the vault reconciled, the
+        // slot on the disk opened (whether it has a newer share), the log to bytes for the slot and once more for its copy,
+        // the slot sealed; then the list. Without the disk, base64 and the slot's JSON, which are the app's on both sides.
+        let key = vulti_core::quick::SoftwareDeviceKey::from_bytes([9; 32]).unwrap();
+        let mut asked = Known::default();
+        let of = answers(&key, &b("vault_slot_derive_begin").ok(&[b"main"], &[]), &mut asked);
+        let (rs, bs) = (VaultSlot::derive(Arc::new(asked), "main".into()).unwrap(), b("vault_slot_derive_finish").number(&[b"main", &of], &[]));
+        let slot: Vec<u8> = (0..lb.len() / 3 * 4 + 4096).map(|i| b"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo"[i % 35]).collect();
+        let blob = rs.seal(slot.clone()).unwrap();
+        println!("<!-- {n} logins: the log is {} bytes, the slot's JSON {} -->", lb.len(), slot.len());
+        let turn = std::cell::Cell::new(0u64);
+        // The next change: another login each time, later than all there is.
+        let next = || { let k = turn.get(); turn.set(k + 1); Entry { password: format!("changed {k}"), totp: None, updated_at: NOW - 1_000_000 + k, ..all[(k * 7919 % n) as usize].clone() } };
+        let seal_blood = |e: &Entry| b("unlocked_vault_seal_entry").bytes(&[&F::default().entry(e).0], &[bu, v]);
+        let list_of = |n: usize| { #[allow(static_mut_refs)] let o = unsafe { &OUT[n - 8..n] }; u64::from_le_bytes(o.try_into().unwrap()) };
+        t.after(&format!("one save: UnlockedVault.sealEntry, {n} logins"), &next, |e| { black_box(ru.seal_entry(&made.vault, e).unwrap()); }, || F::default().entry(&next()).0, |f| { b("unlocked_vault_seal_entry").raw(&[&f], &[bu, v]); });
+        t.after(&format!("one save: reconcile with one login changed, {n} logins"), || rl.add(ru.seal_entry(&made.vault, next()).unwrap()), |_| { black_box(ru.reconcile(&made.vault, &rl, NOW).unwrap()); },
+            || { let s = seal_blood(&next()); b("vault_log_add").raw(&[&s], &[bl]); }, |_| { b("unlocked_vault_reconcile").raw(&[], &[bu, v, bl, NOW]); });
+        t.row(&format!("one save: VaultSlot.open, {n} logins"), &mut || { black_box(rs.open(blob.clone()).unwrap()); }, &mut || { b("vault_slot_open").with(&[&blob], &[bs], blob.len()); });
+        t.row(&format!("one save: VaultSlot.seal, {n} logins"), &mut || { black_box(rs.seal(slot.clone()).unwrap()); }, &mut || { b("vault_slot_seal").with(&[&slot], &[bs], slot.len()); });
+        t.after(&format!("one save: entryIndex of the new list, {n} logins"), || { rl.add(ru.seal_entry(&made.vault, next()).unwrap()); ru.reconcile(&made.vault, &rl, NOW).unwrap().list }, |l| { black_box(entry_index(l, HashMap::new()).unwrap()); },
+            || { let s = seal_blood(&next()); b("vault_log_add").raw(&[&s], &[bl]); list_of(b("unlocked_vault_reconcile").raw(&[], &[bu, v, bl, NOW])) }, |l| end(b("entry_index").number(&[&[0; 4]], &[l])));
+        t.after(&format!("one save, all of it, {n} logins"), &next, |e| {
+            rl.add(ru.seal_entry(&made.vault, e).unwrap());
+            let c = ru.reconcile(&made.vault, &rl, NOW).unwrap();
+            black_box(rs.open(blob.clone()).unwrap()); black_box(rl.to_bytes().unwrap()); black_box(rs.seal(slot.clone()).unwrap()); black_box(rl.to_bytes().unwrap());
+            black_box(entry_index(c.list, HashMap::new()).unwrap());
+        }, || F::default().entry(&next()).0, |f| {
+            let s = b("unlocked_vault_seal_entry").bytes(&[&f], &[bu, v]);
+            b("vault_log_add").raw(&[&s], &[bl]);
+            let l = list_of(b("unlocked_vault_reconcile").raw(&[], &[bu, v, bl, NOW]));
+            b("vault_slot_open").with(&[&blob], &[bs], blob.len()); b("vault_log_to_bytes").raw(&[], &[bl]); b("vault_slot_seal").with(&[&slot], &[bs], slot.len()); b("vault_log_to_bytes").raw(&[], &[bl]);
+            end(b("entry_index").number(&[&[0; 4]], &[l]));
+        });
+        end(bs);
         end(bu); end(bl);
 
         let frame = F::default().entries(&all).0;

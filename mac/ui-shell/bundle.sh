@@ -5,6 +5,7 @@
 #   mac/ui-shell/bundle.sh --exe PROGRAM --out FOLDER [options]
 #     --name NAME          "Vulti Blood"; the app is FOLDER/NAME.app
 #     --id ID              org.vulti.blood
+#     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
 #     --words FOLDER       i18n/words, --core FILE i18n/core.json
@@ -19,13 +20,14 @@
 # It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
 set -eu
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0
+name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; screens=0
 exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-sign) dosign=0; shift; continue ;;
         --links) claim=1; shift; continue ;;
+        --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
         --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
     esac
@@ -64,7 +66,12 @@ iconkey=
 if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
 while read -r h; do cp "$h" "$c/MacOS/"; chmod 755 "$c/MacOS/$(basename "$h")"; done < "$lists/helpers"
 while read -r p; do mkdir -p "$c/PlugIns"; cp -R "$p" "$c/PlugIns/"; done < "$lists/plugins"
-group=$team.org.vulti.blood.shared
+group=$team.$("$here/own-name.sh" SHARED)
+if [ $screens = 1 ]; then
+    [ "$name" = "$("$here/own-name.sh" NAME)" ] && [ "$id" = "$("$here/own-name.sh" ID)" ] || die "--screens says the name and the id: give neither"
+    # A helper made for another folder would talk to another app.
+    while read -r h; do LC_ALL=C grep -qaF "$name" "$h" || { rm -rf "$app"; die "$(basename "$h") is for another folder: helpers.sh --folder \"$name\""; }; done < "$lists/helpers"
+fi
 
 # With --links alone, otpauth: links open the app, and macOS lists it under "Set Up Codes In" (apple/Mac/Info.plist:77-89 at 3f6bfc16). The released app
 # claims the scheme too, and macOS may hand its links to whichever was opened last: so not without being asked. Never a probe, which does nothing with one.
