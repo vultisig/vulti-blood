@@ -626,3 +626,21 @@ roles on every control, the main flows by keyboard and by VoiceOver,
 no crash with VoiceOver on, and what the released app already does.
 No further refinements or Mac reruns for it; the accessibility session
 lands what is finished and stops.
+
+## 58. The whole product to Blood (2026-12-27)
+
+The owner: "more agents let's go 1) finish mac app 100% to blood and
+verified visuals 2) then get it on ios, any stuff missing in upstream,
+put on our fork 3) 100% to android 4) extensions (safari, autofill,
+chrome) as much to blood as possible, same core 5) wasm app (for our
+demo) 100% working 6) watchOS target (keep swift ui if u need, but must
+wrap our blood core) 7) any packages (like android card reader) port to
+blood 8) remove IROH from now ... feature parity, visual parity, faster
+then legacy, bug-free".
+
+So: the bar for every target is the released app's features and look,
+faster than it, measured on that target. iroh goes out of the Blood
+apps (decision 32, the Rust shim, is withdrawn); tailcat and the local
+network carry everything. What upstream lacks goes on our fork and is
+asked for upstream as before. The usage limit of decision 55 is lifted
+by "more agents"; reports stay short.
