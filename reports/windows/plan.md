@@ -18,7 +18,7 @@ The released app says the same of itself: "nothing in platform/windows has run o
 | Keys and Windows Hello | **written**: `keys_win.blood`, `c/keys.c`, the released app's calls in its order, each key tried against Blood's own arithmetic when it is opened. `checks/windows/keys/` tries the port on the runner's software store: not run yet. **The TPM and Hello have never run**: they need a PC with a person. Names and folder are the experiment's own |
 | Copying a password | by the toolkit. **Seen under Wine:** another program reads the password with the three marks beside it, and nothing once the app is closed. That it goes after its time: the toolkit's own test, not seen in the app |
 | Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
-| The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. It says "on this Mac": below |
+| The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. |
 | Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |
 | Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; under Wine 26 checks of 26: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
 | arm64 | not begun; the target is upstream's, cross-compile only |
@@ -108,5 +108,5 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 
 - Labels inside the help drawings lie too low, as on Android: the screens', not Windows'.
 - The Settings of the app are files in its folder, as on Linux: nothing in the registry.
-- The help for filling says "System Settings › General › AutoFill & Passwords", which is the Mac's. The words for Windows are in the released app's `Help.kt`; it needs a seam in the shared screens. The reminder's "saved on this Mac", where the released app says "on this computer", needs the same.
+- The words that differ by system come by `blood/ui_app/core/os.blood` and one line here, `this_os.blood`: Windows Hello, "this computer", the browser extension in the help for filling.
 - Under Wine there is no Segoe UI, so the pictures show another letter.
