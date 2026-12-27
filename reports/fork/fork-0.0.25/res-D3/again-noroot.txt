@@ -1,0 +1,2 @@
+fork compiler/drive/test_run/verdicts_tests.blood 0 picked=41 executed=41 passed=41 failed=0 skipped=0 refused=0
+plain compiler/drive/test_run/verdicts_tests.blood 0 picked=41 executed=41 passed=41 failed=0 skipped=0 refused=0

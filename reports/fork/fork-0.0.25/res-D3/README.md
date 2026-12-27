@@ -1,5 +1,18 @@
 # Part D, 3/3: a third of the compiler's own suite, on its own machine
 
+**Done, 2026-12-27. 398 files: 396 pass, 2 have no test for this machine (`asm/x64_tests`, `dev_arm64/verify_tests`). OURS: 0. Fails on plain 0.0.25 too: 0. Nothing UNTESTED, no timeout, no lack of memory.**
+
+In the main run 391 files passed whole (`suite-3.txt`). 19 tests in the 5 others failed, the same on the fork and on plain, each because of how or where they ran. Run again, whole files, on both sides, each side with a new cache folder, all pass on both:
+
+| Tests | Cause | Pass that settled it |
+|---|---|---|
+| 9 in `cfg/emit_bir`, `cfg/staged_temp_borrow`, `llvm/llvm_fn_emit`, `llvm/llvm_values` | no libclang-rt-23-dev | `again-sanitizer.txt`: 9 files, all pass |
+| 8 of the 10 in `drive/test_run/verdicts` | `BLOOD_NO_VERDICT_CACHE=1` inherited | `again-cache.txt`: 14 files |
+| the other 2 there (lines 2470, 2898) | run as root: they set a folder to 0555 and expect writes to fail | `again-noroot.txt`: 41 of 41, under `setpriv --bounding-set -dac_override,-dac_read_search` |
+
+So `upstream.txt`, `sanitizer.txt` and `summary.txt`, which sort the main run alone, are out of date for these 19. libclang-rt-23-dev 23.1.8 went in after the last file of the first two passes and moved libc from 2.39-0ubuntu8.13 to 8.14; only the sanitizer pass and the last one ran on 8.14.
+Not judged here: the tests in `../res-D/silent.txt`, which may pass without clang 23 having judged anything; Part D traces those.
+
 The 398 files of `../res-D/files-3.txt`, run by `run.sh` (`suite.sh 3/3`, but plain 0.0.25 at once after a failure on the fork), sorted by `../res-D/sort.py`. The test-verdict cache is off, one file at a time, clang-23 and lld-23 23.1.8 from apt.llvm.org, libc 2.39-0ubuntu8.13. The lists are named as in `../res-D/README.md`.
 The tests are built by upstream's 0.0.23 (`seed/blood`), as `suite.sh` does.
 
