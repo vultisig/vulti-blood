@@ -500,7 +500,8 @@ anywhere.
     title in German. (5) Mark one login "Show in decoy" (when that
     switch is there), lock, hold Get for half a second: only that one is
     found; a short press finds the vault's own.
-52. **The countdown run by macOS** (toolkit BRANCH `vulti/ui-system` at
+52. **(06:26 UTC: run `b1618a5b` in place of 8f3ae518, with main `c4008b51` or later: expected 62 ok; it adds the SYSTEM'S CARET: half a second after the last change macOS shows its own, which should blink: look whether it has the width and colour of ours or jumps after each pause; plain, secret and note fields, in a sheet too; hidden in a window without the keys. If a run at 8f3ae518 is under way let it end: 59 ok with main ac4c623a.)**
+    **The countdown run by macOS** (toolkit BRANCH `vulti/ui-system` at
     `8f3ae518`, which holds render's 6b9e8120; main `b0de38bb` or later;
     after entry 50): `mac_smoke_tests`, then `sysprobe check`: expected
     "59 ok, 0 failed" (5 new `countdown:` lines). The line before them
