@@ -4,7 +4,7 @@
 #     sim, device   NEWFOLDER/libvulti_fill.a and vulti_fill.h, for build.sh
 #     stand         for this machine over fill_stand.blood, for the tests of check/
 #     ir            anywhere: compiled for the iPhone up to Apple's linker, and which names are left for it
-# VB_PATCHES: patches onto blood/ui_app of the workspace, as ios/ui_shell/workspace.sh has them. No window, no toolkit's C, no network is in it.
+# The app's name and ids are those of ios/ui_shell/workspace.sh, by the same patches: VB_APP_PATCHES=<a folder of N-app-*.patch> for others, as there. No window, no toolkit's C, no network is in it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); fill=$root/mac/ui-shell/extensions/fill
 out=${1:?a new folder}; for=${2:?sim, device, stand or ir}; shift 2
@@ -12,8 +12,18 @@ out=${1:?a new folder}; for=${2:?sim, device, stand or ir}; shift 2
 mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # Without it a short password stays in memory once after AutoFill has filled it: till it is in blood/ui_app.
-wipe=; grep -q 'fn Found.twin' "$root/blood/ui_app/core/quick.blood" || { wipe=$out/fill-wipe.patch; sed 's#\([ab]\)/blood/ui_app/#\1/#g' "$root/reports/ext/patches/fill-wipe.patch" > "$wipe"; }
-VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$ws" ${VB_PATCHES:-} $wipe > /dev/null
+set -- "$@" --
+for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch} ${VB_APP_PATCHES:-"$root/reports/handoff/ios/stage-2/4-app-own-name.patch"} "$root/reports/ext/patches/fill-wipe.patch"; do
+    [ -f "$p" ] || continue
+    case "$p" in
+        *4-app-own-name.patch) grep -q PHONE_ID "$root/blood/ui_app/core/own_name.blood" && continue ;;
+        *fill-wipe.patch) grep -q 'fn Found.twin' "$root/blood/ui_app/core/quick.blood" && continue ;;
+    esac
+    sed 's#\([ab]\)/blood/ui_app/#\1/#g' "$p" > "$out/$(basename "$p")"; set -- "$@" "$out/$(basename "$p")"
+done
+# The breaking scripts stand before the --, the patches after it.
+breaks=; while [ "$1" != -- ]; do breaks="$breaks $1"; shift; done; shift
+VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$ws" "$@" > /dev/null
 cp "$root/ios/ui_shell/this_os.blood" "$ws/app/core/"
 cp "$fill/fill_ext.blood" "$here/sheet.blood" "$here/sheet_ext.blood" "$ws/app/"
 if [ "$for" = stand ]; then cp "$fill/fill_stand.blood" "$fill/fill_stock.blood" "$ws/app/"; else cp "$fill/fill_mac.blood" "$ws/app/"; fi
@@ -51,7 +61,7 @@ for f in ws.rglob("package.blood"):
         n = n[:m.start()] + n[i + 1:]
     if n != t: f.write_text(n)
 P
-for p in "$@"; do sh "$p" "$ws/app"; done
+for p in $breaks; do sh "$p" "$ws/app"; done
 cd "$ws"
 case $for in
     sim) t=ios-sim-arm64 ;; device) t=ios-arm64 ;; stand) t= ;;

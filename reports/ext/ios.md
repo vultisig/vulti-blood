@@ -32,8 +32,10 @@ The names of the calls iOS makes come from developer.apple.com. A misspelt one w
 Mended in `patches/fill-wipe.patch` (`lib.sh` puts it in till it is on main; the app's fast tests with all four patches: 557 of 557); the first two versions of the check missed it or two broken copies that do not wipe, and were made stricter for that.
 
 ## For the session that makes the app
-- `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`: copy both into the app, then sign the app. Give it the app's own `VB_PATCHES`.
-- Ids: `<app>.autofill` and `<app>.share`; the groups after `SHARED` (`PHONE_SHARED` where the patch for `org.vulti.blood` is in).
+- `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`: copy both into the app, then sign the app (`ios/ui_shell/build.sh` does not do it yet). It takes the
+  app's ids by the same patch as `ios/ui_shell/workspace.sh`; another `VB_APP_PATCHES` there, the same here.
+- Ids: `org.vulti.blood.autofill` and `org.vulti.blood.share`, app group `group.org.vulti.blood.shared`, keychain group `<team>.org.vulti.blood.shared`: read out of `own_name.blood`,
+  not written in the script.
 - **They find no vault until the app has left its stand-in keys.** They read the app group's folder and the key in the shared keychain group, as on a Mac.
 - **iOS 17.4:** `blood/ui_shell/listed.blood` names `ASOneTimeCodeCredentialIdentity`, which is there from iOS 18 on. Linked as usual, the app would not start on 17.4 either:
   `-weak_framework AuthenticationServices`, as here. By reading Apple's page and the objects; seen nowhere.

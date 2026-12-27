@@ -1,7 +1,7 @@
 #!/bin/sh
 # build.sh sim|device OUT      the iPhone app's two extensions, without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
 #   OUT/PlugIns/VultiAutoFill.appex, OUT/PlugIns/VultiShare.appex     both over OUT/Frameworks/VultiFill.framework, so that the core is there once
-#   BLOOD_SRC, BLOOD_STD_STORE   as for ios/ui_shell/build.sh       VB_PATCHES   the same patches of blood/ui_app that the app is built with
+#   BLOOD_SRC, BLOOD_STD_STORE   as for ios/ui_shell/build.sh       VB_APP_PATCHES   as there, if the app is built with others
 #   VULTI     a clone of vultisig/vulti at 3f6bfc16: the reasons for Face ID in ten languages
 #   SIGN      device: the certificate; PROFILES: a folder with autofill.mobileprovision and share.mobileprovision. Without them nothing is signed.
 # ios/ui_shell/build.sh, or whoever makes the app: copy both folders into it, and sign it last. The words are the app's own (words.pack or words/).
