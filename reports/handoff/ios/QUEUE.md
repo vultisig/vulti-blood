@@ -20,6 +20,12 @@ compiler of `vulti/all-0.0.23` (read-only: change nothing in its folder; if you 
 `undefined.txt`, every error whole, and whether the archive holds objects of `shell_mac.m`. Entry B follows when
 `ios/ui_shell` is on main. Entry C (the owner's iPhone, new identifiers on the team) waits for the owner's word.
 
+**2b. The first screens in the iPhone simulator (2026-12-27).** Entry B of `reports/ios/ui-plan.md`, section "For
+the Mac agent" (main 4cdc84f2; toolkit `vultisig/blood` branch `vulti/ui-ios` 5e6cd283). It builds the app without an
+Xcode project and works it in a simulator by a script, with pictures. Nothing signed for a device, no id registered.
+`BloodView.m`, `main.m` and `drive.m` have never met Apple's compiler: expect errors, send each whole, and mend what is
+plainly a slip (say what you changed). Report `reports/handoff/ios/sim-1.md` with the pictures. BEFORE entry 3.
+
 **3. The watch on the simulator (2026-12-27).** Entry A of `reports/watch/mac-entries.md` (main cc84810 or later):
 the commands are there. Build, size (the released watch program against the one over the Blood core: the link map),
 speed, screens, with an iPhone simulator beside it. Nothing signed. Its scripts `drop-in.sh` and `speed.sh` have never
