@@ -67,4 +67,4 @@ The same on 0.0.23 (f3fc22cb) and dev f80a1fe2, with the built-in libLLVM and wi
 **Alternatives**
 `Secret<Vec<u8>>`, whose bytes are never in the value. It is `linear`, so records that hold one cannot be cloned or dropped like others.
 
-Related: #4272.
+Related: #8579.
