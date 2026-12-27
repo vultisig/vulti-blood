@@ -1,6 +1,6 @@
 # The app's screens in Blood: how much is done
 
-2026-12-27, 07:20 UTC, main `69e7b0fe` and the export's picture key on every device (5, 125, 130), which is tested and lands in C's next turn. Swift read at vultisig/vulti `3f6bfc16`. The app is `blood/ui_app`.
+2026-12-27, 08:45 UTC, main `f944f256`. Swift read at vultisig/vulti `3f6bfc16`. The app is `blood/ui_app`.
 
 ## Answer
 
