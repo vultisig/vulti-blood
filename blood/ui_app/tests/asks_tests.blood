@@ -126,7 +126,7 @@ test "between the owner's devices: an ask passed on shows there for the time it 
 /// What the member was told of its ask.
 fn answer(s: app.App, id: str) -> str { for a in s.items.asks.answers { if a.id == id { return text(a.message) } }; "" }
 /// The owner's vault with one login that has a code, in the list of those shared with one.
-fn owner(mut w: app.walk.Walk) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn owner(mut w: app.walk.Walk) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let e = app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?
     e.totp = .Some(code(0))
     w.s.open.save(e, T0 + 1)?

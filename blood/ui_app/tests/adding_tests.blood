@@ -18,7 +18,7 @@ fn vault_of(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.O
     assert a.kind() == "unlocked" && b.kind() == "unlocked" && a.w.s.open.stored.roster.len() == n
 }
 
-fn save(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn save(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     provide { app.device.Memory(o.f) } { o.w.s.open.save(app.core_tests.login(site, "x", "Test-1!amber", "", at)?, at)? }
     o.w.s.fill()
 }

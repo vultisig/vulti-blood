@@ -69,7 +69,7 @@ fn unlock_number(mut s: app.App) -> u64 {
 }
 
 /// One step of the tools', with the vault lent to them for it.
-fn with_desk(mut s: app.App, move step: Step) -> agent.desk.Turn needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn with_desk(mut s: app.App, move step: Step) -> agent.desk.Turn needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let h = desk(mut s)
     let now = s.now * 1000
     let flags: std.Map<str, str> = std.Map.new()
@@ -109,7 +109,7 @@ fn with_desk(mut s: app.App, move step: Step) -> agent.desk.Turn needs { app.dev
 }
 
 /// Goes on with a turn of the tools' until it is over or the person is asked. `n`: the door's ask it is for, 0 for none.
-fn go(mut s: app.App, n: u64, move turn: agent.desk.Turn) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn go(mut s: app.App, n: u64, move turn: agent.desk.Turn) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let t = move turn
     loop {
         match move t {
@@ -140,7 +140,7 @@ fn go(mut s: app.App, n: u64, move turn: agent.desk.Turn) needs { app.device.Dis
 fn c_question(call: u64) -> std.bytes.Bytes { std.hot.with_box<agent.desk.Call, std.bytes.Bytes>(call) { c => let b = std.bytes.Bytes.with_capacity(c.question().len() + 1); b.push_bytes(c.question()); b } }
 
 /// The new password, held as a pending save: the vault as it is after.
-fn held(mut s: app.App, move question: std.bytes.Bytes) -> std.bytes.Bytes needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn held(mut s: app.App, move question: std.bytes.Bytes) -> std.bytes.Bytes needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let q = question
     let box = std.hot.box_new<app.agents.Lent>(app.agents.Lent { open: std.mem.replace(mut s.open, app.session.Open.none()), now: s.now, unlock: s.system.unlock, flags: std.Map.new() })
     let r = provide { app.agents.Vault(box) } { agent.desk.Host.call(q) }
@@ -209,7 +209,7 @@ fn refuse_unseen(mut s: app.App, n: u64, call: u64) {
 
 /// The person's answer to the question that is up: for access, minutes and logins; for a site, yes or no; none for
 /// a sheet that was closed.
-fn answer_agent(mut s: app.App, with: Option<(u64, Vec<str>)>) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn answer_agent(mut s: app.App, with: Option<(u64, Vec<str>)>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let .Some(a) = move std.mem.replace(mut s.system.asking, .None) else { return }
     s.system.picking = false
     if s.sheet is .System { sheet } { if sheet == .AgentAccess || sheet == .AgentSite { s.sheet = .None } }
@@ -235,12 +235,12 @@ fn answer_agent(mut s: app.App, with: Option<(u64, Vec<str>)>) needs { app.devic
 
 fn says_risk(m: [u8]) -> bool { agent.desk.find(m, b"vulti_request_access", 0).is_some() || agent.desk.find(m, b"vulti_list_logins", 0).is_some() }
 
-fn agent_message(mut s: app.App, n: u64, move body: std.bytes.Bytes) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn agent_message(mut s: app.App, n: u64, move body: std.bytes.Bytes) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let t = with_desk(mut s, .Message { body: move body })
     go(mut s, n, move t)
 }
 
-pub fn agent_turn(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+pub fn agent_turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     // The vault was locked: the tools forget its passwords, and a question that was up is a no.
     if s.system.lapsed {
         s.system.lapsed = false
@@ -283,7 +283,7 @@ pub fn keeps_open(s: app.App) -> bool { s.system.grant.is_some() || s.system.ask
 pub fn asked(s: app.App) -> bool { s.system.asking.is_some() || s.system.ssh.shown.is_some() || !s.system.bots.shown.is_empty() }
 
 /// The banner's End.
-fn end_access(mut s: app.App) needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn end_access(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     let t = with_desk(mut s, .End)
     go(mut s, 0, move t)
 }

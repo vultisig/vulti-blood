@@ -27,7 +27,7 @@ fn holds(t: Option<ui.SecretText>, want: str) -> bool { if t is .Some(x) { x.wit
 pub fn write(mut w: app.walk.Walk, name: str, text: str) { assert w.type_into(name, text) == "" }
 
 /// An open vault with logins and a card, all of a test's own.
-pub fn full(n: u64) -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+pub fn full(n: u64) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?
@@ -133,7 +133,8 @@ test "a key that was read asks for the vault's name, a code for its passphrase t
 }
 
 /// `body` over an open vault of `n` made logins and three more, in memory.
-fn with_vault(n: u64, body: |mut app.walk.Walk| -> ()) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.sys.Stdio } {
+@inline
+fn with_vault(n: u64, body: |mut app.walk.Walk| -> ()) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.sys.Stdio } {
     let s = try { full(n)? } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false; return } }
     let w = walk(move s)
     let _ = seen(mut w)
@@ -145,7 +146,7 @@ test "the list: recent, letters, one row for a site's logins; search, sort, and 
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
             let t = seen(mut w)
             assert has(t, "AXHeading A") && has(t, "AXButton amber.example, 2 accounts") && t.contains("AXButton Test Bank Visa") && !t.contains(SECRET) && !t.contains("4111111")
@@ -168,7 +169,7 @@ test "a long list: letters as tiles, only what is in view drawn, a letter opened
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(200) { mut w =>
             let t = seen(mut w)
             assert t.contains("AXButton All, 202") && t.contains("AXButton S, 200") && !t.contains("site100")
@@ -189,7 +190,7 @@ test "a login's page masks its password until it is revealed; Edit fills the for
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
             let id = ""
             for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
@@ -228,7 +229,7 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
             assert w.press("Add") == "" && has(seen(mut w), "AXMenuItem Login") && w.press("Login") == ""
             assert has(seen(mut w), "AXButton Save (disabled)")
@@ -257,7 +258,7 @@ test "settings: Delete vault only when DELETE is typed" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(0) { mut w =>
             assert w.press("Settings") == "" && has(seen(mut w), "AXStaticText blood test one") && w.press("Delete vault") == ""
             write(mut w, "Type DELETE", "delete")
@@ -283,7 +284,7 @@ test "Get while locked: one login's card, masked; several as rows; none, and wha
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         let s = full(0)?
         s.memo = app.quick.memo(s.open.unlocked)?
         app.quick.rebuild(app.quick.work_of(s.open, s.memo))?
@@ -358,7 +359,7 @@ test "no message, in any screen, with any number, is a trap" {
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         let screens: Vec<app.Screen> = [
             .Loading, .Locked, .VaultName { create: true }, .VaultName { create: false }, .NoSuchVault, .Working { title: "" }, .Scanning, .KeyOpen
             .EmergencyOpen { code: true }, .EmergencyForm, .EmergencyKey, .EmergencyPicture, .CheckKey { code: true }, .KeepBackup, .SecondDevice
@@ -415,7 +416,7 @@ test "an open vault's pages and forms at every window and zoom: nothing over the
     let k = app.core_tests.soft()?
     let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
-    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         with_vault(60) { mut w =>
             let wrong: Vec<str> = []
             let id = ""

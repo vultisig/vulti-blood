@@ -22,7 +22,7 @@ fn passkey(id: str, site: str) -> vault.entry.Entry {
 
 /// Three logins with one password, two with another, a weak one, one alone, a passkey
 /// of one of them, and files and a note in folders.
-fn full() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn full() -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.App.new(app.words.Words.english())
     s.now = T0 + 100
     let f = app.stored.find("blood test one")?

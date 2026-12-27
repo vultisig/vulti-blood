@@ -10,7 +10,7 @@ const HASH: [u8; 32] = [7; 32]
 fn totp(piece: u8) -> vault.entry.Totp { vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "Otp \"x\"", account: "", digits: 6, period: 30, algorithm: .Sha1, piece, alone: false, fixed: false } }
 
 /// The vault of `d_work_tests`, with a code that is whole on each device and one that needs two; its store written; then locked.
-fn stocked() -> (app.App, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn stocked() -> (app.App, u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let s = app.d_work_tests.opened()?
     for (site, alone) in [("otp.example", true), ("half.example", false)] {
         let e = app.core_tests.login(site, "ann", "$site pass", "", T0 + 3)?
@@ -107,7 +107,7 @@ fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Ra
 }
 
 /// The vault opened again: what AutoFill left is in it.
-fn unlocked(u: u64, now: u64) -> app.session.Open needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn unlocked(u: u64, now: u64) -> app.session.Open needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = app.stored.find("blood test one")?
     let .Some(v) = move f.vault else { fail app.call.Fault { tag: 200, why: "no vault" } }
     let o = app.keys.enter(move v, u, now)?
@@ -117,7 +117,7 @@ fn unlocked(u: u64, now: u64) -> app.session.Open needs { app.device.Disk, app.d
 }
 fn events(o: app.session.Open) -> str { let out: Vec<str> = []; for e in o.contents.activity { out.push("${e.kind} ${e.site}") }; std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b)); std.text.join(out, "; ") }
 
-fn logins(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn logins(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     // One login saved for the site the system names: one check, and it is filled.
     let f = asks(.Login { site: "https://www.elsewhere.example/login?x=1" }, T0 + 200)
     assert ended(f) == "eve eve pass 1" && app.d_work_tests.asked(person) == "Get elsewhere.example"
@@ -223,7 +223,7 @@ fn signed(f: app.fill.Flow, id: Vec<u8>) -> bool {
     credential_id == id && user_handle == [1, 2, 3] && std.bytes.eq(data[0..32], std.crypto.sha256(std.bytes.of_str("shop.example"))) && signature.len() > 60
 }
 
-fn passkeys(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn passkeys(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = asks(ask([]), T0 + 200)
     // Nobody is asked before Save is pressed.
     assert ended(f) == "-" && !f.busy && app.d_work_tests.asked(person) == "" && sees(f, "Save a passkey") && sees(f, "shop.example") && sees(f, "jo")
@@ -363,7 +363,7 @@ fn saves(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, pe
 }
 
 /// Five lookups that find nothing, and the sixth is refused before anybody is asked.
-fn limit(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>, u: u64) needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn limit(person: std.sync.Shared<std.sync.Mutex<app.d_work_tests.Person>>, b: std.sync.Shared<std.sync.Mutex<app.throttle_tests.Bench>>, u: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let f = asks(.Login { site: "" }, T0 + 200)
     for i in 0..5 { typed(mut f, "none$i.example", T0 + 200) }
     let _ = app.d_work_tests.asked(person)

@@ -220,7 +220,7 @@ const AGAIN: u64 = 200
 /// Reads the vault again, puts what it shows in `o`, and writes it to the disk. The write does
 /// not wait for the reading: a change is in the log before this, so whatever fails here, it is on
 /// the disk or the caller is told that it is not.
-pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
     let log = o.stored.saved()?
@@ -233,7 +233,7 @@ pub fn Open.reconcile(mut o: Open, now: u64) needs { app.device.Disk, key_shares
     app.places.even()
 }
 
-fn Open.read(mut o: Open, now: u64) needs { key_shares.Vc } fails { app.call.Fault } {
+fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
     let c = Contents {}
     let tries: u64 = 0
     loop {
@@ -291,7 +291,7 @@ pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
 }
 
 /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
-pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let x = e.clone()
     defer x.wipe()
     x.updated_at = std.num.max(now, e.updated_at + 1)
@@ -318,7 +318,7 @@ pub fn marker(of: vault.entry.Entry) -> vault.entry.Entry {
     e
 }
 
-pub fn Open.delete(mut o: Open, id: str, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.delete(mut o: Open, id: str, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(i) = o.at(id) else { return }
     let e = marker(o.contents.entries[i])
     defer e.wipe()
@@ -347,7 +347,7 @@ pub fn decoy_record(blob: [u8], now: u64) -> vault.entry.Entry fails { app.call.
 /// The decoy vault made to hold what it may show (`DecoyOps.keep`): it is written
 /// whenever something changed, its activity too: as many records as here, of the same size, with what it may
 /// show; and what happened in it comes here.
-pub fn Open.keep_decoy(mut o: Open, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if o.stored.decoy || o.stored.decoy_slot == 0 { return }
     let .Some(state) = o.contents.decoy else { return }
     let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(state.vault, mut out))?
@@ -400,7 +400,7 @@ pub fn Open.note_used(mut o: Open, id: str, now: u64) {
 
 /// The record of when device `id` last synced, and what it held then (`noteSynced`): written again after five minutes, or
 /// after one when the vault has something newer, or for another name. True: it was written.
-pub fn Open.note_synced(mut o: Open, id: u8, name: str, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.note_synced(mut o: Open, id: u8, name: str, now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(e) = o.synced_record(id, name, now)? else { return false }
     o.save_all([e], now)?
     true
@@ -425,7 +425,7 @@ pub fn Open.synced_record(o: Open, id: u8, name: str, now: u64) -> Option<vault.
 }
 
 /// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.
-pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     for e in all {
         let record = sealed(o.unlocked, o.stored.vault, e)?
         add(o.stored.log, record)?
@@ -436,7 +436,7 @@ pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { ap
 
 /// A new password held as a locked save is, though the vault is open: for a login that is there it waits in the log, and
 /// on every device, until it is settled (`VaultSession.propose`).
-pub fn Open.propose(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.propose(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let f = frame(e)
     defer f.zeroize()
     let record = app.call.bytes(8192 + 2 * f.len(), |mut out| mac.opening.vb_mac_vault_seal_entry(o.stored.vault, f, mut out))?
@@ -445,12 +445,12 @@ pub fn Open.propose(mut o: Open, e: vault.entry.Entry, now: u64) needs { app.dev
 }
 
 /// Settles a save that waits: as the password (and what else it changes) of the entry `keep`, or thrown away (`VaultOps.resolve`).
-pub fn Open.resolve(mut o: Open, record: str, keep: Option<str>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.resolve(mut o: Open, record: str, keep: Option<str>, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     o.settle(record, if keep is .Some(id) { .Update { id: id.clone() } } else { .Reject }, now)?
 }
 
 /// The same, or as an entry of its own.
-pub fn Open.settle(mut o: Open, record: str, what: Settled, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn Open.settle(mut o: Open, record: str, what: Settled, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let how = std.bytes.Bytes.new()
     match what { .Update { id } => { how.push_byte(0); mac.wire.put_text(mut how, id) }, .AddAsNew => how.push_byte(1), .Reject => how.push_byte(2) }
     let _ = app.call.checked(256, |mut out| mac.reconcile.vb_mac_unlocked_vault_resolve(o.unlocked, o.stored.vault, o.stored.log, record, how, now, mut out))?

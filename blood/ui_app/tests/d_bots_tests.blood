@@ -162,7 +162,7 @@ test "a secret key is asked for by its title, and what a bot used is said once a
 // ------------------------------------------------------------- with an open vault
 
 /// A vault that shares every login with a bot on Ask first and with a phone, and one secret key with both.
-fn share(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn share(mut s: app.App, bot: app.device.Soft) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let secret = vault.entry.Entry { id: "5ec4e700", created_at: T0, updated_at: T0 + 3 }
     let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
     fields.insert("type", "API key")
@@ -414,7 +414,7 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     app.d_work_tests.go_on(mut s)?
     assert waiting(s.system.bots.model) == "" && messages(mut s, way) == "" && s.system.looking == 0
 }
-fn share_again(mut s: app.App, bot: app.device.Soft) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn share_again(mut s: app.App, bot: app.device.Soft) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let r = app.shares.state(s.open)
     r.members.push(mac.sharing.Member { id: "bot", name: "Helper", kind: "phone", key: bot.public.clone(), agent: true, ask: true, added_at: s.now })
     app.shares.change(mut s.open, r, s.now + 1)?

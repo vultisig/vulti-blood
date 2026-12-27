@@ -114,7 +114,7 @@ fn App.setup_screen(mut s: App) {
 }
 
 /// What has come of a setup, and its end.
-pub fn App.poll_setup(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+pub fn App.poll_setup(mut s: App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
     for x in mut s.sharing.left { x.fail_with("cancelled") }
     s.sharing.left = []
     while s.sharing.setup.on() {
@@ -132,7 +132,7 @@ pub fn App.poll_setup(mut s: App) needs { app.device.Disk, app.device.Keys, app.
     }
 }
 
-fn App.setup_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+fn App.setup_step(mut s: App) -> bool needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.sharing.setup.step != .Done {
         if !s.sharing.setup.take(s.now)? { return false }
         s.setup_screen()

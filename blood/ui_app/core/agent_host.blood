@@ -127,7 +127,7 @@ fn did(r: Result<(), app.call.Fault>) -> std.bytes.Bytes { if r is .Ok(_) { good
 fn number(s: str) -> u64 { std.num.parse_u64(s) ?? 0 }
 
 /// One request of the tools'. `a[0]` is its name; how many fields follow is agreed (seam/helpers_agent_desk.h).
-fn Lent.answer(mut l: Lent, a: Vec<str>) -> std.bytes.Bytes needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+fn Lent.answer(mut l: Lent, a: Vec<str>) -> std.bytes.Bytes needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     if a.is_empty() || a.len() < least(a[0]) { return no("failed") }
     let name = a[0].clone()
     match name {
@@ -245,7 +245,7 @@ fn rules(a: Vec<str>) -> std.bytes.Bytes {
 }
 
 /// The vault lent, in a box of this thread's (`lend`).
-pub layer Vault(box: u64): agent.desk.Host needs { app.device.Disk, key_shares.Vc, std.sys.Random } {
+pub layer Vault(box: u64): agent.desk.Host needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     fn call(request: [u8]) -> std.bytes.Bytes {
         let a = fields_of(request) ?? { return no("failed") }
         let r = std.hot.with_box_mut<Lent, std.bytes.Bytes>(box) { mut l => l.answer(a) }

@@ -63,7 +63,7 @@ fn broken(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, w
 /// `RestoreOnNewDevice.prepare`: the vault in the backup's `head`, opened with its
 /// code and its picture key (`a` and `b`, in either order, the caller's), and given
 /// new ones. The slots are the vault's from here on, also when it fails.
-pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot: u64, now: u64) -> app.keys.Alone needs { app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot: u64, now: u64) -> app.keys.Alone needs { std.tasks.Tasks, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let v = app.keys.Alone.none()
     errdefer v.end()
     v.stored.name = name.clone()
@@ -105,7 +105,7 @@ pub fn from_backup(head: [u8], a: u64, b: u64, name: str, slot: u64, decoy_slot:
 }
 
 /// Restore: `file` is the whole backup. Refused where a vault of that name is on this device already.
-pub fn restore(file: [u8], a: u64, b: u64, name: str, now: u64) -> app.keys.Alone needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn restore(file: [u8], a: u64, b: u64, name: str, now: u64) -> app.keys.Alone needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let f = app.stored.find(name)?
     if move f.vault is .Some(v) {
         let had = v

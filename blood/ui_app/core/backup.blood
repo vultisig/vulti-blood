@@ -234,7 +234,7 @@ pub fn merge(log: u64, vault: u64, from: u64) fails { app.call.Fault } {
 /// Merges the backup into the open vault as another device's changes are: nothing
 /// newer is undone. Another vault's changes nothing and is refused. The files that
 /// follow are `files_in`'s, which wants this answer's `rest`.
-pub fn merge_in(mut o: app.session.Open, file: [u8], now: u64) -> (Restored, Rest) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn merge_in(mut o: app.session.Open, file: [u8], now: u64) -> (Restored, Rest) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let had = there(o)
     let m = merged(o.unlocked, o.stored.vault, o.stored.log, file)?
     o.reconcile(now)?
@@ -283,7 +283,7 @@ pub fn files_in(file: [u8], rest: Rest) -> (u64, bool) needs { app.device.Disk }
 }
 
 /// Both in one: the tests' way.
-pub fn restore(mut o: app.session.Open, file: [u8], now: u64) -> Restored needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn restore(mut o: app.session.Open, file: [u8], now: u64) -> Restored needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let (r, rest) = merge_in(mut o, file, now)?
     let (n, cut) = files_in(file, rest)?
     r.files = n

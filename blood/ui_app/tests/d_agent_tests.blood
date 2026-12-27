@@ -6,7 +6,7 @@ const SECRET: str = "Test-1!amber lamp"
 const OTHERS: [str; 4] = ["other pass 99", "shop pass 1", "eve pass 1", "4111 1111"]
 
 /// An agent's message to its answer, or to the question it waits for ("-"). No password is ever in it.
-fn tool(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, name: str, args: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+fn tool(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, name: str, args: str) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     let n = lay(d, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"vulti_$name\",\"arguments\":$args}}")
     // The health report that each change asks for is not made here.
     s.running = []
@@ -26,7 +26,7 @@ fn told(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) -> str {
 }
 
 /// The site's page in a browser that has the extension.
-fn page(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, host: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+fn page(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, host: str) -> str needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(std.bytes.of_str("{\"type\":\"agent-fill\",\"host\":\"$host\"}")))
     app.system.turn(mut s)
     let b = app.doors.answer_of(d, n) ?? { return "-" }
@@ -41,7 +41,7 @@ fn press(mut s: app.App, move m: app.system.Msg) needs { app.device.Disk, app.de
     app.system.turn(mut s)
 }
 
-fn esc(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .Escape, mut c); app.system.turn(mut s) }
+fn esc(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } { let c = ui.Cmds.new<app.Msg>(); app.on(mut s, .Escape, mut c); app.system.turn(mut s) }
 
 fn id_of(s: app.App, user: str, host: str) -> str { for e in s.open.contents.entries { if e.username == user && e.host == host { return e.id.clone() } }; "" }
 fn password_of(s: app.App, id: str) -> str { if s.entry(id) is .Some(i) { s.open.contents.entries[i].password.clone() } else { "" } }
@@ -285,7 +285,7 @@ pub fn scene(n: u8, mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.
 /// How many bytes of passwords the tools have in memory for the first change under way.
 fn held(desk: u64) -> u64 { std.hot.with_box<agent.desk.Desk, u64>(desk) { x => if x.rotations.is_empty() { 0 } else { x.rotations[0].new.len() + x.rotations[0].current.len() } } }
 
-fn allow_after_lock(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
+fn allow_after_lock(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, n: u64) needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
     s.close()
     s.rest()
     app.system.turn(mut s)

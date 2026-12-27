@@ -20,7 +20,7 @@ pub fn entries_frame(all: [vault.entry.Entry]) -> std.bytes.Bytes {
 
 /// Saves `new`, which must come from `state` with its `base` kept: what differs from that is recorded as changed now, so that
 /// a change made on another device at the same time is merged with it and not lost.
-pub fn change(mut o: app.session.Open, new: mac.sharing.State, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { o.save(record(new, now)?, now)? }
+pub fn change(mut o: app.session.Open, new: mac.sharing.State, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } { o.save(record(new, now)?, now)? }
 
 /// The entry that holds it, for `App.change_one`: saved beside the window.
 pub fn record(new: mac.sharing.State, now: u64) -> vault.entry.Entry fails { app.call.Fault } {
@@ -50,7 +50,7 @@ pub fn given(o: app.session.Open, id: str) -> std.BTreeSet<str> {
 pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0 }
 
 /// Writes `all` in the vault's activity. One that cannot be written changes nothing else: it is no reason to stop.
-pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     note_with(mut o, all, now) && (try { o.reconcile(now)?; true } catch { _ => false })
 }
 /// The same into the log alone: the change that is made next brings it to the disk and to the screen.

@@ -87,7 +87,7 @@ pub fn read(unlocked: u64, device: u8) -> Option<std.bytes.Bytes> needs { app.de
 }
 
 /// The two at once.
-pub fn take(mut o: app.session.Open, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+pub fn take(mut o: app.session.Open, now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     if !o.there() { return false }
     let .Some(b) = read(o.unlocked, o.stored.device) else { return false }
     defer b.zeroize()
@@ -95,7 +95,7 @@ pub fn take(mut o: app.session.Open, now: u64) -> bool needs { app.device.Disk, 
 }
 
 /// What was read goes into the open vault; an event is kept once. True: the vault or its Recent changed.
-pub fn put(mut o: app.session.Open, b: [u8], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+pub fn put(mut o: app.session.Open, b: [u8], now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     if !o.there() { return false }
     try {
         let r = mac.wire.In.new(b)
@@ -140,7 +140,7 @@ fn use_of(mut o: app.session.Open, e: app.session.Event) -> bool {
 }
 
 /// A login filled on a site it is not saved for: that site becomes one of its alternate sites (docs/SPEC.md 6.32).
-fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let at = e.site.find(" ") ?? { return false }
     let (home, alt) = (e.site[0..at].clone(), e.site[at + 1..].clone())
     if alt.is_empty() || alt.contains(" ") { return false }

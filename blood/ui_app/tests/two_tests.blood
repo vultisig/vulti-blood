@@ -38,7 +38,7 @@ fn Two.both(mut t: Two, times: u64) needs { key_shares.Vc, std.sys.Random, std.t
 }
 
 /// Device A has a vault on one device with a login; B has nothing.
-fn two() -> Two needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn two() -> Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let t = Two { code: "", a: app.App.new(app.words.Words.english()), b: app.App.new(app.words.Words.english()), da: files(), db: files(), wire: files(), ka: key_of(1)?, kb: key_of(2)? }
     errdefer Two.end(move t)
     provide { app.device.Memory(t.da), app.device.Guarded(t.ka) } {

@@ -66,7 +66,7 @@ fn save(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std
     o.turn(wire)
 }
 /// A change on an open one.
-pub fn change(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { key_shares.Vc, std.sys.Random } { assert try { app.adding_tests.save(mut o, site, at)?; true } catch { app.call.Fault { .. } => false } }
+pub fn change(mut o: app.setup_screens_tests.One, site: str, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } { assert try { app.adding_tests.save(mut o, site, at)?; true } catch { app.call.Fault { .. } => false } }
 /// Records came while it was locked, and wait beside its vault.
 fn records_wait(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { app.device.Disk.read(app.beside.INBOX_LOG).is_some() } }
 pub fn waiting(o: app.setup_screens_tests.One) -> u64 { provide { app.device.Memory(o.f) } { app.inbox.waiting() } }
