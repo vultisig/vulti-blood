@@ -68,6 +68,8 @@ pub enum Now {
     Boot
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
+    /// Another app exported its logins to this one (Passwords > Export to app): the token that buys them, in hex, once. No: nothing came.
+    Exchange
 }
 
 /// The `View.surface` in which the camera's picture lies.
@@ -234,6 +236,12 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
                 if ok { .Yes } else { .No }
             }
             .OpenAtLogin { .. } => .Yes
+            // The token lies in the folder's file `token`, in hex, and is there once; what it buys, in `exported`.
+            .Exchange => {
+                let t = try { std.sys.Fs.read_text("$root/token")? } catch { _ => return .No }
+                try { std.os.unlink("$root/token")? } catch { _ => () }
+                .Text { text: t.trim().clone() }
+            }
             .Version => .No
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
