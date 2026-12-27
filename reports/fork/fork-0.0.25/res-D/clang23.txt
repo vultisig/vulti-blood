@@ -6,3 +6,4 @@ compiler/asm/native_tests.blood | compiler.native backend masks bool ABI lanes t
 compiler/asm/native_tests.blood | compiler.native buf_slice: empty sentinel, live offset, traps, alias, and FFI SlicePtr on Linux x86-64
 compiler/asm/native_tests.blood | compiler.native fill: zero-length owned ArenaAllocSlice skips arena_space and drop-node allocation
 compiler/asm/native_tests.blood | compiler.native x64: closures, drop_slice, and FFI address emit GotPcRel, never Abs64 in .text
+compiler/dev/cases_tests.blood | blood.dev.aborts running and queued cases when client_fd disconnects without closing client_fd
