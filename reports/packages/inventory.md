@@ -10,7 +10,7 @@ Read with it: the app's own `docs/DEPENDENCIES.md` names all 136 crates, 27 Go m
 
 - **"Scan card" is not a vendor's card SDK.** `PaddleOcr.kt` (209 lines) shrinks the photo, runs one network that finds words and one that reads them, and puts the words in lines. `CardScan.kt` takes number (Luhn), expiry and name from the lines. "Scan ID" reads the PDF417 on a licence with ZXing first, then the same text reader; its rules (`idscan`) are ported already.
 - **It has models: two, 11,481,224 bytes** (`det.ort` 2,469,120, `rec.ort` 9,012,104) and a dictionary of 190. They are data and stay as they are, byte for byte.
-- **What runs them is Microsoft's ONNX Runtime 1.32.0**, the app's own cut-down build. The two graphs use about 25 kinds of operation in 27 operator lines, all textbook: convolution, batch normalisation, matrix product, softmax, resize.
+- **What runs them is Microsoft's ONNX Runtime 1.32.0**, the app's own cut-down build. The two graphs use 29 kinds of operation by the app's own list, all textbook: convolution, batch normalisation, matrix product, softmax, resize.
 - **So a port is honest work**: write those operations, not the runtime. The answers cannot be the same bit for bit (float sums in another order); the test is the numbers within a stated distance AND the same boxes, words and lines.
 - **NFC: none**, on no platform. Camera: CameraX on Android, AVFoundation on Apple; both are doors to the hardware.
 - Apple reads text and codes with Vision and CIDetector, draws PDFs with PDFKit: the system's, nothing in the bundle.
@@ -42,7 +42,7 @@ Read with it: the app's own `docs/DEPENDENCIES.md` names all 136 crates, 27 Go m
 
 ### Mac, iPhone, watch
 
-No Swift package. Only Apple's frameworks: **keep, they are the platform's** (keychain, Secure Enclave, Face ID, camera, AutoFill, Vision, PDFKit, QuickLook, notifications, watch link). None of their bytes are in the app. SwiftUI is being replaced by the Blood toolkit, elsewhere. **Vision stays**: the ported text reader would add 11.5 MB of models to read worse or the same; not tried.
+No Swift package. Only Apple's frameworks: **keep, they are the platform's** (keychain, Secure Enclave, Face ID, camera, AutoFill, Vision, PDFKit, QuickLook, notifications, watch link). None of their bytes are in the app. SwiftUI is being replaced by the Blood toolkit, elsewhere. **Vision stays**: the ported text reader would add 11.5 MB of models to these apps. Which reads better was not tried.
 
 ### Android phone
 
