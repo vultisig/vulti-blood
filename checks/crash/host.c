@@ -1,5 +1,5 @@
-/* A C host for the probe library. After a trap it prints the runtime's message. On SIGSEGV it prints
- * what reports/crash/plan.md (c) allows: offsets into the module and nothing else. Frame pointers are
+/* A C host for the probe library, for our own testing. After a trap it prints the runtime's message. On SIGSEGV it prints
+ * offsets into the module, to be resolved with the symbol file. Frame pointers are
  * walked, as the runtime's own handler does. x86-64 Linux, a test: no alternate stack. */
 #define _GNU_SOURCE
 #include <signal.h>
