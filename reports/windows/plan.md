@@ -83,7 +83,7 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`.
 | Camera, codes and text in pictures | Media Foundation; ZXing | Media Foundation; the packages session's ports |
 | Wi-Fi Join | WLAN API | the same |
 | Random bytes | the Rust's `getrandom` 0.4.3: `ProcessPrng` | the same call (`c/posix.c`), since Windows has no `getentropy`. **For the cryptographer to see** |
-| No dumps (decision 63) | nothing | the program tells Windows' error reporting to leave it out |
+| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); whether Windows writes no file, only Windows can show. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
 
 ## The installer
 
