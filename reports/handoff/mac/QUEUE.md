@@ -887,6 +887,13 @@ ticking code drawn by the CPU 0.5 MB.
 `harness-quick/build-blood.sh` puts `~/.blood/bin` first in the path and so starts the installed 0.0.22.
 Running now: 50 with 52. Then 55, 53, 54, 39, 48, 31, 32, 56, 43(b, c).
 
+**40, the owner's part** (Mac, 27 Dec about 12:05 +04, the bundle of entry 37 built from `93d9c4cf`, no argument): the owner
+added a TEST vault: Touch ID asked and worked; quit, opened again, unlocked with Touch ID: the vault is there. Seen
+from outside: `Application Support/Vulti Blood Screens` holds `slots`, `ssh-device`, `ssh-keys.json` and its own two
+sockets; keychain `org.vulti.blood.screens` has `identity.pq` and `identity.enclave`, no `tailcat.identity` (this
+build is from before finding A's mend); the app listens on one TCP port; the first app's three sockets keep their
+inodes. A second device was not tried on this build: it waits for entry 55's rebuild.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
