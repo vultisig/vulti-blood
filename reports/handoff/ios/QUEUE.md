@@ -61,3 +61,13 @@ nothing until entry C is opened with the ids written out.
 `org.vulti.blood` too. That is the first agent's work and your queue to write, not mine: I change nothing on the
 Mac side. Known with it (my note): the Mac experiment's test keychain items and folder stay behind under
 `org.vulti.blood.screens`.
+
+**The owner (2026-12-27), typed to this agent:** "oh and don't forget iphone duo compatibility". So the Blood iPhone
+app must be right on the iPhone Duo (the folding one): closed on the small outer screen, half open, and open on the
+large inner one. What I know, for the plan: (i) a Duo simulator is installed here (iOS 27.2, its own runtime;
+`setup.md`), and my tools can set its hinge and take pictures in each pose, so entry B can be checked on it;
+(ii) `reports/ios/ui-plan.md` and decision 41 do not name it: the sizes drawn there stop at 440 by 956, and the
+open inner screen is wider than any of them, with "no wide layout" decided; (iii) the released app (`3f6bfc16`,
+READ) is iPhone-only, portrait-only, has a launch screen and does NOT set `UIRequiresFullScreen`, so iOS gives it
+the whole inner screen and it lays itself out there today. How the released app looks on the open Duo I have not
+seen (not run). The toolkit's host must take a size change while running (fold, unfold) and a hinge.
