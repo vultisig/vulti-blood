@@ -755,6 +755,14 @@ render; VoiceOver over the motion waits for those.
     IPv6); (b) entry 75(b), a change of network is heard; (c) the
     two Swift patches from main as they are NOW (`Tailcat.swift.patch`,
     `Link-no-wait.swift.patch`): compile, time; patches only.
+**77. Drag and drop, from the owner: "I noticed drag and drop didn't work (off and on)" (2026-12-27).**
+The owner did not say where. In the Blood app on the Mac, by hand, 10 times each, and say works / nothing / wrong:
+a file from Finder onto the locked home (row 40), onto the list, onto a folder and onto the Dock icon (104); a file or
+folder dragged to another folder inside the app (114); a picture onto the Scan and Choose image pages (17, 133); the
+key image dragged OUT to Finder (127, known: not built). Try it right after launch, right after unlock, while a sync
+runs, with the window in the back, and from a second screen. If one is off and on, say what differs when it fails
+(`ui-shell-probe` output, Console lines of the app). Do the same once in the released Swift app for comparison.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
