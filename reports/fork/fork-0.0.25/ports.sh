@@ -2,7 +2,9 @@
 # ports.sh <own|clang> <port ...>: each port's library and its whole harness beside the Rust. One line each into $R/res/ports.txt
 here=$(cd "$(dirname "$0")" && pwd); . $here/env.sh fork; b=$1; shift; D=$R/ports-$b; mkdir -p $D $R/res
 [ $b = clang ] && export BLOOD_RELEASE_CC=clang
-(cd $REPO && git archive HEAD) | tar x -C $D; cd $D; $B --version > BLOOD_VERSION; git -C $REPO log -1 --format='%h' > $R/res/of
+(cd $REPO && git archive HEAD) | tar x -C $D; cd $D
+git apply $here/../../crypto/linux-keys-harness.patch || exit 1   # keys links on Linux only with it; unpacked anew at each start
+$B --version > BLOOD_VERSION; git -C $REPO log -1 --format='%h' > $R/res/of
 # A harness without a build-blood.sh is a member of the workspace and loads a shared library, which on Linux clang always compiles: own is made by builtin-lib.sh.
 # Link-time optimisation is off for the workspace's Rust, as in reports/crypto/linux-all-modules.md; Blood's libraries are not touched by it.
 build() { [ ! -f harness-$m/build-blood.sh ] || { sh harness-$m/build-blood.sh; return; }
