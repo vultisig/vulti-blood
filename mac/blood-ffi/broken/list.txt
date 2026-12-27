@@ -41,3 +41,11 @@ entry_index_view|mac/list.blood|s/by_number(mut v.rows, v.rows.map(|i| of\[i.to_
 entry_index_view|mac/list.blood|s/while low + step < end \&\& p.starts\[low + step\] <= at {/while low + step < end \&\& p.starts[low + step] <= at + 40 {/
 entry_index_view|mac/list.blood|s/let high = std.num.min(low + step, end)/let high = std.num.min(low + 1, end)/
 entry_index_view|mac/list.blood|s/if i == end { return }/if i + 1 >= end { return }/
+# The order by the first eight bytes, then by all: the signs past the first plane, texts alike so far, their old order.
+entry_index_view|mac/list.blood|s/y = (y << 8) | (if b >= 0xF0 { b - 2 } else if b >= 0xEE { b + 16 } else { b })/y = (y << 8) | b/
+entry_index_view|mac/list.blood|s/        if to - from > 1 {$/        if to - from > 1000 {/
+entry_index_view|mac/list.blood|s/x = x | (s\[i\].to_u64() << (56 - 8 \* i).to_u32())/x = (x << 8) | s[i].to_u64()/
+# A text is as it is compared only when it is ASCII and has no capital, at its end too.
+entry_index_view|mac/list.blood|s/    if is_small(s) { return t.push(s) }/    if std.bytes.is_ascii(s) { return t.push(s) }/
+entry_index_view|mac/list.blood|s/    for i in 8 \* n..s.len() { if s\[i\] >= 0x80 || (s\[i\] >= 'A' \&\& s\[i\] <= 'Z') { any = 1 } }//
+entry_index_view|mac/list.blood|s/(x | ((low + 0x3F3F3F3F3F3F3F3F)/(((low + 0x3F3F3F3F3F3F3F3F)/
