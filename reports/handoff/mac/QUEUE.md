@@ -402,6 +402,11 @@ anywhere.
     (shell.md section 8, which now starts the app with no argument).
     **Needs the owner** (one Touch ID each): add a TEST vault, quit, open
     again, unlock. Test vaults only.
+41. **Accessibility again** (toolkit `vulti/ui-all` at `2f02a303`: your
+    two NO are mended, `accessibilityActionNames` no longer calls super):
+    `mac_smoke_tests` and `run.sh` once more, as in
+    `reports/handoff/mac/ui/a11y.md`; expected 24 yes, 0 NO. Short; any
+    time after 36.
 
 ## Done
 
