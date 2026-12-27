@@ -137,7 +137,7 @@ fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) nee
     app.throttle.record(!all.is_empty())
     if !s.at_locked_home() || s.fields[GET].value.trim() != site { app.quick.wipe(mut all); return }
     s.drop_found()
-    s.got = .Some(move all)
+    s.got = .Some(lately_first(s, move all))
     s.asked = site.clone()
     codes_found(mut s)
 }

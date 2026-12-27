@@ -98,9 +98,16 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         lock(mut b, wire)
         lock(mut c, wire)
         assert unlock(mut b, mut c, wire) == "unlocked unlocked" && b.w.s.open.contents.entries.len() == 1
+        for _ in 0..6 { b.now += 1; c.now += 1; b.turn(wire); c.turn(wire) }
         lock(mut b, wire)
         lock(mut c, wire)
         assert unlock(mut c, mut a, wire) == "unlocked unlocked"
+        // The two that were there have noted it, each once, and the new one has not.
+        for _ in 0..6 { a.now += 1; c.now += 1; a.turn(wire); c.turn(wire) }
+        let who: Vec<u8> = []
+        for e in a.w.s.open.contents.activity { if e.kind == "device_added" { who.push(e.device) } }
+        who.sort()
+        assert for_text(who) == "1 2 "
         a.end()
         b.end()
         c.end()
@@ -470,3 +477,5 @@ fn add_after(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.
     add(mut a, mut b, mut c, false, wire)?
     for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
 }
+
+fn for_text(all: Vec<u8>) -> str { let t = ""; for x in all { t.push("$x ") }; t }

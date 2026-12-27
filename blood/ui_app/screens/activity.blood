@@ -51,15 +51,59 @@ fn draw_activity(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 // `SettingText`: a title and a smaller line under it.
                 v.col_ix(n, ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 7.0) }) { mut v =>
                     app.look.wrap(mut v, "one", s.event_line(e), app.look.BODY, c.text)
-                    app.look.wrap(mut v, "two", "${s.device_by_id(e.device)} · ${s.words.day(e.at)}, ${s.time_of(e.at)}", app.look.SMALL, c.soft)
+                    app.look.wrap(mut v, "two", "${s.device_by_id(e.device)}${if n < s.items.times.len() && s.items.times_of == s.open.contents.list { " · ${s.items.times[n]}" } else { "" }}", app.look.SMALL, c.soft)
                 }
             }
         }
     }
 }
 
-/// "14:03", in UTC as `Words.day` is: the system's time zone waits for the `shell` session.
-fn App.time_of(_s: App, at: u64) -> str {
+/// The page is on, and its list is another one than was told: each time as the system says it (VaultViews.swift:2044).
+fn want_times(mut s: App) {
+    if s.path.is_empty() || s.path[s.path.len() - 1] != (Page.Items { page: .Activity }) { return }
+    if s.items.times_of != s.open.contents.list || s.items.times.is_empty() { s.todo.push(.Items { work: .SayTimes }) }
+}
+fn say_times(mut s: App) needs { app.host.Host } {
+    if !s.open.there() { return }
+    let all: Vec<str> = []
+    for n in 0..std.num.min(s.open.contents.activity.len(), actlog.activity.MAX_SHOWN) { all.push(app.host.Host.now(.DayAndTime { at: s.open.contents.activity[n].at.to_i64() }).text()) }
+    // Where the system says nothing: the day and the time, in UTC.
+    for n in 0..all.len() { if all[n].is_empty() { let at = s.open.contents.activity[n].at; all[n] = "${s.words.day(at)}, ${time_of(at)}" } }
+    s.items.times = all
+    s.items.times_of = s.open.contents.list
+    s.version += 1
+}
+
+/// "14:03".
+fn time_of(at: u64) -> str {
     let (h, m) = (at % 86400 / 3600, at % 3600 / 60)
     "${if h < 10 { "0" } else { "" }}$h:${if m < 10 { "0" } else { "" }}$m"
+}
+
+/// Copied or shown on the locked home: the next Get there has it first, marked as in Recent (QuickTier.swift 792 and
+/// 899-916). In memory alone; at a Lock it is over, for then the vault itself knows.
+fn used_lately(mut s: App, site: str, username: str) {
+    let k = root_of(site)
+    s.items.lately.retain { x => x.0 != k || x.1 != username }
+    s.items.lately.push((k, username.clone(), s.now))
+}
+fn root_of(site: str) -> str { provide { mac.files.List } { sites.labels(site).key } }
+fn lately_first(s: App, move all: Vec<app.quick.Found>) -> Vec<app.quick.Found> {
+    if s.items.lately.is_empty() { return move all }
+    let ranked: Vec<(u64, u64, app.quick.Found)> = []
+    let n: u64 = 0
+    for f in move all {
+        let x = move f
+        let k = root_of(x.site)
+        let rank: u64 = 0
+        for i in 0..s.items.lately.len() { if s.items.lately[i].0 == k && s.items.lately[i].1 == x.username { rank = i + 1 } }
+        if rank > 0 { x.recent = true }
+        ranked.push((rank, n, move x))
+        n += 1
+    }
+    // The last used first; the others as they were.
+    std.slice.sort_by(mut ranked, |a, b| if a.0 != b.0 { b.0.cmp(a.0) } else { a.1.cmp(b.1) })
+    let out: Vec<app.quick.Found> = []
+    for r in move ranked { let (_a, _b, f) = move r; out.push(move f) }
+    out
 }

@@ -1509,5 +1509,5 @@ fn file_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk
     let .Some(f) = r.files.came(m) else { return }
     // An open vault keeps only what one of its files still names.
     if opened(s) && !s.open.contents.blobs.contains(f.0) { return }
-    if app.device.Disk.write("blobs/${f.0}", f.1) { s.version += 1 }
+    if app.device.Disk.write("blobs/${f.0}", f.1) { s.version += 1; app.items.blob_came(mut s, f.0) }
 }

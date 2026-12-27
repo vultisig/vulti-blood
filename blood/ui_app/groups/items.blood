@@ -157,6 +157,7 @@ pub enum Do {
     ShareMember
     CloseMember
     AskOwner
+    SayTimes
     /// A picture came into the window: the next turn draws it.
     Shown
     /// With whom this unlock was, for the activity.
@@ -215,6 +216,11 @@ pub struct State {
     missed: u64 = 0
     many: bool = false
     pictures: app.Pictures = app.Pictures {}
+    /// Logins used from the locked home since the lock, by their site's root: the next Get has them first (`lockedUses`).
+    lately: Vec<(str, str, u64)> = []
+    /// When each event of the activity was, as the system says it; of which list.
+    times: Vec<str> = []
+    times_of: u64 = 0
     /// The note that is open (screens/d_note.blood). SECRET.
     note: app.Note = app.Note {}
     /// Halves of codes between this vault's devices, and the ask of another that is up. SECRET. They outlive a Lock.
@@ -295,6 +301,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Page { page } => {
             s.hide()
             s.path.push(.Items { page })
+            app.want_times(mut s)
         }
         .Retire { id } => s.todo.push(.Items { work: .Retire { id } }),
         .ChangeOn { id } => s.todo.push(.Items { work: .OpenSite { id } }),
@@ -338,12 +345,13 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .LeaveNote { note } => app.left_note(mut s, move note)?,
         .NoteLink { url } => if !(if url.lower().starts_with("mailto:") { app.host.Host.now(.Mail { url }) } else { app.host.Host.now(.Site { url }) }).yes() { fail app.failed() },
         .LookAtFile => app.look_at_file(mut s),
-        .Used { site, username } => { let _ = app.fill.used(site, username, s.now) }
+        .Used { site, username } => if app.fill.used(site, username, s.now) { app.used_lately(mut s, site, username) }
         .LinkTo { id } => app.link_to(mut s, id),
         .OfferLink => app.offer_link(mut s),
         .Shown => s.version += 1,
         .ShowCode { share } => app.show_code(mut s, share),
         .CloseCode => app.close_code(mut s),
+        .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
         .ShareMember => app.send_member_code(mut s),
         .CloseMember => app.close_member_ask(mut s),
@@ -487,7 +495,14 @@ pub fn filled(mut s: app.App) {
     app.report_later(mut s)
     if s.items.link_waits.is_some() { s.todo.push(.Items { work: .OfferLink }) }
     app.want_pictures(mut s)
+    app.want_times(mut s)
     if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
+}
+
+/// A file of this device's came from another one: its page, if it is on, says so and looks at it.
+pub fn blob_came(mut s: app.App, blob: str) {
+    let .Some(i) = s.file_page() else { return }
+    if s.open.contents.entries[i].file is .Some(f) { if f.blob == blob { s.todo.push(.Items { work: .LookAtFile }) } }
 }
 
 /// A copy of what Get found while locked, or its password shown (`QuickTier.used`): noted for the vault, by its site and username.

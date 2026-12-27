@@ -141,3 +141,6 @@ photos: one that cannot be made plain is kept as it is~app/screens/photos.blood~
 asks: this device's own ask waits for another session~app/core/auto.blood~s/^    for o in move app.take_owner_codes(mut s) .*//;s/^    if !asks.is_empty() { m.raw("asks".*//~this device as the member
 asks: a session kept for an ask never ends~app/core/auto.blood~s/\&\& !s.items.asks.any_open(r.own_asks, s.now) \&\& !s.items.asks.any_since(r.own_asks_at, s.now) { bye/\&\& false { bye/~this device as the member
 asks: a locked owner's device is left at once~app/core/auto.blood~s/"share_held" => {.*/"share_held" => over(mut r)/~this device as the member
+activity: a device added is not noted~app/core/adding.blood~s/^    let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED.*//~a vault on two devices gets its third
+activity: the login used last is not first~app/screens/activity.blood~s/b.0.cmp(a.0)/a.0.cmp(b.0)/~a login copied on the locked home is first
+files: its page does not hear that it came~app/core/auto.blood~s/; app.items.blob_came(mut s, f.0)//~files: of a save on a locked device

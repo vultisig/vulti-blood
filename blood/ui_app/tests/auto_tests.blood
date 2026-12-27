@@ -279,9 +279,16 @@ test "files: of a save on a locked device, to an open one and to a locked one, w
         t.rounds(2)
         put(t.a, "blobs/$small", read(t.c, "blobs/$large"))
         std.sync.Shared.with_mutex<app.device.Files, ()>(t.b.f, |mut f: app.device.Files| { let _ = f.take("blobs/$small"); let _ = f.take("blobs/$large") })
+        // Its page is open there: it says that the file is not here, and that it is once it came.
+        let page = ""
+        for e in t.b.w.s.open.contents.entries { if e.file is .Some(f) { if f.blob == large { page = e.id.clone() } } }
+        t.b.w.send(.Open { id: page.clone() })
+        t.b.turn(t.wire)
+        assert !page.is_empty() && t.b.seen().contains("Not on this device yet") && !t.b.seen().contains("On this device")
         t.meet("Phone B", "Mac A")
         t.pass(14)
         assert has_blob(t.b, large) && !has_blob(t.b, small) && waiting(t.a) == 0
+        assert t.b.seen().contains("On this device") && !t.b.seen().contains("Not on this device yet")
         t.end()
     } catch { e => why(e) } }
 }

@@ -91,3 +91,17 @@ test "an unlock with another device is noted with its name, once; one by a key a
         w.s.close()
     }
 }
+
+test "a login copied on the locked home is first at the next Get there, marked; the last one used before the others; by its site's root" {
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0
+    app.used_lately(mut s, "login.elm.example", "ada")
+    app.used_lately(mut s, "elm.example", "bob")
+    app.used_lately(mut s, "elm.example", "ada")
+    app.used_lately(mut s, "oak.example", "cy")
+    assert s.items.lately.len() == 3
+    let out = app.lately_first(s, [found("elm.example", "eve", ""), found("elm.example", "bob", ""), found("www.elm.example", "ada", ""), found("elm.example", "dan", "")])
+    let t = ""
+    for f in out { t.push("${f.username}${if f.recent { "*" } else { "" }} ") }
+    assert t == "ada* bob* eve dan "
+}

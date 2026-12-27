@@ -422,6 +422,8 @@ fn Adding.new_saved(mut a: Adding, m: app.link.In, now: u64) needs { app.device.
     a.stored.call_it(a.new, a.heard(a.new))
     a.stored.save()?
     a.stored.set_main()?
+    // AddDevice.swift 197 and 314: on the two devices that were there. Rejoined or new: not on the new one.
+    let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED, "", "", [], now)
     a.complete = true
     if a.keyed { a.tell_done(0)?; a.open(); return }
     a.step = .OtherSaves
@@ -555,6 +557,7 @@ fn Adding.other_commits(mut a: Adding, m: app.link.In, now: u64) needs { app.dev
         a.stored.call_it(a.new, a.heard(a.new))
         a.stored.save()?
         a.stored.set_main()?
+        let _ = app.lockbox.record(actlog.activity.DEVICE_ADDED, "", "", [], now)
     }
     a.say_saved(now)?
 }
