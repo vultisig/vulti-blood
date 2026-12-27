@@ -11,6 +11,7 @@
 #   linux.sh words   what the Linux host's text caches keep after `forget_drawn`, with the real HarfBuzz, FreeType and Fontconfig
 #                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
+#   linux.sh freed   looks into every block of the toolkit's tests at the moment it is freed, for a piece of their word (freed.c)
 #   linux.sh notes   time a key in a note: today's `v.editor`, the app's `note_text`, and a stand-in for the planned notes editor
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
@@ -90,6 +91,20 @@ cost)
         echo "$p: $(wc -c < "$work/$p") bytes stripped"
         for i in 1 2 3; do echo "   $(COST_TIME=1 "$work/$p")"; done
     done ;;
+freed)
+    # No block may go back to the allocator with a piece of the tests' word in it. What such a test frees itself is found too.
+    command -v clang-23 >/dev/null || cc23=clang
+    ${cc23:-clang-23} -std=c2x -O2 -Wall -Wextra -Werror -shared -fPIC "$here/freed.c" -o "$work/freed.so" -ldl
+    word=$(python3 -c 'import re,sys; print("".join("%02x" % int(x) for x in re.findall(r"(\d+)u8", re.search(r"const HIDDEN.*?= \[(.*?)\]", open(sys.argv[1]).read(), re.S)[1])))' "$BLOOD_SRC/pkg/ui/secret_residue_tests.blood")
+    cd "$BLOOD_SRC"; bad=0
+    for t in ${FREED_OF:-freed_tests}; do
+        FREED_ONLY=.blood-tmp- FREED_TO="$work/$t" FREED_WORD=$word LD_PRELOAD="$work/freed.so" BLOOD_NO_VERDICT_CACHE=1 blood test "pkg/ui/$t.blood" > "$work/log" 2>&1 || { tail -5 "$work/log"; bad=1; }
+        [ -s "$work/$t.watched" ] || { echo "$t: nobody looked"; bad=1; }
+        found=$(python3 "$here/freed.py" "$work/$t")
+        [ "$found" = "0 places" ] || bad=1
+        echo "$t: $found"
+    done
+    [ $bad = 0 ] && echo "PASS freed" || { echo "FAIL freed"; exit 1; } ;;
 notes)
     . "$here/workspace.sh"; notes_workspace "$work"; cd "$work"
     for p in ${NOTES_OF:-bench proto real caret}; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; [ $p = caret ] || "$work/n"; done ;;

@@ -51,8 +51,8 @@ on Linux and Windows character by character, without.
 | | Swift, dots (`SecureField`) | Swift, revealed (a plain `TextField`) | here, both |
 |---|---|---|---|
 | paste | yes | yes | yes |
-| copy | no | yes | revealed only, once the store allows it (below) |
-| cut, undo, dragging text out | no | yes | **no** |
+| copy, cut | no | yes | revealed only, once the store allows it (below) |
+| undo, dragging text out | no | yes | **no** |
 | selecting with the mouse, by word when revealed | yes | yes | yes; new with 99d90ee, in every field |
 | input method | no | yes | **no**; dead keys work |
 | secure keyboard input | yes | no | **yes** |
@@ -103,9 +103,9 @@ One line, where the store is made: `s.secrets.let_copy(SECRET_FOR)`. Without it 
 
 | Where | What a person can do |
 |---|---|
-| `secret_field` with `reveal`, `secret_editor` | select and Cmd+C; nothing else changes |
+| `secret_field` with `reveal`, `secret_editor` | select, Cmd+C and Cmd+X; nothing else changes |
 | `secret_lines` | becomes selectable: mouse, double and triple click, Shift, Cmd+A, Cmd+C. No caret, no Tab stop, no message to the app |
-| `secret_field` behind dots | nothing: Cmd+C is refused |
+| `secret_field` behind dots | nothing: Cmd+C and Cmd+X are refused |
 | `secret_text` | nothing: it cannot be selected |
 
 - The copy goes the way of the Copy button (`copy_secret`): marked as concealed, on this Mac only, cleared after the time given to `let_copy`. The app gets no message; `Scene.secret_copy` says how it
@@ -116,7 +116,8 @@ One line, where the store is made: `s.secrets.let_copy(SECRET_FOR)`. Without it 
   ```
   `hug` makes it as wide as its one row; a longer text takes `width` and wraps, at a space where there is one. It has the padding of a field: give `style` the one the row needs.
   `screens/items.blood:103` and the fields of `screens/fields.blood` need nothing more.
-- Stricter than the Swift, whose selected text goes to the clipboard as plain text and stays there. **Cut is still refused**: the decision speaks of copying.
+- **A cut deletes nothing unless the clipboard has the copy**, so on Linux and Windows it does nothing.
+- Stricter than the Swift, whose selected text goes to the clipboard as plain text and stays there.
 
 ## Ask, compare, hand to the core
 

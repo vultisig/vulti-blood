@@ -32,7 +32,6 @@ broke no-wipe-of-paste    $F 's/(else \{ 0u64 \}\n)    std\.mem\.volatile_zero\(
 broke no-wipe-of-scratch  pkg/ui/window/shell.blood 's/std\.crypto\.Wipe\.wipe_in_place\(mut sh\.secret_scratch\) \}/sh.secret_scratch.clear() }/' $R
 broke no-wipe-of-deleted  $S 's/        std\.mem\.volatile_zero\(mut rest\)\n/        let _ = rest\n/' $R
 broke secret-in-tree      pkg/ui/view.blood 's/let dots = secret_filler\(len\)/let dots = t.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b[from.to_u64()..(from + len).to_u64()]) }) ?? ""/' $T
-broke copies-the-dots     $F 's/    if f\.secret is \.Some\(_\) \{ return \.None \}\n//' $T
 broke composes            $F 's/    if f\.secret is \.Some\(_\) \{ return w\.eph\.clear_preedit\(\) \}\n//' $T
 broke not-secure          $F 's/shown\.ime_cursor\.active = ui\.IME_SECURE/shown.ime_cursor.active = 1u32/' $T
 broke text-to-input-method $F 's/if f\.secret is \.None \&\& !is_secure_node\(decl, f\.node\) \{/if true {/' $T
@@ -61,7 +60,7 @@ broke stale-change        $S 's/rev != b\.cells\[i\]\.line\.rev/rev > b.cells[i]
 broke height-tells-rows    pkg/ui/view.blood 's/    push_extra_mark\(mut v, ui\.engine\.MARK_IN_VIEW[^\n]*\n//' $T
 broke gone-when-scrolled   pkg/ui/a11y.blood 's/    ui\.Rect\.new\(area\.x, area\.y, area\.w, std\.num\.min<f32>\(area\.h, row_h\)\)/    let _ = row_h\n    seen/' $T
 broke always-spoken        pkg/ui/view.blood 's/(value_at: f\.secret_at, value_len: )if spoken \{ t\.len\(\)\.to_u32\(\) \} else \{ 0u32 \}(\n    \}\n(?:    v\.no_tab_stop\(\)\n)?\}\n\nfn secret_editor)/$1t.len().to_u32()$2/' $T
-broke lines-can-be-typed   pkg/ui/view.blood 's/f\.read_only = read_only \|\| /let _ = read_only\n    f.read_only = /' $T
+broke lines-can-be-typed   pkg/ui/view.blood 's/f\.read_only = \(read_only && !held\) \|\| /f.read_only = /' $T
 # Texts of frames gone by.
 L=pkg/ui/window/forget.blood B=pkg/ui/slab/memo.blood
 broke memos-keep-words     $B 's/        std\.crypto\.Wipe\.wipe_in_place\(mut e\.decl\.bytes\)\n//' $R
@@ -103,7 +102,6 @@ broke note-room-without-one  $Q 's/    if r\.image\.is_none\(\) \|\| /    if /' 
 broke note-tick-not-drawn    pkg/ui/gpu/encode.blood 's/ \{ mi = emit_rich_marks_at\([^\n]*\n/ { mi += 1u64 }\n/' $N
 broke note-text-unwiped      $K 's/(        let rev = s\.rev\n)        std\.crypto\.Wipe\.wipe_in_place\(mut s\.text\)\n        std\.crypto\.wipe_spare\(mut s\.text\)\n/$1/' $R
 broke note-undo-unwiped      $K 's/        rich_forget_steps\(mut s\.undo\)\n//' $R
-broke note-change-unwiped    $K 's/    std\.text\.zeroize\(mut change\.text\)\n//' $R
 broke note-units-unwiped     $K 's/    rich_wipe_units\(mut units\)\n//' $R
 broke note-grows-unwiped     $K 's/std\.crypto\.reserve_wiping\(mut s\.text, /s.text.reserve(/' $R
 broke note-copy-grows        $K 's/std\.text\.with_capacity\(b\.len \+ 1u64\)/""/' $R
@@ -121,6 +119,24 @@ area() { # name, file, perl expression
     elif grep -q '^FAIL ax_area' log; then echo "PASS $1: $(grep -m1 -oE '^ax_area.m:[0-9]+' log)"
     else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
 }
+freed() { # name, file, perl expression: like `area`, with the look at every freed block
+    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) case "$names" in "${1%%-*}-all") ;; *) return 0 ;; esac ;; esac
+    git checkout -q -- .
+    perl -0pi -e "$3" "$2"
+    git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
+    if FREED_OF=freed_tests BLOOD_SRC=$work "$here/linux.sh" freed > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    elif grep -q 'UTF-' log; then echo "PASS $1: $(grep -m1 -A1 'UTF-' log | tail -1)"
+    else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
+}
+freed freed-change       pkg/ui/view.blood 's/if old is \.Some\(r\) \{ std\.text\.zeroize\(mut r\.change\.text\) \}/let _ = old/'
+freed freed-pending      pkg/ui/step.blood 's/                    std\.text\.zeroize\(mut pending\.change\.text\)\n//g'
+freed freed-measured     pkg/ui/rich_rows.blood 's/    std\.crypto\.Wipe\.wipe_in_place\(mut text\)\n\}/}/'
+freed freed-given        pkg/ui/rich.blood 's/let came: \[u8\] = change\.text/let copy = std.bytes.of_str(change.text)\n                        let came: [u8] = copy/'
+freed freed-composed     pkg/ui/slab/field.blood 's/        let raw: \[u8\] = text\n        return w\.eph/        let copy = std.bytes.of_str(text)\n        let raw: [u8] = copy\n        return w.eph/'
+freed freed-applied      pkg/ui/rich.blood 's/    std\.text\.zeroize\(mut change\.text\)\n//'
+freed freed-kept         pkg/ui/view.blood 's/    wipe_field_request\(std\.mem\.replace\(mut saved_request, \.None\)\)\n//'
+freed freed-later        pkg/ui/step.blood 's/fn wipe_input\(move ev: Option<ui\.Input>\) \{/fn wipe_input(move ev: Option<ui.Input>) { drop_it(move ev) }\npriv fn drop_it(move _e: Option<ui.Input>) {}\nfn wipe_unused(move ev: Option<ui.Input>) {/'
+freed freed-own-letters  pkg/ui/view.blood 's/if old is \.Some\(r\) \{ wipe_input_kind\(mut r\.event\.kind\) \}/let _ = old/'
 V=pkg/ui/mac/a11y_mac.m
 area note-area-stays          $V 's/            if \(removed\[i\] != 0uLL\) \[st dropArea:removed\[i\]\];\n//'
 area note-area-of-a-secret    $V 's/    if \(el\.roleRaw != UI_A11Y_ROLE_TEXT_FIELD\) return NO;\n//'
@@ -138,6 +154,8 @@ broke copy-read-caret         $F 's/    if f\.held \{ return \}\n//' $T
 broke copy-read-span          $F 's/is \.Some\(f\) && f\.held \{\n        return \.Some\(\(if/is .Some(f) \&\& false {\n        return .Some((if/' $T
 broke copy-read-unasked       pkg/ui/view.blood 's/read_only && t\.copy_ms\(\) > 0u64/read_only/' $T
 broke copy-read-wide          pkg/ui/view.blood 's/if spec\.hug && set == 1u64/if spec.hug/' $T
+broke copy-cut-uncopied       $F 's/return if gate is \.Wrote \{ (field_change\(mut w, field, ui\.FieldOperation\.Backspace, ""\)) \} else \{ \.None \}/return $1/' $T
+broke copy-cut-as-if          $F 's/if w\.secret_copy is \.Refused \{ \.Rejected \} else \{ \.Wrote \}/.Wrote/' $T
 O=pkg/ui/window/areas.blood H=pkg/ui/rich_a11y_tests.blood
 broke note-away-sent-anyway   $O 's/if a\.text\.is_live\(\) && sh\.has_area_node\(a\.id\.bits\) \{/if a.text.is_live() {/' $H
 broke note-away-left          $O 's/    let _ = TextAreaHost\.tell\(sh\.core\.host_handle\(\), msg\)\n//' $H
@@ -187,9 +205,17 @@ P=pkg/ui/mac/shell_mac.m H=pkg/ui/ui_key_hold.h
 Y=pkg/ui/mac/secret_mac.h
 keys key-code-alone       $P 's/if \(mac_secure_key_has_text\(e, named\) && /if (false \&\& /'
 keys text-always-wins     $Y 's/    bool own = [^\n]*/    bool own = true;/'
-keys old-accent-stays     $P 's/(\(meant = mac_secure_text_key\(e\)\) == 0\) \{\n) *mac_secure_dead_reset\(\);\n/$1/'
+keys old-accent-stays     $P 's/ *g_secure_dead = 0u;
+//'
 keys only-the-first-part  $P 's/for \(NSUInteger at = 0u; mac_secure_own_text\(e, &at, typed, &typed_len\);\) \{/for (NSUInteger at = 0u; at == 0u \&\& mac_secure_own_text(e, \&at, typed, \&typed_len);) {/'
-keys cut-through-a-pair   $Y 's/ n--; \/\/ Not through a pair\./ {}/'
+keys half-forgotten       $Y 's/\{ g_secure_half = \(UniChar\)c; continue; \}/{ continue; }/'
+keys private-is-no-text   $Y 's/\(c\) <= 0xF747u\)/(c) <= 0xF8FFu)/'
+keys function-key-typed   $Y 's/ \|\| MAC_IS_FUNCTION_KEY\(c\)\) continue;/) continue;/'
+keys half-waits-for-keys  $Y 's/    g_secure_half = 0u;
+    size_t n = mac_units_utf8/    size_t n = mac_units_utf8/'
+keys half-goes-elsewhere  $Y 's/g_secure_dead = 0u; g_secure_half = 0u; \}/g_secure_dead = 0u; }/'
+keys stack-left           $P 's/ *mac_secure_wipe_stack\(\);
+//'
 keys return-is-no-key     $Y 's/return c == 13u [^\n]*/return 0;/'
 keys named-keys-win       $Y 's/    if \(named != 0 && named != . .\) return [^\n]*/    if (named != 0) return false;/'
 keys nothing-waits        $P 's/    if \(event_moves_focus\(ev\.kind\)\) ui_key_hold_begin[^\n]*\n//'

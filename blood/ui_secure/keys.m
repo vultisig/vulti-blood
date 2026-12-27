@@ -277,6 +277,28 @@ static void turn(int windows) {
 static void put(int w, NSEventType t, const char *c, unsigned short code) {
     NSEvent *e = [NSEvent alloc]; e->type_ = t; e->chars_ = [NSString stringWithUTF8String:c]; e->code_ = code; e->win_ = sh[w].window; queue[queued++] = e;
 }
+// Texts of single UTF-16 units, which UTF-8 has no way to write, and one that leaves its letters on the stack, as the system's do.
+@interface Units : NSString { @public unichar u_[80]; NSUInteger n_; bool spills_; }
+@end
+__attribute__((noinline)) static void spill(const unichar *u, NSUInteger n) { volatile unichar deep[4096]; for (NSUInteger i = 0; i < n; i++) deep[i] = u[i]; }
+@implementation Units
+- (NSUInteger)length { return n_; }
+- (unichar)characterAtIndex:(NSUInteger)i { if (spills_) spill(u_, n_); return u_[i]; }
+@end
+static Units *put_units(int w, const unichar *u, NSUInteger n) {
+    Units *t = [Units alloc]; memcpy(t->u_, u, n * sizeof *u); t->n_ = n;
+    put(w, NSEventTypeKeyDown, "", 0); queue[queued - 1]->chars_ = t; return t;
+}
+// How often `want` stands in what the calls before this one left below here.
+__attribute__((noinline, no_sanitize("all"))) static int left_below(const unichar *want, size_t n) {
+    volatile uint8_t *here = (volatile uint8_t *)__builtin_frame_address(0) - 256; int found = 0;
+    for (size_t back = 0; back < 48 * 1024; back++) {
+        volatile uint8_t *p = here - back; size_t k = 0;
+        while (k < n * 2 && p[k] == ((const uint8_t *)want)[k]) k++;
+        found += k == n * 2;
+    }
+    return found;
+}
 static void type(int w, const char *s) { for (; *s; s++) { char c[2] = { *s, 0 }; put(w, NSEventTypeKeyDown, c, *s == '\t' ? 48 : *s == '\n' ? 36 : 0); } }
 static void fresh(void) {
     queued = 0; slow = full = button = 0; memset(order, 0, sizeof order); moves = polls = plain = 0; slept = 0; longest = 0; memset(leaked, 0, sizeof leaked); memset(name, 0, sizeof name); memset(pw, 0, sizeof pw);
@@ -381,6 +403,26 @@ int main(void) {
     // The accent also when the event has it composed; one that waited does not touch a text from a program.
     SECRET(); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; put(0, NSEventTypeKeyDown, "\xC3\xA9", 14); TURNS(4); CHECK(strcmp(pw[0], "\xC3\xA9") == 0);
     SECRET(); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; put(0, NSEventTypeKeyDown, "e", 0); put(0, NSEventTypeKeyDown, "e", 14); TURNS(6); CHECK(strcmp(pw[0], "ee") == 0);
+    // A character in two events, a half without its other one, and the private characters: only the lone half is no text.
+    #define U(...) put_units(0, (unichar[]){ __VA_ARGS__ }, sizeof((unichar[]){ __VA_ARGS__ }) / sizeof(unichar))
+    SECRET(); U('a'); U(0xD83D); U(0xDD11); U('b'); TURNS(8); CHECK(strcmp(pw[0], "a\xF0\x9F\x94\x91" "b") == 0);
+    SECRET(); U('a', 0xD83D); U(0xDD11, 'b'); TURNS(4); CHECK(strcmp(pw[0], "a\xF0\x9F\x94\x91" "b") == 0);
+    SECRET(); U('a', 0xD83D); U('b'); U(0xDD11); U('c'); U(0xD83D, 0xD83D, 0xDD11); TURNS(8); CHECK(strcmp(pw[0], "abc\xF0\x9F\x94\x91") == 0);
+    SECRET(); U(0xF8FF); U(0xE000, 'x', 0xF6FF); put(0, NSEventTypeKeyDown, "\xEF\xA3\xBF", 36); TURNS(6);
+    CHECK(strcmp(pw[0], "\xEF\xA3\xBF\xEE\x80\x80x\xEF\x9B\xBF\xEF\xA3\xBF") == 0);
+    // Function keys that the shell has no name for bring a sign of AppKit's own.
+    SECRET(); U(0xF716); U(0xF747); U('y'); TURNS(6); CHECK(strcmp(pw[0], "y") == 0);
+    // A half does not wait for a key, nor for another field.
+    SECRET(); U(0xD83D); put(0, NSEventTypeKeyDown, "e", 14); U(0xDD11); TURNS(6); CHECK(strcmp(pw[0], "e") == 0);
+    SECRET(); U(0xD83D); put(0, NSEventTypeKeyDown, "", 14); queue[queued - 1]->flags_ = NSEventModifierFlagOption; U(0xDD11); TURNS(6); CHECK(pw[0][0] == 0);
+    SECRET(); U(0xD83D); TURNS(2); mac_secure_dead_reset(); U(0xDD11); TURNS(2); CHECK(pw[0][0] == 0);
+    // The longest text of one step: a half that waited, and 63 characters of three bytes behind its other one.
+    unichar many[64]; char want[256] = "\xF0\x9F\x94\x91"; many[0] = 0xDD11; for (int i = 1; i < 64; i++) { many[i] = 0x20AC; strcat(want, "\xE2\x82\xAC"); }
+    SECRET(); U(0xD83D); put_units(0, many, 64); TURNS(5); CHECK(strcmp(pw[0], want) == 0);
+    // What the system leaves on the stack when it reads an event's text is overwritten.
+    static const unichar WORD[] = { 'z', 'e', 'b', 'r', 'a', 's', 't', 'r', 'i', 'p', 'e' };
+    SECRET(); put_units(0, WORD, 11)->spills_ = true; TURNS(2);
+    CHECK(left_below(WORD, 11) == 0 && strcmp(pw[0], "zebrastripe") == 0);
     // An arrow types nothing.
     SECRET(); put(0, NSEventTypeKeyDown, "\xEF\x9C\x80", 126); TURNS(2); CHECK(pw[0][0] == 0);
     // With nothing held back the loop sleeps as before.

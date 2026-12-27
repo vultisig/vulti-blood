@@ -145,9 +145,11 @@ It hears the Markdown marks, as in the Swift, whose view keeps every character a
 - Checked on Linux: the area in C against a slow reading of the same questions over 3,000 edits (once with address and undefined-behaviour checks), the toolkit's messages through it (in the suite), and
   `a11y_mac.m` itself over the stand-in for AppKit (`linux.sh ax`, 33 checks).
 - The first version (5ae75d24) kept a note in the host after Lock when it had changed under a sheet, and read as empty after a sheet; a11y found both (`a11y-text-area.md`). `rich_a11y_tests.blood` runs
-  the toolkit's own code for it with a host as strict as the Mac's, and `secret_residue_tests.blood` searches the memory after Lock, with that host. No test sees whether a message to the host is
-  overwritten when the next one takes its place: the line that does it was checked by reading.
-- Not there: setting the selection from a screen reader (`setAccessibilitySelectedTextRange:`), which no field of the toolkit takes yet. On Linux and Windows the editor is a field with a name and no text.
+  the toolkit's own code for it with a host as strict as the Mac's, and `secret_residue_tests.blood` searches the memory after Lock, with that host. 
+- **Every block at the moment it is freed** (`linux.sh freed`): a shim in the place of `free` looks for the tests' word, before anything can use the block again. Letters typed, composed, pasted, cut and
+  undone in a note inside a part of a page: 0 blocks. It names the function where one is found; 9 broken copies out of 9 were noticed, each at its function. Not watched there: the host's own way in
+  (`field_ime_text`, the clipboard's text), whose wiping was checked by reading.
+- Setting the caret and the selection from a screen reader is a11y's (3ca0629f, `a11y-text-area.md`). On Linux and Windows the editor is a field with a name and no text.
 
 ## Not as in the Swift, or not known
 

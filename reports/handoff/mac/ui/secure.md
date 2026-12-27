@@ -129,13 +129,22 @@ The second opens a window with a made-up note, asks it what a screen reader asks
 4. With VoiceOver on, open a sheet over the note in the app, close it, and read the note: all of it is there at once. Then Lock with the sheet open, and search the memory as in part 4.
 5. Hold a key down in a long note beside the Swift editor: which of them is smoother? A figure for both, if your tools have one.
 
-## 7. Copying a revealed secret by hand (toolkit 8949a2a5 or later)
+## 7. Copying a revealed secret by hand (the toolkit commit named in the queue)
 
 Tests only on Linux, which has no guarded clipboard: there a copy is refused. In the app, once it calls `let_copy` (`reports/ui/secure-for-screens.md`), with a test password:
 
-1. Reveal it in the form, select a part with the mouse, Cmd+C, paste into another program: that part. Behind dots Cmd+C does nothing. Cmd+X does nothing in either.
+1. Reveal it in the form, select a part with the mouse, Cmd+C, paste into another program: that part. Behind dots Cmd+C and Cmd+X do nothing.
+   Cmd+X in the revealed field: the part goes, and can be pasted. In `NSPasteboard` the copy has the types `org.nspasteboard.ConcealedType` and `TransientType` beside the text.
 2. The same with a key of several lines on an item's page: no caret, no change by typing or Cmd+V, and the selection shows across lines.
 3. A clipboard manager does not list the copy, and it is gone after a minute.
+
+## 8. After the findings of secure-mac-2.md (the same toolkit commit)
+
+1. The table of posted events again: "with an emoji, a unit each" and "with U+F8FF" must now hold 10 of 10. Beside them: a unit each of U+E000; a first half alone, then letters: the half is lost, the
+   letters are not. By hand: Option+Shift+K.
+2. "One event for the whole text", then Lock: is the UTF-16 copy on the stack gone? After each such key the field now overwrites the 64 KiB of stack below it. If a copy is still there, please say on
+   **which thread's** stack: the system's own event thread is out of reach.
+3. The note after a sheet: VoiceOver or `notes_ax` finds the whole text at once.
 
 ## Known limits
 
