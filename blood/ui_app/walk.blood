@@ -25,6 +25,7 @@ pub struct Walk {
     /// Says how long each line took, from this many milliseconds on.
     times: bool = false
     least: i64 = 50
+    stops: bool = false
     /// `time`: its command is drawn once, and what is left to do then waits.
     once: bool = false
     width: f32 = 1000.0
@@ -43,13 +44,16 @@ fn on(mut s: app.App, move m: app.Msg, move c: ui.Cmds<app.Msg>) -> ui.Cmds<app.
 pub fn Walk.tree(w: Walk) -> Vec<Node> {
     let nodes: Vec<ui.engine.A11yNode> = []
     let gone: Vec<u64> = []
-    let bytes: Vec<u8> = []
+    // Room for all: one that grows would leave what it had, and it is this walk that would be told of.
+    let bytes: Vec<u8> = Vec.with_capacity(1 << 20)
     let _ = w.scene.a11y.pack_full(mut nodes, mut gone, mut bytes)
     let out: Vec<Node> = []
     for n in nodes {
         let a = std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? ""
         let b = std.text.from_utf8_slice(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()]) ?? ""
-        let text = if a.is_empty() || a == b { b } else if b.is_empty() { a } else { "$a / $b" }
+        let text = if a.is_empty() || a == b { vault.text.own(b) } else if b.is_empty() { vault.text.own(a) } else { "$a / $b" }
+        std.text.zeroize(mut a)
+        std.text.zeroize(mut b)
         // The node has its place in its parent; this is the one in the window.
         let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: n.x, y: n.y, w: n.w, h: n.h }
         out.push(Node { id: n.id, role: n.role, flags: n.flags, text, x: r.x, y: r.y, w: r.w, h: r.h })
@@ -281,6 +285,14 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.settle()
             (why.is_empty(), why)
         }
+        // typefile FIELD FILE: as `type`, from a file, so that no script and no log has a secret in it.
+        "typefile" => {
+            let t = try { std.sys.Fs.read_text("${w.dir}/${last(part(a, 2))}")? } catch { _ => return (false, "no file") }
+            defer std.text.zeroize(mut t)
+            let why = w.type_into(part(a, 1), t)
+            w.settle()
+            (why.is_empty(), why)
+        }
         "savekey" => {
             let png = if w.s.screen == .EmergencyKey { app.device.code_png(w.s.code) } else if !w.s.shown_code().is_empty() { app.device.code_png(w.s.shown_code()) } else if w.s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
             let .Some(b) = png else { return (false, "nothing to save") }
@@ -307,6 +319,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
             w.s.fill()
             w.settle()
             (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
+        }
+        // browser FILE: one request of the browser's extension, by the helpers' door. Asked and answered as it is there; the reply itself is not said.
+        "browser" => {
+            let b = try { std.sys.Fs.read("${w.dir}/${last(part(a, 1))}")? } catch { _ => return (false, "no file") }
+            let d = app.doors.desk()
+            let there = app.system.open_front(mut w.s, d)
+            let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(b))
+            let r: Option<std.bytes.Bytes> = .None
+            for _ in 0..64 { app.work(mut w.s); w.settle(); r = app.doors.answer_of(d, n); if r.is_some() { break } }
+            app.system.close_front(mut w.s)
+            app.doors.end(move d)
+            let .Some(x) = move r else { return (false, if there { "no answer" } else { "no door" }) }
+            let reply = x
+            defer reply.zeroize()
+            // A refusal has no secret in it.
+            let ok = reply.view_of().starts_with(std.bytes.of_str("{\"ok\":true"))
+            (ok, if ok { "answered" } else { std.text.from_utf8_lossy(reply) })
         }
         // addmany COUNT PREFIX: one save of that many made logins.
         "addmany" => {
@@ -388,6 +417,11 @@ pub fn Walk.run(mut w: Walk, script: str) -> str needs { app.device.Disk, app.de
         let a = raw.split("\t")
         let from = std.sys.Clock.wall()
         let (ok, said) = w.line(raw)
+        // Each step waits while somebody searches the memory (blood/ui_secure/app/steps.py), until they take the file away.
+        if w.stops {
+            let _ = app.device.Disk.write("held", [])
+            for _ in 0..30000 { if app.device.Disk.read("held").is_none() { break }; std.sys.Clock.sleep(std.time.Duration { ns: 2000000 }) }
+        }
         let ms = (std.sys.Clock.wall().ns - from.ns) / 1000000
         // Only what a person would notice.
         let slow = if w.times && ms >= w.least { "  $ms ms" } else { "" }

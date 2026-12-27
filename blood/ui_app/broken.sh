@@ -392,6 +392,7 @@ wipe: the panel's password goes through a list~app/core/fill_panel.blood~s/part(
 wipe: an event nobody waits for, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; c.zeroize() }/for b in events { let c = b; c.zeroize() }/~a wipe leaves nothing
 wipe: an event that landed, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; if/for b in events { let c = b; if/~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
+check: the restored vault's is not kept~app/groups/sharing.blood~s/.Ok(alone) => { app.device.Keys.keep(); /.Ok(alone) => { /~slow:a vault restored from its backup, its code and its picture, by the screens
 check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left
 check: a yes after Cancel is kept~app/jobs.blood~s/if answer.kept() \&\& /if false \&\& /~a check that comes at once
 wipe: the panel's bytes grow~app/core/fill_panel.blood~s/let b = std.bytes.Bytes.with_capacity(room)/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
@@ -408,7 +409,11 @@ one() {
         cp "$ws/$file" "$to/keep$k"
         sed "$how" "$to/keep$k" > "$ws/$file"
         if cmp -s "$to/keep$k" "$ws/$file"; then echo "NOT BROKEN  $what"; continue; fi
-        out=$(cd "$ws" && blood test app -k "$test" --skip-tag slow 2>&1)
+        # A test of the slow ones, `slow:` before its name: built for speed, a minute each.
+        case $test in slow:*) out=$(cd "$ws" && blood test app -k "${test#slow:}" --tag slow --release --timeout 300000 2>&1);;
+            *) out=$(cd "$ws" && blood test app -k "$test" --skip-tag slow 2>&1);; esac
+        # None of that name: nothing was tried.
+        echo "$out" | grep -q 'picked=0' && { echo "NO TEST  $what"; cp "$to/keep$k" "$ws/$file"; continue; }
         if echo "$out" | grep -qE 'refused=[1-9]'; then echo "DOES NOT BUILD  $what"; echo "$out" | grep rejected | head -2
         elif echo "$out" | grep -qE 'failed=[1-9]'; then echo "caught  $what"
         else echo "MISSED  $what"; fi

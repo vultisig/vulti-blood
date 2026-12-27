@@ -50,6 +50,7 @@ fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         app.system.seen_help(mut s)
         let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
+        w.stops = std.sys.Env.var("VULTI_STOPS").is_some()
         say("== $path")
         // Each line as it is done, with the time of day in ms behind it: for several programs at once, whose logs are read side by side.
         if std.sys.Env.var("VULTI_STAMPS").is_some() {
