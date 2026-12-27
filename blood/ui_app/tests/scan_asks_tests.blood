@@ -1,0 +1,163 @@
+/// Another device shows a code: the Scan page opens by itself. The messages and when they count, with no window; then two
+/// devices of a vault.
+namespace app.scan_asks_tests
+
+const T0: u64 = 1766700000
+
+fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
+fn read(t: str) -> app.link.In { try { app.link.read(std.bytes.of_str(t))? } catch { app.call.Fault { .. } => app.link.In {} } }
+fn ask(id: str, left: u64) -> str { "{\"t\":\"scan_ask\",\"id\":\"$id\",\"for\":\"unlock\",\"by\":\"Mac \\\"A\\\"\",\"left\":$left}" }
+fn end(id: str) -> str { "{\"t\":\"scan_ask_end\",\"id\":\"$id\"}" }
+fn says(m: app.scan_asks.Model, now: u64) -> str { if m.message(now) is .Some(b) { text(b) } else { "" } }
+
+test "an ask is what the Swift app writes and reads: once a run, with the seconds it has left, then its end" {
+    provide { key_shares.Os, key_shares.System } {
+        let m = app.scan_asks.Model {}
+        assert !m.shows("", "Mac \"A\"", T0) && says(m, T0) == ""
+        assert m.shows("unlock", "Mac \"A\"", T0) && m.hurry && m.looks(T0)
+        let id = if m.mine is .Some(x) { x.id.clone() } else { "" }
+        assert id.len() == 36 && says(m, T0) == ask(id, 120) && says(m, T0 + 30) == ask(id, 90)
+        assert !m.shows("unlock", "Mac \"A\"", T0 + 30)
+        assert says(m, T0 + 118) == ask(id, 2) && says(m, T0 + 119) == ""
+        // On a connection of its own to each, once; the end to those alone that got it.
+        assert m.wants(2, T0) && m.wants(3, T0)
+        m.told(2)
+        assert !m.wants(2, T0) && m.wants(3, T0)
+        assert m.shows("", "Mac \"A\"", T0 + 31) && says(m, T0 + 31) == end(id) && !m.looks(T0 + 31)
+        assert m.wants(2, T0 + 31) && !m.wants(3, T0 + 31)
+        m.told(2)
+        assert !m.wants(2, T0 + 31) && !m.shows("", "Mac \"A\"", T0 + 32)
+        // The next run is another ask; a code for something else ends the one before.
+        assert m.shows("add", "Mac A", T0 + 40) && !says(m, T0 + 40).contains(id) && says(m, T0 + 40).contains("\"for\":\"add\"")
+        assert m.shows("rename", "Mac A", T0 + 41) && says(m, T0 + 41).contains("scan_ask_end") && m.shows("rename", "Mac A", T0 + 41) && says(m, T0 + 41).contains("\"for\":\"rename\"")
+    }
+}
+
+test "an ask waits until nobody is busy, locks an open vault first, and is over with its end, its time, a code read here, or a vault opened since" {
+    let m = app.scan_asks.Model {}
+    // At rest on the locked home: at once, and once.
+    assert m.heard(read(ask("a", 120)), T0) is .Some(.Asked) && m.next(true, false, T0) == .Scan && m.opened == "a" && m.next(true, false, T0) == .Nothing
+    assert m.heard(read(ask("a", 110)), T0 + 10) is .Some(.Nothing) && m.next(true, false, T0 + 10) == .Nothing
+    assert if m.heard(read(end("a")), T0 + 11) is .Some(.Ended { id }) { id == "a" } else { false }
+    // Busy, then at rest; busy until its code is gone.
+    let _ = m.heard(read(ask("b", 60)), T0 + 200)
+    assert m.next(false, false, T0 + 210) == .Nothing && m.looks(T0 + 210) && m.next(true, false, T0 + 259) == .Scan
+    let _ = m.heard(read(ask("c", 60)), T0 + 300)
+    assert m.next(false, false, T0 + 359) == .Nothing && m.next(true, false, T0 + 360) == .Nothing && !m.looks(T0 + 360)
+    // Its end while it waits, and an end that came first.
+    let _ = m.heard(read(ask("d", 60)), T0 + 400)
+    let _ = m.heard(read(end("d")), T0 + 401)
+    assert m.next(true, false, T0 + 402) == .Nothing
+    let _ = m.heard(read(end("e")), T0 + 403)
+    let _ = m.heard(read(ask("e", 60)), T0 + 404)
+    assert m.next(true, false, T0 + 405) == .Nothing
+    // An open vault is locked first; not one that was opened since that code went up.
+    assert m.next(true, true, T0 + 410) == .Nothing
+    let _ = m.heard(read(ask("f", 120)), T0 + 500)
+    assert m.next(true, true, T0 + 500) == .Lock && m.next(true, false, T0 + 501) == .Scan
+    assert m.next(true, true, T0 + 510) == .Nothing
+    let _ = m.heard(read(ask("g", 100)), T0 + 520)
+    assert m.next(true, true, T0 + 520) == .Nothing && !m.looks(T0 + 520)
+    // A code was read here since: that scan was what it asked for.
+    let _ = m.heard(read(ask("h", 120)), T0 + 600)
+    m.read(T0 + 605)
+    assert m.next(true, false, T0 + 605) == .Nothing
+    let _ = m.heard(read(ask("i", 110)), T0 + 607)
+    assert m.next(true, false, T0 + 607) == .Nothing
+    // What is malformed, or too late, is dropped; another message is none of these.
+    for t in ["{\"t\":\"scan_ask\"}", ask("", 60), ask(std.text.repeat("x", 65), 60), ask("k", 1), ask("k", 60).replace("unlock", "dance"), "{\"t\":\"scan_ask\",\"id\":7,\"for\":\"add\",\"left\":60}", "{\"t\":\"scan_ask_end\"}"] {
+        assert m.heard(read(t), T0 + 900) is .Some(.Nothing) && m.next(true, false, T0 + 900) == .Nothing
+    }
+    assert m.heard(read("{\"t\":\"code_piece\",\"id\":\"a\"}"), T0).is_none()
+    // Longer than its life it never is.
+    let _ = m.heard(read(ask("l", 99999)), T0 + 1000)
+    assert m.next(false, false, T0 + 1119) == .Nothing && m.looks(T0 + 1119) && m.next(true, false, T0 + 1120) == .Nothing
+}
+
+test "two devices, both locked, with a session: Unlock on one opens Scan on the other, and Cancel closes it; not while something is typed there" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+        assert app.auto_tests.steps(t.a) == "kept " && t.b.w.s.screen == .Locked
+        unlock(mut t)
+        t.pass(2)
+        assert t.a.w.s.screen == .Hosting && t.b.w.s.screen == .Scanning && t.b.w.s.items.scans.opened != ""
+        t.a.w.send(.Done)
+        t.pass(2)
+        assert t.a.w.s.screen == .Locked && t.b.w.s.screen == .Locked
+        // Busy there: when it is at rest.
+        assert t.b.w.type_into("Site, App or File", "elm") == ""
+        unlock(mut t)
+        t.pass(3)
+        assert t.a.w.s.screen == .Hosting && t.b.w.s.screen == .Locked && t.b.w.s.fields[app.GET].value == "elm"
+        t.b.w.send(.Done)
+        t.pass(1)
+        assert t.b.w.s.screen == .Scanning
+        // The person closes it: it stays closed.
+        t.b.w.send(.Done)
+        t.pass(3)
+        assert t.b.w.s.screen == .Locked && t.a.w.s.screen == .Hosting
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+fn unlock(mut t: app.auto_tests.Three) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.a.w.send(.AskUnlock)
+    assert t.a.w.type_into("Vault name", "blood test one") == "" && t.a.w.press("Unlock") == ""
+    t.a.turn(t.wire)
+}
+fn frame(t: app.auto_tests.Three, k: str) -> str { std.sync.Shared.with_mutex<app.device.Files, str>(t.wire, |mut f: app.device.Files| -> str { text(f.get(k) ?? []) }) }
+
+test "two devices with no session: the one with the code on its screen dials the other, says it, and begins no session; its end goes the same way" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        t.pass(1)
+        assert app.auto_tests.steps(t.a) == "" && frame(t, "auto.Mac A").starts_with("host guest ")
+        unlock(mut t)
+        t.pass(1)
+        // It looks for the others, and is not to be found itself.
+        assert t.a.w.s.screen == .Hosting && frame(t, "auto.Mac A").starts_with("guest ") && t.b.w.s.screen == .Locked
+        t.meet("Phone B", "Mac A")
+        t.pass(4)
+        assert t.b.w.s.screen == .Scanning && t.a.w.s.screen == .Hosting
+        assert app.auto_tests.steps(t.a) == "" && app.auto_tests.steps(t.b) == "" && frame(t, "done.conn${t.met}.Mac A") == "10"
+        // Told: nobody is looked for any more. Another that finds it is let go.
+        assert !frame(t, "auto.Mac A").contains("guest")
+        t.meet("Mac A", "Phone B")
+        t.pass(2)
+        assert app.auto_tests.steps(t.a) == ""
+        // Cancel: automatic sync goes on, and brings the end first.
+        t.a.w.send(.Done)
+        t.pass(1)
+        t.meet("Phone B", "Mac A")
+        t.pass(4)
+        assert t.a.w.s.screen == .Locked && t.b.w.s.screen == .Locked && app.auto_tests.steps(t.a) == "kept "
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
+test "an open vault is locked before Scan opens; no other vault's device and no member is heard" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.adding_tests.lock(mut t.a, t.wire)
+        // B was opened a while ago, and lies on its list.
+        t.pass(10)
+        assert t.b.w.s.open.there() && t.b.w.s.screen == .Unlocked
+        unlock(mut t)
+        t.meet("Phone B", "Mac A")
+        t.pass(5)
+        assert !t.b.w.s.open.there() && t.b.w.s.screen == .Scanning
+        // By its key: a device that is none of this vault's.
+        for (k, takes) in [(1u8, true), (9, false)] {
+            t.b.w.s.items.scans = app.scan_asks.Model {}
+            let r = app.auto.new_run()
+            r.step = .SyncHello
+            provide { app.device.Memory(t.b.f) } { if app.auto.main_own() is .Some(o) { for x in o.roster { if x.0 == k { r.pin = x.1.clone() } } } }
+            provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k), app.link.Wire(t.wire, "Phone B") } {
+                let _ = try { app.auto.step(mut t.b.w.s, mut r, read(ask("by-$k", 60)))?; true } catch { app.call.Fault { .. } => false }
+            }
+            assert r.step == .Over && t.b.w.s.items.scans.waits.is_some() == takes
+        }
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}

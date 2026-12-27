@@ -27,6 +27,7 @@ fn code_who(s: App) -> app.pieces.Who needs { app.device.Disk } {
 
 /// A message of another device of this vault, over whichever way. False: it is none of ours.
 pub fn heard_code(mut s: App, m: app.link.In, from: u8) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if heard_scan(mut s, m) { return true }
     if !m.t().starts_with("code_") { return false }
     if heard_own_ask(mut s, m) { return true }
     let w = code_who(s)

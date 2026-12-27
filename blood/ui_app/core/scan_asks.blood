@@ -1,0 +1,126 @@
+// A code that one device shows and another of its vault has to scan: the others open their camera by themselves
+// (docs/APP-PROTOCOL.md "Opening the camera on the other devices"; `CodePieces.askScan` and what follows it, AutoSync.swift
+// 3312-3455; AppModel.swift 592-711).
+//
+//   scan_ask      {"t","id","for":"unlock"|"rename"|"add"|"export","by","left"}
+//   scan_ask_end  {"t","id"}
+//
+// It knows no window and no way, as core/pieces.blood.
+namespace app.scan_asks
+
+/// `scanAskLife`
+pub const LIFE: u64 = 120
+fn is_kind(t: str) -> bool { t == "unlock" || t == "rename" || t == "add" || t == "export" }
+/// The ids of others that are kept at once.
+const MOST: u64 = 64
+
+/// This device's own. `heard`, `closed`: the devices that got it, and its end, on a connection of its own.
+struct Mine { id: str, what: str, by: str, at: u64, over: bool = false, heard: Vec<u8> = [], closed: Vec<u8> = [] }
+struct Seen { id: str, at: u64 }
+/// Another device's, until this one is at rest. `began`: when its code went up.
+pub struct Waits { id: str, began: u64, until: u64 }
+
+/// Of this device, for as long as the app runs, locked or open.
+pub struct Model {
+    mine: Option<Mine> = .None
+    seen: Vec<Seen> = []
+    waits: Option<Waits> = .None
+    /// The one that the Scan page was opened for.
+    opened: str = ""
+    /// When this device last read a code, and when its vault was last opened; 0: not yet.
+    read_at: u64 = 0
+    open_at: u64 = 0
+    was_open: bool = false
+    /// Something new waits to go.
+    hurry: bool = false
+}
+
+pub enum Event { Nothing, Asked, Ended { id: str } }
+
+// ------------------------------------------------------------------- the device that shows the code
+
+/// What is on its screen: "" or what for. A run asks once. True: it began or ended, and is to be sent.
+pub fn Model.shows(mut m: Model, what: str, by: str, now: u64) -> bool needs { key_shares.Vc } {
+    if m.mine is .Some(x) {
+        if !x.over && x.what == what { return false }
+        if !x.over { let y = x.clone(); y.over = true; m.mine = .Some(y); m.hurry = true; return true }
+    }
+    if what.is_empty() { return false }
+    m.mine = .Some(Mine { id: app.ssh.uuid(), what: what.clone(), by: by.clone(), at: now })
+    m.hurry = true
+    true
+}
+
+/// As it goes out now, the seconds it has left with it; or its end. None: there is none, or it is too old.
+pub fn Model.message(m: Model, now: u64) -> Option<Vec<u8>> {
+    let .Some(x) = m.mine else { return .None }
+    let left = (x.at + LIFE).saturating_sub(now)
+    if left <= 1 { return .None }
+    let o = app.link.message(if x.over { "scan_ask_end" } else { "scan_ask" })
+    o.text("id", x.id)
+    if !x.over { o.text("for", x.what); o.text("by", x.by); o.num("left", left) }
+    .Some(app.pieces.whole(move o))
+}
+
+/// Whether device `id` is still to get it on a connection of its own: the ask, or the end of one that it got.
+pub fn Model.wants(m: Model, id: u8, now: u64) -> bool {
+    let .Some(x) = m.mine else { return false }
+    now + 1 < x.at + LIFE && (if x.over { x.heard.contains(id) && !x.closed.contains(id) } else { !x.heard.contains(id) })
+}
+/// There is one, or its end, that may still go.
+pub fn Model.looks_on(m: Model, now: u64) -> bool { if m.mine is .Some(x) { now + 1 < x.at + LIFE } else { false } }
+pub fn Model.told(mut m: Model, id: u8) {
+    let .Some(x) = m.mine else { return }
+    let y = x.clone()
+    if y.over { y.closed.push(id) } else { y.heard.push(id) }
+    m.mine = .Some(y)
+}
+
+// ------------------------------------------------------------------- the others
+
+/// A message of another device of this vault. None: it is none of these.
+pub fn Model.heard(mut m: Model, x: app.link.In, now: u64) -> Option<Event> {
+    let t = x.t()
+    if t != "scan_ask" && t != "scan_ask_end" { return .None }
+    let id = x.maybe("id") ?? ""
+    if id.is_empty() || id.char_count() > 64 { return .Some(.Nothing) }
+    m.seen.retain { s => now < s.at + LIFE }
+    let known = m.seen.any({ s => s.id == id })
+    if t == "scan_ask_end" {
+        // The ask may still be on its way by a slower one: once ended it is not taken.
+        if !known { m.keep(id, now) }
+        if (if m.waits is .Some(w) { w.id == id } else { false }) { m.waits = .None }
+        return .Some(.Ended { id })
+    }
+    let left = std.num.min(app.beside.number(x, "left"), LIFE)
+    if known || left <= 1 || !is_kind(x.maybe("for") ?? "") { return .Some(.Nothing) }
+    m.keep(id, now)
+    m.waits = .Some(Waits { id, began: (now + left).saturating_sub(LIFE), until: now + left })
+    .Some(.Asked)
+}
+fn Model.keep(mut m: Model, id: str, now: u64) { if m.seen.len() < MOST { m.seen.push(Seen { id: id.clone(), at: now }) } }
+
+/// This device read a code: an ask that waits is over with it.
+pub fn Model.read(mut m: Model, now: u64) { m.read_at = now; m.waits = .None }
+
+@derive(Copy, Eq) pub enum Next { Nothing, Lock, Scan }
+/// What is to be done for the one that waits. `rest`: nobody is in the middle of anything here. `open`: a vault is.
+pub fn Model.next(mut m: Model, rest: bool, open: bool, now: u64) -> Next {
+    if open && !m.was_open { m.open_at = now }
+    m.was_open = open
+    let .Some(w) = m.waits else { return .Nothing }
+    // A code was read here since that one went up: whether or not its end came, it is over.
+    if now >= w.until || (m.read_at != 0 && m.read_at + 2 > w.began) { m.waits = .None; return .Nothing }
+    if !rest { return .Nothing }
+    if open {
+        // Opened since: that unlock was what it asked for.
+        if m.open_at + 2 > w.began { m.waits = .None; return .Nothing }
+        return .Lock
+    }
+    let id = w.id.clone()
+    m.waits = .None
+    m.opened = id
+    .Scan
+}
+/// A turn of the loop is needed each second.
+pub fn Model.looks(m: Model, now: u64) -> bool { m.waits.is_some() || (if m.mine is .Some(x) { !x.over && now + 1 < x.at + LIFE } else { false }) }

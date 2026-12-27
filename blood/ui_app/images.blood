@@ -82,6 +82,7 @@ fn seek(mut s: App, own: bool, move p: app.keys.Pixels) {
 /// The text of a code in the image.
 fn code_seen(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let checking = s.screen is .CheckKey { .. }
+    if s.screen == .Scanning { s.items.scans.read(s.now) }
     if !app.keys.is_code(text) {
         if checking { s.check_error = s.t("That isn't this vault's key") } else { s.answer_code(text)? }
         return

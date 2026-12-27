@@ -350,10 +350,17 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         // The owner's devices, where they said they are.
         if s.sharing.ship is .Some(x) { for t in x.book.tcs { if !meets(s, x, t.0) { dial.push((OWNERS + t.0, t.1.clone())) } } }
     }
-    app.link.Link.auto(there && mine, there, s.sharing.auto.round, hurries(mut s), dial)
+    // While a code of ours is on the screen the others of this vault are still told of it, each on a connection of its own
+    // (docs/APP-PROTOCOL.md "On a connection of its own"): nobody finds this device meanwhile.
+    let asks = !there && s.has_main && tells_of_scan(s)
+    if asks {
+        let b = if now_open { app.addresses.of_vault(s.open.stored) } else { app.addresses.beside() }
+        for t in b.tcs { if s.items.scans.wants(t.0, s.now) { dial.push((t.0, t.1.clone())) } }
+    }
+    app.link.Link.auto(there && mine, there || asks, s.sharing.auto.round, hurries(mut s), dial)
     while app.link.Link.met() is .Some(m) {
         // One that comes while a code is on the screen is let go: it is in no list of sessions.
-        if there { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
+        if there || (asks && !m.1) { s.sharing.auto.runs.push(begin(s, m.0, m.1, m.2)) }
     }
     // Before a session that waited for no more than its answer ends.
     send_codes(mut s)
@@ -421,8 +428,15 @@ fn look_at_tries(mut s: app.App, there: bool) needs { app.device.Disk, app.link.
     if changed { s.version += 1 }
 }
 
-/// Half a code, or an ask for one, waits to go: the others are dialled at once.
-fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a }
+/// Half a code, or an ask for one, or one to scan, waits to go: the others are dialled at once.
+fn hurries(mut s: app.App) -> bool { let a = std.mem.replace(mut s.items.split.hurry, false); let b = std.mem.replace(mut s.items.scans.hurry, false); std.mem.replace(mut s.items.asks.hurry, false) || a || b }
+
+/// Another device of this vault is still to hear of the code that is on the screen here, or that it is gone.
+fn tells_of_scan(s: app.App) -> bool needs { app.device.Disk } {
+    let .Some(o) = own(s) else { return false }
+    for r in o.roster { if r.0 != o.me && s.items.scans.wants(r.0, s.now) { return true } }
+    false
+}
 
 /// A session is being opened, or files go: the loop looks often then.
 pub fn moves(s: app.App) -> bool { for r in s.sharing.auto.runs { if (r.step != .Kept && r.step != .Asker) || !r.going.is_empty() || r.files.coming.is_some() || r.taking.is_some() || r.after != .Nothing || r.packing != 0 { return true } }; false }
@@ -530,13 +544,26 @@ fn step(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app
             r.tried = .Ended
             let o = main_own() ?? Own { me: 0, mark: "", roster: [] }
             r.peer = id_of(o, r.pin)
+            // A code of ours is on the screen: this one is told of it as the first word, and no session is begun (`ScanDial`).
+            if busy(s) && s.items.scans.looks_on(s.now) {
+                if r.peer != 0 && s.items.scans.wants(r.peer, s.now) { if s.items.scans.message(s.now) is .Some(b) { r.ch.send_whole(b)?; s.items.scans.told(r.peer) } }
+                r.again = .Some(10)
+                over(mut r)
+                return
+            }
             if r.peer == 0 { as_member(mut s, mut r)?; return }
             if r.peer == 0 || has_session(s, r.peer) { over(mut r); return }
             // Both may connect to each other at once: the one with the lower number does, the other only if that did not come.
             r.step = .Yield
             r.until = if o.me > r.peer { s.now + YIELD } else { s.now }
         }
-        .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? } else { said_hello(mut s, mut r, m)? }
+        .SyncHello => if m.t() == "code_piece" { asker(mut s, mut r, m)? }
+            else if m.t() == "scan_ask" || m.t() == "scan_ask_end" {
+                // From one of this vault's own devices alone, as over a session; then it is over (`takeScanOnly`).
+                r.peer = if own(s) is .Some(o) { id_of(o, r.pin) } else { 0 }
+                if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }
+                over(mut r)
+            } else { said_hello(mut s, mut r, m)? }
         .MemberHello => if m.t() == "share_hello" { member_hello(mut s, mut r, m)? }
         .DeviceHello => {
             if m.t() != "device_hello" { return }
