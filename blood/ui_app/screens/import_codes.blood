@@ -262,7 +262,10 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
         return_key(mut v, s.items_ready(), .Items { msg: .Go })
-        sheet_buttons(s, mut v, "Import", .Link, s.items_ready(), c, .Items { msg: .Go })
+        // Import comes with something to import.
+        if d.codes.is_empty() && d.skipped.is_empty() && d.plan.is_empty() && !d.busy {
+            v.row("buttons", ui.Box {}) { mut v => v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel) }
+        } else { sheet_buttons(s, mut v, "Import", .Link, s.items_ready(), c, .Items { msg: .Go }) }
     }
 }
 

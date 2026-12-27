@@ -569,3 +569,27 @@ test "Return saves an item's form only when it may be saved, and closes the netw
         w.s.close()
     }
 }
+
+test "every form of an item says what it is: its kind for a new one, Edit and its kind for one that is there" {
+    let b = bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        for (kind, name) in [(item.CARD, "Card"), (item.IDENTITY, "ID"), (item.WIFI, "Wi-Fi"), (item.SECRET, "Secret key")] {
+            w.send(.AddItem { kind: kind.clone() })
+            assert has(seen(mut w), "AXHeading $name") && app.layout.everywhere(mut w) == ""
+            w.send(.Cancel)
+        }
+        let it = vault.entry.Item { kind: item.WIFI, title: "Attic", fields: std.BTreeMap.new(), folder: "" }
+        let _ = it.fields.insert("ssid", "Attic net")
+        w.s.open.save_all([vault.entry.Entry { id: "0d01", item: .Some(it), created_at: T0, updated_at: T0 }], T0 + 6)?
+        w.s.fill()
+        w.send(.Open { id: "0d01" })
+        assert w.press("Edit") == "" && has(seen(mut w), "AXHeading Edit Wi-Fi")
+        w.send(.Cancel)
+        // Nothing to import yet: there is no Import.
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        assert !seen(mut w).contains("AXButton Import") && w.press("Cancel") == "" && w.s.sheet == .None
+        w.s.close()
+    }
+}

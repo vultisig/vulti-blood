@@ -161,7 +161,7 @@ fn wifi_text(it: vault.entry.Item) -> Option<str> {
 fn add_key(mut s: App) {
     let t = s.typed[KEY].text()
     defer std.text.zeroize(mut t)
-    let .Some(x) = move setup_code(s, t) else { s.code_error = s.t("That isn't a setup key."); return }
+    let .Some(x) = move setup_code(s, t) else { s.code_error = s.t("That isn't a valid setup key."); return }
     set_code(mut s, move x)
     s.typed[KEY].wipe()
     s.sheet = std.mem.replace(mut s.under, .None)

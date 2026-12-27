@@ -32,7 +32,7 @@ test "import codes: from the menu; each goes to its login, or a new one; one tha
     provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = app.items_tests.opened()?
         assert w.press("Add") == "" && w.press("Import Codes…") == ""
-        assert has(seen(mut w), "AXHeading Import codes") && has(seen(mut w), "AXButton Choose an export file") && has(seen(mut w), "AXButton Import (disabled)")
+        assert has(seen(mut w), "AXHeading Import codes") && has(seen(mut w), "AXButton Choose an export file") && !seen(mut w).contains("AXButton Import")
         // Two logins of one site, so that a code with no account fits both.
         let more: Vec<vault.entry.Entry> = [app.items_tests.login("lamp.example", "ada", "One-1!pass", T0 + 1)?, app.items_tests.login("lamp.example", "bob", "Two-2!pass", T0 + 1)?]
         w.s.open.save_all(more, T0 + 6)?

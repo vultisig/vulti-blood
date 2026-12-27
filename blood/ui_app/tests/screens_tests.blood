@@ -243,7 +243,7 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
             w.send(.Cancel)
             w.send(.Add)
             write(mut w, "#0", "kept.example")
-            assert w.press("Enter setup key") == "" && has(seen(mut w), "AXHeading Enter setup key") && w.press("Cancel") == ""
+            assert w.press("Enter setup key") == "" && has(seen(mut w), "AXHeading One-time code") && w.press("Cancel") == ""
             assert w.s.fields[app.SITE].value == "kept.example"
             // Locked, all of it is gone.
             w.s.close()

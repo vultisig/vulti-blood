@@ -24,9 +24,9 @@ Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114
 
 | | |
 |---|---|
-| Our tests | 96 of 96: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6, `tests/get_held_tests.blood` 2 |
+| Our tests | 98 of 98: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 16, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6, `tests/get_held_tests.blood` 2, `tests/frames_b_tests.blood` 1 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 165 of 165 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 166 of 166 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -151,7 +151,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
   device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). It is kept only when the events or an entry it shows changed; then a save takes 1 ms longer (12 against 11, 300 logins).
 - A device added is noted, on the device that adds and on the others.
-- **In part:** two events are not written: "Decoy now shows N logins" waits for the decoy's switch (138, 139), a device's keys made anew for the pinning after an unlock, which is not there.
+- **In part:** "Decoy now shows N logins" is not written yet: it waits for the decoy's switch (138, 139). A device's keys pinned anew are noted by group C.
 - The locked home puts the login first that was used last since the lock. Each event has its day and time as the system says them, UTC where it says nothing.
 
 ## Passwords (72-74), VaultViews.swift 1240-1500
@@ -165,6 +165,32 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **Not from the Swift, because it does not say:** row heights (38, 46), the inset and the corners of a section. They are what the system's grouped form gives, so they need the Mac's reference pictures.
 - Layout tests run at the six sizes of `app.walk.SIZES`: nothing cut off at the sides, the column at most 640 points and in the middle, the sheet inside the window. They do not yet compare with numbers measured on a Mac.
 
+## Beside the Mac's reference (`frames.py`)
+
+The reference is `reports/handoff/mac/ui/reference/frames`: 21 states of ours, each in the window 900 by 652 and the smallest. `tests/frames_b_tests.blood` writes the same states here with values made up alike, `frames.py` puts them beside one another.
+Measured on group A's grouped column (54b1e39c). All in points. Text widths are not compared, for they are estimates here.
+
+**The same now:** the column (704 from 98, 420 from 20), the inset of a box's text (10), a file's and a folder's row (51), headings (from 10, 16 high).
+
+| What still differs | Swift app | Here | Whose |
+|---|---|---|---|
+| Forms: the sheet | 470 wide, the column in it 430 from 20, the title at the left (48), 47.5 to the rows | 460 wide, 420 inside, the title in the middle | `sheet`, `guide`: group A |
+| Forms: the rows | label and field on one line in boxes, 37 apart, 10 between boxes, notes 48 high | a field of its own box each, 42 apart, notes 64 high | `fields`: group A |
+| Cancel and Save | 66 by 24, 8 apart, both at the right, 20 from the edge | Cancel at the left, Save at the right, 26 high | `sheet_buttons`: group A |
+| New Folder, Rename Folder | 470 by 245 | 360 by 149 | ours, once the sheet is there |
+| New file, Edit file | 470 by 365; File and Size in one box, 37 apart | 380 by 278; 46 apart | ours, the same |
+| Import codes | 470 by 545 | 460 by 269 | ours, the same |
+| One-time code (setup key) | 470 by 265 | 400 wide | ours, the same |
+| "Delete folder" | the system's alert: 260 by 138, two buttons of 112 by 30 | 380 by 122 | all alerts |
+| Delete on a page | a box of its own, 36 high, the word at the left | a button under the boxes, at 0 | ours |
+| Item page, first box to the values | the title 10 under the box's edge, 43 to the first label | 2, 44 | ours |
+| Copy and Reveal | drawn 13 and 17.5 wide, Copy 24.5 from the box's edge | 28 by 28, 38 from it | shared row |
+| Rows of values | 37, with a copy button 38.5 | 38 | shared row |
+| Tabs of a secret key | about 86 wide each, from the left | a third of the width each | ours |
+
+Contents that were missing, found this way and mended: a new item's form said nowhere what it is for (now "Card", "Edit Wi-Fi"); the setup key's sheet has the Swift's title, label and error; Import codes offers Import only once there is something to import.
+Still missing on our pages: "Show in decoy" (group A's 138); "Let an agent change them" on the health page (group D); the title of a page is cut in the smallest window ("Password…") where the Swift's has the whole width.
+
 ## Screen readers and keys
 
 - Mended: the pop-up button "Network, Visa"; Return for Save, Import and Done; the folders of Move to as menu items; Passwords and Files as radio buttons; a QR code as an image, on every screen.
@@ -177,7 +203,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 30 | `getHeld` RootView.swift 802 and 1028-1040, `findDecoy` QuickTier.swift 372-393, its store 924-944 | built: Get held for half a second looks in a store of what the decoy shows (`quick-decoy.bin`, made with the vault's own, its retired logins in use there) and in what others share; no marks of Recent, no order of the locked uses. It asks the same question, counts for the limit and is noted as a Get. The keyboard and a screen reader have no hold, as in the Swift |
 | 36 | `FoundItemView` RootView.swift 1450 and 1509-1529 | built: Show QR on the card of a network that Get found |
 | 40 | `LockedDropTarget`, `receiveFiles` | was built by group D (`d_drops.blood`), with its tests |
-| 137 | `makeNewKeys` EmergencyModel.swift 672-706, `makeOneQRKey` 508, the export's run in EmergencyKey.swift 759-790 and 943 | **not begun: it is the decoy's side of two flows that are not there**, 130's run between devices and 131's new code and key. The core has all it needs (`decoy_emergency_code`, `decoy_emergency_key`, `emergency_decoy_sealed`, `hidden_picture_decoy`) |
+| 137 | `makeNewKeys` EmergencyModel.swift 672-706 | group D builds it with 131 |
 
 ## Waiting for others
 

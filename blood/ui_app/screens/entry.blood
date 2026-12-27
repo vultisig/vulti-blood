@@ -156,14 +156,16 @@ fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
-            if s.edits_found() { app.look.guide(mut v, s.words.with("Edit {0}", [s.t("Note")]), "", c) }
-            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
+            app.look.guide(mut v, s.item_form_title(), "", c)
+            // Its title and the space under it.
+            v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s) - 36.0, gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .SetupKey => sheet(mut v, 400.0, c) { mut v =>
-            app.look.guide(mut v, s.t("Enter setup key"), "", c)
+            // VaultViews.swift:1713
+            app.look.guide(mut v, s.t("One-time code"), "", c)
             v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v =>
-                secret(s, mut v, KEY, s.t("Setup key"), "", 34.0, false, true, c)
+                secret(s, mut v, KEY, s.t("Setup key or otpauth:// link"), "", 34.0, false, true, c)
                 if !s.code_error.is_empty() { app.look.say(mut v, "why", s.code_error, app.look.SMALL, ui.FACE_REGULAR, c.error) }
             }
             sheet_buttons(s, mut v, "Add", .Link, s.can_save(), c, .AddKey)

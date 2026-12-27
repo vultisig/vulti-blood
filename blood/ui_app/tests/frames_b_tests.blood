@@ -1,0 +1,85 @@
+/// Group B's pages as the Mac's reference has them (reports/handoff/mac/ui/reference): the same states with the same made-up
+/// values, in the same two windows. With VULTI_FRAMES set to a folder each is written there as a table like the Mac's `frames/*.tsv`, for
+/// `frames.py` to compare; without it only that every state is there and lies inside the window is tested.
+namespace app.frames_b_tests
+
+const T0: u64 = 1766700000
+
+fn thing(id: str, kind: str, title: str, fields: [(str, str)], notes: str) -> vault.entry.Entry {
+    let it = vault.entry.Item { kind: kind.clone(), title: title.clone(), fields: std.BTreeMap.new(), folder: "" }
+    for f in fields { let _ = it.fields.insert(f.0.clone(), f.1.clone()) }
+    vault.entry.Entry { id: id.clone(), item: .Some(it), notes: notes.clone(), quick: true, created_at: T0, updated_at: T0 }
+}
+fn file(id: str, label: str, name: str, mime: str, size: u64, folder: str) -> vault.entry.Entry {
+    let e = app.items_tests.file(id, label, folder)
+    if e.file is .Some(f) { let g = f.clone(); g.name = name.clone(); g.mime = mime.clone(); g.size = size; e.file = .Some(move g) }
+    e
+}
+
+/// The element's table: role, text, x, y, w, h; a dialog's own place first, as "AXSheet".
+fn table(w: app.walk.Walk) -> str {
+    let t = "role\ttext\tx\ty\tw\th\n"
+    for n in w.tree() {
+        if n.w <= 0.0 || n.h <= 0.0 { continue }
+        t.push("${app.walk.role_name(n.role)}\t${n.text.replace("\t", " ").replace("\n", " ")}\t${n.x}\t${n.y}\t${n.w}\t${n.h}\n")
+    }
+    t
+}
+
+/// The page or sheet of `state`; false for one that is not known.
+fn go(mut w: app.walk.Walk, state: str) -> bool {
+    let e = app.Msg.Cancel
+    w.send(move e)
+    w.s.path = []
+    w.s.items.files = false
+    w.s.items.folder = ""
+    w.s.fill()
+    match state {
+        "card" => w.send(.Open { id: "0c01" }), "id" => w.send(.Open { id: "0c02" }), "wifi" => w.send(.Open { id: "0c03" }), "secret" => w.send(.Open { id: "0c04" })
+        "file" => w.send(.Open { id: "0f01" })
+        "card-new" => w.send(.AddItem { kind: item.CARD }), "id-new" => w.send(.AddItem { kind: item.IDENTITY }), "wifi-new" => w.send(.AddItem { kind: item.WIFI }), "secret-new" => w.send(.AddItem { kind: item.SECRET })
+        "files" => w.send(.Items { msg: .Files { on: true } })
+        "files-folder" => { w.send(.Items { msg: .Files { on: true } }); w.send(.Items { msg: .Folder { path: "Papers" } }) }
+        "new-folder" => { w.send(.Items { msg: .Files { on: true } }); w.send(.Items { msg: .Ask { sheet: .NewFolder { inside: "" } } }) }
+        "rename-folder" => { w.send(.Items { msg: .Files { on: true } }); w.send(.Items { msg: .Ask { sheet: .Rename { path: "Papers" } } }) }
+        "delete-folder-ask" => { w.send(.Items { msg: .Files { on: true } }); w.send(.Items { msg: .Ask { sheet: .AskFolder { path: "Papers" } } }) }
+        "file-new" => { w.send(.Items { msg: .Files { on: true } }); w.send(.Items { msg: .Ask { sheet: .File { id: "" } } }); w.s.items.picked = "Receipt.txt"; w.s.items.picked_size = 380; w.s.items.name.set("Receipt") }
+        "file-edit" => { w.send(.Open { id: "0f01" }); w.send(.Items { msg: .EditFile }) }
+        "health" => w.send(.Health), "health-reused" => { w.send(.Health); w.send(.Items { msg: .Page { page: .Same } }) }, "health-weak" => { w.send(.Health); w.send(.Items { msg: .Page { page: .Weak } }) }
+        "activity" => w.send(.Items { msg: .Page { page: .Activity } })
+        "import-codes" => w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        "code-setup-key" => { w.send(.Add); w.send(.ToSetupKey) }
+        _ => return false
+    }
+    true
+}
+
+const STATES: [str; 21] = ["card", "id", "wifi", "secret", "file", "card-new", "id-new", "wifi-new", "secret-new", "files", "files-folder", "new-folder", "rename-folder", "delete-folder-ask", "file-new", "file-edit", "health", "health-reused", "health-weak", "activity", "import-codes"]
+
+test "the pages of the Mac's reference, in its two windows: each is there, with something on it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let to = std.sys.Env.var("VULTI_FRAMES") ?? ""
+        let w = app.items_tests.opened()?
+        w.s.open.save_all([
+            thing("0c01", item.CARD, "", [("issuer", "Test Bank"), ("cardholder", "Ada Example"), ("number", "4111 1111 1111 1111"), ("expiry", "12/30"), ("cvv", "123")], "")
+            thing("0c02", item.IDENTITY, "Test passport", [("document", "Passport"), ("name", "Ada Example"), ("number", "X0000000")], "")
+            thing("0c03", item.WIFI, "TestNet", [("ssid", "TestNet"), ("password", "made up words")], "")
+            thing("0c04", item.SECRET, "Test API", [("type", "API key"), ("private", "made-up-value-1")], "")
+            file("0f01", "Contract", "Contract.pdf", "application/pdf", 48000, "Papers")
+        ], T0 + 6)?
+        w.settle()
+        for (across, down, name) in [(900.0f32, 652.0f32, ""), (460.0, 652.0, "-small")] {
+            w.resize(across, down)
+            for state in STATES {
+                assert go(mut w, state)
+                w.settle()
+                w.draw()
+                assert w.outside().is_empty() && w.tree().len() > 4
+                if !to.is_empty() { std.sys.Fs.write("$to/$state$name.tsv", std.bytes.of_str(table(w)))? }
+            }
+        }
+        w.s.close()
+    }
+}

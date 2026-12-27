@@ -120,6 +120,14 @@ fn first_lines(t: str, most: u64) -> str {
 
 // ------------------------------------------------------------------- form
 
+/// "Card", or "Edit Card" (ItemViews.swift:222); the note that somebody shared is "Edit Note".
+fn App.item_form_title(s: App) -> str {
+    let .Item { id, kind } = s.sheet else { return "" }
+    let kinds = item.KINDS
+    let name = if s.edits_found() { "Note" } else if item.kind(kinds, kind) is .Some(k) { k.name.clone() } else { "" }
+    if id.is_empty() && !s.edits_found() { s.t(name) } else { s.words.with("Edit {0}", [s.t(name)]) }
+}
+
 /// The form's tabs: a secret key's types, and SSH key while it is a new one (`ItemForm.secretTabs`).
 fn App.item_tabs(s: App) -> Vec<str> {
     let .Item { id, kind } = s.sheet else { return [] }

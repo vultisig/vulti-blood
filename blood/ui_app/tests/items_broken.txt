@@ -164,3 +164,4 @@ held: a press before counts as this one~app/groups/items.blood~s/if n == s.items
 held: the decoy's store stays when the vault's is erased~app/core/quick.blood~s/app.device.Disk.remove(STORE); app.device.Disk.remove(DECOY);/app.device.Disk.remove(STORE);/~Get held finds what the decoy shows alone
 found: the QR sheet stays when what was found is gone~app/screens/camera.blood~s/^    if s.sheet == (Sheet.Items { sheet: .WifiCode.*//~Show QR of a network that Get found
 camera: it covers an ask that lies over it~app/screens/camera.blood~s/^        if s.asked_over() { return }$//~the camera's sheet lies well
+items: a form does not say what it is for~app/screens/items.blood~s/s.words.with("Edit {0}", \[s.t(name)\]) }$/"" }/~every form of an item says what it is
