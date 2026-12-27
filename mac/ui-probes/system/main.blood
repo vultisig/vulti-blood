@@ -50,6 +50,8 @@ pub struct App {
     german: bool = false
     // The native view is in a sheet, drawn as an overlay.
     sheet: bool = false
+    // It is nowhere.
+    gone: bool = false
     // A code's countdown is shown, declared again each second as the app does.
     code: bool = false
     left: u32 = 30u32
@@ -71,7 +73,7 @@ pub struct App {
 }
 
 pub extern service Probe {
-    /// Reads the mode from the command line: 0 by hand, 1 check, 2 window for memory.sh, 3 frames without a window.
+    /// Reads the mode from the command line: 0 by hand, 1 check, 2 window for memory.sh, 3 frames without a window, 4 resize.
     fn mode() -> u64 = "probe_mode"
     /// Puts a native text view into slot NATIVE and starts the driver.
     fn start(host: u64) = "probe_start"
@@ -214,7 +216,7 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
             v.text_field("name", "Name", s.name, ui.FieldSpec { w: .Fill, h: .Fixed(28.0), font: .Some(ui.Font.body()) }) { move change => .Name { change: move change } }
             v.scroll("list", ui.Box { w: .Fill, h: .Fixed(220.0), gap: 4.0 }) { mut v =>
                 for i in 0u64..20u64 {
-                    if i == 3u64 && !s.sheet { v.surface("native", NATIVE, .Fill, .Fixed(90.0)) }
+                    if i == 3u64 && !s.sheet && !s.gone { v.surface("native", NATIVE, .Fill, .Fixed(90.0)) }
                     v.row_ix(i, ui.Box { style: grip, w: .Fill, h: .Fixed(28.0) }) { mut v => v.text("t", "Login ${i}", words) }
                     v.on_input { move e =>
                         match e.kind {
@@ -232,7 +234,7 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
             }
         }
         if s.sheet {
-            let over = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ink.surface), pad: ui.Insets.all(60.0) })
+            let over = v.style(ui.Style { overlay: true, blocks_input: true, fade_enter: true, fade_exit: true, enter_dy: 40.0, bg: .Some(ink.surface), pad: ui.Insets.all(60.0) })
             v.col("sheet", ui.Box { style: over, gap: 8.0, w: .Fill, h: .Fill }) { mut v =>
                 v.text("t", "A sheet with the native view in it", words)
                 v.surface("native", NATIVE, .Fill, .Fixed(120.0))
@@ -247,7 +249,7 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe, ui.WindowHost } {
             s.look = look
             note("look dark=${look.dark} motion=${look.reduce_motion} contrast=${look.increase_contrast}")
         }
-        .OpenLink { link } => { s.sheet = link == "sysprobe://sheet"; s.code = link == "sysprobe://code"; s.left = left(); s.word = ""; s.ask = if link == "sysprobe://ask" { 1u32 } else if link == "sysprobe://error" { 2u32 } else { 0u32 }; s.said = "link of ${link.len()} bytes"; note("link ${link}") }
+        .OpenLink { link } => { s.sheet = link == "sysprobe://sheet"; s.gone = link == "sysprobe://gone"; s.code = link == "sysprobe://code"; s.left = left(); s.word = ""; s.ask = if link == "sysprobe://ask" { 1u32 } else if link == "sysprobe://error" { 2u32 } else { 0u32 }; s.said = "link of ${link.len()} bytes"; note("link ${link}") }
         .OpenFile { path } => { s.said = "opened a file"; note("file ${path}") }
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
         .NativeFocus { slot, focused } => note("native ${slot} ${focused}")

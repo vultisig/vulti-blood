@@ -117,6 +117,7 @@ uint64_t probe_mode(void) {
     if (!traced && [option(@"trace", @"0") isEqual:@"1"]) { traced = true; gt_start(false); gt_watch_metal(); }
     if ([args containsObject:@"check"]) return 1;
     if ([args containsObject:@"frames"]) return 3;
+    if ([args containsObject:@"resize"]) return 4;
     return [args containsObject:@"window"] ? 2 : 0;
 }
 static NSString *option(NSString *name, NSString *otherwise) {
@@ -387,6 +388,22 @@ static void watch_countdown(void) {
     id face = v.layer.sublayers[1].presentationLayer.contents;
     if (face) [g_faces addObject:[NSValue valueWithPointer:(__bridge const void *)face]];
 }
+// How opaque the native view is, looked at 12 times in a quarter of a second.
+static double g_faint, g_full, g_low, g_high;
+static bool g_touched;
+static NSView *hit(NSPoint in_window);
+static void watch_fade(void) {
+    g_faint = 1.0; g_full = 0.0; g_low = 1e9; g_high = -1e9; g_touched = false;
+    for (int i = 1; i <= 12; i++) later(0.02 * i, ^{
+        NSView *box = g_native.superview;
+        if (!box || g_native.isHiddenOrHasHiddenAncestor) return;
+        g_faint = fmin(g_faint, box.alphaValue);
+        g_full = fmax(g_full, box.alphaValue);
+        g_low = fmin(g_low, box.frame.origin.y);
+        g_high = fmax(g_high, box.frame.origin.y);
+        g_touched |= [hit([g_native convertPoint:NSMakePoint(40, 40) toView:nil]) isDescendantOf:g_native];
+    });
+}
 static NSView *hit(NSPoint in_window) { return [window().contentView.superview hitTest:in_window]; }
 static void step(void (^b)(void)) { [g_steps addObject:[b copy]]; }
 static void go(void) {
@@ -599,9 +616,12 @@ static void plan_check(void) {
         NSUInteger got = [g_notes indexOfObject:@"native 7 true"], lost = [g_notes indexOfObject:@"native 7 false"];
         verdict(@"native view: Blood hears that it took the keyboard, and gave it back", got != NSNotFound && lost != NSNotFound && got < lost);
         open_link(@"sysprobe://sheet");
+        watch_fade();
     });
     step(^{});
     step(^{
+        printf("    the sheet's native view while it came: %.2f to %.2f opaque, %.0f points of way\n", g_faint, g_full, g_high - g_low);
+        verdict(@"sheet: its native view comes with it, fading and moving", g_faint < 0.9 && g_native.superview.alphaValue > 0.99 && g_high - g_low > 5);
         NSRect f = native_frame();
         NSView *ov = overlay_view(), *there = hit([g_native convertPoint:NSMakePoint(40, 40) toView:nil]);
         printf("    native view at %.0f %.0f, %.0f by %.0f; page %ld, overlay %ld, native view %ld of %lu\n", f.origin.x, f.origin.y, f.size.width, f.size.height,
@@ -617,7 +637,15 @@ static void plan_check(void) {
     step(^{});
     step(^{
         verdict(@"sheet: the native view gets what is typed", [g_native.string isEqual:@"z"]);
-        (void)blood_mac_surface_tab(g_host, 0);
+        [window() makeFirstResponder:g_native];
+        open_link(@"sysprobe://gone");
+        watch_fade();
+    });
+    step(^{});
+    step(^{
+        printf("    the sheet's native view while it went: %.2f to %.2f opaque\n", g_faint, g_full);
+        verdict(@"sheet: its native view goes with it, fading, out of the reach of keys and clicks", g_full > g_faint && g_faint < 0.9 && g_native.isHiddenOrHasHiddenAncestor
+            && window().firstResponder == canvas() && !g_touched);
         open_link(@"sysprobe://page");
     });
     step(^{});
@@ -760,6 +788,62 @@ static void plan_check(void) {
     });
 }
 
+// ---- resize: does a frame of the new size come with the window's? ----
+
+static NSUInteger g_sizes, g_at_once;
+static double g_waits, g_since; // the longest wait; since when a size waits, 0 for none
+static CGSize g_drawn;
+static bool drawn_fits(void) {
+    NSSize s = canvas().bounds.size;
+    double k = window().backingScaleFactor;
+    return fabs(g_drawn.width - s.width * k) < 1.5 && fabs(g_drawn.height - s.height * k) < 1.5;
+}
+static void watch_sizes(void) {
+    SEL next = @selector(nextDrawable), size = @selector(setFrameSize:);
+    CALayer *layer = canvas().layer;
+    gt_wrap(layer.class, next, ^id(IMP was) { return ^GtRaw(id me) {
+        GtRaw got = ((GtRaw (*)(id, SEL))was)(me, next);
+        if (me != layer || !got) return got;
+        id<MTLTexture> t = ((__bridge id<CAMetalDrawable>)got).texture;
+        g_drawn = CGSizeMake(t.width, t.height);
+        if (g_since > 0 && drawn_fits()) { g_waits = fmax(g_waits, CACurrentMediaTime() - g_since); g_since = 0; }
+        return got; }; });
+    Method m = class_getInstanceMethod(canvas().class, size);
+    void (*was)(id, SEL, NSSize) = (void (*)(id, SEL, NSSize))method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^(NSView *me, NSSize to) {
+        const bool other = me == canvas() && !NSEqualSizes(me.frame.size, to);
+        if (other && g_since == 0) g_since = CACurrentMediaTime();
+        was(me, size, to);
+        if (!other) return;
+        g_sizes++;
+        if (g_since == 0) g_at_once++;
+    }));
+}
+static void resized(NSString *what) {
+    NSSize s = canvas().bounds.size;
+    printf("    %s: %lu sizes, %lu drawn before AppKit went on, longest wait %.1f ms; now %.0f by %.0f\n", what.UTF8String, (unsigned long)g_sizes, (unsigned long)g_at_once,
+        g_since > 0 ? 1e3 * (CACurrentMediaTime() - g_since) : 1e3 * g_waits, s.width, s.height);
+    verdict([what stringByAppendingString:@": each size is drawn before the window shows it"], g_sizes > 0 && g_at_once == g_sizes);
+    verdict([what stringByAppendingString:@": the native view is where the page has it"], !g_native.isHiddenOrHasHiddenAncestor && fabs(native_frame().size.width - (s.width - 40)) < 2);
+    g_sizes = g_at_once = 0;
+    g_waits = g_since = 0;
+}
+static void plan_resize(void) {
+    watch_sizes();
+    printf("    less motion: %d\n", NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    later(0.5, ^{ [window() zoom:nil]; });
+    later(2.0, ^{ resized(@"zoomed"); [window() zoom:nil]; });
+    later(3.5, ^{ resized(@"zoomed back"); [window() toggleFullScreen:nil]; });
+    later(7.0, ^{ verdict(@"full screen: on", (window().styleMask & NSWindowStyleMaskFullScreen) != 0); resized(@"into full screen"); [window() toggleFullScreen:nil]; });
+    later(10.5, ^{
+        verdict(@"full screen: off", (window().styleMask & NSWindowStyleMaskFullScreen) == 0);
+        resized(@"out of full screen");
+        printf("%d ok, %d failed\n", g_good, g_bad);
+        fflush(stdout);
+        exit(g_bad ? 1 : 0);
+    });
+}
+
 // ---- window, for memory.sh ----
 
 static void change_layers(void) {
@@ -782,5 +866,6 @@ void probe_start(uint64_t host) {
         if (probe_mode() != 2) verdict(@"native view: attached", blood_mac_surface_attach(host, 7, (__bridge void *)g_native) == 1);
         if (probe_mode() == 1) { plan_check(); later(1.0, ^{ go(); }); }
         if (probe_mode() == 2) change_layers();
+        if (probe_mode() == 4) later(1.0, ^{ plan_resize(); });
     }
 }

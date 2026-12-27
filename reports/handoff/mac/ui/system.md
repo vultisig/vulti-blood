@@ -35,15 +35,26 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`68 ok, 0 failed`** and exit 0. That needs the toolkit at `b5d0a783` or later; with `a925b2d4` take this repository at `37872e00`, where it is 62. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`70 ok, 0 failed`** and exit 0. That needs the toolkit at `c2c29570` or later. With `36933d0b` or `3070ab66` take this repository at `15ccb975` (68 ok), with `a925b2d4` at `37872e00` (62 ok).
+Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
 - `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
 - `alert: ...`: the size of macOS's alert and of its buttons, for the stand-in on Linux. Six checks are about alerts; two open and close by themselves.
+- `the sheet's native view while it came / went`: how opaque it was on the way; a real fade has values between 0 and 1 both times.
 - `pop-up menu: ... from .. to .., the click at ..`: the menu should begin above the click by about one item, not at it.
 - `Blood's provider: ...; read in this process: ..` and `another program got: ..`: every byte.
 
 If only "status item" fails, look at the menu bar: finding the item uses a private name of AppKit's that may have changed, so judge it by hand (step 4).
+
+**The window's own size**, 12 seconds, by itself: it zooms, zooms back, goes to full screen (its own space) and out.
+
+```sh
+/tmp/sysprobe-out/sysprobe resize; echo "exit $?"        # expected: 10 ok, 0 failed
+```
+
+Each `sizes, .. drawn before AppKit went on` line says whether the page of the new size is there when the window has it. If one fails, say what is seen: an old page at the top left for a
+moment, a flash, or nothing. **Send the whole output**, once with "Reduce motion" off and, if a person may switch it, once with it on.
 
 **Links that the system opens** need a bundle:
 

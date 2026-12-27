@@ -7,6 +7,7 @@ U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
 K, T, CT = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood", "pkg/ui/caret_tests.blood"
 AL = "pkg/ui/alert_tests.blood"
+FG, W2 = "pkg/ui/fade_exit_ghost_tests.blood", "pkg/ui/wave_b2_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
@@ -56,8 +57,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("C: an event nobody reads ends every wait", "pkg/ui/ui_system.h", "bool any = g_sys_reader && g_sys_events.count > 0u;", "bool any = g_sys_events.count > 0u;", [H]),
  ("Mac: a zoom leaves the slots where they were", "pkg/ui/mac/shell_mac.m", "        sys_rescaled(s);\n", "", [H]),
  ("Mac: a dragged picture's bytes only promised", "pkg/ui/mac/system_mac.inc", "return (NSPasteboardWritingOptions)0;", "return NSPasteboardWritingPromised;", [H]),
- ("surfaces: overlay not told to the host", "pkg/ui/system.blood", " | (if p.overlay { 4u32 } else { 0u32 }))", ")", [H]),
- ("C: a slot in an overlay refused", "pkg/ui/ui_system.h", "out->flags > 7u", "out->flags > 3u", [H]),
+ ("surfaces: overlay not told to the host", "pkg/ui/system.blood", " | (if p.overlay { 4u32 } else { 0u32 })", "", [H]),
+ ("C: a slot in an overlay refused", "pkg/ui/ui_system.h", "out->flags > 15u", "(out->flags & ~11u) != 0u", [H]),
  ("Mac: the overlay flag not read", "pkg/ui/mac/system_mac.inc", "    box.over = (sf->flags & UI_SYS_SURFACE_OVERLAY) != 0u;\n", "", [H]),
  ("Mac: the overlay layer put on top of every slot", "pkg/ui/mac/system_mac.inc", "    if (sys_over_overlay(view)) return 2u;\n", "", [H]),
  ("Mac: the slots not stacked when they move", "pkg/ui/mac/system_mac.inc", "    sys_stack(s, s->window.contentView);\n    [CATransaction commit];", "    [CATransaction commit];", [H]),
@@ -108,6 +109,22 @@ CASES = [ # name, file, old, new, tests that must fail
  ("Mac: the answer of an alert taken down", "pkg/ui/mac/system_mac.inc", "                if (!then || then->alert != alert) return; // the app took it down\n", "                if (!then) return;\n", [H]),
  ("Mac: the window behind an alert takes clicks", "pkg/ui/mac/shell_mac.m", "} else if (dst->window.attachedSheet && t != NSEventTypeFlagsChanged) {", "} else if (false) {", [H]),
  ("Mac: a pop-up's item not laid at the point", "pkg/ui/mac/system_mac.inc", "popUpMenuPositioningItem:target.at_point", "popUpMenuPositioningItem:nil", [H]),
+ ("slot: its opacity left out", "pkg/ui/window/surface.blood", "alpha: if std.f32.is_finite(alpha) { ui.clamp01(alpha) } else { 0.0 }", "alpha: 1.0", [U, W2]),
+ ("slot: a fade alone is no change", "pkg/ui/window/surface.blood", "        && f32_close(a.alpha, b.alpha)\n", "", [W2]),
+ ("slot: its scale left out", "pkg/ui/window/surface.blood", "std.f32.is_finite(k) && k > 0.0 { k } else", "false { k } else", [U]),
+ ("slot: gone at once when its box fades", "pkg/ui/slab/slab.blood", "    !(k is ui.engine.Kind.Spacer)", "    !(k is ui.engine.Kind.Spacer | ui.engine.Kind.Surface { slot: _ })", [U, FG]),
+ ("slot: the leaving one beside the live one", "pkg/ui/window/surface.blood", "        if !again { place_surface(slot, i, true, mut shown) }", "        let _ = again\n        place_surface(slot, i, true, mut shown)", [U]),
+ ("slot: leaving, but said to be there", "pkg/ui/window/surface.blood", "place_surface(slot, i, true, mut shown)", "place_surface(slot, i, false, mut shown)", [U, FG]),
+ ("slot: that it leaves is not sent", "pkg/ui/system.blood", " | (if p.leaving { 8u32 } else { 0u32 }))", ")", [H]),
+ ("C: a slot more than opaque", "pkg/ui/ui_system.h", "!(out->alpha >= 0.0f && out->alpha <= 1.0f) || ", "", [H]),
+ ("C: a slot of no scale", "pkg/ui/ui_system.h", "!(out->scale > 0.0f) ||", "", [H]),
+ ("motion: the system's change not taken", "pkg/ui/app/system.blood", "                    move_as_asked(mut r.live[i], want)\n", "                    let _ = want\n", [A]),
+ ("motion: a new window moves in full", "pkg/ui/app/runner.blood", "    move_as_asked(mut lw, lw.spec.motion)\n", "    lw.session.set_motion(lw.spec.motion)\n", [A]),
+ ("motion: the app's change undoes the system's", "pkg/ui/app/runner.blood", "        move_as_asked(mut lw, spec.motion)\n", "        lw.session.set_motion(spec.motion)\n", [A]),
+ ("motion: none at all made more", "pkg/ui/app/runner.blood", "lw.sh.core.still && want is .Full", "lw.sh.core.still", [A]),
+ ("Mac: a leaving view takes clicks", "pkg/ui/mac/system_mac.inc", "return self.leaving ? nil : [super hitTest:point];", "return [super hitTest:point];", [H]),
+ ("Mac: the date gone before its box", "pkg/ui/mac/system_mac.inc", "if (!box.ends || (box.leaving && !box.isHidden)) continue;", "if (!box.ends) continue;", [H]),
+ ("Mac: full screen shows the old size first", "pkg/ui/mac/shell_mac.m", " || (s->changing_fullscreen && ev.kind == 2u)", "", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),
