@@ -407,6 +407,12 @@ anywhere.
     `mac_smoke_tests` and `run.sh` once more, as in
     `reports/handoff/mac/ui/a11y.md`; expected 24 yes, 0 NO. Short; any
     time after 36.
+42. **A native view inside a sheet** (toolkit `vulti/ui-all` at
+    `2782de82`, main `686b2d28` or later): `mac_smoke_tests`, then
+    `sysprobe check`: expected "54 ok, 0 failed" (5 new `sheet:` lines).
+    If you run entry 35 at toolkit d494b014, use the probe at `eb417d50`
+    there (49 ok); at 2782de82 the newer probe. `parts .. upload` is the
+    same at either. Entry 41 can run at 2782de82 too.
 
 ## Done
 
