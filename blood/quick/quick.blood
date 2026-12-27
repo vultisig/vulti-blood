@@ -259,9 +259,22 @@ fn wipe_file_ref(mut f: Option<quick.entry.FileRef>) {
     let old = std.mem.replace(mut f, .Some(move blank))
     if move old is .Some(x) {
         let it = move x
+        std.text.zeroize(mut it.label)
+        std.text.zeroize(mut it.name)
+        std.text.zeroize(mut it.mime)
+        std.text.zeroize(mut it.blob)
         std.text.zeroize(mut it.key)
     }
     f = .None
+}
+
+/// A file's name, wherever a row or what was found has one.
+fn wipe_file(mut f: Option<str>) {
+    let old = std.mem.replace(mut f, .None)
+    if move old is .Some(x) {
+        let it = move x
+        std.text.zeroize(mut it)
+    }
 }
 
 // Copies: each text that is wiped in the end in a block of its own, never
@@ -290,11 +303,11 @@ fn QuickItem.twin(i: QuickItem) -> QuickItem {
 
 fn NamedCred.twin(c: NamedCred) -> NamedCred {
     NamedCred {
-        host: c.host.clone(), username: quick.entry.own(c.username), password: quick.entry.own(c.password),
-        totp: twin_totp(c.totp), file: c.file.clone(), notes: quick.entry.own(c.notes), recent: c.recent,
+        host: quick.entry.own(c.host), username: quick.entry.own(c.username), password: quick.entry.own(c.password),
+        totp: twin_totp(c.totp), file: match c.file { .Some(f) => .Some(quick.entry.own(f)), .None => .None }, notes: quick.entry.own(c.notes), recent: c.recent,
         card: match c.card { .Some(x) => .Some(x.twin()), .None => .None },
         item: match c.item { .Some(x) => .Some(x.twin()), .None => .None },
-        id: c.id.clone(),
+        id: quick.entry.own(c.id),
         file_ref: match c.file_ref { .Some(f) => .Some(f.twin()), .None => .None },
     }
 }
@@ -314,7 +327,12 @@ pub fn wipe_creds(mut creds: Vec<Credential>) {
     creds.clear()
 }
 
+/// quick.rs's, and past it the row's name, a file's name and the id: of a file
+/// they say what it is.
 fn NamedCred.wipe(mut c: NamedCred) {
+    std.text.zeroize(mut c.host)
+    std.text.zeroize(mut c.id)
+    wipe_file(mut c.file)
     std.text.zeroize(mut c.username)
     std.text.zeroize(mut c.password)
     std.text.zeroize(mut c.notes)
@@ -330,6 +348,9 @@ fn wipe_named(mut named: Vec<NamedCred>) {
 }
 
 pub fn Found.wipe(mut f: Found) {
+    std.text.zeroize(mut f.site)
+    std.text.zeroize(mut f.id)
+    wipe_file(mut f.file)
     std.text.zeroize(mut f.username)
     std.text.zeroize(mut f.password)
     std.text.zeroize(mut f.notes)
@@ -1120,6 +1141,7 @@ pub fn Store.find_with_files(s: Store, query: str) -> Vec<Found> needs { DeviceK
     if q.is_empty() { return [] }
     if names_host(q) { return s.find(q)? }
     let key = name_key(q)
+    defer std.text.zeroize(mut key)
     let named = s.read_name(key)?
     let out: Vec<Found> = Vec.with_capacity(named.len())
     for c in mut named { out.push(found_of(mut c)) }
@@ -1284,17 +1306,41 @@ fn collapse(s: str) -> str from {} {
     out
 }
 
+/// `lower_words` of a trimmed text that is ASCII.
+@overflow(wrap)
+fn ascii_words(t: str) -> str from {} {
+    let b: [u8] = t
+    let out = std.bytes.Bytes.with_capacity(b.len() + 1)
+    let gap = false
+    for c in b {
+        // `char::is_whitespace`, of ASCII.
+        if c == ' ' || (c >= 9 && c <= 13) { gap = true; continue }
+        if gap && !out.is_empty() { out.push_byte(' ') }
+        gap = false
+        out.push_byte(if c >= 'A' && c <= 'Z' { c | 32 } else { c })
+    }
+    try { move out.into_str()? } catch { std.Malformed { .. } => "" }
+}
+
 /// `trim().to_lowercase()`, its words joined by one space.
 fn lower_words(input: str) -> str from {} {
     let t = quick.text.trim(input)
+    // Nearly every one: in one pass, straight into its own block.
+    if t.is_ascii() { return ascii_words(t) }
     let own = std.text.with_capacity(t.len() + 1)
     own.push(t)
-    collapse(quick.text.lower(own))
+    let low = quick.text.lower(own)
+    let out = collapse(low)
+    std.text.zeroize(mut low)
+    std.text.zeroize(mut own)
+    out
 }
 
 /// The name-slot key for something a person types without a dot: a site
 /// name (`github`, keyed as `find` keys it) or a file's label (`Tax return`,
-/// lowercase with runs of spaces as one).
+/// lowercase with runs of spaces as one). In a block of its own, and what it
+/// was made of is wiped: a file's label is for whoever unlocks. The caller
+/// wipes it where it is one.
 fn name_key(input: str) -> str needs { quick.sites.Psl } {
     let collapsed = lower_words(input)
     let spaced = false
@@ -1302,6 +1348,11 @@ fn name_key(input: str) -> str needs { quick.sites.Psl } {
     for i in 0..to { if collapsed.byte(i) == ' ' { spaced = true } }
     if spaced { return collapsed }
     while to > 0 && collapsed.byte(to - 1) == '.' { to = to - 1 }
-    let cut: str = collapsed[0..to].clone()
-    try { quick.sites.normalize_host(cut)? } catch { quick.sites.BadHost { .. } => collapsed }
+    let cut = quick.entry.own(collapsed[0..to])
+    let key = try { quick.sites.normalize_host(cut)? } catch { quick.sites.BadHost { .. } => quick.entry.own(collapsed) }
+    let out = quick.entry.own(key)
+    std.text.zeroize(mut key)
+    std.text.zeroize(mut cut)
+    std.text.zeroize(mut collapsed)
+    out
 }

@@ -194,7 +194,12 @@ fn entries(b: [u8]) -> Vec<quick.entry.Entry> fails { quick.Error } {
 }
 
 fn wipe_entries(mut list: Vec<quick.entry.Entry>) {
-    for e in mut list { e.wipe() }
+    for e in mut list {
+        // The entry's own wipe leaves a file's label and name; the search of
+        // memory is for what the module leaves.
+        quick.wipe_file_ref(mut e.file)
+        e.wipe()
+    }
     list.clear()
 }
 

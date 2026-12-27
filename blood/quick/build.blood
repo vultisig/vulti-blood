@@ -46,6 +46,10 @@ struct Groups {
     /// `settle_names` sort them. Kept sorted all along, each new one would move all behind it.
     host_of: std.Map<str, u64> = std.Map.new()
     name_of: std.Map<str, u64> = std.Map.new()
+    /// Where in `by_name` the names begin and end that files' labels made, in their order: a
+    /// second copy of a label in `name_of` could not be wiped.
+    labels: u64 = 0
+    labels_end: u64 = 0
 }
 
 /// Afterwards `find_host` holds and nothing is added.
@@ -55,6 +59,8 @@ fn Groups.settle_names(mut g: Groups) { g.by_name.sort_by(|a, b| std.text.cmp(a.
 fn Groups.wipe(mut g: Groups) {
     for h in mut g.by_host { wipe_creds(mut h.creds) }
     for n in mut g.by_name { wipe_named(mut n.rows) }
+    if g.labels == g.labels_end { return }
+    for n in mut g.by_name { std.text.zeroize(mut n.name) }
 }
 
 /// Where the site is, made if it was not there: `entry(host).or_default()`.
@@ -84,10 +90,44 @@ fn Groups.find_host(g: Groups, host: str) -> Option<u64> {
 
 fn Groups.name_at(mut g: Groups, name: str) -> u64 {
     if g.name_of.get_cloned_str(name) is .Some(at) { return at }
+    if g.find_label(name) is .Some(at) { return at }
     let at = g.by_name.len()
     g.by_name.push(NameSlot { name: name.clone(), rows: [] })
     g.name_of.insert(name.clone(), at)
     at
+}
+
+/// The slot of the label `key`, made if it was not there. Asked in the order of the labels, after
+/// the logins and before anything else. The key is moved, so there is one copy of it, and `wipe`
+/// has that.
+fn Groups.label_at(mut g: Groups, move key: str) -> u64 {
+    let k = move key
+    let last = g.by_name.len()
+    let at = if last > g.labels && g.by_name[last - 1].name == k { last - 1 }
+        else if g.name_of.get_cloned_str(k) is .Some(at) { at }
+        else {
+            g.by_name.push(NameSlot { name: move k, rows: [] })
+            g.labels_end = last + 1
+            return last
+        }
+    std.text.zeroize(mut k)
+    at
+}
+
+fn Groups.find_label(g: Groups, name: str) -> Option<u64> {
+    let lo = g.labels
+    let hi = g.labels_end
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if g.by_name[mid].name < name {
+            lo = mid + 1
+        } else if g.by_name[mid].name == name {
+            return .Some(mid)
+        } else {
+            hi = mid
+        }
+    }
+    .None
 }
 
 fn Groups.find_name(g: Groups, name: str) -> Option<u64> {
@@ -241,33 +281,48 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
     // Files by label, names only, so Get can say "Unlock to open". A file
     // shared with this device (`from_share`) keeps its whole reference, key
     // included: the member opens it with that.
-    for e in entries {
+    let files: Vec<(str, u64)> = []
+    for i in 0..entries.len() {
+        let e = entries[i]
         if !is_live(e) { continue }
         let .Some(f) = e.file else { continue }
         let key = name_key(f.label)
-        if key.is_empty() || has_dot(key) { continue }
+        if key.is_empty() || has_dot(key) {
+            std.text.zeroize(mut key)
+            continue
+        }
+        files.push((move key, i))
+    }
+    // Stable: files of one label stay as they came.
+    files.sort_by(|a, b| std.text.cmp(a.0, b.0))
+    g.labels = g.by_name.len()
+    g.labels_end = g.labels
+    for x in move files {
+        let (key, i) = move x
+        let e = entries[i]
+        let .Some(f) = e.file else { continue }
+        let at = g.label_at(move key)
         let shared = from_share(e) && !f.key.is_empty()
         let label = quick.text.trim(f.label)
         let host = std.text.with_capacity(label.len() + 1)
         host.push(label)
         let file_ref: Option<quick.entry.FileRef> = if shared {
             .Some(quick.entry.FileRef {
-                label: f.label.clone(),
-                name: f.name.clone(),
-                mime: f.mime.clone(),
+                label: quick.entry.own(f.label),
+                name: quick.entry.own(f.name),
+                mime: quick.entry.own(f.mime),
                 size: f.size,
-                blob: f.blob.clone(),
+                blob: quick.entry.own(f.blob),
                 key: quick.entry.own(f.key),
                 folder: "",
             })
         } else {
             .None
         }
-        let at = g.name_at(key)
         g.by_name[at].rows.push(NamedCred {
             host: move host,
-            file: .Some(f.name.clone()),
-            id: if shared { e.id.clone() } else { "" },
+            file: .Some(quick.entry.own(f.name)),
+            id: if shared { quick.entry.own(e.id) } else { "" },
             file_ref: move file_ref,
         })
     }
@@ -345,23 +400,19 @@ fn group(entries: [quick.entry.Entry], recent: [str]) -> Groups needs { quick.si
 pub fn key_operations(entries: [quick.entry.Entry]) -> u64 needs { quick.sites.Psl } {
     let none: Vec<str> = []
     let g = group(entries, none)
-    let inputs: Vec<str> = []
+    // Every name slot's, every host's that has no name, and the names of hosts that have no slot.
+    let count = g.by_name.len()
+    let others: Vec<str> = []
     for h in g.by_host {
-        let input: str = match quick.sites.site_name(h.host) {
-            .Some(name) => "name:$name",
-            .None => h.host.clone(),
+        match quick.sites.site_name(h.host) {
+            .Some(name) => if g.find_name(name).is_none() { others.push(name.clone()) },
+            .None => { count += 1 },
         }
-        inputs.push(move input)
-    }
-    for n in g.by_name {
-        let name = n.name.clone()
-        let input: str = "name:$name"
-        inputs.push(move input)
     }
     g.wipe()
-    inputs.sort()
-    inputs.dedup()
-    inputs.len()
+    others.sort()
+    others.dedup()
+    count + others.len()
 }
 
 /// The fields of an item that a quick store and a device package keep;
@@ -561,7 +612,9 @@ pub fn find_in_entries_ranked(entries: [quick.entry.Entry], recent: [str], query
         }
         return out
     }
-    if g.find_name(name_key(q)) is .Some(at) {
+    let key = name_key(q)
+    defer std.text.zeroize(mut key)
+    if g.find_name(key) is .Some(at) {
         for c in g.by_name[at].rows {
             let copy = c.twin()
             out.push(found_of(mut copy))

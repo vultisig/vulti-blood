@@ -7,7 +7,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 scratch=$1; shift
-[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted
+[ $# -gt 0 ] || set -- dst step short_blob whole_code merge_passkey boundary extra_operation slot_key utf8 site_digits site_hex site_capital site_fourth site_group site_hundred site_space site_empty short_cloned title_cloned ecdh_not_cleared hosts_unsorted names_unsorted slots_unsorted file_name_left label_moved label_key_left files_unsorted
 export VQ_PERCENT="${VQ_PERCENT:-2}" VQ_DYLIB=0
 edit() { # file, old, new: the old text must be there once
     python3 - "$src/$1" "$2" "$3" <<'PY'
@@ -58,6 +58,18 @@ for name in "$@"; do
         names_unsorted) edit build.blood '    g.settle_names()
 ' '' ;;
         slots_unsorted) edit quick.blood '    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))
+' '' ;;
+        # A file's name and label, which a store keeps, left where they were.
+        file_name_left) edit quick.blood '    if move old is .Some(x) {
+        let it = move x
+        std.text.zeroize(mut it)
+    }
+' '' ;;
+        label_moved) edit build.blood 'g.by_name.push(NameSlot { name: move k, rows: [] })' 'g.by_name.push(NameSlot { name: k.clone(), rows: [] })' ;;
+        label_key_left) edit build.blood '    for n in mut g.by_name { std.text.zeroize(mut n.name) }
+' '' ;;
+        # A label's slot is looked for in the last one alone, for they come sorted.
+        files_unsorted) edit build.blood '    files.sort_by(|a, b| std.text.cmp(a.0, b.0))
 ' '' ;;
         none) ;;
         *) echo "no such copy: $name" >&2; exit 2 ;;
