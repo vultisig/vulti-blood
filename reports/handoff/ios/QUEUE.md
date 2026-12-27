@@ -146,3 +146,9 @@ for the released app's brown. Please apply the patch to `blood/ui_app/screens/lo
 into that folder) and tell the first agent and the other platforms; my iOS builds apply it in their workspace until
 it is on main. Open, mine to offer and the owner's to say: a deeper red in dark (now `#FF5A5F`); the app icon and
 the watch's key, which are still sand-coloured.
+
+**The owner (2026-12-27):** "optimise app sizes and speeds, hill climb it". Running, two agents of mine, each with a
+ledger (one change a step, measured, kept or reverted): the iPhone app's size and start-up in the simulator
+(`opt-1.md` to come), and the watch's size and the speed rows over 1.00 (`watch-2.md` to come). Limits I set:
+nothing in cryptographic code or in how the crypto ports are compiled; a flag that would reach them is reported to
+you as a risk, not adopted; a person's speed before bytes (decision 56).
