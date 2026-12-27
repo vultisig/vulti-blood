@@ -88,7 +88,7 @@ fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
     if s.items.note.on() {
         note_looks_again(mut s)
         let under = s.menu != 0 || !s.error.is_empty() || s.sheet != .None
-        if s.items.note.under && !under { c.focus(note_field()) }
+        if s.items.note.under && !under { c.focus(note_field(s)) }
         s.items.note.under = under
     }
     if s.items.note.on() || page is .None { return }
@@ -108,9 +108,9 @@ fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
     n.seen = s.note_sees()
     s.items.note = n
     want_note_pictures(mut s, want)
-    c.focus(note_field())
+    c.focus(note_field(s))
 }
-fn note_field() -> ui.Id { ui.key("root").child("note").child("text").child("in") }
+fn note_field(s: App) -> ui.Id { s.base().child("note").child("text").child("in") }
 
 /// `NotePage.leave`: what is left unsaved is saved by the work after this turn, with the note taken off the page.
 fn leave_note(mut s: App) {
@@ -167,7 +167,7 @@ fn note_tool(mut s: App, tool: Tool, mut c: ui.Cmds<Msg>) {
         .Code => app.note_text.code(x, at, len), .Link => app.note_text.link(x, at, len), _ => app.note_text.table(x, at, len)
     })
     if note_edit(mut s, rich(e)) { note_changed(mut s, mut c) }
-    c.focus(note_field())
+    c.focus(note_field(s))
 }
 fn rich(e: Option<app.note_text.Edit>) -> Option<ui.RichEdit> { let x = e?; .Some(ui.RichEdit { at: x.at, len: x.len, with: x.with.clone(), sel: x.sel, sel_len: x.sel_len }) }
 

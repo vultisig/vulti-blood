@@ -23,14 +23,20 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 91 An ID's dates | built: the system's own date field (`sh.date_field`), and where there is none the stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
 | 220 The window's least size | was built |
+| 172, 173 Co-signers | built: Settings' rows with what each last did, and Remove. The list lies beside the vault (`core/cosigners`), and two open devices tell each other of it with the open vault's proof. One that an earlier key change left out just goes; any other goes with new keys: a new code and key on one device (131), or an exported key by every device |
+| 131 A new code and key, on one device | built: Settings, Backup and export. The keys are made with the one the vault was opened with (`core/renew`), shown and checked on the setup's own screens, and saved only then; the vault opens again by the new code |
+| Export emergency key, two and three devices (part of 125 and 173) | built (`core/export`, `screens/d_export`): the form (a picture, or a code with a passphrase), a code for each other device, the key on every one that took part, the check on a vault of two, the name of one that did not confirm. A picture is made on the host alone until 130 is here: the others say so, in the Swift's words |
+| 137 New keys in the decoy | built for both: the same steps and screens, nothing saved, a key that opens nothing |
+| 16, 174 A watch | not on a Mac: the Swift's `platform.watch` is nil there (CosignerModel.swift 28, 95), so none is asked at an unlock and none is offered. A test holds it |
 
 ## The count
 
-51 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 91, 104, 107-111, 114, 175-207, 211, 213-221. "Built" is: the code is there and its tests pass on Linux.
+56 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 91, 104, 107-111, 114, 131, 172, 173, 175-207, 211, 213-221; and 16 and 174, which a Mac does not have. "Built" is: the code is there and its tests pass on Linux.
 
 | | Rows | Number |
 |---|---|---|
-| Built | 91, 104, 114, 175-207, 211, 213, 215-218, 220, 221 | 44 |
+| Built | 91, 104, 114, 131, 172, 173, 175-207, 211, 213, 215-218, 220, 221 | 47 |
+| Not offered on a Mac | 16, 174 | 2 |
 | In part | 107-111, 219 | 6 |
 | Not begun | 214 | 1 |
 
@@ -101,6 +107,10 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - Which folders are packages macOS says, as in the Swift (`Disk.package`); where it says nothing, and on Linux, the name's ending does, a list of 46. Its answer was not seen by this app on a Mac.
 - Under Open With and on the Dock icon `bundle.sh` offers files to the app as the released one does (decision 44). A real one from there has not come yet.
 - The system's own menu, the drag and the date field were not seen: on Linux the tests stand in for the window's side of them.
+
+- **A key change was run between Blood devices alone**, in one program and over the walk's folder: never with a Swift device, and not over a network. The messages are the Swift app's by reading. The resharing itself is the
+  core's, held against the Rust core by `mac/differential` (sessions).
+- On the picture's screen the line "Do not proceed unless all devices have the same key displayed here" is left out until every device shows it (130).
 
 ## For the owner
 

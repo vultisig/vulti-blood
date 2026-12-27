@@ -56,6 +56,8 @@ pub fn Screen.kind(s: Screen) -> str {
     None, Code, Picture, CheckCode, CheckPicture
     /// A vault on two devices: its new emergency key, as a code.
     Setup
+    /// An emergency key that was just exported (`app.system.Keys`).
+    Made
 }
 
 /// A page over the list.
@@ -467,6 +469,7 @@ pub fn App.stop(mut s: App) {
     if s.flow.on() && s.flow.turn != .Linked { s.leave() }
     s.forget(.Run)
     app.sharing.stopped(mut s)
+    app.system.stopped(mut s)
     s.clear_fields()
 }
 
@@ -891,7 +894,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture },
         .Hide { picture } => if s.screen == .EmergencyPicture && !s.hiding { s.hiding = true; s.picture_error = ""; s.todo.push(.Hide { picture }) },
         .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
-            else if s.step == .Setup && s.screen == .EmergencyKey { s.check_error = ""; s.screen = .CheckKey { code: false } },
+            else if s.step == .Setup && s.screen == .EmergencyKey { s.check_error = ""; s.screen = .CheckKey { code: false } }
+            else if s.step == .Made && s.system.keys.check && (s.screen == .EmergencyKey || s.picture.is_some()) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }
         .Image { bytes } => {
@@ -1086,7 +1090,7 @@ pub fn App.check_idle(mut s: App, idle: u64) {
 }
 
 /// A pair, a share or a sync that is not over: it ends by itself.
-fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.sharing.share.on() || s.sharing.joining.on() }
+fn App.in_flow(s: App) -> bool { (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || s.sharing.share.on() || s.sharing.joining.on() }
 
 /// Nothing is revealed any more.
 pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if s.seen is .Some(cell) { cell.clear() } }
@@ -1121,6 +1125,7 @@ fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
     // VaultViews.swift:2075, 2077
     else if s.screen == .Unlocked && at == NAME { c.focus(s.field_id(AGAIN)) }
     else if s.screen == .Unlocked && at == AGAIN { turned(mut s, .Sharing { msg: .Rename }, mut c) }
+    else if app.system.key_next(mut s, at, mut c) { }
     else if at == NOTES { let _ = s.typed[NOTES].push("\n") }
     else if at == KEY { s.todo.push(.AddKey) }
     else if at <= PHRASE_AGAIN { submit(mut s, mut c) }

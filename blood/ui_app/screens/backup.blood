@@ -99,6 +99,7 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !s.sharing.said.is_empty() { app.look.wrap(mut v, "said", s.sharing.said, app.look.CALLOUT, c.soft) }
         }
         footer(mut v, "what", s.t("A backup is encrypted. It opens only in this vault, unlocked with two of your devices. Restoring adds what is missing and never undoes a newer change."), c)
+        app.system.keys_section(s, mut v, c)
     }
 }
 

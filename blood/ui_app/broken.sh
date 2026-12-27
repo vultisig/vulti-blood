@@ -219,12 +219,25 @@ help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || pat
 help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
 help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
 help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
+a new key: the share from before goes before the others have saved~app/core/export.blood~s/x.stored.roster.clone(), x.who.clone(), x.two())?/x.stored.roster.clone(), [], x.two())?/~three devices: a co-signer goes
+a new key: a guest drops its share from before when one is silent~app/core/export.blood~s/if !x.silent.is_empty() { d.raw("all", std.bytes.of_str("false")) }//~three devices: a co-signer goes
+a new key: a run that was left after the commit is dropped~app/screens/d_export.blood~s/if !x.committed { x.fail_with("cancelled"); continue }/x.fail_with("cancelled"); continue/~a vault on two devices: a new code
+a new key: who is silent is not named~app/screens/d_export.blood~s/line: not_confirmed(s, x) }/line: "" }/~three devices: a co-signer goes
+a new key: the co-signer goes when the run begins~app/screens/d_export.blood~s/^            s.system.export = move x$/            s.system.export = move x; cosigner_gone(mut s, removing, false)/~three devices: a co-signer goes
+a new key: it is not said to be unsaved~app/core/export.blood~s/x.who.clone(), x.two())?/x.who.clone(), false)?/~a vault on two devices: a new code
+a new key: the vault stays open while its keys change~app/screens/d_export.blood~/^fn export_key/,/^}/s/^    s.close()$//~a vault on two devices: a new code
+a new key: any passphrase does~app/screens/d_export.blood~s/&& phrase_line(s).is_empty() //~a vault on two devices: a new code
+a new key: the decoy's is saved~app/core/keychange.blood~s/^    if s.decoy { app.call.end(share); return }$//~in the decoy a new key
+a new key: the decoy takes any code as its own~app/screens/d_export.blood~s/mut out))? == epoch }/mut out))? != 0 }/~in the decoy a new key
+new keys: saved before they are checked~app/screens/d_export.blood~s/^    s.screen = .EmergencyForm$/    s.screen = .EmergencyForm; s.todo.push(.Commit)/~new keys on one device
+new keys: the old code passes for the new~app/screens/d_export.blood~s/if epoch == 0 { return app.keys.fits(key, share) }/if epoch == 0 { return true }/~new keys on one device
+new keys: the co-signer stays~app/screens/d_export.blood~s/if removing != 0 { cosigner_gone(mut s, removing, decoy) }//~new keys on one device
 co-signers: a list without the open vault's proof is taken~app/core/cosigners.blood~s/if good != 1 { return false }//~two open devices tell each other
 co-signers: a removed one comes back~app/core/cosigners.blood~s/if out\[i\].at > h.at ||/if/~of each co-signer the newer
 co-signers: any id is one~app/core/cosigners.blood~s/fn valid_id(id: u64) -> bool { .*$/fn valid_id(id: u64) -> bool { id < 256 }/~a record that is none
 co-signers: old parts replace new ones~app/core/cosigners.blood~s/if w.1 < h.1 {/if true {/~what waits for a co-signer
 co-signers: the others do not hear of a removal~app/screens/d_cosign.blood~/^fn cosigner_removed/,/^}/s/s.system.cosign.say = true//~two open devices tell each other
-co-signers: the decoy takes one from the vault~app/screens/d_cosign.blood~s/^    if s.open.stored.decoy { if !s.system.*$//~Settings lists them
+co-signers: the decoy takes one from the vault~app/screens/d_cosign.blood~s/^    if decoy { if !s.system.*$//~Settings lists them
 co-signers: it goes without a question~app/groups/system.blood~s/if s.sheet == (app.Sheet.System { sheet: .AskCosigner { id } }) {/if true {/~Settings lists them
 drops: a hidden file comes too~app/core/drops.blood~s/if e.hidden || e.name.starts_with(".") { continue }//~a folder brings the files
 drops: a package is opened~app/core/drops.blood~s/if !shut(.*, e.name) { inside/if true { inside/~a folder brings the files

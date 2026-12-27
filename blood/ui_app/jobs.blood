@@ -24,7 +24,8 @@ pub enum Job {
     /// Lock: the vault is this job's, to write and to end.
     Close { open: app.session.Open }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
-    Seal { share: u64, spare: Vec<u8>, passphrase: str, name: str }
+    /// `decoy`: not 0, the epoch of a code that opens nothing.
+    Seal { share: u64, spare: Vec<u8>, passphrase: str, name: str, decoy: u32 }
     /// A key out of a code, by its passphrase, or out of a picture.
     Unseal { text: str, passphrase: str }
     Find { picture: app.keys.Pixels }
@@ -86,8 +87,10 @@ pub enum Entering {
     Other
     /// It has another key now, or a new device; the new emergency key to show, or 0.
     Made { key: u64 }
+    /// An emergency key was exported: its screens come over the list (`app.system.show_key`).
+    Shown
 }
-fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), .Made { key } => app.call.end(key), .Other => () } }
+fn Entering.end(e: Entering) { match e { .Key { share } => app.call.end(share), .Made { key } => app.call.end(key), .Other | .Shown => () } }
 
 /// `App`: it belongs to neither, and always lands: a helper waits for what comes of it.
 @derive(Copy, Eq) pub enum Span { Run, Vault, App }
@@ -351,10 +354,10 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
             .Rebuilt { list: app.fill.listing(all) }
         }
-        .Seal { share, spare, passphrase, name } => {
+        .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase
             defer std.text.zeroize(mut p)
-            .Sealed { text: if spare.is_empty() { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(share, p, name, mut out))? } else { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_code(share, spare, p, name, mut out))? } }
+            .Sealed { text: if decoy != 0 { app.call.text(1024, |mut out| mac.emergency.vb_mac_decoy_emergency_code(decoy.to_u64(), p, name, mut out))? } else if spare.is_empty() { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(share, p, name, mut out))? } else { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_code(share, spare, p, name, mut out))? } }
         }
         .Unseal { text, passphrase } => {
             let (t, p) = (move text, move passphrase)

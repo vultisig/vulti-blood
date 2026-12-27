@@ -1,0 +1,355 @@
+/// New emergency keys: Export emergency key on two and three devices, new keys on one alone, and a co-signer that goes with either (rows 125, 131, 137, 173).
+namespace app.d_export_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test three"
+const PHRASE: str = "nine green lamps"
+
+fn has(t: str, line: str) -> bool { app.adding_tests.has(t, line) }
+
+/// A's page for its emergency key; `code`: with a passphrase. It ends on its first code.
+fn begin(mut a: app.setup_screens_tests.One, code: bool, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    a.w.send(.Settings)
+    a.w.send(.Sharing { msg: .Page { page: .Backup } })
+    assert a.w.press("Export emergency key") == ""
+    if code { a.w.send(.System { msg: .KeyKind { picture: false } }); assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" }
+    assert a.w.press("Export") == ""
+    a.turn(wire)
+}
+
+test "a vault on two devices: a new code by both; both end open on the new keys and show it, the host checks it, and the old code opens nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.save(mut a, "amber.example", T0 + 5)?
+        app.adding_tests.lock(mut b, wire)
+        let before = app.adding_tests.slot(a)?
+        // The form: a passphrase that is too short, the vault's name, or not the same twice goes nowhere.
+        a.w.send(.Settings)
+        a.w.send(.Sharing { msg: .Page { page: .Backup } })
+        assert has(a.seen(), "AXStaticText For when one of your devices is lost. Needs both devices.") && a.w.press("Export emergency key") == ""
+        let x = a.seen()
+        assert has(x, "AXHeading Export emergency key") && has(x, "AXStaticText Replaces the current key. Needs both devices") && x.contains("this picture opens the vault")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        a.w.send(.System { msg: .KeyKind { picture: false } })
+        for (p, q, why) in [("short", "short", "At least"), (NAME, NAME, "Use something other than the vault's name"), (PHRASE, "nine green lamp", "The two are not the same")] {
+            for at in [app.PHRASE, app.PHRASE_AGAIN] { a.w.s.typed[at].wipe() }
+            assert a.w.type_into("Passphrase", p) == "" && a.w.type_into("Repeat passphrase", q) == "" && a.seen().contains(why)
+            a.w.send(.System { msg: .ExportKey })
+            a.turn(wire)
+            assert a.kind() == "unlocked" && a.w.s.open.there()
+        }
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        a.w.send(.Up)
+        a.w.send(.Done)
+        begin(mut a, true, wire)
+        // It locked first: its open copy has the share from before.
+        assert a.kind() == "showqr" && !a.w.s.open.there()
+        let y = a.seen()
+        assert has(y, "AXHeading Scan with your other device") && y.contains("Step 1 of 2, Mac A, Joined") && !y.contains("VULTI1")
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        b.scan(a.w.s.shown_code(), wire)
+        for _ in 0..2 { a.turn(wire); b.turn(wire) }
+        assert b.kind() == "working" && b.seen().contains("Making an emergency key")
+        for _ in 0..10 { a.turn(wire); b.turn(wire) }
+        assert a.kind() == "emergencykey" && b.kind() == "emergencykey" && a.w.s.open.there() && b.w.s.open.there() && a.w.s.code == b.w.s.code && app.keys.is_code(a.w.s.code)
+        let (p, q) = (app.adding_tests.slot(a)?, app.adding_tests.slot(b)?)
+        assert p.epoch == before.epoch + 1 && q.epoch == p.epoch && !p.prev && !q.prev && p.decoy == (p.epoch, 2, false) && q.decoy == (q.epoch, 2, false) && p.roster == before.roster
+        // The guest has Done, the host the check; the vault behind it says that the key is not saved.
+        assert has(b.seen(), "AXButton Done") && !b.seen().contains("Check code") && has(a.seen(), "AXButton Check code") && a.w.s.open.stored.key_unchecked.is_some() && b.w.s.open.stored.key_unchecked.is_none()
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))
+        let code = a.w.s.code.clone()
+        assert b.w.press("Done") == "" && b.kind() == "unlocked" && b.w.s.code.is_empty()
+        assert a.w.press("Check code") == "" && has(a.seen(), "AXHeading Check your emergency code")
+        a.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+        a.turn(wire)
+        assert a.w.type_into("Passphrase", PHRASE) == ""
+        a.w.send(.Submit)
+        for _ in 0..3 { a.turn(wire) }
+        assert has(a.seen(), "AXHeading Emergency key checked") && a.w.s.open.stored.key_unchecked.is_none() && a.w.press("Done") == "" && a.kind() == "unlocked" && a.w.s.open.contents.entries.len() == 1
+        // The new code opens it on either device, and any two still do.
+        app.adding_tests.lock(mut a, wire)
+        app.adding_tests.lock(mut b, wire)
+        assert by_code(mut b, code, wire) == "unlocked"
+        app.adding_tests.lock(mut b, wire)
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        // Another one, and this code opens nothing any more.
+        app.adding_tests.lock(mut b, wire)
+        begin(mut a, true, wire)
+        b.scan(a.w.s.shown_code(), wire)
+        // B's person leaves as soon as it has saved: it hears the end all the same, and lets go of the share from before.
+        for _ in 0..12 { a.turn(wire); if b.w.s.system.export.step != .Last { b.turn(wire) } else { break } }
+        assert b.w.s.system.export.step == .Last && app.adding_tests.slot(b)?.prev
+        b.w.send(.Done)
+        rounds(mut a, mut b, 4, wire)
+        assert a.kind() == "emergencykey" && a.w.s.code != code && b.kind() == "locked" && !app.adding_tests.slot(b)?.prev && !app.adding_tests.slot(a)?.prev
+        app.adding_tests.lock(mut b, wire)
+        assert by_code(mut b, code, wire) == "failed"
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// Opens the vault with this device and the code.
+fn by_code(mut o: app.setup_screens_tests.One, code: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    o.scan(code, wire)
+    // Where the page puts the cursor is where the field is, also under the line that says "software key".
+    for f in o.w.fields() { if f.text == "Passphrase" && f.id != o.w.s.field_id(app.PHRASE).bits { return "the cursor goes elsewhere" } }
+    if o.kind() != "emergencyopen" { return "no code: ${o.kind()}" }
+    assert o.w.type_into("Passphrase", PHRASE) == "" && o.w.type_into("Vault name", NAME) == ""
+    o.w.send(.Submit)
+    for _ in 0..4 { o.turn(wire) }
+    o.kind()
+}
+
+fn rounds(mut a: app.setup_screens_tests.One, mut b: app.setup_screens_tests.One, n: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { a.turn(wire); b.turn(wire) } }
+/// A co-signer beside the vault, whose share is of the vault's keys as they are.
+fn helped(o: app.setup_screens_tests.One, epoch: u32) { provide { app.device.Memory(o.f) } { app.d_cosign_tests.put([app.d_cosign_tests.one(7, 5, epoch)]) } }
+fn gone(o: app.setup_screens_tests.One) -> bool { provide { app.device.Memory(o.f) } { let k = app.beside.kept() ?? app.link.In {}; let all = app.cosigners.read(k); all.len() == 1 && all[0].gone } }
+
+test "three devices: a co-signer goes with the new keys; one that never says it saved is named, and keeps a way back; one that is left after it saved goes on to its end" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 3, wire)
+        app.adding_tests.lock(mut b, wire)
+        app.adding_tests.lock(mut c, wire)
+        let before = app.adding_tests.slot(a)?
+        helped(a, before.epoch)
+        a.w.s.system.cosign.of = 0
+        a.turn(wire)
+        // Its share works still: it goes with a new key, by all three.
+        a.w.send(.Settings)
+        assert a.seen().contains("Watch 7") && a.w.press("Remove") == "" && a.seen().contains("You make a new one now, with all three devices.")
+        a.w.send(.System { msg: .RemoveCosigner { id: 7 } })
+        let x = a.seen()
+        assert has(x, "AXHeading Remove Watch 7") && has(x, "AXStaticText Makes a new emergency key. Needs all three devices") && !gone(a)
+        a.w.send(.System { msg: .KeyKind { picture: false } })
+        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Export") == ""
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        rounds(mut a, mut b, 2, wire)
+        assert has(a.seen(), "AXHeading Now scan with your third device") && a.seen().contains("Step 2 of 3, Phone B, Joined") && !gone(a)
+        assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w)) && app.setup_screens_tests.say(app.layout.everywhere(mut b.w))
+        // It is left now: nobody has changed anything.
+        a.w.send(.Done)
+        rounds(mut a, mut b, 3, wire)
+        assert a.kind() == "locked" && b.kind() == "failed" && !gone(a)
+        for s in [app.adding_tests.slot(a)?, app.adding_tests.slot(b)?] { assert s.epoch == before.epoch && !s.prev }
+        b.w.send(.Done)
+        // Again, to where the others are told to save. C has gone by then.
+        assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
+        app.adding_tests.lock(mut b, wire)
+        a.w.send(.System { msg: .AskCosigner { id: 7 } })
+        a.w.send(.System { msg: .RemoveCosigner { id: 7 } })
+        a.w.send(.System { msg: .KeyKind { picture: false } })
+        assert a.w.type_into("Passphrase", PHRASE) == "" && a.w.type_into("Repeat passphrase", PHRASE) == "" && a.w.press("Export") == ""
+        a.turn(wire)
+        b.scan(a.w.s.shown_code(), wire)
+        rounds(mut a, mut b, 2, wire)
+        c.scan(a.w.s.shown_code(), wire)
+        for _ in 0..12 { if a.w.s.system.export.step != .Saves { a.turn(wire); b.turn(wire); if c.w.s.system.export.step != .Commit { c.turn(wire) } } }
+        assert a.w.s.system.export.step == .Saves && c.w.s.system.export.step == .Commit
+        // B has its new share, and its person goes elsewhere: its run ends all the same.
+        for _ in 0..3 { if b.w.s.system.export.step != .Last { b.turn(wire) } }
+        assert b.w.s.system.export.step == .Last
+        b.w.send(.Done)
+        a.turn(wire)
+        assert a.w.s.system.export.on()
+        a.now += 20
+        rounds(mut a, mut b, 4, wire)
+        assert a.kind() == "emergencykey" && a.seen().contains("Phone C did not confirm the new code. Bring it back with Add device") && has(a.seen(), "AXButton Done") && gone(a)
+        assert b.kind() == "locked" && !b.w.s.system.export.on() && b.w.s.system.exports_left.is_empty()
+        let (p, q, r) = (app.adding_tests.slot(a)?, app.adding_tests.slot(b)?, app.adding_tests.slot(c)?)
+        assert p.epoch == before.epoch + 1 && q.epoch == p.epoch && r.epoch == before.epoch && p.prev && q.prev && !r.prev
+        // By the share from before it opens the vault with C still.
+        c.w.send(.Done)
+        c.turn(wire)
+        app.adding_tests.lock(mut a, wire)
+        if c.kind() != "locked" { c.w.send(.Done); c.turn(wire) }
+        assert app.adding_tests.unlock(mut a, mut c, wire) == "unlocked unlocked"
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// `x` shows a code for a name that is no vault's, `y` scans it: both are in the decoy.
+fn decoys(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    x.w.send(.AskUnlock)
+    assert x.w.type_into("Vault name", "some other name") == ""
+    x.w.send(.Submit)
+    x.turn(wire)
+    y.scan(x.w.s.shown_code(), wire)
+    rounds(mut x, mut y, 6, wire)
+    assert x.w.s.open.there() && y.w.s.open.there() && x.w.s.open.stored.decoy && y.w.s.open.stored.decoy
+}
+
+test "in the decoy a new key takes the same steps and looks the same; nothing is saved, its check passes with that code alone, and it opens nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.lock(mut a, wire)
+        app.adding_tests.lock(mut b, wire)
+        let (p, q) = (disk(a), disk(b))
+        let was = app.adding_tests.slot(a)?
+        decoys(mut a, mut b, wire)
+        app.adding_tests.lock(mut b, wire)
+        let slots = (app.adding_tests.slot(a)?, app.adding_tests.slot(b)?)
+        begin(mut a, true, wire)
+        assert a.kind() == "showqr"
+        b.scan(a.w.s.shown_code(), wire)
+        rounds(mut a, mut b, 12, wire)
+        assert a.kind() == "emergencykey" && b.kind() == "emergencykey" && a.w.s.open.stored.decoy && b.w.s.open.stored.decoy && app.keys.is_code(a.w.s.code) && a.w.s.code == b.w.s.code
+        assert has(a.seen(), "AXHeading Your emergency code") && has(a.seen(), "AXButton Check code") && has(b.seen(), "AXButton Done")
+        for (s, t) in [(app.adding_tests.slot(a)?, slots.0.clone()), (app.adding_tests.slot(b)?, slots.1.clone())] { assert s.epoch == t.epoch && s.epoch == was.epoch && !s.prev && s.decoy == t.decoy }
+        assert !p.is_empty() && p == disk(a) && q == disk(b)
+        let code = a.w.s.code.clone()
+        assert a.w.press("Check code") == ""
+        // One of another epoch is not it, as with a real one.
+        for (t, good) in [(app.call.text(1024, |mut out| mac.emergency.vb_mac_decoy_emergency_code(77, PHRASE, "some other name", mut out))?, false), (code.clone(), true)] {
+            a.w.send(.Image { bytes: app.device.code_png(t) ?? [] })
+            a.turn(wire)
+            assert a.w.type_into("Passphrase", PHRASE) == ""
+            a.w.send(.Submit)
+            for _ in 0..3 { a.turn(wire) }
+            assert has(a.seen(), "AXHeading Emergency key checked") == good && (a.w.s.check_error == "That isn't this vault's key") == !good
+        }
+        app.adding_tests.lock(mut a, wire)
+        app.adding_tests.lock(mut b, wire)
+        assert by_code(mut a, code, wire) == "failed"
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+/// The vault's own files, as they lie there: which names they have.
+fn disk(o: app.setup_screens_tests.One) -> Vec<str> { provide { app.device.Memory(o.f) } { app.device.Disk.names("slots") } }
+
+/// A vault on one device, opened with its code.
+fn alone(name: str) -> (app.setup_screens_tests.One, str) needs { key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let o = app.setup_screens_tests.one(1, "Mac A")?
+    let code = provide { app.device.Memory(o.f), app.device.Guarded(o.k) } { try { made(mut o.w.s, name)? } catch { e => { o.end(); fail e } } }
+    (move o, code)
+}
+fn made(mut s: app.App, name: str) -> str needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    s.now = T0
+    let f = app.stored.find(name)?
+    s.alone = app.keys.alone(name, f.slot, f.decoy_slot, T0)?
+    let code = s.alone.seal_code(PHRASE)?
+    app.commit(mut s)?
+    s.screen = .Unlocked
+    code
+}
+
+test "new keys on one device: nothing changes until both are checked; then the old code opens nothing, the vault is open by the new one, and a co-signer has gone" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (o, old) = alone(NAME)?
+        let before = app.adding_tests.slot(o) ?? { assert false; app.adding_tests.Slot { epoch: 0, roster: [], names: [], prev: false, decoy: (0, 0, false), device: 0 } }
+        helped(o, before.epoch)
+        o.turn(wire)
+        o.w.send(.Settings)
+        o.w.send(.Sharing { msg: .Page { page: .Backup } })
+        assert has(o.seen(), "AXStaticText For when the code or key is lost. Both are replaced.") && !o.seen().contains("Export emergency key") && o.w.press("Make a new code and key") == ""
+        for _ in 0..3 { o.turn(wire) }
+        // It has locked, and is where a new vault makes its keys. Left here, the old ones go on.
+        assert o.kind() == "emergencyformtrue" && has(o.seen(), "AXHeading Your QR code") && !o.w.s.open.there() && (app.adding_tests.slot(o) ?? before).epoch == before.epoch
+        assert o.w.press("Cancel") == "" && o.kind() == "locked"
+        assert by_code(mut o, old, wire) == "unlocked" && !gone(o)
+        // By Remove on the co-signer.
+        o.w.send(.Settings)
+        assert o.w.press("Remove") == "" && o.seen().contains("Your code and spare key stop working too. You make new ones now.")
+        o.w.send(.System { msg: .RemoveCosigner { id: 7 } })
+        for _ in 0..3 { o.turn(wire) }
+        assert o.kind() == "emergencyformtrue" && o.w.type_into("Passphrase", PHRASE) == "" && o.w.type_into("Repeat passphrase", PHRASE) == "" && o.w.press("Make code") == ""
+        for _ in 0..3 { o.turn(wire) }
+        assert o.kind() == "emergencykey" && o.w.s.code != old && !gone(o) && (app.adding_tests.slot(o) ?? before).epoch == before.epoch
+        let new = o.w.s.code.clone()
+        // The old code is not the new one: the check says so.
+        let (x, y) = (app.keys.open_code(old, PHRASE) ?? 0, app.keys.open_code(new, PHRASE) ?? 0)
+        assert !app.system.fits_alone(o.w.s, x) && app.system.fits_alone(o.w.s, y)
+        for h in [x, y] { app.call.end(h) }
+        // Both were checked (the picture's own way is the slow test's).
+        o.w.s.todo.push(.Commit)
+        for _ in 0..3 { o.turn(wire) }
+        let after = app.adding_tests.slot(o) ?? before
+        assert o.kind() == "unlocked" && o.w.s.open.there() && o.w.s.key_share != 0 && o.w.s.can_add_device() && gone(o) && after.epoch == before.epoch + 1 && !after.prev && after.decoy == (after.epoch, 1, false) && after.roster == before.roster
+        app.adding_tests.lock(mut o, wire)
+        assert by_code(mut o, old, wire) == "failed"
+        o.w.send(.Done)
+        assert by_code(mut o, new, wire) == "unlocked"
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// What is on the picture's screen, as the file that is saved of it.
+fn png(o: app.setup_screens_tests.One) -> Vec<u8> { if o.w.s.picture is .Some(p) { app.device.png_of(p) ?? [] } else { [] } }
+
+@tag("slow") @timeout(ms: 600000)
+test "a picture as the new key of two devices, and as the spare of new keys on one: hidden, checked, and the vault opens with it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = app.adding_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
+        app.adding_tests.lock(mut b, wire)
+        begin(mut a, false, wire)
+        b.scan(a.w.s.shown_code(), wire)
+        rounds(mut a, mut b, 12, wire)
+        assert a.kind() == "emergencypicture" && has(a.seen(), "AXHeading Your emergency key") && has(b.seen(), "AXHeading No picture was made here") && b.seen().contains("Make it on Mac A")
+        a.w.send(.Hide { picture: 0 })
+        for _ in 0..3 { a.turn(wire) }
+        let key = png(a)
+        assert !key.is_empty() && a.w.press("Check key") == "" && has(a.seen(), "AXHeading Check your emergency key")
+        a.w.send(.Image { bytes: key.clone() })
+        for _ in 0..4 { a.turn(wire) }
+        assert has(a.seen(), "AXHeading Emergency key checked") && a.w.s.open.stored.key_unchecked.is_none()
+        // On the other device, with nothing but its picture and the vault's name.
+        assert b.w.press("Done") == ""
+        app.adding_tests.lock(mut b, wire)
+        assert b.w.press("Scan") == ""
+        b.w.send(.Image { bytes: key.clone() })
+        for _ in 0..4 { b.turn(wire) }
+        assert b.kind() == "emergencyopen" && b.w.type_into("Vault name", NAME) == ""
+        b.w.send(.Submit)
+        for _ in 0..4 { b.turn(wire) }
+        assert b.kind() == "unlocked"
+        a.end()
+        b.end()
+        c.end()
+
+        let (o, _) = alone(NAME)?
+        o.w.send(.System { msg: .NewKeys })
+        for _ in 0..3 { o.turn(wire) }
+        assert o.w.type_into("Passphrase", PHRASE) == "" && o.w.type_into("Repeat passphrase", PHRASE) == "" && o.w.press("Make code") == ""
+        for _ in 0..3 { o.turn(wire) }
+        let code = o.w.s.code.clone()
+        assert o.w.press("Next") == ""
+        o.w.send(.Hide { picture: 1 })
+        for _ in 0..3 { o.turn(wire) }
+        let spare = png(o)
+        assert o.w.press("Check both") == ""
+        o.w.send(.Image { bytes: app.device.code_png(code) ?? [] })
+        o.turn(wire)
+        assert o.w.type_into("Passphrase", PHRASE) == ""
+        o.w.send(.Submit)
+        for _ in 0..3 { o.turn(wire) }
+        // The other vault's picture is none of its keys.
+        for (p, k) in [(key.clone(), "checkkey"), (spare.clone(), "unlocked")] {
+            assert o.kind() == "checkkey" && has(o.seen(), "AXHeading Check your picture key")
+            o.w.send(.Image { bytes: p.clone() })
+            for _ in 0..5 { o.turn(wire) }
+            assert o.kind() == k
+        }
+        assert (app.adding_tests.slot(o) ?? { assert false; return }).epoch == 1
+        o.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

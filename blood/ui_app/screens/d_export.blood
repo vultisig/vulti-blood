@@ -1,0 +1,426 @@
+// New emergency keys by their screens: Export emergency key, by every device of a vault on two or three (`core/export`), and Make a new code and key, on
+// one alone (`core/renew`): EmergencyModel.swift 41 to 137, 527 to 660 and 671 to 750, EmergencyViews.swift 11 to 143, VaultViews.swift 2000 to 2028.
+// Removing a co-signer whose share still works is one of the two, for its share stops working only when the vault's keys change without it.
+//
+// The new key's screens are the setup's (`way_in`), with what is in `Keys`. In the decoy vault all of it looks the same, and its keys open nothing.
+namespace app.system
+
+/// SECRET: a key that was just made, for as long as its screens are on; and what goes with the change of the keys.
+pub struct Keys {
+    /// The form: into a picture, and not a code.
+    picture: bool = true
+    /// The co-signer that the new keys leave out, 0 for none; and its name.
+    removing: u8 = 0
+    /// A vault on two devices: its screens end with the check.
+    check: bool = false
+    /// What the picture is to hold; 0 for a code. The core's.
+    hidden: u64 = 0
+    /// In the decoy: the epoch its code shows. 0: it is no decoy.
+    decoy_epoch: u32 = 0
+    /// The key is in a picture that another device is to make: that one's name.
+    made_on: str = ""
+    /// Who did not confirm it.
+    line: str = ""
+    /// The vault, where it was left locked.
+    locked: Option<app.stored.Stored> = .None
+    /// New keys of a vault on one device, until they are checked.
+    renew: Option<Renew> = .None
+}
+/// The vault's name, and in the decoy the share it was opened with. SECRET.
+pub struct Renew { name: str, key: u64 }
+
+fn Keys.end(mut k: Keys) {
+    app.call.end(k.hidden)
+    if move std.mem.replace(mut k.locked, .None) is .Some(v) { let x = v; x.end() }
+    if move std.mem.replace(mut k.renew, .None) is .Some(r) { let x = r; std.text.zeroize(mut x.name); app.call.end(x.key) }
+    k = Keys {}
+}
+
+/// What goes on once the person has said yes. SECRET.
+pub enum Then {
+    Export { name: str, passphrase: str, removing: u8 }
+    Renew { name: str, key: u64, removing: u8 }
+}
+pub fn drop_then(move t: Then) {
+    match move t {
+        .Export { name, passphrase, .. } => { let (n, p) = (move name, move passphrase); std.text.zeroize(mut n); std.text.zeroize(mut p) }
+        .Renew { name, key, .. } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
+    }
+}
+
+// ------------------------------------------------------------------ begins
+
+/// Whether the keys can change from here: a vault on one device needs the key it was opened with.
+fn can_change(s: app.App) -> bool { s.open.there() && (s.key_share != 0 || !s.open.stored.one_device()) && !s.system.export.on() }
+
+/// Export emergency key, or Remove on a co-signer: its form, over the page it was asked on.
+pub fn key_form(mut s: app.App, removing: u8, mut c: ui.Cmds<app.Msg>) {
+    if !can_change(s) || s.open.stored.one_device() { return }
+    s.error = ""
+    s.system.keys.end()
+    for at in [app.PHRASE, app.PHRASE_AGAIN] { s.typed[at].wipe() }
+    s.path.push(.System { page: .KeyForm { removing } })
+    let _ = c
+}
+fn on_form(s: app.App) -> Option<u8> { if !s.open.there() || s.path.is_empty() || s.sheet != .None { return .None }; match s.path[s.path.len() - 1] { .System { page } => if page is .KeyForm { removing } { .Some(removing) } else { .None }, _ => .None } }
+
+/// Return in one of its fields. False: the form is not on.
+pub fn key_next(mut s: app.App, at: u64, mut c: ui.Cmds<app.Msg>) -> bool {
+    if on_form(s).is_none() || !(at == app.PHRASE || at == app.PHRASE_AGAIN) { return false }
+    if at == app.PHRASE { c.focus(s.field_id(app.PHRASE_AGAIN)) } else if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
+    true
+}
+fn phrase_line(s: app.App) -> str {
+    let p = s.typed[app.PHRASE].text()
+    defer std.text.zeroize(mut p)
+    if p.is_empty() { return "" }
+    match app.keys.problem(p, s.open.stored.name) {
+        .Some(.Short) => s.words.count(app.keys.least_passphrase(), "At least {0} characters", [])
+        .Some(.Name) => s.t("Use something other than the vault's name")
+        .None => if !s.typed[app.PHRASE_AGAIN].is_empty() && !s.typed[app.PHRASE].same(s.typed[app.PHRASE_AGAIN]) { s.t("The two are not the same") } else { "" }
+    }
+}
+fn key_ready(s: app.App) -> bool { s.system.keys.picture || (!s.typed[app.PHRASE].is_empty() && phrase_line(s).is_empty() && s.typed[app.PHRASE].same(s.typed[app.PHRASE_AGAIN])) }
+
+/// Export (`exportEmergencyKey`). This device locks first: its open vault would save the old share over the new one.
+fn export_key(mut s: app.App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(removing) = on_form(s) else { return }
+    if !can_change(s) || !key_ready(s) { return }
+    let name = vault.text.own(s.open.stored.name)
+    let passphrase = if s.system.keys.picture { "" } else { s.typed[app.PHRASE].text() }
+    let then: Then = .Export { name: move name, passphrase: move passphrase, removing }
+    let saved: Result<(), app.call.Fault> = try s.open.stored.save()
+    if saved is .Err(e) { drop_then(move then); fail e }
+    s.stop()
+    s.close()
+    s.check_person(s.t("Export emergency key"), "", .System { then: move then })
+}
+
+/// Make a new code and key (`makeNewKeys`), with the key this vault was opened with.
+fn new_keys(mut s: app.App, removing: u8) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if !can_change(s) || !s.open.stored.one_device() { return }
+    s.open.stored.save()?
+    let then: Then = .Renew { key: app.stored.copy_share(s.key_share)?, name: vault.text.own(s.open.stored.name), removing }
+    s.stop()
+    s.close()
+    s.check_person(s.t("Make a new code and key"), s.t("Making new keys"), .System { then: move then })
+}
+
+/// The person has said yes.
+pub fn go_on(mut s: app.App, move t: Then) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    match move t {
+        .Export { name, passphrase, removing } => {
+            let (n, p) = (move name, move passphrase)
+            defer std.text.zeroize(mut n)
+            defer std.text.zeroize(mut p)
+            let x = app.export.host(s.held(n)?, p, app.link.Link.name())?
+            s.system.export = move x
+            s.system.keys.removing = removing
+            export_screen(mut s)
+        }
+        .Renew { name, key, removing } => {
+            let (n, k) = (move name, key)
+            defer std.text.zeroize(mut n)
+            defer app.call.end(k)
+            let v = s.held(n)?
+            defer v.end()
+            s.system.keys.removing = removing
+            s.system.keys.renew = .Some(Renew { name: vault.text.own(n), key: if v.decoy { app.stored.copy_share(k)? } else { 0 } })
+            if v.decoy {
+                // Keys of the same look, that open nothing.
+                s.system.keys.decoy_epoch = v.epoch()? + 1
+                show_new_keys(mut s, app.renew.Made { picture: app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out))? })
+                return
+            }
+            let a = app.stored.copy_share(v.share)?
+            let b = k
+            k = 0
+            let _ = s.start(.Run, .System { job: .NewKeys { a, b } })
+            s.screen = .Working { title: s.t("Making new keys") }
+        }
+    }
+}
+
+/// The code's form, then the picture, then a check of each: as for a new vault (`OneKeyStep`).
+fn show_new_keys(mut s: app.App, move m: app.renew.Made) {
+    let x = move m
+    s.let_go_alone(std.mem.replace(mut s.alone, app.keys.Alone.none()))
+    s.alone.stored.share = std.mem.replace(mut x.share, 0)
+    s.alone.stored.name = if s.system.keys.renew is .Some(r) { vault.text.own(r.name) } else { "" }
+    s.alone.code = std.mem.replace(mut x.code, 0)
+    s.alone.picture = std.mem.replace(mut x.picture, 0)
+    s.alone.sealed_spare = x.sealed_spare.clone()
+    x.end()
+    s.clear_fields()
+    s.step = .Code
+    s.screen = .EmergencyForm
+}
+
+pub fn renewing(s: app.App) -> bool { s.system.keys.renew.is_some() }
+
+/// Both are checked (`commitNewKeys`): the new share is saved, the old code and key stop working, and the vault opens again with the new code's share.
+pub fn commit_new_keys(mut s: app.App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(r) = std.mem.replace(mut s.system.keys.renew, .None) else { return }
+    let was = r
+    defer std.text.zeroize(mut was.name)
+    defer app.call.end(was.key)
+    let v = s.held(was.name)?
+    let kept: Result<(), app.call.Fault> = try { if !v.decoy { v.new_keys(app.stored.copy_share(s.alone.stored.share)?, v.roster.clone(), [], false)? } }
+    if kept is .Err(e) { v.end(); fail e }
+    let decoy = v.decoy
+    let removing = s.system.keys.removing
+    if removing != 0 { cosigner_gone(mut s, removing, decoy) }
+    let share = if decoy { std.mem.replace(mut was.key, 0) } else { std.mem.replace(mut s.alone.code, 0) }
+    let u = open_with(v, share)
+    s.stop()
+    if u == 0 {
+        app.call.end(share)
+        v.end()
+        s.screen = .Finished { title: s.t("New code and key checked"), hint: s.t("Your old code and key no longer open the vault") }
+        return
+    }
+    s.screen = .Working { title: s.t("Unlocking") }
+    s.keep_check()
+    let _ = s.start(.Run, .Enter { stored: move v, unlocked: u, now: s.now, then: .Key { share } })
+}
+fn open_with(v: app.stored.Stored, share: u64) -> u64 needs { key_shares.Vc } {
+    try { let p = app.setup.own_part(v.vault, share)?; defer p.zeroize(); app.setup.open(v.vault, v.share, p)? } catch { app.call.Fault { .. } => 0 }
+}
+
+/// The keys have changed without it. The vault is saved by now: what cannot be written of this is no reason to stop.
+fn cosigner_gone(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk } { let _ = try cosigner_removed(mut s, id, decoy) }
+
+// ------------------------------------------------------------------ the run
+
+/// The device whose unlock code was scanned makes a new key: this device takes part.
+pub fn asked_for_key(mut s: app.App, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    let from = s.flow.peer
+    if app.who(s.flow.stored, s.flow.pin) != from { fail app.call.Fault { tag: app.call.OTHER, why: "unknown device" } }
+    let stored = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())
+    let side = app.pair.Side { ch: std.mem.replace(mut s.flow.ch, app.link.Channel {}), pin: s.flow.pin.clone() }
+    s.flow.end()
+    let x = app.export.guest(move stored, move side, from, m, app.link.Link.name())?
+    s.system.export = move x
+    export_screen(mut s)
+}
+
+fn export_screen(mut s: app.App) {
+    let x = s.system.export
+    s.screen = match x.step {
+        .Code | .Ready => .System { screen: .KeyCode }
+        .Ask => .Sharing { screen: .RootAsk }
+        _ => .System { screen: .KeyMaking }
+    }
+}
+
+/// Continue, on the question about SSH keys. False: it is another run's.
+pub fn export_goes_on(mut s: app.App) -> bool needs { app.link.Link } {
+    if s.system.export.step != .Ask { return false }
+    let went: Result<(), app.call.Fault> = try s.system.export.go_on()
+    match went { .Ok(_) => export_screen(mut s), .Err(e) => export_failed(mut s, e) }
+    true
+}
+
+/// Off the screen (`App.stop`): the run is told so, or ends, in the next round.
+pub fn stopped(mut s: app.App) {
+    if s.system.export.on() { s.system.exports_left.push(std.mem.replace(mut s.system.export, app.export.none())) }
+    s.system.keys.end()
+}
+
+pub fn poll_export(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } {
+    let still: Vec<app.export.Exporting> = []
+    for l in move std.mem.replace(mut s.system.exports_left, []) {
+        let x = move l
+        // One that has saved goes on to its end, so that the others learn of theirs.
+        if !x.committed { x.fail_with("cancelled"); continue }
+        loop {
+            let went: Result<bool, app.call.Fault> = try x.take(s.now)
+            match went { .Ok(true) => (), .Ok(false) => break, .Err(_) => { x.fail_with("could not go on"); break } }
+        }
+        if x.step == .Done { x.end() }
+        if x.on() { still.push(move x) }
+    }
+    s.system.exports_left = move still
+    while s.system.export.on() {
+        let went: Result<bool, app.call.Fault> = try export_step(mut s)
+        match went {
+            .Ok(true) => s.version += 1,
+            .Ok(false) => return,
+            .Err(e) => { export_failed(mut s, e); return }
+        }
+    }
+}
+
+fn export_failed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
+    let why = s.t(s.said(e))
+    s.system.export.fail_with("could not go on")
+    s.fail(why)
+}
+
+fn export_step(mut s: app.App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, app.Worker, key_shares.Vc } fails { app.call.Fault } {
+    if s.system.export.step == .Seal {
+        if move s.system.export.to_seal()? is .Some(j) { let _ = s.start(.Run, .System { job: .SealKey { seal: move j } }); return true }
+        return false
+    }
+    if s.system.export.step != .Done {
+        if !s.system.export.take(s.now)? { return false }
+        if s.system.export.step != .Done { export_screen(mut s) }
+        return true
+    }
+    export_done(mut s)?
+    true
+}
+
+/// The key is sealed, or could not be.
+fn key_sealed(mut s: app.App, move k: app.export.Sealed, why: str) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
+    let x = move k
+    if !why.is_empty() { x.end(); export_failed(mut s, app.call.Fault { tag: app.call.OTHER, why: why.clone() }); return }
+    let went: Result<(), app.call.Fault> = try s.system.export.commit(move x, s.now)
+    if went is .Err(e) { export_failed(mut s, e) }
+}
+
+/// The vault opens again behind the key's screens, whose Done goes to it; on every device that took part.
+fn export_done(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let x = std.mem.replace(mut s.system.export, app.export.none())
+    defer x.end()
+    let removing = s.system.keys.removing
+    s.stop()
+    if s.open.there() { s.close() }
+    if x.host && removing != 0 { cosigner_gone(mut s, removing, x.stored.decoy) }
+    let k = Keys { check: x.host && x.two(), decoy_epoch: if x.stored.decoy { x.stored.epoch()? + 1 } else { 0 }, line: not_confirmed(s, x) }
+    let code = std.mem.replace(mut x.code, "")
+    let by = x.host_called.clone()
+    if x.host { k.hidden = std.mem.replace(mut x.hidden, 0) }
+    let elsewhere = x.hidden != 0
+    s.system.keys = move k
+    let stored = std.mem.replace(mut x.stored, app.stored.Stored.empty())
+    if x.unlocked != 0 {
+        s.code = code
+        s.system.keys.made_on = if elsewhere { shown(s, by) } else { "" }
+        s.screen = .Working { title: s.t("Unlocking") }
+        s.keep_check()
+        let _ = s.start(.Run, .Enter { stored: move stored, unlocked: std.mem.replace(mut x.unlocked, 0), now: s.now, then: .Shown })
+        return
+    }
+    s.system.keys.locked = .Some(move stored)
+    s.code = code
+    s.system.keys.made_on = if elsewhere { shown(s, by) } else { "" }
+    show_key(mut s)
+}
+/// The key's screens, over the open vault or, where that was left locked, by themselves.
+pub fn show_key(mut s: app.App) {
+    if !s.code.is_empty() { s.step = .Made; s.screen = .EmergencyKey }
+    else if s.system.keys.hidden != 0 { s.step = .Made; s.screen = .EmergencyPicture }
+    // A picture is made on the host, and comes from there once core/picture_link is here (row 130). Until then what the Swift says when that link is gone.
+    else if !s.system.keys.made_on.is_empty() { s.screen = .Finished { title: s.t("No picture was made here"), hint: s.words.with("Make it on {0}, or export the emergency key again", [s.system.keys.made_on.clone()]) } }
+    else { s.screen = .Finished { title: s.t("Emergency key made"), hint: "" } }
+}
+/// `DeviceNames.display`
+fn shown(s: app.App, name: str) -> str { if name.is_empty() || name == app.setup.FALLBACK { s.t("Other device") } else { name.clone() } }
+
+/// `notConfirmedLine`: a picture is a key, a QR a code; two devices are "them".
+fn not_confirmed(s: app.App, x: app.export.Exporting) -> str {
+    let all = x.missing()
+    if all.is_empty() { return "" }
+    let who = if all.len() == 1 { shown(s, all[0]) } else { s.words.with("{0} and {1}", [shown(s, all[0]), shown(s, all[1])]) }
+    let en = if x.picture { if all.len() > 1 { "{0} did not confirm the new key. Bring them back with Add device" } else { "{0} did not confirm the new key. Bring it back with Add device" } }
+        else if all.len() > 1 { "{0} did not confirm the new code. Bring them back with Add device" } else { "{0} did not confirm the new code. Bring it back with Add device" }
+    s.words.with(en, [who])
+}
+
+// --------------------------------------------------------------- the check
+
+/// `EmergencyCheck.verify`: whether `key` is the one just made. In the decoy a code of the epoch shown, or the picture's own key.
+fn is_made(s: app.App, key: u64, share: u64, hidden: u64) -> bool {
+    let epoch = s.system.keys.decoy_epoch
+    if epoch == 0 { return app.keys.fits(key, share) }
+    try {
+        if app.call.flag(|mut out| mac.emergency.vb_mac_emergency_key_is_hidden(key, mut out))? == 1 { hidden != 0 && app.call.flag(|mut out| mac.emergency.vb_mac_emergency_key_is_key_of(key, hidden, mut out))? == 1 }
+        else { app.call.u32(|mut out| mac.emergency.vb_mac_emergency_key_epoch(key, mut out))? == epoch }
+    } catch { app.call.Fault { .. } => false }
+}
+/// One of a vault's on one device, new or just made anew.
+pub fn fits_alone(s: app.App, key: u64) -> bool { is_made(s, key, s.alone.stored.share, s.alone.picture) }
+
+/// The new key of a vault on two devices, read back (`passCheck`).
+pub fn made_checked(mut s: app.App, key: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let share = if s.open.there() { s.open.stored.share } else if s.system.keys.locked is .Some(v) { v.share } else { 0 }
+    if !s.system.keys.check || !is_made(s, key, share, s.system.keys.hidden) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    // The decoy keeps no such mark.
+    if s.system.keys.decoy_epoch == 0 {
+        if s.open.there() { s.open.stored.key_unchecked = .None; s.open.stored.save()? }
+        else if move std.mem.replace(mut s.system.keys.locked, .None) is .Some(v) {
+            let x = v
+            x.key_unchecked = .None
+            let saved: Result<(), app.call.Fault> = try x.save()
+            s.system.keys.locked = .Some(move x)
+            if saved is .Err(e) { fail e }
+        }
+    }
+    s.stop()
+    s.screen = .Finished { title: s.t("Emergency key checked"), hint: s.t("Your vault is ready") }
+}
+
+// ---------------------------------------------------------------- drawn
+
+/// On Backup and export (`EmergencySettingsSection`, `BackupPage`).
+pub fn keys_section(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let one = s.open.stored.one_device()
+    app.look.section(mut v, "keys", "", c) { mut v =>
+        if one { app.row_button(s, mut v, "new", "Make a new code and key", .Link, can_change(s), c, .System { msg: .NewKeys }) }
+        else { app.row_button(s, mut v, "export", "Export emergency key", .Link, can_change(s), c, .System { msg: .KeyForm }) }
+    }
+    app.footer(mut v, "keys why", s.t(if one { "For when the code or key is lost. Both are replaced." }
+        else if s.open.stored.roster.len() == 2 { "For when one of your devices is lost. Needs both devices." }
+        else { "For when two of your devices are lost. Needs all three devices." }), c)
+}
+
+/// `ExportEmergencyView`
+fn draw_key_form(s: app.App, mut v: ui.View<app.Msg>, removing: u8, c: app.look.Ink) {
+    let picture = s.system.keys.picture
+    let two = s.open.stored.roster.len() == 2
+    app.page(mut v, 28.0) { mut v =>
+        app.look.badge(mut v, if picture { "key.fill" } else { "qrcode" }, c)
+        if removing != 0 {
+            let name = if cosigner(s, removing) is .Some(r) { r.name.clone() } else { "" }
+            app.look.guide(mut v, s.words.with("Remove {0}", [name]), s.t(if two { "Makes a new emergency key. Needs both devices" } else { "Makes a new emergency key. Needs all three devices" }), c)
+        } else { app.look.guide(mut v, s.t("Export emergency key"), s.t(if two { "Replaces the current key. Needs both devices" } else { "Replaces the current key. Needs all three devices" }), c) }
+        v.col("form", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
+            ui.kit.segments(mut v, "kind", [s.t("Picture"), s.t("QR code")], if picture { 0 } else { 1 }, std.num.min(s.w - 48.0, 400.0), app.look.theme(s.dark)) { i => .System { msg: .KeyKind { picture: i == 0 } } }
+            if picture { app.look.warning(mut v, "warn", s.t("With one of your devices, this picture opens the vault. Keep it off your devices."), c) }
+            else {
+                app.secret(s, mut v, app.PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c)
+                app.secret(s, mut v, app.PHRASE_AGAIN, s.t("Repeat passphrase"), "lock", 60.0, false, true, c)
+                let why = phrase_line(s)
+                if !why.is_empty() { app.look.hint(mut v, "why", why, c) }
+                app.look.warning(mut v, "warn", s.t("You'll need this passphrase to use the code. It can't be recovered."), c)
+            }
+        }
+        v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            app.say_button(s, mut v, "go", "Export", .Primary, key_ready(s), c, .System { msg: .ExportKey })
+            app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Up)
+        }
+    }
+}
+
+/// A code for each of the other devices, with who has joined.
+fn draw_key_code(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let x = s.system.export
+    v.scroll("in", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("page", ui.Box { min_h: s.h, gap: 24.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+        app.draw_steps(s, mut v, x.join(), c)
+        app.look.guide(mut v, s.t(if x.sides.len() < 2 { "Scan with your other device" } else { "Now scan with your third device" }), "", c)
+        let qr = x.qr()
+        defer std.text.zeroize(mut qr)
+        app.code_or_wait(s, mut v, qr, c)
+        app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    } }
+}
+
+fn draw_key_making(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    let x = s.system.export
+    app.page(mut v, 24.0) { mut v =>
+        app.draw_steps(s, mut v, x.join(), c)
+        app.look.guide(mut v, s.t(if x.host { "Making the emergency key" } else { "Making an emergency key" }), "", c)
+        app.say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}

@@ -41,15 +41,18 @@ pub fn heard_cosigners(mut s: app.App, m: app.link.In) -> bool needs { app.devic
 }
 
 /// Remove, confirmed. One that an earlier key change left out just goes. Any other holds a share that works until the vault's keys change without it.
-fn remove_cosigner(mut s: app.App, id: u8) needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(c) = cosigner(s, id) else { return }
-    if c.dead { cosigner_removed(mut s, id)? }
+/// So that needs new keys, and it goes with them (screens/d_export.blood).
+fn remove_cosigner(mut s: app.App, id: u8, mut c: ui.Cmds<app.Msg>) {
+    let .Some(r) = cosigner(s, id) else { return }
+    if r.dead { s.todo.push(.System { work: .RemoveCosigner { id } }) }
+    else if s.open.stored.one_device() { s.todo.push(.System { work: .NewKeys { removing: id } }) }
+    else { key_form(mut s, id, mut c) }
 }
 
 /// `cosignerRemoved`. The decoy only stops listing it.
-fn cosigner_removed(mut s: app.App, id: u8) needs { app.device.Disk } fails { app.call.Fault } {
+fn cosigner_removed(mut s: app.App, id: u8, decoy: bool) needs { app.device.Disk } fails { app.call.Fault } {
     s.system.cosign.of = 0
-    if s.open.stored.decoy { if !s.system.cosign.decoy_removed.contains(id) { s.system.cosign.decoy_removed.push(id) }; return }
+    if decoy { if !s.system.cosign.decoy_removed.contains(id) { s.system.cosign.decoy_removed.push(id) }; return }
     if !app.cosigners.remove(id, s.now) { fail app.stored.unwritten() }
     s.system.cosign.say = true
 }
@@ -70,7 +73,7 @@ pub fn cosigner_rows(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
                 app.two_lines(mut v, r.name, line, s.room(130.0), c)
             }
             v.describe(0, "${r.name}, $line")
-            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead, c, .System { msg: .AskCosigner { id: r.id } })
+            app.say_button(s, mut v, "remove", "Remove", .Link, r.dead || can_change(s), c, .System { msg: .AskCosigner { id: r.id } })
         }
     }
 }

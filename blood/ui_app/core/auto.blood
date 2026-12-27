@@ -198,7 +198,7 @@ fn opened(s: app.App) -> bool { s.open.there() && !s.open.stored.decoy }
 
 /// A run by a code comes first.
 fn busy(s: app.App) -> bool {
-    (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || !s.sharing.finishing.is_empty()
+    (s.flow.on() && s.flow.turn != .Linked) || s.sharing.setup.on() || s.sharing.adding.on() || s.sharing.renaming.on() || s.system.export.on() || !s.system.exports_left.is_empty() || !s.sharing.finishing.is_empty()
 }
 
 /// Who this device is, and the devices of its vault: from the open vault, or as they are kept beside it.

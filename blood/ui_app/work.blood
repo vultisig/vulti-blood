@@ -239,15 +239,18 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
     }
 }
 
+/// The key that a picture is to hold: a spare's, or one that was exported.
+fn hides(s: App) -> u64 { if s.step == .Made { s.system.keys.hidden } else { s.alone.picture } }
+
 fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move todo {
         .Create => create(mut s)?,
         .MakeCode => {
             let p = s.typed[PHRASE].text()
-            let _ = if s.step == .Setup { s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone() }) }
-                else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone() }) }
+            let _ = if s.step == .Setup { s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone(), decoy: 0 }) }
+                else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone(), decoy: s.system.keys.decoy_epoch }) }
         }
-        .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.alone.picture, gallery: picture }) }
+        .Hide { picture } => { let _ = s.start(.Run, .Hide { key: hides(s), gallery: picture }) }
         .Image { bytes } => look_at(mut s, move bytes),
         .CheckCode => { let _ = s.start(.Run, .Unseal { text: s.scanned.clone(), passphrase: s.typed[PHRASE].text() }) }
         .Commit => commit(mut s)?,
@@ -347,7 +350,8 @@ pub fn App.create_go_on(mut s: App, n: str) needs { app.device.Disk, app.device.
 }
 
 /// Both keys are read back: the vault is written, and opens.
-fn commit(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn commit(mut s: App) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if app.system.renewing(s) { app.system.commit_new_keys(mut s)?; return }
     let o = s.alone.commit(s.now)?
     s.open = move o
     s.let_go(s.key_share)
@@ -387,7 +391,8 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
         s.key_is_kept()?
         return
     }
-    if !app.keys.fits(key, s.alone.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    if s.step == .Made { app.system.made_checked(mut s, key)?; return }
+    if !app.system.fits_alone(s, key) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
     if picture != (s.step == .CheckPicture) {
         fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." }) }
     }
@@ -397,7 +402,7 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
         s.screen = .CheckKey { code: false }
         return
     }
-    s.screen = .Working { title: s.t("Creating vault") }
+    s.screen = .Working { title: s.t(if app.system.renewing(s) { "Making new keys" } else { "Creating vault" }) }
     s.todo.push(.Commit)
 }
 
@@ -413,7 +418,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     match how {
         .Key { share } => { s.stop(); s.let_go(s.key_share); s.key_share = share; s.by_key = true; s.has_main = true }
         .Other => { s.by_key = false; s.has_main = s.has_main || !o.stored.decoy }
-        .Made { .. } => s.by_key = false
+        .Made { .. } | .Shown => s.by_key = false
     }
     s.open = move o
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
@@ -424,6 +429,7 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     // The link first: it reads the log, which the save has at work.
     let went: Result<(), app.call.Fault> = if how is .Other { try s.link_up() } else { .Ok(()) }
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
+    if how is .Shown { app.system.show_key(mut s) }
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
     s.change([], .First { came })
     // The roster may be another now, or this device's place in it.

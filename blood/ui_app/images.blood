@@ -73,7 +73,7 @@ fn by_ourselves(mut s: App, own: bool) needs { app.device.Disk, app.device.Keys,
 
 /// The key into the picture, or looked for in it. That takes a second or more.
 fn seek(mut s: App, own: bool, move p: app.keys.Pixels) {
-    if own { let _ = s.start(.Run, .HideIn { key: s.alone.picture, picture: move p }); return }
+    if own { let _ = s.start(.Run, .HideIn { key: hides(s), picture: move p }); return }
     let _ = s.start(.Run, .Find { picture: move p })
     // On the check its screen stays (`is_running`); elsewhere the picture is what is waited for.
     if !(s.screen is .CheckKey { .. }) { s.screen = .Working { title: "" } }

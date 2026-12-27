@@ -1,0 +1,555 @@
+// Export emergency key (EmergencyKey.swift, `EmergencyHost.export` 670-871 and `EmergencyGuest.take` 873-1040; docs/APP-PROTOCOL.md "Exporting"):
+// every device of a vault on two or three takes part. All of them deal, to themselves and to the new key, so the key from before stops working, and so
+// does a co-signer that is left out. The vault's own key and its records stay as they are.
+//
+//   Host   shows a code to each of the others in turn, makes the key and says when to save.
+//   Guest  scanned an unlock's code, and the host says what for.
+//
+// Every message is one step (`take`), so nothing here waits. The key is sealed on a job of its own (`Seal`), since a passphrase is slow on purpose.
+// The decoy vault goes through the same steps, saves nothing, and its key opens nothing. Until `committed` a run that fails or is left leaves every
+// device as it was; from then on it goes on to its end, whoever leaves the screen. The messages are the Swift app's.
+namespace app.export
+
+@derive(Copy, Eq) pub enum Step {
+    Off
+    // The host: a code for each of the others, its answer; then what each has dealt, and holds.
+    Code, Ready, Deals, Shares
+    /// "SSH keys for two devices will stop working": the person is asked, on this device.
+    Ask
+    /// The key is being sealed, by a job.
+    Seal
+    /// Who has saved.
+    Saves
+    // A guest.
+    Deal, Dealings, Commit, Last
+    Done
+}
+
+/// SECRET. `end` it.
+pub struct Exporting {
+    step: Step = .Off
+    host: bool = false
+    stored: app.stored.Stored
+    /// A picture is to hold the key; else it is a code under `passphrase`.
+    picture: bool = false
+    passphrase: str = ""
+    called: str = ""
+    /// What the host calls itself, on a guest.
+    host_called: str = ""
+    host_id: u8 = 0
+    /// A host: the others', in the order they scanned, and which device each is. A guest: the host's.
+    sides: Vec<app.pair.Side> = []
+    who: Vec<u8> = []
+    joined: Vec<(u8, str)> = []
+    /// The devices that take part, and with the key those that get a share.
+    ids: Vec<u8> = []
+    members: Vec<u8> = []
+    old_public: Vec<u8> = []
+    dealings: Vec<(u8, Vec<u8>)> = []
+    /// SECRET: for whom, from whom.
+    shares: Vec<(u8, u8, Vec<u8>)> = []
+    /// Of `sides`, those whose message of this step has come, or that have gone after the commit.
+    heard: u64 = 0
+    /// The core's: this device's reshare session, its new share, and the key's own (0 in the decoy).
+    mine: u64 = 0
+    share: u64 = 0
+    key: u64 = 0
+    /// The job that seals it is out.
+    sealing: bool = false
+    /// The key as it is shown: the code's text, or what a picture is to hold.
+    code: str = ""
+    hidden: u64 = 0
+    sealed: Vec<u8> = []
+    /// SECRET: the others' parts of an unlock.
+    theirs: Vec<Vec<u8>> = []
+    silent: Vec<u8> = []
+    committed: bool = false
+    until: u64 = 0
+    /// At `Done`: the vault, open; 0 when it is left locked.
+    unlocked: u64 = 0
+}
+
+pub fn none() -> Exporting { Exporting { stored: app.stored.Stored.empty() } }
+pub fn Exporting.on(x: Exporting) -> bool { x.step != .Off }
+
+fn wipe_map(mut all: Vec<(u8, Vec<u8>)>) { for p in mut all { p.1.zeroize() } }
+fn wipe_shares(mut all: Vec<(u8, u8, Vec<u8>)>) { for s in mut all { s.2.zeroize() }; all = [] }
+
+pub fn Exporting.end(mut x: Exporting) {
+    for s in mut x.sides { s.end() }
+    x.stored.end()
+    for h in [x.mine, x.share, x.key, x.hidden, x.unlocked] { app.call.end(h) }
+    wipe_shares(mut x.shares)
+    app.keys.wipe_all(mut x.theirs)
+    std.text.zeroize(mut x.passphrase)
+    std.text.zeroize(mut x.code)
+    x = none()
+}
+
+pub fn Exporting.fail_with(mut x: Exporting, why: str) needs { app.link.Link } {
+    for s in mut x.sides { s.fail_with(why) }
+    x.end()
+}
+
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "Mismatch: $why" } }
+fn bad(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: $why" } }
+fn say(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+fn want(m: app.link.In, t: str) fails { app.call.Fault } { if m.t() != t { fail app.pair.unexpected(m) } }
+
+/// `EmergencyError.sameDevice`, in the tables' English, and `KeyChangeWait`.
+pub const SAME_DEVICE: str = "Scan with your third device"
+const SAVED_WITHIN: u64 = app.adding.SAVED_WITHIN
+const DONE_WITHIN: u64 = app.adding.DONE_WITHIN
+
+fn ids_of(s: app.stored.Stored) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for r in s.roster { out.push(r.0) }
+    std.slice.sort_by(mut out, |a, b| a.cmp(b))
+    out
+}
+fn name_of(s: app.stored.Stored, id: u8) -> str { for n in s.names { if n.0 == id { return n.1.clone() } }; "" }
+
+fn Exporting.with(mut x: Exporting, id: u8, name: str) {
+    x.joined.retain { j => j.0 != id }
+    let n = app.link.clean(name)
+    x.joined.push((id, if n.is_empty() { app.setup.FALLBACK } else { n }))
+    std.slice.sort_by(mut x.joined, |a, b| a.0.cmp(b.0))
+}
+
+/// The vault's devices by the names it keeps (`JoinProgress.pairing`).
+pub fn Exporting.join(x: Exporting) -> app.joining.Join { app.joining.Join { joined: x.joined.clone(), order: ids_of(x.stored), known: x.stored.names.clone() } }
+
+/// The code on screen, "" when there is none. SECRET until it was answered.
+pub fn Exporting.qr(x: Exporting) -> str { if x.step != .Code || x.sides.is_empty() { "" } else { x.sides[x.sides.len() - 1].qr.clone() } }
+
+/// Whether the vault is on two devices: the key is the only way back then, and is checked.
+pub fn Exporting.two(x: Exporting) -> bool { x.ids.len() == 2 }
+
+/// The names of those that did not say they saved: one, or "<a> and <b>" (`EmergencyMade.namedTogether`).
+pub fn Exporting.missing(x: Exporting) -> Vec<str> { let out: Vec<str> = []; for id in x.silent { let n = name_of(x.stored, id); out.push(if n.is_empty() { app.setup.FALLBACK.clone() } else { n }) }; out }
+
+// ----------------------------------------------------------------- the pieces
+
+fn challenge(s: app.stored.Stored) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(256, |mut out| mac.opening.vb_mac_vault_unlock_challenge(s.vault, mut out))? }
+fn members_of(ids: [u8]) -> Vec<u8> fails { app.call.Fault } { app.call.plain(256, |mut out| mac.emergency.vb_mac_emergency_members(ids, mut out))? }
+
+/// `emergencyFinalize`: the share of `id`, from what every device dealt.
+fn Exporting.finalize(x: Exporting, id: u8) -> u64 fails { app.call.Fault } {
+    let d: Vec<Vec<u8>> = []
+    for e in x.dealings { d.push(e.1.clone()) }
+    let all = app.call.list(d)
+    let b = std.bytes.Bytes.with_capacity(4096)
+    defer b.zeroize()
+    let n: u32 = 0
+    for s in x.shares { if s.0 == id { n += 1 } }
+    b.push_u32_le(n)
+    for from in x.ids { for s in x.shares { if s.0 == id && s.1 == from { b.push_byte(from); mac.wire.put_bytes(mut b, s.2) } } }
+    app.call.made(|mut out| mac.sessions.vb_mac_emergency_finalize(id.to_u64(), x.old_public, x.ids, all, b, mut out))?
+}
+
+/// This device's session, its dealing and its shares, one for each member.
+fn Exporting.deal(mut x: Exporting) needs { key_shares.Vc } fails { app.call.Fault } {
+    x.members = members_of(x.ids)?
+    x.mine = app.adding.session(x.stored.share, x.ids)?
+    let me = x.stored.device
+    x.dealings.push((me, app.adding.dealing(x.mine)?))
+    for to in x.members.clone() { x.shares.push((to, me, app.adding.piece(x.mine, to)?)) }
+}
+
+/// `Wire.idMap` of the shares for `to`, but for its own; or with `to` 0 those of this device, by whom they are for.
+fn put_shares(mut o: app.link.Out, all: [(u8, u8, Vec<u8>)], to: u8, me: u8) {
+    let out: Vec<(u8, Vec<u8>)> = []
+    for s in all { if to == 0 { if s.1 == me && s.0 != me { out.push((s.0, s.2.clone())) } } else if s.0 == to && s.1 != to { out.push((s.1, s.2.clone())) } }
+    o.map("shares", out)
+    wipe_map(mut out)
+}
+
+/// Whether `all` are the shares of exactly these.
+fn just(all: [(u8, Vec<u8>)], ids: Vec<u8>, but: u8) -> bool {
+    let n: u64 = 0
+    for id in ids { if id != but { n += 1; let there = false; for p in all { if p.0 == id { there = true } }; if !there { return false } } }
+    all.len == n
+}
+
+fn put_part(mut o: app.link.Out, s: app.stored.Stored) needs { key_shares.Vc } {
+    let p = try { app.setup.own_part(s.vault, s.share)? } catch { _ => return }
+    defer p.zeroize()
+    o.bytes("partial", p)
+}
+
+/// The vault opens here by the first of the others' parts that fits, or is left locked.
+fn Exporting.open(mut x: Exporting) needs { key_shares.Vc } {
+    for t in x.theirs {
+        x.unlocked = try { app.setup.open(x.stored.vault, x.stored.share, t)? } catch { _ => 0 }
+        if x.unlocked != 0 { break }
+    }
+    app.keys.wipe_all(mut x.theirs)
+    x.theirs = []
+    x.step = .Done
+}
+
+// ------------------------------------------------------------------- the host
+
+fn peers(s: app.stored.Stored) -> std.bytes.Bytes {
+    let all: Vec<Vec<u8>> = []
+    for r in s.roster { if r.0 != s.device { all.push(r.1.clone()) } }
+    app.pair.allowed(.Some(all))
+}
+
+/// `stored`: the vault as its slot has it, the run's from here on. `passphrase` "": the key goes into a picture.
+pub fn host(move stored: app.stored.Stored, passphrase: str, called: str) -> Exporting needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let x = Exporting { step: .Code, host: true, stored: move stored, picture: passphrase.is_empty(), passphrase: vault.text.own(passphrase), called: called.clone(), host_called: called.clone() }
+    errdefer x.end()
+    x.host_id = x.stored.device
+    x.ids = ids_of(x.stored)
+    if x.ids.len() < 2 || x.ids.len() > 3 || !x.ids.contains(x.host_id) { fail say("unknown device") }
+    if !x.picture && app.keys.problem(passphrase, x.stored.name).is_some() { fail say("passphrase") }
+    x.with(x.host_id, called)
+    x.sides.push(app.pair.offer(app.pair.UNLOCK, x.stored.name)?)
+    x
+}
+
+fn Exporting.here(mut x: Exporting, at: u64, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    x.sides[at].hello(m, peers(x.stored))?
+    let id: u8 = 0
+    for r in x.stored.roster { if app.pair.same(r.1, x.sides[at].pin) { id = r.0 } }
+    if id == 0 || id == x.host_id { x.sides[at].fail_with("unknown device"); fail say("unknown device") }
+    if x.who.contains(id) { x.sides[at].fail_with("scan with the third device"); fail say(SAME_DEVICE) }
+    x.who.push(id)
+    let o = app.link.message("emergency_request")
+    o.bytes("challenge", challenge(x.stored)?)
+    o.text("host", x.called)
+    x.sides[at].ch.send(move o)?
+    x.step = .Ready
+}
+
+fn Exporting.is_ready(mut x: Exporting, m: app.link.In) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "emergency_ready")?
+    let id = x.who[x.who.len() - 1]
+    x.with(id, name_of(x.stored, id))
+    if x.sides.len() + 1 < x.ids.len() {
+        x.sides.push(app.pair.offer(app.pair.UNLOCK, x.stored.name)?)
+        x.step = .Code
+        return
+    }
+    x.old_public = app.adding.public_shares(x.stored.share)?
+    for s in mut x.sides {
+        let d = app.link.message("emergency_deal")
+        d.bytes("public_shares", x.old_public)
+        d.raw("participants", std.bytes.of_str(numbers(x.ids)))
+        s.ch.send(move d)?
+    }
+    x.deal()?
+    x.heard = 0
+    x.step = .Deals
+}
+fn numbers(ids: [u8]) -> str { let t: Vec<str> = []; for i in ids { t.push("$i") }; "[${std.text.join(t, ",")}]" }
+
+fn Exporting.all(x: Exporting) -> bool { x.heard == (1u64 << x.sides.len()) - 1 }
+fn Exporting.first_of(mut x: Exporting, at: u64, m: app.link.In) fails { app.call.Fault } { if x.heard & (1u64 << at) != 0 { fail app.pair.unexpected(m) }; x.heard |= 1u64 << at }
+
+fn Exporting.dealt(mut x: Exporting, at: u64, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    want(m, "dealing")?
+    x.first_of(at, m)?
+    let id = x.who[at]
+    x.dealings.push((id, m.bytes("dealing")?))
+    let theirs = m.map("shares")?
+    defer wipe_map(mut theirs)
+    if !just(theirs, x.members, id) { fail no("shares") }
+    for p in theirs { x.shares.push((p.0, id, p.1.clone())) }
+    if !x.all() { return }
+    std.slice.sort_by(mut x.dealings, |a, b| a.0.cmp(b.0))
+    for i in 0..x.sides.len() {
+        let d = app.link.message("dealings")
+        d.map("dealings", x.dealings)
+        put_shares(mut d, x.shares, x.who[i], x.host_id)
+        x.sides[i].ch.send(move d)?
+    }
+    x.heard = 0
+    x.step = .Shares
+}
+
+/// Each guest holds its new share. This device's, and the key's: the decoy vault makes its own as well, for the same question, and keeps none.
+fn Exporting.holds(mut x: Exporting, at: u64, m: app.link.In) fails { app.call.Fault } {
+    want(m, "ready")?
+    x.first_of(at, m)?
+    let key = app.keys.public_key(x.stored.share)?
+    if m.bytes("vault_key")? != key { fail no("vault key") }
+    if !x.all() { return }
+    x.share = x.finalize(x.host_id)?
+    if app.adding.loses_root(x.stored.share, x.share)? { x.step = .Ask; return }
+    x.make_key()?
+}
+
+fn Exporting.make_key(mut x: Exporting) fails { app.call.Fault } {
+    if !x.stored.decoy {
+        x.key = x.finalize(emergency.EMERGENCY_ID)?
+        if app.keys.public_key(x.share)? != app.keys.public_key(x.stored.share)? { fail no("vault key") }
+    }
+    wipe_shares(mut x.shares)
+    x.step = .Seal
+}
+
+/// Continue, on the question about SSH keys.
+pub fn Exporting.go_on(mut x: Exporting) needs { app.link.Link } fails { app.call.Fault } {
+    if x.step != .Ask { return }
+    if x.host { x.make_key()? } else { x.say_ready()? }
+}
+
+/// What a job needs to seal the key. SECRET: `end` it. `share` 0: the decoy's, which seals nothing.
+pub struct Seal { share: u64, epoch: u32, picture: bool, passphrase: str, name: str }
+pub struct Sealed { code: str = "", hidden: u64 = 0, sealed: Vec<u8> = [] }
+pub fn Seal.end(mut j: Seal) { app.call.end(j.share); j.share = 0; std.text.zeroize(mut j.passphrase); std.text.zeroize(mut j.name) }
+pub fn Sealed.end(mut j: Sealed) { app.call.end(j.hidden); j.hidden = 0; std.text.zeroize(mut j.code) }
+
+/// Once: the job has the key's share from here on.
+pub fn Exporting.to_seal(mut x: Exporting) -> Option<Seal> fails { app.call.Fault } {
+    if x.step != .Seal || x.sealing { return .None }
+    x.sealing = true
+    let j = Seal { share: std.mem.replace(mut x.key, 0), epoch: x.stored.epoch()? + 1, picture: x.picture, passphrase: vault.text.own(x.passphrase), name: vault.text.own(x.stored.name) }
+    std.text.zeroize(mut x.passphrase)
+    x.passphrase = ""
+    .Some(j)
+}
+
+/// `EmergencyKeys.seal`, or a picture's key with the share sealed under it. On a job's thread.
+pub fn seal(move j: Seal) -> Sealed needs { key_shares.Vc } fails { app.call.Fault } {
+    let j = move j
+    defer j.end()
+    if !j.picture {
+        return Sealed { code: if j.share == 0 { app.call.text(1024, |mut out| mac.emergency.vb_mac_decoy_emergency_key(j.epoch.to_u64(), j.passphrase, j.name, mut out))? } else { app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(j.share, j.passphrase, j.name, mut out))? } }
+    }
+    let s = Sealed {}
+    errdefer s.end()
+    if j.share == 0 {
+        s.hidden = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_decoy(mut out))?
+        s.sealed = app.call.plain(1024, |mut out| mac.emergency.vb_mac_emergency_decoy_sealed(mut out))?
+    } else {
+        s.hidden = app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_new(mut out))?
+        s.sealed = app.call.bytes(1024, |mut out| mac.emergency.vb_mac_hidden_picture_seal(s.hidden, j.share, mut out))?
+    }
+    s
+}
+
+/// The key is sealed, so nothing can fail after. The guests save on the commit, and this device at once, with nothing between: a run that is left can no
+/// longer leave them on the new key and this one on the old. The share from before stays until each of them says it saved.
+pub fn Exporting.commit(mut x: Exporting, move s: Sealed, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let s = move s
+    if x.step != .Seal { s.end(); return }
+    x.code = std.mem.replace(mut s.code, "")
+    x.hidden = std.mem.replace(mut s.hidden, 0)
+    if x.hidden != 0 && !x.stored.decoy {
+        let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(x.share, s.sealed, mut out))?
+        app.call.end(x.share)
+        x.share = with
+    }
+    x.heard = 0
+    for i in 0..x.sides.len() {
+        let c = app.link.message("emergency_commit")
+        if x.hidden != 0 { c.bytes("sealed_key", s.sealed) }
+        let sent: Result<(), app.call.Fault> = try x.sides[i].ch.send(move c)
+        if sent is .Err(_) { x.gone(i) }
+    }
+    if x.all() { fail say("cancelled") }
+    // From here on nothing ends the run but its end: one of them may have saved.
+    x.committed = true
+    x.stored.new_keys(std.mem.replace(mut x.share, 0), x.stored.roster.clone(), x.who.clone(), x.two())?
+    x.until = now + SAVED_WITHIN
+    x.step = .Saves
+}
+
+fn Exporting.gone(mut x: Exporting, at: u64) needs { app.link.Link } { x.heard |= 1u64 << at; x.silent.push(x.who[at]); x.sides[at].fail_with("not confirmed") }
+
+/// Hears every guest out: one that goes, or says nothing in time, has not confirmed.
+fn Exporting.hear_saves(mut x: Exporting, now: u64) -> bool needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    for i in 0..x.sides.len() {
+        if x.heard & (1u64 << i) != 0 { continue }
+        let came: Result<Option<app.link.In>, app.call.Fault> = try x.sides[i].ch.next()
+        let good = false
+        match move came {
+            .Ok(.None) => if now < x.until { continue }
+            .Ok(.Some(got)) => {
+                let m = move got
+                defer m.wipe()
+                if m.t() == "saved" { good = true; if m.has("partial") { try { x.theirs.push(m.bytes("partial")?) } catch { _ => () } } }
+            }
+            .Err(_) => ()
+        }
+        if good {
+            x.heard |= 1u64 << i
+            // Not written: the share from before stays beside the new one, and that is all.
+            if !x.stored.decoy { let _ = try x.stored.confirmed(.Some([x.who[i]])) }
+        } else { x.gone(i) }
+        if x.all() { x.tell_done()? }
+        return true
+    }
+    false
+}
+
+/// Every device that saved shows the key too. `all` false: one did not, so each keeps its share from before.
+fn Exporting.tell_done(mut x: Exporting) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    std.slice.sort_by(mut x.silent, |a, b| a.cmp(b))
+    for i in 0..x.sides.len() {
+        if x.silent.contains(x.who[i]) { continue }
+        let d = app.link.message("done")
+        put_part(mut d, x.stored)
+        if x.hidden != 0 {
+            let k = app.call.plain(256, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(x.hidden, mut out))?
+            defer k.zeroize()
+            d.bytes("picture_key", k)
+        } else {
+            let k = std.bytes.Bytes.with_capacity(2048)
+            defer k.zeroize()
+            k.push_str("{\"qr\":")
+            std.json.push_str(mut k, x.code)
+            k.push_byte('}')
+            d.raw("key", k)
+        }
+        if !x.silent.is_empty() { d.raw("all", std.bytes.of_str("false")) }
+        // It has saved: whether it hears this changes nothing here.
+        let _ = try x.sides[i].ch.send(move d)
+    }
+    x.open()
+}
+
+// ------------------------------------------------------------------- a guest
+
+/// `emergency_request` came where an unlock was expected, by `side`, from the vault's device `from`. The vault and the side are the run's from here on.
+pub fn guest(move stored: app.stored.Stored, move side: app.pair.Side, from: u8, m: app.link.In, called: str) -> Exporting needs { app.link.Link } fails { app.call.Fault } {
+    let x = Exporting { step: .Deal, stored: move stored, called: called.clone(), host_id: from }
+    x.sides.push(move side)
+    errdefer x.end()
+    if from == x.stored.device || from == 0 { fail app.pair.unexpected(m) }
+    if m.bytes("challenge")? != challenge(x.stored)? { fail say("Not your vault") }
+    x.host_called = app.link.clean(m.maybe("host") ?? "")
+    if x.host_called.is_empty() { x.host_called = name_of(x.stored, from) }
+    x.with(from, x.host_called)
+    x.with(x.stored.device, called)
+    x.sides[0].ch.send(app.link.message("emergency_ready"))?
+    x
+}
+
+fn Exporting.asked_to_deal(mut x: Exporting, m: app.link.In) needs { app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "emergency_deal")?
+    // The deal comes once every device has scanned.
+    for id in ids_of(x.stored) { let there = false; for j in x.joined { if j.0 == id { there = true } }; if !there { x.with(id, name_of(x.stored, id)) } }
+    x.old_public = app.adding.public_shares(x.stored.share)?
+    if m.bytes("public_shares")? != x.old_public { fail no("public shares") }
+    let ids: Vec<u8> = [1, 2, 3]
+    if m.has("participants") {
+        let .Some(list) = m.numbers("participants") else { fail bad("participants") }
+        ids = []
+        for n in list { if n < 1 || n > 3 || (!ids.is_empty() && ids[ids.len() - 1].to_u64() >= n) { fail bad("participants") }; ids.push(n.to_u8()) }
+    }
+    if ids.len() < 2 || !ids.contains(x.stored.device) || !ids.contains(x.host_id) { fail no("participants") }
+    x.ids = ids
+    x.deal()?
+    let d = app.link.message("dealing")
+    d.bytes("dealing", x.dealings[0].1)
+    put_shares(mut d, x.shares, 0, x.stored.device)
+    x.sides[0].ch.send(move d)?
+    x.step = .Dealings
+}
+
+fn Exporting.took_dealings(mut x: Exporting, m: app.link.In) needs { app.link.Link } fails { app.call.Fault } {
+    want(m, "dealings")?
+    let me = x.stored.device
+    let all = m.map("dealings")?
+    let theirs = m.map("shares")?
+    defer wipe_map(mut theirs)
+    let own: Vec<u8> = []
+    for d in all { if d.0 == me { own = d.1.clone() } }
+    if !just(all, x.ids, 0) || own != x.dealings[0].1 || !just(theirs, x.ids, me) { fail no("dealings") }
+    x.dealings = all
+    x.shares.retain { s => s.0 == me }
+    for p in theirs { x.shares.push((me, p.0, p.1.clone())) }
+    x.share = x.finalize(me)?
+    wipe_shares(mut x.shares)
+    // Before `ready`: without it the host sends no commit, and nobody saves.
+    if app.adding.loses_root(x.stored.share, x.share)? { x.step = .Ask; return }
+    x.say_ready()?
+}
+
+fn Exporting.say_ready(mut x: Exporting) needs { app.link.Link } fails { app.call.Fault } {
+    let r = app.link.message("ready")
+    r.bytes("vault_key", app.keys.public_key(x.share)?)
+    x.sides[0].ch.send(move r)?
+    x.step = .Commit
+}
+
+/// Saves on the host's word; the decoy vault saves nothing. The share from before stays until the host's `done`.
+fn Exporting.commits(mut x: Exporting, m: app.link.In, now: u64) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "emergency_commit")?
+    if m.has("sealed_key") {
+        let sealed = m.bytes("sealed_key")?
+        let with = app.call.made(|mut out| mac.key.vb_mac_key_share_with_sealed_key(x.share, sealed, mut out))?
+        app.call.end(x.share)
+        x.share = with
+    }
+    if !x.stored.decoy {
+        let others = x.ids.clone()
+        let me = x.stored.device
+        others.retain { i => i != me }
+        x.stored.new_keys(std.mem.replace(mut x.share, 0), x.stored.roster.clone(), others, false)?
+        x.committed = true
+    }
+    let s = app.link.message("saved")
+    put_part(mut s, x.stored)
+    x.sides[0].ch.send(move s)?
+    x.until = now + DONE_WITHIN
+    x.step = .Last
+}
+
+fn Exporting.last(mut x: Exporting, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    want(m, "done")?
+    let all = if m.raw("all") is .Some(b) { !std.bytes.eq(b, std.bytes.of_str("false")) } else { true }
+    if !x.stored.decoy && all { x.stored.confirmed(.None)? }
+    if m.has("partial") { try { x.theirs.push(m.bytes("partial")?) } catch { _ => () } }
+    // It is saved already: a key that does not read is not shown, but the export stands.
+    if m.has("picture_key") {
+        let k = m.bytes("picture_key") ?? []
+        defer k.zeroize()
+        x.hidden = try { app.call.made(|mut out| mac.emergency.vb_mac_hidden_picture_from_bytes(k, mut out))? } catch { app.call.Fault { .. } => 0 }
+    }
+    if x.hidden == 0 && m.raw("key") is .Some(b) {
+        let raw = b
+        defer raw.zeroize()
+        let k = app.link.read(raw) ?? app.link.In {}
+        defer k.wipe()
+        let t = k.maybe("qr") ?? ""
+        if app.keys.is_code(t) { x.code = vault.text.own(t) }
+        std.text.zeroize(mut t)
+    }
+    x.open()
+}
+
+// ------------------------------------------------------------------ each step
+
+/// Takes what has come, one message. False: none has.
+pub fn Exporting.take(mut x: Exporting, now: u64) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if x.step == .Done || x.step == .Off { return false }
+    if x.step == .Saves { return x.hear_saves(now)? }
+    for i in 0..x.sides.len() {
+        let came = x.sides[i].ch.next()?
+        let .Some(got) = move came else { continue }
+        let m = move got
+        defer m.wipe()
+        // While the third device is waited for the second says nothing.
+        if (x.step == .Code || x.step == .Ready) && i + 1 < x.sides.len() { fail app.pair.unexpected(m) }
+        match x.step {
+            .Code => x.here(i, m)?,
+            .Ready => x.is_ready(m)?,
+            .Deals => x.dealt(i, m)?,
+            .Shares => x.holds(i, m)?,
+            .Deal => x.asked_to_deal(m)?,
+            .Dealings => x.took_dealings(m)?,
+            .Commit => x.commits(m, now)?,
+            .Last => x.last(m)?,
+            // `Ask` and `Seal`: nobody has anything to say.
+            _ => fail app.pair.unexpected(m),
+        }
+        return true
+    }
+    if x.until != 0 && now >= x.until { fail say(app.adding.NO_ANSWER) }
+    false
+}

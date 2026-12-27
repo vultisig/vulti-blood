@@ -327,12 +327,14 @@ pub enum Then {
     Answer { qr: str, route: str, name: str }
     /// "Get shared logins?"
     Shared { qr: str, route: str }
+    System { then: app.system.Then }
 }
 
 pub fn drop_then(move t: Then) {
     match move t {
         .Create { name } | .AddDevice { name, .. } | .Rename { name } | .ShowCode { name } => { let n = move name; std.text.zeroize(mut n) }
         .AddWithKey { key } => app.call.end(key),
+        .System { then } => app.system.drop_then(move then),
         .Shared { qr, route } => { let (q, r) = (move qr, move route); std.text.zeroize(mut q); std.text.zeroize(mut r) }
         .Answer { qr, route, name } => { let (q, r, n) = (move qr, move route, move name); std.text.zeroize(mut q); std.text.zeroize(mut r); std.text.zeroize(mut n) }
     }
@@ -521,7 +523,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
     s.sharing.busy = false
     if d is .RestoreFile { s.restore_file(); return }
     if d is .ChooseImage { choose_image(mut s); return }
-    if d is .GoOn { s.root_go_on(); return }
+    if d is .GoOn { if !app.system.export_goes_on(mut s) { s.root_go_on() }; return }
     if d is .Refresh { yes } { s.answer_refresh(yes); return }
     if d is .LinkCode { let went: Result<(), app.call.Fault> = try s.show_link_code(); if went is .Err(e) { let why = s.said(e); s.fail(why) }; return }
     if !s.open.there() { return }
@@ -842,6 +844,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.poll_setup()
     s.poll_adding()
     s.poll_renaming()
+    app.system.poll_export(mut s)
     app.joined.poll(mut s)
     app.share.poll(mut s)
     // One change of the vault at a time: the rest is the next round's.
@@ -912,7 +915,7 @@ fn name_folder(mut s: app.App) {
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || app.auto.moves(s) }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || app.auto.moves(s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
