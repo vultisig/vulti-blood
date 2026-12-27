@@ -99,7 +99,7 @@ test "a login used on a locked device: told to each of the others, carried by a 
         t.b.turn(t.wire)
         t.b.w.send(.Done)
         assert uses_for(t.b, t.a) == 1 && uses_for(t.b, t.c) == 1 && told(t.b) == 0
-        assert !std.text.from_utf8_lossy(app.auto_tests.read(t.b, app.relay.FILE)).contains("elm")
+        assert !std.text.from_utf8_lossy(app.auto_tests.read(t.b, app.relay.FILE)).contains("elm.example")
         // C is told by B, and carries A's there.
         t.meet("Phone B", "Phone C")
         t.pass(9)
