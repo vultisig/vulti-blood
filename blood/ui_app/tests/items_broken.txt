@@ -56,7 +56,7 @@ scan: any form is filled from any picture~app/screens/scan.blood~s/{ turn == s.i
 scan: what is typed is overwritten~app/screens/scan.blood~s/if s.fields\[SITE\].value.trim().is_empty() \&\& !code.issuer/if !code.issuer/~a setup code from a picture
 scan: only a small link is one~app/screens/scan.blood~s/t\[0..10\].lower() == "otpauth:\/\/"/t.starts_with("otpauth:\/\/")/~a setup code from a picture
 scan: the card's number stays hidden from its owner~app/screens/scan.blood~s/if s.fill_field("number", c.number) is .Some(at) { .* }$/ }/~a card's photo: its number
-scan: an open network keeps the old password~app/screens/scan.blood~s/            let _ = s.fill_field(k, v)$/            if !v.is_empty() { let _ = s.fill_field(k, v) }/~a Wi-Fi code
+scan: an open network keeps the old password~app/screens/scan.blood~s/for k in \["ssid", "password"\] {/for k in ["ssid"] {/~a Wi-Fi code
 scan: a picture scanned twice counts twice~app/screens/scan.blood~s/if !b.2.contains(got.0) { b.2.push(got.0) }/b.2.push(got.0)/~codes from pictures
 scan: the same code twice~app/screens/scan.blood~s/if same_code(c, f) { there = true }//~codes from pictures
 scan: the second question fails at once~app/jobs.blood~/if s.asks\[i\].job.is_some() { i += 1; continue }/d~a Wi-Fi code

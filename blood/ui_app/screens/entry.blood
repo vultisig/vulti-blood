@@ -7,6 +7,7 @@ namespace app
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     let sheet = s.sheet_page().is_some()
     v.col("over", ui.Box.fill()) { mut v =>
+        if sheet { v.describe_dialog(); v.describe_name(title) }
         // In a sheet the bar is macOS's, 48 with the line under it.
         let bar = if sheet { v.style(ui.Style { bg: .Some(c.raised) }) } else { ui.StyleId.none() }
         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP - 1.0 } else { 52.0 } }, gap: 10.0, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 12.0 } else { 48.0 } } else { s.bar_left() }, top: 0.0, right: 16.0, bottom: 0.0 } }) { mut v =>
@@ -147,12 +148,21 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.sheet_wide() }, h: if high > 0.0 { .Fixed { pt: std.num.min(high, most) } } else { .Hug } }) { mut v =>
             v.describe_dialog()
-            if !title.is_empty() { v.describe_name(title) }
+            v.describe_name(if title.is_empty() { unseen_title(s) } else { title })
             v.key(.Escape, ui.Mods {}, .Cancel)
             sheet_top(mut v, title, s.sheet_wide() - 68.0, c)
             v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
             sheet_end(mut v, c) { mut v => buttons(mut v) }
         }
+    }
+}
+
+/// What a screen reader calls a sheet that shows no title.
+fn unseen_title(s: App) -> str {
+    match s.sheet {
+        .Items { sheet: .WifiCode { .. } } => s.t("Vulti code")
+        .Items { sheet: .File { id } } => if id.is_empty() { s.t("Add file") } else { s.t("Edit") }
+        _ => s.t("Edit")
     }
 }
 
@@ -177,11 +187,12 @@ fn word_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// A panel of its own look, no more than a title and what is in it (`InboxView`).
 @inline
-fn panel(mut v: ui.View<Msg>, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+fn panel(mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
     over_all(mut v) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, pad: ui.Insets.all(20.0) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, gap: 14.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(name)
             v.key(.Escape, ui.Mods {}, .Cancel)
             body(mut v)
         }
@@ -375,7 +386,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.col("pages", ui.Box { style: dim, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND, clip_children: true })
                 v.col("panel", ui.Box { style: st, w: .Fixed { pt: s.page_wide() }, h: .Fixed { pt: s.page_high() } }) { mut v =>
-                    v.describe_dialog()
+                    // `over` says that it is a dialog, and its name.
                     // The keys of the window under it do not come through the shade.
                     v.key(.Escape, ui.Mods {}, .Escape)
                     if s.path.len() == 1 { v.key(.Enter, ui.Mods {}, .PageDone) }

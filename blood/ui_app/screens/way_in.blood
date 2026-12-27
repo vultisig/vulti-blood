@@ -376,6 +376,7 @@ fn draw_big(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.on_click(.Big { on: false })
         v.describe_dialog()
+        v.describe_name(s.t(if s.screen == .EmergencyPicture { "Your picture key" } else { "Vulti code" }))
     }
 }
 

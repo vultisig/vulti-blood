@@ -143,7 +143,7 @@ const ACTIVITY_SHOWN: u64 = 5
 
 fn draw_inbox(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let .Some(i) = s.sharing.inbox else { return }
-    panel(mut v, s.wide(420.0), c) { mut v =>
+    panel(mut v, s.t("Inbox"), s.wide(420.0), c) { mut v =>
         app.look.guide(mut v, s.t("Inbox"), "", c)
         // 600 with its button, as there, or what the window has.
         v.scroll("rows", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 32.0, 600.0) - 160.0, 120.0) }, gap: 22.0 }) { mut v =>
