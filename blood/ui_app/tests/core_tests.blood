@@ -83,42 +83,116 @@ fn opens(name: str, code: u64) -> app.session.Open needs { app.device.Disk, app.
     app.keys.enter(move v, u, T0 + 9)?
 }
 
-/// INTERIM, for the owner to decide: in the Swift app Delete vault in the decoy removes every vault of the device
-/// (`deleteEverything`, Storage.swift:791; docs/SPEC.md 6.32 "Delete vault pressed in the decoy"). Until that is
-/// decided for this app nothing of the main vault is touched from the decoy: neither half of it, as it was before.
-test "Delete vault: from the decoy the main vault stays whole; of the main vault all goes" {
-    let b = app.items_tests.bench()?
-    defer b.end()
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
-        let f = app.stored.find(NAME)?
-        let a = app.keys.alone(NAME, f.slot, f.decoy_slot, T0)?
-        let code = app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?
+/// A device with the vault NAME and another, each with a login; the main one, which is NAME, has a file, what Get finds and a save that waits.
+/// The codes of both.
+fn two_vaults() -> (u64, u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let codes: Vec<u64> = []
+    for name in ["blood test two", NAME] {
+        // `find` would give the decoy for a name that no vault here has.
+        let a = app.keys.alone(name, app.stored.slot_for(name)?, app.stored.slot_of_decoy()?, T0)?
+        codes.push(app.keys.open_code(a.seal_code(PHRASE)?, PHRASE)?)
         let o = a.commit(T0)?
         a.end()
         o.save(login("www.amber.example", "ada", "Test-1!amber lamp", "", T0 + 5)?, T0 + 5)?
-        o.end()
-        for name in ["some other name", NAME] {
-            let decoy = name != NAME
-            let s = app.App.new(app.words.Words.english())
-            s.load()
-            s.open = opens(name, code)?
-            s.screen = .Unlocked
-            assert s.open.stored.decoy == decoy && s.has_main
-            let before = app.device.Disk.read(app.stored.MAIN)
-            let slots = app.device.Disk.names("slots").len()
-            s.todo.push(.DeleteVault)
-            app.work(mut s)
-            assert !s.open.there() && s.screen == .Locked && s.has_main == decoy && app.stored.has_main() == decoy
-            assert app.device.Disk.names("slots").len() == slots
-            if decoy {
-                assert app.device.Disk.read(app.stored.MAIN) == before && app.stored.main_one_device() && s.main_one
-                let m = opens(NAME, code)?
-                assert !m.stored.decoy && m.contents.entries.len() == 1 && m.contents.entries[0].password == "Test-1!amber lamp"
-                m.end()
-            } else { assert (try { let m = opens(NAME, code)?; m.end(); "" } catch { e => e.why }) == "no vault" }
-            s.end_app()
+        if name == NAME {
+            let m = app.quick.memo(o.unlocked)?
+            let w = app.quick.work_of(o, m)
+            app.quick.rebuild(w)?
+            w.wipe()
+            app.call.end(m)
         }
-        app.call.end(code)
+        o.end()
+    }
+    let _ = app.inbox.add(login("elm.example", "bob", "Test-1!waits", "", T0 + 6)?, app.device.Keys.public(), T0 + 6)?
+    assert app.device.Disk.write("blobs/00112233445566778899aabbccddeeff", [1, 2, 3])
+    (codes[1], codes[0])
+}
+fn at(name: str, code: u64) -> app.App needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let s = app.App.new(app.words.Words.english())
+    s.load()
+    s.open = opens(name, code)?
+    s.screen = .Unlocked
+    s
+}
+fn gone(name: str, code: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } { (try { let m = opens(name, code)?; m.end(); "" } catch { e => e.why }) == "no vault" }
+
+/// Decision 42; `deleteEverything`, Storage.swift:791; docs/SPEC.md 6.32; the Swift's own test, DecoyTest.swift:145-151.
+test "Delete vault in the decoy: every vault of the device goes, with all that is theirs, and fillers alone are left" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+        let (one, two) = two_vaults()?
+        assert app.inbox.waiting() == 1 && app.device.Disk.read(app.quick.STORE).is_some()
+        let old = app.device.Disk.names("slots")
+        let s = at("some other name", one)?
+        assert s.open.stored.decoy && s.has_main
+        s.todo.push(.DeleteVault)
+        app.work(mut s)
+        assert !s.open.there() && s.screen == .Locked && s.error.is_empty() && !s.has_main && !app.stored.has_main() && app.stored.has_no_vault()
+        // No slot of before, and as many as a new device has.
+        let left = app.device.Disk.names("slots")
+        assert left.len() >= 5 && left.len() <= 11
+        for n in left { assert !old.contains(n) }
+        assert gone(NAME, one) && gone("blood test two", two) && gone("some other name", one)
+        assert app.device.Disk.names("blobs").is_empty() && app.device.Disk.names(app.inbox.FOLDER).is_empty()
+        for f in [app.quick.STORE, app.stored.MAIN, app.stored.ROSTER, app.beside.LOG, app.beside.ROSTER, app.lockbox.BOX, app.fill.CODES_OUT] { assert app.device.Disk.read(f).is_none() }
+        // A new vault can be made here at once.
+        let f = app.stored.find(NAME)?
+        assert f.vault.is_none()
+        app.call.end(f.slot)
+        app.call.end(f.decoy_slot)
+        s.end_app()
+        app.call.end(one)
+        app.call.end(two)
+    }
+}
+
+test "Delete vault in the decoy that the disk refuses is told, and never said to be done" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+        let (one, two) = two_vaults()?
+        let s = at("some other name", one)?
+        s.todo.push(.DeleteVault)
+        // It removes nothing and writes nothing.
+        provide { Stuck(b.files) } { provide { app.Inline(b.waiting) } { app.work(mut s) } }
+        assert !s.error.is_empty() && s.has_main && app.stored.has_main()
+        let m = opens(NAME, one)?
+        assert m.contents.entries.len() == 1
+        m.end()
+        s.end_app()
+        app.call.end(one)
+        app.call.end(two)
+    }
+}
+/// A disk that reads, and removes and writes nothing.
+layer Stuck(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn changed(_name: str) -> u64 { 0 }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) { }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+}
+
+test "Delete vault: that vault goes, and another of the device stays" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 9) } {
+        let (one, two) = two_vaults()?
+        let s = at(NAME, one)?
+        // Its decoy's slot is not there: no filler comes for it.
+        app.device.Disk.remove(app.stored.file_of(s.open.stored.decoy_slot)?)
+        let slots = app.device.Disk.names("slots").len()
+        s.todo.push(.DeleteVault)
+        app.work(mut s)
+        assert !s.open.there() && s.screen == .Locked && s.error.is_empty() && app.device.Disk.names("slots").len() == slots
+        assert gone(NAME, one)
+        let m = opens("blood test two", two)?
+        assert !m.stored.decoy && m.contents.entries.len() == 1
+        m.end()
+        s.end_app()
+        app.call.end(one)
+        app.call.end(two)
     }
 }
 

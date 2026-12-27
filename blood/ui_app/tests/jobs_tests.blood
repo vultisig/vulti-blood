@@ -384,3 +384,19 @@ test "the lock screen's frame: the texts of those before it are overwritten, onc
         s.end_app()
     }
 }
+
+test "a window at rest after an unlock: each tick is a turn until the locked device's activity is read, and none after" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let s = provide { app.device.Fixed(1766700100) } { app.screens_tests.full(0)? }
+        let (turns, second) = (0u64, 0u64)
+        // As the window's loop does it: a tick a second, and work only when it looks.
+        while second < 30 {
+            if s.looks() { turns += 1; provide { app.device.Fixed(1766700100 + second) } { app.work(mut s) } }
+            second += 1
+        }
+        assert s.system.boxed == s.open.unlocked && !s.looks() && turns < 10
+        provide { app.device.Fixed(1766700200) } { s.end_app() }
+    }
+}
