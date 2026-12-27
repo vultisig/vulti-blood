@@ -794,6 +794,17 @@ to after "the log and the vault ended"; meanwhile `heap -s <pid> | head -40` and
 and how many; with `MallocStackLogging=1` also `malloc_history <pid> -allBySize | head -60`. On Linux it is 0.2 MB
 with any thread count, so it is macOS or the 0.0.23 runtime.
 
+**82. Three devices again, and the harness's own Bonjour type (2026-12-27, from networking, after road-mac-2.md).**
+(a) `trio.sh` 5 times from main `b53a0f06` or later (rebuild first), with `VULTI_STAMPS=1`, keeping all nine
+programs' logs: two faults that fit the hang are mended (the port of a name announced again within a second of its
+goodbye was never asked again; a host that ended after the hello without a word blocked its name for the next
+device). Not proven to be the cause; the 66 ms are not explained. Page `reports/net/trio-hang.md`.
+(b) BEFORE any rerun of the released app's Swift test harness with `--auto`: apply `reports/net/harness-type.patch`
+(how: `reports/net/harness-type.md`; applies at 3f6bfc16; type `_vbharness._tcp` for the VultiHarness target alone;
+never compiled). Before the first run `strings VultiHarness | grep -c '_vulti\._tcp'` must say 0.
+(c) `reports/net/nearby-copies.patch` for `mac/ui-shell/nearby/broken-copies.sh`: without it one copy breaks a line
+that is gone and the script fails.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
