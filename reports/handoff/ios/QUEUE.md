@@ -26,7 +26,7 @@ Xcode project and works it in a simulator by a script, with pictures. Nothing si
 `BloodView.m`, `main.m` and `drive.m` have never met Apple's compiler: expect errors, send each whole, and mend what is
 plainly a slip (say what you changed). Report `reports/handoff/ios/sim-1.md` with the pictures. BEFORE entry 3.
 
-**3. The watch on the simulator (2026-12-27).** Entry A of `reports/watch/mac-entries.md` (main cc84810 or later):
+**3. ON HOLD, do not start: the watch on the simulator (2026-12-27).** The watch targets need the fork's 0.0.25 compiler, which is not yet called whole; I lift the hold here. When lifted: Entry A of `reports/watch/mac-entries.md` (main cc84810 or later):
 the commands are there. Build, size (the released watch program against the one over the Blood core: the link map),
 speed, screens, with an iPhone simulator beside it. Nothing signed. Its scripts `drop-in.sh` and `speed.sh` have never
 run on a Mac: every error whole. Report `reports/handoff/ios/watch-1.md`. After entry 2.
