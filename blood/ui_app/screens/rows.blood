@@ -26,7 +26,7 @@ fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, 
 @inline
 fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack(key, ui.Box { h: .Fixed { pt: h } }) { mut v =>
-        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radius: 6.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.row("face", ui.Box { h: .Fill, gap: gap, align: .Center }) { mut v => body(mut v) }
     }

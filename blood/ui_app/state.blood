@@ -1201,7 +1201,8 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").ch
 
 /// The + over the list.
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("top").child("find").child("q") }
+pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("field").child("site") }
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("top").child("find").child("in").child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {
@@ -1234,6 +1235,11 @@ pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }
     s.hide()
+}
+
+/// A button of the Swift app does not take the focus from the field: back to it as the pointer lets go of Get.
+fn back_to_get(mut s: App, mut c: ui.Cmds<Msg>) {
+    if s.screen == .Locked && s.sheet == .None && !s.fields[GET].value.is_empty() { s.items.typing = .Some(PLAIN + GET); c.focus(s.get_id()) }
 }
 
 /// Get; `decoy`: it was held.

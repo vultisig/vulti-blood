@@ -55,6 +55,9 @@ fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
     // Each one's own help.
     app.system.help_button(s, mut v, if s.pill_on(app.listing.ALL) { .Vault } else if s.pill_on(app.listing.DECOY) { .Decoy } else { .Sharing }, c)
+    // It hears for itself, or a press of any other thing of the list would dim it.
+    v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
+    v.no_tab_stop()
 }
 
 /// `Picker` with `.segmented`: 24 high, its segments `wide` each, a point between them.
@@ -68,7 +71,7 @@ fn segments(mut v: ui.View<Msg>, key: str, wide: f32, n: u64, c: app.look.Ink, o
 fn segment(mut v: ui.View<Msg>, i: u64, wide: f32, said: str, on: bool, line: bool, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack_ix(i, ui.Box { w: .Fixed { pt: wide }, h: .Fill, pad: ui.Insets { left: if i > 0 { 1.0 } else { 0.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
         let bg = if on { c.picked } else { ui.Color.clear() }
-        v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { c.word.with_alpha(0.08) }), color: .Some(ui.Color.clear()) }), move msg)
+        v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(bg), hover_bg: .Some(bg), pressed_bg: .Some(if on { bg } else { app.look.plain(c.text.r > 0.5, c.track, 0.186) }), color: .Some(ui.Color.clear()) }), move msg)
         v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
         v.describe_role(.RadioButton)
         if line { v.col("line", ui.Box { h: .Fill, justify: .Center }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.notch) }), w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 14.0 } }); v.decorative() } }

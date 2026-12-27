@@ -16,7 +16,7 @@ fn sheet_ink(s: App, c: app.look.Ink) -> ui.Color { if s.dark { bar_ink(s, c) } 
 fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, menu: bool = false) {
     let wide: f32 = if sign.is_empty() { v.measure_text(name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD)) + 16.0 } else { 36.0 }
     v.stack(key, ui.Box.fixed(wide, 36.0)) { mut v =>
-        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)), ..glass(c) })
+        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(app.look.bar_press(c)), ..glass(c) })
         v.button_box("do", name, .Fill, .Fill, st, move msg)
         if menu { v.describe_role(.PopUpButton) }
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: if sign == "chevron.left" { 3.0 } else { 0.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
@@ -473,6 +473,10 @@ fn label_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 pub fn draw(s: App, mut v: ui.View<Msg>) {
     let c = app.look.ink(s.dark)
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.word) }), w: .Fill, h: .Fill }) { mut v =>
+        // Under all of it and round none of it: what is round a button passes the press of any other on to its sign.
+        v.rect("drops", ui.Box.fill())
+        v.decorative()
+        hears_drops(mut v)
         if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
                 if s.own.software { draw_software(s, mut v, c) }
@@ -487,7 +491,6 @@ pub fn draw(s: App, mut v: ui.View<Msg>) {
         draw_carried(s, mut v, c)
         drop_target(s, mut v, c)
     }
-    hears_drops(mut v)
 }
 
 fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

@@ -36,7 +36,7 @@ pub const CAPTION: f32 = 10.0
 fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: app.look.Ink, move msg: Msg) {
     // Two lines or one, ten over and under them.
     v.stack(key, ui.Box { h: .Fixed { pt: if detail.is_empty() { 36.0 } else { TWO_LINES } } }) { mut v =>
-        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", if detail.is_empty() { title.clone() } else { "$title, $detail" }, .Fill, .Fill, st, move msg)
         v.row("face", ui.Box { h: .Fill, align: .Center }) { mut v =>
             v.decorative()
@@ -65,7 +65,7 @@ fn form_button(mut v: ui.View<Msg>, key: str, label: str, face: app.look.Face, o
     let sign_w: f32 = if sign.is_empty() { 0.0 } else { app.look.row_sign_wide(sign, app.look.BODY) }
     let wide = v.measure_text(label, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 24.0 + sign_w
     v.stack(key, ui.Box.fixed(wide, 24.0)) { mut v =>
-        if on { v.button_box("do", label, .Fill, .Fill, v.style(ui.Style { radius: 6.0, color: .Some(clear), bg: .Some(ground), hover_bg: .Some(ground), pressed_bg: .Some(ui.Color.over_srgb(ground, ink, 0.14)) }), move msg) }
+        if on { v.button_box("do", label, .Fill, .Fill, v.style(ui.Style { radius: 6.0, color: .Some(clear), bg: .Some(ground), hover_bg: .Some(ground), pressed_bg: .Some(ui.Color.over_srgb(ground, ink, 0.095)) }), move msg) }
         else { v.rect("bg", ui.Box { style: v.style(ui.Style { radius: 6.0, bg: .Some(ground) }), w: .Fill, h: .Fill }) }
         v.row("face", ui.Box { style: v.style(ui.Style { opacity: if on { 1.0 } else { 0.4 } }), h: .Fill, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }) { mut v =>
             if on { v.decorative() }

@@ -10,7 +10,7 @@ fn held_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let t = held_title(s)
     v.stack("held", ui.Box { h: .Fixed { pt: HELD_HIGH }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         let clear = ui.Color.clear()
-        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(c.box), color: .Some(clear), hover_bg: .Some(c.box), pressed_bg: .Some(ui.Color.over_srgb(c.box, c.primary, 0.16)) }), .Held)
+        v.button_box("do", t, .Fill, .Fill, v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(c.box), color: .Some(clear), hover_bg: .Some(c.box), pressed_bg: .Some(app.look.row_press(c)) }), .Held)
         v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             app.look.row_sign(mut v, "exclamationmark.circle.fill", app.look.BODY, c.review)
             app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_REGULAR, c.review)

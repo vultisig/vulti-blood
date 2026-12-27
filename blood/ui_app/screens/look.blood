@@ -64,6 +64,16 @@ fn whole(x: f32) -> f32 { std.num.min(std.num.max(x, 0.0), 1.0) }
 /// `.primary` and `.secondary` at the strengths the system has them in.
 pub fn plain(dark: bool, ground: ui.Color, a: f32) -> ui.Color { mixed(ground, rgb(if dark { 0xFFFFFF } else { 0 }), a) }
 
+/// A row of a box while it is pressed, and a button of the window's bar.
+pub fn row_press(c: Ink) -> ui.Color { let dark = c.text.r > 0.5; plain(dark, c.box, if dark { 0.052 } else { 0.028 }) }
+pub fn bar_press(c: Ink) -> ui.Color { let dark = c.text.r > 0.5; plain(dark, c.raised, if dark { 0.155 } else { 0.094 }) }
+
+/// The system's ring round its search field, as it is seen over the bar.
+pub fn focus_ring(dark: bool) -> ui.Color { rgb(if dark { 0x205C83 } else { 0x99CFF8 }) }
+
+/// macOS's own blue, for its secure fields' caret and the search field's.
+pub fn system_blue() -> ui.Color { ui.Color.from_rgb(0x007AFF, 1.0) }
+
 pub fn theme(dark: bool) -> ui.tokens.Theme { if dark { .Dark } else { .Light } }
 
 pub const BODY: f32 = 13.0

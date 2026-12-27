@@ -83,7 +83,7 @@ fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
     let wide = v.measure_text(t, app.look.font(app.look.BODY, ui.FACE_MEDIUM)) + 41.0
     if tight { wide = 36.0 }
     v.stack("lock", ui.Box.fixed(wide, 36.0)) { mut v =>
-        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)), ..glass(c) })
+        let st = v.style(ui.Style { color: .Some(ui.Color.clear()), hover_bg: .Some(c.raised), pressed_bg: .Some(app.look.bar_press(c)), ..glass(c) })
         v.button_box("do", t, .Fill, .Fill, st, .Lock)
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: if tight { .Center } else { .Start }, pad: ui.Insets { left: if tight { 0.0 } else { 8.0 }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             app.look.symbol(mut v, "s", "lock", 17.0, c.primary)
@@ -96,12 +96,21 @@ fn lock_button(s: App, mut v: ui.View<Msg>, tight: bool, c: app.look.Ink) {
 fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
     let empty = s.fields[SEARCH].value.is_empty()
     let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, ..glass(c) })
-    v.row("find", ui.Box { style: round, w: .Fixed { pt: wide }, h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
+    v.stack("find", ui.Box.fixed(wide, 36.0)) { mut v => v.row("in", ui.Box { style: round, w: .Fill, h: .Fill, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", app.look.BODY, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
-        let st = v.style(ui.Style { caret_ink: .Some(c.primary), focus_for: s.search_id(), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, if empty { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) })
+        let st = v.style(ui.Style { caret_ink: .Some(app.look.system_blue()), pad: ui.Insets { left: 6.6, top: 0.0, right: 8.0, bottom: 0.0 }, bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, if empty { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) })
         v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, h: .Fixed { pt: 20.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
         v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(SEARCH) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
         if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", c.dim, .Button, .Items { msg: .NoSearch }, "", 16.0, app.look.BODY) }
+    }
+        // The system's focus ring: 3.5 wide, from 3 outside of the field, over what is next to it.
+        if s.finding {
+            v.row("ring", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                v.decorative()
+                v.rect("r", ui.Box { style: v.style(ui.Style { corners: .Capsule, border_w: 3.5, border: .Some(app.look.focus_ring(s.dark)) }), w: .Fixed { pt: wide + 6.0 }, h: .Fixed { pt: 42.0 } })
+                v.decorative()
+            }
+        }
     }
 }
 
@@ -177,7 +186,7 @@ fn draw_top(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         if !s.shows_health() { return }
         v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.side(), 0.0) }) { mut v =>
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), w: .Fill, h: .Fill })
-            let st = v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+            let st = v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
             let risk = s.at_risk()
             v.button_box("do", if risk > 0 { "${s.t("Password health")}, $risk" } else { s.t("Password health") }, .Fill, .Fill, st, .Health)
             v.row("face", ui.Box { h: .Fill, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
@@ -253,7 +262,7 @@ fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str,
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radii: .Some(round) }), w: .Fill, h: .Fill })
             if !e.last { v.col("rule", ui.Box { h: .Fill, justify: .End, pad: ui.Insets.xy(10.0, 0.0) }) { mut v => v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }) } }
         }
-        let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
+        let st = v.style(ui.Style { corners: if e.boxed { .Squircle } else { .Rounded }, radii: .Some(round), bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
         if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
