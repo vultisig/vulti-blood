@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**5 faults on 121 screens** at 9af4f6ec (2026-12-27), 2 once the pin is at 4b4cde86 or later (run with it). It was 13 on 119 in the morning.
+**By the check: 0 faults on 122 screens** at 882da3a0 (2026-12-27), and the list of known ones is empty. By walking the new sheets with the keyboard: the four below.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -14,17 +14,18 @@ blood/ui_app/a11y.sh <workspace> known              # after mending: the list of
 `test.sh` runs it too. It fails only for a fault that is **not** in `tests/a11y_known.blood`; mended ones it names, and their lines go. A new screen: one line in `SCREENS`
 and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec.blood`. In a test of your own: `app.a11y.faults(mut w, ["the secret"])`.
 
-## What is left, by owner
+## What is left: the Settings sheet and the alerts, walked at 882da3a0
 
-| Who | Where | What | How |
+| Who | Fault | Seen | Mend |
 |---|---|---|---|
-| **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | the button |
-| **B** | a note's menu | "Show in decoy" is not there (NoteEditor 1230) | comes with the branch `helper/decoy` |
-| **C** | - | nothing | |
-| **D** | Export emergency key ("Picture", "QR code"); a bot's ask ("1 day") | buttons and not radio buttons | **nothing: mended in the toolkit**, goes with the pin |
-| **whoever pushes under `blood/ui_app` next** | `tests/a11y_known.blood` | the two "Settings" lines with "Mac A, This device" are mended | take them out, and the count from 7 to 5; with the pin the three of D too, and 2 |
+| **A, first** | **Escape and Return do nothing in the Settings sheet and on every page in it** (Backup, Sharing, Rename and so on). Before, they were pages of the window, whose keys now do not come through the sheet's shade. The Swift's Done is the default button (VaultViews 1981) | the walk; 4 of the test's points | `mac/ui-probes/a11y/app/settings-keys.patch`, 3 lines in `entry.blood`; with it the walk and all ten parts of the check pass. Escape goes one page back; if a Mac closes the whole sheet from a page within, it is `.PageDone` there too |
+| **A, B, C, D** | A box with a title in it, and no name: Settings and its pages, Error, a network's code, the Inbox, the agent's and the bot's asks, a browser's steps, the camera | the trees: "dialog" without a name, then its heading | `v.describe_name(<the title>)` after `v.describe_dialog()`; for the pages of Settings the title is made in `over` |
+| **the toolkit, mine** | A sheet or an alert takes the cursor from the field behind it, and nobody gives it back: Search after Settings, Username after "Enter setup key" and Escape. AppKit gives it back | the walk | in the toolkit, once for all; the screens do nothing |
 
-Mended since the morning: C's device rows, D's co-signer rows, D's cursor in "Passphrase" after "QR code".
+**Good:** each box is alone in the tree, with the shade as no element; over the sheet the alert alone; Tab goes round in it; the alert's name and text come first; Escape closes the alert and not the sheet; Return deletes, exports and removes nothing
+in the nine questions that `question` asks (all nine are destructive in the Swift too).
+
+The test of the walk: `mac/ui-probes/a11y/app/a11y_paths.blood`, for `blood/ui_app/tests/`. It goes in with the mend, as without it it fails.
 
 **Good as they are:** D's code and progress pages for a new key, the bots' pages, B's notes page and its twelve tools, the pages of reused and weak passwords, C's pages for sharing with a person, and the helper's Scan
 page but for the camera's name. Tab, Return, Escape and the secrets hold on all of them. Escape closes the camera and leaves the form.

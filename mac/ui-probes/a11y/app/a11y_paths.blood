@@ -1,0 +1,59 @@
+/// The way through the sheets and alerts over the list with the keyboard alone, as a reader goes it: what is told, what Return and
+/// Escape do, where the cursor is. Beside `a11y_tests.blood`, whose vault it takes.
+namespace app.a11y_paths
+
+fn key(mut w: app.walk.Walk, k: ui.KeyIn) { w.scene.input_with(mut w.s, .Key { key: k }, app.draw, app.walk.on); w.draw() }
+
+/// What Tab comes to, `n` times.
+fn tabs(mut w: app.walk.Walk, n: u64) -> str {
+    let out = ""
+    for _ in 0..n {
+        key(mut w, .Tab)
+        for x in app.a11y.read(mut w) { if x.id == w.scene.focused().bits { out.push("${x.name()}; ") } }
+    }
+    out
+}
+
+fn boxes(mut w: app.walk.Walk) -> Vec<str> { let out: Vec<str> = []; for x in app.a11y.read(mut w) { if x.role == 10 { out.push(x.name()) } }; out }
+fn told(mut w: app.walk.Walk, name: str) -> bool { for x in app.a11y.read(mut w) { if x.name() == name { return true } }; false }
+
+fn wrong() -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let out: Vec<str> = []
+    provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(app.a11y_tests.T0 + 100) } {
+        let w = app.walk.Walk.new(app.a11y_tests.full(0)?, "")
+        w.settle()
+        for x in [w.press("Settings")] { if !x.is_empty() { out.push("Settings: $x") } }
+        w.settle()
+        if boxes(mut w).len() != 1 { out.push("Settings: ${boxes(mut w).len()} dialogs") }
+        if told(mut w, "Lock") || told(mut w, "Search") { out.push("Settings: the list under it is told") }
+        key(mut w, .Escape)
+        if w.s.path.len() != 0 { out.push("Settings: Escape does nothing") }
+        w.s.path = [.Settings]; w.draw(); key(mut w, .Tab); key(mut w, .Escape)
+        if w.s.path.len() != 0 { out.push("Settings, the cursor on a switch: Escape does nothing") }
+        w.s.path = [.Settings]; w.draw(); key(mut w, .Enter)
+        if w.s.path.len() != 0 { out.push("Settings: Return does not press Done [VaultViews 1981]") }
+        w.s.path = [.Settings, .Sharing { page: .Backup }]; w.draw(); key(mut w, .Escape)
+        if w.s.path.len() > 1 { out.push("a page of Settings: Escape does nothing") }
+        // An alert over the sheet: it alone is told, Tab goes round in it, Return deletes nothing, Escape leaves the sheet there.
+        w.s.path = [.Settings]; w.draw()
+        for x in [w.press("Delete vault")] { if !x.is_empty() { out.push("Delete vault: $x") } }
+        w.settle()
+        if boxes(mut w) != ["Delete vault"] { out.push("the alert: dialogs ${std.text.join(boxes(mut w), ", ")}") }
+        if told(mut w, "Settings") { out.push("the alert: the sheet under it is told") }
+        let t = tabs(mut w, 3)
+        if t != "Type DELETE; Cancel; Type DELETE; " { out.push("the alert: Tab goes $t") }
+        key(mut w, .Enter)
+        if w.s.sheet == .None { out.push("the alert: Return did something") }
+        key(mut w, .Escape)
+        if w.s.sheet != .None || w.s.path.len() != 1 { out.push("the alert: Escape closes it and nothing else") }
+        w.s.path = [.Settings, .Sharing { page: .Backup }]; w.s.sheet = .Sharing { sheet: .AskCsv }; w.draw()
+        key(mut w, .Enter)
+        if w.s.sheet == .None || !w.s.todo.is_empty() { out.push("Export every password: Return does it") }
+        w.s.close()
+    }
+    out
+}
+
+test "a reader's path through Settings, a page of it and the alerts" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert std.text.join(wrong()?, "\n") == "" } }
