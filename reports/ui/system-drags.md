@@ -15,6 +15,10 @@ points 2 and 3, and entry 77 of the queue for the app.
 | 6 | A picture dropped where one is chosen to hide the key in becomes a file to keep | always there | app (A) | in `system-drag-out.patch` |
 | 7 | **A click on a file in the Files list opens nothing.** The toolkit sends no click for what can be dragged, and a file's row can be. A screen reader's press and Return still open it, so no test saw it | always, with the mouse | app (B) | shown by a test; `system-row-click.patch` |
 
+**From the Mac's run of `a350b25c`** (`reports/handoff/mac/ui/system-mac-8.md`): 1 to 3 are mended there, 4 was none. Mend 3 brought **a new fault: files let go over an open sheet were taken and lost.** Two causes, both mended in
+`b7667209`, not yet run on a Mac: the "no" was not sent again after an earlier drop; and until Blood has answered it was a yes everywhere. Now it is a no where a sheet lies under the pointer. A view that takes files *inside* a sheet gets a
+file that is let go at once only from the second moment on, before that it flies back; the app has none.
+
 Not a fault, but it can look like one: a **login** is not dragged, only files and notes (as in the Swift); while a **sheet** is open the page behind takes nothing (as in the Swift); the **Dock icon** takes files only in a
 bundle built with document types (`mac/ui-shell/bundle.sh` leaves them out of a build that is only tried); only **files** are taken, not a picture dragged out of a web page (as in the Swift's window).
 

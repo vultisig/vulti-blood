@@ -13,6 +13,8 @@ R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
 CASES = [ # name, file, old, new, tests that must fail
+ ("drop: after one drop the next no is not told", "pkg/ui/app/system.blood", "            if !gone { r.system.accepts[j] =", "            if true { r.system.accepts[j] =", [A]),
+ ("Mac: files let go at once over a sheet are lost", "pkg/ui/mac/system_mac.inc", "(s->drop_known ? s->drop_takes : !sys_under_sheet(s, info.draggingLocation))", "(s->drop_takes || !s->drop_known)", [H]),
  ("pull: a still press sends no click", VW, "                v.reply = ui.engine.last_scoped_msg(v)\n", "                ()\n", [DG]),
  ("pull: heard before it is one", VW, "            if ev.pulled {\n", "            if ev.pulled || !(ev.kind is .End) {\n", [DG]),
  ("pull: forgotten when the pointer comes back", ST, "let pulled = dg.pulled || far_from_press(dg, x, y)", "let pulled = far_from_press(dg, x, y)", [DG]),
@@ -139,8 +141,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("carry: a quick hand drops nothing", "pkg/ui/app/system.blood", "    if drops && r.system.moved == seq && ", "    if false && ", [A]),
  ("carry: each release waits a turn", "pkg/ui/app/runner.blood", "if ev.kind == ui.engine.EV_MOVE && r.live[ix].session.scene.eph.drag is .Some(_) {", "if ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_MOVE {", [A]),
  ("files: a new drag hears nothing", "pkg/ui/app/system.blood", "        if gone { r.system.accepts[j] = (seq, r.system.accepts[j].1, .None) }\n", "", [A]),
- ("files: told again at every motion", "pkg/ui/app/system.blood", "if over && r.system.accepts[j].2 != .Some(takes) {", "if over {", [A]),
- ("Mac: a drop let go at once flies back", "pkg/ui/mac/system_mac.inc", "(s->drop_takes || !s->drop_known)", "s->drop_takes", [H]),
+ ("files: told again at every motion", "pkg/ui/app/system.blood", "let tell = over && (gone || r.system.accepts[j].2 != .Some(takes))", "let tell = over", [A]),
+ ("Mac: a drop let go at once flies back", "pkg/ui/mac/system_mac.inc", "(s->drop_known ? s->drop_takes : !sys_under_sheet(s, info.draggingLocation))", "s->drop_takes", [H]),
  ("Mac: a drag out begins with whatever came last", "pkg/ui/mac/system_mac.inc", "    UiSysReader r = ui_sys_reader(data, len);\n    uint32_t drag_id = ui_sys_u32(&r);\n    NSString *name = sys_nsstring(ui_sys_str(&r));\n    uint32_t token = ui_sys_u32(&r);\n    NSImage *image = sys_drag_image(sys_picture_data(ui_sys_u32(&r)));\n    NSEvent *e = g_sys_press;", "    UiSysReader r = ui_sys_reader(data, len);\n    uint32_t drag_id = ui_sys_u32(&r);\n    NSString *name = sys_nsstring(ui_sys_str(&r));\n    uint32_t token = ui_sys_u32(&r);\n    NSImage *image = sys_drag_image(sys_picture_data(ui_sys_u32(&r)));\n    NSEvent *e = [NSApp currentEvent];", [H]),
  ("Mac: a layer over the page keeps drops from it", "pkg/ui/mac/shell_mac.m", "        sys_take_drags(s, fresh);\n", "", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
