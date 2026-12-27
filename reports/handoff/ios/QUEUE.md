@@ -47,3 +47,12 @@ My reading, not the owner's words: yes to a signed build on the iPhone and to ne
 `org.vulti.blood`. Whether the owner means that prefix (so `org.vulti.blood.screens` stands) or the exact id
 `org.vulti.blood` for the iPhone app is not said; I register nothing until entry C is opened here with the ids
 written out.
+
+**For entry C, the owner again (2026-12-27), on my question which was meant:** "org.vulti.blood for all app ids
+please". My reading, not the owner's words: the app's id is exactly `org.vulti.blood`, not `org.vulti.blood.screens`,
+and what must have an id of its own (extensions, the watch app, the app group and keychain group) is named beneath
+it, e.g. `org.vulti.blood.autofill`, since Apple wants each distinct and an extension's under its app's. For you to
+settle, not me: `own_name.blood` and the plan say `org.vulti.blood.screens` with group
+`org.vulti.blood.screens.shared`, and the Mac experiment runs under that today (a changed id there leaves its test
+keychain items and folder behind); whether "all" takes in the Mac app is yours and the first agent's. I register
+nothing until entry C is opened with the ids written out.
