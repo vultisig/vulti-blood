@@ -52,6 +52,33 @@ test "a folder brings the files in it, each with its folder; hidden ones, links 
     assert app.drops.join("", "a") == "a" && app.drops.join("a", "") == "a" && app.drops.join("a", "b/c") == "a/b/c" && app.drops.package("Tool.APP") && !app.drops.package("app")
 }
 
+/// A disk whose system calls "Trip.tour" one file, and "Old.app" a plain folder. Of the rest it says nothing.
+layer Told(root: str): app.device.Disk needs { std.sys.Fs } {
+    fn read(_name: str) -> Option<Vec<u8>> { .None }
+    fn write(_name: str, _bytes: [u8]) -> bool { false }
+    fn remove(_name: str) { }
+    fn names(_folder: str) -> Vec<str> { [] }
+    fn changed(_name: str) -> u64 { 0 }
+    fn given(path: str) -> app.device.Given { app.device.given_there(path) }
+    fn package(path: str) -> Option<bool> { if path == "$root/In/Trip.tour" || path == "$root/Trip.tour" { .Some(true) } else if path == "$root/In/Old.app" { .Some(false) } else { .None } }
+}
+test "a folder that macOS calls one file stays shut and one that it does not is opened, whatever their names; where it says nothing the name does" {
+    provide { std.sys.Host, std.os.Libc } {
+        let root = "${std.sys.Env.var("TMPDIR") ?? "/tmp"}/vulti-told-${std.sys.Clock.now()}"
+        defer { let _ = try std.sys.Fs.remove_tree(root) }
+        for f in ["In/Trip.tour/a", "In/Old.app/b", "In/New.app/c", "In/Plain/d", "Trip.tour/e"] {
+            std.sys.Fs.make_dir_all(std.path.parent("$root/$f") ?? root)?
+            std.sys.Fs.write("$root/$f", [1])?
+        }
+        provide { Told(root) } {
+            let said: Vec<str> = []
+            for x in app.drops.expand(["$root/In", "$root/Trip.tour"], 200).0 { said.push("${x.folder}|${x.path[root.len()..]}") }
+            // One dropped by itself goes on as a file, as in the Swift.
+            assert std.text.join(said, "\n") == "In/Old.app|/In/Old.app/b\nIn/Plain|/In/Plain/d\n|/Trip.tour"
+        }
+    }
+}
+
 test "dropped on an open vault: one file is its form; a folder and more are saved as they are, under the folder that is shown; what is wrong is told" {
     let b = app.items_tests.bench()?
     defer b.end()

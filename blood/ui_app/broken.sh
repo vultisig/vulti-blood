@@ -220,7 +220,8 @@ help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark {
 help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
 help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
 drops: a hidden file comes too~app/core/drops.blood~s/if e.hidden || e.name.starts_with(".") { continue }//~a folder brings the files
-drops: a package is opened~app/core/drops.blood~s/if !package(e.name) { inside/if true { inside/~a folder brings the files
+drops: a package is opened~app/core/drops.blood~s/if !shut(.*, e.name) { inside/if true { inside/~a folder brings the files
+drops: what macOS says of a folder is not heard~app/core/drops.blood~s/app.device.Disk.package(path) ?? package(name)/package(name)/~a folder that macOS
 drops: no end to one drop~app/groups/items.blood~s/app.drops.expand(paths, app.drops.LIMIT)/app.drops.expand(paths, 100000)/~dropped on an open vault
 drops: kept while locked without a check~app/core/drops.blood~s/^    if !app.device.Keys.person(reason) { return .None }$//~dropped on the locked home
 drops: a locked home takes none~app/groups/items.blood~s/ \&\& !(msg is .Over { .. } || msg is .Dropped { .. }) { return }/ { return }/~dropped on the locked home

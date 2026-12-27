@@ -15,7 +15,7 @@ pub fn expand(paths: [str], limit: u64) -> (Vec<Item>, u64) needs { app.device.D
     let (out, skipped): (Vec<Item>, u64) = ([], 0)
     for p in paths {
         let path = tidy(p)
-        let folder = app.device.Disk.given(path) is .Folder { .. } && !package(app.filer.last(path))
+        let folder = app.device.Disk.given(path) is .Folder { .. } && !shut(path, app.filer.last(path))
         if !folder { if out.len() < limit { out.push(Item { path, folder: "" }) } else { skipped += 1 }; continue }
         let name = app.filer.last(path)
         let all: Vec<str> = []
@@ -37,14 +37,15 @@ fn inside(root: str, at: str, depth: u64, mut out: Vec<str>) needs { app.device.
     for e in entries {
         if e.hidden || e.name.starts_with(".") { continue }
         let here = if at.is_empty() { e.name.clone() } else { "$at/${e.name}" }
-        match e.kind { .File => out.push(here), .Folder => if !package(e.name) { inside(root, here, depth + 1, mut out) }, .Other => () }
+        match e.kind { .File => out.push(here), .Folder => if !shut("$root/$here", e.name) { inside(root, here, depth + 1, mut out) }, .Other => () }
     }
 }
 
 /// Without a slash at its end; "/" itself is no file.
 fn tidy(p: str) -> str { let t = p.clone(); while t.len() > 1 && t.ends_with("/") { t = t[0..t.len() - 1].clone() }; t }
 
-/// A folder that the Finder shows as a file. By its name: macOS also asks the program that made it, which Blood does not.
+/// A folder that the Finder shows as a file: macOS says so (DroppedFiles.swift 30), and where it does not say, the name does.
+fn shut(path: str, name: str) -> bool needs { app.device.Disk } { app.device.Disk.package(path) ?? package(name) }
 const PACKAGES: [str; 46] = ["app", "appex", "aplibrary", "band", "bundle", "component", "docset", "download", "dsym", "fcpbundle", "framework", "graffle", "idml", "imovielibrary", "kext", "key", "logicx", "mdimporter", "mpkg", "musiclibrary", "numbers", "oo3", "pages", "photoslibrary", "pkg", "playground", "plugin", "prefpane", "qlgenerator", "rtfd", "saver", "scptd", "service", "sketch", "sparsebundle", "tvlibrary", "vst", "vst3", "wdgt", "workflow", "xcarchive", "xcdatamodeld", "xcframework", "xcodeproj", "xcworkspace", "xpc"]
 pub fn package(name: str) -> bool { let x = app.b.extension(name); for p in PACKAGES { if p == x { return true } }; false }
 

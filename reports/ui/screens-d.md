@@ -95,12 +95,11 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
 - An agent's access ends when the app does; the Swift app of `3f6bfc16` keeps it over a restart (AgentRotation.swift 268 to 325). Which of the two it is to be is asked.
 - **Open:** what an agent changes through its tools is saved while the window waits, since the tools want the answer in the same step: 500 to 547 ms for each change with 10,000 logins (12 changes; Linux, `--release`, files on a disk). A call that only reads takes 9 to 13 ms.
-- The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
-  fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.
+- The help's file and screenshots were never fetched for real: no request was sent (https://vulti.org/help.json, under 2,000,000 bytes).
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
 - The menus' words in ten languages are the Mac's own, read on one; "Enter Full Screen" alone is from memory.
-- Which folders are packages (`app.drops.package`) goes by the name's ending, a list of 46; the Swift asks macOS, which also knows those of the programs that are installed.
-- Under Open With and on the Dock icon the app takes files only once its bundle names their types (`CFBundleDocumentTypes`; the Swift's are in apple/Mac/Info.plist). `bundle.sh` has none yet.
+- Which folders are packages macOS says, as in the Swift (`Disk.package`); where it says nothing, and on Linux, the name's ending does, a list of 46. Its answer was not seen by this app on a Mac.
+- Under Open With and on the Dock icon the app takes files only once its bundle names their types (`CFBundleDocumentTypes`; the Swift's are in apple/Mac/Info.plist). `bundle.sh --files` puts them in, off by default.
 - The system's own menu, the drag and the date field were not seen: on Linux the tests stand in for the window's side of them.
 
 ## For the owner
