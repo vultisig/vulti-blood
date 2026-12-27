@@ -45,7 +45,7 @@ fn App.device_by_id(s: App, id: u8) -> str {
 fn draw_activity(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     over(s, mut v, s.t("Activity"), c, { _v => () }) { mut v =>
         titled(mut v, "events", "", s.words.with("The last {0} events. Something you did not do here may mean someone else has one of your devices.", ["${actlog.activity.MAX_SHOWN}"]), c) { mut v =>
-            if s.open.contents.activity.is_empty() { plain_row(mut v, "none", s.t("Nothing yet"), "", c) }
+            if s.open.contents.activity.is_empty() { v.row("none", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.say(mut v, "label", s.t("Nothing yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
             for n in 0..std.num.min(s.open.contents.activity.len(), actlog.activity.MAX_SHOWN) {
                 let e = s.open.contents.activity[n]
                 if n > 0 { row_rule(mut v, "r$n", c) }
