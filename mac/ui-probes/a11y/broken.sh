@@ -76,6 +76,16 @@ if [ "$kind" != blood ]; then
 fi
 if [ "$kind" != objc ]; then
     export BLOOD_JOBS=${BLOOD_JOBS:-3}; hit='failed=[1-9]'
+    # The focus that a sheet took, and a key that is held.
+    back='blood test pkg/ui/focus_back_tests.blood'
+    try "the app takes the focus away and it comes back" pkg/ui/step.blood '                w.forget_covered()
+                if focus_button' '                if focus_button' "$back" "$hit"
+    try "the host takes the focus away and it comes back" pkg/ui/step.blood '                clear_pending_focus(mut w)
+                w.forget_covered()' '                clear_pending_focus(mut w)' "$back" "$hit"
+    try "the rest of a password goes into a plain field" pkg/ui/routing/authority.blood '                && (w.eph.secret_focus.is_none() || w.is_secret_field(id))' '' "$back" "$hit"
+    try "a field that goes is forgotten to be a password's" pkg/ui/routing/authority.blood '    eph.secret_focus = secret
+' '' "$back" "$hit"
+    try "a held Return presses again and again" pkg/ui/step.blood 'if w.key_repeats { w.key_handled = true; return (.Idle, .Done) }' '' "$back" "$hit"
     a=pkg/ui/a11y.blood r=pkg/ui/routing/reveal.blood
     reach="blood test pkg/ui/a11y_reach_tests.blood" ime="blood test pkg/ui/ime_compose_tests.blood" mac="blood test pkg/ui/mac_a11y_tests.blood"
     try "the tree carries a secure field's value" $a 'if is_secure { vat = 0u32; vlen = 0u32;' 'if is_secure {' "$reach" "$hit"
