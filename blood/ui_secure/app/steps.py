@@ -10,7 +10,7 @@ import concurrent.futures, os, re, shutil, subprocess, sys, tempfile, time, json
 from pathlib import Path
 loud = "-v" in sys.argv; app, base = (Path(a).resolve() for a in [a for a in sys.argv[1:] if a != "-v"][:2])
 here = Path(__file__).absolute().parent.parent; room = Path(tempfile.mkdtemp(prefix="steps")); so = room / "freed.so"
-subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
+subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-fno-omit-frame-pointer", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
 g = {}; src = (here.parent / "ui_app/leftovers.py").read_text(); argv, sys.argv = sys.argv, ["leftovers.py", str(app), str(base)]
 exec(src[:src.index("VERBOSE =")], g); sys.argv = argv
 F = g["FIND"]

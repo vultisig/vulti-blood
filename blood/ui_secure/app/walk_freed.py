@@ -7,7 +7,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 here = Path(__file__).absolute().parent.parent; app, base = (Path(a).resolve() for a in sys.argv[1:3])
 room = Path(tempfile.mkdtemp(prefix="walkfreed")); so = room / "freed.so"
-subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
+subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-fno-omit-frame-pointer", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
 src = (here.parent / "ui_app/leftovers.py").read_text(); argv, sys.argv = sys.argv, ["leftovers.py", str(app), str(base)]
 g = {}; exec(src[:src.index("VERBOSE =")], g); sys.argv = argv  # the words, and a vault that has them
 ask = lambda *n: "".join(f"browser\t{k}.json\n" for k in n)
