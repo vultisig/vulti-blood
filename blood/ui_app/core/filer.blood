@@ -1,10 +1,9 @@
 // The file panels, the Trash and a folder kept across launches, as one small
 // service: `.fileImporter`, `.fileExporter`, `FileManager.trashItem` and the
 // folder's bookmark in BackupViews.swift, ImportViews.swift and Backup.swift.
-// What `app.device.Panels` answers with, and its two stand-ins: on a disk (the
-// functions `Tray` calls) and in memory. On the Mac the `shell` session's panels
-// take their place. Every call may wait for the person: it is made from work,
-// never from a draw or an input callback.
+// The app asks the system for them by `App.ask` (`ui_shell.jobs.Job`), and the answer
+// comes in a later turn. Here: what an answer holds, and the two stand-ins, on a disk (the
+// functions `app.host.Desk` calls) and in memory (`Clerk`).
 namespace app.filer
 
 /// A file the person chose. `bytes` may be a secret (a CSV): the caller wipes it.
@@ -71,40 +70,93 @@ pub fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool needs { std.os.Libc 
     try { std.os.save_atomic("$path/$name", bytes)?; true } catch { _ => false }
 }
 
-/// STAND-IN for the tests, in memory: `panel/<kind>` holds the name of the file the
-/// panel gives, which lies under `files/`. With `panel/broken` there, nothing is
-/// written and nothing goes to the Trash.
-pub layer Drawer(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Panels {
-    fn save(name: str, bytes: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("saved/$name", bytes)); true }
-    fn dropped() -> Option<Vec<u8>> { .None }
-    fn choose(kind: str, most: u64) -> Chosen {
-        std.sync.Shared.with_mutex<app.device.Files, Chosen>(files, |mut f: app.device.Files| -> Chosen {
-            let .Some(n) = f.get("panel/$kind") else { return .Cancelled }
-            let name = std.text.from_utf8_slice(n) ?? ""
-            let .Some(b) = f.get("files/$name") else { return .Unread }
-            if b.len() > most { return .TooLarge }
-            .File { file: Picked { name: name.clone(), path: "files/$name", bytes: b } }
+/// STAND-IN for the tests, in memory, for the panels alone; all else as `Host.Quiet`. `panel/<kind>` holds the name of the file
+/// that the panel gives, which lies under `files/`; `panel/folder` the folder. With `panel/broken` there, nothing is written and
+/// nothing goes to the Trash; with `panel/closed`, the person closes the panel. An answer waits as `clerk/<ticket>`.
+pub layer Clerk(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let what = match move job {
+            .Open { ask, most } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { open_in(mut f, app.host.kind(ask.kind), most) })
+            .Save { name, bytes } => {
+                let b = move bytes
+                defer b.zeroize()
+                std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str {
+                    if f.get("panel/broken").is_some() { return "failed" }
+                    if f.get("panel/closed").is_some() { return "closed" }
+                    f.set("files/$name", b)
+                    "saved files/$name"
+                })
+            }
+            .Trash { path } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/broken").is_none() && f.take(path).is_some() { "yes" } else { "no" } })
+            .Folder { .. } => std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { if f.get("panel/folder") is .Some(b) { "folder ${std.text.from_utf8_lossy(b)}" } else { "closed" } })
+            .Write { bookmark, name, bytes } => {
+                let b = move bytes
+                defer b.zeroize()
+                std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str {
+                    if f.get("panel/broken").is_some() { return "no" }
+                    f.set("${std.text.from_utf8_lossy(bookmark)}/$name", b)
+                    "yes"
+                })
+            }
+            .Where { bookmark } => "text ${last(std.text.from_utf8_lossy(bookmark))}"
+            j => { app.host.spent(move j); return 0 }
+        }
+        std.sync.Shared.with_mutex<app.device.Files, u64>(files, |mut f: app.device.Files| -> u64 {
+            let n = (std.num.parse_u64(std.text.from_utf8_lossy(f.get("clerk/last") ?? [])) ?? 0) + 1
+            f.set("clerk/last", std.bytes.of_str("$n"))
+            f.set("clerk/$n", std.bytes.of_str(what))
+            n
         })
     }
-    fn save_as(name: str, bytes: [u8]) -> Saved {
-        std.sync.Shared.with_mutex<app.device.Files, Saved>(files, |mut f: app.device.Files| -> Saved {
-            if f.get("panel/broken").is_some() { return .Failed }
-            if f.get("panel/closed").is_some() { return .Cancelled }
-            f.set("files/$name", bytes)
-            .File { name: name.clone(), path: "files/$name" }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        std.sync.Shared.with_mutex<app.device.Files, Option<ui_shell.jobs.Answer>>(files, |mut f: app.device.Files| -> Option<ui_shell.jobs.Answer> {
+            let t = std.text.from_utf8_lossy(f.take("clerk/$ticket")?)
+            let at = t.find(" ") ?? t.len()
+            let (what, rest) = (t[0..at].clone(), t[std.num.min(at + 1, t.len())..].clone())
+            .Some(match what {
+                "yes" => .Yes, "no" => .No, "closed" => .Cancelled, "large" => .TooLarge { path: "" }
+                "saved" => .Saved { path: rest }, "text" => .Text { text: rest }
+                "folder" => .Folder { path: rest.clone(), bookmark: std.bytes.of_str(rest) }
+                "file" => .File { path: rest.clone(), bytes: f.get(rest) ?? [] }
+                _ => .Failed
+            })
         })
     }
-    fn trash(path: str) -> bool {
-        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { f.get("panel/broken").is_none() && f.take(path).is_some() })
-    }
-    fn folder() -> Option<Vec<u8>> {
-        std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("panel/folder") })
-    }
-    fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool {
-        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool {
-            if f.get("panel/broken").is_some() { return false }
-            f.set("${std.text.from_utf8_slice(kept) ?? ""}/$name", bytes)
-            true
-        })
+    fn leave(ticket: u64) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take("clerk/$ticket") }) }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(_ask: app.host.Now) -> app.host.Said { .No }
+}
+/// The same for another stand-in: a file out of the panel, and one into it.
+pub fn choose_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, kind: str, most: u64) -> Chosen {
+    std.sync.Shared.with_mutex<app.device.Files, Chosen>(files, |mut f: app.device.Files| -> Chosen {
+        match open_in(mut f, kind, most) {
+            "closed" => .Cancelled, "failed" => .Unread, "large" => .TooLarge
+            t => { let path = t[5..].clone(); .File { file: Picked { name: last(path), bytes: f.get(path) ?? [], path } } }
+        }
+    })
+}
+pub fn save_in(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, bytes: [u8]) -> Saved {
+    std.sync.Shared.with_mutex<app.device.Files, Saved>(files, |mut f: app.device.Files| -> Saved {
+        if f.get("panel/broken").is_some() { return .Failed }
+        if f.get("panel/closed").is_some() { return .Cancelled }
+        f.set("files/$name", bytes)
+        .File { name: name.clone(), path: "files/$name" }
+    })
+}
+fn open_in(mut f: app.device.Files, kind: str, most: u64) -> str {
+    let .Some(n) = f.get("panel/$kind") else { return "closed" }
+    let name = std.text.from_utf8_lossy(n)
+    let .Some(b) = f.get("files/$name") else { return "failed" }
+    if b.len() > most { "large" } else { "file files/$name" }
+}
+
+/// What the shell answers to an `Open`, by the words of the person's panel: none when it was closed. A file is a secret: the
+/// caller wipes it. `large`: what is said of one that is too long.
+pub fn opened(move a: ui_shell.jobs.Answer, large: app.call.Fault) -> Option<Picked> fails { app.call.Fault } {
+    match move a {
+        .File { path, bytes } => .Some(Picked { name: last(path), path, bytes })
+        .Cancelled => .None
+        .TooLarge { .. } => fail large.clone()
+        x => { app.host.plain(move x); fail app.call.Fault { tag: app.call.BROKEN, why: "not read" } }
     }
 }

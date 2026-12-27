@@ -119,7 +119,7 @@ fn by_the_screens(had: Kept) needs { std.sys.Stdio, key_shares.Vc, std.sys.Rando
     t.turn(100)
     assert t.w.s.screen == .RestoreOffer && t.w.s.check_error.is_empty()
     put(t, "files/x", std.bytes.of_str("no backup, whatever it is called"))
-    put(t, "panel/backup", std.bytes.of_str("x"))
+    put(t, "panel/any", std.bytes.of_str("x"))
     assert t.w.press("Choose backup") == ""
     t.turn(100)
     assert app.backup_tests.seen(mut t.w).contains("AXStaticText This file is not a Vulti backup\n") && app.layout.everywhere(mut t.w) == ""
@@ -195,7 +195,7 @@ test "a restore that is left forgets the key, the name and the backup" {
         assert t.w.type_into("Vault name", NAME) == "" && t.w.press("Open") == ""
         t.turn(100)
         put(t, "files/x", had.backup)
-        put(t, "panel/backup", std.bytes.of_str("x"))
+        put(t, "panel/any", std.bytes.of_str("x"))
         assert t.w.press("Choose backup") == ""
         t.turn(100)
         assert app.backup_tests.seen(mut t.w).contains("AXHeading Your picture key")

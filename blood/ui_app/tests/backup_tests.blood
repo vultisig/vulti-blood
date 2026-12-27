@@ -41,7 +41,7 @@ pub fn Stage.turn(mut t: Stage, at: u64) needs { key_shares.Vc, std.sys.Random, 
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + at) } {
+    provide { app.filer.Clerk(t.f), app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + at) } {
         // Until nothing is left: a job's answer may ask for more.
         for _ in 0..8 {
             app.work(mut t.w.s)
@@ -110,12 +110,12 @@ test "the page: a backup, a restore of it, a file that is none, and the folder t
         t.turn(100)
         let u = seen(mut t.w)
         assert has(u, "AXStaticText Backup saved as Vulti backup 2025-12-25.vultibackup.") && has(u, "AXStaticText Last backup 25 Dec 2025")
-        put(t.f, "panel/backup", "Vulti backup 2025-12-25.vultibackup")
+        put(t.f, "panel/any", "Vulti backup 2025-12-25.vultibackup")
         assert t.w.press("Restore from backup…") == ""
         t.turn(101)
         assert has(seen(mut t.w), "AXStaticText Backup of 25 Dec 2025, 22:01: nothing was missing. This backup has no files.")
         put(t.f, "files/other.txt", "no backup at all, but long enough to look at")
-        put(t.f, "panel/backup", "other.txt")
+        put(t.f, "panel/any", "other.txt")
         assert t.w.press("Restore from backup…") == ""
         t.turn(102)
         assert has(seen(mut t.w), "AXStaticText This file is not a Vulti backup.") && t.w.press("OK") == ""
@@ -298,7 +298,7 @@ test "no message of these pages, whatever is on, open or not, is a trap; and clo
         let t = stage()?
         put(t.f, "files/b.csv", "URL,Username,Password\r\noak.example,x,y\r\n")
         // Each after each other one, with no work and with all of it done; the panels give a file that suits one of them alone.
-        for kind in ["panel/csv", "panel/backup", "panel/folder"] { put(t.f, kind, "b.csv") }
+        for kind in ["panel/csv", "panel/any", "panel/folder"] { put(t.f, kind, "b.csv") }
         let n: u64 = 0
         for i in 0..every().len() {
             for j in 0..every().len() {

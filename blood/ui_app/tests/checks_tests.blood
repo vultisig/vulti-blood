@@ -17,7 +17,7 @@ fn held(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.host.Quiet, app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.filer.Drawer(o.f), app.device.Fixed(o.now) } {
+    provide { app.host.Quiet, app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } {
         provide { Held(waiting) } { for _ in 0..3 { app.work(mut o.w.s) } }
         assert o.kind() == "working" && o.seen().contains(up) && app.setup_screens_tests.say(app.layout.everywhere(mut o.w))
         if said is .Some(b) { assert o.w.press(b) == "" }

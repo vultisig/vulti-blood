@@ -12,7 +12,7 @@ fn full(mut t: app.backup_tests.Stage) needs { key_shares.Vc, std.sys.Random, st
     defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
-    provide { app.host.Quiet, app.Inline(waiting), app.inbox_tests.NoRoom(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + 100) } {
+    provide { app.filer.Clerk(t.f), app.Inline(waiting), app.inbox_tests.NoRoom(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         for _ in 0..8 { app.work(mut t.w.s) }
     }
 }
@@ -61,7 +61,7 @@ test "a restored backup that the disk refuses: the page says why and can be pres
         t.turn(100)
         assert t.w.press("Save encrypted backup…") == ""
         t.turn(100)
-        app.backup_tests.put(t.f, "panel/backup", "Vulti backup 2025-12-25.vultibackup")
+        app.backup_tests.put(t.f, "panel/any", "Vulti backup 2025-12-25.vultibackup")
         t.w.s.sharing.said = ""
         t.w.send(.Sharing { msg: .Restore })
         full(mut t)
@@ -71,5 +71,26 @@ test "a restored backup that the disk refuses: the page says why and can be pres
         t.turn(101)
         assert !t.w.s.sharing.busy && t.w.s.sharing.merging.is_none() && t.w.s.sharing.said.contains("nothing was missing") && t.w.s.error.is_empty()
         t.end()
+    } catch { e => why(e) } }
+}
+
+test "Choose image: what is chosen is read as a dropped one; closed, nothing happens; from another screen it opens nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let o = app.setup_screens_tests.one(5, "Mac E")?
+        let wire = app.setup_screens_tests.files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        // The locked home reads no image.
+        o.w.send(.Sharing { msg: .ChooseImage })
+        assert o.w.s.todo.is_empty()
+        o.w.send(.Scan)
+        o.w.send(.Sharing { msg: .ChooseImage })
+        o.turn(wire)
+        assert o.w.s.screen == .Scanning && o.w.s.asks.is_empty()
+        app.backup_tests.put(o.f, "panel/image", "code.png")
+        std.sync.Shared.with_mutex<app.device.Files, ()>(o.f, |mut f: app.device.Files| f.set("files/code.png", app.device.code_png("made-up words, no code of ours") ?? []))
+        o.w.send(.Sharing { msg: .ChooseImage })
+        o.turn(wire)
+        assert o.seen().contains("Not a Vulti code")
+        o.end()
     } catch { e => why(e) } }
 }

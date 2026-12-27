@@ -80,7 +80,7 @@ pub fn wipe(move a: ui_shell.jobs.Answer) needs { Host } {
     if a is .Allowed { .. } || a is .Camera { .. } { Host.end(move a) } else { plain(move a) }
 }
 
-fn plain(move a: ui_shell.jobs.Answer) {
+pub fn plain(move a: ui_shell.jobs.Answer) {
     match move a {
         .File { path: _, bytes } => { let b = move bytes; b.zeroize() }
         .Bytes { bytes } => { let b = move bytes; b.zeroize() }
@@ -230,7 +230,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
     }
 }
 
-fn kind(k: ui_shell.panel.Kind) -> str { match k { .Any => "any", .Folder => "folder", .Image => "image", .Csv => "csv", .Codes => "codes" } }
+pub fn kind(k: ui_shell.panel.Kind) -> str { match k { .Any => "any", .Folder => "folder", .Image => "image", .Csv => "csv", .Codes => "codes" } }
 
 fn yes(b: bool) -> ui_shell.jobs.Answer { if b { .Yes } else { .No } }
 

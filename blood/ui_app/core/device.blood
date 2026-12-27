@@ -261,35 +261,17 @@ pub service Pictures {
     fn pixels(image: [u8]) -> Option<app.keys.Pixels>;
 }
 
-/// Files the person picks or drops. On the Mac: panels and the window's drop target.
+/// An image that was dropped on the window. The panels, the Trash and a kept folder are `app.host`'s.
 pub service Panels {
-    /// Save as `name`, where the person says.
-    fn save(name: str, bytes: [u8]) -> bool;
-    /// An image dropped or chosen since the last time.
+    /// An image dropped since the last time.
     fn dropped() -> Option<Vec<u8>>;
-    /// One file of `kind` ("csv", "backup"), read whole when it is at most `most` bytes long.
-    fn choose(kind: str, most: u64) -> app.filer.Chosen;
-    /// As `save`, and says what became of it and where the file lies.
-    fn save_as(name: str, bytes: [u8]) -> app.filer.Saved;
-    /// To the Trash. False: it is where it was, and the person is told.
-    fn trash(path: str) -> bool;
-    /// A folder to keep: what finds it again after a restart (a bookmark on the Mac).
-    fn folder() -> Option<Vec<u8>>;
-    /// Writes `name` in it, over the last one, which stays whole until the new one is.
-    fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool;
 }
 
-/// STAND-IN: `saved/` in the test folder, and whatever is put there as drop.png.
+/// STAND-IN: whatever is put in the test folder as drop.png.
 pub layer Tray(move root: str): Panels needs { std.sys.Fs, std.os.Libc } {
-    fn save(name: str, bytes: [u8]) -> bool { try { std.sys.Fs.make_dir_all("$root/saved")?; std.os.save_atomic("$root/saved/$name", bytes)?; true } catch { _ => false } }
     fn dropped() -> Option<Vec<u8>> {
         let b = try { std.sys.Fs.read("$root/drop.png")? } catch { _ => return .None }
         try { std.os.unlink("$root/drop.png")? } catch { _ => () }
         .Some(b)
     }
-    fn choose(kind: str, most: u64) -> app.filer.Chosen { app.filer.choose(root, kind, most) }
-    fn save_as(name: str, bytes: [u8]) -> app.filer.Saved { app.filer.save_as(root, name, bytes) }
-    fn trash(path: str) -> bool { app.filer.trash(root, path) }
-    fn folder() -> Option<Vec<u8>> { app.filer.folder(root) }
-    fn write_in(kept: [u8], name: str, bytes: [u8]) -> bool { app.filer.write_in(kept, name, bytes) }
 }

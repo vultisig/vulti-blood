@@ -17,7 +17,7 @@ fn pixels_asked(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, what: 
     9
 }
 
-/// The person in front of the panels, in memory (app.filer.Drawer): what they choose lies in
+/// The person in front of the panels, in memory (app.filer): what they choose lies in
 /// `files/`, and what is saved goes there. An answer lies in the store until it is taken.
 layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
@@ -37,7 +37,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             .Save { name, bytes } => {
                 let b = move bytes
                 defer b.zeroize()
-                match provide { app.filer.Drawer(files) } { app.device.Panels.save_as(name, b) } { .File { .. } => 2, .Cancelled => 3, .Failed => 0 }
+                match app.filer.save_in(files, name, b) { .File { .. } => 2, .Cancelled => 3, .Failed => 0 }
             }
             j => { app.host.spent(move j); 0 }
         }
@@ -75,7 +75,7 @@ layer Person(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host
             if beside(files, "picture/lines") is .Some(b) { let t = std.text.from_utf8_lossy(b); for l in t.split("\n") { lines.push(l.clone()) } }
             return .Some(.Read { read: ui_shell.picture.Read { lines, barcode } })
         }
-        match move provide { app.filer.Drawer(files) } { app.device.Panels.choose(match (ticket - 10) % 4 { 1 => "codes", 2 => "image", _ => "file" }, (ticket - 10) / 4) } {
+        match move app.filer.choose_in(files, match (ticket - 10) % 4 { 1 => "codes", 2 => "image", _ => "file" }, (ticket - 10) / 4) {
             .File { file } => { let f = move file; .Some(.File { path: "/made/up/${f.name}", bytes: move f.bytes }) }
             .Cancelled => .Some(.Cancelled)
             .TooLarge => .Some(.TooLarge { path: "" })

@@ -209,9 +209,8 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             let code = s.screen == .EmergencyKey
             let png = if code { app.device.code_png(s.code) } else if s.picture is .Some(p) { app.device.png_of(p) } else { Option<Vec<u8>>.None }
             let .Some(b) = png else { return }
-            let bytes = b
-            defer bytes.zeroize()
-            s.picture_error = if app.device.Panels.save(if code { "Emergency code.png" } else { "Emergency key.png" }, bytes) { "" } else { "Not saved" }
+            // The job wipes it, and `picture_error` says what became of it (`app.sharing.heard`).
+            s.ask(.Run, .Save { name: if code { "Emergency code.png" } else { "Emergency key.png" }, bytes: move b }, .Sharing { wanted: .KeySaved })
         }
         .OpenVault => open_vault(mut s)?,
         .SaveLogin => save_login(mut s)?,

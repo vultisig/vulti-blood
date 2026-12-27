@@ -44,6 +44,8 @@ pub struct State {
     /// Automatic backup: when it writes, after a change; and whether it is writing.
     auto_at: Option<u64> = .None
     auto_on: bool = false
+    /// What its folder is called: a bookmark does not say so by itself.
+    folder: Option<(Vec<u8>, str)> = .None
     /// A backup that goes into the open vault, until that is saved.
     merging: Option<Merging> = .None
     // Import.
@@ -174,6 +176,8 @@ pub enum Msg {
     PickImport
     Import
     TrashImport
+    /// An image instead of the camera, wherever a code or a key is read.
+    ChooseImage
     // No vault here: its backup is chosen, or left.
     RestoreFile
     RestoreCancel
@@ -206,7 +210,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -335,6 +339,7 @@ fn begin(mut s: app.App, move d: Do) {
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if app.inbox_msg(mut s, m, mut c) { return }
+    if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false })) && s.asks.is_empty() { s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -366,7 +371,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -460,6 +465,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
     // Ends here, unless a job is started that ends it when its answer lands.
     s.sharing.busy = false
     if d is .RestoreFile { s.restore_file(); return }
+    if d is .ChooseImage { choose_image(mut s); return }
     if d is .GoOn { s.root_go_on(); return }
     if !s.open.there() { return }
     s.error = ""
@@ -479,31 +485,20 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             let _ = s.start(.Vault, .Sharing { job: .Read { ids, auto: false } })
             return true
         }
-        .Restore => match move app.device.Panels.choose("backup", BACKUP_MOST) {
-            .Cancelled => (),
-            .TooLarge => fail app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP },
-            .Unread => fail unwritten(),
-            .File { file } => { let f = file; return s.restore_from(move f.bytes) }
-        },
+        .Restore => { s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: BACKUP_MOST }, .Sharing { wanted: .Backup }); return true }
         .Csv => {
             let _ = s.start(.Vault, .Sharing { job: .Csv { entries: app.backup.framed(s.open.contents.entries) } })
             return true
         }
         .TrashCsv => {
-            let .Some(f) = std.mem.replace(mut s.sharing.csv, .None) else { return false }
-            if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None }
-            if app.device.Panels.trash(f.1) { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}" }
-            else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
+            let .Some(f) = s.sharing.csv else { return false }
+            s.ask(.Vault, .Trash { path: f.1.clone() }, .Sharing { wanted: .Trashed { import: false } })
+            return true
         }
         .AutoFolder => {
             if !s.alone_here() { return false }
-            let .Some(folder) = app.device.Panels.folder() else { return false }
-            let k = app.backup.kept(s.open.stored)
-            k.auto = .Some(app.backup.Auto { folder, file: app.backup.auto_name()? })
-            app.backup.keep(mut s.open.stored, k)
-            s.open.stored.save()?
-            s.sharing.auto_failed = false
-            s.sharing.auto_at = .Some(s.now)
+            s.ask(.Vault, .Folder { ask: ui_shell.panel.Ask { kind: .Folder } }, .Sharing { wanted: .Folder })
+            return true
         }
         .AutoStop => {
             let k = app.backup.kept(s.open.stored)
@@ -514,16 +509,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             s.sharing.auto_at = .None
             s.lay_out()
         }
-        .PickImport => match move app.device.Panels.choose("csv", app.bring.MOST) {
-            .Cancelled => (),
-            .TooLarge => fail app.bring.too_large(),
-            .Unread => fail unwritten(),
-            .File { file } => {
-                let f = file
-                let _ = s.start(.Vault, .Sharing { job: .Plan { name: f.name.clone(), path: f.path.clone(), data: move f.bytes, there: app.backup.framed(s.open.contents.entries), now: s.now } })
-                return true
-            }
-        },
+        .PickImport => { s.ask(.Vault, .Open { ask: ui_shell.panel.Ask { kind: .Csv }, most: app.bring.MOST }, .Sharing { wanted: .Import }); return true }
         .Import => {
             let .Some(p) = std.mem.replace(mut s.sharing.plan, .None) else { return false }
             let plan = p
@@ -535,8 +521,8 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             s.change(move fresh, .Sharing { then: .Imported { n } })
             return true
         }
-        .TrashImport => if s.sharing.plan is .Some(p) { let gone = app.device.Panels.trash(p.path); s.sharing.file_gone = gone; if !gone { fail unwritten() } },
-        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take => (),
+        .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
+        .RestoreFile | .ChooseImage | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -679,13 +665,9 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
         .Counted { n, size } => { s.sharing.file_count = n; s.sharing.file_bytes = size }
         .Read { read, auto } => if auto { s.write_auto(move read) } else { s.save_backup(move read)? },
         .Csv { data } => {
-            let b = move data
-            defer b.zeroize()
-            match app.device.Panels.save_as(app.backup.csv_name(s.now), b) {
-                .File { name, path } => { s.sharing.csv = .Some((name, path)); s.sheet = .Sharing { sheet: .CsvSaved } }
-                .Failed => fail unwritten(),
-                .Cancelled => (),
-            }
+            // The job wipes it.
+            s.sharing.busy = true
+            s.ask(.Vault, .Save { name: app.backup.csv_name(s.now), bytes: move data }, .Sharing { wanted: .CsvSaved })
         }
         .Planned { plan } => {
             drop_plan(mut s)
@@ -798,6 +780,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     }
     s.after_restore()
     app.reckon_shares(mut s)
+    name_folder(mut s)
     if s.sharing.auto_at is .Some(at) {
         if s.now >= at && !s.sharing.auto_on {
             s.sharing.auto_at = .None
@@ -805,6 +788,15 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
             let _ = s.start(.Vault, .Sharing { job: .Read { ids: app.backup.ids(s.open.contents.entries), auto: true } })
         }
     }
+}
+
+/// Asks once what the folder of automatic backup is called.
+fn name_folder(mut s: app.App) {
+    if !s.alone_here() { return }
+    let .Some(a) = app.backup.kept(s.open.stored).auto else { return }
+    if s.sharing.folder is .Some(f) { if f.0 == a.folder { return } }
+    s.sharing.folder = .Some((a.folder.clone(), ""))
+    s.ask(.Vault, .Where { bookmark: a.folder.clone() }, .Sharing { wanted: .FolderName { folder: a.folder.clone() } })
 }
 
 /// Whether the loop has to come back by itself.
@@ -834,7 +826,80 @@ pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { ap
 pub fn over_list(s: app.App) -> f32 { s.banners_height() }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
-pub enum Wanted { Nothing, Notify }
+pub enum Wanted {
+    Nothing, Notify
+    /// A backup, for the open vault; and for a new device.
+    Backup, RestoreFile
+    /// A CSV to import; one that was saved; either in the Trash.
+    Import, CsvSaved, Trashed { import: bool }
+    /// A backup was saved: what it holds, and a line about files that are not in it.
+    BackupSaved { mark: app.backup.Mark, more: str }
+    /// The folder of automatic backup, what it is called, and whether the last one was written there.
+    Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
+    /// The emergency key's picture or code as a file; and an image that was chosen.
+    KeySaved, Image
+}
+/// An image is read whole up to this.
+const IMAGE_MOST: u64 = 1 << 26
+/// "Choose image": the answer goes where a dropped one goes.
+pub fn choose_image(mut s: app.App) { s.ask(.Run, .Open { ask: ui_shell.panel.Ask { kind: .Image }, most: IMAGE_MOST }, .Sharing { wanted: .Image }) }
+
+/// A panel's answer over the open vault. True: a job goes on with it.
+fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool needs { app.device.Disk, app.host.Host, key_shares.Vc } fails { app.call.Fault } {
+    match move w {
+        .Backup => { if move app.filer.opened(move a, app.call.Fault { tag: app.call.OTHER, why: app.backup.NOT_BACKUP })? is .Some(f) { let x = f; return s.restore_from(move x.bytes) } }
+        .Import => {
+            if move app.filer.opened(move a, app.bring.too_large())? is .Some(f) {
+                let x = f
+                let _ = s.start(.Vault, .Sharing { job: .Plan { name: x.name.clone(), path: x.path.clone(), data: move x.bytes, there: app.backup.framed(s.open.contents.entries), now: s.now } })
+                return true
+            }
+        }
+        .CsvSaved => match move a {
+            .Saved { path } => { s.sharing.csv = .Some((app.filer.last(path), path)); s.sheet = .Sharing { sheet: .CsvSaved } }
+            .Cancelled => ()
+            x => { app.host.wipe(move x); fail unwritten() }
+        }
+        .Trashed { import } => {
+            let gone = a is .Yes
+            app.host.wipe(move a)
+            if import { s.sharing.file_gone = gone; if !gone { fail unwritten() }; return false }
+            let .Some(f) = std.mem.replace(mut s.sharing.csv, .None) else { return false }
+            if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None }
+            if gone { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}" }
+            else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
+        }
+        .BackupSaved { mark, more } => match move a {
+            .Saved { path } => { s.backed_up(mark)?; s.sharing.said = "${s.words.with("Backup saved as {0}.", [app.filer.last(path)])}${if more.is_empty() { "" } else { " $more" }}"; s.lay_out() }
+            .Cancelled => { s.sharing.said = more.clone(); s.lay_out() }
+            x => { app.host.wipe(move x); fail unwritten() }
+        }
+        .Folder => match move a {
+            .Folder { path, bookmark } => {
+                s.sharing.folder = .Some((bookmark.clone(), app.filer.last(path)))
+                let k = app.backup.kept(s.open.stored)
+                k.auto = .Some(app.backup.Auto { folder: bookmark, file: app.backup.auto_name()? })
+                app.backup.keep(mut s.open.stored, k)
+                s.open.stored.save()?
+                s.sharing.auto_failed = false
+                s.sharing.auto_at = .Some(s.now)
+            }
+            .Cancelled => ()
+            x => { app.host.wipe(move x); fail unwritten() }
+        }
+        .FolderName { folder } => { s.sharing.folder = .Some((folder, if a is .Text { text } { text.clone() } else { "" })); app.host.wipe(move a); s.version += 1 }
+        .AutoWritten { mark } => {
+            let good = a is .Yes
+            app.host.wipe(move a)
+            s.sharing.auto_on = false
+            s.sharing.auto_failed = !good || (try { s.backed_up(mark)?; false } catch { app.call.Fault { .. } => true })
+            s.lay_out()
+            s.version += 1
+        }
+        .Nothing | .Notify | .RestoreFile | .KeySaved | .Image => app.host.wipe(move a)
+    }
+    false
+}
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
@@ -842,6 +907,17 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .Nothing => app.host.wipe(move a)
         // The person was asked, whatever the answer is; else it is asked again the next time the app runs.
         .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
+        // No key and no picture of one stays in the app for it.
+        .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
+        .Image => { if move app.filer.opened(move a, unwritten())? is .Some(f) { let x = f; s.todo.push(.Image { bytes: move x.bytes }) } }
+        .RestoreFile => { s.sharing.busy = false; s.restore_chosen(move a) }
+        w => {
+            // On its page: what fails is said there.
+            s.sharing.busy = false
+            if !s.open.there() { app.host.wipe(move a); return }
+            let done: Result<bool, app.call.Fault> = try panel(mut s, move w, move a)
+            match done { .Ok(more) => s.sharing.busy = more, .Err(e) => s.error = s.backup_said(e) }
+        }
     }
 }
 
