@@ -134,7 +134,7 @@ fn code_here(s: App, p: app.pieces.Piece) -> Option<vault.entry.Totp> {
             if it.kind != item.CARD { continue }
             let title = it.title.trim()
             if (if title.is_empty() { s.t("Card") } else { title.clone() }) != p.host || (it.fields.get_cloned("cardholder") ?? "").trim() != p.username { continue }
-            let cvv = it.fields.get_cloned("cvv") ?? ""
+            let cvv = app.field_of(it, "cvv")
             defer std.text.zeroize(mut cvv)
             return fixed_totp(cvv)
         }

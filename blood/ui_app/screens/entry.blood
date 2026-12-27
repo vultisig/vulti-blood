@@ -40,7 +40,8 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
         let room = s.column() - 230.0
-        let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+        // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
+        let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }

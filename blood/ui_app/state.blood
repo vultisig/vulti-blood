@@ -852,8 +852,12 @@ pub fn App.can_save(s: App) -> bool {
 }
 
 /// Every entry's own field by the name the detail gives it. The caller wipes it.
+/// A field of an item, in a block of its own; empty where it has none. `get_cloned` lays a short one into the value itself, and each move of that leaves it
+/// on the stack, from where whatever is built there next may carry it into a block that nobody wipes.
+pub fn field_of(it: vault.entry.Item, key: str) -> str { if it.fields.get_view(key) is .Some(v) { vault.text.own(v) } else { "" } }
+
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
-    if key == "username" { return e.username.clone() }
+    if key == "username" { return vault.text.own(e.username) }
     if key == "password" { return vault.text.own(e.password) }
     if key == "site" { return e.host.clone() }
     if key == "code" {
@@ -864,7 +868,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
         let n = std.num.parse_u64(key[5..]) ?? 0
         return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
     }
-    if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
+    if e.item is .Some(it) { return field_of(it, key) }
     ""
 }
 
@@ -877,7 +881,7 @@ pub fn code_now(t: vault.entry.Totp, now: u64) -> Option<Code> {
     let r = try { app.call.checked(256, |mut out| mac.vb_mac_totp_code(b, now, mut out))? } catch { _ => return .None }
     defer r.zeroize()
     let i = mac.wire.In.new(r.view_of()[1..])
-    .Some(Code { text: i.text()?, period: i.u32()?, left: i.u32()? })
+    .Some(Code { text: i.secret()?, period: i.u32()?, left: i.u32()? })
 }
 
 // --------------------------------------------------------------- messages
@@ -1281,7 +1285,7 @@ fn fill_form(mut s: App, e: vault.entry.Entry) {
     if e.item is .Some(it) {
         let kinds = item.KINDS
         if item.kind(kinds, it.kind) is .Some(k) {
-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = field_of(it, k.fields[f].key); let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }

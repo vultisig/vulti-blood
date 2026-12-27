@@ -42,16 +42,16 @@ fn one(b: [u8]) -> Option<item.Item> {
 
 fn item_into(mut i: mac.wire.In, mut it: item.Item) -> Option<()> {
     it.kind = own(i.text()?)
-    it.title = own(i.text()?)
+    it.title = i.secret()?
     let n = i.count(8)?
     for _ in 0..n {
         let key = i.text()?
         defer std.text.zeroize(mut key)
-        let value = i.text()?
+        let value = i.secret()?
         defer std.text.zeroize(mut value)
         if !value.is_empty() { it.fields.insert(key, value) }
     }
-    let folder = i.text()?
+    let folder = i.secret()?
     defer std.text.zeroize(mut folder)
     it.folder = own(blob.folder_path(folder))
     .Some(())
