@@ -1,11 +1,29 @@
-# What a screen reader meets while something moves (`vulti/ui-motion` 5bdff386)
+# What a screen reader meets while something moves (`vulti/ui-motion`)
+
+## Second look, at c7b92f6f (2026-12-27): good to merge
+
+All five faults below are mended; render took the patch and the 9 tests (`pkg/ui/a11y_motion_tests.blood`), and all 9 pass. For 3 and 4 `commit` now works out beside each row where it ends, and the tree is made from that.
+
+**Looked at in a way of my own:** `mac/ui-probes/a11y/motion/run.sh <toolkit>`, `a11y_rest_tests.blood`. After each change the whole tree of its **first** frame (names, order, boxes to a tenth of a point) is compared with one made anew when all is at rest, and nothing may be told
+in between. 21 changes, some cut short after 4 or 5 frames: pages, a sheet, lock, reveal, rows that turn, go and come, a scrolled list, a box shown at 0.8; at travel 0.25 and 1.0, left to right and right to left, full and less motion; and a page taken by two fingers, kept and let go. **0 differences.**
+Six wrong copies of `push_rest`, all noticed. The first form of the test missed two of them, as the tree is not made anew at rest when nothing calls for it; so an error there would **stay**, and this test is worth having beside the toolkit's.
+
+Two small things, neither in the way:
+- **Text with a padding of its own in a box that grows** is told up to half a point off (default sheet, padding 10), and once more when all is at rest: `a11y_node_rect` takes the padding as it is shown now, not at rest.
+- **A page held by two fingers** is told where the fingers have it, so what they push out of the window leaves the tree ("Far" at the right edge) and comes back. Better where it stands at rest until it is let go: then nothing is told while the fingers move. That the page beneath is not told is right.
+
+For the screens: **with VoiceOver two fingers do something else**, so a page that is swiped back needs its Back button and Escape as well.
+
+Not known: anything of it on a Mac.
+
+# The first look, at 5bdff386
 
 2026-12-27, by a11y, for render. Pages, sheets, rows, swaps and rolling digits, frame by frame at 60 Hz, from the tree that the toolkit gives the host. Tests on Linux; the Mac's side was **read, not run**.
 
 **Verdict: what leaves is right everywhere; what comes has five faults.** Fault 1 is one for everybody: it loses the keyboard focus. Two are mended by `mac/ui-probes/a11y/motion/mend.patch` (two files, 12 lines),
 one is a line of documentation in the same patch, and two are one change in `commit`, which is render's to shape.
 
-`mac/ui-probes/a11y/motion/run.sh <toolkit> [mend]`: 9 tests. As it is 4 fail, with the patch 2 (faults 3 and 4).
+9 tests, now the toolkit's: at 5bdff386 4 failed, with the patch 2 (faults 3 and 4). Tests and patch as they were: vulti-blood `f3e58c9c`.
 
 ## Faults
 
