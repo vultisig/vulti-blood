@@ -71,6 +71,7 @@ jobs:
         with: { name: programs, path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
       - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
+      - { name: The helpers' door, if: "!cancelled()", run: 'checks/windows/runner.sh $P door' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }

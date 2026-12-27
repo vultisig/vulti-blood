@@ -1,0 +1,147 @@
+// The helpers' sockets on Windows: the browser's and the agents'. c/door.c has the sockets; here is who may come in and what becomes of a frame, by the rules
+// of the released app (BrowserBridge.kt `PeerCheck`, WindowsCaller.kt `WindowsBrowser`). In the place of screens/d_sockets.blood's `run`, whose sockets
+// Blood's std has not on Windows. As there, a program of the same account could still change the helper's own process; this keeps out other accounts and
+// programs that merely connect. The SSH agent's socket is the Mac app's alone (`app.os.Os.agent`).
+namespace app.doors_win
+
+pub shareable extern service Sockets {
+    fn begin(most: u32) -> i32 = "vd_begin"
+    fn open(path: [u8]) -> i32 = "vd_open"
+    fn next(mut out: [u32]) -> i32 = "vd_next"
+    fn let_in(conn: u32, may: u32) = "vd_let"
+    fn take(conn: u32, mut out: [u8]) -> i64 = "vd_take"
+    fn answer(conn: u32, bytes: [u8]) = "vd_answer"
+    fn stop() = "vd_stop"
+    fn about(what: u32, n: u32, text: [u8], mut out: [u8]) -> i64 = "vd_about"
+}
+// The numbers are c/door.c's.
+const CAME: i32 = 1
+const IMAGE: u32 = 1
+const MAKER: u32 = 2
+const REAL: u32 = 3
+const PROGRAMS: u32 = 4
+
+/// `WindowsBrowser.names`.
+const BROWSERS: [str; 5] = ["chrome.exe", "chromium.exe", "msedge.exe", "brave.exe", "firefox.exe"]
+
+fn known(what: u32, n: u32, text: str) -> str needs { Sockets } {
+    let out = std.Vec.zeroed_u8(100000)
+    let k = Sockets.about(what, n, std.bytes.of_str(text), mut out)
+    if k <= 0 { "" } else { (std.text.from_utf8_slice(out[0..k.to_u64()]) ?? "").clone() }
+}
+/// A file's own name: a link or a short name does not pass for the place it is not in. "": there is none.
+fn real(path: str) -> str needs { Sockets } { if path.is_empty() { "" } else { known(REAL, 0, path) } }
+
+/// Whether the program is the helper that this door is for. Both are real names.
+pub fn is_helper(program: str, helper: str) -> bool { !program.is_empty() && program == helper }
+/// Whether the program is a browser: named as one is, and under Program Files, which only an administrator can write to. One that was installed for one account
+/// is refused: any program of that account could put its own code there under a browser's name.
+pub fn is_browser(program: str, folders: [str]) -> bool {
+    let at = (program.rfind("\\") catch { _ => return false })
+    let name = program[at + 1..].lower()
+    let named = false
+    for b in BROWSERS { if name == b { named = true } }
+    if !named { return false }
+    for f in folders { if !f.is_empty() && program.starts_with("$f\\") { return true } }
+    false
+}
+
+/// `programs`: where the helpers lie, beside the app's own program.
+pub fn places(folder: str, programs: str) -> Vec<app.doors.Place> {
+    if folder.is_empty() || programs.is_empty() { return [] }
+    [
+        app.doors.Place { from: .Browser, path: "$folder\\browser.sock", executable: "$programs\\vulti-native-host.exe", identifier: "" }
+        app.doors.Place { from: .Agent, path: "$folder\\agent.sock", executable: "$programs\\vulti-mcp.exe", identifier: "" }
+    ]
+}
+
+/// Which connection waits for the answer to which ask.
+struct Waits { all: Vec<(u64, u32)> = [] }
+pub struct Post { d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, places: Vec<app.doors.Place> }
+struct Ears { d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, open: Vec<(app.doors.From, str)>, waits: std.sync.Shared<std.sync.Mutex<Waits>> }
+
+pub fn let_go(move d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) { std.sync.Shared.release_mutex_with<app.doors.Table>(move d) { move t => app.doors.drop_table(move t) } }
+
+/// Until `app.doors.stop`: on a thread of its own, since it waits.
+pub fn run(move p: Post) needs { std.os.Libc, std.sys.Poll, std.sys.Threads, Sockets } {
+    let Post { d, places } = move p
+    let open: Vec<(app.doors.From, str)> = []
+    if Sockets.begin(app.doors.MOST.to_u32()) == 0 {
+        for x in places {
+            let n = Sockets.open(std.bytes.of_str(x.path))
+            if n == -1 { app.doors.note_taken(d) }
+            if n > 0 { open.push((x.from, real(x.executable))) }
+        }
+    }
+    let waits = std.sync.Shared.new_mutex<Waits>(Waits {})
+    match move std.sys.Thread.spawn(Ears { d: d.share(), open, waits: waits.share() }, std.sys.Thread.Options { name: .Some("vulti-callers") }, { move e => hear(move e) }) {
+        .Ok(t) => { reply(d, waits); Sockets.stop(); std.sys.Thread.join(move t) }
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { d, waits, .. } = move arg; std.sync.Shared.release_mutex<Waits>(move waits); let_go(move d); Sockets.stop() }
+    }
+    d.with_mutex { mut t => t.wipe() }
+    std.sync.Shared.release_mutex<Waits>(move waits)
+    let_go(move d)
+}
+
+/// Whoever comes, and what they send, until the sockets are stopped.
+fn hear(move e: Ears) needs { std.os.Libc, Sockets } {
+    let Ears { d, open, waits } = move e
+    let folders = [real(known(PROGRAMS, 0, "")), real(known(PROGRAMS, 1, ""))]
+    let ev: [u32; 4] = [0; 4]
+    loop {
+        let kind = Sockets.next(mut ev)
+        if kind == 0 { break }
+        let (conn, door, pid, len) = (ev[0], ev[1], ev[2], ev[3])
+        if door == 0 || door.to_u64() > open.len() { Sockets.let_in(conn, 0); continue }
+        let (from, helper) = (open[door.to_u64() - 1].0, open[door.to_u64() - 1].1.clone())
+        if kind == CAME { Sockets.let_in(conn, if is_helper(real(known(IMAGE, pid, "")), helper) { 1 } else { 0 }); continue }
+        let buf = std.Vec.zeroed_u8(len.to_u64())
+        defer buf.zeroize()
+        if Sockets.take(conn, mut buf) != len.to_i64() { Sockets.let_in(conn, 0); continue }
+        let message = std.bytes.Bytes.with_capacity(len.to_u64())
+        message.push_bytes(buf)
+        let browser = from == .Browser && is_browser(real(known(MAKER, conn, "")), folders)
+        let one: Option<std.bytes.Bytes> = .Some(move message)
+        // The ask and who waits for it at once: an answer can come before this goes on.
+        std.sync.Shared.with_mutex<Waits, ()>(waits, |mut w: Waits| { if move std.mem.replace(mut one, .None) is .Some(m) { w.all.push((app.doors.lay_for(d, from, browser, "", move m), conn)) } })
+        ui_shell.bell.ring(d.with_mutex { mut t => t.bell })
+    }
+    std.sync.Shared.release_mutex<Waits>(move waits)
+    let_go(move d)
+}
+
+/// The answers, each to the connection that asked, until the table is closed.
+fn reply(d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, waits: std.sync.Shared<std.sync.Mutex<Waits>>) needs { std.os.Libc, std.sys.Poll, Sockets } {
+    let poller = std.sys.Poll.open() catch { _ => return }
+    defer { let _ = try std.sys.Poll.close(mut poller) }
+    let waker = poller.waker(std.sys.Token { raw: 0 }) catch { _ => return }
+    d.with_mutex { mut t => if move std.mem.replace(mut t.waker, .Some(waker)) is .Some(w) { w.release() } }
+    defer d.with_mutex { mut t => if move std.mem.replace(mut t.waker, .None) is .Some(w) { w.release() } }
+    let events: Vec<std.sys.PollEvent> = []
+    while !d.with_mutex({ mut t => t.closed }) {
+        for r in move d.with_mutex({ mut t => std.mem.replace(mut t.done, []) }) {
+            let body = r.1
+            let conn = std.sync.Shared.with_mutex<Waits, u32>(waits, |mut w: Waits| -> u32 { let c: u32 = 0; for x in w.all { if x.0 == r.0 { c = x.1 } }; w.all.retain { x => x.0 != r.0 }; c })
+            if conn != 0 {
+                if body.len() > app.doors.MOST { Sockets.let_in(conn, 0) } else {
+                    let b = std.bytes.Bytes.with_capacity(4 + body.len())
+                    b.push_u32_le(body.len().to_u32())
+                    b.push_bytes(body)
+                    Sockets.answer(conn, b)
+                    b.zeroize()
+                }
+            }
+            body.zeroize()
+        }
+        events.clear()
+        let well = try { std.sys.Poll.wait(mut poller, mut events, .None)?; true } catch { _ => false }
+        if !well { return }
+    }
+}
+
+test "a browser by its file" {
+    let f = ["\\\\?\\C:\\Program Files", "\\\\?\\C:\\Program Files (x86)", ""]
+    assert is_browser("\\\\?\\C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", f) && is_browser("\\\\?\\C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\MSEDGE.EXE", f)
+    for x in ["", "chrome.exe", "\\\\?\\C:\\Users\\a\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe", "\\\\?\\C:\\Program FilesX\\chrome.exe", "\\\\?\\C:\\Program Files\\x\\python.exe", "\\\\?\\C:\\Program Files\\chrome.exe\\x.exe"] { assert !is_browser(x, f) }
+}
+test "a helper by its file" { assert is_helper("a", "a") && !is_helper("", "") && !is_helper("a", "b") && places("", "p").is_empty() && places("f", "p").len() == 2 }

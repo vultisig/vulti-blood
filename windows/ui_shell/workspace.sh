@@ -11,7 +11,7 @@ sed -i 's/std\.os\.save_atomic(/app.win.save_atomic(/g; s/std\.os\.rmdir(/app.wi
 if grep -nE 'std\.os\.(save_atomic|rmdir|fchmod)\(' "$to"/app/core/*.blood | grep -v '//' >&2; then echo "a call that Windows has not is left" >&2; exit 1; fi
 cp "$here"/shell/*.blood "$to/shell/ui_shell/"
 # The names of Windows that these files call.
-for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "CreateMutexA", "GetLastError", "FindWindowA", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
+for p in "$to/app/package.blood" "$to/shell/ui_shell/package.blood"; do sed -i '0,/symbols: \[/s//symbols: ["vw_*", "vd_*", "CreateMutexA", "GetLastError", "FindWindowA", "ShowWindow", "SetForegroundWindow", "IsIconic", "CreateEventW", "SetEvent", "ResetEvent", "WaitForSingleObject", /' "$p"; done
 # A bell is an event of the kernel's here, which Blood's code reaches by a service of its own; on the other systems it is a file of std.os.Libc's. So whoever
 # holds that one is given this one beside it.
 python3 - "$to" <<'P'
@@ -28,5 +28,5 @@ mkdir -p "$to/app/win"; cp "$here"/c/*.c "$to/app/win/"
 python3 - "$to/app/package.blood" <<'P'
 import sys
 p = sys.argv[1]; t = open(p).read(); at = t.rindex("] }")
-open(p, "w").write(t[:at] + '], windows: Link { c_sources: ["win/posix.c", "win/hypotf.c", "win/system.c", "win/keys.c"], libs: ["bcryptprimitives", "user32", "ole32", "shell32", "shlwapi", "secur32", "wtsapi32", "uuid", "ncrypt", "bcrypt", "crypt32", "runtimeobject"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] } }' + t[at + 3:])
+open(p, "w").write(t[:at] + '], windows: Link { c_sources: ["win/posix.c", "win/hypotf.c", "win/system.c", "win/keys.c", "win/door.c"], libs: ["bcryptprimitives", "user32", "ole32", "shell32", "shlwapi", "secur32", "wtsapi32", "uuid", "ncrypt", "bcrypt", "crypt32", "runtimeobject", "ws2_32"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] } }' + t[at + 3:])
 P
