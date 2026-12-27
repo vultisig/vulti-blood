@@ -114,7 +114,7 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
-            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 17.0, 2u8, c.on_primary) }
+            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 16.5, 2u8, c.on_primary) }
         }
     }
 }
