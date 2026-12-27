@@ -72,6 +72,15 @@ reading, and mends in 7515bac4, which is not on `main` yet. So the check finds t
 It does not reach: half a code whose job fails (another of B's six), sharing, a second device, agents, ssh, bots, import and export, photos, a restore.
 A text of up to 23 bytes that lies in its value is seen in memory, never as a freed block of its own. Which copies in an open vault are needless it does not say.
 
+### After A's eb226c6e
+A mended by itself the wipes of copies, `agent_host`, `code_logins` and several buffers that grew. Read: right. The same measurement: 84 places, in 11 functions, and 13 copies
+after Lock. `wipes.patch` is now the rest, on that commit: 8 places, the same two functions, and 0 copies. New in it: `vb_mac_pending_password` (the core, also in the
+Swift app) compared through `std.bytes.of_str(p)`, a copy of each earlier password that nobody wiped; found by reading, not measured.
+With both patches on eb226c6e: 483 of 483 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes with the browser's requests.
+
+One more form, by A: a function that needs no service, called with the same argument in several places, seems to be kept by the compiler and handed out as a copy; one
+block of 44 bytes stayed. Inferred, not read in the compiler. And `std.bytes.of_str(x)` is a copy: `b.push_str(x)`, `x.byte(i)` or `std.bytes.eq(x, y)` need none.
+
 ## The toolkit by the stricter rules
 A copy is made by `for` without `move` or `mut`, by indexing, and by anything borrowed or used later. Read again by these on `ui-all` 4b4cde86 and `ui-motion`
 c7b92f6f: of the wipes in `pkg/ui`, `ui_secure` and `ui_proto` the only ones on a `let` from a place are selections and pointers, no secret. 0 faulty. No place was
