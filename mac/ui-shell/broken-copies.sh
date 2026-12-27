@@ -144,6 +144,8 @@ file=ui_shell/jobs.blood
 one "a file that stayed told as gone" 's/^        .Trash { path } => .*/        .Trash { path } => { let _ = ui_shell.kept.Files.trash(path); Answer.Yes }/'
 one "a write that failed told as done" 's/^            yes(ui_shell.kept.Files.write(bookmark, name, bytes))$/            let _ = ui_shell.kept.Files.write(bookmark, name, bytes); Answer.Yes/'
 one "a file that was not shown told as seen" 's/if Person.look(path, gone) { .Yes } else { .Failed }/{ let _ = Person.look(path, gone); Answer.Yes }/'
+one "a share menu that was closed told as shared" 's/.Dismissed => .Cancelled, .Failed => .Failed }$/.Dismissed => .Yes, .Failed => .Failed }/'
+one "a share menu that was not shown told as closed" 's/.Dismissed => .Cancelled, .Failed => .Failed }$/.Dismissed => .Cancelled, .Failed => .Cancelled }/'
 one "a camera started unasked" 's/if !Person.camera_allowed() { .No } else/if false { .No } else/'
 one "a camera left running" 's/{ Person.camera_stop(camera); .Yes }/.Yes/'
 one "Safari's silence taken for off" 's/.None => .Unknown }$/.None => .No }/'

@@ -142,7 +142,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
         .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
-        .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
+        .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
 }
 
@@ -219,6 +219,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Photo { image, most: _ } => { let b = move image; b.zeroize() }
         .Read { image, barcodes: _ } => { let b = move image; b.zeroize() }
         .Png { pixels } => { let p = move pixels; p.wipe() }
+        .Share { what, at: _ } => what.wipe()
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
@@ -263,6 +264,8 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
             match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
         }
         .Photo { image, .. } => .Bytes { bytes: move image }
+        // A service was chosen at once.
+        .Share { what, at: _ } => { what.wipe(); .Yes }
         // Looked at, and closed at once.
         .Look { .. } => .Yes
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes

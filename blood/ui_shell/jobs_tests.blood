@@ -51,6 +51,12 @@ layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
     fn camera(bell: Option<ui_shell.bell.Bell>) -> Option<ui_shell.camera.Running> { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("camera") }; if camera { .Some(ui_shell.camera.no_camera()) } else { .None } }
     fn camera_stop(c: ui_shell.camera.Running) { std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("stop") } }
     fn touch(reason: str) -> Option<ui_shell.auth.Passing> { .None }
+    fn share(move what: ui_shell.show.Item, at: ui_shell.show.Spot, gone: ui_shell.wait.Semaphore) -> ui_shell.show.Shared {
+        let said = match what { .Text { text } => "text ${text.len()}", .File { path } => "file $path", .Png { name, bytes } => "png $name ${bytes.len()}" }
+        std.hot.with_box_mut<Vec<str>, ()>(log) { mut l => l.push("share $said at ${at.x} ${at.y}") }
+        what.wipe()
+        if !ok { .Failed } else if camera { .Yes } else { .Dismissed }
+    }
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { if most > 1 { .Some(ui_shell.show.Photos { files: [b"one"], missed: 1 }) } else { .None } }
 }
 
@@ -117,6 +123,13 @@ test "Quick Look, the camera, and the key's picture as a file" { provide { std.o
     std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["look /tmp/a.pdf", "look /tmp/b.pdf", "camera", "camera", "stop"] }
     assert said("", true, log, .Png { pixels: some_pixels(1) }) == "bytes 20" && said("", true, log, .Png { pixels: some_pixels(0) }) == "no"
     assert said("", true, log, .Jpeg { pixels: some_pixels(1) }) == "bytes 4" && said("", true, log, .Jpeg { pixels: some_pixels(0) }) == "no"
+} }
+
+test "the share menu: chosen, closed, not shown" { provide { std.os.Libc, std.sys.SystemFs } {
+    let log = std.hot.box_new<Vec<str>>([])
+    let at = ui_shell.show.Spot { x: 3.0, y: 4.0, w: 10.0, h: 10.0 }
+    assert said("", true, log, .Share { what: .Text { text: "a code" }, at }) == "yes" && said("none", true, log, .Share { what: .File { path: "/f" }, at }) == "cancelled" && said("", false, log, .Share { what: .Png { name: "n", bytes: [1, 2] }, at }) == "failed"
+    std.hot.with_box<Vec<str>, ()>(log) { l => assert l == ["share text 6 at 3.0 4.0", "share file /f at 3.0 4.0", "share png n 2 at 3.0 4.0"] }
 } }
 
 test "a page, and the breach check's" { provide { std.os.Libc, std.sys.SystemFs } {
