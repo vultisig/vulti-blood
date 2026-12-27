@@ -16,6 +16,13 @@ pub fn for_tests(mut o: road.Options, kind: Option<str>, port: Option<str>) {
     o.port = std.num.parse_u16(port ?? "") ?? 0
 }
 
+/// The way out through a company's proxy, as the program's environment has it (HTTPS_PROXY, NO_PROXY): what Go's tailcat did.
+pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
+    let (by, past) = libtailcat.proxy_from_environment()
+    o.proxy = by
+    o.no_proxy = past
+}
+
 /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
 pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
     road.Options {

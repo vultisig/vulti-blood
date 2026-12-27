@@ -51,7 +51,13 @@ fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
         say("== $path")
-        say(w.run(text))
+        // Each line as it is done, with the time of day in ms behind it: for several programs at once, whose logs are read side by side.
+        if std.sys.Env.var("VULTI_STAMPS").is_some() {
+            for raw in text.lines() {
+                let done = w.run(raw)
+                if !done.is_empty() { say("${done.trim()}  @${std.sys.Clock.wall().ns / 1000000}") }
+            }
+        } else { say(w.run(text)) }
         w.s.end_app()
         if w.failed { bad = true }
     }
@@ -259,6 +265,7 @@ pub fn main() -> u8 {
                 let held = app.net_identity.read(store)
                 defer held.wipe()
                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+                app.by_proxy(mut o)
                 o.local = ways.contains("l")
                 o.tailcat = ways.contains("t")
                 o.relay_only = ways.contains("r")
