@@ -9,7 +9,8 @@ link() { "$BLOOD_CC" --target=x86_64-pc-windows-msvc -fms-runtime-lib=dll -fuse-
 # The app.
 (export PATH=$W/seed:$PATH BLOOD_STD_STORE=$W/std-ui BLOOD_CACHE_DIR=$W/cache/stock BLOOD_SRC=$W/src-ui UI_REV=$(git -C "$W/src-ui" rev-parse HEAD)
  "$root/windows/ui_shell/workspace.sh" "$t/ws" > "$t/ws.log" 2>&1 || { tail -20 "$t/ws.log"; exit 1; }
- cd "$t/ws" && blood build app.main --target windows-x64 -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
+ cd "$t/ws" && blood build app.main --target windows-x64 -o "$out/vulti.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; }
+ bash "$here/keys/build.sh" "$t/ws" "$out/keys-port.exe" > "$t/app.log" 2>&1 || { grep -v '^warning' "$t/app.log" | head -40; exit 1; })
 cp "$SYMBOLS" "$out/symbols.otf"; cp "$root/windows/pkg/vulti.ico" "$out/"
 for v in 0.0.1 0.0.2; do "$root/windows/pkg/installer.sh" "$out/vulti.exe" "$SYMBOLS" "$out/setup-$v.exe" $v > /dev/null; done
 # The core, its test, and what the speed table links: the library, the calls by name, the names of the C library that Windows' has not.

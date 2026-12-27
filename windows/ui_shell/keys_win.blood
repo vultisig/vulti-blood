@@ -1,0 +1,209 @@
+// This device's keys on Windows, as the released app has them (WindowsKeys.kt): two P-256 keys in Windows' own key store, the TPM's where one works and else
+// the software store's, and the seed of the third in a file that DPAPI seals for this account. c/keys.c does the calls. In the Windows app's workspace alone.
+//
+// "Works" is tried, not believed, each time a key is opened: a shared value with a throwaway key must be what Blood's own arithmetic says (which settles the
+// order of its bytes too), and a signature must verify. Which store a key was made in is written down.
+//
+// Nothing about a key is chosen here that the released app does not choose. Where this device holds a vault and a key of the identity cannot be had, NOTHING is
+// made: a new one would be a stranger to the vault's other devices. A TPM that does not answer is "ask again", never a reason for the other store.
+namespace app.keys_win
+
+pub shareable extern service Cng {
+    fn key(signs: u32, soft: u32, make: u32, name: [u8], mut why: [i32]) -> u64 = "vw_key_of"
+    fn end(key: u64, gone: u32) = "vw_key_end"
+    fn public(key: u64, mut out: [u8]) -> i32 = "vw_key_public"
+    fn agree(key: u64, peer: [u8], mut out: [u8]) -> i32 = "vw_key_agree"
+    fn sign(key: u64, hash: [u8], mut out: [u8]) -> i32 = "vw_key_sign"
+    fn verify(point: [u8], hash: [u8], sig: [u8]) -> i32 = "vw_key_verify"
+    fn sealed(open: u32, name: [u8], bytes: [u8], mut out: [u8]) -> i64 = "vw_sealed"
+    fn person(ask: u32, reason: [u8]) -> i32 = "vw_person"
+}
+
+/// Who asks the person. Windows Hello; in a test, whoever stands in.
+pub service Check { fn ask(reason: str) -> bool; }
+/// Without a PIN there is no check, and nothing opens: that is said (WindowsPlatform.kt's words), never passed over.
+pub layer Hello: Check needs { Cng } {
+    fn ask(reason: str) -> bool {
+        if Cng.person(0, []) != 1 { let _ = Cng.person(2, std.bytes.of_str("Set up a Windows Hello PIN to use Vulti. Open Settings, then Accounts, then Sign-in options.")); return false }
+        Cng.person(1, std.bytes.of_str(reason)) == 1
+    }
+}
+
+/// The names a key has in the store, and the folder of what is sealed: the experiment's own. What the released app keeps is neither read nor written.
+pub struct Names { device: str, identity: str, folder: str }
+pub fn Names.own(folder: str) -> Names { Names { device: "Vulti Blood device key v1", identity: "Vulti Blood identity key v1", folder: "$folder/secrets" } }
+
+const SEED: str = "identity.pq.v1"
+const DEVICE_STORE: str = "devicekey.provider"
+const IDENTITY_STORE: str = "identitykey.provider"
+
+/// SECRET: the seed. `kept`: the check that opened the vault, which holds for every thread until it is locked.
+pub struct All { ready: Option<Whole> = .None, kept: bool = false }
+struct Whole { quick: Kept, own: Kept, seed: Vec<u8>, identity: Vec<u8> }
+/// A key of the store. `little`: its shared values come little end first.
+struct Kept { key: u64, soft: bool, public: Vec<u8>, little: bool }
+pub fn All.end(mut a: All) needs { Cng } { if move std.mem.replace(mut a.ready, .None) is .Some(w) { let x = w; x.end() } }
+fn Whole.end(mut w: Whole) needs { Cng } { Cng.end(w.quick.key, 0); Cng.end(w.own.key, 0); w.seed.zeroize() }
+
+// ------------------------------------------------------------------ what is sealed
+
+fn place(folder: str, name: str) -> str { "$folder/${std.enc.hex_str(std.crypto.sha256(std.bytes.of_str("vulti/secret-name/v1\0$name"))[0..16])}.bin" }
+enum Had { There { b: Vec<u8> }, Missing, Broken }
+/// SECRET.
+fn unsealed(folder: str, name: str) -> Had needs { std.sys.Fs, Cng } {
+    let path = place(folder, name)
+    let b = try { std.sys.Fs.read(path)? } catch { _ => return if (try std.sys.Fs.stat(path)) is .Ok(_) { .Broken } else { .Missing } }
+    let out = std.Vec.zeroed_u8(8192)
+    defer out.zeroize()
+    let n = Cng.sealed(1, std.bytes.of_str("vulti/secret/v1\0$name"), b, mut out)
+    if n < 0 { .Broken } else { .There { b: out[0..n.to_u64()].to_vec() } }
+}
+fn seal(folder: str, name: str, plain: [u8]) -> bool needs { std.sys.Fs, std.os.Libc, Cng } {
+    let out = std.Vec.zeroed_u8(8192)
+    let n = Cng.sealed(0, std.bytes.of_str("vulti/secret/v1\0$name"), plain, mut out)
+    if n <= 0 { return false }
+    try { std.sys.Fs.make_dir_all(folder)? } catch { _ => () }
+    (try app.win.save_atomic(place(folder, name), out[0..n.to_u64()])) is .Ok(_)
+}
+
+// ------------------------------------------------------------------ the keys
+
+/// One shared value with a throwaway key of Blood's own, which must be the other side's. `little`: turned about it is. None: it is not.
+fn order(key: u64, public: [u8]) -> Option<bool> needs { Cng, key_shares.Vc } {
+    let raw: [u8; 256] = [0; 256]
+    defer std.mem.volatile_zero_slice(mut raw)
+    try { key_shares.fill_bytes(mut raw)? } catch { _ => return .None }
+    let from = quick.Rng.of(raw)
+    let k = try { quick.SoftwareDeviceKey.generate(mut from)? } catch { _ => return .None }
+    defer k.wipe()
+    let (point, want, got): ([u8; 65], [u8; 32], [u8; 32]) = ([0; 65], [0; 32], [0; 32])
+    defer std.mem.volatile_zero_slice(mut want)
+    defer std.mem.volatile_zero_slice(mut got)
+    try { let _ = k.public_key(false, mut point)?; k.ecdh(public, mut want)? } catch { _ => return .None }
+    if Cng.agree(key, point, mut got) != 1 { return .None }
+    if std.bytes.eq(got, want) { return .Some(false) }
+    turn(mut got)
+    if std.bytes.eq(got, want) { .Some(true) } else { .None }
+}
+fn turn(mut b: [u8]) { for i in 0..b.len() / 2 { let j = b.len() - 1 - i; let x = b[i]; b[i] = b[j]; b[j] = x } }
+
+fn signed(key: u64, message: [u8]) -> Vec<u8> needs { Cng } {
+    let (sig, der): ([u8; 64], [u8; 96]) = ([0; 64], [0; 96])
+    if Cng.sign(key, std.crypto.sha256(message), mut sig) != 1 { return [] }
+    let n = try { key_shares.p256.der_of_sig(sig, mut der)? } catch { _ => return [] }
+    der[0..n].to_vec()
+}
+fn signs(key: u64, public: [u8]) -> bool needs { Cng, key_shares.Vc } {
+    let (m, sig): ([u8; 32], [u8; 64]) = ([0; 32], [0; 64])
+    try { key_shares.fill_bytes(mut m)? } catch { _ => return false }
+    let h = std.crypto.sha256(m)
+    Cng.sign(key, h, mut sig) == 1 && Cng.verify(public, h, sig) == 1
+}
+
+enum Got { Key { k: Kept }, Missing, Silent { status: i32 } }
+/// The key `name`: the one that is there, or where `make` a new one, in the first store where it passes its trial. A new one that does not goes again; one that
+/// was there never does.
+fn load(n: Names, which: str, name: str, signing: bool, make: bool) -> Got needs { std.sys.Fs, std.os.Libc, Cng, key_shares.Vc } {
+    let known: str = ""
+    match move unsealed(n.folder, which) { .There { b } => known = std.text.from_utf8_slice(b) ?? "", .Missing => (), .Broken => return .Silent { status: 1 } }
+    let status: i32 = 0
+    for soft in [false, true] {
+        if soft && known == "tpm" { return if status == 0 { .Missing } else { .Silent { status } } }
+        if !soft && known == "software" { continue }
+        let why: [i32; 1] = [0]
+        let key = Cng.key(if signing { 1 } else { 0 }, if soft { 1 } else { 0 }, if make { 1 } else { 0 }, std.bytes.of_str(name), mut why)
+        if key == 0 { if why[0] != 0 { status = why[0] }; continue }
+        let new = why[0] == 1
+        let public: [u8; 65] = [0; 65]
+        let little: Option<bool> = if Cng.public(key, mut public) != 1 { .None } else if signing { if signs(key, public) { .Some(false) } else { .None } } else { order(key, public) }
+        if little is .Some(l) {
+            let store: str = if soft { "software" } else { "tpm" }
+            if known == store || seal(n.folder, which, std.bytes.of_str(store)) { return .Key { k: Kept { key, soft, public: public.to_vec(), little: l } } }
+        }
+        Cng.end(key, if new { 1 } else { 0 })
+        status = 2
+        if !new { return .Silent { status } }
+    }
+    // A store that has none says 0; one that is not there at all (a PC without a TPM) is no trouble where the other one simply has no key.
+    if make || known == "tpm" { .Silent { status: if status == 0 { 3 } else { status } } } else { .Missing }
+}
+
+/// The three of them.
+fn whole(n: Names, vault_here: bool) -> Result<Whole, app.device.Loaded> needs { std.sys.Fs, std.os.Libc, Cng, key_shares.Vc } {
+    let missing: Vec<str> = []
+    let seed = std.Vec.zeroed_u8(0)
+    defer seed.zeroize()
+    match move unsealed(n.folder, SEED) { .There { b } => { let x = move b; if x.len() == 32 { seed = x.clone() }; x.zeroize(); if seed.is_empty() { return .Err(.Unavailable { status: 4 }) } }, .Missing => missing.push(SEED.clone()), .Broken => return .Err(.Unavailable { status: 5 }) }
+    let own: Option<Kept> = match move load(n, IDENTITY_STORE, n.identity, true, false) { .Key { k } => .Some(move k), .Missing => { missing.push(n.identity.clone()); .None }, .Silent { status } => return .Err(.Unavailable { status }) }
+    if !missing.is_empty() {
+        if vault_here { if move own is .Some(k) { Cng.end(k.key, 0) }; return .Err(.Lost { missing: move missing }) }
+        // Both halves of the identity go together: a new one beside an old one would be a third identity.
+        if move own is .Some(k) { Cng.end(k.key, 1) }
+        own = .None
+        seed.zeroize()
+        seed = std.Vec.zeroed_u8(32)
+        try { key_shares.fill_bytes(mut seed)? } catch { _ => return .Err(.Unavailable { status: 6 }) }
+        if !seal(n.folder, SEED, seed) { return .Err(.Unavailable { status: 7 }) }
+        match move load(n, IDENTITY_STORE, n.identity, true, true) { .Key { k } => own = .Some(move k), .Missing => (), .Silent { status } => return .Err(.Unavailable { status }) }
+    }
+    let .Some(o) = move own else { return .Err(.Unavailable { status: 8 }) }
+    let quick: Kept = match move load(n, DEVICE_STORE, n.device, false, true) {
+        .Key { k } => move k
+        .Missing => { Cng.end(o.key, 0); return .Err(.Unavailable { status: 9 }) }
+        .Silent { status } => { Cng.end(o.key, 0); return .Err(.Unavailable { status }) }
+    }
+    let identity = app.call.bytes(4096, |mut out| mac.pairing.vb_mac_own_identity(o.public, seed, mut out)) ?? []
+    if identity.is_empty() { Cng.end(o.key, 0); Cng.end(quick.key, 0); return .Err(.Unavailable { status: 10 }) }
+    .Ok(Whole { quick: move quick, own: move o, seed: seed.clone(), identity })
+}
+
+/// `mine`: one for each thread, whether its own check stands.
+pub layer Real(names: Names, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { Check, Cng, std.os.Libc, std.sys.Fs, key_shares.Vc } {
+    fn begin(vault_here: bool) -> app.device.Loaded {
+        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.ready.is_some() }) { return .Ready }
+        match move whole(names, vault_here) {
+            .Err(why) => why
+            .Ok(w) => {
+                let one: Option<Whole> = .Some(move w)
+                std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { if a.ready.is_none() { a.ready = std.mem.replace(mut one, .None) } })
+                if move one is .Some(x) { let y = x; y.end() }
+                .Ready
+            }
+        }
+    }
+    fn person(reason: str) -> bool {
+        // Outside of any lock: it waits for the person.
+        let yes = Check.ask(reason)
+        std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = yes })
+        yes
+    }
+    fn done() { std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
+    fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = true }) } }
+    fn let_go() { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = false }) }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        if out.len() < 32 || !stands(all, mine) { return false }
+        let (key, little) = std.sync.Shared.with_mutex<All, (u64, bool)>(all, |mut a: All| -> (u64, bool) { match a.ready { .Some(w) => (w.quick.key, w.quick.little), .None => (0, false) } })
+        let x: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero_slice(mut x)
+        if key == 0 || Cng.agree(key, peer, mut x) != 1 { return false }
+        if little { turn(mut x) }
+        std.slice.copy_bytes(mut out, x) == 32
+    }
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.identity.clone(), .None => [] } }) }
+    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.quick.public.clone(), .None => [] } }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.own.public.clone(), .None => [] } }) }
+    /// The identity signs with no check: a device that connects while the vault is open asks nobody.
+    fn sign(message: [u8]) -> Vec<u8> { let key = std.sync.Shared.with_mutex<All, u64>(all, |mut a: All| -> u64 { match a.ready { .Some(w) => w.own.key, .None => 0 } }); if key == 0 { [] } else { signed(key, message) } }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.ready { .Some(w) => w.seed.clone(), .None => [] } }) }
+    /// "Key storage": both keys in the TPM.
+    fn enclave() -> bool { std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { match a.ready { .Some(w) => !w.own.soft && !w.quick.soft, .None => false } }) }
+    // An SSH key of this computer's own: the released Windows app makes none.
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+/// Whether a check stands: this thread's own, or the open vault's.
+fn stands(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>) -> bool {
+    std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) || std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.kept })
+}

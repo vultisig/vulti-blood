@@ -2,7 +2,7 @@
 
 2026-12-27. Decision 60: the released Windows desktop app is the bar for features and speed. Decision 61: the look is the Blood Mac app's. An EXPERIMENT for test vaults: nothing ships, no cryptographer has read the ports.
 
-**Nothing here has run on Windows.** This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
+**What ran on a real Windows, and what did not: `needs-windows.md`.** The core's cases, the app's scripts, the installer and the toolkit's test have, on GitHub's runner. All else below was seen under Wine alone. This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
 The released app says the same of itself: "nothing in platform/windows has run on Windows yet" (`WindowsPlatform.kt`), and its checklist for a real machine (`desktop/PLATFORM-TESTING.md`) has no results in it.
 
 ## Where it stands
@@ -13,9 +13,9 @@ The released app says the same of itself: "nothing in platform/windows has run o
 | The app's own scripts without a window (`walk.sh`), under Wine | **489 lines went well, 0 did not** |
 | The window under Wine | **drawn**, by Direct3D 12 and DirectWrite, and driven by clicks and keys: first page, scan, passphrase and name typed into secret fields, the vault's list. `screens/` |
 | The core's cases against the Rust, under Wine | **3,559,236 cases, 0 wrong, 0 traps**: `core.md` |
-| Started from the Start menu | one of it for each account, in its own folder, **with software keys in a file, as Android today: test vaults alone** |
+| Started from the Start menu | one of it for each account, in its own folder, with the keys below. With `VULTI_TEST_KEYS=1` software keys in a file and nobody asked, for machines without Hello: **test vaults alone**; the app never falls back to them by itself |
 | Windows' file dialogs, links, the Recycle Bin, dates, sizes, names, the person's languages; locking with the session, at sleep, at sign-out | written: `host_win.blood`, `watched.blood`, `c/system.c`. **Seen under Wine:** a picture chosen in the dialog opens the vault, and the message that Win+L sends locks it (`screens/`). The rest compiles and was not seen |
-| Keys and Windows Hello | stand-ins. **Wine cannot make a P-256 key in CNG and has no Hello**, so that code can be written here and not run once |
+| Keys and Windows Hello | **written**: `keys_win.blood`, `c/keys.c`, the released app's calls in its order, each key tried against Blood's own arithmetic when it is opened. `checks/windows/keys/` tries the port on the runner's software store: not run yet. **The TPM and Hello have never run**: they need a PC with a person. Names and folder are the experiment's own |
 | Copying a password | by the toolkit. **Seen under Wine:** another program reads the password with the three marks beside it, and nothing once the app is closed. That it goes after its time: the toolkit's own test, not seen in the app |
 | Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
 | The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. It says "on this Mac": below |
@@ -83,7 +83,7 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`.
 | Camera, codes and text in pictures | Media Foundation; ZXing | Media Foundation; the packages session's ports |
 | Wi-Fi Join | WLAN API | the same |
 | Random bytes | the Rust's `getrandom` 0.4.3: `ProcessPrng` | the same call (`c/posix.c`), since Windows has no `getentropy`. **For the cryptographer to see** |
-| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); whether Windows writes no file, only Windows can show. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
+| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); on a real Windows with dumps switched on it left none, where the control left one each time. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
 
 ## The installer
 
@@ -99,7 +99,7 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 ## Order
 
 1. Done: tools, links, walks, first window, core's cases, installer.
-2. Done: drops, what a secret leaves in the renderer, the reminder. Next: keys and Hello, best with a real Windows to run them on.
+2. Done: drops, what a secret leaves in the renderer, the reminder. Written: keys and Hello.
 3. The helpers' door, browsers, accounts, camera, Wi-Fi.
 4. The table of rows, each with how it was seen; the released app beside it needs a real Windows.
 5. arm64.

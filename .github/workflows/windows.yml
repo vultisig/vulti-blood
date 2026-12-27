@@ -70,6 +70,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with: { name: programs, path: programs }
       - { name: The keys' calls, if: "!cancelled()", run: 'checks/windows/runner.sh $P keys' }
+      - { name: The port of the keys, if: "!cancelled()", run: 'checks/windows/runner.sh $P port' }
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }

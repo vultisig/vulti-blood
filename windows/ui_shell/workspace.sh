@@ -28,5 +28,5 @@ mkdir -p "$to/app/win"; cp "$here"/c/*.c "$to/app/win/"
 python3 - "$to/app/package.blood" <<'P'
 import sys
 p = sys.argv[1]; t = open(p).read(); at = t.rindex("] }")
-open(p, "w").write(t[:at] + '], windows: Link { c_sources: ["win/posix.c", "win/hypotf.c", "win/system.c"], libs: ["bcryptprimitives", "user32", "ole32", "shell32", "shlwapi", "secur32", "wtsapi32", "uuid"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] } }' + t[at + 3:])
+open(p, "w").write(t[:at] + '], windows: Link { c_sources: ["win/posix.c", "win/hypotf.c", "win/system.c", "win/keys.c"], libs: ["bcryptprimitives", "user32", "ole32", "shell32", "shlwapi", "secur32", "wtsapi32", "uuid", "ncrypt", "bcrypt", "crypt32", "runtimeobject"], ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"] } }' + t[at + 3:])
 P
