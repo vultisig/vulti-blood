@@ -1019,6 +1019,32 @@ The correction for issue 13 was not posted. **59**: the failing trio logs are on
 "Not linked" was on C's side in run 3 (twice) and on B's side in run 4; the hang: B at "hosting", C at "working", then
 "The other device stopped"; the walk writes its lines at the end, so no log says how long after B's expect C opened.
 
+**50, 52 at the OLDER hashes** (Mac, 27 Dec, render `6b9e8120` beside `0c65b09f`, both run today; system `a925b2d4`):
+`ui/render-mac-4.md`, `ui/system-mac-6.md` and folders. No compile error in either.
+(b) An old secret after a change: window in sight: old text at most 32 ms in new and in before (3 films of 37 changes; one
+slower film of new 41 ms); Lock 12 to 13 ms; a real 30 s code, 5 roll-overs: the new code 4 to 12 ms after. Window
+WHOLLY COVERED: a picture of the window alone keeps the old text up to 605 ms (before 596); not on the display then.
+Another window coming and going, FILM only: old text up to 1.0 s, until the next change, in 2 of 2 films of new, 1 of
+2 of before; with stills 0 old in 402 of each build: cause not known (the film may have missed a picture). From
+reading only: if `nextDrawable` gives nothing, the dropped frame seems no longer drawn again by itself. Point 10: 12
+of 13 frames `unchanged` (before 0 of 13), memory 32.9 MB (before 220.2).
+(a) Letters: none torn, none missing for good: 47 of 47 stills equal before pixel by pixel; with hundreds of new
+letters at once rows can be empty for one picture (6 to 18 ms): 2 times in 3 films of new, 6 in 4 of before; 1,225
+rows read back consistent.
+(c) Double arc, window covered: NOT mended, 8 of 8 (before 8 of 8); another window beside it 0 of 8; first spinner
+in sight 0 of 20. (d) `ring` 229, 227, 227 MB (before 362, Swift 17); `spin` 226, 230, 225 (before 225): no gain.
+(e) Three dots: median 0.333 of the wire; 0.331 to 0.346 on an arc, 0.309 to 0.354 on a curve. Hand-over: tail lags
+4.1 degrees (before 7.6 today). `spin` 60 pictures a second, window server 10.8 % (before 19.5, Swift 5.7); `ring`
+120 a second, 17.0 % (Swift 19.2); `push` late 0 in four runs (Swift 10 to 13); `resize` late gaps 204 and 149
+(before today 199 and 195).
+Point 11, `pause`: the first letter after a 2.6 s rest: 29.8, 31.7, 27.9 ms against 23.1, 22.6, 22.3 after 0.3 s: 5.6
+to 9.0 ms later (under 4 wanted); Swift -0.8 to 2.0. `ui-frames pause` prints `after-rest letters 0` (its recorder
+marks those frames never shown).
+52: `sysprobe check` "62 ok, 0 failed" twice; ring off by 0.0000 of a turn; graphics memory while it ticks 8.9 and
+9.6 MB; caret lines ok (187 MB just after drawing). `mac_smoke_tests` 8 of 9 in both commits: `glyph_budget` still
+expects the old copy pass. The Mac was in use at times: runs waited two minutes without input and were repeated.
+Not run: `firstq`, Instruments for `push`, 5e, 5f. Next: the one build at `c5cf4a80`.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

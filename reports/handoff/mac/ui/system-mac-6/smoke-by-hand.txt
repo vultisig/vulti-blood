@@ -1,0 +1,14 @@
+glyph_budget failed: burst drop first=1/0 drops=0 commit=1 armed=0 shift=0 gen=1/1 count=0
+glyph_budget failed: drop backoff earlier=1 burst=1 cancelled=1 kept15=1 replaced25=1 nocb=1 offscreen=1 ready=1 full=1 burstdrop=0 wakecancel=1 idlereset=1 gen=8 count=0
+metallib_reload=ok instance_growth=ok system_mono=ok
+label_changes=ok font_concurrency=ok
+metal_trace=ok sym_scale=ok icon_clip=ok img_replay=ok atlas_clear=ok overlay_lifecycle=ok ov_alloc=1 frac_clip=ok async_wakes=ok glyph_budget=FAILED icon_wake=ok ime_repeat=ok modal_budget=ok color_emoji=ok
+rc 1
+smoke_mac: family=1 file=1 missing=0 image=1 replace=1 spare=2 freed=1 short=0 fullscreen=0 hotkey_lifecycle=ok hotkeys=1 keys=6 ticks=172 frames=180 png=960x640 image_px=40832 coloured=40832 title_px=7972 chalk_px=1566 stroke_px=26892 glass_knobs=ok ext_slots=ok ext_px=1024/1024/1024/1024 cleared_px=0 frost=ok stripes=226 frosted=10 glass_rim_px=1320 chrome=ok icons=ok icon_px=864/2069/812 hooks=ok text_shift=ok evicted=1 -> ok
+ui metal: glyph cache or raster limit reached; drawing missing-glyph boxes until atlas reset
+ui metal: glyph cache or raster limit reached; drawing missing-glyph boxes until atlas reset
+large_glyphs: size=76 scale=2 every_glyph=ok small_pixels=ok single_bin=ok
+large_glyphs: size=200 scale=2 every_glyph=ok small_pixels=ok single_bin=ok
+large_glyphs: size=512 scale=2 every_glyph=ok small_pixels=ok single_bin=ok
+large_glyphs: pressure=ok fallback=ok ink=88
+large_glyphs: oversized=ok ink=88

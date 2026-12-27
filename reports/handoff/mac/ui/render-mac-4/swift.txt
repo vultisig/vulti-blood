@@ -1,0 +1,100 @@
+== list1000 (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 8.152 8.188 8.202
+== list10000 (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 8.119 8.153 8.169
+== push (SwiftUI)
+frames 649 lost 0 intervals 648 (main thread's display link)
+over-8.3ms 11 over-16.7ms 2
+interval 8.333 16.667 25.000
+callback-late 0.503 0.547 6.741
+== ring (SwiftUI)
+frames 660 lost 0 intervals 659 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.471 0.494 0.495
+== type (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.441 2.313 3.346
+== resize (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.424 0.495 0.561
+== busy (SwiftUI)
+frames 630 lost 0 intervals 629 (main thread's display link)
+over-8.3ms 6 over-16.7ms 5
+interval 8.333 8.333 58.333
+callback-late 0.375 0.397 6.600
+== spin (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.339 0.367 0.386
+== solid (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.309 0.342 0.352
+== glass (SwiftUI)
+frames 660 lost 0 intervals 659 (main thread's display link)
+over-8.3ms 1 over-16.7ms 0
+interval 8.333 8.333 16.667
+callback-late 0.275 0.305 0.312
+== list1000 (SwiftUI)
+frames 660 lost 0 intervals 659 (main thread's display link)
+over-8.3ms 1 over-16.7ms 1
+interval 8.333 8.333 17.462
+callback-late 7.934 7.973 8.039
+== list10000 (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 7.903 7.933 7.981
+== push (SwiftUI)
+frames 650 lost 0 intervals 649 (main thread's display link)
+over-8.3ms 10 over-16.7ms 2
+interval 8.333 16.667 25.000
+callback-late 0.507 0.540 3.247
+== ring (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.474 0.494 0.497
+== type (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.442 1.970 2.623
+== resize (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.427 0.473 0.507
+== busy (SwiftUI)
+frames 630 lost 0 intervals 629 (main thread's display link)
+over-8.3ms 5 over-16.7ms 5
+interval 8.333 8.333 58.333
+callback-late 0.379 0.399 0.424
+== spin (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.344 0.368 0.389
+== solid (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.315 0.341 1.224
+== glass (SwiftUI)
+frames 661 lost 0 intervals 660 (main thread's display link)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+callback-late 0.285 0.309 0.326

@@ -1,0 +1,16 @@
+== pause
+after-rest letters 0 latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11 latency 21.104 32.485 32.485 work 0.954 gpu 0.409
+after-60ms letters 11 latency 22.683 26.204 26.204 work 0.799 gpu 0.405
+== pause
+after-rest letters 0 latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11 latency 22.069 25.729 25.729 work 0.952 gpu 0.408
+after-60ms letters 11 latency 23.902 26.041 26.041 work 0.735 gpu 0.405
+== pause
+after-rest letters 0 latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11 latency 23.286 26.051 26.051 work 0.902 gpu 0.409
+after-60ms letters 11 latency 24.032 26.379 26.379 work 0.795 gpu 0.405
+== pause
+after-rest letters 0 latency 0.000 0.000 0.000 work 0.000 gpu 0.000
+after-0.3s letters 11 latency 24.079 26.926 26.926 work 0.920 gpu 0.405
+after-60ms letters 11 latency 21.853 25.826 25.826 work 0.802 gpu 0.406

@@ -1,0 +1,99 @@
+g/film-new-1.txt steps 47 pictures between two states 1 | longest until the last picture of a step ['121 ms 1-letters (1)', '37 ms 17-letters (1)', '36 ms 46-han-again (1)', '35 ms 25-letters (1)', '29 ms 43-zoom-150 (1)', '29 ms 16-letters (1)']
+g/film3-new-1.txt steps 47 pictures between two states 1 | longest until the last picture of a step ['152 ms 1-letters (1)', '33 ms 46-han-again (1)', '33 ms 17-letters (1)', '30 ms 15-letters (1)', '29 ms 18-letters (2)', '29 ms 44-zoom-125 (1)']
+g/film3-new-2.txt steps 47 pictures between two states 0 | longest until the last picture of a step ['141 ms 1-letters (1)', '36 ms 46-han-again (1)', '36 ms 17-letters (1)', '30 ms 45-zoom-100 (1)', '30 ms 43-zoom-150 (1)', '29 ms 25-letters (1)']
+g/film-bef-1.txt steps 47 pictures between two states 4 | longest until the last picture of a step ['155 ms 1-letters (1)', '44 ms 46-han-again (1)', '44 ms 17-letters (1)', '38 ms 47-latin-again (1)', '29 ms 13-letters (1)', '29 ms 15-letters (1)']
+g/film3-bef-1.txt steps 47 pictures between two states 2 | longest until the last picture of a step ['140 ms 1-letters (1)', '47 ms 17-letters (1)', '34 ms 25-letters (1)', '28 ms 43-zoom-150 (2)', '26 ms 4-letters (1)', '25 ms 44-zoom-125 (1)']
+g/film3-bef-2.txt steps 47 pictures between two states 1 | longest until the last picture of a step ['138 ms 1-letters (1)', '50 ms 46-han-again (1)', '41 ms 28-letters (1)', '27 ms 17-letters (2)', '26 ms 12-letters (1)', '26 ms 10-letters (1)']
+
+# pictures between two states (./neither: number, ms it stood, ..., px that are neither)
+== g/neither-bef.txt
+26-letters 11 26 25 27 neither 17557 not yet the last 107942
+27-letters 8 28 27 29 neither 35026 not yet the last 93265
+28-letters 6 30 29 31 neither 22093 not yet the last 162314
+== g/neither-new.txt
+26-letters 11 24 23 25 neither 18440 not yet the last 71529
+== g/neither3-bef-1.txt
+19-letters 12 7 6 8 neither 4739 not yet the last 53827
+43-zoom-150 15 13 12 14 neither 173025 not yet the last 211582
+== g/neither3-new-1.txt
+18-letters 11 16 15 17 neither 9709 not yet the last 47384
+== g/neither3-new-2.txt
+
+# the scrolling list, read back (rows.py)
+== g/ocr-list10000-before.txt pictures 55 rows read 565 odd 14
+   ('1.png', 'other', ['L-.0A', 'A -'])
+   ('11.png', 'other', ['Accnint numher 27'])
+   ('13.png', 'other', ['Account numher 24'])
+   ('15.png', 'other', ['Account numher 21'])
+   ('17.png', 'other', ['Account numher 18'])
+   ('28.png', 'other', ['Annnint numharnA'])
+   ('36.png', 'other', ['Account numher 33'])
+   ('37.png', 'other', ['Annaint numhar 25'])
+   ('40.png', 'other', ['1 A'])
+   ('46.png', 'other', ['Annnint numhar Da'])
+   ('47.png', 'other', ['nerean24Mayamnle ram'])
+   ('53.png', 'other', ['Annnint numhar 11'])
+   ('54.png', 'other', ['nerean12Mevamnle rom'])
+   ('9.png', 'other', ['Account numher 30'])
+== g/ocr-list10000-new.txt pictures 61 rows read 631 odd 15
+   ('11.png', 'other', ['Account numher 36'])
+   ('12.png', 'other', ['11 л'])
+   ('21.png', 'other', ['3dl'])
+   ('23.png', 'other', ['nArnan17AAvAmAla nAm'])
+   ('27.png', 'other', ['nArnAn11 AAvAmAlA AAm'])
+   ('28.png', 'other', ['Annaint numhar 11'])
+   ('3.png', 'other', ['AAA'])
+   ('39.png', 'other', ['5r'])
+   ('40.png', 'other', ['Account numher 30'])
+   ('45.png', 'other', ['Annnint numhar 20'])
+   ('46.png', 'other', ['1 A'])
+   ('47.png', 'other', ['berson34@example.com'])
+   ('48.png', 'other', ['narnanodavamala am'])
+   ('49.png', 'other', ['nerean?nMevamnle com'])
+   ('54.png', 'other', ['..nA'])
+== g/ocr-wheel1000-before.txt pictures 60 rows read 589 odd 23
+   ('1.png', 'other', ['104729', 'AECUUTL HUTNEI DF'])
+   ('10.png', 'other', ['104729', 'Account numper 15'])
+   ('13.png', 'other', ['104729', 'I4 u'])
+   ('14.png', 'other', ['104729', 'Account numper 1U'])
+   ('18.png', 'other', ['104729', 'Account numper 5'])
+   ('21.png', 'other', ['104729', 'L u'])
+   ('22.png', 'other', ['104729', 'Account numper U'])
+   ('26.png', 'other', ['104729', 'Melsltcmpic.cum'])
+   ('29.png', 'other', ['104729', 'у а'])
+   ('3.png', 'other', ['104729', 'NUISUIIL IGOACINICICUITI'])
+   ('30.png', 'other', ['104729', 'pelsltenmpic.cuml'])
+   ('33.png', 'other', ['104729', 'za'])
+   ('34.png', 'other', ['104729', 'NESUTCMINIC.CUIlI'])
+   ('37.png', 'other', ['104729', '/ a'])
+   ('40.png', 'other', ['104729', 'Account numper LL'])
+   ('41.png', 'other', ['104729', 'pe sulzzwexdmmuie.cumll'])
+   ('46.png', 'other', ['104729', 'AUUUUIIL TIUIIINCI', 'IU'])
+   ('5.png', 'other', ['104729', 'Iv u'])
+   ('50.png', 'other', ['104729', 'AUUUUIIL DIUTINCI II'])
+   ('54.png', 'other', ['104729', 'AUUUUIIL TIUIIINCI U'])
+   ('58.png', 'other', ['104729', 'MULUULIL HUIINCI I'])
+   ('6.png', 'other', ['104729', 'Account numper zU'])
+   ('8.png', 'other', ['104729', 'pe sumtedmpie.Cumll'])
+== g/ocr-wheel1000-new.txt pictures 60 rows read 594 odd 18
+   ('12.png', 'other', ['104729', 'Account numper 12'])
+   ('16.png', 'other', ['104729', 'Account numper /'])
+   ('2.png', 'other', ['104729', 'y a'])
+   ('25.png', 'other', ['104729', 'persons@exampie.com'])
+   ('28.png', 'other', ['104729', 'Account numper /'])
+   ('29.png', 'other', ['104729', 'persong@exampie.com'])
+   ('32.png', 'other', ['104729', 'Account numper 12'])
+   ('34.png', 'other', ['104729', 'NOSUTClNIC.CUIll'])
+   ('37.png', 'other', ['104729', '/ a'])
+   ('38.png', 'other', ['104729', 'NSSElINIC. CUmlI'])
+   ('4.png', 'other', ['104729', 'Account numper LZ'])
+   ('41.png', 'other', ['104729', 'IIU'])
+   ('44.png', 'other', ['104729', 'NVINVE'])
+   ('45.png', 'other', ['104729', 'u u'])
+   ('48.png', 'other', ['104729', 'NVINVE'])
+   ('52.png', 'other', ['104729', 'NVINVE'])
+   ('53.png', 'other', ['104729', 'o u'])
+   ('8.png', 'other', ['104729', 'Account numper 1/'])
+
+== g/neither3-bef-2.txt
+17-letters 18 16 15 17 neither 10208 not yet the last 51349

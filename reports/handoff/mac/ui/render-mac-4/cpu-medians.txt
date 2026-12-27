@@ -1,0 +1,10 @@
+| ring | before | 0.1 (rounds 0.1, 0.1, 0.1) | 17.5 (rounds 17.2, 17.8, 17.5) | 0, 0, 0 |
+| spin | before | 0.1 (rounds 0.1, 0.1, 0.1) | 19.5 (rounds 19.5, 19.6, 19.3) | 0, 0, 0 |
+| push | new | 11.1 (rounds 11.0, 11.2) | 22.9 (rounds 22.7, 23.0) | 1, 2 |
+| ring | new | 0.1 (rounds 0.1, 0.1, 0.1) | 17.0 (rounds 18.5, 16.9, 16.9) | 0, 0, 0 |
+| spin | new | 0.1 (rounds 0.1, 0.1, 0.1) | 10.8 (rounds 10.3, 11.0, 10.4) | 0, 0, 0 |
+| type | new | 4.8 (rounds 5.0, 4.8) | 5.2 (rounds 5.4, 4.7) | 0, 1 |
+| push | swift | 27.0 (rounds 27.2, 26.9) | 33.5 (rounds 33.6, 33.3) | 6, 5 |
+| ring | swift | 5.4 (rounds 5.2, 5.4, 5.4) | 19.2 (rounds 19.4, 19.2, 18.9) | 2, 0, 8 |
+| spin | swift | 0.6 (rounds 0.6, 0.7, 0.6) | 5.7 (rounds 5.4, 5.7, 5.6) | 4, 10, 2 |
+| type | swift | 11.1 (rounds 11.2, 11.1) | 4.0 (rounds 4.0, 3.9) | 0, 0 |

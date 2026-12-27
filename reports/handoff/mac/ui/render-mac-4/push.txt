@@ -1,0 +1,38 @@
+== push
+frames 661 lost 0 unchanged 0 intervals 658 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.337
+judder 0.000 0.000 0.003
+latency 24.407 24.644 24.676
+work 0.444 0.649 1.959
+update 0.006 0.019 0.023
+draw 0.066 0.078 0.090
+layout 0.141 0.338 0.652
+encode 0.049 0.060 0.065
+submit 0.182 0.307 1.171
+gpu 0.607 0.808 0.812
+allocations: most in a frame 6, frames with any 2
+== push
+frames 661 lost 0 unchanged 0 intervals 658 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.386 24.624 24.688
+work 0.459 0.649 1.902
+update 0.006 0.019 0.021
+draw 0.067 0.079 0.082
+layout 0.141 0.321 0.614
+encode 0.050 0.059 0.062
+submit 0.190 0.273 1.157
+gpu 0.603 0.807 0.817
+allocations: most in a frame 6, frames with any 2
+== push (SwiftUI)
+frames 649 lost 0 intervals 648 (main thread's display link)
+over-8.3ms 10 over-16.7ms 1
+interval 8.333 16.667 25.000
+callback-late 0.510 0.541 0.575
+== push (SwiftUI)
+frames 647 lost 0 intervals 646 (main thread's display link)
+over-8.3ms 13 over-16.7ms 1
+interval 8.333 16.667 20.594
+callback-late 0.512 0.541 4.833

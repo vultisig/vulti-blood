@@ -1,0 +1,2 @@
+film-flip-new.txt hand-overs 40 | tail against macOS arc, deg: median -4.1, least -5.7, most 0.9 | head: median -0.7, least -1.8, most 4.4 | area: median 110.3, least 100.7, most 111.5 % | Blood beside until, ms: median 122.0, least 0.0, most 130.2
+film-flip-before.txt hand-overs 40 | tail against macOS arc, deg: median -7.6, least -9.7, most 1.4 | head: median 0.1, least -0.8, most 1.4 | area: median 111.9, least 100.6, most 113.0 % | Blood beside until, ms: median 119.6, least 0.0, most 129.1

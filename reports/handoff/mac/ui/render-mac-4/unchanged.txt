@@ -1,0 +1,28 @@
+== new
+== window 1
+frames 13 lost 0 unchanged 12 intervals 0 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 0.000 0.000 0.000
+judder 0.000 0.000 0.000
+latency 23.411 23.411 23.411
+work 0.228 1.827 1.827
+update 0.015 0.021 0.021
+draw 0.036 0.055 0.055
+layout 0.092 0.118 0.118
+encode 0.034 0.036 0.036
+submit 0.043 1.603 1.603
+gpu 0.000 0.233 0.233
+allocations: most in a frame 13, frames with any 13
+== bef
+== window 1
+frames 13 lost 13 unchanged 0 intervals 0 (handed over)
+over-8.3ms 0 over-16.7ms 0
+interval 0.000 0.000 0.000
+work 0.519 1.493 1.493
+update 0.015 0.016 0.016
+draw 0.035 0.037 0.037
+layout 0.090 0.132 0.132
+encode 0.033 0.047 0.047
+submit 0.337 1.298 1.298
+gpu 0.227 0.234 0.234
+allocations: most in a frame 13, frames with any 13

@@ -1,0 +1,48 @@
+/// Scratch probe for render.md 5d, point 8: three dots along a line, a curve and an arc, as share_wire of the app draws them.
+/// dots <line|curve|arc>. Off at first; on after 1.5 s (Blood draws them, then macOS takes them); off after 8.
+namespace ui.dots
+@derive(Eq)
+enum Msg { Step }
+struct St { step: u64 = 0u64, on: bool = false, kind: str }
+fn draw(s: St, mut v: ui.View<Msg>) {
+    let back = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x1c1c1eu32, 1.0)), pad: ui.Insets { left: 40.0, top: 60.0, right: 20.0, bottom: 20.0 } })
+    let (wire, dot) = (ui.Color.from_rgb(0x3060c0u32, 1.0), ui.Color.from_rgb(0xe8a23au32, 1.0))
+    v.col("page", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+        v.canvas("wire", ui.Size { w: 240.0, h: 160.0 }) { mut g, _ =>
+            let (a, b, k) = (ui.canvas.Pt.new(12.0, 80.0), ui.canvas.Pt.new(228.0, 80.0), ui.canvas.Pt.new(120.0, 0.0))
+            let m = ui.canvas.Pt.new(120.0, 80.0)
+            let st = ui.canvas.StrokeStyle { width: 3.0, caps: ui.CAP_ROUND, ..ui.canvas.StrokeStyle.plain(wire) }
+            if s.kind == "arc" { g.arc(m, 60.0, 0.0 - 3.1416, 1.5708, st) } else if s.kind == "curve" { g.quad_bezier(a, k, b, st) } else { g.line(a, b, st) }
+            if !s.on { return }
+            for i in 0..3 {
+                let at = i.to_f32() / 3.0
+                let d = ui.canvas.StrokeStyle { width: 8.0, caps: ui.CAP_ROUND, s0: at, s1: at + 0.01, drift: .Slide { period_ns: 1400000000 }, ..ui.canvas.StrokeStyle.plain(dot) }
+                if s.kind == "arc" { g.arc(m, 60.0, 0.0 - 3.1416, 1.5708, d) } else if s.kind == "curve" { g.quad_bezier(a, k, b, d) } else { g.line(a, b, d) }
+            }
+        }
+    }
+}
+fn on(mut s: St, move msg: Msg, mut cmds: ui.Cmds<Msg>) { let _ = cmds; match move msg { .Step => s.step += 1u64 } }
+fn shell_of(s: St, mut sh: ui.app.Shell<ui.app.Main, Msg>) {
+    let _ = s
+    sh.window_with(ui.app.MAIN, "dots probe", ui.app.WindowSpec { theme: ui.tokens.Theme.Dark, ..ui.app.WindowSpec.standard(320.0, 260.0) })
+    sh.every("step", std.time.millis(1500i64), .Step)
+}
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let args = std.os.args()
+        let s = St { kind: if args.len() > 0u64 { args[args.len() - 1u64].clone() } else { "line" } }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        let did: u64 = 0u64
+        while r.next(mut s, shell_of, |_, s, mut v| { draw(s, mut v) }, on) {
+            if s.step == did { continue }
+            did = s.step
+            let name = "run"
+            match did { 1u64 => { name = "off" }, 2u64 => { name = "on"; s.on = true }, 6u64 => { name = "gone"; s.on = false }, 7u64 => { r.request_quit(); continue }, _ => () }
+            if name != "run" { r.invalidate(ui.app.MAIN) }
+            std.sys.Stdio.write_out("${did} ${name}\n") ?? ()
+        }
+        0u8
+    }
+}

@@ -1,0 +1,4 @@
+pkg/ui/spins_tests.blood
+ok listed=0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0
+pkg/ui/frame_same_tests.blood
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0

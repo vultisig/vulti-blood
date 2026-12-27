@@ -1,0 +1,15 @@
+ok: built ui.frames.main -> SCRATCH/mac3/e50/new/ui-frames
+built SCRATCH/mac3/e50/new/ui-frames
+built SCRATCH/mac3/e50/new/swift-frames
+build rc 0
+ok: built ui.frames.main -> SCRATCH/mac3/e50/new/ui-frames-pause
+ok: built ui.endp.main -> SCRATCH/mac3/e50/new/endp
+ok: built ui.first.main -> SCRATCH/mac3/e50/new/first
+ok: built ui.firstl.main -> SCRATCH/mac3/e50/new/firstl
+ok: built ui.firstq.main -> SCRATCH/mac3/e50/new/firstq
+ok: built ui.flip.main -> SCRATCH/mac3/e50/new/flip
+ok: built ui.flip2.main -> SCRATCH/mac3/e50/new/flip2
+ok: built ui.quiet.main -> SCRATCH/mac3/e50/new/quiet
+ok: built ui.ringf.main -> SCRATCH/mac3/e50/new/ringf
+ok: built ui.ringp.main -> SCRATCH/mac3/e50/new/ringp
+ok: built ui.still.main -> SCRATCH/mac3/e50/new/still

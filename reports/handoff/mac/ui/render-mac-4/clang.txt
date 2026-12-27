@@ -1,0 +1,39 @@
+blood 0.0.23 (#219fa5d2, store vintage #ce5d0f30)
+== macOS shell_mac
+rc 0
+== macOS metal_mac
+rc 0
+== macOS smoke_mac
+rc 0
+== iphonesimulator metal_mac.m 17.4
+rc 0
+== iphonesimulator BloodViewController.m 17.4
+DEV/Vulti/blood-fork-wt/render-4/pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+rc 1
+== iphonesimulator metal_mac.m 18.0
+rc 0
+== iphonesimulator BloodViewController.m 18.0
+DEV/Vulti/blood-fork-wt/render-4/pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+rc 1
+== iphoneos metal_mac.m 17.4
+rc 0
+== iphoneos BloodViewController.m 17.4
+DEV/Vulti/blood-fork-wt/render-4/pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+rc 1
+== iphoneos metal_mac.m 18.0
+rc 0
+== iphoneos BloodViewController.m 18.0
+DEV/Vulti/blood-fork-wt/render-4/pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+rc 1

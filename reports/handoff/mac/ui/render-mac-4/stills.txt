@@ -1,0 +1,84 @@
+# picture probe, 34 steps, new against before (./cmp)
+1-click-field.png same
+2-type-abc.png same
+3-type-one-more.png same
+4-hover-row1.png same
+5-hover-row2.png same
+6-hover-none.png same
+7-menu-open.png same
+8-menu-closed.png same
+9-light.png same
+10-dark.png same
+11-wide.png same
+12-narrow.png same
+13-zoom-125.png same
+14-zoom-100.png same
+15-file-icons-late.png same
+16-picture-late.png same
+17-picture-replaced-same-id.png same
+18-icons-evicted.png same
+20-shown.png same
+22-shown-with-new-text.png same
+23-spinner-on.png 674 px differ in x 20-44 y 318-349 pt
+24-spinner-covered.png 176 px differ in x 36-47 y 318-325 pt
+25-spinner-uncovered.png 674 px differ in x 20-51 y 318-349 pt
+26-spinner-menu-over.png same
+27-spinner-menu-gone.png 684 px differ in x 20-51 y 318-349 pt
+29-spinner-shown.png 598 px differ in x 20-51 y 318-349 pt
+30-spinner-zoom-150.png 1434 px differ in x 31-77 y 477-519 pt
+31-spinner-zoom-100.png 678 px differ in x 20-51 y 318-349 pt
+32-spinner-off.png same
+33-page-closed.png 22 px differ in x 472-479 y 77-104 pt
+34-page-slides-in.png 642 px differ in x 51-81 y 74-105 pt
+35-page-slides-out.png 173 px differ in x 470-479 y 75-104 pt
+36-page-gone.png same
+37-end.png same
+
+# letters, 47 steps, new against before
+1-letters.png same
+2-letters.png same
+3-letters.png same
+4-letters.png same
+5-letters.png same
+6-letters.png same
+7-letters.png same
+8-letters.png same
+9-letters.png same
+10-letters.png same
+11-letters.png same
+12-letters.png same
+13-letters.png same
+14-letters.png same
+15-letters.png same
+16-letters.png same
+17-letters.png same
+18-letters.png same
+19-letters.png same
+20-letters.png same
+21-letters.png same
+22-letters.png same
+23-letters.png same
+24-letters.png same
+25-letters.png same
+26-letters.png same
+27-letters.png same
+28-letters.png same
+29-scroll.png same
+30-scroll.png same
+31-scroll.png same
+32-scroll.png same
+33-scroll.png same
+34-scroll.png same
+35-type.png same
+36-type.png same
+37-type.png same
+38-type.png same
+39-type.png same
+40-type.png same
+41-type.png same
+42-type.png same
+43-zoom-150.png same
+44-zoom-125.png same
+45-zoom-100.png same
+46-han-again.png same
+47-latin-again.png same

@@ -1,0 +1,69 @@
+dots-new-line-1.txt pictures 664 dots seen {3: 664} | off the wire 0.00 pt
+   gap between neighbours: median 0.333, least 0.333, most 0.344 of the wire | after 1 s: off an even run median 0.62, most 2.23 pt
+   0.00-0.03 s: -0.61 pt (least -1.10, most -0.01);   0.03-0.06 s: -1.56 pt (least -1.63, most -1.20);   0.06-0.10 s: -1.07 pt (least -1.16, most -0.98);   0.10-0.15 s: +0.25 pt (least -0.19, most +1.15);   0.15-0.20 s: -0.19 pt (least -0.27, most +0.12);   0.20-0.30 s: +0.43 pt (least -0.31, most +0.82);   0.30-0.50 s: +0.29 pt (least -2.21, most +1.18);
+   neighbours 0.00-0.05 s: 0.333-0.333
+   neighbours 0.05-0.10 s: 0.333-0.333
+   neighbours 0.10-0.20 s: 0.333-0.334
+   neighbours 1.00-9.00 s: 0.333-0.344
+dots-new-line-2.txt pictures 664 dots seen {3: 664} | off the wire 0.00 pt
+   gap between neighbours: median 0.333, least 0.333, most 0.344 of the wire | after 1 s: off an even run median 0.66, most 2.27 pt
+   0.00-0.03 s: -0.74 pt (least -1.96, most +1.37);   0.03-0.06 s: -1.55 pt (least -1.99, most +1.05);   0.06-0.10 s: -1.54 pt (least -1.80, most +0.74);   0.10-0.15 s: -0.16 pt (least -1.75, most +2.10);   0.15-0.20 s: -0.46 pt (least -0.75, most +1.80);   0.20-0.30 s: -0.02 pt (least -0.90, most +1.49);   0.30-0.50 s: -0.19 pt (least -0.75, most +0.34);
+   neighbours 0.00-0.05 s: 0.333-0.344
+   neighbours 0.05-0.10 s: 0.333-0.344
+   neighbours 0.10-0.20 s: 0.333-0.344
+   neighbours 1.00-9.00 s: 0.333-0.344
+dots-new-line-3.txt pictures 666 dots seen {3: 666} | off the wire 0.00 pt
+   gap between neighbours: median 0.333, least 0.333, most 0.344 of the wire | after 1 s: off an even run median 0.72, most 2.32 pt
+   0.00-0.03 s: -0.16 pt (least -2.43, most +1.29);   0.03-0.06 s: -0.09 pt (least -2.41, most +0.11);   0.06-0.10 s: +0.15 pt (least -2.10, most +0.54);   0.10-0.15 s: -0.12 pt (least -2.44, most +0.57);   0.15-0.20 s: +1.05 pt (least -1.17, most +1.50);   0.20-0.30 s: -0.68 pt (least -1.59, most +1.63);   0.30-0.50 s: -0.41 pt (least -1.37, most +2.13);
+   neighbours 0.00-0.05 s: 0.333-0.344
+   neighbours 0.05-0.10 s: 0.333-0.344
+   neighbours 0.10-0.20 s: 0.333-0.344
+   neighbours 1.00-9.00 s: 0.333-0.344
+dots-bef-line-1.txt pictures 663 dots seen {1: 663} | off the wire 0.00 pt
+   never three at once
+dots-new-curve-1.txt pictures 663 dots seen {3: 663} | off the wire 0.65 pt
+   gap between neighbours: median 0.324, least 0.309, most 0.354 of the wire | after 1 s: off an even run median 1.85, most 4.12 pt
+   0.00-0.03 s: -0.35 pt (least -2.42, most +0.75);   0.03-0.06 s: -0.57 pt (least -2.48, most +0.94);   0.06-0.10 s: -1.12 pt (least -2.72, most +1.29);   0.10-0.15 s: -0.66 pt (least -2.70, most +3.46);   0.15-0.20 s: -1.36 pt (least -2.74, most +3.76);   0.20-0.30 s: -0.82 pt (least -2.67, most +3.88);   0.30-0.50 s: -0.37 pt (least -3.38, most +3.56);
+   neighbours 0.00-0.05 s: 0.325-0.330
+   neighbours 0.05-0.10 s: 0.326-0.328
+   neighbours 0.10-0.20 s: 0.313-0.332
+   neighbours 1.00-9.00 s: 0.309-0.354
+dots-new-curve-2.txt pictures 664 dots seen {3: 664} | off the wire 0.66 pt
+   gap between neighbours: median 0.323, least 0.309, most 0.354 of the wire | after 1 s: off an even run median 1.80, most 4.47 pt
+   0.00-0.03 s: -0.96 pt (least -2.15, most +1.05);   0.03-0.06 s: -1.16 pt (least -2.06, most +0.88);   0.06-0.10 s: -0.36 pt (least -2.20, most +0.85);   0.10-0.15 s: -0.63 pt (least -2.66, most +3.41);   0.15-0.20 s: +0.36 pt (least -2.80, most +3.34);   0.20-0.30 s: +0.84 pt (least -3.65, most +2.91);   0.30-0.50 s: +1.04 pt (least -4.36, most +4.07);
+   neighbours 0.00-0.05 s: 0.325-0.338
+   neighbours 0.05-0.10 s: 0.322-0.340
+   neighbours 0.10-0.20 s: 0.310-0.347
+   neighbours 1.00-9.00 s: 0.309-0.354
+dots-new-curve-3.txt pictures 665 dots seen {3: 665} | off the wire 0.66 pt
+   gap between neighbours: median 0.324, least 0.309, most 0.354 of the wire | after 1 s: off an even run median 1.80, most 4.39 pt
+   0.00-0.03 s: -0.84 pt (least -1.80, most +0.42);   0.03-0.06 s: -0.98 pt (least -1.86, most -0.32);   0.06-0.10 s: -0.84 pt (least -1.18, most -0.45);   0.10-0.15 s: -0.82 pt (least -1.34, most +2.34);   0.15-0.20 s: +0.79 pt (least -1.49, most +1.90);   0.20-0.30 s: -0.27 pt (least -2.59, most +1.71);   0.30-0.50 s: -0.74 pt (least -2.50, most +2.84);
+   neighbours 0.00-0.05 s: 0.328-0.335
+   neighbours 0.05-0.10 s: 0.331-0.334
+   neighbours 0.10-0.20 s: 0.320-0.343
+   neighbours 1.00-9.00 s: 0.309-0.354
+dots-bef-curve-1.txt pictures 668 dots seen {0: 1, 1: 667} | off the wire 0.66 pt
+   never three at once
+dots-new-arc-1.txt pictures 660 dots seen {3: 659, 4: 1} | off the wire 0.20 pt
+   gap between neighbours: median 0.335, least 0.331, most 0.346 of the wire | after 1 s: off an even run median 0.94, most 3.18 pt
+   0.00-0.03 s: -1.69 pt (least -2.52, most +1.57);   0.03-0.06 s: -2.14 pt (least -2.60, most +0.91);   0.06-0.10 s: -1.86 pt (least -2.11, most -1.37);   0.10-0.15 s: -0.15 pt (least -1.95, most +0.64);   0.15-0.20 s: -0.14 pt (least -0.54, most +0.47);   0.20-0.30 s: -0.06 pt (least -0.85, most +1.09);   0.30-0.50 s: -0.23 pt (least -1.05, most +0.74);
+   neighbours 0.00-0.05 s: 0.334-0.344
+   neighbours 0.05-0.10 s: 0.331-0.343
+   neighbours 0.10-0.20 s: 0.333-0.335
+   neighbours 1.00-9.00 s: 0.332-0.346
+dots-new-arc-2.txt pictures 667 dots seen {3: 667} | off the wire 0.19 pt
+   gap between neighbours: median 0.335, least 0.332, most 0.346 of the wire | after 1 s: off an even run median 1.07, most 3.21 pt
+   0.00-0.03 s: +0.29 pt (least -1.71, most +2.14);   0.03-0.06 s: -1.74 pt (least -1.96, most +1.76);   0.06-0.10 s: -0.55 pt (least -2.03, most +2.93);   0.10-0.15 s: -0.72 pt (least -1.14, most +2.75);   0.15-0.20 s: -1.14 pt (least -1.78, most +2.33);   0.20-0.30 s: -0.57 pt (least -2.00, most +2.92);   0.30-0.50 s: -0.88 pt (least -2.06, most +2.59);
+   neighbours 0.00-0.05 s: 0.332-0.346
+   neighbours 0.05-0.10 s: 0.333-0.346
+   neighbours 0.10-0.20 s: 0.333-0.346
+   neighbours 1.00-9.00 s: 0.332-0.346
+dots-new-arc-3.txt pictures 664 dots seen {3: 664} | off the wire 0.20 pt
+   gap between neighbours: median 0.335, least 0.332, most 0.346 of the wire | after 1 s: off an even run median 0.94, most 3.13 pt
+   0.00-0.03 s: -0.76 pt (least -4.03, most +0.49);   0.03-0.06 s: -0.61 pt (least -3.72, most +0.68);   0.06-0.10 s: -0.35 pt (least -3.55, most +0.38);   0.10-0.15 s: -0.46 pt (least -3.77, most +2.19);   0.15-0.20 s: +0.96 pt (least -2.60, most +1.78);   0.20-0.30 s: +0.71 pt (least -2.94, most +1.87);   0.30-0.50 s: +0.43 pt (least -3.05, most +2.92);
+   neighbours 0.00-0.05 s: 0.335-0.344
+   neighbours 0.05-0.10 s: 0.335-0.345
+   neighbours 0.10-0.20 s: 0.334-0.345
+   neighbours 1.00-9.00 s: 0.332-0.346
+dots-bef-arc-1.txt pictures 666 dots seen {1: 666} | off the wire 0.19 pt
+   never three at once

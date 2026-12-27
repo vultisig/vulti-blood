@@ -1,0 +1,9 @@
+new-ring-1 | dur 7.77 swaps 624 | gap 8.333 8.333 8.333 | over8.3 0 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 24.01 24.39 24.39 (n 5) | direct 0/624
+new-ring-2 | dur 7.75 swaps 624 | gap 8.333 8.333 8.333 | over8.3 0 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 23.76 24.39 24.39 (n 5) | direct 0/624
+new-ring-3 | dur 7.74 swaps 624 | gap 8.333 8.333 8.333 | over8.3 0 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 19.30 19.53 19.53 (n 5) | direct 0/624
+new-spin-1 | dur 7.75 swaps 318 | gap 16.667 16.667 16.670 | over8.3 305 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 21.87 21.90 21.90 (n 5) | direct 0/318
+new-spin-2 | dur 7.78 swaps 313 | gap 16.667 16.667 16.667 | over8.3 310 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 21.38 22.27 22.27 (n 5) | direct 0/313
+new-spin-3 | dur 7.75 swaps 323 | gap 16.667 16.667 16.671 | over8.3 300 over16.7 0 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 22.68 23.05 23.05 (n 5) | direct 0/323
+swift-spin-1 | dur 6.78 swaps 156 | gap 33.333 33.333 33.333 | over8.3 155 over16.7 155 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 0.00 0.00 0.00 (n 0) | direct 0/156
+swift-spin-2 | dur 6.79 swaps 157 | gap 33.333 33.333 33.333 | over8.3 156 over16.7 154 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 0.00 0.00 0.00 (n 0) | direct 0/157
+swift-spin-3 | dur 6.77 swaps 156 | gap 33.333 33.333 33.333 | over8.3 155 over16.7 155 | hitches 0 0.0 ms | CA updates 0 | cpu-to-display 0.00 0.00 0.00 (n 0) | direct 0/156

@@ -1,0 +1,8 @@
+== macOS shell_mac
+rc 0
+== macOS metal_mac
+rc 0
+== macOS smoke_mac
+rc 0
+== macOS a11y_mac
+rc 0

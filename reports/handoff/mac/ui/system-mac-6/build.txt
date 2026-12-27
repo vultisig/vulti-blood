@@ -1,0 +1,3 @@
+ok: check
+ok: built sysprobe.main -> SCRATCH/mac3/e50/sys/sysprobe
+built SCRATCH/mac3/e50/sys/sysprobe

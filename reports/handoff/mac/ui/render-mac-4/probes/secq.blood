@@ -1,0 +1,169 @@
+/// Scratch probe for render.md 5d, danger (b): does an old secret stay on the display after it changed?
+/// sec steps | burst | roll | tick | still. Test texts only. One line on standard output for each change, written after it was made.
+namespace ui.secq
+
+const W: f32 = 480.0
+const H: f32 = 520.0
+
+@derive(Eq)
+enum Msg { Step, Fast, Second, Pw { change: ui.FieldChange } }
+
+struct St {
+    mode: str
+    store: ui.Secrets
+    pw: ui.SecretText
+    code: ui.SecretText
+    step: u64 = 0u64
+    fast: u64 = 0u64
+    bursts: bool = false
+    second: u64 = 0u64
+    began: u64 = 0u64
+    now: u64 = 0u64
+    reveal: bool = false
+    show: bool = false
+    locked: bool = false
+    spin: bool = false
+    ring: bool = false
+    light: bool = false
+    plain: str = "000 111"
+}
+
+fn accent() -> ui.Color { ui.Color.from_rgb(0xe8a23au32, 1.0) }
+
+fn draw(s: St, mut v: ui.View<Msg>) {
+    let ink = ui.Color.from_rgb(if s.light { 0x1c1c1eu32 } else { 0xf2f2f7u32 }, 1.0)
+    let back = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(if s.light { 0xf5f5f7u32 } else { 0x1c1c1eu32 }, 1.0)), pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
+    let text = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(24.0, ui.FACE_MONO) })
+    let secret = v.style(ui.Style { color: .Some(ink) })
+    v.col("page", ui.Box { style: back, w: .Fill, h: .Fill, gap: 14.0 }) { mut v =>
+        if s.locked { v.text_box("lock", "LOCKED", .Fill, .Fixed { pt: 32.0 }, text); return }
+        v.secret_field("pw", "Password", s.pw, s.reveal, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
+        v.col("shown", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v =>
+            if s.show { v.secret_text("text", "Your password", s.pw, ui.SecretTextSpec { style: secret, font: ui.Font.sized(24.0, ui.FACE_MONO) }) }
+        }
+        v.col("code", ui.Box { h: .Fixed { pt: 40.0 } }) { mut v =>
+            v.secret_text("text", "Code", s.code, ui.SecretTextSpec { style: secret, font: ui.Font.sized(28.0, ui.FACE_MONO) })
+        }
+        v.text_box("plain", s.plain, .Fill, .Fixed { pt: 36.0 }, text)
+        v.row("move", ui.Box { h: .Fixed { pt: 40.0 }, gap: 20.0 }) { mut v =>
+            if s.spin { ui.kit.spinner(mut v, "busy", 32.0, accent()) }
+            if s.ring {
+                v.canvas("ring", ui.Size { w: 32.0, h: 32.0 }) { mut c, _ =>
+                    c.ring(ui.canvas.Pt.new(16.0, 16.0), 14.0, 0.0 - 1.5708, 4.7124, 1.0, ui.canvas.StrokeStyle { width: 4.0, ink: accent(), caps: ui.CAP_ROUND, drift: ui.canvas.Drift.Fill { period_ns: 30_000_000_000u64 } })
+                }
+                v.text_box("left", "${30u64 - (s.now / 1_000_000_000u64) % 30u64}", .Fixed { pt: 60.0 }, .Fixed { pt: 32.0 }, text)
+            }
+        }
+    }
+}
+
+/// Six digits that no other number near `n` shares at any place of the first three.
+fn code_of(n: u64) -> str {
+    let d = n % 10u64
+    let e = (n / 10u64) % 10u64
+    "${d}${(d + 3u64) % 10u64}${(d + 6u64) % 10u64} ${e}${(d + 1u64) % 10u64}${(d + 5u64) % 10u64}"
+}
+
+fn set_code(mut s: St, n: u64) { let c = code_of(n); s.code.set(c) ?? (); s.plain = c }
+
+fn on(mut s: St, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match move msg {
+        .Pw { change } => { let _ = s.pw.apply_change(change) }
+        .Step => s.step += 1u64
+        .Fast => if s.bursts { s.fast += 1u64; set_code(mut s, s.fast) }
+        .Second => {
+            s.second += 1u64
+            s.now = cmds.now_ns()
+            if s.mode == "roll" { set_code(mut s, s.now / 30_000_000_000u64) }
+        }
+    }
+}
+
+fn shell_of(s: St, mut sh: ui.app.Shell<ui.app.Main, Msg>) {
+    sh.window_with(ui.app.MAIN, "secret probe", ui.app.WindowSpec { theme: if s.light { ui.tokens.Theme.Light } else { ui.tokens.Theme.Dark }, ..ui.app.WindowSpec.standard(W, H) })
+    if s.mode == "roll" || s.mode == "tick" { sh.every("second", std.time.millis(1000i64), .Second) }
+    else if s.mode == "still" { }
+    else if s.mode == "slow" { sh.every("step", std.time.millis(3000i64), .Step) }
+    else { sh.every("step", std.time.millis(1000i64), .Step) }
+    if s.bursts { sh.every("fast", std.time.millis(9i64), .Fast) }
+}
+
+fn typed(host: u64, text: Vec<i64>) needs { ui.WindowHost } { for b in text { let _ = ui.WindowHost.post_event(host, ui.engine.EV_TEXT.to_u64(), 0u64, 0i64, b) } }
+fn click(host: u64, x: i64, y: i64) needs { ui.WindowHost } {
+    let _ = ui.WindowHost.post_event(host, ui.engine.EV_MOVE.to_u64(), 0u64, x * 16i64, y * 16i64)
+    let _ = ui.WindowHost.post_event(host, ui.engine.EV_DOWN.to_u64(), 0u64, x * 16i64, y * 16i64)
+    let _ = ui.WindowHost.post_event(host, ui.engine.EV_UP.to_u64(), 0u64, x * 16i64, y * 16i64)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let args = std.os.args()
+        let mode = if args.len() > 0u64 { args[args.len() - 1u64].clone() } else { "steps" }
+        let store = ui.Secrets.new()
+        let s = St { mode: mode.clone(), store, pw: store.text(), code: store.text() }
+        set_code(mut s, 1u64)
+        s.pw.set("alpha-FIRST") ?? ()
+        s.show = true
+        if mode == "roll" { s.ring = true }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        let did: u64 = 0u64
+        let was_s: u64 = 0u64
+        let begun = false
+        while r.next(mut s, shell_of, |_, s, mut v| { draw(s, mut v) }, on) {
+            if !begun { begun = true; let _ = r.with_window(ui.app.MAIN) { mut sh => sh.record_frames() } }
+            if mode == "tick" && s.second >= 14u64 { r.request_quit(); continue }
+            if mode == "roll" || mode == "tick" {
+                if s.second != was_s { was_s = s.second; if mode == "roll" { std.sys.Stdio.write_out("${s.second} at ${code_of(s.now / 30_000_000_000u64)}\n") ?? () } }
+                continue
+            }
+            if s.step == did { continue }
+            did = s.step
+            let host = r.window_handle(ui.app.MAIN)
+            let name = "?"
+            match did {
+                1u64 => { name = "start" }
+                2u64 => { name = "code-2"; set_code(mut s, 2u64) }
+                3u64 => { name = "code-3"; set_code(mut s, 3u64) }
+                4u64 => { name = "code-back-to-2"; set_code(mut s, 2u64) }
+                5u64 => { name = "code-twice-4-5"; set_code(mut s, 4u64); set_code(mut s, 5u64) }
+                6u64 => { name = "same-again-5"; set_code(mut s, 5u64) }
+                7u64 => { name = "pw-set-same-length"; s.pw.set("gamma-SECND") ?? () }
+                8u64 => { name = "field-revealed"; s.reveal = true }
+                9u64 => { name = "field-click"; click(host, 440i64, 60i64) }
+                10u64 => { name = "edit-type-X"; typed(host, [88i64]) }
+                11u64 => { name = "edit-type-YZ"; typed(host, [89i64, 90i64]) }
+                12u64 => { name = "field-hidden"; s.reveal = false }
+                13u64 => { name = "shown-hidden"; s.show = false }
+                14u64 => { name = "both-shown"; s.show = true; s.reveal = true }
+                15u64 => { name = "locked"; s.locked = true; s.store.wipe_all() }
+                16u64 => { name = "opened-other-text"; s.locked = false; s.pw.set("delta-THIRD") ?? (); set_code(mut s, 6u64) }
+                17u64 => { name = "wiped-in-place"; s.pw.clear(); s.code.clear(); s.plain = "" }
+                18u64 => { name = "set-again"; s.pw.set("kappa-FORTH") ?? (); set_code(mut s, 7u64) }
+                19u64 => { name = "spinner-on"; s.spin = true; s.ring = true }
+                20u64 => { name = "code-8-while-spinning"; set_code(mut s, 8u64) }
+                21u64 => { name = "pw-while-spinning"; s.pw.set("omega-FIFTH") ?? () }
+                22u64 => { name = "spinner-off"; s.spin = false; s.ring = false }
+                23u64 => { name = "light"; s.light = true }
+                24u64 => { name = "dark-and-code-9"; s.light = false; set_code(mut s, 9u64) }
+                25u64 => { name = "wide-and-code-10"; ui.WindowHost.set_logical_size(host, 560u32, 520u32); set_code(mut s, 10u64) }
+                26u64 => { name = "narrow"; ui.WindowHost.set_logical_size(host, 480u32, 520u32) }
+                27u64 => { name = "zoom-125-code-11"; let _ = r.with_window(ui.app.MAIN) { mut sh => let _ = sh.set_ui_scale(1250u64) }; set_code(mut s, 11u64) }
+                28u64 => { name = "zoom-100"; let _ = r.with_window(ui.app.MAIN) { mut sh => let _ = sh.set_ui_scale(1000u64) } }
+                29u64 => { name = "hidden"; let _ = ui.WindowHost.set_visible(host, 0u64) }
+                30u64 => { name = "changed-while-hidden"; s.pw.set("sigma-SIXTH") ?? (); set_code(mut s, 12u64) }
+                31u64 => { name = "shown"; let _ = ui.WindowHost.set_visible(host, 1u64) }
+                32u64 => { name = "burst"; s.fast = 20u64; s.bursts = true }
+                33u64 => { name = "burst-ends"; s.bursts = false; set_code(mut s, 13u64) }
+                34u64 => { name = "hidden-again"; s.reveal = false; s.show = false }
+                35u64 => { name = "locked-while-spinner"; s.spin = true; s.show = true }
+                36u64 => { name = "locked-again"; s.locked = true; s.store.wipe_all() }
+                37u64 => { name = "end" }
+                _ => { r.request_quit(); continue }
+            }
+            r.invalidate(ui.app.MAIN)
+            std.sys.Stdio.write_out("${did} ${name}\n") ?? ()
+        }
+        0u8
+    }
+}
