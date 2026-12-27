@@ -377,6 +377,16 @@ anywhere.
     Linux shows no change, so only your run says whether it is mended.
     Also `mac/blood-ffi/residue.sh`: expected exit 0 now (the made-up
     text that was a piece of the alphabet is replaced).
+39. **A share between the Swift app and the Blood app, both ways**
+    (`reports/handoff/mac/ui/screens-c-share.md`, sections 2 and 3; main
+    `1d0d6df2` or later; the Blood side bundled with `bundle.sh
+    --screens` as in entry 37, the Swift side the scratch build with its
+    scratch bundle id and a test vault): the Blood owner's package opened
+    by the Swift app, the Swift owner's by the Blood app, and section 3
+    (a Swift device falling back from sketch/fp to `summary`). Also there:
+    the file panels, the Trash, and where the share menu opens at
+    "Send code…" (open and dismiss it; choosing a service is the
+    owner's). After 36 and 37.
 
 ## Done
 
