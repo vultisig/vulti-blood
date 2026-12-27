@@ -1,0 +1,41 @@
+diff --git a/mac/blood-ffi/key.blood b/mac/blood-ffi/key.blood
+index 3fa64b2..8ce2684 100644
+--- a/mac/blood-ffi/key.blood
++++ b/mac/blood-ffi/key.blood
+@@ -260,12 +260,6 @@ pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
+ /// X9.63: 97 bytes, the point uncompressed.
+ @export("vb_mac_key_share_vault_public_key")
+ pub fn vb_mac_key_share_vault_public_key(h: u64, mut out: [u8]) -> i32 {
+-    defer unlock.cover_stack()
+-    vault_public_key_(h, mut out)
+-}
+-
+-@inline(never)
+-fn vault_public_key_(h: u64, mut out: [u8]) -> i32 {
+     of_key(h, |k, mut b| {
+         let long: [u8; 97] = [0; 97]
+         long_point(k.share.public.group_public, mut long)
+@@ -275,7 +269,5 @@ fn vault_public_key_(h: u64, mut out: [u8]) -> i32 {
+ 
+ /// A public key as X9.63 has it.
+ pub fn long_point(p: key_shares.c384.Public, mut out: [u8; 97]) {
+-    let short: [u8; 49] = [0; 49]
+-    key_shares.c384.encode(p, mut short)
+-    try { let _ = key_shares.p384.encode(key_shares.p384.decode_key(short)?, false, mut out)? } catch { _ => {} }
++    key_shares.c384.put_long(p, mut out)
+ }
+diff --git a/mac/blood-ffi/parts_c384.blood b/mac/blood-ffi/parts_c384.blood
+new file mode 100644
+index 0000000..216f542
+--- /dev/null
++++ b/mac/blood-ffi/parts_c384.blood
+@@ -0,0 +1,9 @@
++// Adds to the vault key's curve (blood/shares, which is not edited), whose
++// point is private to its namespace: only its long form.
++namespace key_shares.c384
++
++/// The point as X9.63 has it, from the coordinates it holds: the short form read
++/// again would cost a square root.
++pub fn put_long(p: Public, mut out: [u8; 97]) {
++    try { let _ = key_shares.p384.encode(p.a, false, mut out)? } catch { _ => {} }
++}

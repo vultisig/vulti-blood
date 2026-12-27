@@ -1,6 +1,6 @@
 # The Apple Watch app on the Blood core: the plan
 
-2026-12-27, for decisions 54 and 58. An experiment: nothing ships, no cryptographer has read the ports. The app is `vultisig/vulti` 3f6bfc16. **No Swift was compiled for this page and no watch has run any of it.** Read, unless a run is named.
+2026-12-27, for decisions 54 and 58. An experiment: nothing ships, no cryptographer has read the ports. The app is `vultisig/vulti` 3f6bfc16. **No Mac, simulator or watch has run any of it.** On Linux the app's own engine runs on the Blood core: `linux.md`.
 
 **In short:** the watch keeps no vault. It makes 23 different calls into the core, and `mac/blood-ffi` has every one. So the wrapper is the Mac's, `mac/swift/DropIn/vulti_ffi.swift`, unchanged; no Swift screen or engine file changes but for the experiment's own names. The older watches wait for the compiler's `arm64_32`.
 
@@ -91,14 +91,15 @@ The released app runs from watchOS 10.0, this one from 10.4: the same watches, o
 | | |
 |---|---|
 | `watch/drop-in.sh`, `watch/project.py` | on a Mac: the library for the watch, its xcframework, and a checkout whose WATCH target alone has them, under `org.vulti.blood*`. **The iPhone app beside it keeps the Rust core**, so a run is also a test of one core against the other |
-| `watch/Speed.swift`, `watch/speed.sh` | each call timed by the app's own names, on both cores, in the simulator |
+| `watch/Speed.swift`, `watch/speed.sh`, `watch/speed-table.py` | each call timed by the app's own names, on both cores, in the simulator |
 | `checks/watch/calls.py` | the list above, and that the drop-in has all of it |
 | `checks/watch/talk` | on Linux: phone and second device on `vulti-ffi`, the watch on Blood: joining, a key change, unlocks, and what must be refused |
-| `checks/watch/run.sh` | all checks, with the broken copies. Results: `linux.md` |
+| `checks/watch/swift.sh`, `linux/` | on Linux: the app's nine engine files as they are, over the drop-in, with a phone on UniFFI's Swift and the Rust; and `Speed.swift` on both cores |
+| `checks/watch/run.sh` | the calls, the cases, `talk` and the broken copies. Results of all: `linux.md` |
 
 ## The order
 
-1. Linux: the checks (`linux.md`).
+1. Linux: the checks. **Done** (`linux.md`).
 2. **Entry A**, the simulator: build, size, speed, then the app with an iPhone simulator. Needs no signature.
 3. The fork's `arm64_32`; then **entry B**, the owner's watch. It is not paired with that Mac's Xcode yet (`../handoff/ios/setup.md`).
 4. **Wear OS** later: its screens are Kotlin and its library is `armeabi-v7a`. The parked layer (`../android/bindings.md`) has the names it needs. Nothing is built.
@@ -108,4 +109,3 @@ The entries' text: `mac-entries.md`.
 ## For the owner
 
 - Pair the older watch with Xcode on the Mac: iPhone connected and trusted, the watch near and unlocked, Developer Mode on in the watch's Settings.
-- `download.swift.org` is refused in this environment. Allowed, the Swift could be compiled and the watch's engine run on Linux, before a Mac.

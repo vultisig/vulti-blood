@@ -1,0 +1,17 @@
+# EXPERIMENT (reports/watch/plan.md): a phone on vulti-ffi and a watch on the Blood core, or on
+# vulti-ffi too. The crates and their versions are mac/differential's; a workspace of its own.
+[package]
+name = "watch-talk"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+vulti-ffi = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+vulti-core = { git = "https://github.com/vultisig/vulti", rev = "3f6bfc16e1a3f8523e2858d2e237a0acfd4f8ab8" }
+p384 = { version = "=0.14.0", features = ["arithmetic", "serde"] }
+
+[profile.release]
+lto = true

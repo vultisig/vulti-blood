@@ -1,6 +1,6 @@
 # The watch: text for `reports/handoff/ios/QUEUE.md`
 
-Written by the watch session, 2026-12-27, without a Mac: **no command here was run.** What the scripts do is in `plan.md`. Where one stops, send its output whole and mend nothing in `mac/` or `bindgen/`.
+Written by the watch session, 2026-12-27, without a Mac: **no command here was run.** The Swift itself was compiled and run on Linux (`linux.md`), not `drop-in.sh` and `speed.sh`; `project.py` was run on a copy of `apple/`. What they do is in `plan.md`. Where one stops, send its output whole and mend nothing in `mac/` or `bindgen/`.
 
 ## Entry A. The Blood core in the watch app, on the simulator
 
@@ -27,7 +27,7 @@ Report: every error whole. For both programs: the bytes as built and after `stri
 watch/speed.sh ../vulti-watch <UDID> | tee /tmp/watch-speed.txt
 ```
 
-Report the table. The program also checks that the watch's answer opens the vault; it says `FAILED` if not. **Any call over 1.00 is a finding, not a failure of the entry.** The simulator runs the Mac's processor: it says which core is faster, not how fast a watch is.
+Report the table. The program also checks that the watch's answer opens the vault; it says `FAILED` if not. On Linux three rows are over 1.00 (`linux.md`): the two constants, `newPqIdentitySeed`, and the share's id, epoch and vault key, which a patch mends. **Another row over 1.00 is a finding, not a failure of the entry.** The simulator runs the Mac's processor: it says which core is faster, not how fast a watch is.
 
 **A3. The engine.** With the first agent's harness that has the Blood core (`first-build-probe-2/harness.sh`; read-only), or one of your own built so: `bench-harness --watch` and `bench-harness --cosigner`, three times each. Report the counts of `ok` and `FAIL`. This is the watch's own Swift against the phone's, both on Blood.
 
