@@ -13,6 +13,8 @@ priv struct HelloPlan {
     priv cfg: ClientHandshakeConfig
     /// Every random byte this handshake uses is `seed_bytes(seed, ..)`.
     priv seed: [u8; 32]
+    /// VULTI PATCH: but for ML-KEM's (hybrid.blood).
+    priv fresh: [u8; 64]
     priv now: std.time.Timestamp
 }
 
@@ -485,7 +487,7 @@ priv fn hs_push_extensions(plan: HelloPlan, group: Group, cookie: [u8], mut out:
     hs_close_len(mut out, sigs, 2)
     let key_share: u64 = hs_open_ext(mut out, HsExt.KeyShare)
     let shares: u64 = hs_open_len(mut out, 2)
-    if group is .X25519Mlkem768 { hybrid_push_shares(plan.seed, mut out) } else {
+    if group is .X25519Mlkem768 { hybrid_push_shares(plan.seed, plan.fresh, mut out) } else {
     push_be16(mut out, group.code())
     let share: u64 = hs_open_len(mut out, 2)
     let scalar: [u8; 32] = [0; 32]
@@ -797,9 +799,9 @@ priv fn hs_close_guard(move g: SessionGuard) { let SessionGuard { live } = g }
 priv fn hs_established(move state: TrafficState) -> Session { Session { guard: SessionGuard.open(), state } }
 
 priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
-    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid, keep_certs } = cfg
+    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, keep_certs } = cfg
     ClientHandshakeConfig {
-        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid, keep_certs,
+        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid: false, keep_certs,
     }
 }
 
@@ -823,7 +825,7 @@ priv fn hs_release_config(move cfg: ClientHandshakeConfig) {
 /// A client handshake for an owned per-handshake config, with nothing sent yet: the first `step`
 /// writes ClientHello. `seed` is 32 fresh random bytes and `now` the certificate validation time.
 priv fn hs_with_config(move cfg: ClientHandshakeConfig, seed: [u8; 32], now: std.time.Timestamp) -> TlsHandshake {
-    TlsHandshake { state: HandshakeState.Start { plan: HelloPlan { cfg, seed, now } } }
+    TlsHandshake { state: HandshakeState.Start { plan: HelloPlan { cfg, seed, fresh: [0; 64], now } } }
 }
 
 /// Builds a reusable client around an existing shared trust store and one origin's connection

@@ -355,7 +355,7 @@ priv fn hs_disarm_traffic(move t: TrafficState) {
 }
 
 /// Overwrites the seed every private key and random byte of a handshake comes from.
-priv fn hs_wipe_plan(mut p: HelloPlan) { zeroize_bytes(mut p.seed) }
+priv fn hs_wipe_plan(mut p: HelloPlan) { zeroize_bytes(mut p.seed); zeroize_bytes(mut p.fresh) }
 
 /// Overwrites what a ClientHello that is out holds of a secret: its plan's seed. The transcript
 /// and the inbox hold what went over the wire in the clear.

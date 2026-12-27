@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Deliberately broken copies of blood/net/tls/hybrid.blood and of what the patch adds elsewhere, each of which hybrid_tests.blood must catch:
+"""Deliberately broken copies of blood/net/tls/hybrid.blood and of what the patch adds elsewhere, each of which hybrid_tests.blood, or secure's tests, must catch:
 broken.py SCRATCH [NUMBER ...]"""
 import os, pathlib, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-H, W, S = "hybrid.blood", "handshake/wire.blood", "handshake.blood"
+H, W, S, C = "hybrid.blood", "handshake/wire.blood", "handshake.blood", "../secure/channel.blood"
 COPIES = [
-    (H, '"mlkem768 z"', '"mlkem768 d"', "one seed for both"),
+    (H, "fresh[0..32], fresh[32..64]", "fresh[0..32], fresh[0..32]", "one seed for both"),
+    (H, "fresh[0..32], fresh[32..64]", "fresh[32..64], fresh[0..32]", "the seeds the wrong way round"),
+    (H, "            p.fresh = fresh\n", "", "ML-KEM's random bytes not taken: its key is everybody's"),
+    (C, "random[32..96]", "random[0..64]", "the handshake's seed used again for ML-KEM"),
     (H, "    out.push_bytes(ek)\n    hs_push_share(scalar, Group.X25519, mut out)\n    push_be16", "    hs_push_share(scalar, Group.X25519, mut out)\n    out.push_bytes(ek)\n    push_be16", "the halves of the share the wrong way round"),
     (H, "mut both[0..32])?; true", "mut both[32..64])?; true", "ML-KEM's secret in X25519's place"),
     (H, "    let _ = std.slice.copy_bytes(mut both[32..64], other.bytes)\n", "", "X25519's secret left out"),
@@ -30,7 +33,7 @@ for i in only:
     s = f.read_text()
     assert s.count(old) == 1, (i, why, s.count(old))
     f.write_text(s.replace(old, new))
-    r = subprocess.run(["blood", "--db", str(d / "db"), "test", "--release", "blood/net/tls"], cwd=d / "ws", env=dict(os.environ, BLOOD_CACHE_DIR=str(d / "cache")), capture_output=True, text=True, timeout=120)
+    r = subprocess.run(["blood", "--db", str(d / "db"), "test", "--release", *(["blood/net/secure"] if file == C else ["blood/net/tls"])], cwd=d / "ws", env=dict(os.environ, BLOOD_CACHE_DIR=str(d / "cache")), capture_output=True, text=True, timeout=120)
     last = [l for l in (r.stdout + r.stderr).splitlines() if "failed=" in l][-1:]
     caught = bool(last) and r.returncode != 0 and "refused=0" in last[0] and "failed=0" not in last[0]
     shutil.rmtree(d)

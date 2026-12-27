@@ -40,7 +40,7 @@ fn set(mut s: Server, move to: Server) {
 
 /// The handshake, `cut` bytes at a time from the server. What the client made of it, and whether the server was satisfied.
 fn meet(host: str, move r: tls.TrustStore, now: i64, cut: u64) -> str fails { secure.Error, tls.ServerConfigError } {
-    let c = secure.Channel.new(host, "", false, move r, [7; 32], at(now))?
+    let c = secure.Channel.new(host, "", false, move r, [7; 96], at(now))?
     let up = std.bytes.Bytes.new()
     let down = std.bytes.Bytes.new()
     let plain = std.bytes.Bytes.new()
@@ -135,7 +135,7 @@ test "a certificate for another host, from nobody known, or out of its time" {
 
 fn made(host: str, cert: str, insecure: bool) -> str {
     try {
-        let c = secure.Channel.new(host, cert, insecure, tls.TrustStore.new(), [1; 32], at(NOW))?
+        let c = secure.Channel.new(host, cert, insecure, tls.TrustStore.new(), [1; 96], at(NOW))?
         let w = std.bytes.Bytes.new()
         c.close(mut w)
         "made"
@@ -152,7 +152,7 @@ test "what a node may ask for" {
 
 test "noise in place of a server" {
     for k in 0..200u64 {
-        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [k.to_u8(); 32], at(NOW))?
+        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [k.to_u8(); 96], at(NOW))?
         let w = std.bytes.Bytes.new()
         let p = std.bytes.Bytes.new()
         let bad = false
@@ -171,7 +171,7 @@ test "noise in place of a server" {
 
 test "a server of TLS 1.2 is told apart: its hello, and the alert of one that wants an older client" {
     for alert in [false, true] {
-        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [7u8; 32], at(NOW))?
+        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [7u8; 96], at(NOW))?
         let w = std.bytes.Bytes.new()
         let p = std.bytes.Bytes.new()
         let _ = try c.start(mut w)
@@ -199,7 +199,7 @@ linear struct Meeting { c: secure.Channel, s: tls.TlsServer, peer: Server, up: s
 
 /// The handshake up to the question, `cut` bytes at a time.
 fn meeting(host: str, now: i64, cut: u64) -> Meeting fails { secure.Error, tls.ServerConfigError } {
-    let c = secure.Channel.judged(host, "", false, [7; 32], at(now))?
+    let c = secure.Channel.judged(host, "", false, [7; 96], at(now))?
     let up = std.bytes.Bytes.new()
     let down = std.bytes.Bytes.new()
     let plain = std.bytes.Bytes.new()
@@ -307,10 +307,33 @@ test "what comes before the answer is kept unread, and not without end" {
 }
 
 test "with roots of our own nobody is asked" {
-    let c = secure.Channel.new("example.test", "", false, roots()?, [7; 32], at(NOW))?
+    let c = secure.Channel.new("example.test", "", false, roots()?, [7; 96], at(NOW))?
     let (a, b) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
     defer { let z = std.bytes.Bytes.new(); c.close(mut z) }
     c.start(mut b)?
     assert c.question() is .None
     assert (try { c.verdict(true, mut a, mut b)?; "taken" } catch { e => "$e" }) == "Error.NotReady"
+}
+
+/// ML-KEM's key in the hello that a channel says first.
+fn offered(random: [u8; 96]) -> Vec<u8> fails { secure.Error } {
+    let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), random, at(NOW))?
+    let wire = std.bytes.Bytes.new()
+    let began = try { c.start(mut wire)?; true } catch { _ => false }
+    let hello = wire.view_of().to_vec()
+    c.close(mut wire)
+    if !began || hello.len() < 1220 { return [] }
+    // Its group and length, 1184 bytes of ML-KEM's and 32 of X25519's.
+    for i in 0..hello.len() - 1220 { if hello[i] == 0x11 && hello[i + 1] == 0xEC && hello[i + 2] == 4 && hello[i + 3] == 0xC0 { return hello.view_range(i + 4, i + 4 + 1184).to_vec() } }
+    []
+}
+
+test "ML-KEM's key is made of the last 64 random bytes, not of the handshake's seed" {
+    let a: [u8; 96] = [5; 96]
+    let (seed, d) = (a, a)
+    seed[0] = 6
+    seed[31] = 6
+    d[32] = 6
+    let key = offered(a)?
+    assert key.len() == 1184 && offered(seed)? == key && offered(d)? != key
 }

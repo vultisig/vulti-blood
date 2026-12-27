@@ -2,6 +2,7 @@
 """Walks on all cores, and what came of them.
   walks.py run <walker> <folder> [--minutes M] [--steps N] [--from SEED] [--jobs J] [--mix 1,1h,2,2h,3,3h]
   walks.py shrink <walker> <file of lines> [<out>]      the shortest walk with the same fault
+  walks.py stay <walker> <out.tsv> [--steps N] [--every N] [--devices 1]    one long walk: memory, handles, threads and time per step as it goes
   walks.py table <folder>                               what a run has reached, and every fault by its signature
 A walk is `kind` (devices, h: with faults of disk and network) and `seed`. A program that traps, or says nothing for a minute, is a fault too: its
 walk is made again line by line to learn the last one. Faults of one signature are kept once, with how often and the first seeds."""
@@ -135,14 +136,35 @@ def table(folder):
     for k, f in sorted(d["faults"].items(), key=lambda x: -x[1]["n"]): print(f"{f['n']:5} {f['file']} ({f['len']} lines, {', '.join('%s/%d' % (s[0], s[1]) for s in f['seeds'][:4])})  {f['what'][:230]}")
     if d["slow"]: print(f"{len(d['slow'])} steps over 3 s, the first: " + "; ".join(" ".join(s) for s in d["slow"][:3]))
 
+def stay(a):
+    """One program that stays open. The model and the lines grow with it, and so does the vault, by what the walk adds: a rise is a question, not a verdict."""
+    p = subprocess.Popen([a.walker, "one", str(a.seed), str(a.steps), a.devices], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    rows, n, ms, times, tail, since = [], 0, 0, [], [], time.time()
+    def look():
+        s = dict(l.split(":", 1) for l in open(f"/proc/{p.pid}/status") if ":" in l)
+        times.sort(); at = lambda q: times[min(len(times) - 1, int(q * len(times)))] if times else 0
+        rows.append((n, round(time.time() - since), int(s["VmRSS"].split()[0]) // 1024, len(os.listdir(f"/proc/{p.pid}/fd")), int(s["Threads"]), round(sum(times) / max(1, len(times)), 2), at(.5), at(.99), max(times or [0])))
+        Path(a.out).write_text("steps\tseconds\tMB\thandles\tthreads\tms a step\tmedian\t99 of 100\tmost\n" + "\n".join("\t".join(map(str, r)) for r in rows) + "\n"); times.clear()
+    for raw in p.stdout:
+        l = raw.decode(errors="replace").rstrip("\n"); tail = (tail + [l[:300]])[-6:]
+        m = re.search(r"\]  (\d+) ms$", l)
+        if not m: continue
+        n += 1; times.append(int(m[1]))
+        if n % a.every == 0:
+            try: look()
+            except (OSError, KeyError): pass
+    p.wait(); print(Path(a.out).read_text() if rows else "nothing measured"); print(f"ended: {p.returncode}, after {n} steps, {time.time() - since:.0f} s; " + tail[-1])
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(); q = p.add_subparsers(dest="what", required=True)
     r = q.add_parser("run"); r.add_argument("walker"); r.add_argument("folder"); r.add_argument("--minutes", type=float, default=1); r.add_argument("--steps", type=int, default=200)
     r.add_argument("--from", dest="seed", type=int, default=1); r.add_argument("--jobs", type=int, default=os.cpu_count()); r.add_argument("--mix", default="1,1h,2,2h,3,3h")
     s = q.add_parser("shrink"); s.add_argument("walker"); s.add_argument("file"); s.add_argument("out", nargs="?"); s.add_argument("--jobs", type=int, default=4)
+    y = q.add_parser("stay"); y.add_argument("walker"); y.add_argument("out"); y.add_argument("--steps", type=int, default=20000); y.add_argument("--every", type=int, default=1000); y.add_argument("--devices", default="1"); y.add_argument("--from", dest="seed", type=int, default=1)
     q.add_parser("table").add_argument("folder")
     a = p.parse_args()
     if a.what == "run": run(a)
+    elif a.what == "stay": stay(a)
     elif a.what == "table": table(a.folder)
     else:
         fault, lines = shrink(os.path.abspath(a.walker), Path(a.file).read_text().splitlines(), a.jobs, say=lambda x: None)

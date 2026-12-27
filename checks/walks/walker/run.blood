@@ -178,7 +178,7 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     let now = w.devs[i].facts()
     let opened = !w.devs[i].held_there
     // The first time there is nothing to hold it against but what others have.
-    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, opened, w.devs.len() == 1 && !w.devs[i].loose, w.devs[i].half, w.devs[i].n)
+    let y = w.model.looked(if opened { w.devs[i].held.clone() } else { w.devs[i].last.clone() }, now, step, w.devs[i].noted, opened, w.devs.len() == 1 && !w.devs[i].loose, w.devs[i].half, w.devs[i].n)
     w.devs[i].half = false
     if !y.is_empty() { return .Some("${letter(i)}: $y") }
     w.devs[i].held_there = true
@@ -219,6 +219,8 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // A step takes a person a second, on every clock.
     for d in w.devs { d.set_now(d.now() + 1) }
     let (_, refused) = w.devs[i].trouble()
+    let full = w.devs[i].trouble().0 == FULL
+    w.devs[i].noted = w.devs[i].w.s.items.note.on()
     if w.devs[i].up && (a[1] == "key" || a[1] == "press") { if w.devs[i].w.s.sheet is .AskDelete { id } { if a[1] == "key" || at(a, 2) == "Delete" { w.model.meant.push(id.clone()); let gone = id.clone(); w.model.kept.retain { k => k.id != gone } } } }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
@@ -255,6 +257,11 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     if w.devs[i].trouble().0 != GOOD && may_delete(step) { w.devs[i].half = true }
     // Written since, with nothing in the way: a lock writes all there is.
     if a[1] == "lock" && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() { w.devs[i].loose = false }
+    // Nothing reaches a full disk: a form that closes then without a word has lied.
+    if full && w.devs[i].trouble().0 == FULL && said.is_empty() && (a[1] == "add" || a[1] == "edit" || a[1] == "item") && w.devs[i].at_rest() {
+        let s = w.devs[i].w.s
+        if s.sheet == .None && s.error.is_empty() { return "FAULT ${letter(i)}: ${a[1]} is said to be saved, and the disk is full" }
+    }
     if w.look(i, step) is .Some(x) { return "FAULT $x" }
     if a[1] == "press" && at(a, 2) == "Delete vault" && !w.devs[i].w.s.has_main { w.ended = true }
     said
