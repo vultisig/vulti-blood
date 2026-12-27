@@ -585,6 +585,16 @@ anywhere.
     say: did any networked test run on this Mac go without VULTI_KIND
     before this commit (app-mac.sh always named one)? The owner wants to
     know whether the released app could have seen a test run.
+62. **Secure, third run** (toolkit `vulti/ui-all` at `7de2d60d`;
+    `reports/handoff/mac/ui/secure.md` parts 6, 7 and 8 at main
+    229493eb or later): the posted-events table again (your two cases:
+    an emoji posted as two events, and U+F8FF: now 10 of 10?), real
+    keys Option+Shift+K; the stack after Lock with ONE event for the
+    whole secret (was 1 UTF-16 copy: if one is still found, on WHICH
+    THREAD's stack); the note after a sheet; and NEW: what a copy and a
+    cut of a REVEALED password put on the clipboard (concealed, this
+    Mac only, cleared after its time), and that behind dots both are
+    refused. Before 39, 48, 31, 32.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
