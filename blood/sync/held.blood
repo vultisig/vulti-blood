@@ -1,0 +1,94 @@
+// EXPERIMENT, not shipped (reports/crypto/sync.md).
+//
+// A record as a log holds it. The Rust keeps the hex text; here it is the bytes
+// that the text says, half as long, and the text is made when it is written:
+// a log of 10,000 logins is 15 MB in memory and not 30. What is no lowercase hex
+// of whole bytes, which only a damaged log has, is kept as it is, so that what is
+// written is always what was read.
+//
+// Public data (ciphertext), VARIABLE TIME.
+namespace sync
+
+@derive(Eq) pub struct Held {
+    priv b: Vec<u8>
+    /// Whether `b` is what the text says, and not the text.
+    priv bytes: bool
+}
+
+/// Of a sealed record.
+pub fn Held.of(sealed: [u8]) -> Held { Held { b: sealed.to_vec(), bytes: true } }
+
+/// Of the text that a log or a backup has.
+pub fn Held.read(text: str) -> Held {
+    if !text.is_empty() && !has_capital(text) {
+        if unhex(text) is .Some(b) { return Held { b, bytes: true } }
+    }
+    let t: [u8] = text
+    Held { b: t.to_vec(), bytes: false }
+}
+
+/// How long the text is.
+pub fn Held.len(h: Held) -> u64 { if h.bytes { 2 * h.b.len() } else { h.b.len() } }
+
+/// The record's bytes; `.None` for a text that is no hex.
+pub fn Held.sealed(h: Held) -> Option<Vec<u8>> {
+    if h.bytes { return .Some(h.b.clone()) }
+    unhex(std.text.from_utf8_lossy(h.b))
+}
+
+/// The bytes where they lie; `.None` for one that is kept as its text.
+pub fn Held.view_of(h: Held) -> Option<[u8]> from { h } { if h.bytes { .Some(h.b.view_of()) } else { .None } }
+
+/// The text.
+pub fn Held.text(h: Held) -> str { if h.bytes { std.enc.hex_str(h.b) } else { std.text.from_utf8_lossy(h.b) } }
+
+/// The text into `out` where it is hex, and true; else nothing, and false.
+pub fn Held.write(h: Held, mut out: [u8]) -> bool requires out.len == h.len() {
+    if h.bytes { digits(mut out, h.b) }
+    h.bytes
+}
+
+fn Held.write_json(h: Held, mut out: std.bytes.Bytes) {
+    if !h.bytes {
+        std.json.push_str(mut out, std.text.from_utf8_lossy(h.b))
+        return
+    }
+    let at = out.len() + 1
+    out.push_byte('"')
+    out.resize(at + 2 * h.b.len(), 0)
+    digits(mut out.slice_mut(at, at + 2 * h.b.len()), h.b)
+    out.push_byte('"')
+}
+
+/// A letter A to Z, or any of `@[\]^_`: the bit of a letter without that of a small one. (No digit has the first.)
+@overflow(wrap)
+fn has_capital(b: [u8]) -> bool {
+    let any: u64 = 0
+    let n = b.len() / 8
+    for i in 0..n {
+        let x = std.bytes.load_u64_le(b, 8 * i)
+        any = any | ((x & 0x4040404040404040) & ((x ^ 0x2020202020202020) << 1))
+    }
+    for i in 8 * n..b.len() { if b[i] & 0x60 == 0x40 { any = 1 } }
+    any != 0
+}
+
+/// Lowercase hex, four bytes at a time in one word: no slower than a copy of the text.
+@overflow(wrap)
+fn digits(mut to: [u8], b: [u8]) requires to.len == 2 * b.len {
+    let n = b.len() / 4
+    for i in 0..n {
+        // Each byte to a place of two, then each half of it to a place of one, the high one first.
+        let x = std.bytes.load_u32_le(b, 4 * i).to_u64()
+        x = (x | (x << 16)) & 0x0000FFFF0000FFFF
+        x = (x | (x << 8)) & 0x00FF00FF00FF00FF
+        x = ((x >> 4) & 0x000F000F000F000F) | ((x & 0x000F000F000F000F) << 8)
+        // 10 to 15 are letters: 39 further on than the digits.
+        let letters = ((x + 0x0606060606060606) >> 4) & 0x0101010101010101
+        std.bytes.store_u64_le_slice(mut to, 8 * i, x + 0x3030303030303030 + letters * 39)
+    }
+    for i in 4 * n..b.len() {
+        to[2 * i] = std.enc.hex_digit_lower((b[i] >> 4).to_u64())
+        to[2 * i + 1] = std.enc.hex_digit_lower((b[i] & 15).to_u64())
+    }
+}

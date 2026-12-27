@@ -36,3 +36,8 @@ unlocked_vault_reconcile|mac/parts_log.blood|s/if a.opened \&\& u.opened/if u.op
 unlocked_vault_reconcile|mac/parts_log.blood|s/        a.authenticated = authenticated/        a.authenticated = true/
 unlocked_vault_reconcile|mac/parts_log.blood|s/u.opened.insert(a.id.clone(), u.kept.len())/u.opened.insert(a.id.clone(), 0)/
 unlocked_vault_reconcile|mac/parts_log.blood|s/{ u.verify(body, tag)? }/{ let _ = tag.len() }/
+# The session's opened records, after some of them left the log.
+unlocked_vault_reconcile|vault/session.blood|s/        if i != n { u.kept.swap(n, i) }//
+unlocked_vault_reconcile|vault/session.blood|s/stay.insert(id.clone(), place\[i\])/stay.insert(id.clone(), i)/
+# A record is opened under the name that the log has for it, only when it is its name.
+unlocked_vault_reconcile|mac/parts_log.blood|s/    if std.enc.hex_str(std.crypto.sha256(sealed)) != a.id { return }//
