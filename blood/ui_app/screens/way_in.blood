@@ -452,8 +452,7 @@ fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
             v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v => secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c) }
             say_button(s, mut v, "go", "Check", .Primary, s.ready(), c, .Submit)
         } else {
-            // The camera (`shell`) waits.
-            say_button(s, mut v, "choose", "Choose image", .Primary, !s.is_reading(), c, .Sharing { msg: .ChooseImage })
+            check_ways(s, mut v, picture, c)
         }
     }
 }
@@ -488,16 +487,40 @@ fn notice(s: App, mut v: ui.View<Msg>, sign: str, title: str, hint: str, go: str
 /// Scan: another device's code held up to the camera, or an image of it (RootView.swift:214 to 225). What the camera says of
 /// itself, a passkey sign-in code too, is said in its place (`draw_eye`).
 fn draw_scanning(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    page(mut v, 20.0) { mut v =>
-        let title = s.t("Hold the code up to the camera")
-        app.look.guide(mut v, title, s.t("The code on your other device. Or drop an image here, or choose one."), c)
-        let w = std.num.min(420.0, std.num.max(s.w - 64.0, 160.0))
-        draw_eye(s, mut v, w, w * 0.75, 12.0)
+    camera_page(s, mut v, s.t("Hold the code up to the camera"), s.t("The code on your other device. Or drop an image here, or choose one."), c) { mut v =>
         // Side by side where they fit, as in the camera's sheet.
-        if w >= 360.0 { v.row("buttons", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
+        if s.w >= 424.0 { v.row("buttons", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
         else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scanning_buttons(s, mut v, c) } }
         app.look.hint(mut v, "no", s.t("An emergency key picture can't be scanned. Choose or drop the image instead."), c)
     }
+}
+
+/// The check's (RootView.swift:366 to 373). Cancel goes back to the check.
+fn draw_check_scan(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    camera_page(s, mut v, s.t("Hold the key's QR up to the camera"), s.t("Or drop its image here."), c) { mut v =>
+        say_button(s, mut v, "other", "Cancel", .Secondary, true, c, .ScanCheck { on: false })
+    }
+}
+
+fn camera_page(s: App, mut v: ui.View<Msg>, title: str, under: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
+    page(mut v, 20.0) { mut v =>
+        app.look.guide(mut v, title, under, c)
+        let w = std.num.min(420.0, std.num.max(s.w - 64.0, 160.0))
+        draw_eye(s, mut v, w, w * 0.75, 12.0)
+        body(mut v)
+    }
+}
+
+/// How a key is read back: its image, or the camera; the way of the kind that is looked for comes first (EmergencyViews.swift:615).
+fn check_ways(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
+    if s.w >= 600.0 { v.row("ways", ui.Box { w: .Hug, gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
+    else { v.col("ways", ui.Box { gap: 12.0, align: .Center }) { mut v => check_buttons(s, mut v, picture, c) } }
+}
+fn check_buttons(s: App, mut v: ui.View<Msg>, picture: bool, c: app.look.Ink) {
+    let on = !s.is_reading()
+    if !picture { say_button(s, mut v, "scan", "Scan", .Primary, on, c, .ScanCheck { on: true }) }
+    say_button(s, mut v, "choose", "Choose image", if picture { .Primary } else { .Secondary }, on, c, .Sharing { msg: .ChooseImage })
+    if picture { say_button(s, mut v, "scan", "Scan", .Secondary, on, c, .ScanCheck { on: true }) }
 }
 
 fn scanning_buttons(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -519,6 +542,7 @@ fn draw_way_in(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
         },
         .Scanning => draw_scanning(s, mut v, c),
+        .CheckScan => draw_check_scan(s, mut v, c),
         .KeyOpen => page(mut v, 24.0) { mut v =>
             app.look.symbol(mut v, "sign", "key.horizontal.fill", 48.0, c.primary)
             app.look.guide(mut v, s.t("Open with your key"), s.t("Choose the picture key you saved, or drop it here"), c)

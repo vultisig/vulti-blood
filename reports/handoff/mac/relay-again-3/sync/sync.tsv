@@ -1,0 +1,120 @@
+before	before-1	1.69	Bonjour: host starts to linked	1007.21
+before	before-1	1.69	Bonjour: host starts to all logins on the other device	1595.15
+before	before-1	1.69	Bonjour: host starts to both devices the same	1730.80
+before	before-1	1.69	Bonjour: one save to the other device, link open	312.31
+after	after-1	1.89	Bonjour: host starts to linked	1009.42
+after	after-1	1.89	Bonjour: host starts to all logins on the other device	1571.59
+after	after-1	1.89	Bonjour: host starts to both devices the same	1709.66
+after	after-1	1.89	Bonjour: one save to the other device, link open	302.90
+after	after-2	1.75	Bonjour: host starts to linked	1160.18
+after	after-2	1.75	Bonjour: host starts to all logins on the other device	1950.31
+after	after-2	1.75	Bonjour: host starts to both devices the same	2126.62
+after	after-2	1.75	Bonjour: one save to the other device, link open	304.02
+before	before-2	1.71	Bonjour: host starts to linked	990.23
+before	before-2	1.71	Bonjour: host starts to all logins on the other device	1558.66
+before	before-2	1.71	Bonjour: host starts to both devices the same	1694.45
+before	before-2	1.71	Bonjour: one save to the other device, link open	314.20
+before	before-3	2.16	Bonjour: host starts to linked	993.71
+before	before-3	2.16	Bonjour: host starts to all logins on the other device	3099.03
+before	before-3	2.16	Bonjour: host starts to both devices the same	3255.39
+before	before-3	2.16	Bonjour: one save to the other device, link open	317.38
+after	after-3	2.62	Bonjour: host starts to linked	987.18
+after	after-3	2.62	Bonjour: host starts to all logins on the other device	1575.22
+after	after-3	2.62	Bonjour: host starts to both devices the same	1710.40
+after	after-3	2.62	Bonjour: one save to the other device, link open	298.62
+after	after-4	3.17	Bonjour: host starts to linked	1049.56
+after	after-4	3.17	Bonjour: host starts to all logins on the other device	1854.17
+after	after-4	3.17	Bonjour: host starts to both devices the same	2011.61
+after	after-4	3.17	Bonjour: one save to the other device, link open	314.40
+before	before-4	2.99	Bonjour: host starts to linked	1032.83
+before	before-4	2.99	Bonjour: host starts to all logins on the other device	3136.72
+before	before-4	2.99	Bonjour: host starts to both devices the same	3288.77
+before	before-4	2.99	Bonjour: one save to the other device, link open	320.52
+before	before-5	2.46	Bonjour: host starts to linked	1044.24
+before	before-5	2.46	Bonjour: host starts to all logins on the other device	1627.88
+before	before-5	2.46	Bonjour: host starts to both devices the same	1763.64
+before	before-5	2.46	Bonjour: one save to the other device, link open	316.79
+after	after-5	2.39	Bonjour: host starts to linked	1024.03
+after	after-5	2.39	Bonjour: host starts to all logins on the other device	1837.36
+after	after-5	2.39	Bonjour: host starts to both devices the same	1994.60
+after	after-5	2.39	Bonjour: one save to the other device, link open	320.02
+after	after-6	2.10	Bonjour: host starts to linked	1038.08
+after	after-6	2.10	Bonjour: host starts to all logins on the other device	1840.36
+after	after-6	2.10	Bonjour: host starts to both devices the same	2002.13
+after	after-6	2.10	Bonjour: one save to the other device, link open	306.66
+before	before-6	2.40	Bonjour: host starts to linked	1010.18
+before	before-6	2.40	Bonjour: host starts to all logins on the other device	1594.37
+before	before-6	2.40	Bonjour: host starts to both devices the same	1732.54
+before	before-6	2.40	Bonjour: one save to the other device, link open	301.35
+before	before-7	2.26	Bonjour: host starts to linked	1074.91
+before	before-7	2.26	Bonjour: host starts to all logins on the other device	1665.64
+before	before-7	2.26	Bonjour: host starts to both devices the same	1803.04
+before	before-7	2.26	Bonjour: one save to the other device, link open	312.02
+after	after-7	1.99	Bonjour: host starts to linked	1036.55
+after	after-7	1.99	Bonjour: host starts to all logins on the other device	1620.15
+after	after-7	1.99	Bonjour: host starts to both devices the same	1760.41
+after	after-7	1.99	Bonjour: one save to the other device, link open	296.09
+after	after-8	1.99	Bonjour: host starts to linked	1003.28
+after	after-8	1.99	Bonjour: host starts to all logins on the other device	1598.87
+after	after-8	1.99	Bonjour: host starts to both devices the same	1736.26
+after	after-8	1.99	Bonjour: one save to the other device, link open	296.86
+before	before-8	1.91	Bonjour: host starts to linked	1013.37
+before	before-8	1.91	Bonjour: host starts to all logins on the other device	1595.30
+before	before-8	1.91	Bonjour: host starts to both devices the same	1731.75
+before	before-8	1.91	Bonjour: one save to the other device, link open	308.02
+before	before-9	2.25	Bonjour: host starts to linked	1028.49
+before	before-9	2.25	Bonjour: host starts to all logins on the other device	1612.97
+before	before-9	2.25	Bonjour: host starts to both devices the same	1749.00
+before	before-9	2.25	Bonjour: one save to the other device, link open	315.60
+after	after-9	2.04	Bonjour: host starts to linked	989.91
+after	after-9	2.04	Bonjour: host starts to all logins on the other device	1576.37
+after	after-9	2.04	Bonjour: host starts to both devices the same	1715.83
+after	after-9	2.04	Bonjour: one save to the other device, link open	309.58
+after	after-10	1.88	Bonjour: host starts to linked	1028.18
+after	after-10	1.88	Bonjour: host starts to all logins on the other device	1829.47
+after	after-10	1.88	Bonjour: host starts to both devices the same	1986.54
+after	after-10	1.88	Bonjour: one save to the other device, link open	310.61
+before	before-10	1.75	Bonjour: host starts to linked	991.23
+before	before-10	1.75	Bonjour: host starts to all logins on the other device	1576.99
+before	before-10	1.75	Bonjour: host starts to both devices the same	1714.02
+before	before-10	1.75	Bonjour: one save to the other device, link open	315.20
+before	before-11	2.02	Bonjour: host starts to linked	1042.46
+before	before-11	2.02	Bonjour: host starts to all logins on the other device	3146.21
+before	before-11	2.02	Bonjour: host starts to both devices the same	3304.91
+before	before-11	2.02	Bonjour: one save to the other device, link open	310.50
+after	after-11	2.40	Bonjour: host starts to linked	1065.28
+after	after-11	2.40	Bonjour: host starts to all logins on the other device	1778.76
+after	after-11	2.40	Bonjour: host starts to both devices the same	1915.73
+after	after-11	2.40	Bonjour: one save to the other device, link open	312.69
+after	after-12	2.63	Bonjour: host starts to linked	1019.50
+after	after-12	2.63	Bonjour: host starts to all logins on the other device	1621.54
+after	after-12	2.63	Bonjour: host starts to both devices the same	1769.64
+after	after-12	2.63	Bonjour: one save to the other device, link open	301.99
+before	before-12	2.43	Bonjour: host starts to linked	1039.31
+before	before-12	2.43	Bonjour: host starts to all logins on the other device	1637.90
+before	before-12	2.43	Bonjour: host starts to both devices the same	1779.18
+before	before-12	2.43	Bonjour: one save to the other device, link open	297.63
+before	before-13	2.28	Bonjour: host starts to linked	1068.82
+before	before-13	2.28	Bonjour: host starts to all logins on the other device	3161.35
+before	before-13	2.28	Bonjour: host starts to both devices the same	3312.73
+before	before-13	2.28	Bonjour: one save to the other device, link open	304.76
+after	after-13	2.46	Bonjour: host starts to linked	1024.19
+after	after-13	2.46	Bonjour: host starts to all logins on the other device	1620.45
+after	after-13	2.46	Bonjour: host starts to both devices the same	1758.80
+after	after-13	2.46	Bonjour: one save to the other device, link open	294.19
+after	after-14	2.40	Bonjour: host starts to linked	1026.34
+after	after-14	2.40	Bonjour: host starts to all logins on the other device	1627.27
+after	after-14	2.40	Bonjour: host starts to both devices the same	1768.96
+after	after-14	2.40	Bonjour: one save to the other device, link open	294.79
+before	before-14	2.50	Bonjour: host starts to linked	1063.01
+before	before-14	2.50	Bonjour: host starts to all logins on the other device	1648.94
+before	before-14	2.50	Bonjour: host starts to both devices the same	1786.16
+before	before-14	2.50	Bonjour: one save to the other device, link open	313.12
+before	before-15	2.65	Bonjour: host starts to linked	1044.05
+before	before-15	2.65	Bonjour: host starts to all logins on the other device	1635.93
+before	before-15	2.65	Bonjour: host starts to both devices the same	1775.48
+before	before-15	2.65	Bonjour: one save to the other device, link open	313.55
+after	after-15	2.47	Bonjour: host starts to linked	1064.64
+after	after-15	2.47	Bonjour: host starts to all logins on the other device	1856.03
+after	after-15	2.47	Bonjour: host starts to both devices the same	2007.57
+after	after-15	2.47	Bonjour: one save to the other device, link open	299.80

@@ -1,0 +1,31 @@
+clang shell_mac rc 0
+clang metal_mac rc 0
+clang a11y_mac rc 0
+== mac_smoke
+query-v2 test scope=reaching
+ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG (depth 0, Direct) native
+  fail cases=1: blood failure: assert failed in ui:ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG#6e8dbb724126 (pkg/ui/mac_smoke_tests.blood:85)
+1 != 0
+
+  rerun: blood test 'ui.mac_smoke_tests.the headless Mac host renders fonts, an uploaded image and moving strokes, and keeps, replaces, drops and fires hotkeys, through real Metal into a checked PNG' --engine native
+listed=0 picked=9 executed=9 passed=8 failed=1 skipped=0 refused=0
+== mac_a11y
+ok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0
+== a11y_reach
+ok listed=0 picked=23 executed=23 passed=23 failed=0 skipped=0 refused=0
+== ime_compose
+ok listed=0 picked=19 executed=19 passed=19 failed=0 skipped=0 refused=0
+== a11y_rest
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+== rich
+ok listed=0 picked=15 executed=15 passed=15 failed=0 skipped=0 refused=0
+== rich_a11y
+ok listed=0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0
+== focus_back
+ok listed=0 picked=15 executed=15 passed=15 failed=0 skipped=0 refused=0
+== system_host
+ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0
+== window_host
+ok listed=0 picked=31 executed=31 passed=31 failed=0 skipped=0 refused=0
+== mac_shell
+ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0

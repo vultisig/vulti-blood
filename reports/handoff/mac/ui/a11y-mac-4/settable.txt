@@ -1,0 +1,21 @@
+AXTextField - "Name", 4 characters
+  AXSelectedTextRange: listed yes, settable yes (error 0)
+  AXSelectedText: listed yes, settable no (error 0)
+  AXValue: listed yes, settable no (error 0)
+  AXFocused: listed yes, settable yes (error 0)
+  the range now: 9223372036854775807+0
+  focused, then set to 1+2: error 0, then the range is 1+2
+AXTextField AXSecureTextField "Password", 0 characters
+  AXSelectedTextRange: listed yes, settable no (error 0)
+  AXSelectedText: listed yes, settable no (error 0)
+  AXValue: listed yes, settable no (error 0)
+  AXFocused: listed yes, settable yes (error 0)
+  the range now: 9223372036854775807+0
+  focused, then set to 1+2: error 0, then the range is 9223372036854775807+0
+AXTextArea - "Text", 504 characters
+  AXSelectedTextRange: listed yes, settable yes (error 0)
+  AXSelectedText: listed yes, settable no (error 0)
+  AXValue: listed yes, settable no (error 0)
+  AXFocused: listed yes, settable yes (error 0)
+  the range now: 9223372036854775807+0
+  focused, then set to 1+2: error 0, then the range is 2+1

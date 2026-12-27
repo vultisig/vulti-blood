@@ -43,6 +43,9 @@ pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close"
 
 /// `all` into the vault, as they are, beside the window. SECRET.
 pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then) {
+    let all = move all
+    // An entry that is saved is used (`noteSaved`, AppModel.swift:2065): that is written with it, and not by a save of its own after it.
+    if then is .Form { id, .. } { s.use_now(id); for e in s.uses_to_share() { all.push(e.clone()) } }
     // `.App`: it lands also when the screen has gone on.
     let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: [], now: s.now, then: move then })
 }
@@ -78,23 +81,27 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
 /// On a job's thread.
 fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
-    let went: Result<(), app.call.Fault> = if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
+    let went: Result<(), app.call.Fault> = if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note_with(mut o, notes, now) || then is .First { .. } { o.keep(now)? } } } else if x.is_empty() { try { o.keep(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)
     if then is .First { came } { if went is .Ok(_) && !came.is_empty() { app.beside.drop_inbox_log(came) } }
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0
     let (contents, index) = o.show(app.session.Contents {}, 0)
     let of = o.unlocked
+    let kept = o.kept()
     o.give_back()
     let frames = if read { Frames { of: contents.list, report: app.backup.framed(contents.entries), quick: app.backup.framed(contents.entries) } } else { Frames {} }
-    .Saved { of, read, contents: move contents, frames: move frames, index, fault: match went { .Ok(_) => .None, .Err(e) => .Some(e) }, then: move then }
+    .Saved { of, read, contents: move contents, frames: move frames, index, kept: move kept, fault: match went { .Ok(_) => .None, .Err(e) => .Some(e) }, then: move then }
 }
 
 /// It is done, or refused. Then what was typed stays in its form; and where the vault has it though the disk has not,
 /// the form goes on as an edit of it, or another try would make a second one.
-fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk } fails { app.call.Fault } {
+fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
+    s.open.keep_kept(move kept)
+    // What was shared of the uses may not be there: looked at again.
+    if fault.is_some() { s.own_uses.recent = .None; s.own_uses.history = .None }
     if read {
         let (old, was) = s.open.show(move c, index)
         s.old.contents.push(move old)

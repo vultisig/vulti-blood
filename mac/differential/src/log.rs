@@ -325,6 +325,15 @@ fn logs(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
         log_of(41, &ja).unwrap();
         log_says(41, &a);
         fresh();
+        // Texts that are nearly lowercase hex, each length and place: what is read is written again letter for letter.
+        let near: Vec<String> = (0..24).map(|i| {
+            let mut t: Vec<u8> = (0..r.below(40)).map(|_| b"0123456789abcdef"[r.below(16) as usize]).collect();
+            if i % 3 != 0 && !t.is_empty() { let at = t.len() - 1 - r.below(t.len().min(9) as u64) as usize; t[at] = b"ABCDEFGg@`/:\x7f"[r.below(13) as usize]; }
+            format!("\"{i:02}\":\"{}\"", String::from_utf8(t).unwrap())
+        }).collect();
+        let near = format!("{{\"records\":{{{}}},\"retired\":{{}}}}", near.join(","));
+        if let Some(l) = log_of(42, near.as_bytes()) { log_says(42, &l); ends(42); }
+        fresh();
         let sk = a.sketch();
         case("vault_log_sketch", &[], &[object(41)], b(sk.clone()));
         let (sum, theirs) = (z.summary().unwrap(), z.sketch());

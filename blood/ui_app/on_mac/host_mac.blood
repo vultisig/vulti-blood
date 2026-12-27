@@ -60,7 +60,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                     .PasskeyCode => .Yes
                     .Code => {
                         if on { for _ in 0..1000 { if camera.again() { break } } }
-                        try { .Text { text: std.text.from_utf8_slice(b.view_of())?.clone() } } catch { _ => .No }
+                        if move vault.text.of_bytes(b.view_of()) is .Some(t) { .Text { text: move t } } else { .No }
                     }
                 }
             }

@@ -78,7 +78,7 @@ fn phrase_line(s: app.App) -> str {
 fn key_ready(s: app.App) -> bool { s.system.keys.picture || (!s.typed[app.PHRASE].is_empty() && phrase_line(s).is_empty() && s.typed[app.PHRASE].same(s.typed[app.PHRASE_AGAIN])) }
 
 /// Export (`exportEmergencyKey`). This device locks first: its open vault would save the old share over the new one.
-fn export_key(mut s: app.App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn export_key(mut s: app.App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let .Some(removing) = on_form(s) else { return }
     if !can_change(s) || !key_ready(s) { return }
     let name = vault.text.own(s.open.stored.name)
@@ -86,6 +86,7 @@ fn export_key(mut s: app.App) needs { app.device.Disk, key_shares.Vc } fails { a
     let then: Then = .Export { name: move name, passphrase: move passphrase, removing }
     let saved: Result<(), app.call.Fault> = try s.open.stored.save()
     if saved is .Err(e) { drop_then(move then); fail e }
+    s.ask_to_scan("export")
     s.stop()
     s.close()
     s.check_person(s.t("Export emergency key"), "", .System { then: move then })

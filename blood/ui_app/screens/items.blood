@@ -39,7 +39,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
         }
         if known is .Some(k) {
             let some = false
-            for f in k.fields { if it.fields.get_cloned(f.key).is_some() { some = true } }
+            for f in k.fields { if it.fields.get_view(f.key).is_some() { some = true } }
             if some {
                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
                     let first = true

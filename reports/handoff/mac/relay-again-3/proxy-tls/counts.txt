@@ -1,0 +1,4 @@
+none: CONNECT lines 0, connections to the relay 23; pair 184 ok 1 FAIL; automatic sync 28 ok 0 FAIL
+proxy: CONNECT lines 23, connections to the relay 23; pair 184 ok 1 FAIL; automatic sync 28 ok 0 FAIL
+past: CONNECT lines 0, connections to the relay 23; pair 184 ok 1 FAIL; automatic sync 28 ok 0 FAIL
+past-other: CONNECT lines 23, connections to the relay 23; pair 184 ok 1 FAIL; automatic sync 28 ok 0 FAIL

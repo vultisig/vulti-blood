@@ -1,0 +1,19 @@
+== B.txt
+ok   wait locked    [locked]  @1798382199954
+ok   axout AXEnhancedUserInterface    [locked]  @1798382199954
+ok   shot 20-B-home    [locked]  @1798382199954
+ok   waitfile pair.png    [locked]  @1798382201834
+ok   drop pair.png    [working]  @1798382201837
+ok   sleep 15    [working]  @1798382216843
+ok   state   screen working, hasMain false, entries 0, error -, checkError -  [working]  @1798382216843
+ok   tree   
+    AXStaticText software key
+    AXHeading Finding your device
+    AXButton Cancel  [working]  @1798382216843
+ok   sleep 30    [failed]  @1798382232945
+ok   state   screen failed, hasMain false, entries 0, error -, checkError -  [failed]  @1798382232945
+ok   tree   
+    AXStaticText software key
+    AXHeading Connection lost
+    AXButton Done  [failed]  @1798382232945
+ok   end     [failed]  @1798382232945

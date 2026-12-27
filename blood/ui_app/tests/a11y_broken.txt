@@ -10,28 +10,27 @@ Escape does not close a sheet~app/screens/entry.blood~s/^            v.key(.Esca
 a device's step is not said as one~app/screens/joining.blood~/^ *v.describe_name(/d~screens as a screen reader
 a screen of the list is never looked at~app/tests/a11y_tests.blood~s/^const PART: u64 = .*/const PART: u64 = 10/~each screen of the list
 what is asked is of a screen that is not there~app/tests/a11y_spec.blood~s/screen: "Activity"/screen: "Activities"/~each screen of the list
-a button that is off is plain text~app/screens/look.blood~/^        v.describe_role(.Button)$/d~part 1 of 7
+a button that is off is plain text~app/screens/look.blood~/^    v.describe_role(.Button)$/d~part 1 of 7
 a menu's button is a plain one~app/screens/look.blood~s/if !(role is .Button) { v.describe_role(role) }//~part 3 of 7
 a menu's item is a plain button~app/screens/list.blood~/^    v.describe_role(.MenuItem)$/d~part 4 of 7
 the cursor is in no field~app/state.blood~s/if here != 0 { c.focus(s.field_id(at)) }//~part 1 of 7
 the cursor goes back to the first field each turn~app/state.blood~s/if here != s.begun {/if here != 0 {/~the cursor is put
-Return does not save~app/screens/entry.blood~/`.confirmationAction`$/d~part 4 of 7
-Return deletes~app/screens/entry.blood~s/if on \&\& face != .Danger {/if on {/~Return: Save
+Return does not save~app/screens/entry.blood~/^    if on { v.key(.Enter, ui.Mods {}, msg.clone()) }$/d~part 4 of 7
+Return deletes~app/screens/entry.blood~s/^            v.describe_name(title)$/            v.describe_name(title); v.key(.Enter, ui.Mods {}, msg.clone())/~Return: Save
 a group does not say that it folds~app/screens/list.blood~s/^        v.describe_help(help)$//~part 3 of 7
 Return in a secure field does nothing~app/screens/fields.blood~/^                v.on_key(.Enter, ui.Mods {}, .Next/d~the cursor is put
 the card's number is told~app/screens/way_in.blood~s/"•••• ${last_four(p.1)}"/"•••• ${p.1}"/~part 1 of 7
 Tab stops at a secure field's box too~app/screens/fields.blood~/^    if secure { v.no_tab_stop() }$/d~part 1 of 7
 a row says Recent after the username~app/screens/list.blood~s/"$one, ${s.t("Recent")}, $two"/"$one, $two, ${s.t("Recent")}"/~a row says its signs
-the clock stands at the row's end~app/screens/list.blood~s/two_lines(mut v, one, two, s.w - 240.0, c, recent)/two_lines(mut v, one, two, s.w - 240.0, c); if recent { app.look.symbol(mut v, "recent", "clock", 11.0, c.primary) }/~a row says its signs
+the clock stands at the row's end~app/screens/list.blood~s/two_lines(mut v, one, two, s.column() - 200.0, c, recent)/two_lines(mut v, one, two, s.column() - 200.0, c); if recent { app.look.symbol(mut v, "recent", "clock", 11.0, c.primary) }/~a row says its signs
 an arrow key does not scroll~app/state.blood~s/s.show_line(i); c.focus(s.row_id(i))/c.focus(s.row_id(i))/~keys in the list
-a row lies under the heading~app/screens/list.blood~s/^    if over > 0 \&\& s.list.sticky/    if false \&\& s.list.sticky/~keys in the list
-an arrow key stops at a heading~app/screens/list.blood~s/^        if s.lines\[i\] is .Head { .. } || .*{ continue }$//~keys in the list
+an arrow key stops at a heading~app/screens/list.blood~/^        if !is_row(s.lines\[i\]) .*{ continue }$/d~keys in the list
 no key reaches the rows out of sight~app/screens/list.blood~/^        if of_list { for (key, to)/d~part 3 of 7
 Cmd-F misses under a line on the keys~app/state.blood~s/^fn App.base(s: App) -> ui.Id { if s.has_edge() {/fn App.base(s: App) -> ui.Id { if app.system.has_foot(s) {/~the search has the cursor
 Cmd-F misses while the foot is there~app/state.blood~s/^fn App.base(s: App).*/fn App.base(_s: App) -> ui.Id { ui.key("root") }/~the search has the cursor
 a device's uses are left out~app/core/uses.blood~s/^    for u in c.usage {/    for u in c.usage[0..std.num.min(c.usage.len(), 1)] {/~app.uses_tests
 the page's uses are those of before~app/state.blood~s/^    s.count_uses()$//~app.uses_tests
-the full screen code stays with another screen~app/state.blood~s/^    if s.screen != .EmergencyKey { s.big = false }$//~app.uses_tests
+the full screen code stays with another screen~app/state.blood~s/^    if s.screen != .EmergencyKey .*{ s.big = false }$//~app.uses_tests
 Escape leaves the key screen under its code~app/screens/way_in.blood~/^            v.key(.Escape, ui.Mods {}, .Big/d~app.uses_tests
 How to import leaves the menu open~app/groups/system.blood~s/{ s.menu = 0; s.system.help.open/{ s.system.help.open/~app.uses_tests
 own uses: written at every opening~app/core/uses.blood~s/&& newer\[0\].1 < top.1 + AGAIN_AFTER {/\&\& false {/~own uses
@@ -59,7 +58,7 @@ Use retired logins as decoy: what was marked goes~app/core/session.blood~s/ids: 
 the pill: every segment has the whole vault~app/core/listing.blood~s/vb_mac_entry_index_view(index, q, pick, mut out)/vb_mac_entry_index_view(index, q, 0, mut out)/~the pill
 the pill: what is shared meanwhile does not come~app/groups/sharing.blood~s/if s.pill == app.listing.SHARED { s.fill() }; //~the pill
 the pill: the list lies under what is over it~app/state.blood~s/let h = s.under_pills() + /let h = /~the pill
-the pill: the vault's name is said by more than its segment~app/screens/list.blood~s/^            app.look.say(mut v, "name", "Vulti", /            app.look.say(mut v, "name", s.open.stored.name, /~part 3 of 7
+the pill: the vault's name is said by more than its segment~app/screens/list.blood~s/^                app.look.say(mut v, "name", "Vulti", /                app.look.say(mut v, "name", s.open.stored.name, /~part 3 of 7
 the Scan page: its camera goes on after it~app/screens/camera.blood~/^    if !up && s.items.eye.to == .Way/d~the Scan page has the camera
 the Scan page: what the camera read is not looked at~app/screens/camera.blood~s/if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) }//~the Scan page has the camera
 the Scan page: no image can be chosen while the camera is asked for~app/jobs.blood~s/if wanted is .Camera { .. } { continue }//~the Scan page has the camera
@@ -70,3 +69,6 @@ an ask to scan: what is typed goes~app/screens/scan_asks.blood~s/s.screen == .Lo
 an ask to scan: its page stays when the code is gone~app/screens/scan_asks.blood~s/if s.screen == .Scanning { s.stop(); s.rest(); s.version += 1 }//~two devices, both locked, with a session
 an ask to scan: only over sessions~app/core/auto.blood~s/there || asks, s.sharing.auto.round/there, s.sharing.auto.round/~two devices with no session
 an ask to scan: a stranger's is taken~app/core/auto.blood~s/if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }$/let _ = app.heard_code(mut s, m, r.peer)/~no other vault's device
+the check's camera: Escape ends the run~app/screens/entry.blood~s/if s.screen == .CheckScan { .ScanCheck { on: false } } else { .Done }/.Done/~a key's check has the camera
+the check's camera: another code is taken for a device's~app/images.blood~s/^    if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }$//~a key's check has the camera
+the check's camera: it does not run~app/screens/camera.blood~s/(s.screen == .Scanning || s.screen == .CheckScan)/s.screen == .Scanning/~a key's check has the camera

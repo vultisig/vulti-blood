@@ -109,6 +109,62 @@ test "three devices: each opens the vault at once, any two open it later, and ea
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+/// The host's roster for its side `k`, as `confirmed` sends it.
+fn roster(mut a: Dev, k: u64, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc } fails { app.call.Fault } {
+    provide { app.device.Memory(a.f), app.device.Software(a.k), app.link.Wire(wire, a.name.clone()) } {
+        let r = app.link.message("roster")
+        r.map("devices", a.s.roster)
+        r.names("names", a.s.joined)
+        a.s.sides[k].1.ch.send(move r)?
+    }
+}
+
+test "a host that passes on what one guest says before the other has its roster: that waits there, and the vault is made" {
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (dev(1, "Mac A")?, dev(2, "Phone B")?, dev(3, "Phone C")?)
+        defer a.end()
+        defer b.end()
+        defer c.end()
+        a.host(false)?
+        b.scan(a.s.code(), wire)?
+        for _ in 0..3 { a.go(wire); b.go(wire) }
+        c.scan(a.s.code(), wire)?
+        provide { app.device.Memory(a.f), app.device.Software(a.k), app.link.Wire(wire, "Mac A") } { assert a.s.take(T0)? }
+        c.go(wire)
+        // As the Kotlin apps' host (Engine.kt 2638): the third is told of its place, and only the second has the roster yet.
+        provide { app.device.Memory(a.f), app.device.Software(a.k), app.link.Wire(wire, "Mac A") } {
+            let m = a.s.sides[1].1.ch.next()? ?? { assert false; return }
+            assert m.t() == "confirmed"
+            m.wipe()
+            a.s.joined.push((3, "Phone C"))
+            let g = app.link.message("assigned")
+            g.num("device_id", 3)
+            g.bytes("setup_id", a.s.id)
+            g.names("names", a.s.joined)
+            a.s.sides[1].1.ch.send(move g)?
+            a.s.roster = [(1, app.device.Keys.identity())]
+            for x in a.s.sides { a.s.roster.push((x.0, x.1.pin.clone())) }
+            a.s.dealings = [(1, app.setup.dealing(a.s.mine)?)]
+            a.s.step = .Making
+        }
+        roster(mut a, 0, wire)?
+        b.go(wire)
+        a.go(wire)
+        c.go(wire)
+        assert c.why == "" && c.s.step == .Roster && c.s.sides[0].1.early.len() == 1
+        roster(mut a, 1, wire)?
+        for _ in 0..12 { a.go(wire); b.go(wire); c.go(wire) }
+        assert a.why == "" && b.why == "" && c.why == "" && c.s.sides[0].1.early.is_empty()
+        let (x, y, z) = (a.keep()?, b.keep()?, c.keep()?)
+        x.end()
+        y.end()
+        z.end()
+        assert together(b, c)?
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 fn of(h: u64) -> Vec<u8> { try { app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(h, mut out))? } catch { _ => [] } }
 fn pic(h: u64) -> Vec<u8> { try { app.call.plain(256, |mut out| mac.emergency.vb_mac_hidden_picture_bytes(h, mut out))? } catch { _ => [] } }
 

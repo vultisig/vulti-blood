@@ -2,7 +2,7 @@
 """Finds wipes that overwrite a silent copy: copywipes.py [-v] <folder or file>...
 Proven on 0.0.23 by forms_tests.blood (linux.sh forms). Leaves the secret where it was: `match x { .A { t } => { let c = t; wipe c } }` and `if x is .Some(p) { let c = p; .. }`
 of a borrowed or `mut` parameter or its field; `for b in xs { let c = b; .. }` always; `let c = xs[i]; ..`. Sound: the same `match` and `is` of a local that owns, `match move x`,
-`for b in mut xs`, `for b in move xs`, a field of a `mut` parameter, `std.mem.replace(..) is .Some(p)`, what a call gives. LIST: `for t in [e.a, e.b]` makes copies that nobody wipes. CLONE: `let p = x.clone(); wipe p`. OPT: `let t = e.totp ?? ..` copies the whole value, and so does `.trim()`;
+`for b in mut xs`, `for b in move xs`, a field of a `mut` parameter, `std.mem.replace(..) is .Some(p)`, what a call gives. LIST: `for t in [e.a, e.b]` makes copies that nobody wipes. CLONE: `let p = x.clone(); wipe p`. OPT: `let t = e.totp ?? ..` copies the whole value (seen in a loop; `let t = a.b?` in a small function did not: look), and so does `.trim()`;
 `let .Some(t) = e.totp else` lends it. A `clone()` of a short text lies inline, in a map too, where no wipe finds what a move left: `Entry.twin()`, `vault.text.own`.
 It reads text, not types. A name is followed back to where it is bound, line by line within its function; what cannot be told is `?`, to be read by a person. -v: also what is sound."""
 import collections, pathlib, re, sys
@@ -27,7 +27,7 @@ def bound(name, lines, start, at, col):
         if found: return max(found, key=lambda f: f[0])[1:] + (i,)
     return ("?", "", at)
 CLONED = re.compile(r"\blet\s+(\w+)\s*=[^;]*\.clone\(\)\s*;\s*(?:std\.text\.zeroize\(mut\s+\1\)|\1\.(?:wipe|zeroize)\(\))")
-BORROWED = re.compile(r"\blet\s+\w+\s*=\s*[a-z_]\w*(?:\.\w+|\[[^\]]*\])*\.(\w+)\s*\?\?")
+BORROWED = re.compile(r"\blet\s+\w+\s*=\s*[a-z_]\w*(?:\.\w+|\[[^\]]*\])*\.(\w+)\s*\?")
 def match_head(lines, start, i):
     depth = 0
     for k in range(i, start - 1, -1):
@@ -108,4 +108,4 @@ for a in [x for x in sys.argv[1:] if x != "-v"]:
                 v, why = judge(name, rest or "", lines, start, i, m.start())
                 n[v] += 1
                 if v != "sound" or loud: print(f"{v:5} {f}:{i + 1}: {why}")
-print(f"{seen} files, {sum(n.values()) - n['LIST'] - n['CLONE'] - n['OPT']} wipes: {n['sound']} sound, {n['COPY']} of a copy, {n['?']} to read; {n['LIST']} lists of fields, {n['CLONE']} wipes of a clone, {n['OPT']} `let x = a.b ??`", file=sys.stderr)
+print(f"{seen} files, {sum(n.values()) - n['LIST'] - n['CLONE'] - n['OPT']} wipes: {n['sound']} sound, {n['COPY']} of a copy, {n['?']} to read; {n['LIST']} lists of fields, {n['CLONE']} wipes of a clone, {n['OPT']} `let x = a.b ?`", file=sys.stderr)

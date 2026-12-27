@@ -23,7 +23,10 @@ static void opened(Core *c, const char *env) {
     if (!c->lib) { fprintf(stderr, "twin: %s: %s\n", env, f ? dlerror() : "not set"); abort(); }
     c->alloc = (Buf (*)(uint64_t, Status *))sym(c, "ffi_vulti_ffi_rustbuffer_alloc"); c->free = (void (*)(Buf, Status *))sym(c, "ffi_vulti_ffi_rustbuffer_free");
 }
+/* TWIN_RECORD: a file of the calls, what both were given and what the Rust answered, for replay.c. For a program that calls from one thread. */
+static FILE *REC; static pthread_mutex_t REC_LOCK = PTHREAD_MUTEX_INITIALIZER;
 static void once(void) {
+    if (getenv("TWIN_RECORD") && !(REC = fopen(getenv("TWIN_RECORD"), "wb"))) abort();
     opened(&R, "TWIN_RUST"); opened(&B, "TWIN_BLOOD");
     for (int i = 0; i < ALL_N; i++) { ALL[i]->r = sym(&R, ALL[i]->name); ALL[i]->b = sym(&B, ALL[i]->name); }
     /* random.c, preloaded: both libraries' random bytes come by it. */
@@ -68,7 +71,11 @@ static int random_bytes(void *p, size_t n, int seeds) {
 static void twin_took(const void *p, size_t n) { if (NOW && NOW->phase == RUST) put(&NOW->random, p, n); }
 
 /* --------------------------------------------------------- objects, in pairs */
-typedef struct { atomic_long refs; uint64_t r, b; const char *kind; pthread_mutex_t lock; } Pair;
+typedef struct { atomic_long refs; uint64_t r, b; const char *kind; pthread_mutex_t lock; uint32_t id; uint16_t k; } Pair;
+static void w4(uint32_t v) { fwrite(&v, 4, 1, REC); }
+static void w8(uint64_t v) { fwrite(&v, 8, 1, REC); }
+static void wb(const void *p, size_t n) { w4((uint32_t)n); fwrite(p, 1, n, REC); }
+enum { REC_FREE = 0xffffffff, REC_INSIDE = 1u << 30 };
 typedef struct { atomic_long refs; uint64_t app; int identity; } Own;            /* the app's: an odd handle, as UniFFI has them */
 #define PAIR(h) ((Pair *)(uintptr_t)(h))
 #define OWN(h) ((Own *)(uintptr_t)((h) - 1))
@@ -78,13 +85,14 @@ static uint64_t one(Core *c, const char *what, const char *kind, uint64_t h) {
     return ((uint64_t (*)(uint64_t, Status *))sym(c, n))(h, &s);
 }
 static uint64_t pair(uint64_t r, uint64_t b, uint16_t kind) {
-    Pair *p = calloc(1, sizeof *p); atomic_init(&p->refs, 1); p->r = r; p->b = b; p->kind = OBJECT[kind];
+    Pair *p = calloc(1, sizeof *p); atomic_init(&p->refs, 1); p->r = r; p->b = b; p->kind = OBJECT[kind]; p->k = kind; static atomic_uint IDS_; p->id = atomic_fetch_add(&IDS_, 1);
     pthread_mutexattr_t a; pthread_mutexattr_init(&a); pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE); pthread_mutex_init(&p->lock, &a);
     return (uint64_t)(uintptr_t)p;
 }
 uint64_t twin_clone(uint64_t h) { atomic_fetch_add(&PAIR(h)->refs, 1); return h; }
 void twin_free(uint64_t h) {
     Pair *p = PAIR(h); if (atomic_fetch_sub(&p->refs, 1) != 1) return;
+    if (REC) { pthread_mutex_lock(&REC_LOCK); w4(REC_FREE); w4(p->id); pthread_mutex_unlock(&REC_LOCK); }
     one(&R, "free", p->kind, p->r); one(&B, "free", p->kind, p->b); free(p);
 }
 
@@ -201,6 +209,27 @@ static Arg run(Core *c, int phase, Twin *t, const Arg *a, Status *st, Turn *turn
     atomic_fetch_add(phase == RUST ? &t->ns_r : &t->ns_b, (y.tv_sec - x.tv_sec) * 1000000000 + (y.tv_nsec - x.tv_nsec) - turn->app); return r;
 }
 
+/* The handles in a value, in their order, as the numbers of their pairs. */
+static void ids(Buf b, uint16_t type) {
+    Handles *h = calloc(1, sizeof *h); uint8_t *p = b.data; if (!walk(&p, p + b.len, type, 0, h, 0)) abort();
+    w4((uint32_t)h->n); for (int i = 0; i < h->n; i++) w4(PAIR(h->at[i])->id);
+    free(h);
+}
+static void record(Twin *t, const Arg *a, const Turn *turn, const Status *st, const Arg *back) {
+    pthread_mutex_lock(&REC_LOCK); int i = 0; while (ALL[i] != t) i++;
+    w4((uint32_t)i | (turn->out ? REC_INSIDE : 0));     /* INSIDE: made while the app's key was asked by another call, which comes later in the record */
+    for (int k = 0; k < t->np; k++) switch (t->p[k].how) {
+        case ANUM: w8(a[k].x); break; case AOBJ: w4(PAIR(a[k].x)->id); break; case AFOREIGN: break;
+        default: wb(a[k].b.data, a[k].b.len); if (t->p[k].how == ABUF) ids(a[k].b, t->p[k].type); }
+    wb(turn->random.p, turn->random.n); w4((uint32_t)turn->n);
+    for (int k = 0; k < turn->n; k++) { w4((uint32_t)turn->said[k].code); wb(turn->said[k].ask.p, turn->said[k].ask.n); wb(turn->said[k].answer.p, turn->said[k].answer.n); }
+    w4((uint32_t)st->code);
+    if (st->code) wb(st->err.data, st->err.len);
+    else switch (t->gives.how) { case ANUM: w8(back->x); break; case AOBJ: w4(PAIR(back->x)->id); break; case AVOID: break;
+        default: wb(back->b.data, back->b.len); if (t->gives.how == ABUF) ids(back->b, t->gives.type); }
+    pthread_mutex_unlock(&REC_LOCK);
+}
+
 Arg twin(Twin *t, Arg *a, Status *st) {
     ready(); Turn *turn = calloc(1, sizeof *turn); turn->out = NOW; turn->t = t; NOW = turn; atomic_fetch_add(&t->calls, 1);
     Pair *lock[8]; int nl = 0;
@@ -210,7 +239,6 @@ Arg twin(Twin *t, Arg *a, Status *st) {
     }
     for (int i = 0; i < nl; i++) pthread_mutex_lock(&lock[i]->lock);
     Status rs = {0}, bs = {0}, s = {0}; Arg r = run(&R, RUST, t, a, &rs, turn), b = run(&B, BLOOD, t, a, &bs, turn), back; memset(&back, 0, sizeof back);
-    for (int i = nl; i-- > 0;) pthread_mutex_unlock(&lock[i]->lock);
     if (rs.code != bs.code) {
         wrong(t, "another status", (size_t)rs.code, (size_t)bs.code);
         if (bs.code == 2 && getenv("TWIN_SAY")) fprintf(stderr, "twin: %.*s\n", (int)bs.err.len, (char *)bs.err.data);
@@ -249,6 +277,8 @@ Arg twin(Twin *t, Arg *a, Status *st) {
             R.free(r.b, &s); if (!bs.code) B.free(b.b, &s); break;
     }
     if (bs.code) B.free(bs.err, &s);
+    if (REC) record(t, a, turn, st, &back);
+    for (int i = nl; i-- > 0;) pthread_mutex_unlock(&lock[i]->lock);
     for (int i = 0; i < t->np; i++) {
         if (t->p[i].how == AOBJ) twin_free(a[i].x);
         if (t->p[i].how == ABUF) { Handles *h = calloc(1, sizeof *h); uint8_t *p = a[i].b.data; walk(&p, p + a[i].b.len, t->p[i].type, 0, h, 0);
@@ -270,6 +300,7 @@ static int kinds(uint16_t type, uint16_t *out, int n) {
 static uint16_t twin_kind(const Twin *t, int i) { uint16_t k[16]; int n = kinds(t->gives.type, k, 0); return k[n ? i % n : 0]; }
 
 static void report(void) {
+    if (REC) { pthread_mutex_lock(&REC_LOCK); fclose(REC); REC = 0; }
     const char *f = getenv("TWIN_OUT"); FILE *o = f ? fopen(f, "a") : stderr; if (!o) return;
     long calls = 0, bad = 0, no = 0; int used = 0;
     for (int i = 0; i < ALL_N; i++) {

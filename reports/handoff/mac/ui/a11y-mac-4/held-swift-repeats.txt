@@ -1,0 +1,42 @@
+== Settings opened by the interface, then 10 repeats of Return alone, 1
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.03 to 0.66 s, 1 press and -10 repeats: "Done" came 0 times [0.35 s gone], at the end not open; 181 looks
+   "Done": not there
+   "Done": not there
+== Inbox opened by the interface, then 10 repeats of Return alone, 1
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.01 to 0.64 s, 1 press and -10 repeats: "Done" came 0 times [0.33 s gone], at the end not open; 180 looks
+   "Done": not there
+   "Done": not there
+== Settings opened by the interface, then 10 repeats of Return alone, 2
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.03 to 0.64 s, 1 press and -10 repeats: "Done" came 0 times [0.37 s gone], at the end not open; 190 looks
+   "Done": not there
+   "Done": not there
+== Inbox opened by the interface, then 10 repeats of Return alone, 2
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.02 to 0.63 s, 1 press and -10 repeats: "Done" came 0 times [0.36 s gone], at the end not open; 190 looks
+   "Done": not there
+   "Done": not there
+== Settings opened by the interface, then 10 repeats of Return alone, 3
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.03 to 0.65 s, 1 press and -10 repeats: "Done" came 0 times [0.37 s gone], at the end not open; 192 looks
+   "Done": not there
+   "Done": not there
+== Inbox opened by the interface, then 10 repeats of Return alone, 3
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 10 key-downs came, 10 of them repeats; program active 0, has a key window 0
+   held 0.02 to 0.63 s, 1 press and -10 repeats: "Done" came 0 times [0.35 s gone], at the end not open; 191 looks
+   "Done": not there
+   "Done": not there

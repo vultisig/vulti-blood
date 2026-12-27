@@ -350,7 +350,7 @@ test "a code for another device: the code itself is not told" {
 /// Every message, those with a number once with each of `n`.
 fn every(n: u64) -> Vec<app.Msg> {
     [
-        .AskCreate, .AskUnlock, .Scan, .Setup { devices: (n % 256).to_u8() }, .Submit, .Get, .Pick { n }, .NotPicked, .AddDevice, .SavedElsewhere
+        .AskCreate, .AskUnlock, .Scan, .Setup { devices: (n % 256).to_u8() }, .Submit, .Get, .Pick { n }, .NotPicked, .AddDevice, .SavedElsewhere, .ScanCheck { on: true }, .ScanCheck { on: false }
         .Back, .ToPicture, .Hide { picture: n }, .ToCheck, .SaveKey, .NotNow, .Image { bytes: [1, 2, 3] }
         .Type { at: n, text: "é" }, .Erase { at: n }, .All { at: n }, .Eye { at: n }, .Next { at: n }
         .Edit { at: n, change: ui.FieldChange { operation: .Commit, selection: ui.FieldSelection { anchor: n, caret: n }, text: "x" } }
@@ -369,7 +369,7 @@ test "no message, in any screen, with any number, is a trap" {
     defer std.sync.Shared.release_mutex<app.device.Files>(move files)
     provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
         let screens: Vec<app.Screen> = [
-            .Loading, .Locked, .VaultName { create: true }, .VaultName { create: false }, .NoSuchVault, .Working { title: "" }, .Scanning, .KeyOpen
+            .Loading, .Locked, .VaultName { create: true }, .VaultName { create: false }, .NoSuchVault, .Working { title: "" }, .Scanning, .CheckScan, .KeyOpen
             .EmergencyOpen { code: true }, .EmergencyForm, .EmergencyKey, .EmergencyPicture, .CheckKey { code: true }, .KeepBackup, .SecondDevice
             .RestoreOffer, .Failed { why: "" }, .Finished { title: "", hint: "" }, .Hosting
         ]

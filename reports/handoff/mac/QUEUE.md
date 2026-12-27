@@ -813,6 +813,27 @@ again. With a password being typed in a sheet that closes by itself: no field ha
 and VoiceOver says where it is. (3) Return held down on a button that opens a sheet: one press; say what the released
 Swift app does there (difference 23 says "not measured").
 
+**84. "Open a login, settled", measured alike for both apps (2026-12-27).** `baseline-mac.md` line 20 says the two
+figures of speed-mac-4.md do not count the same: the Swift's is the last main-thread work of 8 ms or more, ours is
+"nothing left on any thread". After C's one-round save is on main (C says "landed"): for BOTH apps, same vault, at
+1,000 and 10,000, for open a login and for save: (a) time until the page is drawn, (b) main-thread time until the last
+work of 8 ms or more, (c) CPU time of the whole process from the click until it is idle (all threads), (d) the same for
+a login opened a second time within the hour. Medians of 5, and how each was taken.
+
+**85. After C's push dc62ca78 (2026-12-27).** (a) `compare.sh` once more on main `dc62ca78` or later (with entry
+84's measures). (b) Entry 57 again with Blood as the host: Export pressed 5 s after the unlock; the Swift device
+should now open its Scan page by itself (the request goes out before the lock, as the Swift's). (c) The three devices
+of entry 82 also carry C's guest mailbox now.
+
+**86. The screen-by-screen comparison with the Swift app (the owner's order, 2026-12-27).** Go on as begun. Which
+build: the comparison you started (dc1a95b9 + a350b25c) stands for the first list; A's next push (named here when it
+lands) changes the code page, the drag out and many wipes but few measures, so do not wait for it. Write
+`parity-mac/differences.tsv` with one line a difference and a column for the OWNER of the screen (A, B, C, D or
+toolkit; `reports/ui/screens-plan.md` names each screen's owner), and push it in parts as screens are done, text
+fields, button placement and icons first: the screens' authors mend from the file as it grows and answer in a column
+`mended at <hash>`. What is already agreed as a difference is in `reports/ui/visual-differences.md`: mark those lines,
+do not drop them. Rerun a screen only when its owner names a hash.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1283,6 +1304,65 @@ Mac after quitting the morning's copy; his test vault's files and keychain items
 drag the code or key out". That is row 127, known as not built in the Blood app: he asks for it, so it is wanted, not
 optional. Of the other three (inside the list, files on, key or code on) he then said: "rest works" (how many tries each he
 did not say).
+
+**A rule from the owner on accessibility (to the Mac session, 27 Dec about 14:25 UTC), his words:** "personally I don't
+care about accessibilty, just enough to pass app store". Read by the Mac: no further accessibility reruns or VoiceOver
+sessions of his beyond what App Store review needs (labels and roles on controls, the main flows reachable by keyboard
+and VoiceOver, no crash with VoiceOver on); entry 83 was already running and is let end; the VoiceOver hand checks
+come off his list unless review needs one.
+
+**51, the owner by hand** (27 Dec about 14:30 UTC, the bundle from `dc1a95b9` with `a350b25c`, his test vault), his words:
+"camera works". Which of entry 51's steps he tried (the light off after Cancel, Lock and closing the window; the camera
+refused; two transfer codes; the iPhone's photo) he did not say: asked.
+
+**83** (Mac, 27 Dec, toolkit `a280c9a6`, main `067e96f7`; compiles with no error or warning): `ui/a11y-mac-4.md` and folder.
+`run.sh` 24 yes, 0 NO; `mac_smoke_tests` 8 of 9 (`glyph_budget`, also at a350b25c; 9 of 9 was at 4c2c2f58); ten other
+test files 153 of 153; `notes_ax` 5 PASS. (1) MENDED: Name settable and working (1+2 gives 1+2), the note settable
+(1+2 gives 2+1, as before), Password NOT settable, 0 characters, no range. (2) RIGHT by the tree: Search, Settings,
+Escape: the cursor is in Search again 5 of 5 (lost 3 of 3 at a350b25c); a password being typed in New login, then
+Return, Escape or Cancel: no element has the focus 9 of 9, Tab goes to "Lock" 9 of 9, typed letters do not land in
+Search. (3) Return held on Settings or Inbox: the button is pressed ONCE 6 of 6, **but the first repeat (0.52 s)
+presses the sheet's Done, so the sheet flashes open and shut** (also at a350b25c, 4 of 4: the new guard covers the
+focused button, not the sheet's own Return binding); Space held: opens once and stays; Return held on Done: closes
+once. The Swift test build (not the active program): Return held opens nothing 6 of 6; Space the same as ours. A
+trap: key repeats posted from outside with `CGEventPostToPid` never arrive on macOS 26.6. By the owner's rule on
+accessibility the VoiceOver checks of this entry are not asked of him.
+
+**Two-device pairing by the owner's hand waits for a phone build** (27 Dec about 14:40 UTC), his words: "two device
+pairing will need the ios or android app ready". So his pairing test is not asked on the Mac alone; the scripted
+two- and three-device runs on this Mac stand in until an iOS or Android Blood app can be put on a device.
+
+**An order from the owner: pixel parity, screen by screen** (to the Mac session, 27 Dec about 14:50 UTC, looking at the
+all-Blood app from `dc1a95b9` with `a350b25c` beside the Swift app), his words: "also I need you to do a screen-by-screen
+UI check to achieve pixel parity (static and with user input) with the swift app, I can already see problems around
+text fields, button placement, icons and the like". The Mac has begun: the Blood app in the 79 states of
+`ui/reference/` with the same made-up vault, sizes and appearances, each compared by pixels and measured element by
+element (position, size, type, colour, radius, icon), then with input (focus, typing, hover, pressed, menus, sheets,
+alerts); text fields, button placement and icons first. To come: `ui/parity-mac.md` with `parity-mac/differences.tsv`.
+
+**75(c, d, e, f), 76(c), 68's times** (Mac, 27 Dec evening, main `9953eae2`, fresh folders): `relay-again-3.md` and folder.
+TO MEND: (1) **`Tailcat.swift.patch` does not compile against the Blood library** (`CTailcatNearest`):
+`Tailcat.swift:586:37: error: cannot find 'relayMapURL' in scope`; `Tailcat.relayMapURL` there compiles and links
+(`relay-again-3/swift/Tailcat-with-the-Blood-library.diff`; compiled, never run). With Go's library it compiles, and
+so do `harness-type` and `Link-no-wait`; all three apply at 3f6bfc16. (2) **TLS 1.2: the library names the cause, the
+APP does not**: `tc_info` `relay_error`: "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing
+older is spoken here"; the app's host stays at "Scan with the new device / Waiting to join" (60 s watched), the guest
+"Finding your device" then "Connection lost", its error field empty: neither `blood/net/road` nor `blood/ui_app`
+names `relay_error`; if the relay hangs up without a TLS alert `relay_error` is empty too. Retries pause: 17 or 18
+tries in about 20 s. Go's library comes through on TLS 1.2.
+The `strings` count is BLIND in Release (0 even for the unpatched source): the machine code was searched instead:
+patched `_vulti._tcp` 0, `_vbharness._tcp` 4; unpatched 4 and 0. First sync of 1,000 logins over Bonjour, 15 a side
+in turn, median (least to most) ms, before / after `Link-no-wait`: linked 1033 (990 to 1075) / 1026 (987 to 1160);
+all logins on the other device 1636 (1559 to 3161) / 1627 (1572 to 1950); both the same 1775 (1694 to 3313) / 1770
+(1710 to 2127); one save 313 / 303. The median does not move; the slow runs go (4 of 15 at about 3.1 s before, none
+after; after, 7 of 15 in a middle group of 1.78 to 1.95 s).
+75(c) proxy: YES: `HTTPS_PROXY` set: 23 CONNECT lines for 23 relay connections; with `NO_PROXY` the relay: 0; with
+`NO_PROXY` another host: 23; no proxy: 0. Each case `pair.sh` 184 and 1 (the known `keepA` race), sync 28 and 0.
+68, New York, ONE run a side, ms, Blood / Go (this morning): 25 kB in the app 679 / 608 (703 / 641); library to
+library 674 / 613; 250 kB library to library 3879 / 2084 (3065 / 3526: it changed sides, single runs do not settle
+it); pairing 7954 / 8091; unlock, open on B 4806 / 4963. 18 public connections.
+Needs the owner: sleep and wake; Wi-Fi off and on; the local-network permission refused; IPv6 alone; direct IPv6
+(this Mac has no global IPv6 address now).
 
 ## Needs the owner
 

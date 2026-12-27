@@ -188,6 +188,11 @@ pub struct Open {
     box_told: bool = false
 }
 
+/// What an open vault remembers of its last write, for the next one (`Open.lend`).
+pub struct Kept { on_disk: Option<app.stored.OnDisk> = .None, activity_for: str = "", box_told: bool = false }
+pub fn Open.kept(mut o: Open) -> Kept { Kept { on_disk: std.mem.replace(mut o.stored.on_disk, .None), activity_for: std.mem.replace(mut o.activity_for, ""), box_told: o.box_told } }
+pub fn Open.keep_kept(mut o: Open, move k: Kept) { let x = move k; o.stored.on_disk = std.mem.replace(mut x.on_disk, .None); o.activity_for = std.mem.replace(mut x.activity_for, ""); o.box_told = x.box_told }
+
 pub fn Open.none() -> Open { Open { stored: app.stored.Stored.empty() } }
 pub fn Open.there(o: Open) -> bool { o.unlocked != 0 }
 
@@ -222,9 +227,44 @@ pub fn add(log: u64, record: [u8]) fails { app.call.Fault } { let _ = app.call.f
 pub fn Open.reconcile(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
     o.behind = failed.is_some()
-    let log = o.stored.saved()?
-    app.beside.note_main(o.stored, log, now)
+    o.write(.None, now)?
     if failed is .Some(e) { fail e }
+}
+
+/// The same, and the decoy vault with it (`keep_decoy`): each is read and settled first, and then both are written in ONE round over the slots. What
+/// one of them could not do does not keep the other from the disk.
+pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let failed: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }
+    o.behind = failed.is_some()
+    let ready: Option<Mirrored> = .None
+    if failed.is_none() && o.stored.decoy && o.contents.decoy.is_none() {
+        // As `keep_decoy`: a state of its own, so that it looks like any vault.
+        failed = try { add(o.stored.log, sealed(o.unlocked, o.stored.vault, decoy_record([], now)?)?)?; o.read(now)?; .None } catch { e => .Some(e) }
+        o.behind = failed.is_some()
+    }
+    if failed.is_none() {
+        failed = try { ready = o.mirrored(now)?; .None } catch { e => .Some(e) }
+        // What happened in the decoy came into this vault's log: it shows that too.
+        if ready is .Some(m) { if m.real { let again: Option<app.call.Fault> = try { o.read(now)?; .None } catch { e => .Some(e) }; o.behind = again.is_some(); if move again is .Some(e) { failed = .Some(e) } } }
+    }
+    let m = if move ready is .Some(x) { move x } else { Mirrored {} }
+    defer std.text.zeroize(mut m.what)
+    defer m.shown.zeroize()
+    o.write(std.mem.replace(mut m.new, .None), now)?
+    o.told(mut m)
+    if failed is .Some(e) { fail e }
+}
+
+/// To the disk, with the decoy's slot if that changed, and what follows a write.
+fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let own = try { o.stored.saved_with(move decoy)? } catch { e => {
+        // Nobody knows what is there now.
+        o.stored.on_disk = .None
+        fail e
+    } }
+    let log = std.mem.replace(mut own.log, [])
+    o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
+    app.beside.note_main(o.stored, log, now)
     if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
@@ -261,7 +301,7 @@ fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fai
 }
 
 /// The same vault for a job: the core's numbers, which stay the owner's, and copies of the rest. `give_back` it.
-pub fn Open.lend(o: Open) -> Open { Open { stored: o.stored.clone(), unlocked: o.unlocked } }
+pub fn Open.lend(o: Open) -> Open { Open { stored: o.stored.clone(), unlocked: o.unlocked, activity_for: o.activity_for.clone(), box_told: o.box_told } }
 
 /// Ends nothing: what was lent is another's. Its copies are wiped.
 pub fn Open.give_back(mut o: Open) {
@@ -290,8 +330,7 @@ pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.
     x.updated_at = std.num.max(now, e.updated_at + 1)
     let record = sealed(o.unlocked, o.stored.vault, x)?
     add(o.stored.log, record)?
-    o.reconcile(now)?
-    o.keep_decoy(now)?
+    o.keep(now)?
 }
 
 /// `VaultOps.deletionMarker`: the id and the dates stay, nothing that can be read. A file's stays, so
@@ -374,8 +413,34 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
         if o.contents.decoy.is_none() { o.save(decoy_record([], now)?, now)? }
         return
     }
-    if o.stored.decoy_slot == 0 { return }
-    let .Some(state) = o.contents.decoy else { return }
+    let m = o.mirrored(now)? ?? { return }
+    defer std.text.zeroize(mut m.what)
+    defer m.shown.zeroize()
+    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }
+    o.told(mut m)
+    if m.real { o.reconcile(now)? }
+}
+
+/// The decoy as it is to be, settled and not written yet. `new`: its slot, if that changed. `real`: something came into the real vault's log.
+/// `what`: what its activity is made of, and `shown`, the entries it shows, framed (SECRET), for the box of locked events.
+struct Mirrored { new: Option<app.stored.Sealed> = .None, real: bool = false, what: str = "", state: Vec<u8> = [], shown: std.bytes.Bytes = std.bytes.Bytes.new() }
+
+/// Once it is on the disk. The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
+fn Open.told(mut o: Open, mut m: Mirrored) needs { app.device.Disk, key_shares.Vc } {
+    if m.state.is_empty() || (m.what == o.activity_for && o.box_told) { return }
+    o.activity_for = std.mem.replace(mut m.what, "")
+    o.box_told = try {
+        let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(m.state, mut out))?
+        defer app.call.end(v)
+        !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, m.shown)
+    } catch { _ => false }
+    // The box is newer than the slots now, and of a vault with a decoy alone.
+    app.places.even()
+}
+
+fn Open.mirrored(mut o: Open, now: u64) -> Option<Mirrored> needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    if o.stored.decoy || o.stored.decoy_slot == 0 { return .None }
+    let .Some(state) = o.contents.decoy else { return .None }
     let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(state.vault, mut out))?
     defer app.call.end(v)
     let session = app.call.made(|mut out| mac.activity.vb_mac_unlocked_vault_open_decoy(o.unlocked, v, mut out))?
@@ -387,7 +452,7 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
     let room: u64 = 4
     for e in o.contents.entries { if state.shown.contains(e.id) { room += mac.wire.room_of(e) } }
     let b = std.bytes.Bytes.with_capacity(room)
-    defer b.zeroize()
+    errdefer b.zeroize()
     for e in o.contents.entries { if state.shown.contains(e.id) && !e.deleted && e.file.is_none() { wanted += 1 } }
     b.push_u32_le(wanted)
     for e in o.contents.entries {
@@ -404,18 +469,14 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
     let what = std.enc.hex_str(state.vault)
     for e in o.contents.activity { what.push(" "); what.push(e.id) }
     for e in o.contents.entries { if state.shown.contains(e.id) { what.push("\n${e.id} ${e.updated_at} ${e.deleted}") } }
-    if what == o.activity_for {
-        if changed { d.save()? }
-        if !o.box_told { o.box_told = !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, b) }
-        return
-    }
+    let real = false
+    if what != o.activity_for {
     let a = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_keep_decoy_activity(o.unlocked, o.stored.vault, o.stored.log, v, d.log, o.stored.device.to_u64(), b, now, mut out))?
-    if changed || (a.len() > 1 && a.byte(1) == 1) { d.save()? }
-    // The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
-    o.activity_for = what
-    o.box_told = !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, b)
-    if a.len() > 2 && a.byte(2) == 1 { o.reconcile(now)? }
-
+        changed = changed || (a.len() > 1 && a.byte(1) == 1)
+        real = a.len() > 2 && a.byte(2) == 1
+    }
+    let new: Option<app.stored.Sealed> = if changed { .Some(d.sealed()?) } else { .None }
+    .Some(Mirrored { new: move new, real, what: move what, state: state.vault.clone(), shown: move b })
 }
 
 /// The record of when an entry was opened here (`noteUsed`).
@@ -456,8 +517,7 @@ pub fn Open.save_all(mut o: Open, all: [vault.entry.Entry], now: u64) needs { st
         let record = sealed(o.unlocked, o.stored.vault, e)?
         add(o.stored.log, record)?
     }
-    o.reconcile(now)?
-    o.keep_decoy(now)?
+    o.keep(now)?
 }
 
 /// A new password held as a locked save is, though the vault is open: for a login that is there it waits in the log, and
@@ -480,6 +540,5 @@ pub fn Open.settle(mut o: Open, record: str, what: Settled, now: u64) needs { st
     let how = std.bytes.Bytes.new()
     match what { .Update { id } => { how.push_byte(0); mac.wire.put_text(mut how, id) }, .AddAsNew => how.push_byte(1), .Reject => how.push_byte(2) }
     let _ = app.call.checked(256, |mut out| mac.reconcile.vb_mac_unlocked_vault_resolve(o.unlocked, o.stored.vault, o.stored.log, record, how, now, mut out))?
-    o.reconcile(now)?
-    o.keep_decoy(now)?
+    o.keep(now)?
 }

@@ -143,6 +143,13 @@ test "after any unlock, the vault's or its decoy's, and after Get's store was ma
                     apart(own, group)
                     o.save(e, 1766700006)?
                     assert told(own, group) == 1
+                    // One that the decoy shows from now on: the box of locked events is told, and is no newer than the slots.
+                    app.lockbox.ensure()
+                    let box = app.device.Disk.read(app.lockbox.BOX)
+                    apart(own, group)
+                    let shown = o.decoy_toggled(o.contents.entries[0].id, true)? ?? { assert false; return }
+                    o.save(shown, 1766700007)?
+                    assert app.device.Disk.read(app.lockbox.BOX) != box && told(own, group) == 1
                     let m = app.quick.memo(o.unlocked)?
                     apart(own, group)
                     assert app.run(.Quick { work: app.quick.work_of(o, m) }) is .Rebuilt { .. } && there("$group/quick.bin") && told(own, group) == 1

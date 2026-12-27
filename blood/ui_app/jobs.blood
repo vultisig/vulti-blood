@@ -64,10 +64,10 @@ pub enum Answer {
     NoVault { key: u64, name: str }
     Done
     /// `read`: `contents` and its `index` are what the vault holds now. SECRET.
-    Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then }
+    Saved { of: u64, read: bool, contents: app.session.Contents, frames: Frames, index: u64, kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then }
     Closed
     /// Get's store is new; and so the list that the system shows is to be.
-    Rebuilt { list: ui_shell.jobs.Job }
+    Rebuilt { list: ui_shell.jobs.Job, of: Vec<u8> }
     Refused { fault: app.call.Fault }
     Items { answer: app.items.Answer }
     /// None: the person said no. SECRET.
@@ -283,8 +283,8 @@ fn App.land(mut s: App, move a: Answer) needs { app.device.Disk, app.device.Keys
         .Declined => { s.stop(); s.rest() }
         .NoVault { key, name } => { let picture = s.scanned.is_empty(); s.stop(); s.offer_restore(move name, key, picture) }
         .Done | .Closed => (),
-        .Rebuilt { list } => s.ask(.App, move list, .System { wanted: .Nothing }),
-        .Saved { of, read, contents, frames, index, fault, then } => s.saved(of, read, move contents, move frames, index, fault, then)?,
+        .Rebuilt { list, of } => { s.quick_had = of.clone(); s.ask(.App, move list, .System { wanted: .Nothing }) }
+        .Saved { of, read, contents, frames, index, kept, fault, then } => s.saved(of, read, move contents, move frames, index, move kept, fault, then)?,
         .Refused { fault } => if s.hiding { s.hiding = false; s.picture_error = s.said(fault) } else { fail fault },
         .Items { answer } => app.items.land(mut s, move answer)?,
         .Got { site, found, decoy } => s.got_it(site, move found, decoy),
@@ -303,7 +303,7 @@ fn drop_answer(move a: Answer) {
         .Key { key, .. } => app.call.end(key),
         .Entered { open, then, .. } => { let o = move open; o.end(); then.end() }
         .NoVault { key, name } => { let n = move name; std.text.zeroize(mut n); app.call.end(key) }
-        .Rebuilt { list } => app.host.spent(move list),
+        .Rebuilt { list, .. } => app.host.spent(move list),
         .Done | .Closed | .Declined | .Kept { .. } | .OwnKeys { .. } => (),
         .Saved { contents, frames, index, .. } => { let (c, x) = (move contents, move frames); c.wipe(); x.wipe(); app.call.end(index) }
         .Got { found, .. } => if move found is .Some(all) { let x = move all; app.quick.wipe(mut x) }
@@ -352,23 +352,23 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
         .Close { open } => {
             let o = move open
-            // Recent goes with the vault's last write. Changes are on the disk since they were made: a disk that
-            // refuses this one holds nothing open.
-            try { o.stored.save()? } catch { _ => () }
+            // Recent alone is not on the disk yet, if anything (`saveRecent`): changes are since they were made. After one that the disk refused it is
+            // tried once more; a disk that refuses this too holds nothing open.
+            if !o.stored.recent_is_kept() { try { o.stored.save()? } catch { _ => () } }
             o.end()
             .Closed
         }
         .Quick { work } => {
             let w = move work
             defer w.wipe()
-            app.quick.rebuild(w)?
+            let of = app.quick.rebuild(w)?
             app.places.even()
             // And the system's list of passkeys and codes (UnlockedDevice.swift:793), for the window's thread to ask.
             let all: Vec<vault.entry.Entry> = []
             defer app.session.wipe_entries(mut all)
             let i = mac.wire.In.new(w.entries)
             for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
-            .Rebuilt { list: app.fill.listing(all) }
+            .Rebuilt { list: app.fill.listing(all), of }
         }
         .Seal { share, spare, passphrase, name, decoy } => {
             let p = move passphrase

@@ -172,29 +172,41 @@ fn Counted.add(mut c: Counted, e: vault.entry.Entry, authenticated: bool) {
 
 /// Opens the records of `log` that were not opened yet, on all cores: each is on its own, and what is
 /// kept of them is put in after, one by one in the log's order. This is most of a first reconcile.
+/// `AT_ONCE` at a time, read where the log has them, so that a large vault is not in memory twice.
 fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog) needs { std.tasks.Tasks } {
-    let todo: Vec<vault.Ahead> = []
-    log.records.for_each { id, blob =>
-        if u.known(id).is_none() { if sync.unhex(blob) is .Some(sealed) { todo.push(vault.Ahead { sealed }) } }
-    }
-    if todo.len() < 2 { return }
+    let names: Vec<str> = []
+    log.records.for_each { id, _ => if u.known(id).is_none() { names.push(id.clone()) } }
+    if names.len() < 2 { return }
     let made = try u.ready()
     // Cannot be: the key was checked when the session was made. The records are then opened one by one.
     let .Ok(r) = move made else { return }
     let ready = move r
-    let session: vault.UnlockedVault = u
-    std.tasks.par_for_chunks_mut(mut todo[..], 4, |_, mut some| {
-        open_some(session, ready, mut some)
-        // This thread's stack: the caller overwrites its own alone.
-        unlock.cover_stack()
-    })
+    u.expect(names.len())
+    let some: Vec<vault.Ahead> = Vec.with_capacity(std.num.min(names.len(), AT_ONCE))
+    let from: u64 = 0
+    while from < names.len() {
+        let to = std.num.min(from + AT_ONCE, names.len())
+        some.clear()
+        for i in from..to { some.push(vault.Ahead { id: std.mem.take(mut names[i]) }) }
+        let session: vault.UnlockedVault = u
+        std.tasks.par_for_chunks_mut(mut some[..], 4, |_, mut few| {
+            open_some(session, ready, log, mut few)
+            // This thread's stack: the caller overwrites its own alone.
+            unlock.cover_stack()
+        })
+        for i in 0..some.len() { u.keep_ahead(mut some[i]) }
+        from = to
+    }
     ready.release()
-    for i in 0..todo.len() { u.keep_ahead(mut todo[i]) }
 }
 
+const AT_ONCE: u64 = 1024
+
 @inline(never)
-fn open_some(u: vault.UnlockedVault, ready: vault.seal3.Ready, mut some: [vault.Ahead]) {
-    for i in 0..some.len() { u.open_ahead(ready, mut some[i]) }
+fn open_some(u: vault.UnlockedVault, ready: vault.seal3.Ready, log: sync.VaultLog, mut some: [vault.Ahead]) {
+    for i in 0..some.len() {
+        if log.records.get_view(some[i].id) is .Some(h) { if h.view_of() is .Some(b) { u.open_ahead(ready, b, mut some[i]) } }
+    }
 }
 
 /// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.
@@ -204,7 +216,7 @@ fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 needs { std.t
     log.records.for_each { id, blob =>
         if u.known(id) is .Some(i) {
             c.add(u.known_entry(i), u.known_authenticated(i))
-        } else if sync.unhex(blob) is .Some(sealed) {
+        } else if blob.sealed() is .Some(sealed) {
             let opened = try u.open_record_cached(sealed)
             if move opened is .Ok(x) {
                 let (entry, authenticated) = move x

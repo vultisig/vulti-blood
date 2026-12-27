@@ -25,6 +25,8 @@ namespace app
     EmergencyKey
     EmergencyPicture
     CheckKey { code: bool }
+    /// Its camera, for a code that was printed (`checkScan`).
+    CheckScan
     KeepBackup
     SecondDevice
     RestoreOffer
@@ -45,7 +47,7 @@ pub fn Screen.kind(s: Screen) -> str {
         .Loading => "loading", .Locked => "locked", .VaultName { create } => "name$create", .NoSuchVault => "nosuch"
         .Working { .. } => "working", .Scanning => "scanning", .KeyOpen => "keyopen", .EmergencyOpen { .. } => "emergencyopen"
         .EmergencyForm => "emergencyformtrue", .EmergencyKey => "emergencykey", .EmergencyPicture => "emergencypicture"
-        .CheckKey { .. } => "checkkey", .KeepBackup => "keepbackup", .SecondDevice => "seconddevice", .RestoreOffer => "restoreoffer"
+        .CheckKey { .. } => "checkkey", .CheckScan => "checkscan", .KeepBackup => "keepbackup", .SecondDevice => "seconddevice", .RestoreOffer => "restoreoffer"
         .Unlocked => "unlocked", .Failed { .. } => "failed", .Finished { .. } => "finished", .Hosting => "hosting"
         .Items { screen } => screen.kind(), .Sharing { screen } => screen.kind(), .System { screen } => screen.kind()
     }
@@ -128,6 +130,7 @@ pub enum Msg {
     ToPicture
     Hide { picture: u64 }
     ToCheck
+    ScanCheck { on: bool }
     /// The code's or the picture's image, to keep.
     SaveKey
     NotNow
@@ -344,6 +347,8 @@ pub struct App {
     openings: u64 = 0
     /// The version of the vault the quick store is of.
     quick_of: u64 = 0
+    /// What it was made of (`app.quick.made_of`).
+    quick_had: Vec<u8> = []
     /// Since when it is being made.
     quick_at: u64 = 0
 
@@ -550,6 +555,8 @@ pub fn App.close(mut s: App) {
     s.let_go(s.memo)
     s.memo = 0
     s.quick_of = 0
+    s.quick_had.zeroize()
+    s.quick_had = []
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None
@@ -972,11 +979,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
 
         .ToPicture => if s.step == .Code && s.screen == .EmergencyKey { s.step = .Picture; s.screen = .EmergencyPicture },
         .Hide { picture } => if s.screen == .EmergencyPicture && !s.hiding { s.hiding = true; s.picture_error = ""; s.todo.push(.Hide { picture }) },
+        // The check's camera, and back to the choice (`scanForCheck`, `leaveCheckScan`, EmergencyModel.swift:550 to 563).
+        .ScanCheck { on } => if on { if s.screen == (Screen.CheckKey { code: false }) && !s.is_reading() { s.check_error = ""; s.screen = .CheckScan } }
+            else if s.screen == .CheckScan { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .ToCheck => if s.step == .Picture && s.picture.is_some() { s.step = .CheckCode; s.check_error = ""; s.screen = .CheckKey { code: false } }
             else if s.key_ends_checked() && (s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.key_waits()) || (s.screen is .Sharing { screen: .PictureMadeOn { .. } } && !s.sharing.pics.receiving)) { s.check_error = ""; s.screen = .CheckKey { code: false } },
         .SaveKey => if s.screen == .EmergencyKey || (s.screen == .EmergencyPicture && s.picture.is_some()) { s.todo.push(.SaveKey) },
         .NotNow => { if s.screen == .KeepBackup { s.screen = .SecondDevice } else if s.screen == .SecondDevice { s.screen = .Unlocked } }
         .Image { bytes } => {
+            if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
             if s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .EmergencyPicture || s.screen == .Locked {
                 s.check_error = ""
                 s.todo.push(.Image { bytes })
@@ -1253,7 +1264,7 @@ fn edit(mut s: App) {
     if e.item is .Some(it) {
         let kinds = item.KINDS
         if item.kind(kinds, it.kind) is .Some(k) {
-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let _ = s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }

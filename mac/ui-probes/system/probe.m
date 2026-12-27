@@ -781,6 +781,8 @@ static void plan_check(void) {
         verdict(@"sheet: its layer hands files on, and where no view takes them they are refused",
                 [overlay_view().registeredDraggedTypes containsObject:NSPasteboardTypeFileURL] && [(id)overlay_view() draggingUpdated:fake(300, 500)] == NSDragOperationNone);
         [(id)overlay_view() draggingExited:fake(300, 500)];
+        verdict(@"sheet: files thrown at it are refused before Blood has answered", [(id)overlay_view() draggingEntered:fake(300, 500)] == NSDragOperationNone);
+        [(id)overlay_view() draggingExited:fake(300, 500)];
         [window() makeFirstResponder:g_native];
         open_link(@"sysprobe://gone");
         watch_fade();
@@ -829,8 +831,13 @@ static void plan_check(void) {
     for (int i = 0; i < 2; i++) step(^{});
     step(^{
         NSWindow *a = window().attachedSheet;
-        if (a) [NSApp postEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                                             windowNumber:a.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36] atStart:NO];
+        if (!a) return;
+        NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                  windowNumber:a.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
+        // Without the keyboard, as when another program is in front, AppKit drops the key before the alert sees it.
+        printf("    the alert has the keyboard: %d\n", a.isKeyWindow);
+        if (a.isKeyWindow) [NSApp postEvent:e atStart:NO];
+        else (void)[a performKeyEquivalent:e];
     });
     for (int i = 0; i < 2; i++) step(^{});
     step(^{

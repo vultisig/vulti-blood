@@ -34,7 +34,7 @@ fn heard_image(mut s: App, move w: Seeking, move a: ui_shell.jobs.Answer) needs 
         .Bytes { bytes } => {
             let b = move bytes
             if w is .Png { name } { s.ask(.Run, .Save { name: name.clone(), bytes: move b }, .Sharing { wanted: .KeySaved }); return }
-            let t = std.text.from_utf8_slice(b) ?? ""
+            let t = vault.text.of_bytes(b) ?? ""
             defer std.text.zeroize(mut t)
             b.zeroize()
             s.forget_image()
@@ -81,6 +81,7 @@ fn seek(mut s: App, own: bool, move p: app.keys.Pixels) {
 
 /// The text of a code in the image.
 fn code_seen(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.screen == .CheckScan { s.screen = .CheckKey { code: false } }
     let checking = s.screen is .CheckKey { .. }
     if s.screen == .Scanning { s.items.scans.read(s.now) }
     if !app.keys.is_code(text) {

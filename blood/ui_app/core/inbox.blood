@@ -193,8 +193,7 @@ fn is_members(at: str) -> bool needs { app.device.Disk } {
 pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let t = into_log(o)?
     if t.names.is_empty() { return 0 }
-    o.reconcile(now)?
-    o.keep_decoy(now)?
+    o.keep(now)?
     t.gone()
     t.names.len()
 }

@@ -57,10 +57,27 @@ fn Text.push(mut t: Text, s: view str) -> Span {
 
 /// `s` as a list compares it (the core's `fold`).
 fn Text.fold(mut t: Text, s: view str) -> Span {
+    // As most are: nothing to change, and no block for it alone.
+    if is_small(s) { return t.push(s) }
     let k = list_model.text.key(s)
     let at = t.push(k)
     std.text.zeroize(mut k)
     at
+}
+
+/// Whether `s` is ASCII without a capital.
+@overflow(wrap)
+fn is_small(s: [u8]) -> bool {
+    let any: u64 = 0
+    let n = s.len() / 8
+    for i in 0..n {
+        let x = std.bytes.load_u64_le(s, 8 * i)
+        // The high bit of each byte: set from "A" on, and from "[" on.
+        let low = x & 0x7F7F7F7F7F7F7F7F
+        any = any | ((x | ((low + 0x3F3F3F3F3F3F3F3F) & ~(low + 0x2525252525252525))) & 0x8080808080808080)
+    }
+    for i in 8 * n..s.len() { if s[i] >= 0x80 || (s[i] >= 'A' && s[i] <= 'Z') { any = 1 } }
+    any == 0
 }
 
 fn Text.at(t: Text, s: Span) -> view str { t.all[s.from.to_u64()..s.to.to_u64()] }
@@ -460,7 +477,7 @@ fn Index.of(move rows: Rows, words: [Word]) -> Index {
     for i in 0..n { ix.kinds.push(kinds_of(ix.rows, ix.rows.rows[i])) }
 
     let ids = count_up(n)
-    ids.sort_by(|a, b| by_unit(ix.rows.id(a), ix.rows.id(b)))
+    by_first(mut ids, ids.map(|i| first_units(ix.rows.id(i))), |a, b| by_unit(ix.rows.id(a), ix.rows.id(b)))
     ix.by_id = move ids
     let id_place: Vec<u32> = Vec.filled(n, 0)
     for p in 0..n { id_place[ix.by_id[p].to_u64()] = p.to_u32() }
@@ -470,7 +487,7 @@ fn Index.of(move rows: Rows, words: [Word]) -> Index {
     let users: Vec<Span> = Vec.with_capacity(n)
     for i in 0..n { users.push(keys.fold(ix.rows.texts.at(ix.rows.rows[i].username))) }
     let order = count_up(n)
-    order.sort_by(|a, b| {
+    by_first(mut order, users.map(|s| first_units(keys.at(s))), |a, b| {
         let o = by_unit(keys.at(users[a.to_u64()]), keys.at(users[b.to_u64()]))
         if o == .Equal { id_place[a.to_u64()].cmp(id_place[b.to_u64()]) } else { o }
     })
@@ -486,7 +503,7 @@ fn Index.of(move rows: Rows, words: [Word]) -> Index {
     }
     ix.letters = move letters
     let named = count_up(n)
-    named.sort_by(|a, b| {
+    by_first(mut named, titles.map(|s| first_units(keys.at(s))), |a, b| {
         let o = by_unit(keys.at(titles[a.to_u64()]), keys.at(titles[b.to_u64()]))
         if o == .Equal { ix.by_username[a.to_u64()].cmp(ix.by_username[b.to_u64()]) } else { o }
     })
@@ -523,7 +540,7 @@ fn read_hosts(mut ix: Index) {
         logins.push(i.to_u32())
         room = room + ix.rows.texts.at(ix.rows.rows[i].host).len()
     }
-    logins.sort_by(|a, b| std.text.cmp(ix.rows.host(a), ix.rows.host(b)))
+    by_first(mut logins, logins.map(|i| first_bytes(ix.rows.host(i))), |a, b| std.text.cmp(ix.rows.host(a), ix.rows.host(b)))
     ix.names = Text.with(2 * room)
     ix.site_names.texts = Text.with(room + n)
     let keys = Text.with(room)
@@ -531,21 +548,33 @@ fn read_hosts(mut ix: Index) {
     for p in 0..logins.len() {
         let i = logins[p]
         if p == 0 || ix.rows.host(i) != ix.rows.host(logins[p - 1]) {
-            let l = provide { mac.imports.List } { sites.labels(ix.rows.host(i).to_owned()) }
+            let host = ix.rows.host(i).to_owned()
             ix.site_names.start()
-            ix.site_names.field(l.name)
-            key_of.push(keys.push(l.key))
-            let shown = ix.names.push(l.shown)
-            ix.hosts.push(Host { shown, folded: ix.names.fold(l.shown), site: NO })
-            std.text.zeroize(mut l.shown)
-            std.text.zeroize(mut l.name)
-            std.text.zeroize(mut l.key)
+            let plain = provide { mac.imports.List } { sites.plain_labels(host) }
+            if plain is .Some(p) {
+                ix.site_names.field(p.key[p.from..p.to])
+                key_of.push(keys.push(p.key))
+                let shown = ix.names.push(p.shown)
+                // In ASCII the key is `fold` of it as well.
+                ix.hosts.push(Host { shown, folded: ix.names.push(p.key), site: NO })
+                std.text.zeroize(mut p.shown)
+                std.text.zeroize(mut p.key)
+            } else {
+                let l = provide { mac.imports.List } { sites.labels(host) }
+                ix.site_names.field(l.name)
+                key_of.push(keys.push(l.key))
+                let shown = ix.names.push(l.shown)
+                ix.hosts.push(Host { shown, folded: ix.names.fold(l.shown), site: NO })
+                std.text.zeroize(mut l.shown)
+                std.text.zeroize(mut l.name)
+                std.text.zeroize(mut l.key)
+            }
         }
         ix.host_of[i.to_u64()] = (ix.hosts.len() - 1).to_u32()
     }
     ix.site_names.start()
     let order = count_up(ix.hosts.len())
-    order.sort_by(|a, b| std.text.cmp(keys.at(key_of[a.to_u64()]), keys.at(key_of[b.to_u64()])))
+    by_first(mut order, key_of.map(|s| first_bytes(keys.at(s))), |a, b| std.text.cmp(keys.at(key_of[a.to_u64()]), keys.at(key_of[b.to_u64()])))
     for p in 0..order.len() {
         let h = order[p].to_u64()
         let same = p > 0 && keys.at(key_of[h]) == keys.at(key_of[order[p - 1].to_u64()])
@@ -633,18 +662,21 @@ fn group_labels(mut ix: Index, mut keys: Text) {
 fn group_users(mut ix: Index, mut keys: Text) {
     let n = ix.len()
     ix.username_group = Vec.filled(n, NO)
-    let users: Vec<Own> = []
+    let rows: Vec<u32> = []
+    let users: Vec<Span> = []
     for i in 0..n {
         let r = ix.rows.rows[i]
         if !r.login() { continue }
         let key = keys.fold(list_model.text.trim(ix.rows.texts.at(r.username)))
-        if key.from < key.to { users.push(Own { key, row: i.to_u32() }) }
+        if key.from < key.to { users.push(key); rows.push(i.to_u32()) }
     }
-    users.sort_by(|a, b| by_unit(keys.at(a.key), keys.at(b.key)))
+    let order = count_up(users.len())
+    by_first(mut order, users.map(|s| first_units(keys.at(s))), |a, b| by_unit(keys.at(users[a.to_u64()]), keys.at(users[b.to_u64()])))
     let g: u32 = 0
-    for p in 0..users.len() {
-        if p > 0 && keys.at(users[p].key) != keys.at(users[p - 1].key) { g += 1 }
-        ix.username_group[users[p].row.to_u64()] = g
+    for p in 0..order.len() {
+        let i = order[p].to_u64()
+        if p > 0 && keys.at(users[i]) != keys.at(users[order[p - 1].to_u64()]) { g += 1 }
+        ix.username_group[rows[i].to_u64()] = g
     }
 }
 
@@ -888,7 +920,10 @@ const LAST: u64 = 18446744073709551615
 
 /// Sorts `rows` by the number each has in `keys`, the smallest first; those with one number keep their order.
 /// Byte by byte, the last one first, and a byte that all have alike is passed over: `sort_by` calls back for each pair.
-fn by_number(mut rows: Vec<u32>, move keys: Vec<u64>) {
+fn by_number(mut rows: Vec<u32>, move keys: Vec<u64>) { let _ = by_number_kept(mut rows, move keys) }
+
+/// `by_number`, and the numbers in their new order. What else had them is wiped: they can be a text's first bytes.
+fn by_number_kept(mut rows: Vec<u32>, move keys: Vec<u64>) -> Vec<u64> {
     let n = rows.len()
     let all = LAST
     let any: u64 = 0
@@ -917,6 +952,45 @@ fn by_number(mut rows: Vec<u32>, move keys: Vec<u64>) {
         std.mem.swap(mut keys, mut keys_to)
         std.mem.swap(mut rows, mut rows_to)
     }
+    std.mem.volatile_zero_slice(mut keys_to[..])
+    keys
+}
+
+/// Sorts `rows` by `compare`, whose texts begin with the bytes in `firsts`, a number for each row: few are compared further.
+fn by_first(mut rows: Vec<u32>, move firsts: Vec<u64>, compare: |u32, u32| -> std.Ordering) {
+    let firsts = by_number_kept(mut rows, move firsts)
+    let from: u64 = 0
+    while from < rows.len() {
+        let to = from + 1
+        while to < rows.len() && firsts[to] == firsts[from] { to += 1 }
+        if to - from > 1 {
+            let alike = rows.slice(from, to)
+            alike.sort_by(|a, b| compare(a, b))
+            for i in from..to { rows[i] = alike[i - from] }
+        }
+        from = to
+    }
+    std.mem.volatile_zero_slice(mut firsts[..])
+}
+
+/// The first eight bytes of a text as `std.text.cmp` orders them; a shorter one's as if zeros came after.
+fn first_bytes(s: [u8]) -> u64 {
+    if s.len() >= 8 { return std.bytes.load_u64_be(s, 0) }
+    let x: u64 = 0
+    for i in 0..s.len() { x = x | (s[i].to_u64() << (56 - 8 * i).to_u32()) }
+    x
+}
+
+/// As `first_bytes`, in the order of `by_unit`: what begins at F0 is before what begins at EE or EF.
+fn first_units(s: [u8]) -> u64 {
+    let x = first_bytes(s)
+    if x & 0x8080808080808080 == 0 { return x }
+    let y: u64 = 0
+    for i in 0..8 {
+        let b = (x >> (56 - 8 * i).to_u32()) & 255
+        y = (y << 8) | (if b >= 0xF0 { b - 2 } else if b >= 0xEE { b + 16 } else { b })
+    }
+    y
 }
 
 fn group(of: [u32], mut v: View) {

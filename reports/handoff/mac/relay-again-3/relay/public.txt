@@ -1,0 +1,16 @@
+19:11:26 quiet: load 0.96, idle 120 s
+19:11  up 3 days, 12:38, 4 users, load averages: 0.96 1.74 2.17
+load { 0.96 1.74 2.17 }
+blood  dial 3.049 s; one way: 10 kB 0.610, 5 x 2 kB 0.612, 25 kB 0.674, 250 kB 3.879 s; ping 633 ms; endpoint none, relay 1
+exit 0
+connections that left this Mac: 2
+load { 1.43 1.79 2.18 }
+go     dial 2.850 s; one way: 10 kB 0.494, 5 x 2 kB 0.526, 25 kB 0.613, 250 kB 2.084 s; ping 0 ms; endpoint none, relay 1
+exit 0
+connections that left this Mac: 2
+so far: 0
+T-blood	nb	1.37	2645	3796	7954	643	relay	2789	3952	4806	657	relay	37613  DONE 35435  DONE
+so far: 11
+T-go	ng	2.18	2910	4031	8091	778	relay	2880	3992	4963	771	relay	37817  DONE 35297  DONE
+so far: 18
+19:13  up 3 days, 12:41, 4 users, load averages: 1.86 1.85 2.15

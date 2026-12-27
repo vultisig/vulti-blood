@@ -1,0 +1,26 @@
+== A.txt
+ok   wait locked    [locked]  @1798382199958
+ok   press Unlock    [keyopen]  @1798382199959
+ok   wait keyopen    [keyopen]  @1798382199959
+ok   sleep 0.3    [keyopen]  @1798382200260
+ok   drop picture.png    [emergencyopen]  @1798382200418
+ok   wait emergencyopen    [emergencyopen]  @1798382200418
+ok   sleep 0.4    [emergencyopen]  @1798382200823
+ok   type Vault name    [emergencyopen]  @1798382200823
+ok   press Open    [unlocked]  @1798382201028
+ok   wait unlocked    [unlocked]  @1798382201028
+ok   sleep 0.6    [unlocked]  @1798382201631
+ok   press Add device    [showqr]  @1798382201754
+ok   wait showqr    [showqr]  @1798382201756
+ok   savekey pair.png  saved  [showqr]  @1798382201774
+ok   sleep 60    [showqr]  @1798382261781
+ok   state   screen showqr, hasMain true, entries 0, error -, checkError -  [showqr]  @1798382261784
+ok   tree   
+    AXStaticText software key
+    AXStaticText Step 2 of 2
+    AXStaticText Step 1 of 2, Mac A, Joined
+    AXStaticText Step 2 of 2, New device, Waiting to join
+    AXHeading Scan with the new device
+    AXImage Vulti code
+    AXButton Cancel  [showqr]  @1798382261786
+ok   end     [showqr]  @1798382261788

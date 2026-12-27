@@ -19,13 +19,22 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 | Who | Fault | Seen | Mend |
 |---|---|---|---|
 | done | Escape and Return did nothing in the Settings sheet and on its pages | landed 8f7877d5: Escape goes one page back or closes, Return is Done on the first page | `screens/entry.blood`, `tests/a11y_paths.blood` |
-| **A, B, C, D** | A box with a title in it, and no name: Settings and its pages, Error, a network's code, the Inbox, the agent's and the bot's asks, a browser's steps, the camera | the trees: "dialog" without a name, then its heading | `v.describe_name(<the title>)` after `v.describe_dialog()`; for the pages of Settings the title is made in `over` |
+| **A, B, D** (C: a word for one line) | A box that comes over the window and has no name: 26 of the 122 screens, and seven boxes that the sweep does not open. A reader says "dialog" and then has to look | the sweep with `names-check.patch` | patches, below |
 | **the toolkit, mine** | A sheet or an alert takes the cursor from the field behind it, and nobody gives it back: Search after Settings, Username after "Enter setup key" and Escape. AppKit gives it back | the walk | in the toolkit (`vulti/ui-a11y`), for what lies under a shade. **Not for "Enter setup key"**: its sheet takes the form's place, the form is not drawn meanwhile, and its fields are new ones after; there only the app could ask for the cursor. Small |
 
 **Good:** each box is alone in the tree, with the shade as no element; over the sheet the alert alone; Tab goes round in it; the alert's name and text come first; Escape closes the alert and not the sheet; Return deletes, exports and removes nothing
 in the nine questions that `question` asks (all nine are destructive in the Swift too).
 
 The test of the walk: `blood/ui_app/tests/a11y_paths.blood`.
+
+**The names of the boxes, by owner** (`mac/ui-probes/a11y/app/`, against `blood/ui_app` at 82c4fbab). Each patch stands alone; with all of them no box is without a name, 490 of 490 fast tests pass and it builds. Nothing changes on the screen, and all words but one (D's question about a new site, which its title has already) are in the app's tables.
+
+| | Patch | Where | Landed |
+|---|---|---|---|
+| A | `names-A.patch` | `entry.blood`: `over` says the name of every page in the Settings sheet (9 screens of A, B, C and D at once), `sheet` names the three that show no title, `panel` takes a name; `way_in.blood`: the big code. And C's `inbox.blood`, one word, as `panel` wants a name now | |
+| B | `names-B.patch` | `camera.blood`, `split_codes.blood`, `member_codes.blood`, `pictures.blood` (the gallery) | |
+| D | `names-D.patch` | `d_agent.blood` (`agent_panel` takes a name), `d_bots.blood`, `d_browsers.blood`, `d_help.blood` (help, Error), `d_ssh.blood`; `d_bots_tests.blood` looks for the title and would find the box | |
+| me | `names-check.patch` | `tests/a11y.blood`: a box without a name is a fault. Last, when the three are in | |
 
 **Good as they are:** D's code and progress pages for a new key, the bots' pages, B's notes page and its twelve tools, the pages of reused and weak passwords, C's pages for sharing with a person, and the helper's Scan
 page but for the camera's name. Tab, Return, Escape and the secrets hold on all of them. Escape closes the camera and leaves the form.

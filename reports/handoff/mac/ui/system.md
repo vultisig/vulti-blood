@@ -35,7 +35,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`72 ok, 0 failed`** and exit 0, with the toolkit at `a350b25c` or later. (An older toolkit goes with an older commit here: `d07d9792` with `782f032a`, 70 ok.)
+It must end with **`73 ok, 0 failed`** and exit 0, with the toolkit at `b7667209` or later. (One older, `a350b25c`: 71, with two failed over a sheet. An older toolkit goes with an older commit here: `d07d9792` with `782f032a`, 70 ok.)
 Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 

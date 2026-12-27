@@ -1,0 +1,5 @@
+glyph_budget failed: burst drop first=1/0 drops=0 commit=1 armed=0 shift=0 gen=1/1 count=0
+glyph_budget failed: drop backoff earlier=1 burst=1 cancelled=1 kept15=1 replaced25=1 nocb=1 offscreen=1 ready=1 full=1 burstdrop=0 wakecancel=1 idlereset=1 gen=8 count=0
+metallib_reload=ok instance_growth=ok system_mono=ok
+label_changes=ok font_concurrency=ok
+metal_trace=ok sym_scale=ok icon_clip=ok img_replay=ok atlas_clear=ok overlay_lifecycle=ok ov_alloc=1 frac_clip=ok async_wakes=ok glyph_budget=FAILED icon_wake=ok ime_repeat=ok modal_budget=ok color_emoji=ok

@@ -378,19 +378,26 @@ pub fn UnlockedVault.trim_opened(mut u: UnlockedVault, live: std.BTreeMap<str, b
     for _ in 0..u.kept.len() { keep.push(false) }
     let staying: u64 = 0
     u.opened.for_each { id, i => if live.get_cloned(id).is_some() { keep[i] = true; staying = staying + 1 } }
-    // As a rule none goes, and then nothing is copied: a copy of every entry is a third of what a large vault takes.
+    // As a rule none goes.
     if staying == u.kept.len() { return }
-    let stay: std.BTreeMap<str, u64> = std.BTreeMap.new()
-    let old = std.mem.replace(mut u.kept, Vec.with_capacity(u.kept.len()))
-    let place: Vec<u64> = []
-    for _ in 0..old.len() { place.push(0) }
-    for i in 0..old.len() {
-        if keep[i] {
-            place[i] = u.kept.len()
-            u.kept.push(Kept { entry: old[i].entry.twin(), authenticated: old[i].authenticated })
-        }
+    // Moved, not copied: those that stay to the front in their order, the others wiped.
+    let place: Vec<u64> = Vec.with_capacity(keep.len())
+    let n: u64 = 0
+    for i in 0..keep.len() {
+        place.push(n)
+        if !keep[i] { continue }
+        if i != n { u.kept.swap(n, i) }
+        n = n + 1
     }
-    for k in mut old { zeroize_entry(mut k.entry) }
+    for i in n..u.kept.len() { zeroize_entry(mut u.kept[i].entry) }
+    u.kept.truncate(n)
+    // A list that was much longer is not kept at that length.
+    if u.kept.cap() / 2 > n {
+        let few: Vec<Kept> = Vec.with_capacity(n)
+        for i in 0..n { few.push(std.mem.replace(mut u.kept[i], Kept { entry: vault.entry.Entry {}, authenticated: false })) }
+        u.kept = move few
+    }
+    let stay: std.BTreeMap<str, u64> = std.BTreeMap.new()
     u.opened.for_each { id, i => if keep[i] { stay.insert(id.clone(), place[i]) } }
     u.opened = stay
 }

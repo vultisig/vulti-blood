@@ -115,12 +115,16 @@ fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.o
 /// and after each change of what the vault holds. Beside the window; one that cannot be written is nobody's trouble.
 fn App.share_uses(mut s: App) {
     if !s.uses_due() { return }
+    let all = s.uses_to_share()
+    if !all.is_empty() { s.change(all, .Told { n: 0 }) }
+}
+fn App.uses_to_share(mut s: App) -> Vec<vault.entry.Entry> {
     if s.own_uses.of != s.open.unlocked { s.own_uses = app.uses.Mine { of: s.open.unlocked } }
     s.own_uses.seen = s.open.version
     let m = std.mem.replace(mut s.own_uses, app.uses.Mine {})
     let all = app.uses.plan(mut m, s.open.contents, s.open.stored.recent, s.open.stored.device, s.now)
     s.own_uses = m
-    if !all.is_empty() { s.change(all, .Told { n: 0 }) }
+    all
 }
 
 /// "today 14:05", "yesterday 09:30", or the day and time, as the system says them (`Dates.lastUsed`, EntryList.swift:524).
@@ -140,7 +144,8 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
     s.used_said = .Some((id, said))
 }
 
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
+/// Not between a change and its save: that makes a version of its own, and the store would be made twice.
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
@@ -150,7 +155,10 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         s.quick_at = s.now
-        let _ = s.start(.Vault, .Quick { work: app.quick.work_from(s.frame_for(false), s.open, s.memo) })
+        let w = app.quick.work_from(s.frame_for(false), s.open, s.memo)
+        // One that fails leaves nothing known.
+        w.had = std.mem.replace(mut s.quick_had, [])
+        let _ = s.start(.Vault, .Quick { work: move w })
     } catch { e => s.error = s.said(e) }
 }
 
@@ -436,6 +444,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     // Numbers that no vault opened before it had: what was done for one of them (the Get store, the agent's list) is not done for this one.
     s.openings += 1
     s.open.version += s.openings << 32
+    // Whom it was with is written with the first save, below.
+    if how is .Other { s.items.noted = s.open.unlocked }
     s.fill()
     s.screen = .Unlocked
     // The link first: it reads the log, which the save has at work.
@@ -444,7 +454,8 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
     if how is .Made { key } { if key != 0 { s.new_key(key) } }
     if how is .Shown { app.system.show_key(mut s) }
     // Written beside the window, as any change. Until then what waits for a save waits for this one.
-    s.change([], .First { came })
+    let notes = if how is .Other { s.unlock_event() } else { [] }
+    let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: move notes, now: s.now, then: .First { came } })
     // The roster may be another now, or this device's place in it.
     s.look_for_keys(false)
 }

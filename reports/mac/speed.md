@@ -30,6 +30,8 @@ The timing program asks as Swift does now.
 **What the Swift app does in the core for one save** (`3f6bfc16`): `VaultOps.save` seals the entry, adds it to the log and reconciles (`VaultOps.swift:111`, `:104`); `VaultStore.save` opens the slot on the disk to see whether it has a newer key share (`Storage.swift:486`), makes the log into bytes (`:455`), seals the slot (`:474`) and makes the log into bytes again for its copy (`:547`); the list then makes its index (`HeldList.swift:68`).
 µs, timed as the table of all calls below. Without the disk, base64 and the slot's JSON, which are the app's.
 
+Since then, branch `vulti-wip/packed-log` (two runs of the rows at 10,000 logins, own back end): `EntryIndex.init` 0.57 and 0.56 (0.63 the run before it), `entryIndex` of a save's new list 0.39 and 0.32 (0.49), `VaultLog` rows 0.28 to 0.81, first reconcile 0.16, one save in all 0.50 and 0.56. The index sorts by a text's first eight bytes and compares the whole only where those are alike, and copies a name once when nothing in it changes.
+
 | Call | Rust | Blood | Blood / Rust | three runs | Blood, clang | clang / Rust |
 |---|--:|--:|--:|---|--:|--:|
 | one save: UnlockedVault.sealEntry, 1000 logins | 623 | 326 | 0.53 | 0.53 to 0.54 | 328 | 0.53 |

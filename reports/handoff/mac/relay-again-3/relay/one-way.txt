@@ -1,0 +1,2 @@
+T-blood | A>B roster 7369: 398; A>B dealings 1959: 522; A>B log 25295: 679; A>B vault 18343: 1308; A>B done 3646: 604; A>B partial 1308: 324; A>B delta 5811: 440; B>A saved 1306: 509; B>A partial 1565: 394; B>A delta 5811: 507 | fingerprints differ when quiet: 1
+T-go | A>B roster 7369: 364; A>B dealings 1959: 522; A>B log 25295: 608; A>B vault 18343: 1403; A>B done 3646: 448; A>B partial 1308: 440; A>B delta 5811: 462; B>A saved 1306: 477; B>A partial 1565: 393; B>A delta 5811: 455 | fingerprints differ when quiet: 0

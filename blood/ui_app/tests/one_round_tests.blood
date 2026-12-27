@@ -1,0 +1,268 @@
+/// What a save writes, and how often: one round over the slots, whatever changed in them. An onlooker of the folder sees every slot's file new each
+/// time, once, and nothing beside them that says which it was.
+namespace app.one_round_tests
+
+const T0: u64 = 1766700000
+
+/// Files in memory, and the name of each one that is written, in its order.
+layer Counted(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, said: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.device.Disk {
+    fn changed(_name: str) -> u64 { 0 }
+    fn read(name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
+    fn write(name: str, bytes: [u8]) -> bool {
+        std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.push(name.clone()))
+        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(name, bytes))
+        true
+    }
+    fn remove(name: str) { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { let _ = f.take(name) }) }
+    /// It is waited for once, after the last of a round; `rounds` looks.
+    fn settled(folder: str) -> bool { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.push("$folder is on the medium")); true }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+}
+
+fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
+fn refused(s: app.stored.Stored) -> bool needs { app.device.Disk, key_shares.Vc } { try { s.save()?; false } catch { _ => true } }
+fn written(new: [app.stored.Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } { try { app.stored.write_all(new)?; true } catch { _ => false } }
+/// How many rounds there were.
+fn waits(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> u64 { std.sync.Shared.with_mutex<Vec<str>, u64>(said, |mut s: Vec<str>| -> u64 { let n: u64 = 0; for x in s { if x == "slots is on the medium" { n += 1 } }; n }) }
+/// How often what was written was written, and all is forgotten: -1 when not every slot was written the same number of times, else that number; and the log's copy.
+/// Get's store is the third number of `three`.
+fn rounds(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64) needs { app.device.Disk } { let (a, b, _) = three(said); (a, b) }
+fn three(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64, u64) needs { app.device.Disk } {
+    let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { std.mem.replace(mut s, []) })
+    let (logs, stores) = (0u64, 0u64)
+    // Every slot alike, and then one wait: none is waited for by itself.
+    let (open, waits, rounds) = (0u64, 0u64, 0u64)
+    let slots = app.device.Disk.names("slots").len()
+    for n in all { if n.starts_with("slots/") { open += 1; if open == slots { rounds += 1 } }; if n == "slots is on the medium" { waits += 1; assert open == slots; open = 0 } }
+    assert waits == rounds && open == 0
+    for n in all { if n == app.beside.LOG { logs += 1 }; if n == app.quick.STORE { stores += 1 } }
+    let each: i64 = -2
+    for f in app.device.Disk.names("slots") {
+        let n: i64 = 0
+        for w in all { if w == "slots/$f" { n += 1 } }
+        if each == -2 { each = n } else if each != n { return (-1, logs, stores) }
+    }
+    (each, logs, stores)
+}
+fn bytes(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> Vec<Vec<u8>> needs { app.device.Disk } {
+    let out: Vec<Vec<u8>> = []
+    for f in app.device.Disk.names("slots") { out.push(std.sync.Shared.with_mutex<app.device.Files, Vec<u8>>(files, |mut x: app.device.Files| -> Vec<u8> { x.get("slots/$f") ?? [] })) }
+    out
+}
+fn differ(a: [Vec<u8>], b: [Vec<u8>]) -> u64 { let n: u64 = 0; for i in 0..std.num.min(a.len(), b.len()) { if a[i] != b[i] { n += 1 } }; n }
+
+test "a save writes every slot once and the log's copy once, whether the decoy changed with it or not; and both are there" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, Counted(b.files, said), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+        let o = app.keep_tests.open("blood test one")?
+        defer o.end()
+        assert app.device.Disk.names("slots").len() >= 7
+        forget(said)
+        // One that the decoy does not show. (The first save after it was made is also the decoy's own activity.)
+        o.save(app.core_tests.login("first.example", "ada", "Test-1!first", "", T0 + 10)?, T0 + 10)?
+        assert rounds(said) == (1, 1)
+        let was = bytes(b.files)
+        o.save(app.core_tests.login("second.example", "ada", "Test-1!second", "", T0 + 20)?, T0 + 20)?
+        assert rounds(said) == (1, 1) && differ(was, bytes(b.files)) >= 1
+        // Shown there: both slots change, in the same round.
+        was = bytes(b.files)
+        let id = ""
+        for e in o.contents.entries { if e.host == "first.example" { id = e.id.clone() } }
+        let e = o.decoy_toggled(id, true)? ?? { assert false; return }
+        o.save(e, T0 + 30)?
+        assert rounds(said) == (1, 1) && differ(was, bytes(b.files)) == 2
+        // And no more than the vault's own, when nothing of the decoy changes.
+        was = bytes(b.files)
+        o.reconcile(T0 + 40)?
+        // The log is as it was: its copy is not written again.
+        assert rounds(said) == (1, 0) && differ(was, bytes(b.files)) == 1
+        // What is on the disk is what the vault holds, and the decoy has the one login.
+        let v = app.stored.find("blood test one")?
+        let .Some(s) = move v.vault else { assert false; return }
+        assert app.beside.summary_of(s.log)? == app.beside.summary_of(o.stored.log)?
+        // The slot's JSON is one text, as the Swift reads it: the log in its place between the vault and the roster.
+        let json = app.stored.opened(s.slot)? ?? []
+        let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(o.stored.log, mut out))?
+        let text = std.text.from_utf8_slice(json) ?? ""
+        assert text.starts_with("{\"v\":1,\"share\":\"") && text.contains("\",\"log\":\"${std.enc.base64_str(log, .Standard)}\",\"roster\":{\"") && text.ends_with("}")
+        std.text.zeroize(mut text)
+        json.zeroize()
+        let d = o.contents.decoy ?? { assert false; return }
+        assert d.shown == [id]
+        s.end()
+    }
+}
+
+test "a new login is one round, with its use in it; Lock writes nothing after it, and what a full disk refused before it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), Counted(b.files, said), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = app.saves_tests.vault()?
+        w.settle()
+        forget(said)
+        w.send(.Add)
+        assert w.type_into("Site", "saved.example") == "" && w.type_into("Password", "Test-1!saved") == ""
+        w.send(.Save)
+        w.settle()
+        let id = ""
+        for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
+        assert !id.is_empty() && three(said) == (1, 1, 1)
+        // Its use is in the vault, for the other devices.
+        let used = false
+        for u in w.s.open.contents.last_used { if u.0 == id { used = true } }
+        assert used
+        w.send(.Open { id: id.clone() })
+        w.settle()
+        // Within the hour nothing of it is new to the others, and Get's store would be the same.
+        assert three(said) == (0, 0, 0)
+        // One that was not used today: its use is a round, and Get's store is made once, after it.
+        for e in w.s.open.contents.entries { if e.host == "amber.example" { w.s.path = []; w.send(.Open { id: e.id.clone() }); break } }
+        w.settle()
+        assert three(said) == (1, 1, 1)
+        w.send(.Lock)
+        w.settle()
+        assert w.s.screen == .Locked && rounds(said) == (0, 0)
+
+        let o = app.saves_tests.again("blood test one", code)?
+        let found = false
+        for e in o.contents.entries { if e.id == id { found = true } }
+        assert found && o.stored.recent.contains(id)
+        w.s.open = move o
+        w.s.screen = .Unlocked
+        w.s.fill()
+        w.settle()
+        w.send(.Add)
+        assert w.type_into("Site", "refused.example") == "" && w.type_into("Password", "Test-1!refused") == ""
+        w.send(.Save)
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert !w.s.error.is_empty() && w.s.sheet is .Login { .. }
+        forget(said)
+        w.send(.Cancel)
+        w.send(.Lock)
+        w.settle()
+        assert rounds(said).0 >= 1
+        let f = app.stored.find("blood test one")?
+        let .Some(s) = move f.vault else { assert false; return }
+        // The change that was in the vault, though not on the disk, is there now.
+        assert s.on_disk.is_some()
+        s.end()
+    }
+}
+
+@inline
+fn folder(body: |str| -> ()) needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.r#test.TempDir.with_prefix("round")?
+    defer dir.close_quiet()
+    body(dir.path())
+}
+fn rights(path: str) -> u16 needs { std.sys.Fs } { (try { std.sys.Fs.stat(path)?.mode } catch { _ => 0 }) & 0o777 }
+fn opened_up(path: str) -> bool needs { std.os.Libc } {
+    try { let fd = std.os.open(path, std.os.O_RDONLY, 0)?; let done = try { std.os.fchmod(fd.borrow().raw_fd(), 0o644)?; true } catch { _ => false }; std.os.close_quiet(move fd); done } catch { _ => false }
+}
+
+test "a file that lies elsewhere too is written whole, with the rights it had, and nothing is left beside it" {
+    provide { std.sys.Host, std.os.Libc } {
+        folder() { dir =>
+            let root = "$dir/a"
+            provide { app.device.Folder(root.clone()) } {
+                assert app.device.again("slots/one", [1, 2, 3]) && app.device.Disk.read("slots/one") == .Some([1, 2, 3])
+                assert rights("$root/slots/one") == 0o600 && opened_up("$root/slots/one")
+                // Of a slot every one is alike; another file keeps what it had.
+                assert app.device.again("main/x", [1]) && opened_up("$root/main/x") && app.device.again("main/x", [2]) && rights("$root/main/x") == 0o644
+                // A name that was left there when the power went.
+                let left = std.os.temp_name("$root/slots", "one", std.os.current_pid().to_i32(), 0)
+                assert (try { std.sys.Fs.write(left, [9])?; true } catch { _ => false })
+                assert app.device.again("slots/one", [4]) && app.device.Disk.read("slots/one") == .Some([4])
+                assert rights("$root/slots/one") == 0o600 && app.device.Disk.names("slots").len() == 2
+                // Nowhere to put it.
+                assert (try { std.sys.Fs.write("$dir/b", [1])?; true } catch { _ => false })
+            }
+            provide { app.device.Folder("$dir/b") } { assert !app.device.again("slots/one", [1]) }
+        }?
+    }
+}
+
+/// No random bytes.
+layer NoChance: key_shares.Vc { fn entropy(mut _buf: [u8]) -> i32 { -1 } }
+/// Nobody knows whether what was written is on the medium.
+layer Unsettled(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.device.Disk {
+    fn changed(_name: str) -> u64 { 0 }
+    fn read(name: str) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.read(name) } }
+    fn write(name: str, bytes: [u8]) -> bool { provide { app.device.Memory(files) } { app.device.Disk.write(name, bytes) } }
+    fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
+    fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
+    fn settled(_folder: str) -> bool { false }
+}
+
+test "a new vault and its decoy are written in one round" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, Counted(b.files, said), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let o = a.commit(T0)?
+        a.end()
+        // And one once it is open.
+        assert waits(said) == 2
+        o.end()
+    }
+}
+
+test "with no random order nothing is written and the save is refused; and one that may not be on the medium is not called done" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, Counted(b.files, said), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+        let o = app.keep_tests.open("blood test one")?
+        defer o.end()
+        forget(said)
+        let was = bytes(b.files)
+        // Sealed while there was chance: the round alone has none.
+        let new = [o.stored.sealed()?]
+        assert provide { NoChance } { !written(new) }
+        assert rounds(said) == (0, 0) && differ(was, bytes(b.files)) == 0
+        assert provide { Unsettled(b.files) } { refused(o.stored) }
+        o.stored.save()?
+        assert rounds(said) == (1, 0)
+    }
+}
+
+fn saves(n: u64, tag: str, k: u8) -> u64 needs { app.device.Disk, key_shares.Vc } {
+    // What a save wrote is there after it, whoever else is at work: its slot is its own.
+    let kept: u64 = 0
+    for i in 0..n {
+        let b = std.bytes.Bytes.new()
+        for _ in 0..5 { b.push_byte(0) }
+        for _ in 0..4096 { b.push_byte(k) }
+        b.push_u64_le(i)
+        let want = b.view_of()[5..].to_vec()
+        if written([app.stored.Sealed { file: "slots/$tag", bytes: move b }]) && app.device.Disk.read("slots/$tag") == .Some(move want) { kept += 1 }
+    }
+    kept
+}
+
+test "two saves at once: neither puts back what the other wrote" {
+    let dir = provide { std.sys.Host } { std.r#test.TempDir.with_prefix("rounds")? }
+    defer provide { std.sys.Host } { dir.close_quiet() }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
+            for f in ["aa", "bb", "cc", "dd"] { assert app.device.Disk.write("slots/$f", [1, 2, 3]) }
+            let (a, c): (u64, u64) = (0, 0)
+            scope {
+                let one = fork { saves(40, "aa", 7) }
+                let two = fork { saves(40, "bb", 9) }
+                a = std.tasks.Task.join_ok(move one)
+                c = std.tasks.Task.join_ok(move two)
+            }
+            assert (a, c) == (40, 40) && app.device.Disk.names("slots") == ["aa", "bb", "cc", "dd"]
+        }
+    }
+}

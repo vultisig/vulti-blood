@@ -138,3 +138,32 @@ its part cannot be helped by it yet.
 3. **In the Swift app "Make key" does nothing after Add device.** A one-device vault that gets its second device makes a new key and shows the form with Picture chosen, but no picture key exists in that run
    (`setupPicture` and `pictureLink` are both nil: AppModel.swift 1656-1672, EmergencyModel.swift 484-498), so the button returns without a word. The QR code works. READ, not run.
    Here that form offers the code alone. A picture there would need `picture_key` in Add device's messages.
+
+## Saves, unlock and Lock at 10,000 logins (decision 45)
+
+One command times our side with the steps and logins of `reports/handoff/mac/baseline-times.md`: `sh blood/ui_app/compare.sh <vulti-ui, release> <new folder>`, then `python3 reports/handoff/mac/baseline-time/summary.py <new folder>/results.tsv`.
+Not in it: a window, the graphics card, the keychain, Touch ID. The other device answers over a folder. So its launch line is not to be set beside the Swift's.
+
+Linux, 4 cores, release, median. 1,000 logins: 5 runs before and after. 10,000: ONE run before, 3 after. "Behind" is work on another thread after the window has shown the step.
+
+| | 1,000 before | after | 10,000 before | after |
+|---|---|---|---|---|
+| Code answered to list shown | not timed | 162 ms | not timed | 1.2 s |
+| the same, until all is written (behind) | 427 ms | 294 ms | 4.7 s | 2.4 s |
+| A login opened, its use written (behind) | 229 ms | 106 ms | 2.4 s | 0.87 s |
+| A new login written (behind) | 236 ms | 109 ms | 3.0 s | 1.04 s |
+| Lock | 45 ms | 6 ms | 583 ms | 28 ms |
+
+Where it went: the vault, its decoy and the activity were each written in a round of their own over all slots, with the changed file written twice in each; a new login's use and an unlock's line made a save of their own; Get's store was built twice for each change, and each time counted its sites by a second rebuild.
+Now all is settled in memory and written in one shuffled round, each slot's file once. What is sealed, and how, is as it was.
+
+The three runs at 10,000 after were not alike (a login opened 0.83, 0.87 and 1.33 s).
+
+One writer in the slots' folder at a time (a lock beside it, `slots.lock`): two saves at once lost one's change in the test before. Every slot's file has the same rights, 0600.
+
+Checks: 487 fast tests, 11 slow ones, 17 broken copies new or aimed again, all caught (`tests/one_round_tests.blood`, `tests/quick_sites_tests.blood`). The files were not compared byte by byte with those of the old way: the core draws the nonces. Nothing of this was timed on a Mac.
+
+**For the owner**
+- Every slot's file, changed or not, is written alike: its bytes are put in order before its name (F_BARRIERFSYNC on a Mac), so that after a power cut each file is whole, old or new; another slot may be a second real vault. After the last one the app waits once for the medium (F_FULLFSYNC of the folder), and only then is the save done. By secure's advice: a full flush at the changed file alone would single it out, to whoever watches and perhaps in the file system's own records. That F_FULLFSYNC of one thing empties the whole of the drive's cache is Apple's description; it was not tested. The log's copy may be of the save before after a power cut. secure read the change: whoever watches the folder learns nothing new by it.
+- With no random bytes for the order a save is refused before anything is written.
+- A later share in the slot (a key change by another copy) is looked for only when the file's length or its first or last 64 bytes, nonce and tag, are not those this app wrote or read last. One who changes the middle of the file on purpose makes it unreadable, as before, and the next save now writes over it, where before that save was refused.

@@ -55,9 +55,9 @@ typedef struct { Fn *f; uint8_t np; Par p[MOST_PARAMS]; uint8_t gives; uint16_t 
 Arg call(const Call *c, Arg *a, Status *st);
 
 /* ---- the app's own objects */
-typedef struct { void (*free)(uint64_t); uint64_t (*clone)(uint64_t); void (*ecdh)(uint64_t, Buf, Buf *, Status *); } KeyTable;
+typedef struct { void (*drop)(uint64_t); uint64_t (*clone)(uint64_t); void (*ecdh)(uint64_t, Buf, Buf *, Status *); } KeyTable;
 typedef struct {
-    void (*free)(uint64_t); uint64_t (*clone)(uint64_t);
+    void (*drop)(uint64_t); uint64_t (*clone)(uint64_t);
     void (*public_key)(uint64_t, Buf *, Status *); void (*sign)(uint64_t, Buf, Buf *, Status *); void (*pq_seed)(uint64_t, Buf *, Status *);
 } IdentityTable;
 extern KeyTable KEYS;

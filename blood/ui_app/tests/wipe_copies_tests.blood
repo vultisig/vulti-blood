@@ -48,7 +48,10 @@ test "a network's join code and the look whether there is one, and the save of a
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
         if no_search() { return }
         let w = app.items_tests.opened()?
-        let given: Vec<vault.entry.Entry> = [app.frames_b_tests.thing("0c03", item.WIFI, "Attic", [("ssid", "Attic"), ("password", app.wipes_tests.secret(1))], "")]
+        // This test's own copy goes too, or it is found below.
+        let fields: Vec<(str, str)> = [("ssid", "Attic"), ("password", app.wipes_tests.secret(1))]
+        let given: Vec<vault.entry.Entry> = [app.frames_b_tests.thing("0c03", item.WIFI, "Attic", fields, "")]
+        std.text.zeroize(mut fields[1].1)
         w.s.open.save_all(given, 1766700006)?
         app.session.wipe_entries(mut given)
         w.settle()
@@ -71,7 +74,11 @@ test "a network's join code and the look whether there is one, and the save of a
         app.save_item(mut w.s)?
         assert marks(1) < before + app.wipes_tests.BLOCK
         w.settle()
-        // Of the old one nothing is left, though the vault and the form had it.
+        // The core's session knows each record it has read until the next reading (`open_record_cached`, blood/vault/session.blood), so the old one is there
+        // for as long; the app's own copies are gone. Of the old one nothing is left after that, though the vault and the form had it.
+        assert marks(1) <= before
+        w.s.change([], .Nothing)
+        w.settle()
         assert w.s.sheet == .None && marks(1) < app.wipes_tests.BLOCK
         w.s.close()
         w.settle()

@@ -33,6 +33,8 @@ pub struct Model {
     was_open: bool = false
     /// Something new waits to go.
     hurry: bool = false
+    /// What was asked for before its code is there: the vault locked for it, and with that the ways to the others closed (`App.ask_to_scan`).
+    ahead: str = ""
 }
 
 pub enum Event { Nothing, Asked, Ended { id: str } }

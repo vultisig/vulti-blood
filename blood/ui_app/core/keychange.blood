@@ -98,6 +98,7 @@ pub fn Stored.new_keys(mut s: Stored, share: u64, roster: [(u8, Vec<u8>)], pendi
     let held = if s.decoy_slot != 0 { load(s.decoy_slot, s.name)? } else { Option<Stored>.None }
     s.change(share, roster, before, waiting)
     s.key_unchecked = if unchecked { .Some(s.epoch()?) } else { .None }
+    // The vault first and the decoy after it, not in one round: on a full disk the decoy alone could have the new share, being the smaller file.
     let saved: Result<(), app.call.Fault> = try s.save()
     match move saved {
         .Ok(_) => (),

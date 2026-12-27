@@ -79,6 +79,12 @@ after Lock. `wipes.patch` is now the rest, on that commit: 8 places, the same tw
 (the Blood core (`mac/blood-ffi`), which the experiment's Swift wrapper calls; the released app runs the Rust core, not looked at) compared through `std.bytes.of_str(p)`, a copy of each earlier password that nobody wiped; found by reading, not measured.
 With both patches on eb226c6e: 483 of 483 tests without the tag `slow`, `walk.sh` 489 good and 0 bad, `leftovers.py` passes with the browser's requests.
 
+### After B's 0c140dad and the core's c99f95f5
+Measured on `main` at 82c4fbab: B's two functions no longer drop the old value and the drawn code, and the core has mended both of its calls that were in this patch. 84 places, in
+10 functions: B's drawing of a network now wipes a `.clone()` of the item, whose short password no wipe reaches. After Lock and the browser's requests 52 copies.
+`wipes.patch`, on that commit, has no line of the core any more, and makes that clone a `twin()`: **0 places, 0 pages that leave more, 0 copies after Lock.** `steps.py` ends with 0, so it can
+stand in the gate once A has both patches. 490 of 490 tests without the tag `slow`.
+
 One more form, by A: a function that needs no service, called with the same argument in several places, seems to be kept by the compiler and handed out as a copy; one
 block of 44 bytes stayed. Inferred, not read in the compiler. And `std.bytes.of_str(x)` is a copy: `b.push_str(x)`, `x.byte(i)` or `std.bytes.eq(x, y)` need none.
 

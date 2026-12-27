@@ -30,7 +30,7 @@ for n in $sizes; do
             function say(name, us) { printf "blood\t%s\t%s\t%s\t%s\t%.3f\n", r, l, n, name, us / 1000 }
             $1 != "time" { next }
             $2 == "launched" { say("launch: home screen ready, no window", $5 - began); next }
-            $2 ~ /^unlock 2/ { say($2 ", settled", $6 - answered); two = $6 - answered; say("unlock 1+2", one + two); next }
+            $2 ~ /^unlock 2/ { two = $5 + $3 - answered; say($2 ", drawn", two); say("unlock 1+2", one + two); say($2 ", settled", $6 - answered); next }
             { say($2 ", drawn", $3); say($2 ", settled", $4) }
             $2 ~ /^unlock 1/ { one = $4 }' "$d/A.log" >> "$out"
         rm -rf "$d/A" "$d/B" "$d/link" "$d/x"

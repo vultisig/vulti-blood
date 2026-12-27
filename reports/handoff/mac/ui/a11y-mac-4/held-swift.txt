@@ -1,0 +1,162 @@
+== Return held on Settings, 1
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 416 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Settings, 1
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.45 s open], at the end open; 159 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Settings opened by the interface, then Return held, 1
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.03 to 2.42 s, 1 press and 45 repeats: "Done" came 0 times [0.33 s gone], at the end not open; 390 looks
+   "Done": not there
+   "Done": not there
+== Return held on Inbox, 1
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 432 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Inbox, 1
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 1 times [0.33 s open], at the end open; 315 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Inbox opened by the interface, then Return held, 1
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.02 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [0.31 s gone], at the end not open; 391 looks
+   "Done": not there
+   "Done": not there
+== Return held on Settings, 2
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 431 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Settings, 2
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 1 times [0.42 s open], at the end open; 170 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Settings opened by the interface, then Return held, 2
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.03 to 2.43 s, 1 press and 45 repeats: "Done" came 0 times [0.33 s gone], at the end not open; 406 looks
+   "Done": not there
+   "Done": not there
+== Return held on Inbox, 2
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 431 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Inbox, 2
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.33 s open], at the end open; 312 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Inbox opened by the interface, then Return held, 2
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.02 to 2.42 s, 1 press and 45 repeats: "Done" came 0 times [0.31 s gone], at the end not open; 394 looks
+   "Done": not there
+   "Done": not there
+== Return held on Settings, 3
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.42 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 435 looks
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Settings, 3
+   focus Settings: 0
+   AXFocusedUIElement: AXButton "Settings"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 1 times [0.42 s open], at the end open; 161 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Settings opened by the interface, then Return held, 3
+   press AXButton "Settings": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.03 to 2.44 s, 1 press and 45 repeats: "Done" came 0 times [0.33 s gone], at the end not open; 382 looks
+   "Done": not there
+   "Done": not there
+== Return held on Inbox, 3
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [], at the end not open; 469 looks
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   "Done": not there
+   "Done": not there
+== Space held on Inbox, 3
+   focus Inbox: 0
+   AXFocusedUIElement: AXButton "Inbox"  <- focused
+      elements that say focused: none
+   key 49: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.40 s, 1 press and 45 repeats: "Done" came 1 times [0.33 s open], at the end open; 347 looks
+   AXFocusedUIElement: AXSheet ""  <- focused
+      elements that say focused: AXSheet ""  <- focused
+   "Done": there
+   "Done": not there
+== Inbox opened by the interface, then Return held, 3
+   press AXButton "Inbox": 0
+   "Done": there
+   key 36: 46 key-downs came, 45 of them repeats; program active 0, has a key window 0
+   held 0.01 to 2.41 s, 1 press and 45 repeats: "Done" came 0 times [0.31 s gone], at the end not open; 427 looks
+   "Done": not there
+   "Done": not there

@@ -584,3 +584,45 @@ cheaper one) and Wear OS armeabi-v7a (true 32-bit ARM; second, where
 speed and constant time must be shown anew). After the 0.0.25 move is
 whole and android-x64. The speed bar holds per target, against the
 Rust built for the same target.
+
+## 55. Fewer questions (2026-12-27)
+
+The owner: "you don't need to ask me so much, defer to the current
+app's feature set for questions, new questions I will take your
+suggestions". So: where the released app answers a question of
+behaviour, the Blood app does the same and nobody asks; a new question
+is decided by the coordinating session's recommendation, written here.
+Still the owner's: facts only the owner knows, each public post by the
+Mac agent, and what earlier rules keep for the owner's own word.
+Also: the owner is short of usage; sessions report results, not
+progress; new sessions for mechanical work run on a smaller model.
+
+Decided by it at once:
+- Android, as the Android session reports the owner's word ("skip
+  kotlin-shim, go straight to blood UI + blood core on android"): the
+  Kotlin interface layer stops, unfinished; the Blood screens on the
+  Blood core come next.
+- TalkBack may read a REVEALED password, as today's app; a hidden one
+  gives nothing (as decision 43 on the Mac).
+- Only declared accessibility tools see the vault's rows on Android.
+- Wear OS (armeabi-v7a) waits; if it measures slower than the Rust for
+  that target it is dropped, by the speed rule.
+- Apple Watch arm64_32 may stay in our fork if upstream declines it.
+- Page slide: a quarter width with the fade stays.
+
+## 56. A person's speed before the device's memory (2026-12-27)
+
+As the Mac agent reports the owner's words: "I think as a rule I
+prefer user-speed over device ram usage." A memory saving that costs
+time a person feels is not taken (the large-block cache switch; giving
+memory back at each save); savings that cost no such time stay wanted.
+Decision 45's comparison stands, with speed first.
+
+## 57. Accessibility: enough for the App Store (2026-12-27)
+
+As the Mac agent reports the owner's words: "personally I don't care
+about accessibilty, just enough to pass app store". Kept: names and
+roles on every control, the main flows by keyboard and by VoiceOver,
+no crash with VoiceOver on, and what the released app already does.
+No further refinements or Mac reruns for it; the accessibility session
+lands what is finished and stops.
