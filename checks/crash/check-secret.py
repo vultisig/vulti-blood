@@ -33,4 +33,18 @@ for cc in ('own', 'clang'):
                   f'value made from it printed {derived}, cores {len(cores)}, secret in core: {",".join(in_core) or "none"}')
             if how == 'hardened' and (out or cores): bad += 1
 print(f'hardened runs that left something: {bad} of 6')
-sys.exit(bad != 0)
+# The same calls made by the Blood program itself (off/exe), nothing preloaded.
+shutil.copytree(f'{here}/off/exe', f'{O}/src-off')
+off = 0
+for cc in ('own', 'clang'):
+    e = dict(env, BLOOD_RELEASE_CC='clang') if cc == 'clang' else env
+    subprocess.run([f'{V}/blood', 'build', 'crash_off.main', '--release', '-o', f'{O}/{cc}.off'], cwd=f'{O}/src-off', env=e, check=True, capture_output=True)
+    for mode in (1, 2, 3):
+        d = f'{O}/{cc}.{mode}.off.d'
+        os.mkdir(d)
+        r = subprocess.run([f'{O}/{cc}.off'] + ['a'] * mode, cwd=d, capture_output=True)
+        out, cores = r.stdout + r.stderr, glob.glob(f'{d}/core*')
+        print(f'{cc} mode {mode} from Blood: exit {r.returncode}, printed {len(out)} bytes, cores {len(cores)}')
+        if out or cores or r.returncode != (101 if mode == 1 else 11): off += 1
+print(f'runs hardened from Blood that left something: {off} of 6')
+sys.exit(bad != 0 or off != 0)

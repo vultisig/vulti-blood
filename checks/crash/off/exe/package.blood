@@ -1,0 +1,1 @@
+Package { name: "crash_off", entry: "crash_off.main", caps: [.Env], ffi: Ffi { symbols: ["prctl", "open", "dup2", "signal", "dlsym"] } }
