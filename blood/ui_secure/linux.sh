@@ -11,6 +11,7 @@
 #   linux.sh words   what the Linux host's text caches keep after `forget_drawn`, with the real HarfBuzz, FreeType and Fontconfig
 #                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
+#   linux.sh notes   time a key in a note: today's `v.editor`, the app's `note_text`, and a stand-in for the planned notes editor
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
 set -eu
@@ -89,6 +90,11 @@ cost)
         echo "$p: $(wc -c < "$work/$p") bytes stripped"
         for i in 1 2 3; do echo "   $(COST_TIME=1 "$work/$p")"; done
     done ;;
+notes)
+    . "$here/workspace.sh"; probe_workspace "$work"; cp -R "$here/notes_cost" "$work/notes"
+    sed 's/^namespace app.note_text/namespace notes.note_text/' "$here/../ui_app/core/note_text.blood" > "$work/notes/note_text.blood"
+    sed -i 's/"uisec", "cost"/"notes"/' "$work/workspace.blood"; cd "$work"
+    for p in bench proto; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; "$work/n"; done ;;
 ax)
     fake=$here/../../mac/ui-probes/a11y src=$BLOOD_SRC/pkg/ui/mac gcc=$(dirname "$(gcc -print-file-name=libobjc.so)")
     mkdir "$work/inc"; ln -s "$gcc/include/objc" "$work/inc/objc"
@@ -106,5 +112,5 @@ keys)
     clang "$work/fake.o" "$work/keys.o" -L"$gcc" -lobjc -lm -lpthread -Wl,--wrap=__objc_exec_class -o "$work/keys"
     "$work/keys" ;;
 broken) exec "$here/broken.sh" ;;
-*) sed -n '2,12p' "$0"; exit 2 ;;
+*) sed -n '2,16p' "$0"; exit 2 ;;
 esac
