@@ -259,8 +259,7 @@ fn reach(mut s: State, now: u64, shows: bool) needs { std.sys.Net, std.sys.Poll,
         if now >= s.auto.next_round { s.auto.next_round = now + ROUND }
         for i in 0..s.auto.dials.len() {
             if !s.o.tailcat || s.auto.dials[i].busy || s.auto.dials[i].address.is_empty() { continue }
-            s.auto.dials[i].busy = true
-            s.auto.dials[i].state = 1
+            under_way(mut s.auto.dials[i], mut s.news)
             let w = road.way.Way.call_within(s.net, s.auto.dials[i].address, SYNC_PORT, SYNC_DIAL)
             s.knocks.push_linear(Knock { pipe: road.pipe.Pipe.over_tailcat(move w), instance: [], id: s.auto.dials[i].id, since: now })
         }
@@ -294,6 +293,9 @@ fn knock_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.C
         } else { s.knocks.push_linear(move k) }
     }
 }
+
+/// It is dialled now. The caller hears it, as it hears `nobody`: else a second try goes unseen, and the time it knows is the first one's.
+fn under_way(mut d: Dialled, mut news: bool) { d.busy = true; d.state = 1; news = true }
 
 /// This way did not get through. (To a host: `reach` sees that no way is left.)
 fn nobody(mut s: State, instance: [u8], id: u8) {
