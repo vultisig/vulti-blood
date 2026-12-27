@@ -82,5 +82,7 @@ for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", L
     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
     # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
     left = [k for k in f if len(f[k]) > (6 if k in ("username", "file name") else 0)]
+    known = [f"{k} {len(f[k])}" for k in ("username", "file name") if f[k] and k not in left]
+    if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
 sys.exit(bad)

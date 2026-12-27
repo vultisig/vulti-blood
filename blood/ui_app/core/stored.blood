@@ -415,9 +415,33 @@ pub fn Stored.is_main(s: Stored) -> bool needs { app.device.Disk } fails { app.c
     app.device.Disk.read(MAIN) == .Some(blob_of_vault(s.vault)?)
 }
 
+/// Delete vault, pressed in the decoy (`deleteEverything`, Storage.swift:791; decision 42): a real vault's slot cannot be found
+/// without its name, so EVERY slot goes, whichever vault's, with the main vault's files, what waits for it, what Get finds and
+/// all files. New fillers are made, as on a device that never had a vault. The device's keys stay. It fails when a vault is still
+/// there afterwards, so that nobody is told it is gone.
+pub fn remove_all() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let before = app.device.Disk.names("slots")
+    // What needs no name and shows a vault first: a disk that fails half way has less of it left.
+    for n in before { app.device.Disk.remove("slots/$n") }
+    for f in [MAIN, ROSTER] { app.device.Disk.remove(f) }
+    app.quick.erase()
+    app.beside.clear()
+    for f in ["quick-decoy.bin", app.fill.CODES_OUT, app.inbox.DONE] { app.device.Disk.remove(f) }
+    for n in app.device.Disk.names(app.inbox.FOLDER) { app.device.Disk.remove("${app.inbox.FOLDER}/$n") }
+    for n in app.device.Disk.names("blobs") { app.device.Disk.remove("blobs/$n") }
+    let still = app.device.Disk.read(MAIN).is_some()
+    let now = app.device.Disk.names("slots")
+    for n in before { if now.contains(n) { still = true } }
+    if still { fail unwritten() }
+    let _ = app.device.Disk.write(NO_VAULT, [])
+    // Without room for them the vaults are gone all the same.
+    try { prepare()? } catch { _ => () }
+    app.places.even()
+}
+
 /// Delete vault (`VaultStore.delete`): its slot and its decoy's go, and a filler takes each one's place, so that their
 /// number stays the same. The main vault's files go with the main vault alone. True: it was that one.
-/// What the Swift does in the decoy, `deleteEverything`, is NOT here: the owner is asked first (core_tests.blood).
+/// In the decoy it is `remove_all`.
 pub fn Stored.remove(s: Stored) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let main = s.is_main()?
     if main {

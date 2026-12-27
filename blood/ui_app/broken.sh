@@ -70,8 +70,12 @@ a helper that asks rings nobody~app/screens/d_sockets.blood~s/^    ui_shell.bell
 an open door keeps the window busy~app/screens/d_work.blood~s/ \&\& !s.belled//~a window with a bell
 layout: Get is as wide as a page's button~app/screens/look.blood~s/.Get => (96.0, 60.0, 15.0)/.Get => (WIDE, 60.0, 15.0)/~every screen fits
 layout: the home screen does not scroll~app/screens/way_in.blood~/^    \/\/ As high as the window/,/min_h: high, gap: 20/s/v.scroll("page"/v.col("page"/~every screen fits
-the decoy's end takes the main vault's files~app/core/stored.blood~s/^    let main = s.is_main()?$/    let main = true/~Delete vault: from the decoy
-a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: from the decoy
+in the decoy, Delete vault leaves the others~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = false/~Delete vault in the decoy: every
+in the decoy, what waits for the vault stays~app/core/stored.blood~s/^    for n in app.device.Disk.names(app.inbox.FOLDER) .*$//~Delete vault in the decoy: every
+in the decoy, the files stay~app/core/stored.blood~s/^    for n in app.device.Disk.names("blobs") .*$//~Delete vault in the decoy: every
+in the decoy, a deletion that failed is said to be done~app/core/stored.blood~s/^    if still { fail unwritten() }$//~Delete vault in the decoy that the disk
+Delete vault takes the other vaults too~app/work.blood~s/^            let all = s.open.stored.decoy$/            let all = true/~Delete vault: that vault goes
+a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.device.Disk.read(file).is_none() { continue }$//~Delete vault: that vault goes
 what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); return true }/.Busy => return false,/~an object in use
@@ -268,6 +272,7 @@ times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
 sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
+at rest: the locked device's activity is never read~app/work.blood~s/{ s.waits() || app.system.box_waits(s) }/{ s.waits() }/~a window at rest after an unlock
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
