@@ -49,9 +49,8 @@ Yes, as far as qemu can say. qemu-user 8.2.2, with the dynamic linker and `libc.
 
 | Check | Result |
 |---|---|
-| the core against the Rust's answers (`mac/differential`, seed 1), 20 parts | 1,645,718 cases and 330,782 damaged arguments: 0 traps, 0 wrong |
+| the core against the Rust's answers (`mac/differential`, seed 1), 22 parts | 1,706,267 cases and 335,610 damaged arguments: 0 traps, 0 wrong |
 | sharing and hold, in a build with the four exports that only tests call | 73,609 cases and 17,385 damaged arguments: 0 traps, 0 wrong |
-| emergency and pictures | **NOT FINISHED**: stopped after 15 minutes each, as qemu is slow; no result yet, running again with more time |
 | the core again on a Cortex-A53, the oldest common processor: passkeys, pairing, codes, seed 2 | 78,016 cases, 0 traps, 0 wrong; so no instruction that only newer ones have, in those parts |
 | tailcat (`live.sh`): server and client through Tailscale's own relay on 127.0.0.1, over TLS with Android's root folder; ping, then 1 B, 1 kB, 100 kB and 1 MiB there and back | Blood-Blood, Go-Blood, Blood-Go, Go-Go: all pass. Blood-Blood on a Cortex-A53 too. After the first exchange it may have gone directly: not told apart |
 
