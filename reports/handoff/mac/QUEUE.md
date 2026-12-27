@@ -1278,6 +1278,11 @@ use" without these: at rest 63 MB, not 80 (the Rust 56); locked 42, not 59 (the 
 footprint gap (one thread: 136 at rest against 121, 209 locked against 179). Not measured: what fewer threads cost
 in speed.
 
+**77/79, the owner's first try by hand** (27 Dec about 15:15 UTC, the bundle from `dc1a95b9` with `a350b25c`, opened by the
+Mac after quitting the morning's copy; his test vault's files and keychain items in place): his words: "I still can't
+drag the code or key out". That is row 127, known as not built in the Blood app: he asks for it, so it is wanted, not
+optional. Nothing said yet of the other three (inside the list, files on, key or code on).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
