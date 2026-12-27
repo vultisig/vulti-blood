@@ -116,6 +116,7 @@ git clone -b vulti/ui-all https://github.com/vultisig/blood <src>
 blood/ui_app/workspace.sh $W                      # once, and after a change of the core
 (cd $W && blood check app && blood build app.main --release -o $OUT)
 blood/ui_app/test.sh $W                           # every test
+VB_MADE=1 blood/ui_app/slow.sh $W                 # the slow ones alone, a line for each
 blood/ui_app/walk.sh $OUT <new folder>            # the Mac agent's scripts: 486 good, 4 known (reports/ui/screens-plan.md)
 blood/ui_app/leftovers.py $OUT <that folder>       # what a locked app still has in memory: no password
 blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
@@ -128,6 +129,8 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - Blood keeps some 90 MB of cache for every workspace folder it has seen. A script that makes many sets `BLOOD_CACHE_DIR` inside its own folder and removes it at the end (`broken.sh`).
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.
+- `push.sh` also asks the fork's 0.0.25 (`next.sh`), which refuses what 0.0.23 lets through: `for b in all { let x = b; x.zeroize() }` wipes a copy, and the secret stays; so does a `match` or `if .. is` over a value that is borrowed or used later. Write `for b in mut all { b.zeroize() }`, or `match move ..`. `let x = all[0]; x.zeroize()` is wrong too; no compiler says so, `next.sh` looks for it as text. `next.known` names the functions known on the day this began; take yours out as you mend it, and add none.
+- Landed: `push.sh` runs no slow test, so whoever has pushed under `blood/` runs `slow.sh <a workspace of its own>` on what is on main then (four minutes on 4 idle cores), and says within the hour what it said: "slow: 11 tests, 0 failed", or which failed. A red one is mended or reported before anything else of yours.
 
 ## The window
 

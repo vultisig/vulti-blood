@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 197 are built, 17 in part, 2 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 198 are built, 17 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -24,9 +24,9 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 |---|---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 79 | 8 | 1 | 1 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 36 | 2 | 1 | 3 | 42 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 37 | 2 | 0 | 3 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 40 | 1 | 0 | 1 | 42 |
-| **All** | **197** | **17** | **2** | **5** | **221** |
+| **All** | **198** | **17** | **1** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -48,7 +48,6 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | # | Feature | Proposed |
 |---|---|---|
 | 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
-| 149 | Share with another account on this Mac; "Use" or "Not now" there | C |
 
 ## In part, and what is missing
 
@@ -93,7 +92,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
 | Emergency key | 11 | 2 | 0 | 0 | 125 b, 126 b, 127 p, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 b, 135 b, 136 b, 137 b |
 | Decoy vault | 5 | 0 | 0 | 0 | 138 b, 139 b, 140 b, 141 b, 142 b |
-| Sharing | 10 | 0 | 1 | 0 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
+| Sharing | 11 | 0 | 0 | 0 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 b, 150 b, 151 b, 152 b, 153 b |
 | Devices and joining | 8 | 1 | 0 | 0 | 154 b, 155 b, 156 p, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
 | Sync | 5 | 1 | 0 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
 | Inbox and reminders | 3 | 0 | 0 | 0 | 169 b, 170 b, 171 b |
@@ -241,6 +240,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 146 | C | "Share with ‹name›?" Share or Don't |
 | 147 | C | Progress of a share, files after |
 | 148 | C | Take shared logins by scanning someone's code |
+| 149 | C | Share with another account on this Mac; "Use" or "Not now" there |
 | 150 | C | What a member may see and change: one page per member |
 | 151 | C | Remove a member |
 | 152 | C | A member's edits and new logins come back to the owner |
