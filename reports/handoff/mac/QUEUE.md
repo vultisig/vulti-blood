@@ -1745,6 +1745,30 @@ keychain name or settings key (by reading; a made-up vault written by entry 90's
 `App.column` in `state.blood` takes the sheet's width and the list behind uses the same measure**; the branch's own
 `parity-mac-2/settings-light.png` shows it; main has the same function (main not pictured).
 
+**D1: the tests' driver out of the program that ships** (Mac, 28 Dec; entry 101 e): `size-climb-mac-2.md` and folder;
+`vulti-wip/mac-size` pushed at `311e7f57` (`e42fac8c` merges main `2449c738`, four conflicts resolved: `core/link.blood`,
+`main.blood`, `on_mac/real_app.blood`, `workspace.sh`; then D1 as one commit, 16 files). **Signed bundle 13,578,671
+bytes** (the climb's end 15,083,274; after the merge with the driver 15,056,159); program 12,991,984; zipped
+6,983,352. D1 alone: 1,477,488 less.
+What is tested is what ships: ONE compile, TWO links: `app.sh --driver` links both programs from the same object
+files; they part at one C name, `vulti_app_words` (`no_driver.c` in the shipped one, `driver.c` in the other). The
+new `mac/ui-shell/same.py` runs inside `app.sh --driver` and fails on any difference: **17,106 of 17,106 functions
+of the shipped program the same, 0 different** (2,124,413 instructions bit for bit, 290,640 with an address that
+leads to the same thing); 1,392 functions (1,282,700 bytes) only in the driver program. Not proved by it: the walks
+run over stand-in keys, so 718 functions have a sibling from the same source that ships, compiled for the real
+keychain and Enclave, which no walk runs (so before D1 too).
+The shipped program: starts with no argument as before (the locked home; no macOS question); with a small scratch
+patch for stand-in keys: unlock, list, search, open, edit, save, lock, unlock again, the saved note there after a new
+start. Given `window FOLDER`, `walk`, `plain`, `qr` or `--help` it says "Vulti Blood Screens: it starts in its
+bundle, with nothing said to it", ends with 2, writes nothing. Walks 489 well, 0 not; tests 560 of 561 (the known
+`doors_tests` one), slow 12 of 12. Unlock 113.1 then 110.6 ms at 1,000, 323.1 then 322.0 at 10,000; start to first
+frame 134.9 / 134.3 ms. `app.sh` ships by default, `--driver` makes both; `bundle.sh --screens` refuses a program
+with the driver unless `--driver`; `mac/ext/one/build.sh mac` leaves it out too (16,626,609 to 14,791,169). The
+commit also touches `android/ui_shell/workspace.sh`, `ios/ui_shell/workspace.sh`, `checks/windows/keys/build.sh`
+(small fixes so that they still build). `push.sh` needs no change (a plain `blood build app.main` keeps the driver).
+Not run: an unlock with the real keys (Touch ID); `push.sh`, `onlooker.py`, the Linux gate. For the coordinator: should
+a Mac release require `app.sh --driver` and the walks on `vulti-ui-driver`; the same cut for Linux and Windows?
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

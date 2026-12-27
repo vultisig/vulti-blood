@@ -1,0 +1,83 @@
+--- SCRATCH/mac3/e100/vb/blood/ui_app/on_mac/real_app.blood	2026-12-28 02:54:59
++++ SCRATCH/mac3/e104/vbB/blood/ui_app/on_mac/real_app.blood	2026-12-28 03:05:26
+@@ -20,12 +20,16 @@
+         if ui_shell.app.another_runs(app.own_name.ID) { say("it runs already: that one is in front now"); return 0 }
+         let (own, group) = app.keys_mac.folders(home)
+         let bell = ui_shell.bell.Bell.new()
++        let k = try { soft(own)? } catch { e => { say(e.why); return 5 } }
++        k.strict = true
++        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
++        defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+         let all = std.sync.Shared.new_mutex<app.device_keys.All>(app.device_keys.All.new())
+         defer std.sync.Shared.release_mutex<app.device_keys.All>(move all)
+         defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
+         let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+         defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+-        provide { app.places.Two(own.clone(), group), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
++        provide { app.device.Folder(own.clone()), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
+             let called = ui_shell.words.Words.computer() ?? "Mac"
+             let store = app.keys_mac.own()
+             let held = app.net_identity.read(store)
+@@ -40,7 +44,7 @@
+             let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
+             let logged = std.sync.Shared.new_mutex<str>("")
+             defer std.sync.Shared.release_mutex<str>(move logged)
+-            let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(own, bell, all) }
++            let code = provide { app.link.Either(way, held, store, "", called, logged) } { on_threads(own, bell, all, keys) }
+             if move way is .Some(w) { w.close() }
+             code
+         } }
+@@ -48,7 +52,7 @@
+ }
+ 
+ /// `beside`, with this device's keys: each thread has the person's checks of its own.
+-fn on_threads(own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
++fn on_threads(own: str, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.device_keys.All>>, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, app.device_keys.Check, ui_keys.Keys, ui_shell.keychain.Items, ui_shell.app.Mac, ui_shell.cf.Sys } {
+     let jobs = std.sync.Channel.new<(u64, Job)>(0)
+     let answers = std.sync.Channel.new<(u64, Answer)>(0)
+     let (first, second, drawn) = (std.sync.Shared.new_mutex<u64>(0), std.sync.Shared.new_mutex<u64>(0), std.sync.Shared.new_mutex<u64>(0))
+@@ -56,9 +60,9 @@
+     let (mine, both) = (app.keys_mac.own(), app.keys_mac.shared())
+     let code: u8 = 0
+     scope {
+-        let one = fork { provide { app.host.Quiet, app.device_keys.Real(all, first, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve(jobs, answers, bell) } }
+-        let two = fork { provide { app.host.Quiet, app.device_keys.Real(all, second, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }) } { serve(jobs, answers, bell) } }
+-        code = provide { app.device_keys.Real(all, drawn, ui_shell.keychain.Store { service: mine.service.clone(), group: mine.group.clone() }, ui_shell.keychain.Store { service: both.service.clone(), group: both.group.clone() }), app.Threads(jobs, answers) } { watched(bell, own) }
++        let one = fork { provide { app.host.Quiet, app.device.Guarded(keys) } { serve(jobs, answers, bell) } }
++        let two = fork { provide { app.host.Quiet, app.device.Guarded(keys) } { serve(jobs, answers, bell) } }
++        code = provide { app.device.Guarded(keys), app.Threads(jobs, answers) } { watched(bell, own) }
+         std.sync.Channel.close(jobs)
+         std.tasks.Task.join_ok(move one)
+         std.tasks.Task.join_ok(move two)
+--- SCRATCH/mac3/e100/vb/blood/ui_app/main.blood	2026-12-28 02:55:33
++++ SCRATCH/mac3/e104/vbB/blood/ui_app/main.blood	2026-12-28 03:05:26
+@@ -186,7 +186,7 @@
+             // VultiMacApp.swift:38; the first size is the system's choice there.
+             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
+                 kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
+-                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
++                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: false
+             })
+             sh.remember_frame("main")
+             sh.on_change { info => .Size { info } }
+--- SCRATCH/mac3/e100/vb/blood/ui_app/core/way_out.blood	2026-12-27 22:48:03
++++ SCRATCH/mac3/e104/vbB/blood/ui_app/core/way_out.blood	2026-12-28 03:05:24
+@@ -7,7 +7,7 @@
+ 
+ /// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
+ /// The bundle names it too, for a test folder's window in a bundle.
+-pub const TESTS: str = "_vbuitest._tcp"
++pub const TESTS: str = "_vbship104._tcp"
+ 
+ /// What a program over a test folder has of the local network. `kind`, `port`: as VULTI_KIND and VULTI_PORT say, for a test beside another app on purpose. Without
+ /// them the tests' own type and any free port, for a person's app may want 47823.
+@@ -26,7 +26,7 @@
+ /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+-        name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+-        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
++        name: called.clone(), bell, local: false, tailcat: false, relay_only: false, reads_map: false,
++        kind: TESTS.clone(), port: 0, identity: vault.text.own(identity), area: "", roots: "",
+     }
+ }
