@@ -146,6 +146,12 @@ pub struct Asked { n: u64, span: Span, ticket: u64, job: Option<ui_shell.jobs.Jo
 /// before it. May be called from `on`.
 pub fn App.ask(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) { let _ = s.ask_one(span, move job, move wanted) }
 
+/// Nothing is asked but the camera, which is no window of the system's over ours.
+pub fn App.no_panel(s: App) -> bool {
+    for a in s.asks { if a.wanted is .Some(w) { if w is .Items { wanted } { if wanted is .Camera { .. } { continue } } }; return false }
+    true
+}
+
 /// The same; its number, for `unask`.
 pub fn App.ask_one(mut s: App, span: Span, move job: ui_shell.jobs.Job, move wanted: Wanted) -> u64 {
     s.last_ask += 1

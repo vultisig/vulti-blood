@@ -239,3 +239,46 @@ test "a photo from the person's iPhone: taken while the vault is open alone, aft
         w.s.close()
     }
 }
+
+test "the Scan page has the camera while it is up: a passkey code is only told of, another is no Vulti code, a key's asks for its passphrase; by Cancel and a closed window it ends" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let code = a.seal_code("amber lamp violet comb harbour")?
+        a.end()
+        for (what, after) in [("made-up words", "failed"), (code, "emergencyopen"), ("", "locked"), ("window", "scanning")] {
+            let s = app.App.new(app.words.Words.english())
+            s.screen = .Locked
+            let w = app.walk.Walk.new(move s, "")
+            app.work(mut w.s)
+            let _ = told(table)
+            camera(table)
+            assert w.press("Scan") == "" && w.s.screen == .Scanning
+            let t = seen(mut w)
+            assert t.contains("AXHeading Hold the code up to the camera") && has(t, "AXButton Choose image") && has(t, "AXButton Cancel") && t.contains("An emergency key picture can't be scanned.")
+            // The camera that is asked for is no panel: an image may be chosen meanwhile.
+            assert w.s.no_panel() && !w.s.asks.is_empty()
+            for _ in 0..3 { app.work(mut w.s) }
+            assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
+            held(table, "passkey")
+            app.work(mut w.s)
+            assert seen(mut w).contains("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.") && w.s.screen == .Scanning && told(table) == ""
+            for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] {
+                w.s.items.eye.no = no
+                w.s.items.eye.passkey = passkey
+                assert app.layout.everywhere(mut w) == ""
+            } }
+            w.s.items.eye.no = .None
+            if what.is_empty() { w.send(.Done) } else if what == "window" { w.send(.MainClosed) } else { held(table, what) }
+            for _ in 0..4 { app.work(mut w.s) }
+            assert told(table) == "camera view out, camera stop" && w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty() && w.s.items.eye.last.is_empty()
+            assert w.s.screen.kind() == after
+            if after == "failed" { assert seen(mut w).contains("Not a Vulti code") }
+            w.s.close()
+        }
+    }
+}

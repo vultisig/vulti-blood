@@ -51,3 +51,6 @@ Escape does nothing while the camera is up~app/screens/camera.blood~s/^         
 Export is there with two that differ~app/screens/d_export.blood~s/"Export", .Primary, key_ready(s)/"Export", .Primary, true/~more screens as a screen reader
 a co-signer's page has another title~app/screens/d_export.blood~s/s.words.with("Remove {0}", \[name\])/s.t("Export emergency key")/~more screens as a screen reader
 a row of the Inbox is a group with a value~app/screens/inbox.blood~/^    v.describe(0, said)$/{n;d}~screens as a screen reader
+the Scan page: its camera goes on after it~app/screens/camera.blood~/^    if !up && s.items.eye.to == .Way/d~the Scan page has the camera
+the Scan page: what the camera read is not looked at~app/screens/camera.blood~s/if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) }//~the Scan page has the camera
+the Scan page: no image can be chosen while the camera is asked for~app/jobs.blood~s/if wanted is .Camera { .. } { continue }//~the Scan page has the camera
