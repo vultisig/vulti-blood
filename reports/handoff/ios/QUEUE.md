@@ -201,3 +201,7 @@ an agent of mine on your code (toolkit `65272463`), on a simulator of my own, he
 - Copies of typed secrets left (the agent's list, not audited on the Blood side): UIKit's `insertText:` string, the
   keyboard's process, the clipboard until it expires. No passphrase or password is in any log (searched).
 - `own_name.blood` still says `org.vulti.blood.screens`; the owner said `org.vulti.blood` for all apps.
+
+**iPhone Duo.** `reports/handoff/ios/duo-1.md`, commit a507cff0, done by me with the hinge moved while the app ran: closed
+(outer, 905 by 1316), open and half open (inner, 1314 by 924), closed again. The first screen lays itself out anew
+each time, no black bars, no restart. Only the first screen was seen so; the rest is listed there as not seen.
