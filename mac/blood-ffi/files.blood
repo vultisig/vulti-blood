@@ -247,9 +247,18 @@ pub fn vb_mac_site_of_login(host: [u8], mut out: [u8]) -> i32 {
 @export("vb_mac_site_labels")
 pub fn vb_mac_site_labels(host: [u8], mut out: [u8]) -> i32 {
     let .Some(h) = text(host) else { return NONE }
-    defer std.text.zeroize(mut h)
-    let l = provide { List } { sites.labels(h) }
     // Straight to the caller: a list asks this for each row.
+    let plain = provide { List } { sites.plain_labels(h) }
+    if plain is .Some(p) {
+        let long = p.to - p.from
+        if out.len() < 12 + p.shown.len() + long + p.key.len() { return TOO_SMALL }
+        let at = text_at(p.shown, 0, mut out)
+        let key: [u8] = p.key
+        std.bytes.store_u32_le_slice(mut out, at, long.to_u32())
+        let _ = std.slice.copy_bytes(mut out[(at + 4)..], key[p.from..p.to])
+        return text_at(p.key, at + 4 + long, mut out).to_i32()
+    }
+    let l = provide { List } { sites.labels(h) }
     if out.len() < 12 + l.shown.len() + l.name.len() + l.key.len() { return TOO_SMALL }
     let at = text_at(l.shown, 0, mut out)
     at = text_at(l.name, at, mut out)
