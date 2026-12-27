@@ -448,7 +448,10 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            if s.page_entry().is_some() { bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true); menu_hears(s, mut v, MENU_NOTE) }
+            // A note that is not kept yet has nothing to choose.
+            let kept = s.page_entry().is_some()
+            bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true, kept)
+            if kept { menu_hears(s, mut v, MENU_NOTE) }
         }
         v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(if s.dark { ui.Color.from_rgb(0x232323, 1.0) } else { c.edge }) }), h: .Fixed { pt: 1.0 } })
         v.decorative()
