@@ -1,0 +1,208 @@
+// What another person shares with this device, on the screens: who, and Leave (`LeaveSharing`, RootView.swift 2055 to
+// 2080); a file of theirs that Get found (`SharedFileCard`, 1131 to 1260); Add's "Save to" (VaultViews.swift 1289 to
+// 1294); and "with me" in the open vault, the names alone of what is shared (110 to 130, 733 to 750).
+namespace app
+
+/// `canGet`: a vault of its own, or logins that somebody shares with it.
+pub fn App.gets(s: App) -> bool { s.has_main || s.sharing.ship.is_some() }
+/// Whose the shared logins are; "" with none.
+pub fn App.shares_from(s: App) -> str { if s.sharing.ship is .Some(x) { x.from.clone() } else { "" } }
+/// `sharedOnly`: its only logins are shared ones.
+pub fn App.only_shared(s: App) -> bool { !s.has_main && s.sharing.ship.is_some() }
+/// Whether the login of the locked form goes to their owner (`toShared`).
+fn App.saves_to_owner(s: App) -> bool {
+    if s.sharing.ship.is_none() || s.open.there() { return false }
+    if s.was is .Some(f) { f.shared } else { !s.has_main || s.sharing.to_shared }
+}
+
+/// Its own messages. False: it is none of them.
+pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
+    match m {
+        .AskLeave => if s.sharing.ship.is_some() && s.sheet == .None { s.sheet = .Sharing { sheet: .AskLeave } }
+        .Leave => if s.sheet == (Sheet.Sharing { sheet: .AskLeave }) { s.sheet = .None; s.todo.push(.Sharing { work: .Leave }) }
+        .SaveTo { shared } => if s.sharing.to_shared != shared { s.sharing.to_shared = shared; s.todo.push(.Sharing { work: .SaveTo }) }
+        .OpenShared { look } => if s.shared_file() is .Some(f) {
+            if s.items.busy || s.items.looking || s.items.here != f.blob { return true }
+            s.items.busy = true
+            s.items.no_preview = false
+            s.error = ""
+            let g = f.clone()
+            let _ = s.start(.Vault, .Sharing { job: .OpenShared { file: move g, look } })
+        }
+        .WithMe => if s.open.there() && s.sharing.ship.is_some() {
+            s.sharing.with_me_on = !s.sharing.with_me_on
+            if s.sharing.with_me_on && s.sharing.with_me.is_none() && !s.sharing.with_me_opening { s.sharing.with_me_opening = true; s.todo.push(.Sharing { work: .WithMe }) }
+            fit_with_me(mut s)
+        }
+        _ => return false
+    }
+    true
+}
+
+/// Leave, confirmed (`leaveSharing`): the shared logins go from this device; the sessions with their owner's end by themselves.
+pub fn leave_sharing(mut s: App) needs { app.device.Disk } {
+    app.member.leave()
+    s.drop_found()
+    empty(mut s.fields[GET])
+    s.notice = ""
+    s.sharing.ship = app.member.ship()
+    s.sharing.with_me = .None
+    s.sharing.with_me_on = false
+    s.sharing.updated = 0
+    // One that would not go is said, and is there still.
+    if s.sharing.ship.is_some() { s.error = s.t("Failed") }
+    s.todo.push(.Sharing { work: .Unsynced })
+    s.lay_out()
+    s.version += 1
+}
+
+// ------------------------------------------------------- a file of theirs
+
+/// The one whose card is on.
+fn App.shared_file(s: App) -> Option<vault.entry.FileRef> {
+    if s.open.there() || s.screen != .Locked { return .None }
+    let n = s.found()?
+    let .Some(all) = s.got else { return .None }
+    if !all[n].shared { return .None }
+    if all[n].at is .Some(f) { .Some(f.clone()) } else { .None }
+}
+
+/// Each round: whether it is on this device by now; and once its card is gone what was read of it goes, and Quick Look.
+pub fn tend_shared_file(mut s: App) needs { app.device.Disk } {
+    if s.open.there() { return }
+    let .Some(f) = s.shared_file() else {
+        if s.items.looking && !s.items.here.is_empty() { s.unask(s.items.look_ask); s.items.looking = false }
+        if !s.items.here.is_empty() { leave_file(mut s) }
+        return
+    }
+    let here = if app.member.has_blob(f.blob) { f.blob.clone() } else { "" }
+    if here != s.items.here { s.items.here = here; s.version += 1 }
+}
+
+fn shared_file_card(s: App, mut v: ui.View<Msg>, label: str, f: vault.entry.FileRef, c: app.look.Ink) {
+    let here = s.items.here == f.blob
+    app.look.section(mut v, "card", "", c) { mut v =>
+        found_title(s, mut v, label, true, c)
+        plain_row(mut v, "file", app.look.fit(mut v, f.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.wide(480.0) - 40.0), "", c)
+        app.look.wrap(mut v, "size", s.file_size(f.size), app.look.SMALL, c.soft)
+        if !here { app.look.wrap(mut v, "away", s.words.with("Not on this device yet. It arrives when {0} has Vulti open", [s.shares_from()]), app.look.CALLOUT, c.soft) }
+        else if s.items.no_preview { app.look.wrap(mut v, "none", s.t("No preview. Use Save…"), app.look.CALLOUT, c.soft) }
+        v.row("do", ui.Box { min_h: 48.0, align: .Center }) { mut v =>
+            v.row("a", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "open", "Open", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: true } }) }
+            v.row("b", ui.Box { justify: .Center }) { mut v => say_button(s, mut v, "save", "Save…", .Link, here && !s.items.busy, c, .Sharing { msg: .OpenShared { look: false } }) }
+        }
+    }
+}
+
+/// A card's name with the mark of what somebody shared.
+fn found_title(s: App, mut v: ui.View<Msg>, name: str, shared: bool, c: app.look.Ink) {
+    v.row("title", ui.Box { min_h: 34.0, gap: 8.0, align: .Center }) { mut v =>
+        app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), s.wide(480.0) - 120.0), 15.0, ui.FACE_SEMIBOLD, c.primary)
+        v.describe_heading()
+        if shared { shared_mark(s, mut v, c) }
+    }
+}
+
+/// `DecoyLabel` with "shared" in it.
+fn shared_mark(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let st = v.style(ui.Style { corners: .Capsule, bg: .Some(c.green.with_alpha(0.15)), color: .Some(c.green), font: app.look.font(10.0, ui.FACE_SEMIBOLD), pad: ui.Insets.xy(7.0, 2.0) })
+    v.text_box("shared", s.t("shared"), .Hug, .Hug, st)
+    v.describe_name(s.t("Shared"))
+}
+
+// --------------------------------------------------------------- the lines
+
+/// "Shared by <name>", Leave, and when it was last brought up to date.
+fn leave_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(x) = s.sharing.ship else { return }
+    v.col("sharing", ui.Box { max_w: 480.0, gap: 2.0, align: .Center }) { mut v =>
+        v.row("who", ui.Box { w: .Hug, gap: 8.0, align: .Center }) { mut v =>
+            let t = s.words.with("Shared by {0}", [x.from.clone()])
+            app.look.say(mut v, "by", app.look.fit(mut v, t, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR), s.wide(480.0) - 110.0), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+            say_button(s, mut v, "leave", "Leave", .Danger, true, c, .Sharing { msg: .AskLeave })
+        }
+        if s.sharing.updated > 0 && !s.sharing.updated_said.is_empty() { app.look.hint(mut v, "at", s.words.with("Updated {0}", [s.sharing.updated_said.clone()]), c) }
+    }
+}
+
+pub fn draw_ask_leave(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    sheet(mut v, 420.0, c) { mut v =>
+        app.look.guide(mut v, s.t("Remove the shared logins from this device?"), "", c)
+        sheet_buttons(s, mut v, "Leave", .Danger, true, c, .Sharing { msg: .Leave })
+    }
+}
+
+/// Add's "Save to", with a vault of its own and shared logins too. An Edit goes where the login is.
+fn save_to(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.open.there() || s.was.is_some() || !s.has_main { return }
+    let .Some(x) = s.sharing.ship else { return }
+    app.look.say(mut v, "to", s.t("Save to"), app.look.CALLOUT, ui.FACE_REGULAR, c.soft)
+    v.row("where", ui.Box { style: v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) }), h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
+        for shared in [false, true] {
+            let on = s.sharing.to_shared == shared
+            let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+            let name = if shared { s.words.with("Shared by {0}", [x.from.clone()]) } else { s.t("My vault") }
+            v.button_box(if shared { "theirs" } else { "mine" }, app.look.fit(mut v, name, app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), s.wide(460.0) * 0.5 - 50.0), .Fill, .Fill, st, .Sharing { msg: .SaveTo { shared } })
+            v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, name)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- with me
+
+const WITH_ME_ROW: f32 = 34.0
+/// The pill's row over the list: only with something shared.
+pub const PILL_ROW: f32 = 38.0
+
+fn draw_with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.sharing.ship.is_none() { return }
+    let on = s.sharing.with_me_on
+    v.row("pill", ui.Box { h: .Fixed { pt: PILL_ROW }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(16.0, 4.0) }) { mut v =>
+        if on { app.system.help_button(s, mut v, .Sharing, c) }
+        let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
+        v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
+        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
+    }
+}
+
+/// The names that the search leaves.
+fn App.with_me_names(s: App) -> Vec<str> {
+    let q = s.fields[SEARCH].value.trim().lower()
+    let .Some(all) = s.sharing.with_me else { return [] }
+    [n.clone() for n in all if q.is_empty() || n.lower().contains(q)]
+}
+fn App.with_me_high(s: App) -> f32 { std.num.max(s.list_height() - 90.0, 2.0 * WITH_ME_ROW) }
+
+/// The list of them in the window as that is now.
+pub fn fit_with_me(mut s: App) {
+    s.sharing.share_list = .None
+    if !s.sharing.with_me_on { return }
+    s.sharing.share_rows = [ShareRow { id: "", one: n.clone(), two: "" } for n in s.with_me_names()]
+    if s.sharing.share_rows.is_empty() { return }
+    let heights: Vec<i64> = [ui.engine.units(WITH_ME_ROW) for _r in s.sharing.share_rows]
+    let heads: Vec<bool> = [false for _r in s.sharing.share_rows]
+    s.sharing.share_list = .Some(ui.VList.from(s.sharing.share_rows.len(), 0, heights, heads, s.with_me_high(), 96.0))
+}
+
+/// In place of the list. Names alone, nothing to open.
+fn draw_with_me(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets.xy(16.0, 8.0) }) { mut v =>
+        let all = s.sharing.share_rows
+        if s.sharing.with_me_gone { app.look.wrap(mut v, "gone", s.words.with("Scan {0}'s code again to see them", [s.shares_from()]), app.look.BODY, c.soft) }
+        else if s.sharing.with_me.is_some() && all.is_empty() { app.look.wrap(mut v, "none", s.t(if s.fields[SEARCH].value.is_empty() { "Nothing shared yet" } else { "None found" }), app.look.BODY, c.soft) }
+        else if s.sharing.share_list is .Some(l) {
+            let at = l.shown()
+            let h = std.num.min(s.with_me_high(), all.len().to_f32() * WITH_ME_ROW)
+            v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
+                v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
+                    for i in at.first..std.num.min(at.end, all.len()) {
+                        v.row_ix(i, ui.Box { h: .Fixed { pt: WITH_ME_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", app.look.fit(mut v, all[i].one, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.w - 60.0), app.look.BODY, ui.FACE_REGULAR, c.text) }
+                    }
+                }
+            }
+            v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Sharing { msg: .ShareWheel { dy } }), .RevealRow { row } => ui.Reply.Send(.Sharing { msg: .ShareRow { row } }), _ => ui.Reply.Pass } }
+            v.no_tab_stop()
+        }
+        leave_lines(s, mut v, c)
+    }
+}

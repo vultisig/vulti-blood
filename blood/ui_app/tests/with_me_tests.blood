@@ -1,0 +1,208 @@
+/// What another person shares with this device, on its screens (screens/with_me.blood): with nothing else on the device, and
+/// beside a vault of its own. A is the owner's; C the member's, whose person sits in front of the panels too.
+namespace app.with_me_tests
+
+const T0: u64 = 1766700000
+const PASS: str = "Test-1!amber lamp"
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn yes(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, on: bool) { std.sync.Shared.with_mutex<app.device.Soft, ()>(k, |mut s: app.device.Soft| { s.yes = on }) }
+
+/// A shares two logins, a note and a file, and C has scanned its code.
+fn shared() -> app.auto_tests.Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = app.auto_tests.Three.new(2, false)?
+    app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
+    app.auto_tests.change(mut t.a, "copper.example", T0 + 11)
+    let blobs = provide { app.device.Memory(t.a.f) } { app.share_host_tests.two_files() }
+    let file = app.a11y_tests.item_of("0f0f0f01", "note", "", [])
+    file.item = .None
+    file.file = .Some(vault.entry.FileRef { label: "Lamp letter", ..blobs[0].clone() })
+    let note = app.a11y_tests.item_of("0f0f0f02", "note", "Garden gate", [])
+    std.text.zeroize(mut note.notes)
+    note.notes = "third stone"
+    provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { assert try { t.a.w.s.open.save_all([file, note], T0 + 12)?; true } catch { app.call.Fault { .. } => false } }
+    t.a.w.s.fill()
+    let s = app.joined_tests.state(t.a)
+    s.ids = [app.joined_tests.id_of(t.a, "elm.example"), app.joined_tests.id_of(t.a, "copper.example"), "0f0f0f01", "0f0f0f02"]
+    assert app.joined_tests.set(mut t.a, s)
+    app.joined_tests.share(mut t, true)
+    t.c.w.send(.Done)
+    t.rounds(1)
+    t
+}
+
+/// What Get found, the passwords and whose they are.
+fn found(w: app.walk.Walk) -> str { let t = ""; if w.s.got is .Some(all) { for f in all { t.push("${f.password}${if f.shared { " shared" } else { "" }};") } }; t }
+
+fn get(mut w: app.walk.Walk, site: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    w.s.fields[app.GET].set("")
+    w.s.drop_found()
+    assert w.type_into("Site, App or File", site) == ""
+    w.send(.Get)
+    w.settle()
+}
+
+test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = shared()?
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        provide { app.files_tests.Person(t.c.f), app.Inline(waiting), app.device.Memory(t.c.f), app.device.Guarded(t.c.k), app.device.Scrap(paper), app.link.Wire(t.wire, "Phone C"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            // At rest: Get leads, Add vault is a word, there is nothing to unlock.
+            let h = seen(mut t.c.w)
+            assert has(h, "AXButton Add vault") && has(h, "AXButton Scan") && !h.contains("Unlock\n") && h.contains("Site, App or File") && h.contains("AXButton Inbox") && say(app.layout.everywhere(mut t.c.w))
+            // + has a login alone: an item needs a vault of its own.
+            assert t.c.w.press("Add") == ""
+            let m = seen(mut t.c.w)
+            assert has(m, "AXMenuItem Login") && !m.contains("AXMenuItem Card") && !m.contains("AXMenuItem File")
+            t.c.w.send(.Escape)
+            t.c.w.send(.AddItem { kind: "card" })
+            t.c.w.send(.Items { msg: .PickFile })
+            assert t.c.w.s.sheet == .None && !t.c.w.s.items.picking
+
+            get(mut t.c.w, "elm.example")
+            let g = seen(mut t.c.w)
+            assert has(g, "AXHeading elm.example") && has(g, "AXStaticText Shared") && g.contains("Shared by Mac A") && has(g, "AXButton Leave") && say(app.layout.everywhere(mut t.c.w))
+            // An Edit goes to the owner, and is here at once.
+            assert t.c.w.press("Edit") == "" && !seen(mut t.c.w).contains("Save to")
+            assert t.c.w.type_into("Password", "Test-2!cedar lamp") == "" && t.c.w.press("Save") == ""
+            t.c.w.settle()
+            assert t.c.w.s.sheet == .None && t.c.w.s.notice == "Saved. Mac A gets it at their next unlock." && app.member.queued().len() == 1
+            get(mut t.c.w, "elm.example")
+            assert found(t.c.w) == "Test-2!cedar lamp shared;" && !app.stored.has_main()
+
+            // The note: its form, and what is new of it to the owner by its id; the one here stays as it is.
+            get(mut t.c.w, "garden")
+            assert has(seen(mut t.c.w), "AXHeading Garden gate") && t.c.w.press("Edit") == ""
+            assert has(seen(mut t.c.w), "AXHeading Edit Note") && say(app.layout.everywhere(mut t.c.w))
+            // Nothing changed: nothing is sent.
+            assert t.c.w.press("Save") == ""
+            t.c.w.settle()
+            assert t.c.w.s.sheet == .None && app.member.queued().len() == 1
+            assert t.c.w.press("Edit") == "" && t.c.w.type_into("Text", "fourth stone") == "" && t.c.w.press("Save") == ""
+            t.c.w.settle()
+            assert t.c.w.s.sheet == .None && app.member.queued().len() == 2 && t.c.w.s.error.is_empty()
+
+            // The file: no unlock is asked for.
+            get(mut t.c.w, "Lamp letter")
+            t.c.w.settle()
+            let f = seen(mut t.c.w)
+            assert f.contains("shared.txt") && has(f, "AXButton Open") && has(f, "AXButton Save…") && !f.contains("Unlock to open") && say(app.layout.everywhere(mut t.c.w))
+            assert t.c.w.press("Open") == ""
+            t.c.w.settle()
+            assert t.c.w.s.items.looking && app.device.Disk.read("looks/shared.txt") == .Some(std.bytes.of_str("made-up file, shared"))
+            // Shown, it cannot be: said, and the copy is gone.
+            assert app.device.Disk.write("panel/looked", [])
+            t.c.w.settle()
+            assert app.device.Disk.names("looks").is_empty() && seen(mut t.c.w).contains("No preview. Use Save…")
+            assert t.c.w.press("Save…") == ""
+            t.c.w.settle()
+            assert app.device.Disk.read("files/shared.txt") == .Some(std.bytes.of_str("made-up file, shared")) && !t.c.w.s.items.busy
+            // Not here yet: both are off, and whom it waits for is said.
+            for n in app.device.Disk.names("member/blobs") { app.device.Disk.remove("member/blobs/$n") }
+            t.c.w.s.todo.push(.Sharing { work: .Meet })
+            t.c.w.settle()
+            let a = seen(mut t.c.w)
+            assert has(a, "AXButton Open (disabled)") && has(a, "AXButton Save… (disabled)") && a.contains("It arrives when Mac A has Vulti open")
+
+            // Leave: asked first. No keeps it all.
+            assert t.c.w.press("Leave") == ""
+            assert has(seen(mut t.c.w), "AXHeading Remove the shared logins from this device?") && say(app.layout.everywhere(mut t.c.w))
+            t.c.w.send(.Cancel)
+            assert t.c.w.s.sheet == .None && t.c.w.s.got.is_some() && t.c.w.s.sharing.ship.is_some()
+            t.c.w.send(.Sharing { msg: .Leave })
+            assert t.c.w.s.todo.is_empty() && t.c.w.press("Leave") == "" && t.c.w.press("Leave") == ""
+            t.c.w.settle()
+            for n in ["vault.bin", "quick.bin", "package.bin", "membership.json"] { assert app.device.Disk.read("main/member/$n").is_none() }
+            let z = seen(mut t.c.w)
+            assert t.c.w.s.sharing.ship.is_none() && app.member.queued().is_empty() && !z.contains("Site, App or File") && has(z, "AXButton Add vault")
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// C's app with a vault of its own on the same disk.
+fn beside(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Stdio } fails { app.call.Fault } {
+    let (w, o) = app.locked_tests.home()?
+    w.settle()
+    assert w.s.has_main && w.s.sharing.ship.is_some() && has(seen(mut w), "AXButton Unlock") && !seen(mut w).contains("AXButton Add vault")
+    get(mut w, "copper.example")
+    let l = seen(mut w)
+    assert l.contains("x, copper.example, Shared") && l.contains("bob, copper.example") && !l.contains("bob, copper.example, Shared") && !l.contains("Shared by") && say(app.layout.everywhere(mut w))
+    w.s.fields[app.GET].set("")
+    w.s.drop_found()
+    // To the vault by default.
+    assert w.press("Add") == "" && w.press("Login") == ""
+    let f = seen(mut w)
+    assert f.contains("Save to") && f.contains("My vault") && f.contains("Shared by Mac A") && say(app.layout.everywhere(mut w))
+    assert w.type_into("Site", "mine.example") == "" && w.type_into("Password", PASS) == "" && w.press("Save") == ""
+    w.settle()
+    assert app.inbox.waiting() == 1 && app.member.queued().is_empty() && w.s.notice == "Saved. Joins the vault at next unlock."
+    // To the owner: the person says no first, and nothing is anywhere.
+    assert w.press("Add") == "" && w.press("Login") == "" && w.press("Shared by Mac A") == ""
+    assert w.type_into("Site", "theirs.example") == "" && w.type_into("Password", PASS) == ""
+    yes(k, false)
+    assert w.press("Save") == ""
+    w.settle()
+    assert w.s.form_locked() && app.member.queued().is_empty()
+    yes(k, true)
+    assert w.press("Save") == ""
+    w.settle()
+    assert app.member.queued().len() == 1 && w.s.notice == "Saved. Mac A gets it at their next unlock."
+    // Each is in its own store alone.
+    get(mut w, "theirs.example")
+    assert found(w) == "$PASS shared;"
+    get(mut w, "mine.example")
+    assert found(w) == "$PASS;"
+    assert app.device.Disk.read("settings/saveTo.shared") == .Some(std.bytes.of_str("1"))
+    w.s.fields[app.GET].set("")
+    w.s.drop_found()
+    // The next app has the choice, the vault's items have none.
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    s.load()
+    let x = app.screens_tests.walk(move s)
+    x.settle()
+    assert x.s.sharing.to_shared && x.press("Add") == "" && x.press("Secure note") == "" && !seen(mut x).contains("Save to")
+    x.s.close()
+
+    // Open: the pill, the check, the names alone; what is typed in Search is looked for in them.
+    app.opened(mut w.s, move o, 0)
+    w.settle()
+    assert w.s.open.there() && has(seen(mut w), "AXButton with me") && say(app.layout.everywhere(mut w))
+    yes(k, false)
+    assert w.press("with me") == ""
+    w.settle()
+    assert !w.s.sharing.with_me_on && w.s.sharing.with_me.is_none()
+    yes(k, true)
+    assert w.press("with me") == ""
+    w.settle()
+    let p = seen(mut w)
+    assert w.s.sharing.with_me == .Some(["copper.example", "elm.example", "Garden gate", "Lamp letter"]) && has(p, "AXStaticText elm.example") && has(p, "AXStaticText Lamp letter") && p.contains("Shared by Mac A") && !p.contains("bob") && !p.contains("third stone") && say(app.layout.everywhere(mut w))
+    assert w.type_into("Search", "GARDEN") == ""
+    let q = seen(mut w)
+    assert has(q, "AXStaticText Garden gate") && !has(q, "AXStaticText elm.example")
+    for row in [0u64, 7, std.u64.MAX] { w.send(.Sharing { msg: .ShareRow { row } }) }
+    assert w.type_into("Search", "nowhere") == "" && has(seen(mut w), "AXStaticText None found")
+    w.s.close()
+}
+
+test "beside a vault of its own: Save to, kept for the next one, each into its own place; with me in the open vault" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = shared()?
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        provide { app.files_tests.Person(t.c.f), app.Inline(waiting), app.device.Memory(t.c.f), app.device.Guarded(t.c.k), app.device.Scrap(paper), app.link.Wire(t.wire, "Phone C"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let went: Result<(), app.call.Fault> = try { beside(t.c.k)? }
+            if went is .Err(e) { why(e) }
+        }
+        t.end()
+    } catch { e => why(e) } }
+}

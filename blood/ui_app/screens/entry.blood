@@ -151,6 +151,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
         .Item { kind, .. } => sheet(mut v, 460.0, c) { mut v =>
+            if s.edits_found() { app.look.guide(mut v, s.words.with("Edit {0}", [s.t("Note")]), "", c) }
             v.scroll("rows", ui.Box { h: .Hug, max_h: rows_high(s), gap: 8.0 }) { mut v => item_rows(s, mut v, kind, c) }
             sheet_buttons(s, mut v, "Save", .Link, s.can_save(), c, .Save)
         },
@@ -177,6 +178,7 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
     let locked = !s.open.there()
+    save_to(s, mut v, c)
     if s.edits_found() { plain_row(mut v, "site", s.t("Site"), s.fields[SITE].value, c) } else { plain(s, mut v, SITE, s.t("Site"), c) }
     plain(s, mut v, USER, s.t("Username"), c)
     secret(s, mut v, PASSWORD, s.t("Password"), "", 34.0, false, true, c)

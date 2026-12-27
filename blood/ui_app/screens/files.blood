@@ -107,7 +107,7 @@ fn peek_box(s: App, mut v: ui.View<Msg>, f: vault.entry.FileRef, tall: f32, c: a
 
 /// The panel for a file to add (`AppModel.pickedFile`). One at a time.
 fn pick_file(mut s: App) {
-    if !(s.open.there() || s.at_locked_home()) || s.sheet != .None || s.items.busy || s.items.picking { return }
+    if !(s.open.there() || (s.at_locked_home() && s.has_main)) || s.sheet != .None || s.items.busy || s.items.picking { return }
     s.items.picking = true
     s.ask(.Vault, .Open { ask: ui_shell.panel.Ask {}, most: blob.MAX_FILE }, .Items { wanted: .File })
 }

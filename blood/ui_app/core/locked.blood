@@ -4,7 +4,9 @@
 namespace app.locked
 
 /// SECRET: `wipe` it. A file's entry, and each of `photos`, names a blob that is in the store already.
-pub struct Save { e: vault.entry.Entry, photos: Vec<vault.entry.FileRef> = [], reason: str, now: u64 }
+pub struct Save { e: vault.entry.Entry, photos: Vec<vault.entry.FileRef> = [], reason: str, now: u64
+    /// For the person whose logins are shared with this device, and not this device's own vault.
+    shared: bool = false }
 
 pub fn Save.wipe(mut w: Save) {
     app.session.wipe_entry(mut w.e)
@@ -14,7 +16,8 @@ pub fn Save.wipe(mut w: Save) {
 /// The reason the person is asked with: "Add name.example", as the Swift says it for a change too.
 pub fn reason(e: vault.entry.Entry, words: app.words.Words) -> str {
     let name = if e.file is .Some(f) { f.name.clone() } else if e.item is .Some(it) { app.inbox.title_of(it) } else { app.browse.site(e.host) ?? e.host.clone() }
-    words.with("Add {0}", [name])
+    // An edit of a note that somebody shared (`lockedNoteEdit`).
+    words.with(if e.edit_of.is_some() && e.item.is_some() { "Save {0}" } else { "Add {0}" }, [name])
 }
 
 /// On a job's thread. False: the person said no. Then, and when it fails, nothing of it is kept, nor its blobs.
@@ -32,17 +35,22 @@ pub fn keep(mut w: Save) -> bool needs { app.device.Disk, app.device.Keys, key_s
 
 fn kept(mut w: Save, mut queued: bool) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let login = w.e.item.is_none() && w.e.file.is_none()
+    // Theirs is a login, or an edit of a note that they shared (`lockedNoteEdit`): nothing else.
+    if w.shared && !login && !(w.e.edit_of.is_some() && w.e.item.is_some() && w.photos.is_empty()) { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+    let file = if w.shared { app.member.STORE } else { app.quick.STORE }
     let host = if login { app.browse.site(w.e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } } } else { "" }
     if !app.device.Keys.person(w.reason) { return false }
+    // A package that waits would replace the store without this save (`applyPending`).
+    if login { let _ = if w.shared { app.member.refresh() } else { app.brought.refresh() } }
     // The key's part before anything is written: refused, nothing is. A store that cannot be read or grown holds no save up.
-    let store: Option<Vec<u8>> = if login { try { .Some(with_login(host, w.e)?) } catch { e => { if e.tag == 7 { fail e }; .None } } } else { .None }
+    let store: Option<Vec<u8>> = if login { try { .Some(with_login(file, host, w.e)?) } catch { e => { if e.tag == 7 { fail e }; .None } } } else { .None }
     let to = app.device.Keys.public()
     if !w.photos.is_empty() { photos_first(mut w, to, mut queued)? }
-    let _ = app.inbox.add(w.e, to, w.now)?
+    let _ = app.inbox.add_in(if w.shared { app.inbox.MEMBER } else { "main" }, w.e, to, w.now)?
     queued = true
-    if store is .Some(b) { let _ = app.device.Disk.write(app.quick.STORE, b) }
-    // A file's is not recorded (QuickTier.swift:600).
-    if w.e.file.is_none() {
+    if store is .Some(b) { let _ = app.device.Disk.write(file, b) }
+    // A file's is not recorded (QuickTier.swift:600), nor what is for another person (660, 693).
+    if w.e.file.is_none() && !w.shared {
         let site = if w.e.item is .Some(it) { app.inbox.title_of(it) } else { host }
         let _ = app.lockbox.record(if w.e.edit_of.is_some() { "edit" } else { "add" }, site, "", [], w.now)
     }
@@ -75,7 +83,7 @@ fn photos_first(mut w: Save, to: [u8], mut queued: bool) needs { app.device.Disk
 }
 
 /// The quick store with this login in it, or in the place of the one it changes (`upsert`, `upsertEdit`): not written yet.
-fn with_login(host: str, e: vault.entry.Entry) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+fn with_login(file: str, host: str, e: vault.entry.Entry) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let room = 256 + e.username.len() + e.password.len() + e.notes.len()
     if e.totp is .Some(t) { room += t.secret.len() + t.issuer.len() + t.account.len() }
     let c = std.bytes.Bytes.with_capacity(room)
@@ -89,7 +97,7 @@ fn with_login(host: str, e: vault.entry.Entry) -> Vec<u8> needs { app.device.Dis
     mac.wire.put_flag(mut c, false)
     mac.wire.put_flag(mut c, false)
     mac.wire.put_text(mut c, "")
-    let s = app.fill.store()?
+    let s = if app.device.Disk.read(file) is .Some(b) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_from_bytes(b, mut out))? } else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_new(mut out))? }
     defer app.call.end(s)
     let w = if e.edit_of is .Some(was) { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_edit_begin(s, host, was, c, mut out))? }
         else { app.call.made(|mut out| mac.quick.vb_mac_quick_store_upsert_begin(s, host, c, mut out))? }

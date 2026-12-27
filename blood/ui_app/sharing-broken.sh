@@ -195,6 +195,20 @@ panel: a backup that was not saved counts~app/groups/sharing.blood~s/^          
 panel: an automatic backup that failed is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || /s.sharing.auto_failed = false \&\& /~the page: a backup, a restore
 roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }$/    if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } }/~the app's other writers
 relay: uses are taken without the lock~app/core/relay.blood~s/^    app.device.Disk.alone(FILE) { took = take_uses_(new, own, now) }$/    took = take_uses_(new, own, now)/~the app's other writers
+mine: a save for the owner goes into the vault too~app/core/locked.blood~s/if w.shared { app.inbox.MEMBER } else { "main" }/"main"/~only shared logins here
+mine: Get does not find what was saved for the owner~app/core/locked.blood~s/let file = if w.shared { app.member.STORE } else { app.quick.STORE }/let file = app.quick.STORE/~beside a vault of its own
+mine: Save to is not looked at~app/screens/with_me.blood~s/!s.has_main || s.sharing.to_shared }/!s.has_main }/~beside a vault of its own
+mine: Save to is forgotten~app/groups/sharing.blood~s/s.sharing.to_shared = app.kept_number("saveTo.shared") == .Some(1)/()/~beside a vault of its own
+mine: a login of the vault is marked as shared~app/screens/way_in.blood~s/^        if f.shared { found_title(s, mut v, f.site, true, c) }/        if !f.shared { found_title(s, mut v, f.site, true, c) }/~only shared logins here
+mine: an item without a vault~app/screens/locked_forms.blood~s/if !s.at_locked_home() || !s.has_main || /if !s.at_locked_home() || /~only shared logins here
+mine: a note that was not changed is sent~app/work_items.blood~s/if changes.is_empty() { s.close_form(); return }/()/~only shared logins here
+mine: Leave without a word~app/screens/with_me.blood~s/.Leave => if s.sheet == (Sheet.Sharing { sheet: .AskLeave }) {/.Leave => if true {/~only shared logins here
+mine: a file that is not here can be opened~app/screens/with_me.blood~s/^    let here = s.items.here == f.blob$/    let here = true/~only shared logins here
+mine: the names with no check~app/groups/sharing.blood~s/.WithMe { reason, words } => if app.device.Keys.person(reason) {/.WithMe { reason: _, words } => if true {/~beside a vault of its own
+mine: Search is not looked for in the names~app/screens/with_me.blood~s/ if q.is_empty() || n.lower().contains(q)\]/]/~beside a vault of its own
+mine: Send code twice~app/screens/share.blood~s/if code.is_empty() || s.sharing.sending_code || /if code.is_empty() || /~Send code: the
+mine: a menu that did not come is not told~app/groups/sharing.blood~s/s.version += 1; if bad { fail app.call.Fault/s.version += 1; if false { fail app.call.Fault/~Send code: the
+mine: the menu is elsewhere~app/screens/share.blood~s/let y = s.h \* 0.5 + s.share_side() \* 0.5/let y = s.h * 0.5/~Send code: the
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

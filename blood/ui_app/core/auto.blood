@@ -1014,7 +1014,7 @@ fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Dis
     if m.has("tc") || m.has("tcs") { app.member.heard(m, r.pin, s.now); s.sharing.ship = app.member.ship() }
     match m.t() {
         "bye" | "share_denied" | "share_held" => over(mut r)
-        "sync_none" => { app.member.note_updated(s.now); over(mut r); s.version += 1 }
+        "sync_none" => { app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
         "share_package" => {
             // An open device of the owner took them in before it sent this.
             app.member.delivered(r.sent_saves)
@@ -1036,6 +1036,7 @@ fn settle(mut s: app.App, mut r: Run) needs { app.device.Disk, app.link.Link } f
     for _ in 0..r.owed { r.ch.send(app.link.message("share_done"))? }
     r.owed = 0
     app.member.note_updated(s.now)
+    s.sharing.updated = app.member.updated()
     s.version += 1
 }
 

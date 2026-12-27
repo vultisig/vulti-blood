@@ -25,7 +25,7 @@ pub fn close_inbox(mut s: App) {
 /// The Inbox's messages, locked or not. False: it is none of them.
 pub fn inbox_msg(mut s: App, m: app.sharing.Msg, mut c: ui.Cmds<Msg>) -> bool {
     match m {
-        .Inbox => if (s.has_main || s.open.there()) && (s.screen == .Locked || s.screen == .Unlocked) && s.sheet == .None && !s.sharing.inbox_opening {
+        .Inbox => if (s.gets() || s.open.there()) && (s.screen == .Locked || s.screen == .Unlocked) && s.sheet == .None && !s.sharing.inbox_opening {
             s.sharing.inbox_opening = true
             s.todo.push(.Sharing { work: .Inbox })
         }
@@ -228,7 +228,7 @@ fn inbox_pending(s: App, mut v: ui.View<Msg>, i: Inbox, c: app.look.Ink) {
     }
 }
 
-/// `PendingText.lines`, on a Mac. Whose the shared logins are is known once Sharing is here: "their owner" till then.
+/// `PendingText.lines`, on a Mac. 
 pub fn App.pending_lines(s: App, own: bool, shared: bool) -> Vec<str> {
     let out: Vec<str> = []
     if own {
@@ -236,7 +236,7 @@ pub fn App.pending_lines(s: App, own: bool, shared: bool) -> Vec<str> {
         out.push(s.t(if s.main_one { "Open the vault with your key to save them." } else { "Unlock with one of your other devices to save them." }))
     }
     if shared {
-        let from = s.t("their owner")
+        let from = if s.sharing.ship.is_some() { s.shares_from() } else { s.t("their owner") }
         out.push(s.words.with("Saved for {0}.", [from.clone()]))
         out.push(s.words.with("{0} gets them at their next unlock.", [from]))
     }

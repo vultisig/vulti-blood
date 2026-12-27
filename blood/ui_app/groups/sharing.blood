@@ -116,6 +116,18 @@ pub struct State {
     unjoined: Vec<app.joined.Guest> = []
     ship: Option<app.member.Ship> = .None
     with_me: Option<Vec<str>> = .None
+    /// Its pill is on; it is being opened; there is no package to open.
+    with_me_on: bool = false
+    with_me_opening: bool = false
+    with_me_gone: bool = false
+    /// When what is shared was last brought up to date, that as text, and what the text is of.
+    updated: u64 = 0
+    updated_said: str = ""
+    updated_of: u64 = 0
+    /// "Save to": the shared logins and not this device's own vault. Kept for the next one.
+    to_shared: bool = false
+    /// The system's share menu is open for the code.
+    sending_code: bool = false
     /// Automatic sync (core/auto.blood).
     auto: app.auto.Auto = app.auto.Auto {}
 }
@@ -134,6 +146,8 @@ pub struct State {
     AskRemove { id: str }
     /// "Export every password in plain text?"
     AskCsv
+    /// "Remove the shared logins from this device?"
+    AskLeave
     /// "CSV saved": to the Trash, or kept.
     CsvSaved
     /// Import passwords: what will be added.
@@ -194,10 +208,17 @@ pub enum Msg {
     /// Show share code; the code as text; Share or Don't.
     ShareCode
     CopyShare
+    SendCode
     AnswerShare { yes: bool }
     ShareWheel { dy: f32 }
     ShareRow { row: u64 }
     ReplaceCancel
+    // What another person shares with this device (screens/with_me.blood).
+    AskLeave
+    Leave
+    SaveTo { shared: bool }
+    OpenShared { look: bool }
+    WithMe
     // The Inbox: opened, closed, all of Recent Activity, and the home's own Unlock and Scan.
     Inbox
     InboxDone
@@ -210,7 +231,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -275,6 +296,10 @@ pub enum Job {
     Boxes { unlocked: u64, boxes: Vec<(u8, Vec<u8>)> }
     /// What a member is given, sealed to it. SECRET.
     Pack { pack: app.share.Pack }
+    /// A file that another person shares, opened: to look at, or to save. SECRET.
+    OpenShared { file: vault.entry.FileRef, look: bool }
+    /// The names of what is shared with this device, after the user check.
+    WithMe { reason: str, words: app.words.Words }
 }
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
@@ -325,6 +350,11 @@ pub enum Answer {
     TookShared { took: app.joined.Took }
     NotTaken { n: u64, fault: app.call.Fault }
     NotPacked { n: u64, fault: app.call.Fault }
+    /// SECRET.
+    SharedFile { name: str, data: Vec<u8>, of: str, look: bool }
+    NoSharedFile { fault: app.call.Fault }
+    /// The person said no (None); or the names, None with no package to open.
+    WithMe { yes: bool, names: Option<Vec<str>> }
 }
 
 pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share | .ShareFiles { .. } => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
@@ -338,7 +368,7 @@ fn begin(mut s: app.App, move d: Do) {
 
 /// One message: changes the state alone. No file, no key, nothing slow; no index that was not looked at.
 pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
-    if app.inbox_msg(mut s, m, mut c) { return }
+    if app.inbox_msg(mut s, m, mut c) || app.with_me_msg(mut s, m) { return }
     if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false })) && s.asks.is_empty() { s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
@@ -371,7 +401,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -390,6 +420,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             if t.is_empty() { return }
             if s.clip is .Some(clip) { if app.typed.holds(clip, t) { c.copy_secret(clip, app.SECRET_FOR); s.copied = "share/code"; s.copies += 1; c.after(std.time.Duration { ns: app.COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies }) } }
         }
+        .SendCode => app.send_share_code(mut s),
         .AnswerShare { yes } => if s.screen is .Sharing { screen } { if (screen is .ShareAsk { .. }) && s.sharing.share.said.is_none() {
             s.sharing.share.said = .Some(yes)
             if yes { s.screen = .Sharing { screen: .Share } }
@@ -419,6 +450,8 @@ pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
         .Import => { if s.sharing.busy { return false }; drop_plan(mut s) }
         .CsvSaved => { if s.sharing.busy { return false }; keep_csv(mut s) }
         .AskCsv | .AskRemove { .. } => (),
+        // The locked home and what Get found stay.
+        .AskLeave => { s.sheet = .None; return false }
         // The locked home stays as it is under it, what is typed there too.
         .Inbox => { app.close_inbox(mut s); return false }
     }
@@ -436,7 +469,17 @@ pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, wh
 pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match d {
         // AutoFill may have taken a package meanwhile.
-        .Unsynced => { s.count_unsynced(); s.sharing.ship = app.member.ship(); app.member.prune(); return }
+        .Unsynced => {
+            s.count_unsynced()
+            s.sharing.ship = app.member.ship()
+            s.sharing.updated = app.member.updated()
+            s.sharing.to_shared = app.kept_number("saveTo.shared") == .Some(1)
+            app.member.prune()
+            return
+        }
+        .Leave => { app.leave_sharing(mut s); return }
+        .SaveTo => { let _ = app.host.Host.now(.Keep { key: "saveTo.shared", value: if s.sharing.to_shared { 1 } else { 0 } }); return }
+        .WithMe => { if s.open.there() { let _ = s.start(.Vault, .Sharing { job: .WithMe { reason: s.t("Show shared sites"), words: s.words.clone() } }) }; return }
         .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
         .Synced { id, name } => {
             if !s.open.there() || s.open.stored.decoy { return }
@@ -522,7 +565,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -609,6 +652,13 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             let went: Result<app.share.Packed, app.call.Fault> = try app.share.packed(move pack)
             match move went { .Ok(packed) => .Packed { packed }, .Err(e) => .NotPacked { n, fault: e } }
         }
+        .OpenShared { file, look } => {
+            let f = move file
+            defer app.session.wipe_file(mut f)
+            let went: Result<Vec<u8>, app.call.Fault> = try { app.member.open_blob(f)? }
+            match move went { .Ok(data) => .SharedFile { name: f.name.clone(), data, of: f.blob.clone(), look }, .Err(fault) => .NoSharedFile { fault } }
+        }
+        .WithMe { reason, words } => if app.device.Keys.person(reason) { .WithMe { yes: true, names: app.member.names(words)? } } else { .WithMe { yes: false, names: .None } }
         .Boxes { unlocked, boxes } => {
             let events: Vec<std.bytes.Bytes> = []
             // One that does not open says nothing of the others.
@@ -645,6 +695,25 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
     if a is .TookShared { .. } { if move a is .TookShared { took } { let went: Result<(), app.call.Fault> = try app.joined.land(mut s, took); if went is .Err(e) { app.joined.not_taken(mut s, took.n, e) } }; return }
     if a is .NotTaken { .. } { if move a is .NotTaken { n, fault } { app.joined.not_taken(mut s, n, fault) }; return }
     if a is .NotPacked { .. } { if move a is .NotPacked { n, fault } { app.share.not_packed(mut s, n, fault) }; return }
+    if a is .SharedFile { .. } {
+        if move a is .SharedFile { name, data, of, look } {
+            if look { app.look_out(mut s, move name, move data, of)?; return }
+            if s.items.here != of { let d = move data; d.zeroize(); s.items.busy = false; return }
+            app.save_out(mut s, move name, move data)
+        }
+        return
+    }
+    if a is .NoSharedFile { .. } { s.items.busy = false; if move a is .NoSharedFile { fault } { fail fault }; return }
+    if a is .WithMe { .. } {
+        s.sharing.with_me_opening = false
+        if move a is .WithMe { yes, names } {
+            if !yes { s.sharing.with_me_on = false } else { s.sharing.with_me_gone = names.is_none(); s.sharing.with_me = .Some(names ?? []) }
+            app.fit_with_me(mut s)
+            s.lay_out()
+            s.version += 1
+        }
+        return
+    }
     if a is .Boxes { .. } {
         if move a is .Boxes { unlocked, events } {
             let changed = false
@@ -689,7 +758,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
     }
 }
 
@@ -705,8 +774,9 @@ pub fn drop_answer(move a: Answer) {
         .NotRenewed { restoring, .. } => { let r = move restoring; r.end() }
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
+        .SharedFile { data, .. } => { let d = move data; d.zeroize() }
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
-        .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } => (),
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
     }
 }
 
@@ -730,7 +800,7 @@ pub fn close(mut s: app.App) {
     let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
     let (unjoined, ship) = (std.mem.replace(mut s.sharing.unjoined, []), std.mem.replace(mut s.sharing.ship, .None))
     let (left, finishing, unrenamed, unshared) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []), std.mem.replace(mut s.sharing.unshared, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, unjoined: move unjoined, ship: move ship, updated: s.sharing.updated, to_shared: s.sharing.to_shared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -740,6 +810,7 @@ pub fn stopped(mut s: app.App) {
     if !s.open.there() { s.sharing.after = []; s.sharing.busy = false; s.sharing.inbox_opening = false }
     leave(mut s)
     s.sharing.replacing = .None
+    s.sharing.sending_code = false
 }
 
 /// The runs with other devices, off the screen.
@@ -763,6 +834,13 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if s.saving() { return }
     s.dress()
     app.auto.turn(mut s)
+    app.tend_shared_file(mut s)
+    if s.sharing.updated != s.sharing.updated_of {
+        s.sharing.updated_of = s.sharing.updated
+        s.sharing.updated_said = app.host.Host.now(.Time { at: s.sharing.updated.to_i64() }).text()
+        s.version += 1
+    }
+    if s.sharing.with_me_on && s.sharing.ship.is_none() { s.sharing.with_me_on = false; s.lay_out(); s.version += 1 }
     app.link.Link.keep(s.sessions())
     // Delete vault took what waited for it as well.
     if !s.has_main && s.sharing.unsynced > 0 { s.count_unsynced() }
@@ -804,7 +882,7 @@ pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setu
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
-    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_ask_remove(s, mut v, id, c) }
+    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_ask_remove(s, mut v, id, c), .AskLeave => app.draw_ask_leave(s, mut v, c) }
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
@@ -822,8 +900,8 @@ pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 }
 
 /// The lines over the list, and how high they are.
-pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_banners(s, mut v, c) }
-pub fn over_list(s: app.App) -> f32 { s.banners_height() }
+pub fn draw_over_list(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { app.draw_banners(s, mut v, c); app.draw_with_me_pill(s, mut v, c) }
+pub fn over_list(s: app.App) -> f32 { s.banners_height() + if s.sharing.ship.is_some() { app.PILL_ROW } else { 0.0 } }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
 pub enum Wanted {
@@ -838,6 +916,8 @@ pub enum Wanted {
     Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
     /// The emergency key's picture or code as a file; and an image that was chosen.
     KeySaved, Image
+    /// The code was given to the system's share menu.
+    SentCode
 }
 /// An image is read whole up to this.
 const IMAGE_MOST: u64 = 1 << 26
@@ -896,7 +976,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RestoreFile | .KeySaved | .Image => app.host.wipe(move a)
+        .Nothing | .Notify | .RestoreFile | .KeySaved | .Image | .SentCode => app.host.wipe(move a)
     }
     false
 }
@@ -905,6 +985,8 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move w {
         .Nothing => app.host.wipe(move a)
+        // Sent or closed: nothing is said. A menu that did not come is.
+        .SentCode => { let bad = a is .Failed; app.host.wipe(move a); s.sharing.sending_code = false; s.version += 1; if bad { fail app.call.Fault { tag: app.call.OTHER, why: "" } } }
         // The person was asked, whatever the answer is; else it is asked again the next time the app runs.
         .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
         // No key and no picture of one stays in the app for it.

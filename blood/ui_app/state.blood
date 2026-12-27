@@ -762,7 +762,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Setup { devices } => s.devices = devices,
         .Submit => submit(mut s, mut c),
         .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
-        .Get => { if s.screen == .Locked && s.has_main && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.notice = ""; s.todo.push(.Get) } }
+        .Get => { if s.screen == .Locked && s.gets() && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.notice = ""; s.todo.push(.Get) } }
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
         .AddDevice => if s.can_add_device() { s.path = []; s.todo.push(.AddDevice) },
@@ -800,7 +800,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Edit { at, change } => {
             if at >= FIELDS { return }
             if s.fields[at].apply_change(change) is .Changed {
-                if at == SEARCH { s.anew() }
+                if at == SEARCH { s.anew(); if s.sharing.with_me_on { fit_with_me(mut s) } }
                 if at == GET && s.fields[GET].value.trim() != s.asked { s.drop_found() }
             }
         }

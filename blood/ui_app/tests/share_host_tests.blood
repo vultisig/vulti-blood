@@ -118,7 +118,7 @@ test "a new person's device: the code, Share, the package it opens, a file, and 
         let code = show(mut t, 100)
         let x = app.backup_tests.seen(mut t.w)
         assert kind(t) == "sharing" && x.contains("AXHeading Scan with their device") && x.contains("AXImage Vulti code") && x.contains("Keep this open until they answer.") && !x.contains(code)
-        assert purpose(code) == app.share.SHARE && say(app.layout.everywhere(mut t.w)) && t.w.press("Copy code") == "" && t.w.press("Send code…") == "disabled"
+        assert purpose(code) == app.share.SHARE && say(app.layout.everywhere(mut t.w)) && t.w.press("Copy code") == "" && x.contains("AXButton Send code…\n")
         assert e.scan(code, t.f)
         t.turn(101)
         assert kind(t) == "working" && t.w.s.sharing.share.code() == "" && e.finish(t.f)
@@ -288,3 +288,51 @@ pub fn two_files() -> Vec<vault.entry.FileRef> needs { app.device.Disk, std.sys.
     out
 }
 fn logins(t: app.backup_tests.Stage) -> u32 { let n: u32 = 0; for e in t.w.s.open.contents.entries { if e.item.is_none() && e.file.is_none() && !e.host.is_empty() { n += 1 } }; n }
+
+/// Two rounds of work, with the system that `table` plays.
+fn asked(mut t: app.backup_tests.Stage, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.host.Told(table), app.Inline(waiting), app.device.Memory(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } { for _ in 0..3 { app.work(mut t.w.s) } }
+}
+
+test "Send code: the system's menu gets the code once, at the button; sent or closed says nothing, and one that did not come is told" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        let code = show(mut t, 100)
+        // The menu's place is the button's own, near enough to point at it.
+        for size in [(460.0f32, 600.0f32), (900.0, 700.0), (460.0, 1200.0), (1600.0, 900.0)] {
+            t.w.resize(size.0, size.1)
+            t.w.draw()
+            let r = app.layout.place(t.w, "Send code…") ?? ui.Rect { x: -999.0, y: -999.0, w: 0.0, h: 0.0 }
+            let p = t.w.s.send_spot()
+            let (dx, dy) = (p.x + p.w / 2.0 - (r.x + r.w / 2.0).to_f64(), p.y + p.h / 2.0 - (r.y + r.h / 2.0).to_f64())
+            if dx.abs() > 40.0 || dy.abs() > 30.0 { std.sys.Stdio.eprintln("${size.0}x${size.1}: off by $dx, $dy"); assert false }
+        }
+        assert t.w.press("Send code…") == "" && t.w.s.asks.len() == 1
+        // Once: it is open.
+        assert t.w.press("Send code…") == "disabled"
+        t.w.send(.Sharing { msg: .SendCode })
+        assert t.w.s.asks.len() == 1
+        if t.w.s.asks[0].job is .Some(j) { if j is .Share { what, .. } { assert what is .Text { text } && text == code } else { assert false } } else { assert false }
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        let (first, second, third): (ui_shell.jobs.Answer, ui_shell.jobs.Answer, ui_shell.jobs.Answer) = (.Yes, .Cancelled, .Failed)
+        std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut x: app.host.Table| { x.say.push(move first); x.say.push(move second); x.say.push(move third) })
+        for a in 0..3 {
+            if a > 0 { assert t.w.press("Send code…") == "" }
+            asked(mut t, table)
+            assert !t.w.s.sharing.sending_code && t.w.s.asks.is_empty() && kind(t) == "sharing"
+            assert t.w.s.error.is_empty() == (a < 2)
+        }
+        assert std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut x: app.host.Table| -> u64 { let n: u64 = 0; for what in x.asked { if what == "share" { n += 1 } }; n }) == 3
+        t.w.s.error = ""
+        // Left: it is not waited for, and with no code there is nothing to send.
+        t.w.send(.Done)
+        t.w.send(.Sharing { msg: .SendCode })
+        assert t.w.s.asks.is_empty() && !t.w.s.sharing.sending_code
+        t.end()
+    } catch { e => why(e) } }
+}

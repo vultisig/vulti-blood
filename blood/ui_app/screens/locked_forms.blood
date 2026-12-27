@@ -2,12 +2,11 @@
 // (RootView.swift 744 to 1110, `EntryForm.locked` and `ItemForm.locked`, AppModel.swift 2332 to 2370, 2866 to 2885,
 // 3042 to 3075). What is saved waits for the next unlock (core/locked.blood). The forms are the open vault's, less what
 // needs it: no label, no Quick access, no code, no alternate sites; an Edit stays on its site.
-//
-// Not here: "Save to", the logins that somebody shared (`Membership`), with the rest of that.
+// What is for somebody who shares logins with this device goes to them (screens/with_me.blood).
 namespace app
 
 /// At rest, or with a form over it: the home whose vault is locked.
-fn App.at_locked_home(s: App) -> bool { !s.open.there() && s.screen == .Locked && s.has_main }
+fn App.at_locked_home(s: App) -> bool { !s.open.there() && s.screen == .Locked && s.gets() }
 
 /// A form is over the locked home. What it saves waits in the inbox.
 pub fn App.form_locked(s: App) -> bool { s.at_locked_home() && ((s.sheet is .Login { .. }) || (s.sheet is .Item { .. }) || s.sheet == (Sheet.Items { sheet: .File { id: "" } })) }
@@ -28,7 +27,8 @@ fn add_locked(mut s: App) {
 }
 
 fn add_item_locked(mut s: App, kind: str) {
-    if !s.at_locked_home() || s.sheet != .None { return }
+    // An item needs a vault of its own (RootView.swift 807).
+    if !s.at_locked_home() || !s.has_main || s.sheet != .None { return }
     s.close_form()
     s.error = ""
     s.sheet = .Item { id: "", kind: kind.clone() }
@@ -36,7 +36,10 @@ fn add_item_locked(mut s: App, kind: str) {
 }
 
 /// Whether the card of what was found has an Edit: a login with more than its code.
-fn can_edit(f: app.quick.Found) -> bool { f.kind.is_empty() && f.file.is_none() && !(f.username.is_empty() && f.password.is_empty()) }
+fn can_edit(f: app.quick.Found) -> bool { is_their_note(f) || f.kind.is_empty() && f.file.is_none() && !(f.username.is_empty() && f.password.is_empty()) }
+
+/// A note that somebody shared: its Edit goes to them.
+fn is_their_note(f: app.quick.Found) -> bool { f.shared && f.kind == item.NOTE && !f.id.is_empty() }
 
 fn edit_found(mut s: App) {
     if !s.at_locked_home() || s.sheet != .None { return }
@@ -50,8 +53,10 @@ fn edit_found(mut s: App) {
     s.fields[USER].set(f.username)
     let _ = s.typed[PASSWORD].set(f.password)
     let _ = s.typed[NOTES].set(f.notes)
+    let note = is_their_note(f)
     s.was = .Some(move f)
-    s.sheet = .Login { id: "" }
+    s.sheet = if note { .Item { id: "", kind: item.NOTE } } else { .Login { id: "" } }
+    if note { s.item_begins() }
 }
 
 /// What an Edit changes, by the names the vault knows (`changes`): none, and there is nothing to save.
@@ -115,14 +120,14 @@ fn App.keep_locked(mut s: App, move e: vault.entry.Entry, move photos: Vec<vault
     let why = app.locked.reason(x, s.words)
     let edit = x.edit_of.is_some()
     // `.App`: it is saved whatever is on the screen by then, and what waits is counted again.
-    let _ = s.start(.App, .Keep { turn: s.items.scan_turn, edit, save: app.locked.Save { e: move x, photos: move photos, reason: why, now: s.now } })
+    let _ = s.start(.App, .Keep { turn: s.items.scan_turn, edit, save: app.locked.Save { e: move x, photos: move photos, reason: why, now: s.now, shared: s.saves_to_owner() } })
 }
 
 /// It waits in the inbox, or the person said no: the form is as it was.
-fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool) {
+fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool, shared: bool) {
     if !yes { return }
     if s.open.there() { return }
-    s.notice = s.t(if edit { "Saved. Approve it at next unlock." } else { "Saved. Joins the vault at next unlock." })
+    s.notice = if shared { s.words.with("Saved. {0} gets it at their next unlock.", [s.shares_from()]) } else { s.t(if edit { "Saved. Approve it at next unlock." } else { "Saved. Joins the vault at next unlock." }) }
     if turn != s.items.scan_turn { return }
     s.close_form()
     // What was found is out of date.
@@ -132,6 +137,7 @@ fn kept_locked(mut s: App, turn: u64, edit: bool, yes: bool) {
 /// The + under Get, and its menu's kinds: the likeliest first (RootView.swift 801 to 820).
 fn locked_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     menu_item(mut v, "login", s.t("Login"), false, c, .Add)
+    if !s.has_main { return }
     for k in [item.NOTE, item.CARD] { kind_item(s, mut v, k, c) }
     menu_item(mut v, "file", s.t("File"), false, c, .Items { msg: .PickFile })
     for k in item.KINDS { if k.group == k.kind && k.kind != item.NOTE && k.kind != item.CARD { kind_item(s, mut v, k.kind, c) } }

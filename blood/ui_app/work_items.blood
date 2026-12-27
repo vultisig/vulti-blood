@@ -91,6 +91,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     if s.items.busy || s.keeping() { return }
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
+    if s.edits_found() { send_note(mut s)?; return }
     // New photos are sealed first, beside the window; `photos_sealed` comes back here with them.
     if !s.items.photos.is_empty() && s.items.sealed.is_empty() {
         s.items.busy = true
@@ -126,6 +127,22 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     // After Save the list shows the item and opens its detail.
     let then: Then = .Form { turn: s.items.scan_turn, id: e.id.clone(), opens: true }
     if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { s.change_one(e.clone(), move then) } else { save_with_photos(mut s, e.clone(), move then)? }
+}
+
+/// The Edit of a note that somebody shared (`editSharedNoteLocked`): the note as edited goes to them, by its id, with what changed.
+fn send_note(mut s: App) needs { key_shares.Vc } fails { app.call.Fault } {
+    let .Some(f) = s.was else { return }
+    let notes = s.typed[NOTES].text()
+    defer std.text.zeroize(mut notes)
+    let title = if s.untouched(SITE, f.site) { f.site.clone() } else { s.fields[SITE].value.trim().clone() }
+    let changes: Vec<str> = []
+    if title.trim() != f.site.trim() { changes.push("title") }
+    if notes != f.notes { changes.push("notes") }
+    // Nothing changed: the form is done with.
+    if changes.is_empty() { s.close_form(); return }
+    let it = vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: "" }
+    let e = vault.entry.Entry { id: new_id()?, item: .Some(it), notes: notes.clone(), created_at: s.now, updated_at: s.now, edit_of: .Some(f.id.clone()), changes }
+    s.keep_locked(move e, [])
 }
 
 /// The text of a network's join code (`wifiQr`); none for an item that has no name. SECRET: the password is in it.

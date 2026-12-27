@@ -12,8 +12,7 @@ pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.code(mut v, qr, s.t("Vulti code"), s.share_side(), c)
         v.row("as", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
             signed(s, mut v, "copy", "Copy code", if s.copied == "share/code" { "checkmark" } else { "doc.on.doc" }, true, c, .Sharing { msg: .CopyShare })
-            // The system's share menu waits for the `shell` session.
-            signed(s, mut v, "send", "Send code…", "square.and.arrow.up", false, c, .Tick)
+            signed(s, mut v, "send", "Send code…", "square.and.arrow.up", !s.sharing.sending_code, c, .Sharing { msg: .SendCode })
         }
         app.look.hint(mut v, "keep", s.t("Keep this open until they answer."), c)
         say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done)
@@ -21,6 +20,20 @@ pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 /// As `code_side`, with the row under it and a line more.
 fn App.share_side(s: App) -> f32 { std.num.max(std.num.min(280.0, std.num.min(s.w - 84.0, s.h - 380.0)), 160.0) }
+
+/// Where "Send code…" is, for the system's menu: a draw is not told where a row lies, so it is reckoned from the page's own
+/// measures. The row is as far under the middle of the window as the code is half high (tests/with_me_tests.blood holds it to the row).
+fn App.send_spot(s: App) -> ui_shell.show.Spot {
+    let y = s.h * 0.5 + s.share_side() * 0.5
+    ui_shell.show.Spot { x: (s.w * 0.5 + 10.0).to_f64(), y: (y - 13.0).to_f64(), w: 110.0, h: 26.0 }
+}
+/// "Send code…" (`ShareLink`, RootView.swift 257): the code as text to the system's share menu, whose job wipes it.
+pub fn send_share_code(mut s: App) {
+    let code = s.sharing.share.code()
+    if code.is_empty() || s.sharing.sending_code || s.screen != (Screen.Sharing { screen: .ShareCode }) { std.text.zeroize(mut code); return }
+    s.sharing.sending_code = true
+    s.ask(.Run, .Share { what: .Text { text: move code }, at: s.send_spot() }, .Sharing { wanted: .SentCode })
+}
 
 /// A button with its sign before its words (`Label`).
 fn signed(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, on: bool, c: app.look.Ink, move msg: Msg) {

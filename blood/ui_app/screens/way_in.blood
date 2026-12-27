@@ -24,7 +24,8 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
 
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     lattice(s, mut v, c)
-    if s.has_main && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
+    let gets = s.gets()
+    if gets && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
     // As high as the window, and where that is too little it scrolls.
     let high = v.vp().h
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: high, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: 44.0, right: 16.0, bottom: 24.0 } }) { mut v =>
@@ -38,21 +39,24 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
-        if s.has_main { synced_line(s, mut v, c); get_field(s, mut v, c) }
+        if gets { synced_line(s, mut v, c); get_field(s, mut v, c) }
         app.system.taken_line(s, mut v, c)
-        if s.has_main && !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
+        if gets && !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
             if s.has_main { say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .AskUnlock) }
             say_button(s, mut v, "scan", "Scan", .Word, true, c, .Scan)
+            // Get leads here, and Add vault is in Unlock's place (RootView.swift 1008).
+            if s.only_shared() { say_button(s, mut v, "addvault", "Add vault", .Word, true, c, .AskCreate) }
         }
-        if !s.has_main { say_button(s, mut v, "add", "Add vault", .Primary, true, c, .AskCreate) }
+        if !gets { say_button(s, mut v, "add", "Add vault", .Primary, true, c, .AskCreate) }
+        else if s.only_shared() { app.system.help_button(s, mut v, .Unlocking, c) }
         else if app.system.has_help(s, .Unlocking) {
             app.system.hint_help(s, mut v, "needs", s.t(if s.main_one { "Needs your key" } else { "Needs one of your other devices" }), .Unlocking, c)
         }
         app.look.say(mut v, "version", s.system.about.version, app.look.SMALL - 1.0, ui.FACE_REGULAR, c.soft.with_alpha(0.7))
         v.describe_name(s.words.with("Version {0}", [s.system.about.version.clone()]))
     } }
-    if s.has_main { inbox_corner(s, mut v, c) }
+    if gets { inbox_corner(s, mut v, c) }
 }
 
 fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -114,6 +118,7 @@ fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
                         for i in 0..all.len() { found_row(s, mut v, i, all[i], c) }
                     } }
                 }
+                if s.only_shared() { leave_lines(s, mut v, c) }
             } }
         }
     } }
@@ -123,12 +128,14 @@ fn found_row(s: App, mut v: ui.View<Msg>, i: u64, f: app.quick.Found, c: app.loo
     let title = if !f.kind.is_empty() { f.site.clone() } else if f.file is .Some(n) { n.clone() } else if !f.username.is_empty() { f.username.clone() }
         else { s.t(if f.totp.is_some() && f.password.is_empty() { "2FA code" } else { "(no username)" }) }
     let under = if f.kind == "card" { "" } else { f.site.clone() }
-    pressed_row(mut v, i, if under.is_empty() { title.clone() } else { "$title, $under" }, "", ROW, c, .Pick { n: i }) { mut v => two_lines(mut v, title, under, std.num.min(s.w - 80.0, 440.0), c) }
+    pressed_row(mut v, i, "${if under.is_empty() { title.clone() } else { "$title, $under" }}${if f.shared { ", ${s.t("Shared")}" } else { "" }}", "", ROW, c, .Pick { n: i }) { mut v => two_lines(mut v, title, under, std.num.min(s.w - 80.0, 440.0) - if f.shared { 60.0 } else { 0.0 }, c); if f.shared { shared_mark(s, mut v, c); v.decorative() } }
 }
 
 fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) {
+    if f.shared && f.at is .Some(r) { shared_file_card(s, mut v, f.site, r, c); return }
     if can_edit(f) { v.row("edit", ui.Box { justify: .End }) { mut v => say_button(s, mut v, "b", "Edit", .Link, true, c, .EditEntry) } }
-    app.look.section(mut v, "card", f.site, c) { mut v =>
+    app.look.section(mut v, "card", if f.shared { "" } else { f.site }, c) { mut v =>
+        if f.shared { found_title(s, mut v, f.site, true, c) }
         if f.file is .Some(name) { plain_row(mut v, "file", name, "", c) }
         for p in f.fields {
             let hidden = p.0 == "number" || p.0 == "password" || p.0 == "key"
