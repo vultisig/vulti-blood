@@ -19,3 +19,6 @@ and the signing team (243DQ8379V). Build nothing yet: the iOS plan (`reports/ios
 and watchOS 27.2 simulators only (17 devices); an iPhone is paired (iPhone Air reachable), NO Apple Watch is paired;
 team 243DQ8379V has a development identity here, no profile yet for a Vulti Blood iOS or watch id. Four points for
 you at the end of the report (watch pairing, no 17.4 runtime, `/opt/vt/env.sh` missing, new app ids).
+
+**1, added.** The owner to this agent: "you can download what you need" (written into the report). The iOS 17.4
+simulator runtime is being downloaded from Apple; result follows here.

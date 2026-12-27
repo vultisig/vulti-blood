@@ -95,3 +95,12 @@ secret, open the released app or its data.
    or I look in the fork's worktrees when a build entry comes.
 4. The first signed "Vulti Blood" iOS or watch build will register new app ids under 243DQ8379V; say if that
    is covered by decision 31 or needs the owner.
+
+## Added later the same day: downloads
+
+The owner, typed to this agent after reading the above: "you can download what you need". Taken as covering
+what this agent's queue entries need on this Mac (Apple's simulator runtimes and platform support from Xcode, and
+tools a build entry names); not as a word for new crates or dependencies in the product, which stay with the
+coordinating session. First use: Apple's iOS 17.4 simulator runtime (`xcodebuild -downloadPlatform iOS
+-buildVersion 17.4`, at low priority), started; its result is reported under Done when it ends. This answers
+point 2 above.
