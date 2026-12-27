@@ -52,7 +52,7 @@ def entry(id, host="", user="", password="", notes="", file=None, totp=None, pas
 SECRET = {
     "password": "correct horse battery staple, long", "short": "Tr0ub4dor&3-mine", "notes": "what the bank asked: the first dog's name", "past": "the password that was here before it",
     "code": "KRSXG5CTMVRXEZLUKN2HE2LOM5GG64TF", "cvv": "731 is the number on the back of it", "number": "4929 1234 5678 9012 3456 7890 1234", "pin": "2468 and 1357 and 9753 are my pins",
-    "secret": "sk-live-51Habcdefghijklmnopqrstuv", "passphrase": "nine lives of a grey cat at night", "sshkey": "-----BEGIN OPENSSH PRIVATE KEY-----b3Blb", "wifi": "the network's password is this one",
+    "secret": "sk-live-51Hqzjvkwpxbrnmtyhdgslfca", "passphrase": "nine lives of a grey cat at night", "sshkey": "-----BEGIN OPENSSH PRIVATE KEY-----b3Blb", "wifi": "the network's password is this one",
     "file": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b", "note": "a secure note whose text is its secret",
 }
 login = lambda **more: entry("l1", "bank.com", "ann", SECRET["password"], SECRET["notes"], **more)

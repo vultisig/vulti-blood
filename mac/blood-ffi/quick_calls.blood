@@ -69,7 +69,7 @@ fn credential_into(mut i: mac.wire.In, mut c: quick.Credential) -> Option<()> {
     c.notes = i.secret()?
     if i.flag()? { c.passkey = .Some(i.passkey()?) }
     c.recent = i.flag()?
-    c.home = i.text()?
+    c.home = i.secret()?
     .Some(())
 }
 

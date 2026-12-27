@@ -446,10 +446,10 @@ fn asked_in(mut i: mac.wire.In) -> Option<Vec<Asked>> {
     let n = i.count(26)?
     let all: Vec<Asked> = Vec.with_capacity(n)
     for _ in 0..n {
-        let a = Asked { id: i.text()?, host: i.text()?, username: i.text()?, owner_code: i.flag()? }
+        let a = Asked { id: i.text()?, host: i.secret()?, username: i.secret()?, owner_code: i.flag()? }
         if i.flag()? { a.health = .Some(Health { why: i.texts()?, reused: i.u32()?, group: i.u32()?, weak: i.text()?, changed: i.u64()? }) }
         a.kind = i.text()?
-        a.title = i.text()?
+        a.title = i.secret()?
         a.key_type = i.text()?
         all.push(move a)
     }

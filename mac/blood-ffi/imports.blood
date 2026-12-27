@@ -266,9 +266,9 @@ fn import_rows(frame: [u8]) -> Option<Vec<password_import.ImportRow>> {
 }
 
 fn row_into(mut i: mac.wire.In, mut r: password_import.ImportRow) -> Option<bool> {
-    r.title = i.text()?
-    r.url = i.text()?
-    r.username = i.text()?
+    r.title = i.secret()?
+    r.url = i.secret()?
+    r.username = i.secret()?
     r.password = i.secret()?
     r.notes = i.secret()?
     r.otp = i.secret()?

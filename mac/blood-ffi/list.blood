@@ -374,16 +374,26 @@ fn Pieces.find(p: Pieces, q: str, mut hits: Vec<bool>) {
     let from: u64 = 0
     let i: u64 = 0
     while std.text.find_sub_in(p.texts.all, from, p.texts.all.len(), q) is .Some(at) {
-        // The last piece that starts at or before it.
+        // The last piece that starts at or before it. For a letter that is most often the next one or one near it: from
+        // there in steps that double, and then between the last two of them.
+        let end = p.starts.len() - 1
         let low = i
-        let high = p.starts.len() - 1
+        let step: u64 = 1
+        while low + step < end && p.starts[low + step] <= at {
+            low += step
+            step *= 2
+        }
+        let high = std.num.min(low + step, end)
         while high - low > 1 {
             let mid = (low + high) / 2
             if p.starts[mid] <= at { low = mid } else { high = mid }
         }
         i = low
         hits[i] = true
-        from = p.starts[i + 1]
+        i += 1
+        from = p.starts[i]
+        // Nothing is after the last.
+        if i == end { return }
     }
 }
 
@@ -598,7 +608,9 @@ fn group_labels(mut ix: Index, mut keys: Text) {
         let at = LABELS.len()
         for k in 0..LABELS.len() { if label == LABELS[k] { at = k } }
         if at < LABELS.len() { ix.label_group[i] = at.to_u32(); continue }
-        let key = list_model.text.label_key(label.to_owned())
+        let typed = list_model.text.own(label)
+        let key = list_model.text.label_key(typed)
+        std.text.zeroize(mut typed)
         own.push(Own { key: keys.push(key), row: i.to_u32() })
         std.text.zeroize(mut key)
     }

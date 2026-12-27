@@ -64,7 +64,7 @@ fn public_vault(h: u64) -> Option<vault.VaultPublic> { std.hot.try_with_box<vaul
 
 fn In_event(mut i: mac.wire.In) -> Option<actlog.activity.Event> {
     .Some(actlog.activity.Event {
-        id: i.text()?, at: i.u64()?, device: i.byte()?, kind: i.text()?, site: i.text()?, name: i.text()?, count: i.u32()?, in_decoy: i.flag()?,
+        id: i.text()?, at: i.u64()?, device: i.byte()?, kind: i.text()?, site: i.secret()?, name: i.secret()?, count: i.u32()?, in_decoy: i.flag()?,
     })
 }
 

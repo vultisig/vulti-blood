@@ -68,6 +68,8 @@ Every row over 1.00, on either back end:
 | `siteLabels` | 1.06 | 2.24 | 0.2 µs more there; the Mac's came before the timing program was mended (it counted 0.6 µs of its own a call) |
 | `HiddenPicture.hide` | 1.13 | 1.15 | |
 
+**Search on the Mac, found by `../handoff/mac/speed-mac.md`:** in the core alone "mail" 1.13 and "a" 1.44 at 10,000 logins, 1.48 and 1.46 at 1,000. After each hit `Pieces.find` halved all the rows still to come to find the one it was in, while it is nearly always the next. It steps on from the last one now and halves only between its last two steps. Here that changes nothing that can be measured (0.45 and 0.44 before and after), so **whether it mends the Mac is not known until it is timed there.** The rest of "mail" is `std.bytes.find` on arm64 (the fork's) and Swift reading the answer.
+
 **The 1 MB answer buffer** gains less than was written here: Swift keeps a buffer that has grown, so only the first long answer of each thread was ever worked out twice. No repeated search is faster by it, as the Mac found.
 
 **Changed since the first table:** the list by date sorts by number, without a call back for each pair (2.80 to 0.80); a search looks at what the last one left first (1.44 to 0.62); the locked store works out a site's point once, not twice.

@@ -37,3 +37,7 @@ entry_index_view|mac/list.blood|s/under\[(kinds \& 511).to_u64()\] += 1/under[(k
 entry_index_view|mac/list.blood|s/held |= kinds/held = kinds/
 entry_index_view|mac/list.blood|s/if searching \&\& !ix.last.rows\[i\] { continue }//
 entry_index_view|mac/list.blood|s/by_number(mut v.rows, v.rows.map(|i| of\[i.to_u64()\].to_u64()))//
+# Which piece a hit is in: a step too far, one short, the last piece.
+entry_index_view|mac/list.blood|s/while low + step < end \&\& p.starts\[low + step\] <= at {/while low + step < end \&\& p.starts[low + step] <= at + 40 {/
+entry_index_view|mac/list.blood|s/let high = std.num.min(low + step, end)/let high = std.num.min(low + 1, end)/
+entry_index_view|mac/list.blood|s/if i == end { return }/if i + 1 >= end { return }/
