@@ -184,3 +184,12 @@ Off unless that variable is `1`. Never compiled on a Mac: only the thread's own 
 5. Open a second window, and close the first within its first second: no crash, both draw.
 
 **It is worth keeping if the window comes 5 ms or more sooner in the middle of ten.** Below that I take it out again.
+
+## 5h. Swipe back and VoiceOver (`vulti/ui-motion` `c7b92f6f`)
+
+No scene plays a swipe: it takes two fingers, in any program that uses `v.pages_back`.
+
+1. Slowly to the right: the page stays under the fingers, no jump at the start beyond some 6 points. Back to the left without letting go. Let go before half, after half, and with a flick.
+2. Let go and catch it again at once.
+3. A list in the page still scrolls up and down, also when the fingers go a little askew.
+4. With VoiceOver, on a change of page: is the new page read at once, does the frame round the item lie where the item comes to rest, and does it bother that it is there up to 0.7 s before the item is?

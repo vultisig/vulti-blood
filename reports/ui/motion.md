@@ -78,13 +78,14 @@ Times are of the spring, bounce 0 unless said. All are springs, so all can be tu
 neither how many rows there were nor where). A page or sheet that was still leaving at that moment is gone at once. It is the same with and without `Scene.forget_drawn` in that frame; with Reduce Motion the box only fades.
 **Secure's review (`motion-secure.md`) found that this was not so in four cases without `forget_drawn`; mended in `5bdff386` with secure's patch and tests:** the place gone with its page, a private page inside an ordinary one that leaves, a page that keeps its key and only loses `private`, and a frame no message caused. The app still calls `forget_drawn`: it empties the memory.
 
-## 5. Built (vultisig/blood, branch `vulti/ui-motion`, tip `5bdff386`, with `vulti/ui-all` 7de2d60d and `vulti/ui-system` c2c29570 in it)
+## 5. Built (vultisig/blood, branch `vulti/ui-motion`, tip `c7b92f6f`, with `vulti/ui-all` 7de2d60d and `vulti/ui-system` c2c29570 in it)
 
 | | Where | Test |
 |---|---|---|
 | Push, pop, lock, unlock: `v.pages` | `pages.blood`, `slab/turns.blood` | end state, turned round midway, a message midway, three in a row, locked, less motion, full width |
 | Sheet with dimming, closed by a click beside it: `v.sheet` | `pages.blood` | end state, opened again on its way out, clicks |
 | A row's tile grows into its page's | `v.shared`, now not faded in with the page | first and last frame, not seen twice |
+| Swipe back: `v.pages_back` | `swipe.blood`, `pages.blood` | follows, goes, returns, thrown, refused, caught, cancelled, locked meanwhile, five ways that are none |
 | `v.swap`, `v.rolling` | `pages.blood` | end state, a third digit midway, the tick goes past its size once |
 | `Style.press` | `routing/projection.blood` | in, out, let go on the way in |
 | `Style.moves()` | `pages.blood` | order turned and turned back midway, a row gone and back |
@@ -92,7 +93,7 @@ neither how many rows there were nor where). A page or sheet that was still leav
 A page that leaves is drawn from what the last frame showed of it: boxes, texts, symbols and pictures. Native views go with it. **Canvases and triangles in it are gone at once** (a one-time code's ring, a chart): they are not copied.
 It lies above the page that comes, so at `travel: 1.0` the two stand side by side; the iPhone's overlap, where the old page goes only a third of the way beneath the new one, is not built.
 
-**Checked here at `5bdff386`:** 2,220 of 2,221 tests of `pkg/ui` pass, in four runs (the compiler ran out of this machine's 15 GB on all at once; the one that fails needs clang 19, as before); all 107 broken copies are caught. The times below are of `c1ee2292`, before the merges and secure's mend.
+**Checked here at `c7b92f6f`:** 2,239 of 2,240 tests of `pkg/ui` pass, in four runs (the compiler ran out of this machine's 15 GB on all at once; the one that fails needs clang 19, as before). All 123 broken copies are caught (one only after its test was made to look at more than a frame, `6837716f`, which changes nothing else). The times below are of `c1ee2292`, before the merges, secure's and a11y's mends and the swipe.
 
 Work of the app and the toolkit for one frame, without a window, 120 Hz, release build, on this Linux machine. It says nothing of the display or the GPU:
 
@@ -108,7 +109,13 @@ Work of the app and the toolkit for one frame, without a window, 120 Hz, release
 
 A refresh at 120 Hz is 8.3 ms. So a page costs under a third of the way the bench did it before. `rows` allocates once, when the first interrupted move is interrupted.
 
-**Not built:** the swipe that follows the fingers (second stage). Colour under the pointer still changes at once, as the Mac's own lists do.
+**The swipe back** (`v.pages_back`, `swipe.blood`), for a trackpad: past 6 points it is known whether a scroll goes sideways; then the page follows the fingers one to one, the one before it comes along, and `draw` has run once for it. Let go past half, or with the speed that
+would bring it there in 0.15 s, it sends the app's message; if the app does not change the page, it returns. It can be caught on its way back. Not under a sheet, not on the first page, not by a mouse wheel. **Not yet:** touches on the iPhone (its host sends no sideways movement),
+macOS's own setting "Swipe between pages", and inside `View.scope`.
+
+**A screen reader** is told, from the first frame of a change, where things will stand (`a11y-motion.md`, all five faults mended).
+
+Colour under the pointer still changes at once, as the Mac's own lists do.
 
 **Not compiled or run on a Mac:** all of it is shared code without a line of Objective-C, tested here without a window.
 
