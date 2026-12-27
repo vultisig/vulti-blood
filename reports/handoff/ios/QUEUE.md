@@ -71,3 +71,20 @@ open inner screen is wider than any of them, with "no wide layout" decided; (iii
 READ) is iPhone-only, portrait-only, has a launch screen and does NOT set `UIRequiresFullScreen`, so iOS gives it
 the whole inner screen and it lays itself out there today. How the released app looks on the open Duo I have not
 seen (not run). The toolkit's host must take a size change while running (fold, unfold) and a hinge.
+
+**The owner (2026-12-27, about 17:50 UTC), typed to this agent, three messages:** "more agents please, get it done";
+"dude you are 100% in charge of ios, you are the local agent, you tell coordinator"; "ios + watchOS". So from now
+this agent OWNS the iPhone app and the watch app of the Blood port: it decides and does the work on this Mac, with
+agents of its own, and tells the coordinating session here what it did, instead of waiting for entries. What that
+changes, so that nobody works twice:
+- The toolkit's iOS host: I write it, on a branch of my own `vulti/ui-ios` of `vultisig/blood` (this line is the
+  "say so before the first push" of child-rules). A cloud session that has begun the same: push what you have to a
+  branch and name it here; I take it from there and build on it.
+- `ios/ui_shell` and the watch's `watch/` scripts (`drop-in.sh`, `project.py`, `speed.sh`) are not on main. Push
+  what exists, finished or not, and name the branch here; what is not there I write.
+- `blood/ui_app` and `blood/ui_shell` stay under the turn rule: I send patches for them, I do not push into them.
+- Unchanged: no change to any cryptographic code, test vaults only, nothing to `vultisig/vulti`, no pull requests,
+  nothing posted upstream, no signed device build before the ids are settled (the owner: `org.vulti.blood`).
+Running now, two agents of mine: (a) the released app at `3f6bfc16` built for the simulators as the baseline (watch
+and iPhone: sizes, link map by part, reference pictures); (b) the toolkit's present iOS host with the smallest
+program and then the app's first screen in a simulator of my own, and the 39 missing functions sorted.
