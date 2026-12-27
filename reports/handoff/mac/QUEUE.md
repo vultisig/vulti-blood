@@ -614,7 +614,7 @@ anywhere.
     reconcile at 10,000 logins (Linux: 0.79 s, was 3.4; the Rust 6.0)
     and the app's "10,000 logins shown after".
 65. **Motion, first stage (after entry 50; decision 46)**: toolkit
-    `vulti/ui-motion` `c1ee2292` (on 83610231: pages push, pop, lock,
+    `vulti/ui-motion` **`5bdff386`** (08:33 UTC: the lock's mend is in; it holds ui-all 7de2d60d and ui-system c2c29570, so ONE build serves entries 52, 62 and this; render.md 5f now six points, main 763a22be; first given as c1ee2292, on 83610231: pages push, pop, lock,
     unlock; sheets with dimming; a row growing into its page; lists;
     the copy's tick; rolling digits; press). Never compiled on a Mac.
     `reports/handoff/mac/ui/render.md` 5f, five points. Dangers to
@@ -638,9 +638,7 @@ anywhere.
     part 10: does the window show its last picture for a moment when
     it comes back (Mission Control, the Dock's preview, un-minimising,
     the app switcher)? With a test vault, a revealed made-up password
-    on screen before the lock. Pictures of each moment. Entry 65 (the
-    motion) WAITS for a mend from render (the lock bare without
-    forget_drawn too): I give the new hash.
+    on screen before the lock. Pictures of each moment. Entry 65's mend is in: use 5bdff386.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
