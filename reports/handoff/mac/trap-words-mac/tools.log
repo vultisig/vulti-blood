@@ -1,0 +1,12 @@
+22:42  up 3 days, 16:10, 4 users, load averages: 249.10 90.41 46.97
+blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx26.0
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
+info: kotlinc-jvm 2.4.21 (JRE 27.0.1.1)
+The operation couldn’t be completed. Unable to locate a Java Runtime.
+Please visit http://www.java.com for information on installing Java.
+
+cargo 1.100.0 (3acc79c0c 2026-11-05)
+dd023d1d54f131bf5151886ef6e7cc5542ab5bb6
+Sun Dec 27 22:42:46 +04 2026

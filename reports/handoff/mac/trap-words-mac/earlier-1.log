@@ -1,0 +1,4 @@
+SCRATCH/mac3/e99/vb/seam/genpass.h: the same 6 functions
+blood: DEV/blood-out/all-0.0.23/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+build-blood: installed 'blood 0.0.23 (store vintage #ce5d0f30)', pinned 'blood 0.0.22 (store vintage #97d9c993)' (BLOOD_VERSION)
+exit 1
