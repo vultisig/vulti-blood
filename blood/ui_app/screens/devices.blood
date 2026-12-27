@@ -50,6 +50,8 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
         }
         plain_row(mut v, "keys", s.t("Key storage"), s.t(if s.sharing.enclave { "Secure Enclave" } else { "Software" }), c)
+        app.look.rule(mut v, "ra", c)
+        opens(mut v, "activity", "clock.arrow.circlepath", s.t("Activity"), s.t("Unlocks, Gets and changes, on each device"), c, .Items { msg: .Page { page: .Activity } })
     }
     app.look.section(mut v, "add", "", c) { mut v => v.row("row", ui.Box { align: .Center }) { mut v =>
         row_button(s, mut v, "device", "Add device", .Link, s.can_add_device(), c, .AddDevice)

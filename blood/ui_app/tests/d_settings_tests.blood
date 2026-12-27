@@ -120,7 +120,7 @@ test "Settings and the steps for each browser at every size of the window; a bro
         let w = app.walk.Walk.new(move s, "")
         w.resize(size.0, size.1)
         w.draw()
-        for t in ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox", "SSH agent", "Delete vault", "Docs", "Privacy", "Terms", "Version", "? (?)"] {
+        for t in ["Safari and apps", "Turn on Vulti in System Settings › General › AutoFill & Passwords.", "On. Click Vulti in Safari's toolbar on a login page.", "Firefox", "SSH agent", "Check for breached passwords", "Activity", "Unlocks, Gets and changes, on each device", "Delete vault", "Docs", "Privacy", "Terms", "Version", "? (?)"] {
             if !shown(mut w, t) { wrong.push("${size.0}: no $t") }
         }
         for n in w.tree() {
