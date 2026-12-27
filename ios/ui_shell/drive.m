@@ -1,5 +1,7 @@
 // Works the app in the simulator by a script, for a machine with nobody at it: VB_SCRIPT is its lines, or a file's with VB_SCRIPT=@PATH.
 //   press NAME    what VoiceOver would press: the first control of that name    type TEXT    by the keyboard's own way in    until NAME    two minutes at most
+//   touch X Y    a finger down and up there    scroll DY X Y    what is under X Y moves by DY    back    the left edge's swipe, its end
+//   size W H    the view's room, changed while it runs (0 0: the window's again)
 //   wait MS    picture    a picture is chosen    choose FILE    one that the app saved    tree    VoiceOver's names, on stderr, without their values: one may be a secret
 //   leave    only phone_walk.blood does it: in the simulator somebody presses Home    #    nothing
 // Each line is said on stderr as "drive: LINE: done" or ": NO". Only in the simulator's builds (build.sh), with test vaults.
@@ -13,6 +15,11 @@ static void say(NSString *form, ...) {
     fprintf(stderr, "%s\n", [[NSString alloc] initWithFormat:form arguments:all].UTF8String);
     va_end(all);
 }
+
+@interface BloodView (Drive)
+- (void)point:(uint32_t)kind at:(CGPoint)p;     // BloodView.m has them: where a finger's place and a key go on to Blood
+- (void)press:(int32_t)key mods:(uint32_t)mods;
+@end
 
 @interface UIAccessibilityElement (Drive)
 - (BOOL)accessibilityActivates;     // BloodView's elements have it
@@ -58,7 +65,40 @@ static void step(BloodView *view, NSArray<NSString *> *lines, NSUInteger at, int
         [view post:3 bytes:nil];
     } else if ([what isEqualToString:@"choose"]) {
         [view post:4 bytes:[rest dataUsingEncoding:NSUTF8StringEncoding]];
+    } else if ([what isEqualToString:@"touch"]) {
+        // A finger down and up at a place, from where BloodView hands it to Blood: UIKit's own way to the view is not walked.
+        NSArray<NSString *> *xy = [rest componentsSeparatedByString:@" "];
+        done = xy.count == 2;
+        if (done) {
+            CGPoint p = CGPointMake(xy[0].doubleValue, xy[1].doubleValue);
+            [view point:4 at:p];
+            [view point:5 at:p];
+        }
+    } else if ([what isEqualToString:@"scroll"]) {
+        // The hidden scroller is moved as a fling's end would move it, and BloodView reads it.
+        UIScrollView *under = nil;
+        for (UIView *v in view.subviews) if ([v isKindOfClass:UIScrollView.class]) under = (UIScrollView *)v;
+        NSArray<NSString *> *of = [rest componentsSeparatedByString:@" "];
+        done = under != nil && of.count == 3;
+        // Where the finger is: what is under it moves.
+        if (done) [view point:3 at:CGPointMake(of[1].doubleValue, of[2].doubleValue)];
+        CGPoint at = under.contentOffset;
+        if (done) [under setContentOffset:CGPointMake(at.x, at.y + of[0].doubleValue) animated:YES];
+        wait = 0.8;
+    } else if ([what isEqualToString:@"back"]) {
+        // What the swipe from the left edge sends when it has gone far enough.
+        [view press:27 mods:0];
+    } else if ([what isEqualToString:@"size"]) {
+        // The room changes while the app runs, as when a phone folds open: the view's own frame in its window. "size 0 0": the window's again.
+        NSArray<NSString *> *wh = [rest componentsSeparatedByString:@" "];
+        CGRect all = view.window.bounds;
+        double w = wh.count == 2 ? wh[0].doubleValue : 0, h = wh.count == 2 ? wh[1].doubleValue : 0;
+        view.frame = w > 0 && h > 0 ? CGRectMake(0, 0, w, h) : all;
+        say(@"drive:   the view is %.0f by %.0f", view.bounds.size.width, view.bounds.size.height);
     } else if ([what isEqualToString:@"tree"]) {
+        UIEdgeInsets in = view.safeAreaInsets;
+        say(@"drive:   room %.0f by %.0f in a window of %.0f by %.0f, at %.0fx; inside %.0f %.0f %.0f %.0f (left top right bottom)", view.bounds.size.width, view.bounds.size.height,
+            view.window.bounds.size.width, view.window.bounds.size.height, view.traitCollection.displayScale, in.left, in.top, in.right, in.bottom);
         for (UIAccessibilityElement *e in view.accessibilityElements) {
             CGRect r = e.accessibilityFrameInContainerSpace;
             say(@"drive:   %.0f %.0f %.0f %.0f \"%@\"%@", r.origin.x, r.origin.y, r.size.width, r.size.height, e.accessibilityLabel,

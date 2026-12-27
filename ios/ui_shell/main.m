@@ -22,8 +22,10 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
     BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
     // A folder of the test's own, beside where the app's will be: its keys are software's, in a file.
     NSString *home = [NSString stringWithFormat:@"%@/Library/Application Support/%@/test", NSHomeDirectory(), Name];
-    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@", home, NSBundle.mainBundle.resourcePath,
-                       NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light"];
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+    NSString *begun = [NSString stringWithFormat:@"%@\n%@\n%@\n%@\n%@ (%@)", home, NSBundle.mainBundle.resourcePath,
+                       NSLocale.preferredLanguages.firstObject ?: @"en", dark ? @"dark" : @"light",
+                       info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?"];
     BloodView *view = [[BloodView alloc] initWithState:[begun dataUsingEncoding:NSUTF8StringEncoding]];
     _blood = view;
     self.view = view;
@@ -49,7 +51,7 @@ static NSString *const Name = @"Vulti Blood Screens";     // blood/ui_app/core/o
 @end
 
 @interface Scene : UIResponder <UIWindowSceneDelegate>
-@property(strong) UIWindow *window;
+@property(nonatomic, strong) UIWindow *window;
 @end
 
 @implementation Scene {

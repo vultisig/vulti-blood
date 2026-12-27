@@ -12,6 +12,8 @@ struct Phone { front: Front, view: ui.ios.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
     folder: str
+    /// "26.6 (1)", out of the bundle; empty: not said.
+    version: str
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
     jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
@@ -92,7 +94,20 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 
-/// `begun`, from main.m: the app's folder, the bundle's folder, the person's language and `dark` or `light`, a line each. 0: it cannot be.
+/// What the system is asked, on the phone: STAND-IN, the walks' `Desk`, but for what main.m said at the start.
+layer OnPhone(move root: str, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move version: str): app.host.Host needs { std.sys.Fs, std.os.Libc } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { provide { app.host.Desk(root.clone(), table) } { app.host.Host.start(move job) } }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { provide { app.host.Desk(root.clone(), table) } { app.host.Host.answer(ticket) } }
+    fn leave(ticket: u64) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.leave(ticket) } }
+    fn end(move a: ui_shell.jobs.Answer) { provide { app.host.Desk(root.clone(), table) } { app.host.Host.end(move a) } }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        if ask is .Version { return if version.is_empty() { .No } else { .Text { text: version.clone() } } }
+        provide { app.host.Desk(root.clone(), table) } { app.host.Host.now(ask) }
+    }
+}
+
+/// `begun`, from main.m: the app's folder, the bundle's folder, the person's language, `dark` or `light`, and (it may be missing) the
+/// bundle's version, a line each. 0: it cannot be.
 @export("blood_ios_open") pub fn phone_open(begun: [u8]) -> u64 {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { opened(begun) }
 }
@@ -100,7 +115,7 @@ fn words(inside: str, person: str) -> app.words.Words needs { std.sys.Fs } {
 fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let told = std.text.from_utf8_slice(begun) ?? return 0
     let line = told.split("\n")
-    if line.len() != 4 || !line[0].starts_with("/") { return 0 }
+    if (line.len() != 4 && line.len() != 5) || !line[0].starts_with("/") { return 0 }
     let folder: str = line[0].clone()
     let .Some(k) = move soft(folder) else { return 0 }
     let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
@@ -118,6 +133,7 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     }
     let kept = match std.hot.try_box_new_shared<Kept>(Kept {
         folder: folder.clone()
+        version: if line.len() == 5 { line[4].clone() } else { "" }
         keys: move keys
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         jobs: move jobs, answers: move answers, threads: move threads, bell
@@ -146,7 +162,7 @@ fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, te
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
         let (folder, bell) = (k.folder.clone(), k.bell)
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
-        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers), Told(k.told) } {
             std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
         } }
@@ -274,7 +290,7 @@ fn left(h: u64) {
 }
 
 fn ended(move k: Kept) {
-    let Kept { folder: _, keys, table, jobs, answers, threads, bell: _, told } = move k
+    let Kept { folder: _, version: _, keys, table, jobs, answers, threads, bell: _, told } = move k
     // The threads end what they are at, and then find nothing more.
     jobs.with({ j => std.sync.Channel.close(j) })
     Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
