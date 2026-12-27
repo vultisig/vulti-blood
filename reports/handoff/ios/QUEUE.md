@@ -280,3 +280,25 @@ each case once; a made-up marker, no vault open.
   crash is run again on this Mac without the handlers. The 40 `.ips` files the tests made are deleted.
 - **Not done:** the Blood Mac app (as agreed: the same dialog); a vault open at the crash; a real device; release
   signing; jetsam, watchdog and hang reports.
+
+**iOS stage 2.** `reports/handoff/ios/stage-2.md`, commit 86724012, merged with your cd19c90e (one conflict, the UIKit stub: yours plus one
+hunk for the background task). After the merge: `check.sh` reads all three files, the simulator build is made
+(10,521,312 bytes, `org.vulti.blood`), `first.txt` and `again.txt` exit 0.
+- **In `ios/ui_shell` (committed):** the app locks when it leaves the front (with a password shown, with a sheet
+  up; a pair under way holds it), and covers its picture: all four switcher snapshots are one colour, and with
+  `NO_COVER=1` two show a password, so the check can fail. The dim and the grid reach under the bars. `build.sh`
+  takes the three link flags and `strip` of `opt-1.md` (13,711,600 to 10,521,104; `VB_DEBUG=1` leaves them out).
+  A copied password is gone 60.0 s after the copy. Dark pictures of seven screens.
+- **For the shared screens, four patches in `stage-2/`, yours to apply** (`-p1`, in order; built and run only in the
+  iOS workspace, `blood/ui_app`'s own tests NOT run with them): `1-app-mac.patch` (an `App.mac` switch hides SSH agent
+  and the two browser-extension rows), `2-app-title.patch` (the login title whole), `3-app-home-height.patch`
+  (home 16 pt too tall with the software-key line), `4-app-own-name.patch`. `entry.blood` needs patch 1 to compile;
+  `workspace.sh` applies them to the workspace copy until they are on main.
+- **The id.** `own_name.blood` is the Mac's too and its test says no name is `org.vulti.blood` (the first app's id on
+  a Mac). So patch 4 ADDS `PHONE_ID`, `PHONE_GROUP`, `PHONE_SHARED` and leaves the Mac's lines. The owner said
+  `org.vulti.blood` for all ids and the Mac app: how the Mac screens app and the first app share or part is yours.
+- **Still wrong on screen:** the Add button shows through the dim's corner under a sheet; "Last used today 18:51"
+  at 22:52 (time zone); Mac wording ("System Settings", "or drop it here", "This computer"); "software key" brown
+  in the red look; no first field takes focus by itself; 300x500 scrolls.
+- **Not done:** text size, bold, contrast (fixed font sizes, no text scale in the toolkit); real touch, fling, edge
+  swipe, fold while typing (mine, by the simulator tool); a signed device build.
