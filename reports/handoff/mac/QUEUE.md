@@ -658,6 +658,20 @@ If dff9371b is under way, let it end: only `start` differs. STILL TO COME into
 it: a11y's two motion mends (focus with a page; the sheet as a dialog), from
 render; VoiceOver over the motion waits for those.
 
+72. **Decision 45, our side in one command, and the core's memory**:
+    (a) after C's next push (I say when): `sh blood/ui_app/compare.sh
+    <vulti-ui, release build> <new folder>`, then `python3
+    reports/handoff/mac/baseline-time/summary.py <new folder>/results.tsv`:
+    the same steps as baseline-times.md for the Swift app, at 1,000
+    and 10,000. Watch the SAVES (Linux: a new login 3.0 s at 10,000).
+    (b) `reports/mac/memory-size.md` (main `830a0856`): the Blood
+    core at 10,000 logins held 151 MB at rest on Linux against the
+    Rust's 119. Measure both on the Mac (macOS's allocator differs),
+    then with `give-back.patch` (it costs 15 to 27 ms a save on
+    Linux): memory at rest, after a reconcile, locked; a save's time.
+    (c) speed-mac figures taken before `b254c9b7` into a folder used
+    before are in doubt (entry 64): `reports/mac/speed.md` lists the
+    known wrong ones.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
