@@ -74,14 +74,14 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     // By its path and a file by its id, never by its place: a drag stays with the row it began on when the list changes.
     v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
-            app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
+            sign_at(mut v, "folder.fill", 22.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.word)
             v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.dim)
             v.decorative()
-            app.look.go(mut v, c)
+            app.look.go(mut v, c, 8.0)
         }
     }
 }
@@ -91,11 +91,17 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
     v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
-            app.look.symbol(mut v, "sign", sign, 14.0, c.dim)
+            sign_at(mut v, sign, if e.file is .Some(_) { 0.0 } else { 22.0 }, c.dim)
             two_lines(mut v, one, two, s.room(130.0), c)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.go(mut v, c)
         }
     }
+}
+
+/// A row's sign, in the middle of `wide` (`.frame(width: 22)`); 0: as wide as it is.
+fn sign_at(mut v: ui.View<Msg>, sign: str, wide: f32, c: ui.Color) {
+    v.row("sign", ui.Box { w: if wide > 0.0 { ui.Sizing.Fixed { pt: wide } } else { ui.Sizing.Hug }, h: .Hug, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, app.look.BODY, c) }
 }
 
 fn draw_folder_name(s: App, mut v: ui.View<Msg>, title: str, go: str, c: app.look.Ink) {

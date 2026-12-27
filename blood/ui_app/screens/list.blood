@@ -35,7 +35,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                         app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", 39.5, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_SORT)
                         if filter { app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", 34.0, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_KIND) }
                     }
-                    v.row("in", ui.Box { w: .Fixed { pt: if s.items.files { 66.0 } else if filter { 64.5 } else { 60.5 } }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, 36.0, 25.0, c.primary, c) }
+                    v.row("in", ui.Box { w: .Fixed { pt: if filter && !s.items.files { 64.5 } else { 60.5 } }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, 36.0, 25.0, c.primary, c) }
                     app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", 31.0, 17.0, 0u8, 36.0)
                 } }
             }
