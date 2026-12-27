@@ -466,3 +466,20 @@ alive".
 - Order: the toolkit's part now (render is waiting for the Mac); the
   app's part after the 221 rows.
 
+## 47. The fork's UI additions go upstream as feature requests (27 Dec, about 07:30 UTC)
+
+Asked: "how much extra stuff did we have to build on our blood-fork and
+did we flag this upstream as feature issues". Counted against upstream
+0.0.23: the compiler branch 11 commits, about 4,200 lines (10 issues and
+one comment posted of 13 drafts); the UI toolkit 141 commits, about
+26,800 lines, 21,200 of them in pkg/ui (18 drafts, none posted).
+
+The owner: "yes, post them after you re-qualify each".
+
+- The 18 UI drafts and the two unposted compiler drafts are qualified
+  again against upstream's current release and development branch,
+  searched for duplicates, scrubbed (nothing of the app, no exploit
+  path: decisions 23 and 24), then posted by the Mac as issues.
+- Issues only; no pull requests, no replies to maintainers without the
+  owner. No commit message names an issue.
+
