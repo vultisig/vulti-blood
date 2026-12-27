@@ -1,0 +1,52 @@
+diff --git a/blood/ui_app/screens/camera.blood b/blood/ui_app/screens/camera.blood
+index d1b466bf..d042827e 100644
+--- a/blood/ui_app/screens/camera.blood
++++ b/blood/ui_app/screens/camera.blood
+@@ -173,6 +173,7 @@ fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
+         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(32.0) })
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w + 64.0 }, gap: 20.0, align: .Center }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(title)
+             v.key(.Escape, ui.Mods {}, .Cancel)
+             app.look.middle(mut v, "title", title, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+             v.describe_heading()
+diff --git a/blood/ui_app/screens/member_codes.blood b/blood/ui_app/screens/member_codes.blood
+index a531b755..b8f2711a 100644
+--- a/blood/ui_app/screens/member_codes.blood
++++ b/blood/ui_app/screens/member_codes.blood
+@@ -227,9 +227,10 @@ pub fn draw_member_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+         let wide = std.num.min(360.0, s.w - 24.0)
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 16.0 }) { mut v =>
+             v.describe_dialog()
++            let line = if a.theirs.is_some() && a.member_id.is_empty() { "Share the 2FA code with {0}?" } else if !a.agent.is_empty() { "{0}'s agent asks for the 2FA code" } else { "{0} asks for the 2FA code" }
++            v.describe_name(s.words.with(line, [a.member.clone()]))
+             v.key(.Escape, ui.Mods {}, .Items { msg: .CloseMember })
+             v.col("what", ui.Box { gap: 4.0 }) { mut v =>
+-                let line = if a.theirs.is_some() && a.member_id.is_empty() { "Share the 2FA code with {0}?" } else if !a.agent.is_empty() { "{0}'s agent asks for the 2FA code" } else { "{0} asks for the 2FA code" }
+                 v.text_box("line", s.words.with(line, [a.member.clone()]), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+                 v.describe_heading()
+                 app.look.wrap(mut v, "login", if a.username.is_empty() { a.host.clone() } else { "${a.host} · ${a.username}" }, app.look.CALLOUT, c.primary)
+diff --git a/blood/ui_app/screens/pictures.blood b/blood/ui_app/screens/pictures.blood
+index f8cc2c93..d019ab34 100644
+--- a/blood/ui_app/screens/pictures.blood
++++ b/blood/ui_app/screens/pictures.blood
+@@ -170,6 +170,7 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
+     let .Some(f) = s.open.contents.entries[all[at]].file else { return }
+     v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.col("sheet", ui.Box { style: v.style(ui.Style { overlay: true, bg: .Some(black), color: .Some(white) }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
+         v.describe_dialog()
++        v.describe_name(s.words.with("{0} of {1}", ["${at + 1}", "${all.len()}"]))
+         v.key(.Escape, ui.Mods {}, .Cancel)
+         v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
+         v.key(.Right, ui.Mods {}, .Items { msg: .Step { forth: true } })
+diff --git a/blood/ui_app/screens/split_codes.blood b/blood/ui_app/screens/split_codes.blood
+index c787a12c..045793b8 100644
+--- a/blood/ui_app/screens/split_codes.blood
++++ b/blood/ui_app/screens/split_codes.blood
+@@ -307,6 +307,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+         let wide = std.num.min(400.0, s.w - 24.0)
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 28.0 }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(p.host)
+             v.key(.Escape, ui.Mods {}, .Items { msg: .CloseCode })
+             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                 app.look.middle(mut v, "site", app.look.fit(mut v, p.host, app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), wide - 64.0), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)

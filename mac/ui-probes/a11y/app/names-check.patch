@@ -1,0 +1,22 @@
+diff --git a/blood/ui_app/tests/a11y.blood b/blood/ui_app/tests/a11y.blood
+index 6f7d9ecb..920b290f 100644
+--- a/blood/ui_app/tests/a11y.blood
++++ b/blood/ui_app/tests/a11y.blood
+@@ -6,7 +6,7 @@
+ ///     assert bad.is_empty()
+ ///
+ /// A fault is one line, "kind: what". The kinds:
+-///   name    something to press or type into that says nothing
++///   name    something to press or type into that says nothing, or a dialog with no name
+ ///   role    a button that may not be pressed read as plain text, or a box that takes keys and is no field
+ ///   twice   a text read again: it lies on a button that says it already
+ ///   tab     something to press or type into that Tab never comes to
+@@ -162,6 +162,8 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
+     for i in 0..all.len() {
+         let n = all[i]
+         if n.works() && n.name().trim().is_empty() { out.push("name: a ${role(n.role)} at ${n.x.to_i64()}, ${n.y.to_i64()} says nothing") }
++        // A box that comes over the window: a reader says its name as it comes, and without one only that something is there.
++        if n.role == 10 && n.name().trim().is_empty() { out.push("name: a dialog says no name") }
+         if n.role == 6 && n.off() { out.push("role: the button '${n.name()}' is plain text while it may not be pressed") }
+         if n.role == 6 && !n.name().is_empty() {
+             for b in all { if b.role == 7 && b.id != n.id && within(n, b) && b.name().contains(n.name()) { out.push("twice: '${n.name()}' on the button '${b.name()}'"); break } }

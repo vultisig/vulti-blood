@@ -1,0 +1,109 @@
+diff --git a/blood/ui_app/screens/d_agent.blood b/blood/ui_app/screens/d_agent.blood
+index 0252efe5..eb5927f2 100644
+--- a/blood/ui_app/screens/d_agent.blood
++++ b/blood/ui_app/screens/d_agent.blood
+@@ -347,7 +347,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+     let .Access { ask } = asking.question else { return }
+     let h = sheet_height(s)
+     let w = std.num.min(480.0, s.w - 24.0)
+-    agent_panel(mut v, w, .Fixed { pt: h }, c) { mut v =>
++    agent_panel(mut v, s.t("Let an agent work on your logins?"), w, .Fixed { pt: h }, c) { mut v =>
+         v.col("top", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets { left: 0.0, top: 24.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+             app.look.middle(mut v, "title", s.t("Let an agent work on your logins?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+             v.describe_heading()
+@@ -454,7 +454,7 @@ fn draw_site(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+     let asking = s.system.asking ?? { return }
+     let .Site { ask } = asking.question else { return }
+     let who = if ask.username.is_empty() { ask.from.clone() } else if ask.from.is_empty() { ask.username.clone() } else { "${ask.from} · ${ask.username}" }
+-    agent_panel(mut v, std.num.min(440.0, s.w - 24.0), .Hug, c) { mut v =>
++    agent_panel(mut v, s.t("Let the agent use this login on a new site?"), std.num.min(440.0, s.w - 24.0), .Hug, c) { mut v =>
+         app.look.middle(mut v, "title", s.t("Let the agent use this login on a new site?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+         v.describe_heading()
+         app.look.middle(mut v, "to", ask.to, app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
+@@ -470,12 +470,13 @@ fn draw_site(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+ fn short(text: str, most: u64) -> str { if text.len() <= most { text.clone() } else { "${text[0..text.floor_char_boundary(most)]}…" } }
+ 
+ @inline
+-fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
++fn agent_panel(mut v: ui.View<app.Msg>, name: str, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
+     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
+     v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => app.scroll_middle(mut v, "in", 0.0, 12.0) { mut v =>
+         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.xy(24.0, if h is .Hug { 24.0 } else { 0.0 }) })
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h, gap: 14.0 }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(name)
+             v.key(.Escape, ui.Mods {}, .Cancel)
+             body(mut v)
+         }
+diff --git a/blood/ui_app/screens/d_bots.blood b/blood/ui_app/screens/d_bots.blood
+index b09daeab..cfc47cf5 100644
+--- a/blood/ui_app/screens/d_bots.blood
++++ b/blood/ui_app/screens/d_bots.blood
+@@ -376,7 +376,7 @@ const MOST_LIST: f32 = 300.0
+ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+     let a = bot_ask(s) ?? { return }
+     let w = std.num.min(400.0, s.w - 24.0)
+-    agent_panel(mut v, w, .Hug, c) { mut v =>
++    agent_panel(mut v, ask_title(s, a), w, .Hug, c) { mut v =>
+         v.col("words", ui.Box { gap: 6.0 }) { mut v =>
+             v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
+             v.describe_heading()
+diff --git a/blood/ui_app/screens/d_browsers.blood b/blood/ui_app/screens/d_browsers.blood
+index 59a5f925..203d87b8 100644
+--- a/blood/ui_app/screens/d_browsers.blood
++++ b/blood/ui_app/screens/d_browsers.blood
+@@ -141,7 +141,7 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
+     if n != SAFARI && n >= ui_shell.open.BROWSERS.len() { return }
+     let name = if n == SAFARI { "Safari" } else { ui_shell.open.BROWSERS[n].name.clone() }
+     let wide = std.num.min(520.0, s.w - 24.0)
+-    agent_panel(mut v, wide, .Hug, c) { mut v =>
++    agent_panel(mut v, s.words.with("Add Vulti to {0}", [name.clone()]), wide, .Hug, c) { mut v =>
+         app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
+         v.describe_heading()
+         v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 190.0, 120.0), gap: 14.0 }) { mut v =>
+diff --git a/blood/ui_app/screens/d_help.blood b/blood/ui_app/screens/d_help.blood
+index 29826ccc..ee5d6310 100644
+--- a/blood/ui_app/screens/d_help.blood
++++ b/blood/ui_app/screens/d_help.blood
+@@ -137,6 +137,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(t.title(s.words))
+             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
+             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
+             v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
+@@ -171,6 +172,7 @@ fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(280.0, s.w - 24.0) }, gap: 12.0, align: .Center }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(s.t("Error"))
+             v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
+             v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
+             app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+diff --git a/blood/ui_app/screens/d_ssh.blood b/blood/ui_app/screens/d_ssh.blood
+index 9bb349b3..bf88d958 100644
+--- a/blood/ui_app/screens/d_ssh.blood
++++ b/blood/ui_app/screens/d_ssh.blood
+@@ -561,6 +561,7 @@ fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets { left: 32.0, top: 36.0, right: 32.0, bottom: 28.0 } })
+         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(400.0, s.w - 24.0) }, gap: 28.0 }) { mut v =>
+             v.describe_dialog()
++            v.describe_name(short(a.what.line(s.words), 300))
+             v.key(.Escape, ui.Mods {}, .System { msg: .SshAnswer { how: .Decline } })
+             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                 app.look.middle(mut v, "line", short(a.what.line(s.words), 300), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)
+diff --git a/blood/ui_app/tests/d_bots_tests.blood b/blood/ui_app/tests/d_bots_tests.blood
+index c0832c73..a340e80e 100644
+--- a/blood/ui_app/tests/d_bots_tests.blood
++++ b/blood/ui_app/tests/d_bots_tests.blood
+@@ -518,7 +518,8 @@ test "a bot's ask at every size of the window: nothing cut off, 400 wide with a
+             w.resize(size.0, size.1)
+             w.draw()
+             for x in w.tree() {
+-                if x.text != "Allow" && x.text != "Decline" && x.text != "1 year" && !x.text.starts_with("A Helper") { continue }
++                // The dialog has the title for its name: not that one.
++                if x.role == 10 || (x.text != "Allow" && x.text != "Decline" && x.text != "1 year" && !x.text.starts_with("A Helper")) { continue }
+                 let r = w.scene.rect_of(ui.Id { bits: x.id }) ?? continue
+                 if r.x < 0.0 || r.y < 0.0 || r.x + r.w > size.0 || r.y + r.h > size.1 { wrong.push("${size.0} by ${size.1}, $n: ${x.text} at ${r.x},${r.y} ${r.w} by ${r.h}") }
+                 if x.text.starts_with("A Helper") && size.0 >= 424.0 && std.f32.abs(r.x - ((size.0 - 400.0) / 2.0 + 24.0)) > 1.5 { wrong.push("${size.0}: the title begins at ${r.x}") }
