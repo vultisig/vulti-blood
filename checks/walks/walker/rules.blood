@@ -2,7 +2,7 @@
 namespace app.walks
 
 /// A form as it stood when Save was pressed. SECRET.
-pub struct Form { on: bool = false, id: str = "", item: bool = false, user: str = "", password: str = "", notes: str = "", code: Option<str> = .None, label: str = "", quick: bool = false, fields: Vec<(str, str)> = [], title: Option<str> = .None }
+pub struct Form { on: bool = false, id: str = "", item: bool = false, user: str = "", password: str = "", notes: str = "", code: Option<str> = .None, label: str = "", quick: bool = false, fields: Vec<(str, str)> = [], title: Option<str> = .None, moved: Option<(str, str)> = .None, emptied: str = "" }
 
 fn Form.of(s: app.App) -> Form {
     let f = Form {}
@@ -65,6 +65,14 @@ pub fn Dev.saved_as_typed(d: Dev, f: Form, last: [Fact]) -> Option<str> {
     .None
 }
 
+/// What was moved lies where it was to go, and a note left empty is gone.
+pub fn Dev.placed(d: Dev) -> Option<str> {
+    let c = d.w.s.open.contents
+    if d.form.moved is .Some(m) { if d.w.s.open.at(m.0) is .Some(i) { if (app.folder_of(c.entries[i]) ?? m.1) != m.1 { return .Some("what was moved to \"${m.1}\" lies in \"${app.folder_of(c.entries[i]) ?? "-"}\"") } } }
+    if !d.form.emptied.is_empty() { if d.w.s.open.at(d.form.emptied) is .Some(i) { if !c.entries[i].deleted { return .Some("a note was left empty, and is there still") } } }
+    .None
+}
+
 /// The entry's own field by the name that Copy and Reveal give it. None: not known here.
 fn own(e: vault.entry.Entry, key: str, now: u64) -> Option<str> {
     if key == "password" { return .Some(e.password.clone()) }
@@ -89,7 +97,7 @@ fn cell(c: Option<ui.SecretText>) -> str { if c is .Some(x) { x.with_bytes(|b: [
 pub fn Dev.shown_wrong(d: Dev, step: [str]) -> Option<str> {
     let s = d.w.s
     if !s.open.there() { return .None }
-    if !step.is_empty() && step[0] == "press" && at(step, 1).starts_with("Copy") && !s.copied.is_empty() {
+    if !step.is_empty() && step[0] == "press" && at(step, 1).starts_with("Copy") && s.copies != d.copies && !s.copied.is_empty() {
         let cut = s.copied.find("/") ?? s.copied.len()
         if s.open.at(s.copied[..cut]) is .Some(i) {
             let key = s.copied[std.num.min(cut + 1, s.copied.len())..]

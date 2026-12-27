@@ -179,6 +179,8 @@ fn World.locks(mut w: World, i: u64) -> Option<str> {
     .None
 }
 
+fn a_codes(step: [str]) -> bool { !step.is_empty() && step[0] == "codes" }
+
 /// What the model says of a device now, after `step` of its own (empty: of another's).
 fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     if w.locks(i) is .Some(x) { return .Some(x) }
@@ -206,7 +208,9 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     // The rules of forms, Copy, lists and files. Not where a write was refused and the person was told.
     if !w.devs[i].loose {
         let last = w.devs[i].last.clone()
-        for x in [if opened || w.devs.len() > 1 { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
+        // An import of codes says how many logins it changed or made.
+        if a_codes(step) && w.devs.len() == 1 && !opened { if w.devs[i].w.s.items.codes.done is .Some(n) { let k: u64 = 0; for f in now { if has(last, f.id) is .Some(j) { if last[j].sum != f.sum { k += 1 } } else { k += 1 } }; if k != n { return .Some("${letter(i)}: Import codes says $n, and $k came in") } } }
+        for x in [if w.devs.len() > 1 { Option<str>.None } else { w.devs[i].placed() }, if opened || w.devs.len() > 1 { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
     }
     w.devs[i].form = Form {}
     w.devs[i].last = now.clone()
@@ -250,6 +254,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // Those taken off in the form go with its Save.
     if w.devs[i].up { if w.devs[i].w.s.sheet is .Item { .. } { for p in w.devs[i].w.s.items.photos_gone { w.model.meant.push(p.clone()) } } }
     w.devs[i].noted = w.devs[i].w.s.items.note.on()
+    w.devs[i].copies = w.devs[i].w.s.copies
     w.model.asked = false
     let doomed = ""
     let turned = if w.devs[i].up { if w.devs[i].w.s.page_entry() is .Some(k) { w.devs[i].w.s.open.contents.entries[k].id.clone() } else { "" } } else { "" }
