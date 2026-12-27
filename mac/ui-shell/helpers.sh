@@ -23,6 +23,7 @@ grep -qx 'const IN_THE_APP: bool = true' "$p" && grep -qx "const APP_FOLDER: str
 cd "$src" && blood check
 [ "$folder" != "Vulti Blood" ] || blood test
 if [ "$(uname -s)" != Darwin ] && [ -z "${HELPERS_HERE:-}" ]; then echo "checked for the folder $folder; the programs need a Mac"; exit 0; fi
-blood build mcp.main --release -o "$out/vulti-mcp"
-blood build native_host.main --release -o "$out/vulti-native-host"
+# Small rather than fast: they pass messages on, and are in the bundle for that alone (reports/ui/shell-size-start.md).
+blood build mcp.main --release --opt z -o "$out/vulti-mcp"
+blood build native_host.main --release --opt z -o "$out/vulti-native-host"
 echo "built $out/vulti-mcp and $out/vulti-native-host for the folder $folder"

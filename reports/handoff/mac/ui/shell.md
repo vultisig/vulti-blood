@@ -471,3 +471,23 @@ security dump-keychain | grep -c org.vulti.blood.probe.device    # 0
 A sandbox, an Intel Mac, a Mac without a Secure Enclave or a camera, a second display, macOS other than yours. `ui`'s own loop beside
 these calls: Touch ID and the camera wait on the thread that calls them, so **the screens must call them from a task, never from the
 main thread.**
+
+## 11. The bundle's size and the start (decision 45)
+
+What is behind it: `reports/ui/shell-size-start.md`. A whole bundle: `--screens` with both helpers, `--words`, `--core`, `--extension`, `--icon` and both extensions as `--plugin`. Quit nothing of the owner's; test vault.
+
+```sh
+APP="target/ui-shell/app/Vulti Blood Screens.app"
+find "$APP" -type f -exec stat -f '%z %N' {} + | sort -rn | head -20; find "$APP" -type f -exec stat -f %z {} + | awk '{s+=$1}END{print s}'; du -sk "$APP"
+ls -l <vulti-ui> "$APP/Contents/MacOS/vulti-blood"        # before and after strip -x
+```
+
+| | Do | Say |
+|---|---|---|
+| 1 | the commands above | the whole beside the Swift app's 57,768,072; what `strip -x` took off each program |
+| 2 | the start, five times each, as `baseline-times.md` did it (from the kernel's start time to the window at the window server), at a load under 2: ours with no argument, ours with `window <folder>`, the Swift app | the median of each. The Swift app had 0.157 s to the window and 0.197 s to its home drawn |
+| 3 | the same after a restart of the Mac, once each | the first start ever is what a person remembers |
+| 4 | `xcrun xctrace record --template 'Time Profiler'` over one start of ours, or `sample` from its first moment | how long until the first frame, and of it: `runningApplicationsWithBundleIdentifier`, `containerURLForSecurityApplicationGroupIdentifier`, `NSHost`, `SecItemCopyMatching`, Metal's library and pipelines, fonts |
+| 5 | build with `--lto full`, and 1 and 2 again, and the speed cases of `speed-mac-3.md` | bytes and times beside the plain build |
+| 6 | in the AutoFill extension, by a line of log: can it open `../../Resources/words/de.json` from its own bundle's folder? | yes or no. With yes, its own copy (1.3 MB) goes |
+

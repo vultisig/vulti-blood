@@ -165,6 +165,8 @@ if [ -n "$profile" ]; then
     has=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.application-identifier' "$lists/profile.plist")
     case "$has" in "$team.$id"|"$team.*") ;; *) die "the profile is for $has" ;; esac
 fi
+# Without the symbols of functions, which only a debugger reads: a trap still says where it was. The programs given stay as they are.
+for f in "$c/MacOS"/*; do strip -x "$f"; done
 # From the inside out. The helpers' identifiers are what the app's socket check asks for; the extensions keep theirs.
 while read -r h; do
     f=$(basename "$h"); codesign --force --options runtime --timestamp=none --sign "$sign" --identifier "org.vulti.blood.${f#vulti-}" "$c/MacOS/$f"
