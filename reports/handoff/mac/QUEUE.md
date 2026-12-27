@@ -370,6 +370,13 @@ anywhere.
     Still shared with the first app: the Bonjour type `_vultiblood._tcp`
     and the browser extension's id, so keep the extension out of the
     bundle and `VULTI_NET` unset unless a step says otherwise.
+38. **Search timed again** (library from main `79b8dca7` or later):
+    `mac/differential/speed.sh <library> typed`, three runs, 1,000 and
+    10,000 logins: "mail", "a", "amber", Blood / Rust. `Pieces.find` no
+    longer halves all remaining rows after a hit (your 59 % of "a").
+    Linux shows no change, so only your run says whether it is mended.
+    Also `mac/blood-ffi/residue.sh`: expected exit 0 now (the made-up
+    text that was a piece of the alphabet is replaced).
 
 ## Done
 
