@@ -295,6 +295,17 @@ test "the Inbox of an open vault: what the other devices used, by which, and the
         let all = a.seen()
         // Nobody's history has the seventh: it is there without a device.
         assert has(all, "AXStaticText n2.example, x, Used on $name, 3 minutes ago") && has(all, "AXStaticText n7.example, x, Used, 8 minutes ago") && !all.contains("Show ") && fits(mut a.w)
+        // The switch in Settings.
+        a.w.send(.Sharing { msg: .InboxDone })
+        let row = "Remind me about unsynced passwords"
+        for on in [false, true] {
+            assert a.w.press("Settings") == "" && a.w.press(row) == ""
+            a.turn(wire)
+            assert a.w.s.sharing.remind == on
+        }
+        a.w.send(.Sharing { msg: .Inbox })
+        a.turn(wire)
+        assert a.w.s.sharing.inbox.is_some()
         // Lock takes it off the screen.
         a.w.send(.Lock)
         a.turn(wire)
