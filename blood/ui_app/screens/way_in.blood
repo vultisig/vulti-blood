@@ -69,13 +69,13 @@ fn brand(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         mark.shield(0.0, 0.0, 64.0)
         app.sketch.show(mut v, "mark", mark, 64.0, 64.0, 64.0)
         v.decorative()
-        // Each letter by itself, 4 after it: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
+        // Each letter by itself, 4 after it and less where the face draws two closer: the toolkit spaces letters on Android alone. A reader is told the word, which is not seen.
         v.stack("name", ui.Box { w: .Hug }) { mut v =>
             app.look.say(mut v, "t", "VULTI", 26.0, ui.FACE_BOLD, ui.Color.clear())
             v.describe_heading()
             v.row("drawn", ui.Box { w: .Hug }) { mut v =>
                 v.decorative()
-                for l in ["V", "U", "L", "T", "I"] { v.row(l, ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 4.0, bottom: 0.0 } }) { mut v => app.look.say(mut v, "t", l, 26.0, ui.FACE_BOLD, c.text); v.decorative() } }
+                for (l, after) in [("V", 3.5f32), ("U", 4.2), ("L", 1.8), ("T", 3.5), ("I", 4.0)] { v.row(l, ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: after, bottom: 0.0 } }) { mut v => app.look.say(mut v, "t", l, 26.0, ui.FACE_BOLD, c.text); v.decorative() } }
             }
         }
         // Gone with its (?) once that was read.
@@ -241,7 +241,7 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if can_edit(f) {
                 let word = app.look.font_at(app.look.BODY, ui.FACE_SEMIBOLD, .Center)
-                v.button_box("edit", s.t("Edit"), .Fixed { pt: v.measure_text(s.t("Edit"), word) }, .Fixed { pt: 16.0 }, v.style(ui.Style { font: word, color: .Some(c.primary), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()), press: ui.Press.soft() }), .EditEntry)
+                v.button_box("edit", s.t("Edit"), .Fixed { pt: std.f32.ceil(v.measure_text(s.t("Edit"), word)) + 1.0 }, .Fixed { pt: 16.0 }, v.style(ui.Style { font: word, color: .Some(c.primary), bg: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(ui.Color.clear()), press: ui.Press.soft() }), .EditEntry)
             }
         }
         // `FileCard`: its name alone, and the way to it.
@@ -310,21 +310,22 @@ fn draw_code_for(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink) {
 /// The home screen's faint grid, a square every 40 points, the same on both sides.
 fn lattice(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let ink = v.style(ui.Style { bg: .Some(app.look.mixed(c.surface, c.primary, if s.dark { 0.06 } else { 0.08 })) })
+    // A line of 0.75 that a whole number of points falls in the middle of fills the point round it.
     v.stack("grid", ui.Box.fill()) { mut v =>
         v.row("down", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fixed { pt: s.w / 2.0 % 40.0 }, .Fill)
+            v.spacer("from", .Fixed { pt: std.num.max(s.w / 2.0 % 40.0 - 0.5, 0.0) }, .Fill)
             for x in 0..(s.w / 40.0).to_u64() + 1 {
-                v.rect("x$x", ui.Box { style: ink, w: .Fixed { pt: 0.75 }, h: .Fill })
+                v.rect("x$x", ui.Box { style: ink, w: .Fixed { pt: 1.0 }, h: .Fill })
                 v.decorative()
-                v.spacer("g$x", .Fixed { pt: 39.25 }, .Fill)
+                v.spacer("g$x", .Fixed { pt: 39.0 }, .Fill)
             }
         }
         v.col("across", ui.Box.fill()) { mut v =>
-            v.spacer("from", .Fill, .Fixed { pt: s.h / 2.0 % 40.0 })
+            v.spacer("from", .Fill, .Fixed { pt: std.num.max(s.h / 2.0 % 40.0 - 0.5, 0.0) })
             for y in 0..(s.h / 40.0).to_u64() + 1 {
-                v.rect("y$y", ui.Box { style: ink, h: .Fixed { pt: 0.75 } })
+                v.rect("y$y", ui.Box { style: ink, h: .Fixed { pt: 1.0 } })
                 v.decorative()
-                v.spacer("g$y", .Fill, .Fixed { pt: 39.25 })
+                v.spacer("g$y", .Fill, .Fixed { pt: 39.0 })
             }
         }
     }
