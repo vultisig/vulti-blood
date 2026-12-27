@@ -6,7 +6,8 @@
 namespace app
 
 /// What a person sees and does.
-struct Front { s: App, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
+/// `said`: a message came, and a round of work follows it. `sized`: the room is another.
+struct Front { s: App, said: bool = false, sized: bool = false, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
 struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
 /// What the layers hold from one event to the next.
 struct Kept {
@@ -14,7 +15,34 @@ struct Kept {
     keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
     paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
-    waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, Job)>>>
+    jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>
+    answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>
+    threads: Vec<std.sys.Thread<()>>
+}
+/// What a thread for jobs is given, and lets go of.
+struct Hand { folder: str, keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>> }
+
+/// `app.Threads`, over channels that the threads hold too.
+layer Lanes(jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>): Worker {
+    fn start(id: u64, move job: Job) {
+        let one: Option<(u64, Job)> = .Some((id, move job))
+        jobs.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => (), .Err(_) => () } } })
+    }
+    fn take() -> Option<(u64, Answer)> { answers.with({ c => match move c.try_recv() { .Ok(a) => .Some(move a), .Err(_) => .None } }) }
+}
+
+/// Jobs till there will be none. As on the desktop, a job asks nothing of the system.
+fn hand(move a: Hand) needs { std.sys.Fs, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os } {
+    let Hand { folder, keys, jobs, answers } = move a
+    provide { key_shares.System, app.device.Folder(folder), app.device.Guarded(keys), app.host.Quiet } {
+        jobs.with({ j => answers.with({ a => serve(j, a, .None) }) })
+    }
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    let_go(move jobs, move answers)
+}
+fn let_go(move jobs: std.sync.Shared<std.sync.Channel<(u64, Job)>>, move answers: std.sync.Shared<std.sync.Channel<(u64, Answer)>>) {
+    std.sync.Shared.release_with<std.sync.Channel<(u64, Job)>>(move jobs, |move c| std.sync.Channel.release(move c))
+    std.sync.Shared.release_with<std.sync.Channel<(u64, Answer)>>(move answers, |move c| std.sync.Channel.release(move c))
 }
 
 /// Whether a one-time code is on screen, which ticks: `App.ticks` of the Mac's main.blood.
@@ -60,18 +88,30 @@ extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_vi
 
 /// `begun`, from Main.java: the app's folder, the person's language and `dark` or `light`, a line each. 0: it cannot be.
 @export("blood_android_open") pub fn droid_open(begun: [u8]) -> u64 {
-    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         let told = std.text.from_utf8_slice(begun) ?? return 0
         let line = told.split("\n")
         if line.len() != 3 || !line[0].starts_with("/") { return 0 }
         let folder: str = line[0].clone()
         let .Some(k) = move soft(folder) else { return 0 }
+        let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        let jobs = std.sync.Shared.new<std.sync.Channel<(u64, Job)>>(std.sync.Channel.new<(u64, Job)>(0))
+        let answers = std.sync.Shared.new<std.sync.Channel<(u64, Answer)>>(std.sync.Channel.new<(u64, Answer)>(0))
+        let threads = Vec.new_linear<std.sys.Thread<()>>()
+        provide { std.sys.Threads.Live } {
+            for _ in 0..THREADS {
+                match move std.sys.Thread.spawn(Hand { folder: folder.clone(), keys: keys.share(), jobs: jobs.share(), answers: answers.share() }, std.sys.Thread.Options { name: .Some("vulti-job") }, { move a => hand(move a) }) {
+                    .Ok(t) => threads.push_linear(move t),
+                    .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Hand { keys, jobs, answers, .. } = move arg; std.sync.Shared.release_mutex<app.device.Soft>(move keys); let_go(move jobs, move answers) },
+                }
+            }
+        }
         let kept = match std.hot.try_box_new_shared<Kept>(Kept {
             folder: folder.clone()
-            keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
+            keys: move keys
             table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
             paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
-            waiting: std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+            jobs: move jobs, answers: move answers, threads: move threads
         }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
         let s = App.new(words(folder, line[1]))
         s.dark = line[2] == "dark"
@@ -90,7 +130,7 @@ pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still
         let folder = k.folder.clone()
         provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Scrap(k.paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
-        provide { app.Inline(k.waiting) } {
+        provide { Lanes(k.jobs, k.answers) } {
             std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 { turn(mut d, h, ev, text, still) })
         } } }
     })
@@ -104,22 +144,43 @@ fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) 
     if ev.kind == END { d.front.s.end_app(); return 0 }
     if d.front.s.still != still { d.front.s.still = still }
     if ev.kind == ui.android.EV_EDGES {
-        if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); sized(mut d) }
+        if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); d.front.sized = true }
     } else {
-        if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; sized(mut d) }
+        if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; d.front.sized = true }
         ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
     }
-    if !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
-        work(mut d.front.s)
-        let at = d.front.s.now
-        say_to(mut d, .Now { at })
+    // What does not come from the tree is said right before a frame, and never between two events: it makes the tree stale, and a letter that
+    // comes before the next one would be put into the text of before (two of three were lost in fast typing).
+    if ev.kind == ui.engine.EV_TICK {
+        if std.mem.replace(mut d.front.sized, false) { sized(mut d) }
+        // STAND-IN for a file that is opened: `drop.png` in the app's folder.
+        if app.device.Panels.dropped() is .Some(b) { say_to(mut d, .Image { bytes: b }); d.front.said = true }
+        if std.mem.replace(mut d.front.said, false) || !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
+            work(mut d.front.s)
+            let at = d.front.s.now
+            say_to(mut d, .Now { at })
+        }
+        pictures(mut d.front.s, h)
+        d.view.frame_with(d.front, h, picture_of)
     }
-    if ev.kind == ui.engine.EV_TICK { d.view.frame_with(d.front, h, picture_of) }
     let r = d.view.requests(d.view.typing(), false)
     // STAND-IN: while a job or another device is waited for, it looks at each frame and not when it is told.
-    if d.front.s.polls() || d.front.s.waits() || d.front.s.ticks() { r = r | ui.android.REQ_WANTS_FRAME }
+    if d.front.said || d.front.sized || !d.front.s.todo.is_empty() || d.front.s.polls() || d.front.s.waits() || d.front.s.ticks() { r = r | ui.android.REQ_WANTS_FRAME }
     if d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.sheet != .None) { r = r | ui.android.REQ_BACK }
     r
+}
+
+/// The pictures that the next frame shows, from their bytes: `app.items.window` of the desktop's loop.
+fn pictures(mut s: App, h: u64) needs { ui.WindowHost } {
+    for id in app.pictures_gone(mut s) { let _ = ui.WindowHost.release_image(h, id.raw.to_u64()) }
+    loop {
+        let .Some(f) = move app.next_picture(mut s) else { break }
+        let x = move f
+        let id = ui.ImageId { raw: ui.WindowHost.image(h, 0, x.rgba, x.w, x.h).to_u32() }
+        x.rgba.zeroize()
+        app.picture_in(mut s, x.key, x.w, x.h, id)
+    }
+    if s.forget_pictures { s.forget_pictures = false; ui.forget_pictures() }
 }
 
 fn sized(mut d: Droid) {
@@ -128,7 +189,7 @@ fn sized(mut d: Droid) {
     say_to(mut d, .Size { info })
 }
 
-fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; on(mut f.s, move m, mut k); move k }
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; f.said = true; on(mut f.s, move m, mut k); move k }
 
 /// The app inside the bars, the cutout and the keyboard; its colour behind them.
 fn picture_of(f: Front, mut v: ui.View<Msg>) {
@@ -154,10 +215,13 @@ pub fn droid_close(h: u64) -> bool {
 const END: u32 = 0
 
 fn ended(move k: Kept) {
-    let Kept { folder: _, keys, table, paper, waiting } = move k
+    let Kept { folder: _, keys, table, paper, jobs, answers, threads } = move k
+    // The threads end what they are at, and then find nothing more.
+    jobs.with({ j => std.sync.Channel.close(j) })
+    Vec.drain_with(move threads) { move t => std.sys.Thread.join(move t) }
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Soft>(move keys)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.release_mutex<app.device.Paper>(move paper)
-    std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+    let_go(move jobs, move answers)
 }
