@@ -22,7 +22,7 @@ A state is the screen, the pages over it, the sheet and the menu. About 200 step
 
 ## Whether the model notices
 
-`checks/walks/broken.py` breaks one thing in a copy of the app and walks it, up to 100 seconds on 4 cores. 2026-12-27: the whole app quiet over 120 walks, and all 9 copies noticed.
+`checks/walks/broken.py` breaks one thing in a copy of the app and walks it, up to 100 seconds on 4 cores. 2026-12-27: the whole app quiet over 120 walks, and all 12 copies noticed.
 
 | Broken | Noticed after |
 |---|---|
@@ -35,10 +35,12 @@ A state is the screen, the pages over it, the sheet and the menu. About 200 step
 | Delete takes the wrong one | 4 |
 | a text is cut inside a character (fault 2) | 92 |
 | a refused save starts again at once (fault 1) | 4 |
+| what a linked device sends is not taken in | 4 |
+| the saves of a locked device are taken and dropped | 4 |
+| a change is not told to the linked device | 4 |
 
 Four walks run at once, so 4 is the least there is. The first pass missed three of these: the refused write, the wrong Delete and the cut text. The model and the choice of steps were made stricter for them;
 **the runs in the table above this were made before that, and would have missed such faults.** Two other copies of that pass broke nothing that can be seen (memory after Lock is `steps.py`'s; the core rebuilds past passwords by itself) and were replaced.
-What is not broken in a copy yet is not shown to be noticed: sync between devices above all.
 
 ## Not shown yet
 

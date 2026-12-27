@@ -18,6 +18,10 @@ COPIES = [
     ("Delete takes the wrong one", "state.blood", "s.todo.push(.Delete { id: i }); s.sheet = .None; s.up()", "let other = if s.open.contents.entries.len() > 1 && s.open.contents.entries[0].id == i { s.open.contents.entries[1].id.clone() } else { s.open.contents.entries[0].id.clone() }; s.todo.push(.Delete { id: other }); s.sheet = .None; s.up()", ("1",), "Delete was said"),
     ("a text is cut inside a character", "screens/scan.blood", "t.len() >= 10 && t.is_char_boundary(10) &&", "t.len() >= 10 &&", ("1", "2"), "TRAP"),
     ("a refused save starts again at once", "saves.blood", "    if fault.is_some() { s.own_uses.seen = s.open.version }\n", "", ("1h",), "rest"),
+    # Between devices.
+    ("what a linked device sends is not taken in", "flow.blood", "        let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?\n", "", ("2", "3"), ""),
+    ("the saves of a locked device are taken and dropped", "core/auto.blood", "if c.member.is_empty() { app.session.add(s.open.stored.log, c.item[8..])? }", "if c.member.is_empty() { }", ("2", "3"), "LOST"),
+    ("a change is not told to the linked device", "flow.blood", 'try { s.flow.ch.send(app.link.message("changed"))? } catch { _ => s.flow.end() }', "", ("2", "3"), "same"),
 ]
 bad = 0; out.mkdir(parents=True, exist_ok=True)
 subprocess.run([here / "build.sh", ws, out / "none", "--check"], check=True, stdout=subprocess.DEVNULL)
