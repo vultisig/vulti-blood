@@ -787,6 +787,13 @@ drawable, `glyph_budget`. Note: `vulti/ui-all` is now `a350b25c` (d07d9792 plus 
 is beside it, not in it. Also a11y's `settable.swift` once more when its new hash is named: Name and the note yes,
 Password no.
 
+**81. Where 17 MB stay in use when everything has ended (2026-12-27, from the library session, after speed-mac-4.md).**
+A few minutes, no patch, with `mem-mac.diff` and `ZONES=1` at 10,000 logins: (a) `BLOOD_THREADS=1` and then
+`BLOOD_THREADS=18` before `speed memory blood`: the zones line of "the log and the vault ended". (b) `HOLD=60`, moved
+to after "the log and the vault ended"; meanwhile `heap -s <pid> | head -40` and `vmmap -summary <pid>`: which sizes
+and how many; with `MallocStackLogging=1` also `malloc_history <pid> -allBySize | head -60`. On Linux it is 0.2 MB
+with any thread count, so it is macOS or the 0.0.23 runtime.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
