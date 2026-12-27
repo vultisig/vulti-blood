@@ -682,6 +682,18 @@ render; VoiceOver over the motion waits for those.
     looks again (they should be mended now); entry 70 (row 19) can
     run. Web demo: main `e0c9970` or later has a second phone
     ("Add a phone"): Safari and Firefox with three devices.
+74. **A newer one hash, if the build at `c5cf4a80` has not begun**
+    (09:40 UTC): `vulti/ui-motion` `c7b92f6f` holds `c5cf4a80`
+    whole and adds: the mend for readers while things move (a
+    reader is told once, where a thing will END), and the SWIPE
+    back (`v.pages_back`: two fingers sideways on a trackpad move
+    the page 1:1; past half or thrown it goes back). Linux: 2,239
+    of 2,240; its 123 broken copies still run. If your build at
+    `c5cf4a80` is under way, finish it and take this one only for
+    entry 65 (motion), VoiceOver during a move (the reader's frame
+    lies where the thing will be for up to 0.7 s: is that right to
+    the ear?), and the swipe: does it feel 1:1, and does it clash
+    with macOS's own "Swipe between pages" setting (not read yet)?
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
