@@ -357,6 +357,19 @@ anywhere.
     `ring` at about 120 pictures a second. This run decides whether the
     branch goes into `vulti/ui-all`, so it comes BEFORE 29 to 32 if you
     have not begun them. Step 7 (a cap of 60 Hz for `spin`) last.
+37. **The Blood screens app under its own names** (your finding 1,
+    mended; main `024aee51` or later; `reports/handoff/mac/ui/shell.md`
+    section 8, seven steps, with the signed Vulti Blood app LEFT RUNNING:
+    read the names before the first start). Bundle ONLY with
+    `bundle.sh --screens` ("Vulti Blood Screens",
+    `org.vulti.blood.screens`); in a bundle of any other id the program
+    ends with code 3 before it touches anything. Check before and after
+    that the signed app's sockets and files are the same. Then section 9:
+    `apple` (57 methods), `words` beside the Swift, `notice`,
+    `account-door`, `windows share`, `windows share-away`, `overwritten`.
+    Still shared with the first app: the Bonjour type `_vultiblood._tcp`
+    and the browser extension's id, so keep the extension out of the
+    bundle and `VULTI_NET` unset unless a step says otherwise.
 
 ## Done
 
