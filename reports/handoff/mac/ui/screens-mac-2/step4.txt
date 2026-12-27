@@ -1,0 +1,17 @@
+ended
+left in N:
+== step 4
+27319 nc -klU HOME/Library/Application Support/Vulti Blood Screens/agent.sock
+inode 58360956
+27324 S   
+  front app is it: 1
+    AXStaticText "" ="Another app already answers your browser, agents or ssh. Qui" [560,708 608x14]
+    AXButton "Unlock" [728,742 130x44]
+58360956 agent.sock
+58360960 browser.sock
+58360976 ssh-agent.sock
+ended
+after the end:
+58360956 agent.sock
+same inode
+27319 S   

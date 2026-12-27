@@ -675,6 +675,31 @@ A slip: the agent once piped the general clipboard into a byte count whose resul
 kept or written. Needs the owner: VoiceOver over a long list; in the secret field a password manager's "type"
 command, Option+E then E, a non-Latin layout, Option+Shift+K. Running now: 37 with 40 (one device).
 
+**37 and 40, one device** (Mac, 27 Dec, main `93d9c4cf`, which holds `fab7fb82`; toolkit `5ae75d24`; fork compiler; signed
+with the personal team): `ui/screens-mac-2.md` and its folder. **Finding 1 is mended: yes.** The first app (pid 66002)
+ran throughout; its socket inodes, folder listing, preferences file and the keychain items checked are the same
+before and after. No permission question. Section 8: steps 1 to 7 PASS (1: no `com.vulti.blood.host.json` exists for
+any browser, so no sum; 6: exit 3 with a folder and with no argument; 7: by macOS's log, the login item registered
+09:42:12 and unregistered 09:45:38; `sfltool` not run). The first app's SSH agent was NOT on, so that case of section
+8 is untested.
+**New, A: the real app's tailcat does not seem to come up.** By reading, `on_mac/real_app.blood` omits
+`reads_map: true`, which `main.blood` passes; the relay-map server refuses TLS 1.3 (1.2 gives 200) and the library
+speaks 1.3 only. Seen: name lookups in the first second, then no TCP or UDP socket in 2 min 44 s, no
+`tailcat.identity` item. One-line mend `reads-map.diff`, not built or run.
+**New, B: `ui_shell/door.blood` takes a living app's full socket queue for a dead socket and removes it**: on macOS the
+9th waiting connection gets ECONNREFUSED; `mac/ui-shell/build.sh` stops as written, 70 of 71 tests, 4 of 4 runs
+(`door_tests.blood:68`).
+Section 9 (bare and bundle agree): `apple` all 57; `notice` 5 of 5 and 20 of 20 repeats; `overwritten` 2 of 2;
+`account-door` 2 of 2; `windows share-away` 1 of 1; `words` beside the Swift: en_AU 30 of 32, de_DE 32, ja_JP 32,
+ar_SA 30 (lines 6 and 7: Blood "9:05", the Swift "09:05"); `windows share`: the menu opened near the top left, a
+posted Escape did not close it: needs the owner.
+40: with no argument it links and starts; first screen "VULTI", Scan, Add vault, "Version 26.6 (1)"; no "software
+key" line. Made: `Application Support/Vulti Blood Screens`, `Group Containers/243DQ8379V.org.vulti.blood.screens.shared`;
+keychain items `org.vulti.blood.screens`: `identity.pq`, `identity.enclave`; `org.vulti.blood.screens.shared`:
+`quickkey.enclave`, `get.throttle`. Both apps together 2 min 44 s: neither showed a device or asked anything (proves
+little: with no vault the new app opened no port). Quit cleanly. Needs the owner: add a TEST vault (Touch ID), quit,
+open, unlock; the bundle is in the Mac session's scratch `mac3/e37/r/target/ui-shell/app/`.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

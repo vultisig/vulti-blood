@@ -1,0 +1,18 @@
+   cwd DIR 1,17 64 58360194 SCRATCH/e37/cwd
+   txt REG 1,17 14644144 58360170 SCRATCH/e37/r/target/ui-shell/app/Vulti Blood Screens.app/Contents/MacOS/vulti-blood
+   txt REG 1,17 73064 58203164 /Library/Preferences/Logging/.plist-cache.i0mlhVEU
+   txt REG 1,17 11550720 58360412 /privateTMP
+   txt REG 1,17 180224 57467063 CACHE/org.vulti.blood.screens/com.apple.metal/16777235_355/functions.data
+   txt REG 1,17 65536 58360675 CACHE/org.vulti.blood.screens/com.apple.metal/32024/libraries.data
+   1w REG 1,17 0 58360613 SCRATCH/e37/log/w1-b.out
+   2w REG 1,17 0 58360613 SCRATCH/e37/log/w1-b.out
+   3u unix 0xb280b09c2805735 0t0 ->0x4c5efcc816bbe5ad
+   4u unix 0x4c5efcc816bbe5ad 0t0 ->0xb280b09c2805735
+   6u unix 0xb280b09c2805735 0t0 ->0x4c5efcc816bbe5ad
+   7u unix 0x5375a766914aa5c4 0t0 HOME/Library/Application Support/Vulti Blood Screens/.bs4c61c504/s
+   8u unix 0x5254317616f38ddb 0t0 HOME/Library/Application Support/Vulti Blood Screens/.bsebe1bd6c/s
+   9u REG 1,17 180224 57467063 CACHE/org.vulti.blood.screens/com.apple.metal/16777235_355/functions.data
+   10u REG 1,17 2116 58360618 CACHE/org.vulti.blood.screens/com.apple.metal/16777235_355/functions.list
+   15u REG 1,17 212 58360674 CACHE/org.vulti.blood.screens/com.apple.metal/32024/libraries.list
+   16u REG 1,17 65536 58360675 CACHE/org.vulti.blood.screens/com.apple.metal/32024/libraries.data
+   19u unix 0xf57157f7e77c2396 0t0 HOME/Library/Application Support/Vulti Blood Screens/.bsae25c222/s

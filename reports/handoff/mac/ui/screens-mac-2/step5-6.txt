@@ -1,0 +1,25 @@
+left by nc: 58360956 agent.sock
+27700 S   
+'Another app' lines: 0
+    AXButton "Unlock" [728,742 130x44]
+58361292 agent.sock
+58361290 browser.sock
+58361308 ssh-agent.sock
+agent.sock connected, then closed by the app
+browser.sock connected, then closed by the app
+== step 6
+the signature is whole: yes
+the identifier is org.vulti.blood.wrong: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+org.vulti.blood.wrong
+HOME/Library/Application Support/Vulti Blood
+HOME/Library/Application Support/Vulti Blood Screens
+this program is for a bundle of the identifier org.vulti.blood.screens, and this one's is org.vulti.blood.wrong: it does not start
+exit 3
+this program is for a bundle of the identifier org.vulti.blood.screens: it does not start
+exit 3
+N unchanged
+HOME/Library/Application Support/Vulti Blood
+HOME/Library/Application Support/Vulti Blood Screens

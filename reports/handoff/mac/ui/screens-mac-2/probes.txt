@@ -1,0 +1,42 @@
+##### ui-shell-probe
+== apple
+all 57 methods are on this Mac: yes
+exit 0
+== notice
+a notice came before any was sent (must be no): no
+its pipe has a number: yes
+one is sent: yes
+it came: yes
+it came again (must be no): no
+exit 0
+== overwritten
+macOS has the text: yes
+and nothing of it once it is over: yes
+exit 0
+== account-door
+the door is open: yes
+a program of this account came in: ssh-add (zsh)
+error fetching identities: communication with agent failed
+ssh-add exit 1
+1
+##### vulti-blood
+== apple
+all 57 methods are on this Mac: yes
+exit 0
+== notice
+a notice came before any was sent (must be no): no
+its pipe has a number: yes
+one is sent: yes
+it came: yes
+it came again (must be no): no
+exit 0
+== overwritten
+macOS has the text: yes
+and nothing of it once it is over: yes
+exit 0
+== account-door
+the door is open: yes
+a program of this account came in: ssh-add (zsh)
+error fetching identities: communication with agent failed
+ssh-add exit 1
+1

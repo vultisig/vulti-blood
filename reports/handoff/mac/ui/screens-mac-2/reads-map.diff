@@ -1,0 +1,5 @@
+--- a/blood/ui_app/on_mac/real_app.blood
++++ b/blood/ui_app/on_mac/real_app.blood
+@@
+-                name: called.clone(), bell: if bell is .Some(b) { b.raw() } else { -1 }, local: true, tailcat: true, relay_only: false,
++                name: called.clone(), bell: if bell is .Some(b) { b.raw() } else { -1 }, local: true, tailcat: true, relay_only: false, reads_map: true,

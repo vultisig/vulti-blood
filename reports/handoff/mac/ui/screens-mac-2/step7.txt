@@ -1,0 +1,19 @@
+press "Unlock" -> 0
+focus -> 0
+press "Open" -> 0
+press "Settings" -> 0
+    AXHeading "SSH agent" [564,465 66x15]
+    AXCheckBox "SSH agent" =1 [576,489 576x42]
+press "SSH agent" -> 0
+    AXHeading "SSH agent" [564,465 66x15]
+    AXCheckBox "SSH agent" =0 [576,489 576x42]
+agent.sock
+browser.sock
+0
+ended
+total 0
+Timestamp               Ty Process[PID:TID]
+2026-12-27 09:45:38.436 Df backgroundtaskmanagementd[533:45772fe] [com.apple.backgroundtaskmanagement:main] effectiveItemDisposition: appURL=file://SCRATCH/e37/r/target/ui-shell/app/Vulti%20Blood%20Screens.app/, type=app, url=(null), config=(null)
+2026-12-27 09:45:38.460 Df backgroundtaskmanagementd[533:45772fe] [com.apple.backgroundtaskmanagement:main] getItemWithIdentifier: identifier=2.org.vulti.blood.screens, uid=501
+== all login-item log lines of the first app since this run began
+       1

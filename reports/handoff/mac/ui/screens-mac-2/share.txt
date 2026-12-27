@@ -1,0 +1,38 @@
+== ui-shell-probe share-away
+t=1: layer 101 at 136 566 size 268 269;layer 0 at 200 485 size 600 432;
+t=2: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=3: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=4: layer 0 at 200 485 size 600 432;
+t=5: layer 0 at 200 485 size 600 432;
+exit 0
+the share menu went by itself: look at the screen: yes
+== ui-shell-probe share
+t=1: layer 101 at 135 566 size 270 271;layer 0 at 200 485 size 600 432;
+t=2: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=3: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+Escape posted
+t=4: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=5: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=6: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+ended by pid after 30 s
+share.sh: line 5: 31454 Terminated: 15          "$prog" windows $w > log/w.out 2>&1
+exit 143
+== vulti-blood share-away
+t=1: layer 101 at 135 566 size 270 271;layer 0 at 200 485 size 600 432;
+t=2: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=3: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=4: layer 0 at 200 485 size 600 432;
+t=5: layer 0 at 200 485 size 600 432;
+exit 0
+the share menu went by itself: look at the screen: yes
+== vulti-blood share
+t=1: layer 101 at 135 566 size 270 271;layer 0 at 200 485 size 600 432;
+t=2: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=3: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+Escape posted
+t=4: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=5: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+t=6: layer 101 at 137 567 size 266 266;layer 0 at 200 485 size 600 432;
+ended by pid after 30 s
+share.sh: line 5: 31672 Terminated: 15          "$prog" windows $w > log/w.out 2>&1
+exit 143
