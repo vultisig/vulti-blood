@@ -366,6 +366,53 @@ test "the host is gone before a picture was made: said, and the vault says that 
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 60000)
+test "an export with a picture by three devices: all offer it, a guest makes it, the others show it, and Done waits for all; without the host there is no picture to make" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+        app.adding_tests.vault_of(mut a, mut b, mut c, 3, wire)
+        for round in 0..2 {
+            for o in 0..2 { if o == 0 { app.adding_tests.lock(mut b, wire) } else { app.adding_tests.lock(mut c, wire) } }
+            app.d_export_tests.begin(mut a, false, wire)
+            b.scan(a.w.s.shown_code(), wire)
+            for _ in 0..4 { a.turn(wire); b.turn(wire) }
+            c.scan(a.w.s.shown_code(), wire)
+            for _ in 0..14 { a.turn(wire); b.turn(wire); c.turn(wire) }
+            for k in [a.kind(), b.kind(), c.kind()] { assert k == "emergencypicture" }
+            assert a.w.s.sharing.pics.live.others.len() == 2 && has(a.seen(), "AXButton Cancel") && has(c.seen(), "AXButton Cancel") && say(app.layout.everywhere(mut c.w))
+            if round == 1 { break }
+            // C makes it.
+            c.w.s.hiding = true
+            c.w.s.hidden(grey(24))
+            for _ in 0..4 { c.turn(wire); a.turn(wire); b.turn(wire) }
+            assert a.kind() == "picturemadeon" && b.kind() == "picturemadeon" && has(b.seen(), "AXHeading Picture key made on Phone C") && has(b.seen(), "AXButton Done") && !b.seen().contains("Check key")
+            found(mut a, wire, "Phone C", 2)
+            for _ in 0..2 { a.turn(wire); c.turn(wire) }
+            assert has(a.seen(), "AXStaticText Waiting for every device to get this picture") && has(c.seen(), "AXStaticText Waiting for every device to get this picture")
+            found(mut b, wire, "Phone C", 2)
+            for _ in 0..3 { b.turn(wire); a.turn(wire); c.turn(wire) }
+            for t in [a.seen(), b.seen(), c.seen()] { assert has(t, "AXButton Done") && !t.contains("Check key") && !t.contains("Waiting for") }
+            assert has(a.seen(), "AXStaticText Made on Phone C") && has(c.seen(), "AXButton Choose another picture") && say(app.layout.everywhere(mut a.w))
+            // Three devices end without a check, whatever a message says.
+            c.w.send(.ToCheck)
+            assert c.kind() == "emergencypicture"
+            for o in 0..3 { let w = if o == 0 { a.w.press("Done") } else if o == 1 { b.w.press("Done") } else { c.w.press("Done") }; assert w == "" }
+            for _ in 0..2 { a.turn(wire); b.turn(wire); c.turn(wire) }
+            for k in [a.kind(), b.kind(), c.kind()] { assert k == "unlocked" }
+            assert !a.w.s.sharing.pics.live.on && !a.w.s.open.stored.key_unchecked.is_some()
+        }
+        // The host is gone.
+        put(wire, "over.${b.w.s.sharing.pics.live.others[0].ch.ch.sid}", [1])
+        b.turn(wire)
+        assert b.kind() == "nopicturehere" && has(b.seen(), "AXStaticText Make it on Mac A, or export the emergency key again") && b.w.press("Done") == "" && b.kind() == "unlocked"
+        a.end()
+        b.end()
+        c.end()
+    } catch { e => why(e) } }
+}
+
 test "messages that do not belong: no form, no other picture and no check where there is none" {
     let w = app.screens_tests.at(.EmergencyForm)
     w.s.step = .Setup

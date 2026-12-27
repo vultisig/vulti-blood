@@ -392,10 +392,10 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.xy(24.0, 40.0) }) { mut v =>
         let made = s.picture.is_some()
-        let (more, new) = (s.step == .Setup, s.step == .Made)
-        let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if new || (more && s.sharing.pics.from.is_empty()) { "" } else if more { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) } else { s.t("Your spare, for when the QR code is lost") }
-        app.look.guide(mut v, s.t(if more || new { "Your emergency key" } else { "Your picture key" }), hint, c)
-        if new && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
+        let more = s.on_shared_key()
+        let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("Your spare, for when the QR code is lost") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }
+        app.look.guide(mut v, s.t(if more { "Your emergency key" } else { "Your picture key" }), hint, c)
+        if s.step == .Made && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
         if s.hiding {
             ui.kit.spinner(mut v, "busy", 24.0, c.primary)
             app.look.hint(mut v, "what", s.t("Hiding the key in your picture"), c)
@@ -404,10 +404,10 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         if made {
             draw_key_art(s, mut v, c)
             if more { draw_shared_key(s, mut v, c); return }
-            app.look.warning(mut v, "warn", s.t(if new { KEY_WARNING } else { "With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code." }), c)
+            app.look.warning(mut v, "warn", s.t("With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code."), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
             say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
-            if new && !s.system.keys.check { say_button(s, mut v, "done", "Done", .Primary, true, c, .Done) } else { say_button(s, mut v, "check", if new { "Check key" } else { "Check both" }, .Primary, true, c, .ToCheck) }
+            say_button(s, mut v, "check", "Check both", .Primary, true, c, .ToCheck)
             return
         }
         say_button(s, mut v, "upload", "Upload a picture", .Primary, true, c, .Menu { which: MENU_UPLOAD })
@@ -427,7 +427,7 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
         // The vault is kept, and says that its key is not saved (`keyNotNow`).
-        if more { say_button(s, mut v, "later", "Not now", .Quiet, true, c, .Done) }
+        if more { say_button(s, mut v, "later", if s.key_ends_checked() { "Not now" } else { "Cancel" }, .Quiet, true, c, .Done) }
     } } }
 }
 

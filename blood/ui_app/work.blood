@@ -392,7 +392,7 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
         s.key_was_checked(s.t("Your vault is ready"))?
         return
     }
-    if s.step == .Made { app.system.made_checked(mut s, key)?; return }
+    if s.step == .Made { app.system.made_checked(mut s, key, picture)?; return }
     if !app.system.fits_alone(s, key) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
     if picture != (s.step == .CheckPicture) {
         fail app.call.Fault { tag: app.call.OTHER, why: s.t(if picture { "That's your picture key. Check your QR code here." } else { "That's your QR code. Check your picture key here." }) }

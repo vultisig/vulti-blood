@@ -236,6 +236,9 @@ refresh: it is not in the activity~app/flow.blood~s/^    if std.mem.replace(mut 
 mine: a copy of a shared login is a use of this vault's~app/groups/items.blood~s/ || all\[n\].file.is_some() || all\[n\].shared { return }/ || all[n].file.is_some() { return }/~beside a vault of its own
 code: the vault closes with it~app/flow.blood~s/^    if s.open.there() { s.linked_again(u)?; return }$//~a third device opens
 code: the link there was is lost~app/flow.blood~s/^    if s.flow.on() { s.sharing.links.push(std.mem.replace(mut s.flow, Flow.new())) }$/    s.flow.end()/~a third device opens
+keypic: the picture of an export stays on the host~app/screens/d_export.blood~s/^    if x.hidden != 0 {/    if x.hidden != 0 \&\& x.host {/~an export with a picture by three
+keypic: a vault on three is made to check~app/screens/key_pictures.blood~s/(s.step == .Made \&\& s.system.keys.check) }/s.step == .Made }/~an export with a picture by three
+keypic: the host's name is not said~app/screens/key_pictures.blood~s/, \[s.called(l.host_name)\])/, [""])/~an export with a picture by three
 keypic: the host passes nothing on~app/core/picture_link.blood~s/if l.host \&\& l.others.len() > 1 {/if false {/~three devices: a guest
 keypic: only the first piece goes~app/core/picture_link.blood~s/if to < all { l.going\[0\].seq += 1; continue }//~three devices: a guest
 keypic: a second picture is not taken~app/core/picture_link.blood~s/if n <= l.whole || n <= l.dropped { return }/if l.whole > 0 || n <= l.dropped { return }/~three devices: a guest

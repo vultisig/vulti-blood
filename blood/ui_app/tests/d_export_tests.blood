@@ -304,16 +304,19 @@ test "a picture as the new key of two devices, and as the spare of new keys on o
         begin(mut a, false, wire)
         b.scan(a.w.s.shown_code(), wire)
         rounds(mut a, mut b, 12, wire)
-        assert a.kind() == "emergencypicture" && has(a.seen(), "AXHeading Your emergency key") && has(b.seen(), "AXHeading No picture was made here") && b.seen().contains("Make it on Mac A")
+        assert a.kind() == "emergencypicture" && has(a.seen(), "AXHeading Your emergency key") && b.kind() == "emergencypicture" && has(b.seen(), "AXButton Cancel") && has(a.seen(), "AXButton Not now")
         a.w.send(.Hide { picture: 0 })
-        for _ in 0..3 { a.turn(wire) }
+        // It goes to the other device too, which shows it with Done: the check is the host's.
+        rounds(mut a, mut b, 24, wire)
+        assert has(b.seen(), "AXStaticText Made on Mac A") && has(b.seen(), "AXButton Done")
         let key = png(a)
         assert !key.is_empty() && a.w.press("Check key") == "" && has(a.seen(), "AXHeading Check your emergency key")
         a.w.send(.Image { bytes: key.clone() })
         for _ in 0..4 { a.turn(wire) }
         assert has(a.seen(), "AXHeading Emergency key checked") && a.w.s.open.stored.key_unchecked.is_none()
         // On the other device, with nothing but its picture and the vault's name.
-        assert b.w.press("Done") == ""
+        b.turn(wire)
+        assert has(b.seen(), "AXStaticText Checked on Mac A") && b.w.press("Done") == ""
         app.adding_tests.lock(mut b, wire)
         assert b.w.press("Scan") == ""
         b.w.send(.Image { bytes: key.clone() })

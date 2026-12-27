@@ -13,12 +13,8 @@ pub struct Keys {
     removing: u8 = 0
     /// A vault on two devices: its screens end with the check.
     check: bool = false
-    /// What the picture is to hold; 0 for a code. The core's.
-    hidden: u64 = 0
     /// In the decoy: the epoch its code shows. 0: it is no decoy.
     decoy_epoch: u32 = 0
-    /// The key is in a picture that another device is to make: that one's name.
-    made_on: str = ""
     /// Who did not confirm it.
     line: str = ""
     /// The vault, where it was left locked.
@@ -30,7 +26,6 @@ pub struct Keys {
 pub struct Renew { name: str, key: u64 }
 
 fn Keys.end(mut k: Keys) {
-    app.call.end(k.hidden)
     if move std.mem.replace(mut k.locked, .None) is .Some(v) { let x = v; x.end() }
     if move std.mem.replace(mut k.renew, .None) is .Some(r) { let x = r; std.text.zeroize(mut x.name); app.call.end(x.key) }
     k = Keys {}
@@ -290,13 +285,18 @@ fn export_done(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     let k = Keys { check: x.host && x.two(), decoy_epoch: if x.stored.decoy { x.stored.epoch()? + 1 } else { 0 }, line: not_confirmed(s, x) }
     let code = std.mem.replace(mut x.code, "")
     let by = x.host_called.clone()
-    if x.host { k.hidden = std.mem.replace(mut x.hidden, 0) }
-    let elsewhere = x.hidden != 0
     s.system.keys = move k
+    // A picture: every device that took part may make it, over the sessions there are (`PictureKeyLink`).
+    if x.hidden != 0 {
+        let two = x.two()
+        let sides: Vec<app.pair.Side> = []
+        for y in move std.mem.replace(mut x.sides, []) { if y.open() { sides.push(move y) } else { let z = move y; z.end() } }
+        s.begin_pictures(move sides, x.host, std.mem.replace(mut x.hidden, 0), x.called, by, false)
+        s.sharing.pics.check_if_made = !x.host && two
+    }
     let stored = std.mem.replace(mut x.stored, app.stored.Stored.empty())
     if x.unlocked != 0 {
         s.code = code
-        s.system.keys.made_on = if elsewhere { shown(s, by) } else { "" }
         s.screen = .Working { title: s.t("Unlocking") }
         s.keep_check()
         let _ = s.start(.Run, .Enter { stored: move stored, unlocked: std.mem.replace(mut x.unlocked, 0), now: s.now, then: .Shown })
@@ -304,15 +304,12 @@ fn export_done(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.lin
     }
     s.system.keys.locked = .Some(move stored)
     s.code = code
-    s.system.keys.made_on = if elsewhere { shown(s, by) } else { "" }
     show_key(mut s)
 }
 /// The key's screens, over the open vault or, where that was left locked, by themselves.
 pub fn show_key(mut s: app.App) {
     if !s.code.is_empty() { s.step = .Made; s.screen = .EmergencyKey }
-    else if s.system.keys.hidden != 0 { s.step = .Made; s.screen = .EmergencyPicture }
-    // A picture is made on the host, and comes from there once core/picture_link is here (row 130). Until then what the Swift says when that link is gone.
-    else if !s.system.keys.made_on.is_empty() { s.screen = .Finished { title: s.t("No picture was made here"), hint: s.words.with("Make it on {0}, or export the emergency key again", [s.system.keys.made_on.clone()]) } }
+    else if s.sharing.pics.live.on { s.step = .Made; s.screen = .EmergencyPicture }
     else { s.screen = .Finished { title: s.t("Emergency key made"), hint: "" } }
 }
 /// `DeviceNames.display`
@@ -343,9 +340,15 @@ fn is_made(s: app.App, key: u64, share: u64, hidden: u64) -> bool {
 pub fn fits_alone(s: app.App, key: u64) -> bool { is_made(s, key, s.alone.stored.share, s.alone.picture) }
 
 /// The new key of a vault on two devices, read back (`passCheck`).
-pub fn made_checked(mut s: app.App, key: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn made_checked(mut s: app.App, key: u64, picture: bool) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let share = if s.open.there() { s.open.stored.share } else if s.system.keys.locked is .Some(v) { v.share } else { 0 }
-    if !s.system.keys.check || !is_made(s, key, share, s.system.keys.hidden) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    if !s.system.keys.check || !is_made(s, key, share, s.sharing.pics.live.key) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+    if picture { s.sharing.pics.live.checked() }
+    made_kept(mut s, s.t("Your vault is ready"))?
+}
+
+/// The new key was read back, here or on another device: the vault says no more that it is not saved, and the tick is shown.
+pub fn made_kept(mut s: app.App, hint: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     // The decoy keeps no such mark.
     if s.system.keys.decoy_epoch == 0 {
         if s.open.there() { s.open.stored.key_unchecked = .None; s.open.stored.save()? }
@@ -358,7 +361,7 @@ pub fn made_checked(mut s: app.App, key: u64) needs { app.device.Disk, key_share
         }
     }
     s.stop()
-    s.screen = .Finished { title: s.t("Emergency key checked"), hint: s.t("Your vault is ready") }
+    s.screen = .Finished { title: s.t("Emergency key checked"), hint: hint.clone() }
 }
 
 // ---------------------------------------------------------------- drawn

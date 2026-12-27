@@ -47,13 +47,14 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 
 After a setup of two devices the sessions stay open while the key's screens are on. Either device hides the key in a picture; the other gets it, reads it, and shows it only if it holds this
 vault's key. No device goes on until all have it, and a check on one is the check of both. `core/picture_link.blood` is the messages and their rules, for a host with any number of guests;
-`screens/key_pictures.blood` the screens. An export (D's run) starts the same with `App.begin_pictures(sides, host, key, name, host_name, setup)`.
+`screens/key_pictures.blood` the screens. An export (D's run, `d_export.blood`) starts the same with `App.begin_pictures`,
+on two devices and on three: there it ends with Done, but for a vault on two, where the host checks the key, and a guest too if it made the picture (`checkIfMade`).
 
 - **The messages are the Swift app's**: `picture_made`, `picture` (pieces of 262,144 bytes, `n` and `seq`), `picture_got`, `picture_everywhere`, `key_checked`, each field read against
   `PictureKeyLink` (EmergencyKey.swift 243-706 at `3f6bfc16`) and docs/APP-PROTOCOL.md. READ: no Swift app was at the other end.
 - **Checked:** the link with three devices, pieces that are missing, repeated or mixed, and the screens at the four windows and three zooms (6 fast tests); two slow ones where a key is really hidden and
   found; `picture.sh`, two programs, 38 of 38 lines in 23 s with a release build; 21 broken copies, all caught.
-- **Not checked:** three programs at once (the export is not there yet); a JPEG made by macOS and read back by the other side (here the copy that goes over is a PNG, about 4 MB); the picture drawn in a window.
+- **Not checked:** three programs at once with a picture; a JPEG made by macOS and read back by the other side (here the copy that goes over is a PNG, about 4 MB); the picture drawn in a window.
 - Two pieces go in a round of a tenth of a second, so a PNG of 4 MB takes a second to leave.
 
 ## Checks
