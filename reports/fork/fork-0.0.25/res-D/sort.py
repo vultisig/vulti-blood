@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""sort.py <$R/res>: sorts suite.sh's results, test by test, and writes the lists beside this file.
+"""sort.py <$R/res> [folder]: sorts the results of suite.sh, test by test, and writes the lists into the folder, or beside this file.
 needs clang 23 = the failure's own text is that of ir_judge_cc() returning "": `assert cc != ""` or an empty command. UNTESTED."""
 import re, sys, glob, os
-res, here = sys.argv[1], os.path.dirname(os.path.abspath(__file__))
+res, here = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(os.path.abspath(__file__))
 rows = {}
 for t in sorted(glob.glob(res + '/suite-[123].txt')):
     for l in open(t):

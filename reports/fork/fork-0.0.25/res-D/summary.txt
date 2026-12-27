@@ -1,7 +1,7 @@
-104 files run; 95 passed whole (1014 tests passed in all files)
+107 files run; 102 passed whole (1034 tests passed in all files)
 OURS: fails on the fork, not on plain 0.0.25: 0 tests in 0 files
-fails on plain 0.0.25 too: 5 tests in 3 files
-needs clang 23: UNTESTED here: 8 tests in 3 files
+fails on plain 0.0.25 too: 0 tests in 0 files
+needs clang 23: UNTESTED here: 0 tests in 0 files
 no test for this machine (rc 2): 3 files
-failed, plain not run yet: 0 tests in 0 files
+failed, plain not run yet: 4 tests in 2 files
 no verdict: timeout, memory, refused, not compiled: 0 files
