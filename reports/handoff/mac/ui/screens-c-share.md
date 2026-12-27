@@ -5,7 +5,8 @@ reading, so they prove that the two halves agree with me, not with the Swift app
 the other one made.
 
 **Test vaults only, on one Mac, local network only** (`VULTI_NET=l`: no relay). The Swift app is the **scratch build** with its own bundle
-id and `_vultiblood._tcp` (`first-build-signed.md`), never the real app. Made-up entries.
+id and `_vultiblood._tcp` (`first-build-signed.md`), never the real app. Made-up entries. **VULTI_KIND is said here on purpose:** without it a program over a test
+folder has a Bonjour type of its own (`_vbuitest._tcp`) and meets no app that a person runs. So quit the signed "Vulti Blood" for this check if it is not the one that is tested: it would hear these runs too.
 
 **Never write down:** the code's text, a package, a key. Of the entries only the made-up names below.
 

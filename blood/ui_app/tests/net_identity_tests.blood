@@ -76,3 +76,16 @@ test "the app's network: both ways, the relay map read by the app, and a service
     assert o.local && o.tailcat && !o.relay_only && o.reads_map && o.kind == "_vultiblood._tcp" && o.port == 47823
     assert o.name == "A Mac" && o.bell == 7 && o.identity == "kept" && o.area.is_empty() && o.roots.is_empty()
 }
+
+test "a program over a test folder is not met by the apps that a person runs, unless it is told to" {
+    let real = app.way_out("A Mac", 7, "kept")
+    let o = app.way_out("A Mac", 7, "kept")
+    for k in [Option<str>.None, .Some("")] {
+        app.for_tests(mut o, k, .None)
+        assert o.kind == app.TESTS && o.port == 0 && o.kind != real.kind && o.kind != "_vulti._tcp"
+    }
+    // A service's name has at most 15 letters between the underscore and the dot (RFC 6763, 7).
+    assert app.TESTS.starts_with("_") && app.TESTS.ends_with("._tcp") && app.TESTS.len() <= 21
+    app.for_tests(mut o, .Some("_vultiblood._tcp"), .Some("47833"))
+    assert o.kind == "_vultiblood._tcp" && o.port == 47833 && o.local && o.tailcat && o.name == "A Mac"
+}

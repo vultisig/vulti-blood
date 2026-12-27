@@ -5,6 +5,17 @@ namespace app
 /// The experiment's own service, which the bundle names in NSBonjourServices (reports/handoff/mac/APP-IDENTITY.md): it never meets a released app.
 pub const NEARBY: str = "_vultiblood._tcp"
 
+/// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
+/// The bundle names it too, for a test folder's window in a bundle.
+pub const TESTS: str = "_vbuitest._tcp"
+
+/// What a program over a test folder has of the local network. `kind`, `port`: as VULTI_KIND and VULTI_PORT say, for a test beside another app on purpose. Without
+/// them the tests' own type and any free port, for a person's app may want 47823.
+pub fn for_tests(mut o: road.Options, kind: Option<str>, port: Option<str>) {
+    o.kind = if kind is .Some(k) { if k.is_empty() { TESTS.clone() } else { k.clone() } } else { TESTS.clone() }
+    o.port = std.num.parse_u16(port ?? "") ?? 0
+}
+
 /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
 pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
     road.Options {

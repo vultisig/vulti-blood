@@ -15,6 +15,11 @@ import plistlib, sys
 p = plistlib.load(open(sys.argv[1], "rb"))
 sys.exit(not ([p["CFBundleName"], p["CFBundleDisplayName"], p["CFBundleIdentifier"], p["VultiAppGroup"], p["VultiSharedKeychainGroup"]] == [sys.argv[2], *sys.argv[2:]] + [sys.argv[4]]))
 P
+what="it may use the app's Bonjour type and the tests'"; yes python3 - "$w/good/$name.app/Contents/Info.plist" "$here/../../blood/ui_app/core/way_out.blood" <<'P'
+import plistlib, re, sys
+p, t = plistlib.load(open(sys.argv[1], "rb")), open(sys.argv[2]).read()
+sys.exit(p["NSBonjourServices"] != [re.search(rf'(?m)^pub const {n}: str = "(.*)"$', t)[1] for n in ("NEARBY", "TESTS")])
+P
 what="a helper that talks to another app's folder"; no make theirs --screens --helper "$w/theirs/vulti-mcp"
 what="another id"; no make id --screens --id org.vulti.blood
 what="another name"; no make name --screens --name "Vulti Blood"

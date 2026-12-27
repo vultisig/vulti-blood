@@ -3,7 +3,8 @@
 #   app-mac.sh VULTI_UI BASE SCRATCH [A3]
 # VULTI_UI: the app built for this Mac from this commit. BASE: the folder walk.sh made its base in. SCRATCH: a new folder. A3: attempt 3's
 # folder, with probe/run.sh, pr/bin and vaults/v2-base; without it the first part alone. Test vaults and software keys only. The local network
-# alone: no tailcat, no relay. A Bonjour type and a port of their own in the first part, the experiment's in the second.
+# alone: no tailcat, no relay. Bonjour types and ports of their own in both parts: the experiment's
+# signed app, which a person may have open, hears nothing of it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ui=$here/../../../blood/ui_app; R=$here/../../../reports/handoff/mac/first-build-probe-3/scripts
 app=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); base=$(cd "$2" && pwd); mkdir "$3"; out=$(cd "$3" && pwd); a3=${4:-}
@@ -24,7 +25,8 @@ VULTI_NAME="Mac B" timeout 90 "$app" walk "$out/pair/b" "$here/scripts/syncB.txt
 wait $a || bad=1; wait $b || bad=1; said "automatic sync" "$out/sync"
 [ -n "$a3" ] || exit $bad
 
-export VULTI_KIND=_vultiblood._tcp VULTI_PORT=47833
+# A type that attempt 3's bundles name in their Info.plist; run.sh hands the second word to the Swift app.
+export VULTI_KIND=_vbtesta._tcp VULTI_PROBE_TYPE=_vbtesta._tcp VULTI_PORT=47833
 # One device by the Blood app, the other by the Swift one. $1: whose side Blood has. The pictures of codes pass through one folder.
 blood() { VULTI_XFER="$x" VULTI_NAME="Test Mac $1" timeout 90 "$app" walk "$out/$d/blood" "$2" >"$l/$3-$1-blood.log" 2>&1; }
 swift() { sed "s|/[^	]*/xfer/|$x/|; s|	/x/|	$x/|" "$2" >"$l/$3-$1.txt"; "$a3/probe/run.sh" "road-$d-$3-$1" "road-$d" "$l/$3-$1.txt" "$1" 90 >"$l/$3-$1-swift.log" 2>&1; }
