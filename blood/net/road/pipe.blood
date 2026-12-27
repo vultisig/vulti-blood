@@ -42,6 +42,12 @@ fn over_tcp(move fd: std.os.Fd, move dialing: Vec<std.sys.Poller>) -> Pipe {
 /// One that was accepted, already not blocking.
 pub fn Pipe.accepted(move fd: std.os.Fd) -> Pipe { over_tcp(move fd, []) }
 
+/// Way.said.
+pub fn Pipe.said(p: Pipe) -> str {
+    for w in p.cat { return w.said() }
+    ""
+}
+
 /// `None` when it fails at once.
 pub fn Pipe.dial(at: std.sys.SocketAddr) -> Option<Pipe> needs { std.sys.Net, std.sys.Poll } {
     match move try std.sys.Net.connect_start(at) {

@@ -410,6 +410,13 @@ pub fn Net.finish(_n: Net, conn: u64) needs { std.sys.Clock, std.sys.Random } fa
 
 /// tc_info's JSON: a server's `address` (SECRET) and `relay_error`.
 pub fn Net.info(_n: Net, h: u64) -> str needs { std.sys.Clock } fails { Bad } { info(h, 0)?.text }
+/// tc_info's `relay_error` of a server alone, "" for none: nothing secret is in it.
+pub fn Net.trouble(_n: Net, h: u64) -> str needs { std.sys.Clock } {
+    let c = begin(h, 0, [.Server]) catch { _ => return "" }
+    let t = c.p.with_mutex({ mut s => s.trouble.clone() })
+    c.done()
+    t
+}
 /// How the client reaches its server now: tc_client_disco_ping's JSON, `endpoint` empty for the relay. Blocks for a round trip.
 pub fn Net.route(n: Net, client: u64, token: u64) -> str needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, Trust } fails { Bad } {
     provide { Native } { client_disco_ping(client, token)?.text }

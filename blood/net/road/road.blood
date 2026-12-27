@@ -179,6 +179,11 @@ linear struct State {
     /// The last `keep`, and whether it is still to be carried out.
     wanted: Vec<(str, bool)>,
     changed: bool,
+    /// What is wrong at this device's relay, and at that of the last code that was dialled; "": nothing that is known. `heard`: when the
+    /// first was looked for.
+    trouble: str,
+    dial_trouble: str,
+    heard: u64,
     /// Something for the caller to look at.
     news: bool,
     closing: bool,
@@ -201,7 +206,7 @@ pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.P
     let all = std.sync.Shared.new_mutex<State>(State {
         o, net, server: 0, listener: 0, token: 0, address: "", failed: false, want_server, calls: [], sync_calls: [], auto: Auto {}, sync_tcp: Vec.new_linear<std.os.Fd>(), knocks: Vec.new_linear<Knock>(), asked: 0, late: false, identity, fresh: false, wanted_map: "", map: .None,
         last: 0, sessions: [], held: Vec.new_linear<Held>(), tries: Vec.new_linear<Try>(), doors: Vec.new_linear<Door>(), leaving: Vec.new_linear<Leaving>(), tcp: Vec.new_linear<std.os.Fd>(),
-        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], changed: false, news: false, closing: false,
+        announced: 0, announce_at: 0, look_at: 0, looking: 0, found: [], port: 0, waited: 0, moved: 0, wanted: [], trouble: "", dial_trouble: "", heard: 0, changed: false, news: false, closing: false,
     })
     let runner = Vec.new_linear<std.sys.Thread<()>>()
     match move std.sys.Thread.spawn(all.share(), std.sys.Thread.Options { name: .Some("road") }, { move s => run(move s) }) {
@@ -311,6 +316,7 @@ pub fn Road.dial(r: Road, sid: str, address: str) needs { std.sys.Clock } {
         for x in s.sessions { if x.sid == sid && !x.host { return } }
         s.last = s.last + 1
         let x = session(s.last, sid, false, now)
+        s.dial_trouble = ""
         if s.o.tailcat && !address.is_empty() {
             x.address = std.text.concat(address, "")
             x.dial_at = now
@@ -328,6 +334,19 @@ pub fn Road.over(r: Road, sid: str) -> bool {
         false
     })
 }
+
+/// A guest's session that is over: whether no host ever took it, nor said a word. The Swift app says "Other device not found" then, and
+/// "Connection lost" only of one that had been there.
+pub fn Road.not_found(r: Road, sid: str) -> bool {
+    r.all.with_mutex({ mut s =>
+        for x in s.sessions { if x.sid == sid { return x.over && !x.host && !x.joined && x.refusal.len() == 0 } }
+        false
+    })
+}
+
+/// What is wrong at the relay, in English and for a log or a line of small print: one that is not trusted, speaks no TLS 1.3, or hangs up.
+/// "": nothing, or only that there is no network. While a code waits or is dialled. No address and no key is in it. The bell rings for it.
+pub fn Road.trouble(r: Road) -> str { r.all.with_mutex({ mut s => if s.dial_trouble.is_empty() { s.trouble.clone() } else { s.dial_trouble.clone() } }) }
 
 /// How the session goes now: "local", "direct" or "relay"; "" while it has no connection. It can change between the last two.
 pub fn Road.way(r: Road, sid: str) -> str {
@@ -528,6 +547,7 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
         let gone = won || late || t.pipe.over || t.asked != 0 && now >= t.asked + ANSWER || near && !t.pipe.open && now >= t.since + CONNECT
         if answer is .None && !gone { s.tries.push_linear(move t) } else {
             s.moved = now
+            if !near && t.asked == 0 && !won && t.pipe.over { s.dial_trouble = t.pipe.said() }
             let Try { id, pipe, asked, .. } = move t
             let p = move pipe
             let wins = false
@@ -680,6 +700,10 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         if !x.host && !x.joined && !x.over && now < x.began + SEARCH { seeks = true }
     }
     let hosts = s.waited != 0 && now < s.waited + LINGER
+    if (hosts || seeks) && s.server != 0 && now >= s.heard + 1000 {
+        s.heard = now
+        listen_for_trouble(mut s)
+    }
     if hosts { host(mut s, now) } else { stop_hosting(mut s) }
     if (seeks || s.auto.guest) && s.o.local { look(mut s, now) } else { stop_looking(mut s) }
     for conn in std.mem.replace(mut s.calls, []) {
@@ -714,6 +738,14 @@ fn turn(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock
         s.held.push_linear(move h)
     }
     depart(mut s, now, false)
+}
+
+fn listen_for_trouble(mut s: State) needs { std.sys.Clock } {
+    let why = s.net.trouble(s.server)
+    if why != s.trouble {
+        s.trouble = why
+        s.news = true
+    }
 }
 
 /// Those that were hung up, until they are gone. `cut`: no more time for them.

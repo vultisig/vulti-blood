@@ -13,6 +13,8 @@ CASES = {
     "a relay that is not there": None,
     "a relay that is trusted": None,
     "a relay or filter with TLS 1.2 alone": "speaks no TLS 1.3",
+    "a relay or filter that hangs up": "ended the connection before it was secured",
+    "a relay or filter that cuts": "ended the connection before it was secured",
 }
 CALLS = ("start", "info", "listen", "accept", "ping", "disco_ping", "dial")
 
@@ -43,6 +45,27 @@ def old():
     return at.getsockname()[1]
 
 
+def deaf(cut):
+    """A server that reads the greeting and hangs up without a word of TLS."""
+    import socket
+    import struct
+    at = socket.create_server(("127.0.0.1", 0), backlog=64)
+
+    def run():
+        while True:
+            c = at.accept()[0]
+            try:
+                c.recv(65536)
+                if cut:
+                    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            except OSError:
+                pass
+            c.close()
+
+    threading.Thread(target=run, daemon=True).start()
+    return at.getsockname()[1]
+
+
 def one(lib, relay, case):
     """Prints what each call gave, as JSON."""
     l, file = Lib(lib), os.environ["SSL_CERT_FILE"]
@@ -53,7 +76,7 @@ def one(lib, relay, case):
     else:
         open(file, "w").write({"another root": made(2048), "an empty file": "", "a root nobody may use": made(1024)}.get(case, good))
     out = {}
-    s = U64(need(l.handle("server_new", J({"region": region(9 if case == "a relay that is not there" else old() if "TLS 1.2" in case else relay["derp_tls_port"])}))))
+    s = U64(need(l.handle("server_new", J({"region": region(9 if case == "a relay that is not there" else old() if "TLS 1.2" in case else deaf("cuts" in case) if "that " in case and "filter" in case else relay["derp_tls_port"])}))))
     out["start"] = l.plain("server_start", s, l.token(5))
     time.sleep(1)
     st, t = l.text("info", s, NONE)

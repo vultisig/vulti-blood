@@ -782,12 +782,16 @@ linear struct Line {
     met: bool,
 }
 
-/// It could not be made, or broke. `why`: the relay is not trusted; empty if it is only the network.
+/// It could not be made, or broke. `why`: the relay is not trusted, or it answers and will not talk; empty if it is only the network.
 struct Lost { why: str = "" }
+
+/// It broke. One that was made and ended while the two were still agreeing on their keys is no network that is away.
+fn Line.broke(l: Line) -> Lost { if l.cover.ready() { Lost {} } else { Lost { why: HUNG_UP } } }
 
 const NO_ROOTS: str = "this system gives no root certificates, and the relay's certificate is not one of Let's Encrypt's, for this host and time"
 const REFUSED: str = "the relay's certificate is not trusted here, is for another host, or is out of its time"
 const TOO_OLD: str = "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here"
+const HUNG_UP: str = "the relay, or a filter on the way to it, ended the connection before it was secured"
 const NO_JUDGE: str = "nobody judges the relay's certificate: tc_set_chain_judge was not called"
 const SAID_NO: str = "the app's judge did not say yes to the relay's certificate"
 const NOT_DONE: str = "the relay's details ask for a check of its certificate that is not done here (CertName, InsecureForTests)"
@@ -1119,7 +1123,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         let full = false
         while l.wire.len() > 0 && !full {
             let k = std.sys.Net.send_from(l.fd, l.wire, 0) catch { std.sys.IoError { kind, .. } => {
-                if !(kind is .WouldBlock) { fail Lost {} }
+                if !(kind is .WouldBlock) { fail l.broke() }
                 full = true
                 0
             } }
@@ -1138,16 +1142,20 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         for _ in 0..16u64 {
             rx.clear()
             let k = std.sys.Net.recv_upto(l.fd, mut rx, PIECE) catch { std.sys.IoError { kind, .. } => {
-                if !(kind is .WouldBlock) { fail Lost {} }
+                if !(kind is .WouldBlock) { fail l.broke() }
                 break
             } }
-            if k == 0 { return up }
+            if k == 0 {
+                if !l.cover.ready() { fail l.broke() }
+                return up
+            }
             l.cover.receive(rx, mut plain, mut l.wire) catch { e => {
                 // Perhaps its root is new here: read again for the next try.
                 if e is .BadCertificate { forget_roots(Kept.swap(0)) }
                 let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
                 if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }
                 if e is .TooOld { fail Lost { why: TOO_OLD } }
+                if !ready { fail Lost { why: HUNG_UP } }
                 return up
             } }
             if l.wire.len() > 0 || plain.len() >= 4 * PIECE { break }

@@ -5,6 +5,7 @@
 //   auto HOST GUEST ROUND HURRY [ID:ADDRESS_FILE ...]    met MS    done SID SECONDS|never    tried ID WANTED MS
 //   bell MS     waits for the bell and for nothing else: what a window does that sleeps
 //   way SID local|direct|relay MS
+//   lost SID     whether nobody was found    trouble MS     what is wrong at the relay
 //   map MS FILE|none     waits until the map is wanted, says its address, and gives FILE for it, or nothing
 //   address MS FILE    identity FILE    name    end
 // A frame is told by its length and whether it is what `send` makes; one of up to 300 bytes that is not, by its text.
@@ -107,6 +108,16 @@ fn one(r: road.Road, w: [str], line: str) -> str needs { std.sys.Net, std.sys.Po
         loop {
             let now = r.tried(std.num.parse_u64(w[1])?.to_u8())
             if now == w[2] || w[2] == "-" && now.is_empty() || ms() >= end { return "tried $now" }
+            pause()
+        }
+    }
+    if w[0] == "lost" { return if r.not_found(sid) { "not found" } else { "no" } }
+    if w[0] == "trouble" {
+        // `trouble MS`: until there is one.
+        let end = ms() + std.num.parse_u64(w[1])?
+        loop {
+            let now = r.trouble()
+            if !now.is_empty() || ms() >= end { return "trouble $now" }
             pause()
         }
     }

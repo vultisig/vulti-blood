@@ -25,7 +25,7 @@
 
 ## For the Mac session
 
-- **The trio's hang:** `trio-hang.md`, two faults mended, wants 5 runs there. **The Swift harness's own type:** `harness-type.md`.
+- **The trio's hang:** `trio-hang.md`, two faults mended; the Mac: 5 of 5 without one. **A relay that will not talk:** `relay-trouble.md`. **The Swift harness's own type:** `harness-type.md`.
 
 **The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the relay map read by the app (`relay-choice.md`), the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
 **Far from the relay** (306 ms): the Mac has paired with b67752bb in 8.5 and 7.9 s, Go 7.5 and 8.6 (`../handoff/mac/relay-blood-vs-go.md`). What it still found, and one fault more, are mended since (`libtailcat.md`, "What was left after that"); to see it on the Mac: its `l4` run, 100 kB, was 3.14 s against Go's 2.52. The "fingerprints" line in the app's log is the app's 1 s rule, not the library: `relay-choice/Link.swift.patch`.
