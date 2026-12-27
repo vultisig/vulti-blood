@@ -22,7 +22,7 @@ install -D -m 0644 "$f/copyright" "$r/usr/share/doc/$name/copyright"
 find "$r" -type d -exec chmod 0755 {} +; find "$o/share" -type f -exec chmod 0644 {} +
 desktop-file-validate "$r/usr/share/applications/$name.desktop"
 says="Password manager kept across your devices (an experiment, for test vaults)"
-# What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.
+# It draws through Vulkan alone: Mesa's drivers have one that needs no graphics card. What it links, by the distribution's own tool; and what it calls by name or asks over D-Bus.
 mkdir -p "$t/debian"; echo "Source: $name" > "$t/debian/control"
 needs=$(cd "$t" && dpkg-shlibdeps -O -l"$o/lib" "$o"/bin/* "$o/lib/libwgpu_native.so" 2>/dev/null | sed 's/^shlibs:Depends=//')
 install -d "$r/DEBIAN"; kb=$(du -sk --exclude=DEBIAN "$r" | cut -f1)
@@ -32,8 +32,8 @@ Version: $version-1
 Architecture: $arch
 Maintainer: vulti-admin <32980929+vulti-admin@users.noreply.github.com>
 Installed-Size: $kb
-Depends: $needs, xdg-utils, polkitd | policykit-1
-Recommends: libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
+Depends: $needs, libvulkan1, mesa-vulkan-drivers | vulkan-icd, xdg-utils, polkitd | policykit-1
+Recommends: xdg-desktop-portal, gnome-keyring | org.freedesktop.secrets, fonts-dejavu-core | fonts-liberation
 Section: utils
 Priority: optional
 Homepage: https://github.com/vultisig/vulti-blood
@@ -50,8 +50,8 @@ Release: 1
 Summary: $says
 License: Apache-2.0
 URL: https://github.com/vultisig/vulti-blood
-Requires: xdg-utils, polkit
-Recommends: vulkan-loader, mesa-vulkan-drivers, xdg-desktop-portal, gnome-keyring
+Requires: vulkan-loader, mesa-vulkan-drivers, xdg-utils, polkit
+Recommends: xdg-desktop-portal, gnome-keyring
 # The library in the package is its own.
 %global __requires_exclude ^libwgpu_native
 %global __provides_exclude_from ^/opt/

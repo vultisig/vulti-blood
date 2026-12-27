@@ -4,7 +4,7 @@ does. Test vaults alone."""
 import os, subprocess as sp, time, tempfile, shutil, re, json, sys
 from urllib.parse import quote
 import dbus
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 here = os.path.dirname(os.path.abspath(__file__))
 
 # Brings "lo" up (SIOCSIFFLAGS: UP and RUNNING), then becomes the program asked for.
@@ -14,7 +14,7 @@ class Desk:
     def __init__(s, how="x11", size=(1000, 900), keyring=True, keep=None):
         s.how, s.size, s.kids = how, size, []
         s.T = keep or tempfile.mkdtemp(prefix="vdesk"); os.makedirs(s.T, exist_ok=True); os.chmod(s.T, 0o700); s.keep = bool(keep)
-        s.env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_ID", "LANGUAGE", "LC_ALL")}
+        s.env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_ID", "LANGUAGE", "LC_ALL", "_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS")}
         s.env.update(HOME=s.T, XDG_RUNTIME_DIR=s.T, XDG_DATA_HOME=s.T + "/data", XDG_CONFIG_HOME=s.T + "/config", USER="tester", GSETTINGS_BACKEND="memory", LANG="en_US.UTF-8", DBUS_SESSION_BUS_ADDRESS=f"unix:path={s.T}/bus",
             DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={s.T}/system", VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/lvp_icd.json")
         for f in ("bus", "system"):
@@ -143,7 +143,24 @@ class Desk:
         for n, (x, psm) in enumerate(((im, "3"), (ImageOps.invert(im).point(lambda v: 255 if v > 90 else 0), "11"), (im, "11"))):
             x.save(f"{s.T}/big{n}.png"); ps.append(sp.Popen(["tesseract", f"{s.T}/big{n}.png", "-", "--psm", psm, "-l", "eng", "tsv"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}))
         rows = [[l.split("\t") for l in p.communicate()[0].split("\n")[1:]] for p in ps]
-        return [[(c[11].strip(), *(int(v) // scale for v in c[6:10])) for c in r if len(c) == 12 and c[11].strip() and float(c[10]) > 20] for r in rows]
+        return s.buttons(scale) + [[(c[11].strip(), *(int(v) // scale for v in c[6:10])) for c in r if len(c) == 12 and c[11].strip() and float(c[10]) > 20] for r in rows]
+    def buttons(s, scale):
+        """The words on the app's brown buttons (#7D5A1D), each button read by itself."""
+        im = Image.open(s.T + "/shot.png").convert("RGB"); r, g, b = im.split(); near = lambda c, v: c.point(lambda x: 255 if abs(x - v) < 16 else 0)
+        m = ImageChops.multiply(ImageChops.multiply(near(r, 125), near(g, 90)), near(b, 29)).resize((im.width // 4, im.height // 4), Image.BOX); w, h = m.size; px = list(m.getdata()); out = []
+        for i in range(w * h):
+            if px[i] < 128: continue
+            todo, xs, ys = [i], [], []; px[i] = 0
+            while todo:
+                k = todo.pop(); x, y = k % w, k // w; xs.append(x); ys.append(y)
+                for n in ((k - 1) if x else k, (k + 1) if x < w - 1 else k, k - w, k + w):
+                    if 0 <= n < w * h and px[n] >= 128: px[n] = 0; todo.append(n)
+            x0, x1, y0, y1 = min(xs) * 4, max(xs) * 4 + 4, min(ys) * 4, max(ys) * 4 + 4
+            if x1 - x0 < 60 or not 20 <= y1 - y0 <= 72 or len(xs) * 16 < (x1 - x0) * (y1 - y0) * 0.6: continue
+            c = ImageOps.invert(im.crop((x0 + 14, y0 + 4, x1 - 14, y1 - 4)).convert("L")); c.resize((c.width * 3, c.height * 3), Image.LANCZOS).save(s.T + "/button.png")
+            t = sp.run(["tesseract", s.T + "/button.png", "-", "--psm", "7", "-l", "eng"], capture_output=True, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}).stdout.split()
+            if t: n = (x1 - x0) // len(t); out.append([(v, x0 + j * n, y0, n, y1 - y0) for j, v in enumerate(t)])
+        return out
     def lines(s): return " | ".join(" ".join(w[0] for w in r) for r in s.words())
     def find(s, text, which=0):
         """The middle of a phrase whose words stand side by side; None."""
