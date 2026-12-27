@@ -8,6 +8,7 @@ members() ( export CARGO_PROFILE_RELEASE_LTO=off CARGO_TARGET_DIR=$R/tgt/own-wor
  [ ! -f harness-$m/broken.py ] || { python3 -I harness-$m/broken.py $W/py $D || n=1; }
  case $m in device|vaults) python3 -I crypto-seam/tools/broken.py $W/seam $m || n=1;; esac; exit $n )
 for m in "$@"; do room; o=$R/res/broken-$m.txt; W=$R/broken/$m; mkdir -p $W
+ [ $m != sync ] || cp -R harness-ct $W/   # its list copies the harness here, whose src/bin/secrets.rs takes ../harness-ct/heap.rs
  if [ -f harness-$m/tools/broken.py ]; then case $m in pairing|seal) a=;; *) a=0/1;; esac; python3 -I harness-$m/tools/broken.py $W $a > $o 2>&1; r=$?
  elif [ -f harness-$m/broken.txt ] || [ $m = vaults ]; then members > $o 2>&1; r=$?
  elif [ -f harness-$m/broken.py ]; then python3 -I harness-$m/broken.py $W > $o 2>&1; r=$?

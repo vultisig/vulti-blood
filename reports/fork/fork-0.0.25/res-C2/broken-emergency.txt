@@ -1,0 +1,26 @@
+# tree 11e2873
+nonce-before-salt: caught by sealed: 17 mismatches, 20 cases
+small-hex: caught by sealed: 20 mismatches, 20 cases
+decoy-checks-first: caught by not_sealed: 3000 mismatches, 3000 cases
+seven-will-do: caught by every_character: 1390 mismatches, 11142 cases
+bytes-not-characters: caught by every_character: 1378 mismatches, 11142 cases
+one-space-unknown: caught by every_character: 2 mismatches, 11142 cases
+code-of-five: caught by not_sealed: 328 mismatches, 3000 cases
+no-k-is-zero: caught by small: 684 mismatches, 5000 cases
+rounds-to-25: caught by parsed: 303 mismatches, 15000 cases
+old-version-refused: caught by parsed: 1160 mismatches, 15000 cases
+passphrase-not-trimmed: caught by opened: 932 mismatches, 2000 cases
+spare-not-given: caught by opened: 852 mismatches, 2000 cases
+zero-root-is-a-root: caught by opens: 73 mismatches, 3000 cases
+root-not-checked: caught by opens: 131 mismatches, 3000 cases
+epoch-not-checked: caught by opens: 234 mismatches, 3000 cases
+five-first: caught by opens: 42 mismatches, 3000 cases
+only-four-tried: caught by opens: 1219 mismatches, 3000 cases
+why-is-told: caught by opens: 1309 mismatches, 3000 cases
+one-order-only: caught by pairs: 464 mismatches, 1500 cases
+lagrange-sign: caught by pairs: 927 mismatches, 1500 cases
+device-share-not-made: caught by pairs: 835 mismatches, 1500 cases
+pair-of-two-epochs: caught by pairs: 114 mismatches, 1500 cases
+half-a-key-compared: caught by small: 1257 mismatches, 5000 cases
+decoy-of-another-format: caught by small: 4774 mismatches, 5000 cases
+a-member-twice: caught by small: 2603 mismatches, 5000 cases
