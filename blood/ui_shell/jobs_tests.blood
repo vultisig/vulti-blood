@@ -60,6 +60,8 @@ layer Person.Nobody(ok: bool, camera: bool, log: u64): Person {
     fn photos(most: u64) -> Option<ui_shell.show.Photos> { if most > 1 { .Some(ui_shell.show.Photos { files: [b"one"], missed: 1 }) } else { .None } }
 }
 
+layer Rows.One(ok: bool): ui_shell.exchange.Rows { fn bought(token: [u8]) -> Option<Vec<u8>> { if ok { .Some(token.to_vec()) } else { .None } } }
+
 fn word(a: Answer) -> str {
     match a {
         .Yes => "yes", .No => "no", .Unknown => "unknown", .Cancelled => "cancelled", .Failed => "failed", .TooLarge { path } => "too large $path", .Saved { path } => "saved $path"
@@ -68,7 +70,7 @@ fn word(a: Answer) -> str {
     }
 }
 fn said(path: str, ok: bool, log: u64, move job: Job) -> str needs { std.os.Libc, std.sys.Fs } {
-    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok), Web.One(ok) } { word(done(move job, ui_shell.wait.no_signal(), .None)) }
+    provide { Person.Nobody(ok, path != "none", log), Panels.One(path.clone()), Files.One(ok, log), Images.One(ok), List.One(ok), Elsewhere.One(if ok { Option.Some(true) } else { Option.None }), Notices.One(ok), Web.One(ok), Rows.One(ok) } { word(done(move job, ui_shell.wait.no_signal(), .None)) }
 }
 fn a_list() -> Job { .List { passkeys: [], logins: [] } }
 
@@ -103,6 +105,9 @@ test "pictures, lists and questions" { provide { std.os.Libc, std.sys.SystemFs }
     assert said("", true, log, .Read { image: b"x", barcodes: true }) == "read 1" && said("", false, log, .Read { image: b"x", barcodes: true }) == "no"
     assert said("", true, log, .Photos { most: 20 }) == "photos 1 1" && said("", true, log, .Photos { most: 1 }) == "failed"
     assert said("", true, log, .Touch { reason: "x" }) == "no"
+    assert said("", true, log, .Exchange { token: Vec.filled(16, 1) }) == "bytes 16" && said("", false, log, .Exchange { token: Vec.filled(16, 1) }) == "failed"
+    // No token is not asked about.
+    assert said("", true, log, .Exchange { token: [1, 2] }) == "failed"
     assert said("", true, log, .SafariOn { extension: "x" }) == "yes" && said("", false, log, .SafariOn { extension: "x" }) == "unknown"
     for ok in [true, false] {
         let want = if ok { "yes" } else { "no" }

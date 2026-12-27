@@ -154,6 +154,7 @@ t.leave()    // nobody wants it any more: what comes is wiped
 | `Camera`, `CameraStop {camera}` | `Camera {camera}`, `No` (not allowed: offer `open.camera_settings`); `Yes`. Meanwhile `camera.seen(mut bytes)` in each turn, and `camera.view()` once, on the main thread, for the window |
 | `Fetch {url, accept, most}` | `Bytes`. A public https page: no cookies, cache or credentials; anything but a whole 200 of at most `most` bytes is `Failed`. For `help.json`: `application/json`, 1 999 999 |
 | `Share {what, at}` | `Yes` (a service was chosen and has it), `Cancelled` (closed with nothing chosen), `Failed`. The system's share menu, what `ShareLink` opens: `RootView.swift:257` gives it the code as plain text, no file. See below |
+| `Exchange {token}` | `Bytes`, SECRET: the frame of `mac/ui-shell/keys/Exchange.swift`; `Failed`: spent, for another app, or before macOS 26. The token is `ui_shell.exchange.came()`'s, and good once |
 | `BreachRange {prefix}` | `Bytes`, the lines `SUFFIX:COUNT`. **Use this for the breach check, not `Fetch`:** five hex digits only, padded, no redirect. At most four at once, as the Swift |
 | `Photos {most}` | `Photos` (none if closed) |
 | `Touch {reason}` | `Allowed {grant}`, `No`. `grant.claim()` is the check for the key; **end it after the use** |

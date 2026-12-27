@@ -50,6 +50,9 @@ pub enum Job {
     /// The breach check's reply for the first five hex digits of a password's SHA-1: Bytes or Failed. Not a `Fetch`: it is padded, and
     /// follows no redirect.
     BreachRange { prefix: str }
+    /// What another app exported, for a token of `ui_shell.exchange.came`, which is wiped here: Bytes, the frame of mac/ui-shell/keys/Exchange.swift (SECRET), or
+    /// Failed. The token is spent either way.
+    Exchange { token: Vec<u8> }
     /// Touch ID or the password: Allowed or No.
     Touch { reason: str }
     /// May the app notify? Yes: macOS has an answer, whichever it is.
@@ -101,7 +104,7 @@ pub service Person {
 }
 
 /// The job itself, on whichever thread. `gone`: nobody wants it any more.
-fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell.Bell>) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, ui_shell.fetch.Web, std.sys.Fs, std.os.Libc } {
+fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell.Bell>) -> Answer needs { Person, ui_shell.panel.Panels, ui_shell.kept.Files, ui_shell.picture.Images, ui_shell.listed.List, ui_shell.open.Elsewhere, ui_shell.reminder.Notices, ui_shell.fetch.Web, ui_shell.exchange.Rows, std.sys.Fs, std.os.Libc } {
     match move job {
         .Open { ask, most } => match move ui_shell.panel.import(ask, most) {
             .File { path, bytes } => .File { path, bytes: move bytes }
@@ -163,6 +166,7 @@ fn done(move job: Job, gone: ui_shell.wait.Semaphore, bell: Option<ui_shell.bell
         .Camera => if !Person.camera_allowed() { .No } else { match Person.camera(bell) { .Some(camera) => .Camera { camera }, .None => .Failed } }
         .CameraStop { camera } => { Person.camera_stop(camera); .Yes }
         .Fetch { url, accept, most } => match move ui_shell.fetch.page(url, accept, most, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+        .Exchange { token } => match move ui_shell.exchange.buy(move token) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
         .BreachRange { prefix } => match move ui_shell.fetch.breach_range(prefix, .Some(gone)) { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
         .Touch { reason } => match Person.touch(reason) { .Some(grant) => .Allowed { grant }, .None => .No }
         .AskToNotify => yes(ui_shell.reminder.Notices.ask())
@@ -265,8 +269,8 @@ pub fn run(word: u64) {
     provide { std.Unsafe } { provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, std.sys.SystemFs, std.os.Libc,
         ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.wait.Main, ui_shell.app.Mac, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.show.Kit, ui_shell.panel.Kit, ui_shell.kept.Kit,
-        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit, ui_shell.fetch.Kit,
-        Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live, ui_shell.fetch.Web.Live,
+        ui_shell.picture.Cg, ui_shell.picture.Vn, ui_shell.picture.Pdf, ui_shell.listed.Kit, ui_shell.open.Kit, ui_shell.reminder.Kit, ui_shell.fetch.Kit, ui_shell.exchange.Kit,
+        Person.Live, ui_shell.panel.Panels.Live, ui_shell.kept.Files.Live, ui_shell.picture.Images.Live, ui_shell.listed.List.Live, ui_shell.open.Elsewhere.Live, ui_shell.reminder.Notices.Live, ui_shell.fetch.Web.Live, ui_shell.exchange.Rows.Live,
     } {
         let .Some(p) = std.hot.try_box_into_inner<Post>(word) else { return }
         // Taken out while it is done: whoever holds the ticket waits for the signal, and touches nothing before it.

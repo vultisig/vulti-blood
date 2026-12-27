@@ -1,18 +1,20 @@
 #!/bin/sh
 # Two extensions: a class in Objective-C by clang over a Blood library each.
-#   mac/ui-shell/extensions/build.sh --sign CERTIFICATE [--profile AUTOFILL.provisionprofile --words i18n/words [--id ID]] [output folder]
+#   mac/ui-shell/extensions/build.sh --sign CERTIFICATE [--profile AUTOFILL.provisionprofile --words i18n/words [--id ID] [--exports]] [output folder]
+#   --exports: AutoFill's says that its app takes other apps' exports (bundle.sh --exports); for the owner's bundle alone, never a probe's
 #   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>: only AutoFill needs them (blood/ui_app/workspace.sh)
 # Makes VultiSafari.appex and, with a profile for ID (org.vulti.blood.probe.autofill), VultiAutoFill.appex, signed, for mac/ui-shell/bundle.sh --plugin;
 # and fill-stock, the probe bundle's program, which makes a vault of made-up logins for it. Safari's has no Swift; AutoFill's has the one file of CryptoKit
 # (../keys, decision 36). Elsewhere than on a Mac: checks and tests what can be, and stops there. Installs and registers nothing.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd)
-sign= profile= words= fillid=org.vulti.blood.probe.autofill out=$root/target/ui-shell/extensions
+exports= sign= profile= words= fillid=org.vulti.blood.probe.autofill out=$root/target/ui-shell/extensions
 team=243DQ8379V; shared=$("$here/../own-name.sh" SHARED); group=$team.$shared
 while [ $# -gt 0 ]; do
     case "$1" in
         --sign) sign=${2:?}; shift 2 ;;
         --profile) profile=${2:?}; shift 2 ;;
+        --exports) exports='<key>SupportsCredentialExchange</key><true/><key>SupportedCredentialExchangeVersions</key><array><string>1.0</string></array>'; shift ;;
         --words) words=${2:?}; shift 2 ;;
         --id) fillid=${2:?}; shift 2 ;;
         --*) echo "build: unknown option $1" >&2; exit 1 ;;
@@ -20,6 +22,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 case "$fillid" in org.vulti.blood.*autofill) ;; *) echo "build: $fillid is not the experiment's" >&2; exit 1 ;; esac
+case "$exports$fillid" in '<'*.probe.*) echo "build: --exports is for the app's extension, not a probe's" >&2; exit 1 ;; esac
 [ -z "$profile" ] || [ -f "$words/de.json" ] || { echo "build: --words FOLDER, or AutoFill speaks English alone" >&2; exit 1; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 case "$(blood --version)" in "blood 0.0.23 "*) ;; *) echo "build: needs blood 0.0.23" >&2; exit 1 ;; esac
@@ -105,7 +108,7 @@ xcrun swiftc -swift-version 5 -O -parse-as-library -target arm64-apple-macos15.0
 with="-L$sdk/usr/lib/swift -L/usr/lib/swift -framework CryptoKit -framework LocalAuthentication -framework Security -framework CoreFoundation"
 make_one VultiAutoFill AutoFill com.apple.authentication-services-credential-provider-ui AuthenticationServices VultiAutoFill autofill \
     "-I $src/mac $src/mac/libvulti_fill.a $src/libvulti_keys.a $with -framework AppKit" \
-    '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/></dict></dict>' "$fillid"
+    '<key>NSExtensionAttributes</key><dict><key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/><key>ProvidesOneTimeCodes</key><true/>'"$exports"'</dict></dict>' "$fillid"
 xcrun clang -arch arm64 -mmacosx-version-min=15.0 -fobjc-arc -O2 -Wall -Wextra -Wl,-dead_strip "-DVULTI_SHARED=\"$shared\"" -I "$src/stock" "$fill/stock.m" "$src/stock/libvulti_fill.a" "$src/libvulti_keys.a" $with \
     -framework AppKit -framework AuthenticationServices -o "$out/fill-stock"
 echo "made: $out/fill-stock"
