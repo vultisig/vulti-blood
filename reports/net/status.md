@@ -57,7 +57,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 | stacks | the thread asks for 8 MiB itself; the calls run on the app's threads, 512 KiB there. On Linux all of `live.py` passes from threads of 256 KiB | a crash inside a call |
 | two Blood libraries in one app | runtime names under `tcbrt_` here, `vulti_blood_` there | duplicate symbols |
 
-**Go against Blood, every feature the app uses: `parity-2.md`** (43 rows: 29 matched, 9 differ, 5 missing). What is left: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; direct by IPv6 on a real network. TLS 1.3 alone is accepted, and with it that the app reads the relay map.
+**Go against Blood, every feature the app uses: `parity-2.md`** (44 rows: 30 matched, 9 differ, 5 missing). What is left: Windows, Intel Macs and Android other than arm64; Windows' proxy settings; direct by IPv6 on a real network. TLS 1.3 alone is accepted, and with it that the app reads the relay map.
 
 ## Next (parity, decision 25 — `plan.md` has the full table and the per-stage proof)
 

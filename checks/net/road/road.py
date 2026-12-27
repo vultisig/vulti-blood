@@ -323,8 +323,11 @@ def sync_near():
     q = Road("l", "Scanner")
     q("dial 4401"), q(f"send 4401 g 0 ={hello('4401')}")
     ok("  a scanned code is not looked for there", a("met 4000") == "nobody" and q("next 4401 g 0 0") == "nothing")
-    a("auto 0 0 3 0"), b("auto 0 1 2 0")
-    ok("  no host any more: nobody", b("met 5000") == "nobody")
+    a("auto 0 0 3 0")
+    time.sleep(0.5)  # up to 100 ms until it has stopped, and its goodbye; asked in the same moment, the guest rightly finds it now and then
+    b("auto 0 1 2 0")
+    who = b("met 5000")
+    ok("  no host any more: nobody", who == "nobody", who)
     ok("  all close", [r.end()[0] for r in (a, b, q)] == [0, 0, 0])
 
 

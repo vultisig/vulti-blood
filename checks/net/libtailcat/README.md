@@ -20,6 +20,7 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `changed.py` | the system says that the network has changed: how soon the library goes to the relay anew: `live.sh ... changed`, with the road by `VN_ROAD` |
 | `six.py`, `six.c` | direct by IPv6, Blood to Blood, over a stand-in for the kernel's: `live.sh ... six [CASE ...]` |
 | `freed.py`, `freed.c` | keys and address in memory that is freed, by the C interface: `live.sh ... with python3 .../freed.py HEADERS LIB.a real.json`; for the road `../road/freed.py` (`reports/net/wipes.md`) |
+| `builtin.py` | the relay map built in, and that a newer one wins: `live.sh ... builtin`; whether it is still of today: `../relaymap/list.py` |
 | `judge.py` | the app's judge of certificates, a stand-in: `live.sh ... judge LIKE_IOS.so`, that one built with `CFLAGS=-DTC_NO_SYSTEM_ROOTS` |
 | `judge-mac.sh`, `judge-mac.swift` | Apple's own, on a Mac; never compiled |
 | `size.sh`, `size.c` | what each library adds to a program |
