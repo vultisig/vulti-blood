@@ -32,7 +32,7 @@ pub fn Held.len(h: Held) -> u64 { if h.bytes { 2 * h.b.len() } else { h.b.len() 
 
 /// The record's bytes; `.None` for a text that is no hex.
 pub fn Held.sealed(h: Held) -> Option<Vec<u8>> {
-    if h.bytes { return .Some(h.b.clone()) }
+    if h.bytes { return .Some(h.b.view_of().to_vec()) }
     unhex(std.text.from_utf8_lossy(h.b))
 }
 
