@@ -29,6 +29,14 @@ pub layer Two(move own: str, move group: str): app.device.Disk needs { std.sys.F
         // A new file is for this account alone (0600): of the Swift's that is so of the list of SSH keys (SshAgent.swift:49), the others are 0644.
         provide { app.device.Folder(root) } { app.device.Disk.write(at, bytes) }
     }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        let .Some((root, at)) = place(own, group, name) else { return .Some(false) }
+        provide { app.device.Folder(root) } { app.device.Disk.soon(at, bytes) }
+    }
+    fn settled(folder: str) -> bool {
+        let .Some((root, at)) = place(own, group, folder) else { return false }
+        provide { app.device.Folder(root) } { app.device.Disk.settled(at) }
+    }
     fn remove(name: str) { if place(own, group, name) is .Some(p) { provide { app.device.Folder(p.0.clone()) } { app.device.Disk.remove(p.1) } } }
     fn names(folder: str) -> Vec<str> {
         let .Some((root, at)) = place(own, group, folder) else { return [] }

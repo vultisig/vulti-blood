@@ -29,10 +29,11 @@ fn App.event_line(s: App, e: app.session.Event) -> str {
 }
 
 /// An unlock with another device is in the activity with its name (UnlockedDevice.swift 134-138); one by a key alone is not.
-fn note_unlock(mut s: App) {
-    if !s.open.there() || s.flow.turn != .Linked || s.flow.peer == 0 { return }
-    s.note([app.shares.Done { kind: "unlock", name: s.device_name(s.open.stored, s.flow.peer) }])
+fn App.unlock_event(s: App) -> Vec<app.shares.Done> {
+    if !s.open.there() || s.flow.turn != .Linked || s.flow.peer == 0 { return [] }
+    [app.shares.Done { kind: "unlock", name: s.device_name(s.open.stored, s.flow.peer) }]
 }
+fn note_unlock(mut s: App) { let all = s.unlock_event(); s.note(all) }
 
 /// The name of a device of this vault.
 fn App.device_by_id(s: App, id: u8) -> str {

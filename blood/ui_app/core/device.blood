@@ -8,6 +8,11 @@ pub service Disk {
     fn read(name: str) -> Option<Vec<u8>>;
     /// Whole, or as it was.
     fn write(name: str, bytes: [u8]) -> bool;
+    /// The same for bytes that lie elsewhere too, so that nobody waits until they are on the medium: after a power cut the file is whole, as it was
+    /// or as it is. None: this disk has no such way (`again`).
+    fn soon(_name: str, _bytes: [u8]) -> Option<bool> { .None }
+    /// Waits until what was written `soon` in this folder is on the medium. False: that is not known.
+    fn settled(_folder: str) -> bool { true }
     fn remove(name: str);
     fn names(folder: str) -> Vec<str>;
     /// When it was last written, in Unix seconds; 0 when that is not known, or there is no such file.
@@ -25,6 +30,38 @@ pub service Disk {
     fn package(_path: str) -> Option<bool> { .None }
     /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
     fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
+}
+
+pub fn again(name: str, bytes: [u8]) -> bool needs { Disk } { if Disk.soon(name, bytes) is .Some(b) { b } else { Disk.write(name, bytes) } }
+
+/// A new file beside `leaf`; of one left behind, or another thread's, the next name.
+fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc } fails { std.os.Errno } {
+    for n in 0u64..64 {
+        let temp = std.os.temp_name(dir, leaf, std.os.current_pid().to_i32(), n)
+        try {
+            let fd = std.os.open(temp, std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 384)?
+            return .Some((temp, move fd))
+        } catch { std.os.Errno { code } => if code != std.os.EEXIST { fail std.os.Errno { code } } }
+    }
+    .None
+}
+
+/// As `std.os.save_atomic`, whose bytes reach the medium before its name does; but here nobody waits for either (on a Mac F_BARRIERFSYNC in place of
+/// F_FULLFSYNC, and no flush of the folder).
+/// `own`: for this account alone, whatever rights the file had; else it keeps them.
+fn moved_in(path: str, bytes: [u8], own: bool) -> bool needs { std.sys.Fs, std.os.Libc } {
+    try {
+        let dir = std.path.parent(path)?
+        std.sys.Fs.make_dir_all(dir)?
+        let mode: u32 = if own { 384 } else { try { std.sys.Fs.stat(path)?.mode.to_u32() & 511 } catch { _ => 384 } }
+        let leaf = path[(path.rfind("/") ?? 0) + 1..].clone()
+        let (temp, fd) = beside(dir, leaf)? ?? { return false }
+        let done = try { std.os.write_all(fd, bytes)?; if mode != 384 { std.os.fchmod(fd.borrow().raw_fd(), mode)? }; std.os.sync_as(fd, .Ordered)?; true } catch { _ => false }
+        std.os.close_quiet(move fd)
+        let moved = done && (try { std.os.rename(temp, path)?; true } catch { _ => false })
+        if !moved { std.os.unlink_quiet(temp) }
+        moved
+    } catch { _ => false }
 }
 
 /// What is at a path the person gave (`Disk.given`). A link in a folder is none of these.
@@ -113,6 +150,13 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
             true
         } catch { _ => false }
     }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        // Slots differ in nothing, their rights neither.
+        .Some(moved_in("$root/$name", bytes, name.starts_with("slots/")))
+    }
+    /// On a Mac the flush of the folder is F_FULLFSYNC: it has the drive empty the whole of its cache, where the files' bytes are since their own
+    /// flushes. On Linux those had each file's bytes on the medium, and this has their names there.
+    fn settled(folder: str) -> bool { try { std.os.sync_dir("$root/$folder")?; true } catch { _ => false } }
     fn remove(name: str) { try { std.os.unlink("$root/$name")? } catch { _ => () } }
     fn names(folder: str) -> Vec<str> {
         let out: Vec<str> = []

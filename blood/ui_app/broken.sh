@@ -21,7 +21,7 @@ the code is kept after leaving~app/state.blood~/zeroize(mut s.code)/,+1d~the key
 a check without a picture~app/state.blood~s/if s.step == .Picture \&\& s.picture.is_some()/if s.step == .Picture/~the key screens
 the vault is written before the checks~app/core/keys.blood~/^pub fn alone(/s/needs {/needs { app.device.Disk,/; s/^    a.stored.share = with$/    a.stored.share = with; let _ = app.device.Disk.write("slots\/early", [1])/~made, saved
 a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_slot, name)?/    let other = load(slot, name)?/~made, saved
-a login is not written~app/core/session.blood~s/^    let log = o.stored.saved()?$/    let log: Vec<u8> = []/~made, saved
+a login is not written~app/core/stored.blood~s/^    if !round(new) { fail unwritten() }$/    let _ = new/~made, saved
 lock leaves the vault open~app/jobs.blood~/^        .Close { open } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
@@ -321,7 +321,7 @@ the last run's end takes the new run's check~app/flow.blood~s/^    s.let_key = w
 the check goes a turn too late~app/work.blood~/^    \/\/ Before a job may ask for the next one.$/,+1d~a check that comes at once
 the check stays after Cancel~app/work.blood~s/if std.mem.replace(mut s.let_key, false) \&\& !s.open.there()/if false/~a check that comes at once
 an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.openings << 32$/d~a vault is shown before it is written
-what was opened is not written~app/work.blood~s/^    s.change(\[\], .First { came })$//~a vault is shown before it is written
+what was opened is not written~app/work.blood~s/then: .First { came } })$/then: .First { came } }); s.jobs.clear(); s.running.clear()/~a vault is shown before it is written
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
 no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column

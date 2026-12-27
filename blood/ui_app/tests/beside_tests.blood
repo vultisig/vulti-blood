@@ -129,10 +129,10 @@ test "another vault becomes the main one: what lay beside the old one goes, and 
         a.stored.set_main()?
         assert app.device.Disk.read(app.inbox.PEERS).is_some()
         a.stored.decoy = true
-        app.beside.note_main(a.stored, a.stored.saved()?, T0 + 101)
+        app.beside.note_main(a.stored, a.stored.sealed()?.log, T0 + 101)
         assert app.beside.kept().is_none()
         a.stored.decoy = false
-        app.beside.note_main(a.stored, a.stored.saved()?, T0 + 101)
+        app.beside.note_main(a.stored, a.stored.sealed()?.log, T0 + 101)
         assert app.beside.kept().is_some()
         a.end()
     } catch { e => why(e) } }

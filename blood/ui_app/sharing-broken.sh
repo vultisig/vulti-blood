@@ -60,7 +60,7 @@ link: no ping~app/flow.blood~s/PING_AFTER: u64 = 20/PING_AFTER: u64 = 2000/~a li
 link: a silent one stays~app/flow.blood~s/LOST_AFTER: u64 = 50/LOST_AFTER: u64 = 5000/~a link says every
 link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { return .Some(move inner) }/return .Some(move inner)/~a message of a newer app
 link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
-inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.reconcile(now)?$/    try { o.reconcile(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
+inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.keep(now)?$/    try { o.keep(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
 inbox: another vault's save is taken~app/core/inbox.blood~s/if b.len() > 8 \&\& b\[0..8\] == mark/if b.len() > 8/~a save while locked
 inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) { continue }$//~a save while locked
 inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(t.hashes)$//~a save while locked
@@ -262,6 +262,22 @@ code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Li
 code: opened with a key it is shown too~app/groups/sharing.blood~s/s.screen == .Unlocked \&\& !s.by_key \&\& /s.screen == .Unlocked \&\& /~opened with its key
 code: the foot says one way for all~app/screens/devices.blood~s/if all.all({ x => x.2 == way }) {/if all.len() > 0 || way.is_empty() {/~line: one way said once
 get: the size of the store tells how many sites there are~app/core/quick.blood~s/recent, 16 - sites % 16, mut out/recent, 0, mut out/~counted without a point
+round: a later share is written over~app/core/stored.blood~s/if std.bytes.eq(d.mark, mark_of(blob)) { return .None }/return .None/~a vault on two devices gets its third
+unlock: not noted~app/work.blood~s/if how is .Other { s.unlock_event() }/if false { s.unlock_event() }/~a vault on two devices gets its third
+round: with no chance an order that tells~app/core/stored.blood~s/catch { _ => { app.places.even(); return false } }/catch { _ => break }/~with no random order
+round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(file, body(n.bytes)) { good = false }/if !app.device.again(file, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
+round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
+round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
+round: the box is newer than the slots~app/core/session.blood~s/^    app.places.even()$//~after any unlock
+soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
+round: the decoy has one of its own~app/core/session.blood~s/^    o.write(std.mem.replace(mut m.new, .None), now)?$/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; o.write(.None, now)?/~a save writes every slot once
+round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(file)/if false { if app.device.Disk.read(file)/~a save writes every slot once
+round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
+lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
+lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
+get: its store is made before the save and after it~app/work.blood~s/ \&\& !s.saving() \&\& !s.uses_due() \&\& !s.open.stored.decoy/ \&\& !s.open.stored.decoy/~a new login is one round
+soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
+soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

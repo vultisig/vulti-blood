@@ -48,6 +48,15 @@ fn slot(o: app.setup_screens_tests.One) -> Slot fails { app.call.Fault } {
     }
 }
 
+/// The vault as the slot has it now, for later: a copy from before a key change.
+fn copy_of(o: app.setup_screens_tests.One) -> app.stored.Stored fails { app.call.Fault } {
+    provide { app.device.Memory(o.f), app.device.Guarded(o.k) } {
+        let f = app.stored.find(NAME)?
+        let .Some(v) = move f.vault else { fail app.call.Fault { tag: 1, why: "no vault" } }
+        move v
+    }
+}
+
 /// `x` shows its code, `y` scans it: how each ends.
 fn unlock(mut x: app.setup_screens_tests.One, mut y: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     x.w.send(.AskUnlock)
@@ -69,6 +78,7 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         save(mut a, "amber.example", T0 + 5)?
         lock(mut b, wire)
         let before = slot(a)?
+        let old = copy_of(a)?
         a.w.send(.Settings)
         assert a.seen().contains("Adds a third device.") && a.w.press("Add device") == ""
         a.turn(wire)
@@ -108,6 +118,14 @@ test "a vault on two devices gets its third: who scans when, every size, and all
         for e in a.w.s.open.contents.activity { if e.kind == "device_added" { who.push(e.device) } }
         who.sort()
         assert for_text(who) == "1 2 "
+        // Its own unlock with C is there once, with C's name.
+        let with: Vec<str> = []
+        for e in a.w.s.open.contents.activity { if e.kind == "unlock" && e.device == 1 { with.push(e.name.clone()) } }
+        assert with == ["Phone C"]
+        // Saved by a copy from before the change, which knows what the slot was then: the later share stays, with what goes with it.
+        provide { app.device.Memory(a.f) } { old.save()? }
+        assert old.epoch()? == before.epoch && slot(a)?.epoch == p.epoch && slot(a)?.roster == p.roster && slot(a)?.names == p.names
+        old.end()
         a.end()
         b.end()
         c.end()
