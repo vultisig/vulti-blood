@@ -1,0 +1,184 @@
+--- a/blood/ui_app/state.blood
++++ b/blood/ui_app/state.blood
+@@ -849,8 +849,12 @@
+ }
+ 
+ /// Every entry's own field by the name the detail gives it. The caller wipes it.
++/// A field of an item, in a block of its own; empty where it has none. `get_cloned` lays a short one into the value itself, and each move of that leaves it
++/// on the stack, from where whatever is built there next may carry it into a block that nobody wipes.
++pub fn field_of(it: vault.entry.Item, key: str) -> str { if it.fields.get_view(key) is .Some(v) { vault.text.own(v) } else { "" } }
++
+ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
+-    if key == "username" { return e.username.clone() }
++    if key == "username" { return vault.text.own(e.username) }
+     if key == "password" { return vault.text.own(e.password) }
+     if key == "site" { return e.host.clone() }
+     if key == "code" {
+@@ -861,7 +865,7 @@
+         let n = std.num.parse_u64(key[5..]) ?? 0
+         return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
+     }
+-    if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
++    if e.item is .Some(it) { return field_of(it, key) }
+     ""
+ }
+ 
+@@ -874,7 +878,7 @@
+     let r = try { app.call.checked(256, |mut out| mac.vb_mac_totp_code(b, now, mut out))? } catch { _ => return .None }
+     defer r.zeroize()
+     let i = mac.wire.In.new(r.view_of()[1..])
+-    .Some(Code { text: i.text()?, period: i.u32()?, left: i.u32()? })
++    .Some(Code { text: i.secret()?, period: i.u32()?, left: i.u32()? })
+ }
+ 
+ // --------------------------------------------------------------- messages
+@@ -1278,7 +1282,7 @@
+     if e.item is .Some(it) {
+         let kinds = item.KINDS
+         if item.kind(kinds, it.kind) is .Some(k) {
+-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
++            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = field_of(it, k.fields[f].key); let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
+         }
+         s.fields[SITE].set(it.title)
+         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -13,9 +13,8 @@
+     for f in 0..k.fields.len() {
+         let at = ITEM + f
+         if at >= TYPED { break }
+-        let was = it.fields.get_cloned(k.fields[f].key) ?? ""
+-        defer std.text.zeroize(mut was)
+-        if k.fields[f].secret && k.fields[f].multiline && !was.is_empty() { s.items.covered.push(at) }
++        let some = if it.fields.get_view(k.fields[f].key) is .Some(v) { !v.is_empty() } else { false }
++        if k.fields[f].secret && k.fields[f].multiline && some { s.items.covered.push(at) }
+     }
+     app.system.ssh_begins(mut s)
+ }
+@@ -73,7 +72,7 @@
+         if app.b.day_of(x).is_some() { continue }
+         let was = ""
+         defer std.text.zeroize(mut was)
+-        if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = it.fields.get_cloned(k.fields[f].key) ?? "" } }
++        if s.entry(id) is .Some(i) { if s.open.contents.entries[i].item is .Some(it) { was = field_of(it, k.fields[f].key) } }
+         if x != was { return false }
+     }
+     any
+@@ -124,7 +123,7 @@
+     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
+     // The network of a card is told by its number, unless it was chosen.
+     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
+-        let number = it.fields.get_cloned("number") ?? ""
++        let number = field_of(it, "number")
+         defer std.text.zeroize(mut number)
+         if item.card_network(number) is .Some(n) { it.fields.insert("network", n) }
+     }
+--- a/blood/ui_app/screens/items.blood
++++ b/blood/ui_app/screens/items.blood
+@@ -9,7 +9,7 @@
+     if f.date { return app.b.readable(x, s.words.language) }
+     if f.choices.contains(x) { return s.t(x) }
+     if kind == item.CARD && f.key == "number" { return app.b.spaced(x) }
+-    x.clone()
++    vault.text.own(x)
+ }
+ 
+ /// What Reveal puts in the store: a card's number in its groups, anything else as it is
+@@ -44,7 +44,7 @@
+                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
+                     let first = true
+                     for f in k.fields {
+-                        let x = it.fields.get_cloned(f.key) ?? ""
++                        let x = field_of(it, f.key)
+                         defer std.text.zeroize(mut x)
+                         if x.is_empty() { continue }
+                         let shown = s.item_shown(it.kind, f, x)
+@@ -69,7 +69,7 @@
+             app.look.section(mut v, "other", s.t("Other fields"), c) { mut v =>
+                 for key in other {
+                     if key != other[0] { app.look.rule(mut v, "r-$key", c) }
+-                    let x = it.fields.get_cloned(key) ?? ""
++                    let x = field_of(it, key)
+                     copy_row(s, mut v, e.id, key, key, x, true, c)
+                     std.text.zeroize(mut x)
+                 }
+--- a/blood/ui_app/screens/entry.blood
++++ b/blood/ui_app/screens/entry.blood
+@@ -40,7 +40,8 @@
+         let masked = hidden && s.reveal != key
+         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
+         let room = s.column() - 230.0
+-        let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
++        // A revealed one is not made here at all: a short text lies in the value itself, and what a move leaves on the stack no wipe finds.
++        let text = if hidden { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
+         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
+         if hidden && !masked { if s.seen is .Some(cell) { v.secret_lines("value", label, cell, ui.SecretEditorSpec { width: room, font: ui.Font.sized(app.look.BODY, face), style: v.style(ui.Style { color: .Some(c.soft), bg: .Some(ui.Color.clear()), border_w: 0.0 }), min_rows: 1u64, hug: true }, true) } }
+         else { app.look.say(mut v, "value", text, app.look.BODY, face, c.soft) }
+--- a/blood/ui_app/screens/split_codes.blood
++++ b/blood/ui_app/screens/split_codes.blood
+@@ -134,7 +134,7 @@
+             if it.kind != item.CARD { continue }
+             let title = it.title.trim()
+             if (if title.is_empty() { s.t("Card") } else { title.clone() }) != p.host || (it.fields.get_cloned("cardholder") ?? "").trim() != p.username { continue }
+-            let cvv = it.fields.get_cloned("cvv") ?? ""
++            let cvv = app.field_of(it, "cvv")
+             defer std.text.zeroize(mut cvv)
+             return fixed_totp(cvv)
+         }
+--- a/blood/ui_app/screens/b_model.blood
++++ b/blood/ui_app/screens/b_model.blood
+@@ -151,7 +151,7 @@
+         if i > 0 && (if amex { i == 4 || i == 10 } else { i % 4 == 0 }) { out.push_byte(' ') }
+         out.push_byte(d[i])
+     }
+-    out.to_str() ?? ""
++    vault.text.of_bytes(out) ?? ""
+ }
+ 
+ pub fn luhn(d: [u8]) -> bool {
+--- a/blood/ui_app/screens/d_work.blood
++++ b/blood/ui_app/screens/d_work.blood
+@@ -329,7 +329,7 @@
+ fn one_on(s: app.App, at: str, username: str) -> Option<vault.entry.Entry> {
+     if !s.open.there() { return .None }
+     let all = app.browser.logins_on(at, if username.is_empty() { .None } else { .Some(username.clone()) }, s.open.contents.entries)
+-    if all.is_empty() { .None } else { .Some(s.open.contents.entries[all[0]].clone()) }
++    if all.is_empty() { .None } else { .Some(s.open.contents.entries[all[0]].twin()) }
+ }
+ 
+ /// A changed password goes into the login's history (`EntryList.edited`).
+--- a/blood/ui_app/screens/d_browser.blood
++++ b/blood/ui_app/screens/d_browser.blood
+@@ -496,9 +496,7 @@
+ 
+ // A field in a block of its own, which `wipe_cards` can wipe.
+ fn own_of(it: vault.entry.Item, k: str) -> str {
+-    let t = it.fields.get_cloned(k) ?? ""
+-    defer std.text.zeroize(mut t)
+-    vault.text.own(t)
++    app.field_of(it, k)
+ }
+ 
+ /// The open vault's cards that have a number (`BrowserCard.of`).
+--- a/mac/blood-ffi/items.blood
++++ b/mac/blood-ffi/items.blood
+@@ -42,16 +42,16 @@
+ 
+ fn item_into(mut i: mac.wire.In, mut it: item.Item) -> Option<()> {
+     it.kind = own(i.text()?)
+-    it.title = own(i.text()?)
++    it.title = i.secret()?
+     let n = i.count(8)?
+     for _ in 0..n {
+         let key = i.text()?
+         defer std.text.zeroize(mut key)
+-        let value = i.text()?
++        let value = i.secret()?
+         defer std.text.zeroize(mut value)
+         if !value.is_empty() { it.fields.insert(key, value) }
+     }
+-    let folder = i.text()?
++    let folder = i.secret()?
+     defer std.text.zeroize(mut folder)
+     it.folder = own(blob.folder_path(folder))
+     .Some(())
