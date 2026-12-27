@@ -157,7 +157,7 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
             let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
             let widest: f32 = 0.0
             for n in tabs { widest = std.num.max(widest, v.measure_text(s.t(n), font)) }
-            let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.0, (s.wide(470.0) - 64.0) / tabs.len().to_f32())
+            let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 20.0, (s.wide(470.0) - 64.0) / tabs.len().to_f32())
             let now: u64 = tabs.len()
             for i in 0..tabs.len() { if if kind == item.SSH { tabs[i] == "SSH key" } else { tabs[i] == s.items.kind_type } { now = i } }
             segments(mut v, "tabs", each, tabs.len(), c) { mut v, i, wide =>
