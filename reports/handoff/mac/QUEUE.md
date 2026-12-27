@@ -387,6 +387,17 @@ anywhere.
     the file panels, the Trash, and where the share menu opens at
     "Send code…" (open and dismiss it; choosing a service is the
     owner's). After 36 and 37.
+40. **The real app, first start** (main `69ecadc3` or later; do entry
+    37 at this commit too, not at 024aee51). Bundled with `bundle.sh
+    --screens` and started with NO argument, the program now uses its
+    real folder, its own keychain items and Enclave keys under
+    `org.vulti.blood.screens`, and the network. Without the owner: does
+    it link, start, show the first screen, and does the "software key"
+    line stay away; quit; are the signed app's files, sockets and
+    keychain items untouched. Keep it OFF the network for this run unless
+    the cloud says otherwise (the Bonjour type is still the first app's).
+    **Needs the owner** (one Touch ID each): add a TEST vault, quit, open
+    again, unlock. Test vaults only.
 
 ## Done
 
