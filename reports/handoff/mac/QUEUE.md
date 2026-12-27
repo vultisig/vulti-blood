@@ -918,6 +918,12 @@ two languages besides English, the time to load one), and "Secret key" in an ope
 on this Mac" and "two devices"). Merge main into `vulti-wip/mac-parity` when it suits you. One more look point from
 screens B: the Files + menu's order (Swift: New Note, File, Choose from Photos, New Folder; ours begins with File).
 
+**98. Fetch one upstream patch (reading only) (2026-12-27).** The owner said yes to this in the coordinating
+session. From `anomalyco/blood`, issue 8869 ("Android armv7 target", opened 27 Dec by another user): save the issue's
+text and the patch it carries, unchanged, as `reports/fork/upstream-8869/issue.md` and `armv7.patch` (plus any linked
+branch's commit id and its licence line), with the URL and the time fetched. Read only: post nothing, comment nothing.
+The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it between other work.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
