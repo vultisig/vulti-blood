@@ -485,6 +485,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
         e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
     }
     e.label = s.label.clone()
+    e.second_factor = s.factor_now(e.second_factor)
     let at = e.id.clone()
     s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: at, opens: false })
 }

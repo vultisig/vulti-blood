@@ -1,0 +1,39 @@
+// A login's other two-factor way: one that is no code here (VaultViews.swift 1016, 1349 to 1358, 1441 to 1457).
+namespace app
+
+/// `secondFactorMethods`, in the menu's order.
+const FACTORS: [str; 5] = ["app", "sms", "email", "key", "other"]
+
+/// `secondFactorLabel`: the method itself when this version does not know it.
+fn factor_name(method: str) -> str {
+    match method { "app" => "Authenticator app", "sms" => "Text message", "email" => "Email", "key" => "Security key", "other" => "Other", _ => method.clone() }
+}
+
+/// `factorDetailLabel`
+fn factor_asks(method: str) -> str { match method { "sms" => "Phone number", "email" => "Email address", "app" => "Which app", "key" => "Which key", _ => "How" } }
+
+fn factor_rows(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.say(mut v, "factors", s.t("Other two-factor"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+    v.describe_heading()
+    v.row("factor", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }) { mut v =>
+        app.look.say(mut v, "t", s.t("Method"), app.look.BODY, ui.FACE_REGULAR, c.text)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        let name = if s.factor.is_empty() { s.t("None") } else { s.t(factor_name(s.factor)) }
+        app.look.button(mut v, "pick", name, .Link, true, c, .Menu { which: MENU_FACTOR })
+        v.describe_role(.PopUpButton)
+        v.describe_name("${s.t("Method")}, $name")
+    }
+    if !s.factor.is_empty() { plain(s, mut v, FACTOR, s.t(factor_asks(s.factor)), c) }
+}
+
+fn factor_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    menu_item(mut v, "none", s.t("None"), s.factor.is_empty(), c, .Factor { method: "" })
+    for m in FACTORS { menu_item(mut v, m, s.t(factor_name(m)), s.factor == m, c, .Factor { method: m.clone() }) }
+}
+
+/// What the form has. What was not touched stays as it was stored, blanks and all.
+fn App.factor_now(s: App, before: Option<vault.entry.SecondFactor>) -> Option<vault.entry.SecondFactor> {
+    if s.factor.is_empty() { return .None }
+    if before is .Some(b) { if b.method == s.factor && s.untouched(FACTOR, b.detail) { return .Some(b.clone()) } }
+    .Some(vault.entry.SecondFactor { method: s.factor.clone(), detail: s.fields[FACTOR].value.trim().clone() })
+}

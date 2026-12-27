@@ -1,0 +1,66 @@
+/// A login's other two-factor way in its form (VaultViews.swift 1349 to 1358, 1441 to 1457, 1474, 1488).
+namespace app.factor_tests
+
+const T0: u64 = 1766700000
+
+fn factor(s: app.App, host: str) -> Option<(str, str)> {
+    for e in s.open.contents.entries { if e.host == host { if e.second_factor is .Some(f) { return .Some((f.method.clone(), f.detail.clone())) } } }
+    .None
+}
+
+test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.items_tests.opened()?
+            w.settle()
+            w.send(.Add)
+            assert w.type_into("Site", "factor.example") == "" && w.type_into("Username", "ada") == ""
+            let t = app.screens_tests.seen(mut w)
+            assert t.contains("AXHeading Other two-factor") && t.contains("AXPopUpButton Method, None") && !t.contains("Phone number")
+            assert w.press("Method, None") == ""
+            let m = app.screens_tests.seen(mut w)
+            for x in ["None", "Authenticator app", "Text message", "Email", "Security key", "Other"] { assert m.contains("AXMenuItem $x\n") }
+            assert w.press("Text message") == "" && w.s.menu == 0
+            for x in [("app", "Which app"), ("email", "Email address"), ("key", "Which key"), ("other", "How"), ("sms", "Phone number")] {
+                w.send(.Factor { method: x.0.clone() })
+                assert app.screens_tests.seen(mut w).contains("AXTextField ${x.1}")
+            }
+            assert w.type_into("Phone number", "  +1 555 0142 ") == "" && w.press("Save") == ""
+            w.settle()
+            assert factor(w.s, "factor.example") == .Some(("sms", "+1 555 0142"))
+            let id = ""
+            for e in w.s.open.contents.entries { if e.host == "factor.example" { id = e.id.clone() } }
+            w.s.path = []
+            w.send(.Open { id: id.clone() })
+            assert app.screens_tests.seen(mut w).contains("AXStaticText Text message · +1 555 0142")
+            // An edit of something else leaves it, also one another version of the app wrote.
+            for x in [("sms", " +1 555 0142 "), ("a later way", "somewhere"), ("key", "")] {
+                let e = w.s.open.contents.entries[w.s.entry(id) ?? 0].clone()
+                e.second_factor = .Some(vault.entry.SecondFactor { method: x.0.clone(), detail: x.1.clone() })
+                w.s.open.save(e, T0 + 200)?
+                w.s.fill()
+                assert w.press("Edit") == "" && w.type_into("Username", "bob") == "" && w.press("Save") == ""
+                w.settle()
+                assert factor(w.s, "factor.example") == .Some((x.0.clone(), x.1.clone()))
+            }
+            // Cancel leaves nothing for the next form.
+            assert w.press("Edit") == "" && w.s.factor == "key"
+            w.send(.Cancel)
+            w.send(.Add)
+            assert w.s.factor == "" && w.s.fields[app.FACTOR].value == ""
+            w.send(.Cancel)
+            assert w.press("Edit") == ""
+            w.send(.Factor { method: "" })
+            assert w.press("Save") == ""
+            w.settle()
+            assert factor(w.s, "factor.example").is_none()
+            // At every size.
+            assert w.press("Edit") == ""
+            w.send(.Factor { method: "app" })
+            for size in app.walk.SIZES { w.resize(size.0, size.1); assert w.outside().is_empty() }
+            w.s.close()
+        }
+    }
+}

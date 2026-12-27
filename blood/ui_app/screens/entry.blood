@@ -70,7 +70,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             }
         }
         if e.totp is .Some(t) { app.look.section(mut v, "totp", "", c) { mut v => code_row(s, mut v, e.id, t, c) } }
-        if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), f.detail, c) } }
+        if e.second_factor is .Some(f) { app.look.section(mut v, "factor", "", c) { mut v => plain_row(mut v, "f", s.t("Other two-factor"), if f.detail.is_empty() || factor_name(f.method).is_empty() { "${s.t(factor_name(f.method))}${f.detail}" } else { "${s.t(factor_name(f.method))} · ${f.detail}" }, c) } }
         app.look.section(mut v, "label", "", c) { mut v => plain_row(mut v, "l", s.t("Label"), app.listing.label_name(e.label, list_model.LABEL, s.words), c) }
         health_section(s, mut v, e, c)
         use_section(s, mut v, e, c)
@@ -210,6 +210,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
         toggle(s, mut v, "alone", s.t("Code on one device"), t.alone, .Alone)
         say_button(s, mut v, "nocode", "Remove code", .Danger, true, c, .NoCode)
     } else { scan_row(s, mut v, .Setup, "", c); say_button(s, mut v, "setup", "Enter setup key", .Link, true, c, .ToSetupKey) }
+    factor_rows(s, mut v, c)
 }
 
 // ------------------------------------------------------------------ all
