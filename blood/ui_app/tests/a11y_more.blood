@@ -1,0 +1,99 @@
+/// More screens for a11y_tests.blood, whose window and vault these are.
+namespace app.a11y_more
+
+pub const MORE: [(str, str, str); 36] = [
+    ("Export emergency key", "D", "d_export"), ("Export emergency key, a code", "D", "d_export"), ("Export emergency key, typed", "D", "d_export"), ("a new key's code", "D", "d_export"), ("making a new key", "D", "d_export"), ("Settings, a co-signer", "D", "d_cosign"), ("Remove a co-signer", "D", "d_cosign"), ("Remove a co-signer, its key", "D", "d_export"), ("a bot asks for logins", "D", "d_bots"), ("what a bot always gets", "D", "d_bots"), ("what a bot has now", "D", "d_bots"), ("Add Vulti to a browser", "D", "d_browsers"), ("a help page", "D", "d_docs")
+    ("a site's code to the camera", "B", "camera"), ("a site's code, no leave for the camera", "B", "camera"), ("a site's code, a passkey's in view", "B", "camera"), ("transfer codes to the camera", "B", "camera"), ("a network's code to the camera", "B", "camera"), ("a new note", "B", "d_note"), ("a note", "B", "d_note"), ("a note's menu", "B", "d_note"), ("Reused passwords", "B", "health"), ("Weak passwords", "B", "health"), ("the same password", "B", "health"), ("Delete a folder", "B", "folders"), ("Rename a folder", "B", "folders")
+    ("a share code", "C", "share"), ("Share with a person", "C", "share"), ("sharing under way", "C", "share"), ("shared", "C", "share"), ("files that come", "C", "share"), ("a device refreshes its key", "C", "adding"), ("Export every password", "C", "backup"), ("a CSV was saved", "C", "backup"), ("Leave shared logins", "C", "with_me"), ("the list, with me", "C", "with_me")
+]
+
+fn eye(mut w: app.walk.Walk, what: app.Scan) { w.s.items.eye.to = .Form { what }; w.s.items.eye.shows = true }
+fn export(mut w: app.walk.Walk) {
+    w.s.system.export.joined = [(1, "Mac A")]
+    w.s.system.export.stored.roster = [(1, []), (2, [])]
+    w.s.system.export.stored.names = [(1, "Mac A"), (2, "Phone B")]
+}
+fn note(id: str, text: str) -> vault.entry.Entry {
+    vault.entry.Entry { id: id.clone(), created_at: 1766700000, updated_at: 1766700000, notes: text.clone(), item: .Some(vault.entry.Item { kind: item.NOTE, title: "Groceries", fields: std.BTreeMap.new(), folder: "" }) }
+}
+fn watch(mut w: app.walk.Walk) { w.s.system.cosign.rows = [app.cosigners.Row { id: 6, name: "Ada's Watch", helped: w.s.now - 7200 }] }
+fn bot(mut w: app.walk.Walk, login: str) {
+    w.s.open.contents.shared = .Some(mac.sharing.State { members: [mac.sharing.Member { id: "bot", name: "Helper", agent: true, ask: true, open_ids: ["id0", "id1"] }] })
+    for i in 0..2 { w.s.system.bots.gets.push(app.system.BotLogin { id: "id$i", site: "site$i.example", username: "user$i" }) }
+    w.s.system.bots.page = "bot"
+    w.s.system.bots.model.grants.push(app.bots.Grant { id: "g", member: "bot", change: false, ids: [login.clone()], keys: 0, at: w.s.now, until: w.s.now + 86400 })
+    w.s.system.bots.ends = [("g", "15:40")]
+}
+fn closed(mut w: app.walk.Walk) { w.s.close(); w.s.screen = .Locked; w.s.has_main = true; w.s.main_one = true }
+fn shares(mut w: app.walk.Walk) { w.s.sharing.ship = .Some(app.member.Ship { member: "m", from: "Eve", seq: 1, key: [], roster: [], mark: "" }) }
+
+/// "" or what did not go.
+pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    match name {
+        "Export emergency key" => { w.s.system.keys.picture = true; w.s.path = [.Settings, .System { page: .KeyForm { removing: 0 } }] }
+        "Export emergency key, a code" | "Export emergency key, typed" => {
+            w.s.system.keys.picture = true
+            w.s.path = [.Settings, .System { page: .KeyForm { removing: 0 } }]
+            w.send(.System { msg: .KeyKind { picture: false } })
+            if name.ends_with("typed") { return "${w.type_into("Passphrase", "test phrase nine lamps")}${w.type_into("Repeat passphrase", "test phrase")}" }
+        }
+        "a new key's code" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyCode } }
+        "making a new key" => { export(mut w); closed(mut w); w.s.screen = .System { screen: .KeyMaking } }
+        "Settings, a co-signer" => { watch(mut w); w.s.path = [.Settings] }
+        "Remove a co-signer" => { watch(mut w); w.s.path = [.Settings]; w.s.sheet = .System { sheet: .AskCosigner { id: 6 } } }
+        "Remove a co-signer, its key" => { watch(mut w); w.s.system.keys.picture = true; w.s.path = [.Settings, .System { page: .KeyForm { removing: 6 } }] }
+        "a bot asks for logins" => {
+            bot(mut w, login)
+            let logins: Vec<app.bots.Login> = [app.bots.Login { id: "id$i", host: "site$i.example", username: "user$i" } for i in 0..3u64]
+            w.s.system.bots.model.pending.push(app.bots.Pending { id: "a", member: "bot", name: "Helper", change: false, reason: "pay the electricity", logins, at: w.s.now })
+            w.s.system.bots.shown = "a"
+            w.s.system.bots.up = true
+            w.s.sheet = .System { sheet: .BotAsk }
+        }
+        "what a bot always gets" => { bot(mut w, login); w.s.path = [.System { page: .BotAlways { member: "bot" } }] }
+        "what a bot has now" => { bot(mut w, login); w.s.path = [.System { page: .BotGrant { id: "g" } }] }
+        "Add Vulti to a browser" => { w.s.path = [.Settings]; w.s.sheet = .System { sheet: .Steps { browser: 0 } } }
+        "a help page" => { w.s.path = [.Settings, .System { page: .Help { paper: .Docs } }] }
+        "a site's code to the camera" | "a site's code, no leave for the camera" | "a site's code, a passkey's in view" => {
+            w.s.path = [.Entry { id: login.clone() }]
+            let why = w.press("Edit")
+            eye(mut w, .Setup)
+            if name.contains("no leave") { w.s.items.eye.no = .NotAllowed; w.s.items.eye.shows = false }
+            if name.contains("passkey") { w.s.items.eye.passkey = true }
+            return why
+        }
+        "transfer codes to the camera" => { w.s.sheet = .Items { sheet: .ImportCodes }; eye(mut w, .Transfer) }
+        "a network's code to the camera" => { w.s.path = [.Entry { id: "00c0ffe2" }]; let why = w.press("Edit"); eye(mut w, .Wifi); return why }
+        "a new note" => { w.send(.Items { msg: .Page { page: .NewNote } }); w.settle() }
+        "a note" | "a note's menu" => {
+            let went: Result<(), app.call.Fault> = try { w.s.open.save_all([note("00c0ffe4", "# Groceries\n\n- [ ] milk\n- [x] bread")], w.s.now)?; w.s.fill() }
+            if went is .Err(e) { return e.why }
+            w.send(.Open { id: "00c0ffe4" })
+            w.settle()
+            if name != "a note" { return w.press("More") }
+        }
+        "Reused passwords" | "Weak passwords" | "the same password" => {
+            let went: Result<(), app.call.Fault> = try { w.s.open.save_all([app.core_tests.login("one.example", "ada", "short", "", w.s.now)?, app.core_tests.login("two.example", "bob", "short", "", w.s.now)?], w.s.now)?; w.s.fill() }
+            if went is .Err(e) { return e.why }
+            let why = w.press("Password health")
+            w.settle()
+            let id = { let x = ""; for e in w.s.open.contents.entries { if e.host == "one.example" { x = e.id.clone() } }; x }
+            w.send(.Items { msg: .Page { page: if name.starts_with("Reused") { .Same } else if name.starts_with("Weak") { .Weak } else { .With { id } } } })
+            return why
+        }
+        "Delete a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .AskFolder { path: "Taxes" } } }); return why }
+        "Rename a folder" => { let why = w.press("Files"); w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } }); return why }
+        "a share code" => { w.s.sharing.share.step = .Code; w.s.sharing.share.side.qr = "https://vulti.org/c#VULTI1:test"; w.s.screen = .Sharing { screen: .ShareCode } }
+        "Share with a person" => w.s.screen = .Sharing { screen: .ShareAsk { name: "Eve" } }
+        "sharing under way" => { w.s.sharing.sending = .Some(app.share.Sending { name: "Eve", receiving: true, done: 2, total: 5 }); w.s.screen = .Sharing { screen: .Share } }
+        "shared" => { w.s.sharing.sending = .Some(app.share.Sending { name: "Eve", receiving: true, done: 5, total: 5, end: .Done }); w.s.screen = .Sharing { screen: .ShareEnd { title: "Shared with Eve", good: true } } }
+        "files that come" => { closed(mut w); w.s.screen = .Sharing { screen: .ShareFiles { done: 3, total: 5 } } }
+        "a device refreshes its key" => { closed(mut w); w.s.screen = .Sharing { screen: .RefreshAsk { name: "Phone B" } } }
+        "Export every password" => { w.s.path = [.Sharing { page: .Backup }]; w.s.sheet = .Sharing { sheet: .AskCsv } }
+        "a CSV was saved" => { w.s.path = [.Sharing { page: .Backup }]; w.s.sharing.csv = .Some(("/tmp/Vulti.csv", "/tmp/Vulti.csv")); w.s.sheet = .Sharing { sheet: .CsvSaved } }
+        "Leave shared logins" => { closed(mut w); shares(mut w); w.s.sheet = .Sharing { sheet: .AskLeave } }
+        "the list, with me" => { shares(mut w); w.s.sharing.with_me = .Some(["elm.example", "fir.example"]); w.s.lay_out(); w.settle(); w.send(.Sharing { msg: .WithMe }) }
+        _ => return "no such screen"
+    }
+    ""
+}

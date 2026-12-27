@@ -200,7 +200,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
             w.s.sheet = .System { sheet: if site { .AgentSite } else { .AgentAccess } }
             app.system.lay_rows(mut w.s, true)
         }
-        _ => return "no such screen"
+        _ => return app.a11y_more.bring(mut w, name, login)
     }
     ""
 }
@@ -214,7 +214,7 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
     // store: in our own tree it is dots.
     let secrets: Vec<str> = if name.ends_with("lines, revealed") { [NAME, OLD, "9317", "test key line"] } else if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
     // Settings names the vault, as the Swift does.
-    if name == "Settings" || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
+    if name.starts_with("Settings") || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
     for f in app.a11y.faults(mut w, secrets) { if !out.contains(f) { out.push(f.clone()) } }
     for f in app.a11y.sheet_keys(mut w, name) { out.push(f.clone()) }
     out
@@ -258,6 +258,10 @@ test "screens as a screen reader and the Tab key have them, part 5 of 7: no faul
 test "screens as a screen reader and the Tab key have them, part 6 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(5)?.is_empty() } }
 test "screens as a screen reader and the Tab key have them, part 7 of 7: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(6)?.is_empty() } }
 
+test "more screens as a screen reader and the Tab key have them, part 1 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(7)?.is_empty() } }
+test "more screens as a screen reader and the Tab key have them, part 2 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(8)?.is_empty() } }
+test "more screens as a screen reader and the Tab key have them, part 3 of 3: no fault but those that are known" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { assert sweep(9)?.is_empty() } }
+
 /// What a line of the Swift's is about: "swift: button 'Help: {}'". That it is there now in another way is no new
 /// fault; that it went is one.
 fn about(f: str) -> str {
@@ -265,15 +269,20 @@ fn about(f: str) -> str {
     f[0..f.find("' ") ?? f.len()].clone()
 }
 
-/// Those that one part looks at: from, and up to.
-fn screens_of(part: u64) -> (u64, u64) { (std.num.min(part * PART, SCREENS.len()), std.num.min((part + 1) * PART, SCREENS.len())) }
+/// Those that one part looks at: from, and up to. Behind the seven of `SCREENS`, three of a11y_more.blood's.
+fn screens_of(part: u64) -> (u64, u64) {
+    let (at, size, all) = if part < 7 { (part, PART, SCREENS.len()) } else { (part - 7, (app.a11y_more.MORE.len() + 2) / 3, app.a11y_more.MORE.len()) }
+    let from = if part < 7 { 0 } else { SCREENS.len() }
+    (from + std.num.min(at * size, all), from + std.num.min((at + 1) * size, all))
+}
+fn screen(i: u64) -> (str, str, str) { if i < SCREENS.len() { SCREENS[i] } else { app.a11y_more.MORE[i - SCREENS.len()] } }
 
-fn there(name: str) -> bool { for x in SCREENS { if x.0 == name { return true } }; false }
+fn there(name: str) -> bool { for x in SCREENS { if x.0 == name { return true } }; for x in app.a11y_more.MORE { if x.0 == name { return true } }; false }
 
 test "each screen of the list is looked at, once; what is asked of a screen names one of the list" {
     let next: u64 = 0
-    for part in 0..7u64 { let (from, to) = screens_of(part); assert from == next && to >= from; next = to }
-    assert next == SCREENS.len()
+    for part in 0..10u64 { let (from, to) = screens_of(part); assert from == next && to >= from; next = to }
+    assert next == SCREENS.len() + app.a11y_more.MORE.len()
     let lost: Vec<str> = []
     for x in app.a11y.SPEC { if !there(x.screen) { lost.push(x.screen.clone()) } }
     for x in app.a11y.STARTS { if !there(x.0) { lost.push(x.0.clone()) } }
@@ -292,7 +301,7 @@ fn sweep(part: u64) -> Vec<str> needs { key_shares.Vc, std.sys.Random, std.tasks
     let (fresh, gone): (Vec<str>, Vec<str>) = ([], [])
     let (first, end) = screens_of(part)
     for i in first..end {
-        let (name, group, file) = SCREENS[i]
+        let (name, group, file) = screen(i)
         let (tree, found) = look(name)?
         all.push("== $name  [$group, screens/$file.blood]\n$tree")
         for f in found { all.push("FAULT $group $file | $name | $f\n") }

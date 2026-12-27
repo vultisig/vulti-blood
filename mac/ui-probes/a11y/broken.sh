@@ -114,6 +114,16 @@ fn secret_editor_declare' "$ime" "$hit"
                     if begun {
                         d.phase = .AfterEditDraw' '                    if begun {
                         d.phase = .AfterEditDraw' "$res" "$hit"
+    try "a chosen part of several reads as off" pkg/ui/mac/a11y_map.h '    if (n->role == UI_A11Y_ROLE_RADIO_BUTTON) on = UI_A11Y_FLAG_SELECTED | UI_A11Y_FLAG_CHECKED;
+' '' "$mac" "$hit"
+    try "the parts of a segmented control are plain buttons" pkg/ui/kit/controls.blood '    v.describe_role(.RadioButton)
+}
+
+@inline
+fn segments_shell' '}
+
+@inline
+fn segments_shell' "$mac" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
     try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"
     try "the kit's slider ignores a screen reader" pkg/ui/step.blood 'if slot is .None && act == ui.ACT_INCREMENT { slot = ui.owned_slot(w, id, 0u16, .Some(.Up)) }' '' "$reach" "$hit"

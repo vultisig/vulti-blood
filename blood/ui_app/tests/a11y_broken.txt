@@ -47,3 +47,7 @@ another two-factor way stays for the next form~app/state.blood~s/^    s.factor =
 no vault here: the name is forgotten~app/flow.blood~/^        let _ = s.typed\[NAME\].set(n)$/d~Unlock finds no vault
 no vault here: no cursor in the name again~app/state.blood~/(8, AGAIN)/d~Unlock finds no vault
 no vault here: created without a setup~app/state.blood~s/=> s.devices != 0 \&\& s.name_ok/=> s.name_ok/~no vault here
+Escape does nothing while the camera is up~app/screens/camera.blood~s/^            v.key(.Escape, ui.Mods {}, .Cancel)$//~more screens as a screen reader
+Export is there with two that differ~app/screens/d_export.blood~s/"Export", .Primary, key_ready(s)/"Export", .Primary, true/~more screens as a screen reader
+a co-signer's page has another title~app/screens/d_export.blood~s/s.words.with("Remove {0}", \[name\])/s.t("Export emergency key")/~more screens as a screen reader
+a row of the Inbox is a group with a value~app/screens/inbox.blood~/^    v.describe(0, said)$/{n;d}~screens as a screen reader

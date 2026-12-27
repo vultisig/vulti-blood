@@ -59,7 +59,7 @@ fn now(w: app.walk.Walk) -> Vec<Seen> {
 /// "button", "secure field": a role as a person says it.
 pub fn role(r: u8) -> str {
     match r {
-        0 => "group", 1 => "grid", 2 => "scroll area", 3 => "list", 4 => "row", 5 => "heading", 6 => "text", 7 => "button", 8 => "field", 9 => "switch", 10 => "dialog"
+        0 => "group", 1 => "grid", 2 => "scroll area", 3 => "list", 4 => "row", 5 => "heading", 6 => "text", 7 => "button", 8 => "field", 9 => "switch", 10 => "dialog", 11 => "native view"
         12 => "radio button", 13 => "image", 64 => "link", 65 => "check box", 66 => "tab", 67 => "tabs", 68 => "menu", 69 => "menu item", 70 => "slider", 71 => "progress"
         72 => "secure field", 73 => "pop-up button", _ => "role $r"
     }
@@ -166,6 +166,10 @@ pub fn faults(mut w: app.walk.Walk, secrets: Vec<str>) -> Vec<str> {
         if n.role == 6 && !n.name().is_empty() {
             for b in all { if b.role == 7 && b.id != n.id && within(n, b) && b.name().contains(n.name()) { out.push("twice: '${n.name()}' on the button '${b.name()}'"); break } }
         }
+        // macOS reads a group by its label; a value alone on one is not said for sure.
+        if n.role == 0 && n.label.is_empty() && !n.value.is_empty() { out.push("role: a group has '${n.value}' as its value and no name") }
+        // A native view in the page, called by a title that is there as well.
+        if n.role == 11 && !n.label.is_empty() { for b in all { if b.id != n.id && b.name() == n.label { out.push("twice: the native view is called '${n.label}', as a ${role(b.role)} there"); break } } }
         // Higher than a field of one line.
         if (n.role == 72 || n.flags & ui.SECURE != 0) && n.h > 44.0 && !alone(all, n) { out.push("secret: '${n.label}' of several lines has no scroll of its own") }
         for t in [n.label, n.value, n.help, n.tag] {
@@ -223,13 +227,14 @@ pub fn like(t: str, want: str) -> bool {
 }
 
 /// Where the cursor is when the screen appears (`.onAppear { focused = true }`): the place among `App.typed`.
-pub const STARTS: [(str, u64, str); 6] = [
+pub const STARTS: [(str, u64, str); 7] = [
+    ("Export emergency key, a code", app.PHRASE, "EmergencyViews 52")
     ("Add vault", app.NAME, "RootView 732"), ("Unlock vault", app.NAME, "RootView 732"), ("a passphrase", app.PHRASE, "EmergencyViews 53")
     ("check the QR code's passphrase", app.PHRASE, "EmergencyViews 628"), ("Emergency key", app.PHRASE, "EmergencyViews 742"), ("Rename vault", app.NAME, "VaultViews 2099")
 ]
 
 /// Sheets with a default button (`.confirmationAction`, `.defaultAction`): Return presses it, here with nothing left to fill in.
-pub const DEFAULTS: [(str, str); 5] = [("a login to edit", "VaultViews 1368"), ("a card to edit", "ItemViews 234"), ("a network's code", "ItemViews 974"), ("Import passwords", "ImportViews 64"), ("the Inbox", "InboxViews 81")]
+pub const DEFAULTS: [(str, str); 6] = [("Rename a folder", "VaultViews 918"), ("a login to edit", "VaultViews 1368"), ("a card to edit", "ItemViews 234"), ("a network's code", "ItemViews 974"), ("Import passwords", "ImportViews 64"), ("the Inbox", "InboxViews 81")]
 
 /// The cursor where the Swift puts it. Ask before anything is pressed or typed.
 pub fn starts(w: app.walk.Walk, screen: str) -> Vec<str> {
@@ -252,6 +257,13 @@ pub fn sheet_keys(mut w: app.walk.Walk, screen: str) -> Vec<str> {
     w.s.todo = []
     // The import that Return began: while it saves, Escape rightly does nothing.
     w.s.sharing.busy = false
+    // The camera over a form: it goes, and the form stays.
+    if w.s.items.eye.to != .Nothing {
+        let form = w.s.sheet.clone()
+        w.scene.input_with(mut w.s, .Key { key: .Escape }, app.draw, app.walk.on)
+        if w.s.items.eye.to != .Nothing { out.push("keys: Escape does not close the camera") } else if w.s.sheet != form { out.push("keys: Escape closes the form under the camera too") }
+        return out
+    }
     // Over another sheet: that one is there again.
     let over = w.s.sheet == .SetupKey
     if w.s.sheet == .None { return out }

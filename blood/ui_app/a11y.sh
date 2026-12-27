@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd); how=${2:-faults}; cd "${1:?the workspace}"
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 out=$(mktemp); trap 'rm -f "$out" "$out".*' EXIT; export UI_A11Y="$out"
 BLOOD_NO_VERDICT_CACHE=1 blood test app -k "screens as a screen reader" > "$out.log" 2>&1 || true
-[ "$(ls "$out".[0-9] 2>/dev/null | wc -l)" = 7 ] || { cat "$out.log"; exit 2; }
+[ "$(ls "$out".[0-9] 2>/dev/null | wc -l)" = 10 ] || { cat "$out.log"; exit 2; }
 cat "$out".[0-9] > "$out"
 case $how in
 faults) grep '^FAULT' "$out" | grep -F -- "| ${3:-}" | cut -c7- || true

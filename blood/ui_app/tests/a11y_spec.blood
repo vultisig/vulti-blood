@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 108] = [
+pub const SPEC: [Want; 146] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -127,4 +127,43 @@ pub const SPEC: [Want; 108] = [
     Want { screen: "an agent asks for access", role: BUTTON, name: "Allow", at: "AgentViews 90" },
     Want { screen: "an agent asks for access", role: BUTTON, name: "Cancel", at: "AgentViews 93" },
     Want { screen: "Password health", role: HEADING, name: "Password health", at: "HealthViews 249" },
+    // The screens of a11y_more.blood
+    Want { screen: "Export emergency key", role: HEADING, name: "Export emergency key", at: "EmergencyViews 76" },
+    Want { screen: "Export emergency key", role: 12, name: "Picture", state: ui.SELECTED, at: "EmergencyViews 84" },
+    Want { screen: "Export emergency key", role: 12, name: "QR code", at: "EmergencyViews 84" },
+    Want { screen: "Export emergency key", role: BUTTON, name: "Export", at: "EmergencyViews 105" },
+    Want { screen: "Export emergency key, a code", role: SECURE, name: "Passphrase", at: "EmergencyViews 94" },
+    Want { screen: "Export emergency key, a code", role: SECURE, name: "Repeat passphrase", at: "EmergencyViews 96" },
+    Want { screen: "Export emergency key, a code", role: BUTTON, name: "Export", state: ui.DISABLED, at: "EmergencyViews 105" },
+    Want { screen: "Export emergency key, typed", role: TEXT, name: "The two are not the same", at: "EmergencyViews 98" },
+    Want { screen: "a new key's code", role: TEXT, name: "Step {} of {}, {}", at: "RootView 634" },
+    Want { screen: "making a new key", role: HEADING, name: "Making an emergency key", at: "EmergencyModel" },
+    Want { screen: "Settings, a co-signer", role: BUTTON, name: "Remove", at: "VaultViews 1894" },
+    Want { screen: "Remove a co-signer", role: BUTTON, name: "Remove", at: "VaultViews 1957" },
+    Want { screen: "Remove a co-signer, its key", role: HEADING, name: "Remove Ada's Watch", at: "EmergencyViews 72" },
+    Want { screen: "a bot asks for logins", role: 12, name: "1 day", state: ui.SELECTED, at: "LoginAskViews 35" },
+    Want { screen: "a bot asks for logins", role: BUTTON, name: "Allow", at: "LoginAskViews 43" },
+    Want { screen: "a bot asks for logins", role: BUTTON, name: "Decline", at: "LoginAskViews 49" },
+    Want { screen: "what a bot always gets", role: 9, name: "{}, {}", at: "LoginAskViews 157" },
+    Want { screen: "what a bot has now", role: TEXT, name: "amber.example", at: "LoginAskViews 183" },
+    Want { screen: "a site's code to the camera", role: HEADING, name: "Hold the site's QR code up to the camera", at: "VaultViews 1761" },
+    Want { screen: "a site's code to the camera", role: BUTTON, name: "Choose image", at: "VaultViews 1767" },
+    Want { screen: "a site's code to the camera", role: BUTTON, name: "Cancel", at: "VaultViews 1768" },
+    Want { screen: "a note", role: POPUP, name: "More", at: "NoteEditor 1247" },
+    Want { screen: "a note", role: BUTTON, name: "Numbered list", at: "NoteEditor 1361" },
+    Want { screen: "a note's menu", role: ITEM, name: "Move to", at: "NoteEditor 1229" },
+    Want { screen: "a note's menu", role: ITEM, name: "Show in decoy", at: "NoteEditor 1230" },
+    Want { screen: "a note's menu", role: ITEM, name: "Shared", at: "NoteEditor 1234" },
+    Want { screen: "a note's menu", role: ITEM, name: "Delete", at: "NoteEditor 1238" },
+    Want { screen: "Reused passwords", role: HEADING, name: "Same password on 2 logins", at: "HealthViews 433" },
+    Want { screen: "the same password", role: BUTTON, name: "{}, {}", at: "HealthViews 446" },
+    Want { screen: "Rename a folder", role: BUTTON, name: "Rename", at: "VaultViews 918" },
+    Want { screen: "a share code", role: BUTTON, name: "Copy code", at: "RootView 256" },
+    Want { screen: "a share code", role: BUTTON, name: "Send code…", at: "RootView 257" },
+    Want { screen: "Share with a person", role: BUTTON, name: "Don't", at: "RootView 270" },
+    Want { screen: "a device refreshes its key", role: BUTTON, name: "Continue", at: "RootView 278" },
+    Want { screen: "Export every password", role: BUTTON, name: "Export CSV", at: "BackupViews 237" },
+    Want { screen: "a CSV was saved", role: BUTTON, name: "Move CSV to Trash", at: "BackupViews 264" },
+    Want { screen: "Leave shared logins", role: BUTTON, name: "Leave", at: "RootView 2076" },
+    Want { screen: "the list, with me", role: BUTTON, name: "with me", state: ui.SELECTED, at: "VaultViews 747" },
 ]

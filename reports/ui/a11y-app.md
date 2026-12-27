@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**3 faults on 75 screens** (99 at b81318eb): A 2, "Choose another picture" and the link's line at the foot, which are not in the app yet; D 1, the pop-up "For".
+**14 faults on 119 screens** at a2aa8a89 (2026-12-27); 36 of the screens are new to the check. By group: **A 2, B 5, C 1 (seen on two screens), D 5**; the lists are below.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -13,6 +13,34 @@ blood/ui_app/a11y.sh <workspace> known              # after mending: the list of
 
 `test.sh` runs it too. It fails only for a fault that is **not** in `tests/a11y_known.blood`; mended ones it names, and their lines go. A new screen: one line in `SCREENS`
 and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec.blood`. In a test of your own: `app.a11y.faults(mut w, ["the secret"])`.
+
+## The fault lists of 2026-12-27
+
+The older 83 screens, A's grouped column among them, had one fault, a known one. The rest comes from the new screens and from two new questions of the check.
+
+| Who | Where | What | How |
+|---|---|---|---|
+| **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | known |
+| **A** | the picture key, `way_in.blood` 407 | the picture is a group with "Picture" as its *value* and no name; macOS may not say it | `v.describe_name(..)` in the place of `v.describe(0, ..)`; or `v.describe_role(.Label)` behind it, as elsewhere |
+| **B** | the camera's sheet, 4 screens, `camera.blood` `draw_eye` | the picture is called by the sheet's title, so the title is read twice | leave the name out, or call it "Camera" (a new word). **The helper's Scan page has the same** |
+| **B** | a note's menu | "Show in decoy" is not there (NoteEditor 1230) | comes with the branch `helper/decoy` |
+| **C** | Settings, `devices.blood` 49 | a device's row is a group with a value and no name | `v.describe_combined()` and `v.describe_name("${d.name}, $when")`, as `joining.blood` has it |
+| **D** | Settings, `d_cosign.blood` 75 | a co-signer's row: the same | the same |
+| **D** | Export emergency key, a code | after "QR code" is pressed the cursor is not in "Passphrase" (EmergencyViews 52) | a line in `App.first_field`, or focus on `KeyKind` |
+| **D** | Export emergency key; a bot's ask (3 lines of the list) | "Picture", "QR code", "1 day" are buttons and not radio buttons | **nothing: mended in the toolkit** (`ui.kit.segments`); goes when the pin moves |
+
+**Good as they are:** D's code and progress pages for a new key, the bots' pages, B's notes page and its twelve tools, the pages of reused and weak passwords, C's pages for sharing with a person, and the helper's Scan
+page but for the camera's name. Tab, Return, Escape and the secrets hold on all of them. Escape closes the camera and leaves the form.
+
+**Mended in the toolkit besides:** on the Mac a radio button that is only marked *selected* told the value 0, which reads as "off". That was so for "Passwords | Files", and would be for the new pill.
+
+### The changed rule: the pill may say the vault's name
+
+Reviewed on `helper/decoy` at 9fa1532e, with four wrong copies. **Fine to take:** the name as plain text beside the segment is caught, and so is the name in the title. Two gaps, both small:
+- **the name on two segments passes.** Count them: exactly one radio button may say it;
+- **a shortened name as text ("blood test o…") passes.** The pill shortens it, so this can happen. Look also for the name's first eight letters outside that one button.
+
+The branch does not merge into main: `list.blood`, `with_me.blood` and `state.blood` conflict.
 
 ## Mend these first
 
@@ -41,7 +69,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 - Seven kinds: no name; no role; read twice; never reached by Tab; Tab out of order; a secret's text or a run of dots that is not one of the Swift's fixed ones; the start, Return and Escape. And 90 lines
   of the Swift's.
-- 42 wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
+- 53 wrong copies of the screens (`tests/a11y_broken.sh`). The four newest were run on 2026-12-27 and caught; the others were not run again after the change of the check.
 - **Order:** Tab follows the order of reading on all screens.
-- **Not looked at:** photos, a file's page, the note editor, the scanner, Inbox, asks for a code: not on main. English alone. What macOS makes of the tree is for the Mac.
+- **Not looked at:** photos, the asks for a code and for an SSH key, help sheets with their text, AutoFill's panel. English alone. What macOS makes of the tree is for the Mac.
 - A secret revealed on purpose is spoken, as in the Swift.
