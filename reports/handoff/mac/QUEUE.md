@@ -888,6 +888,15 @@ for the Swift app: bytes by part (the core's ports each, `blood/net` with tailca
 same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
 76,400). Page `reports/handoff/mac/size-mac.md`.
 
+**94. Lost pulls and lost clicks: a likely cause, to settle (2026-12-27).** Toolkit `vulti/ui-system` **e7ba34a6**
+(one commit on ui-all 93b6799b; not merged). Likely cause of both your open points in system-mac-9 (pulls inside
+Files lost at times; about 3 of 200 single clicks going nowhere): the window loses the keys just after the press and
+the toolkit gave the press up. Now the host says whether a button is still held and the press goes on, as in AppKit.
+To settle it: the same pulls (30, several rounds) and 200 single clicks on 93b6799b and on e7ba34a6 WHILE another
+program is in use, counting `windowDidResignKey:` between press and release. If pulls are lost without one, the cause
+is another: say so. `check` from main e156c807 expects 74 ok, 0 failed (the alert step now says when Return was not
+tried). On your yes I move ui-all to it.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
