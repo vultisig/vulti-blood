@@ -70,8 +70,17 @@ pub fn World.choose(mut w: World) -> str {
         if !form && s.open.contents.entries.len() < 60 && w.lot.once(160) { return "$me\tmany\t${40 + w.lot.below(160)}" }
         if s.path.is_empty() && !form && w.lot.once(7) { return w.add_line(me) }
         if !form && w.lot.once(12) { return "$me\tedit\t${w.lot.below(20)}\t${w.secret()}" }
-        if !form && w.lot.once(14) { return "$me\titem\t${w.one_of(KINDS)}\tThing ${w.lot.below(20)}\t${w.secret()}\t4111111111111111\t12/30\t123" }
+        if !form && w.lot.once(14) { let kind = w.one_of(KINDS); return "$me\titem\t$kind\tThing ${w.lot.below(20)}\t${if kind == "wifi" { w.secret() } else { "Ada ${w.lot.below(100)}" }}\t4111111111111111\t12/30\t123" }
         if !form && w.lot.once(8) { return "$me\tlook\t${w.lot.below(40)}" }
+        if !form && w.lot.once(16) {
+            w.made += 1
+            let text = "Nb${w.made} ${w.one_of(["slow heron", "é漢 🔑", "**bold** and _it_", "- [ ] a box", "# A heading", "https://example.com/x"])}"
+            return match w.lot.below(12) {
+                0 | 1 | 2 => "$me\tnote\t$text", 3 | 4 => "$me\tmore\t${w.lot.below(20)}\t$text", 5 => "$me\tmore\t${w.lot.below(20)}\t"
+                6 => "$me\tdropped\t${w.one_of(["text", "picture"])}", 7 => "$me\tfolder\tBox ${w.lot.below(6)}", 8 => "$me\trow\tfolder\t${w.lot.below(6)}\t${w.lot.below(4)}"
+                _ => "$me\trow\tentry\t${w.lot.below(60)}\t${w.lot.below(12)}"
+            }
+        }
         if w.lot.once(45) { return "$me\tlock" }
     }
     if w.lot.once(25) && n > 1 { return "$me\tscan\t${letter(w.lot.below(n))}" }

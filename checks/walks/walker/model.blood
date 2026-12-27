@@ -15,7 +15,7 @@ pub struct Owed { password: str, on: u8 }
 /// A password that was typed into a login and saved, and the form closed: it is the login's, or one of its past ones, as long as the login is there.
 pub struct Kept { id: str, password: str }
 
-pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], asked: bool = false, changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
+pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], asked: bool = false, written: Vec<str> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
 
 fn Model.life(mut m: Model, f: Fact) -> u64 {
     for i in 0..m.lives.len() { if m.lives[i].id == f.id { return i } }
@@ -33,6 +33,8 @@ fn may_delete(step: [str]) -> bool {
     // What was pressed while the jobs were held comes with the others.
     if step[0] == "free" { return true }
     if step[0] == "key" { return true }
+    // A note that is left empty goes.
+    if step[0] == "more" { return at(step, 2).is_empty() }
     if step[0] != "press" { return false }
     for d in DELETES { if at(step, 1).starts_with(d) { return true } }
     false
@@ -76,6 +78,8 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], note
         if has(now, f.id).is_some() { continue }
         let i = m.life(f)
         if m.lives[i].gone { continue }
+        // A note whose text was taken out goes when its page is left.
+        if noted && f.what.starts_with("note") { m.lives[i].gone = true; m.count("emptied\t$label"); continue }
         // Somebody said Delete to the question about this very entry.
         if m.meant.contains(f.id) { m.lives[i].gone = true; m.count("gone\t$label"); continue }
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
@@ -111,7 +115,7 @@ pub fn Dev.wrong(d: Dev, closed: bool) -> str {
     if !closed || s.screen != .Locked || s.got.is_some() || s.sheet != .None { return "" }
     let out = ""
     let all = d.w.tree()
-    for n in all { if n.text.contains(MARK) { out = "a secret is told of on the locked home" } }
+    for n in all { if n.text.contains(MARK) { out = "a secret is told of on the locked home: ${app.walk.role_name(n.role)} ${flat(n.text)}" } }
     app.walk.forget(mut all)
     if d.w.scene.clipboard.contains(MARK) { out = "a secret is on the field's clipboard, and it is locked" }
     for f in s.fields { if f.value.contains(MARK) { out = "a secret is left in a field, and it is locked" } }

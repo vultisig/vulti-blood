@@ -1,0 +1,130 @@
+/// Rules that hold for every form, every Copy and every list, and are told by the entry itself: nothing is said here of how the app does it.
+namespace app.walks
+
+/// A form as it stood when Save was pressed. SECRET.
+pub struct Form { on: bool = false, id: str = "", item: bool = false, user: str = "", password: str = "", notes: str = "", code: Option<str> = .None, label: str = "", quick: bool = false, fields: Vec<(str, str)> = [], title: Option<str> = .None }
+
+fn Form.of(s: app.App) -> Form {
+    let f = Form {}
+    if !s.open.there() || s.open.stored.decoy { return f }
+    match s.sheet {
+        .Login { id } => {
+            f.on = true
+            f.id = id.clone()
+            f.user = s.fields[app.USER].value.clone()
+            f.password = s.typed[app.PASSWORD].text()
+            if s.totp is .Some(t) { f.code = .Some(t.secret.clone()) }
+            f.label = s.label.clone()
+            f.quick = s.quick
+        }
+        .Item { id, kind } => {
+            f.on = true
+            f.item = true
+            f.id = id.clone()
+            let kinds = item.KINDS
+            if item.kind(kinds, kind) is .Some(k) {
+                for i in 0..k.fields.len() { if app.ITEM + i < app.TYPED { f.fields.push((k.fields[i].key.clone(), s.typed[app.ITEM + i].text())) } }
+                if k.titled { f.title = .Some(s.fields[app.SITE].value.trim().clone()) }
+            }
+        }
+        _ => ()
+    }
+    f.notes = s.typed[app.NOTES].text()
+    f
+}
+
+/// The form was saved, and closed without an error: the entry has what stood in it. `last`: what there was before.
+pub fn Dev.saved_as_typed(d: Dev, f: Form, last: [Fact]) -> Option<str> {
+    let s = d.w.s
+    if !f.on || !s.open.there() || s.sheet != .None || !s.error.is_empty() { return .None }
+    let at: Option<u64> = .None
+    if !f.id.is_empty() { at = s.open.at(f.id) }
+    else {
+        for i in 0..s.open.contents.entries.len() {
+            let e = s.open.contents.entries[i]
+            if e.deleted || e.file.is_some() || e.passkey.is_some() || has(last, e.id).is_some() || e.item.is_some() != f.item { continue }
+            if at.is_some() { return .Some("one form was saved, and there are two new entries") }
+            at = .Some(i)
+        }
+    }
+    let .Some(i) = at else { return .Some("a form was saved, and its entry is not there") }
+    let e = s.open.contents.entries[i]
+    if e.notes != f.notes { return .Some("the notes are not what was typed") }
+    if !f.item {
+        if e.password != f.password { return .Some("the password is not what was typed") }
+        if e.username.trim() != f.user.trim() { return .Some("the user name is not what was typed") }
+        if e.label != f.label { return .Some("the label is not the one that was chosen") }
+        if e.quick != f.quick { return .Some("Quick access is not as it was set") }
+        let code: Option<str> = if e.totp is .Some(t) { .Some(t.secret.clone()) } else { .None }
+        if code != f.code { return .Some(if f.code.is_none() { "the one-time code is there still" } else { "the one-time code is not the one of the form" }) }
+        return .None
+    }
+    let .Some(it) = e.item else { return .Some("it is no item any more") }
+    if f.title is .Some(t) { if it.title != t { return .Some("the title is not what was typed") } }
+    for x in f.fields { if x.0 != "network" && x.0 != "type" && (it.fields.get_cloned(x.0) ?? "") != x.1 { return .Some("the field ${x.0} is not what was typed") } }
+    .None
+}
+
+/// The entry's own field by the name that Copy and Reveal give it. None: not known here.
+fn own(e: vault.entry.Entry, key: str, now: u64) -> Option<str> {
+    if key == "password" { return .Some(e.password.clone()) }
+    if key.starts_with("past:") { let n = std.num.parse_u64(key[5..]) ?? 99999; return if n < e.password_history.len() { .Some(e.password_history[n].password.clone()) } else { .None } }
+    if key == "code" {
+        let t = e.totp?
+        let b = std.bytes.Bytes.with_capacity(256)
+        mac.wire.put_totp(mut b, t)
+        let r = try { app.call.checked(256, |mut out| mac.vb_mac_totp_code(b, now, mut out))? } catch { _ => return .None }
+        let i = mac.wire.In.new(r.view_of()[1..])
+        return i.text()
+    }
+    if e.item is .Some(it) { return it.fields.get_cloned(key) }
+    .None
+}
+fn all_digits(t: str) -> bool { for i in 0..t.len() { if t.byte(i) < '0' || t.byte(i) > '9' { return false } }; true }
+fn cell(c: Option<ui.SecretText>) -> str { if c is .Some(x) { x.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b) }) ?? "" } else { "" } }
+
+/// What stands on a page or went to the clipboard is what the entry has.
+pub fn Dev.shown_wrong(d: Dev, step: [str]) -> Option<str> {
+    let s = d.w.s
+    if !s.open.there() { return .None }
+    if !step.is_empty() && step[0] == "press" && at(step, 1).starts_with("Copy") && !s.copied.is_empty() {
+        let cut = s.copied.find("/") ?? s.copied.len()
+        if s.open.at(s.copied[..cut]) is .Some(i) {
+            let key = s.copied[std.num.min(cut + 1, s.copied.len())..]
+            if own(s.open.contents.entries[i], key, s.now) is .Some(want) { if cell(s.clip) != want { return .Some("Copy of $key gave something else") } }
+        }
+    }
+    let .Some(i) = s.page_entry() else { return .None }
+    let e = s.open.contents.entries[i]
+    if !s.reveal.is_empty() { if own(e, s.reveal, s.now) is .Some(want) { if cell(s.seen).replace(" ", "") != want.replace(" ", "") { return .Some("Reveal of ${s.reveal} shows something else") } } }
+    if s.sheet == .None && e.totp is .Some(t) && !t.alone { if own(e, "code", s.now) is .Some(want) {
+        let there = false
+        let digits = ""
+        let all = d.w.tree()
+        for n in all { let bare = n.text.replace(" ", ""); if bare.contains(want) { there = true }; if bare.len() >= 6 && bare.len() <= 8 && all_digits(bare) { digits = bare } }
+        if !there && !digits.is_empty() { return .Some("the page shows a one-time code of another time") }
+    } }
+    .None
+}
+
+/// The list as it stands against the same question asked again; and that of the files on the disk against the entries.
+pub fn Dev.list_wrong(d: Dev) -> Option<str> {
+    let s = d.w.s
+    if s.screen != .Unlocked || !s.open.there() || s.sharing.with_me_on { return .None }
+    let query = s.fields[app.SEARCH].value.clone()
+    let again = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.way, s.used(), s.pill, s.pill_ids())? } catch { _ => return .None }
+    if again.rows != s.shown.rows || again.sites.len() != s.shown.sites.len() || again.counts != s.shown.counts { return .Some("the list shows ${s.shown.rows.len()} rows, and asked again it has ${again.rows.len()}, or others") }
+    if s.path.is_empty() || s.health.is_none() { return .None }
+    if s.path[s.path.len() - 1] == .Health && !s.report_is_new() { return .Some("Password health is of the vault as it was") }
+    .None
+}
+pub fn Dev.blobs_wrong(d: Dev) -> Option<str> {
+    let s = d.w.s
+    if !s.open.there() || s.open.stored.decoy || !s.open.contents.pending.is_empty() { return .None }
+    let there = provide { app.device.Memory(d.files) } { app.device.Disk.names("blobs") }
+    let want: std.Map<str, bool> = std.Map.new()
+    for e in s.open.contents.entries { if e.file is .Some(f) { if !e.deleted { want.insert(f.blob.clone(), true); if !there.contains(f.blob) { return .Some("a file's bytes are not on the disk") } } } }
+    for b in s.open.contents.blobs { want.insert(b.clone(), true) }
+    for b in there { if !want.contains(b) { return .Some("the bytes of a file that is gone are on the disk still") } }
+    .None
+}

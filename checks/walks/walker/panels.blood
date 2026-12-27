@@ -1,0 +1,66 @@
+/// The person in front of the panels: what lies under `panel/` in the device's files is what they choose (`app.filer.Clerk`), and now and then they close
+/// the panel, choose what is no picture, or the disk of theirs refuses. Pictures hold a code that is drawn and read here; no Photos, no camera.
+namespace app.walks
+
+/// Answers that hold more than a text wait in `table`, by a number that is none of the clerk's.
+const OURS: u64 = 1 << 40
+
+pub layer Panels(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let a: ui_shell.jobs.Answer = match move job {
+            .Code { image } => {
+                let b = move image
+                defer b.zeroize()
+                if provide { app.device.Png } { app.device.Pictures.code_in(b) } is .Some(t) { let x = t; .Bytes { bytes: std.bytes.of_str(x) } } else { .No }
+            }
+            .Pixels { image, .. } => {
+                let b = move image
+                defer b.zeroize()
+                match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
+            }
+            .Photo { image, .. } => .Bytes { bytes: move image }
+            .Photos { most } => { let all: Vec<Vec<u8>> = []; for n in 0..std.num.min(most, 2) { all.push([0xFF, 0xD8, n.to_u8(), 0xFF, 0xD9]) }; .Photos { photos: ui_shell.show.Photos { files: move all, missed: 0 } } }
+            .Jpeg { pixels } => { let p = move pixels; let n = p.width; p.wipe(); .Bytes { bytes: [0xFF, 0xD8, (n & 255).to_u8(), 0xFF, 0xD9] } }
+            .Look { .. } | .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear => .Yes
+            .SafariOn { .. } => .Unknown
+            j => return provide { app.filer.Clerk(files) } { app.host.Host.start(move j) }
+        }
+        std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.came.push((OURS + t.last, move a)); OURS + t.last })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { if ticket > OURS { app.host.taken(table, ticket) } else { provide { app.filer.Clerk(files) } { app.host.Host.answer(ticket) } } }
+    fn leave(ticket: u64) { if ticket > OURS { if move app.host.taken(table, ticket) is .Some(a) { app.host.plain(move a) } } else { provide { app.filer.Clerk(files) } { app.host.Host.leave(ticket) } } }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    /// Settings are kept as on a Mac; dates and sizes are said in some way.
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Flag { key } => if kept(files, "set/$key").is_some() { .Yes } else { .No }
+            .SetFlag { key, on } => { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| { if on { f.set("set/$key", [1]) } else { let _ = f.take("set/$key") } }); .Yes }
+            .Kept { key } => if kept(files, "set/$key.n") is .Some(b) { .Text { text: std.text.from_utf8_lossy(b) } } else { .No }
+            .Keep { key, value } => { std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("set/$key.n", std.bytes.of_str("$value"))); .Yes }
+            .Day { at } | .DayAndTime { at } => .Text { text: "day ${at / 86400}" }
+            .Time { at } => .Text { text: "${at / 3600 % 24}h${at / 60 % 60}" }
+            .Ago { at, now } => .Text { text: "${std.num.max(now - at, 0) / 60} min ago" }
+            .Size { bytes } => .Text { text: "$bytes bytes" }
+            .Number { n, .. } => .Text { text: "$n" }
+            .Site { .. } | .Mail { .. } | .Remind { .. } | .OpenAtLogin { .. } | .LookGone => .Yes
+            _ => .No
+        }
+    }
+}
+fn kept(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get(name) }) }
+
+/// What the person has to choose from, at the start of a walk.
+pub fn Dev.furnish(d: Dev) {
+    let code = app.device.code_png("otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp") ?? []
+    let list = "otpauth://totp/Garnet:bob?secret=JBSWY3DPEHPK3PXP&issuer=Garnet\notpauth://totp/Amber:ada?secret=GEZDGNBVGY3TQOJQ&issuer=Amber\n"
+    let csv = "name,url,username,password,note\nIsland,https://island.example/in,ada,Zq7csv1-lamp,from a file\nHarbor,https://harbor.example,bob,Zq7csv2-lamp,\n"
+    std.sync.Shared.with_mutex<app.device.Files, ()>(d.files, |mut f: app.device.Files| {
+        f.set("files/report.txt", std.bytes.of_str("a made-up report"))
+        f.set("files/code.png", code)
+        f.set("files/codes.txt", std.bytes.of_str(list))
+        f.set("files/logins.csv", std.bytes.of_str(csv))
+        for x in [("any", "report.txt"), ("image", "code.png"), ("codes", "codes.txt"), ("csv", "logins.csv"), ("folder", "kept")] { f.set("panel/${x.0}", std.bytes.of_str(x.1)) }
+        f.set("given/tmp/notes.txt", std.bytes.of_str("dropped, made up"))
+        f.set("given/tmp/picture.png", code)
+    })
+}

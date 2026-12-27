@@ -163,8 +163,20 @@ fn differ(a: [Fact], b: [Fact]) -> Option<str> {
     .None
 }
 
+/// A Lock waits three seconds for a save that does not end, and no longer (saves.blood). Looked at while the worker is held too.
+fn World.locks(mut w: World, i: u64) -> Option<str> {
+    if !w.devs[i].up || !w.devs[i].w.s.open.there() { w.devs[i].lock_at = 0; return .None }
+    let asked = false
+    for d in w.devs[i].w.s.todo { if d is .Lock { asked = true } }
+    if !asked { w.devs[i].lock_at = 0; return .None }
+    if w.devs[i].lock_at == 0 { w.devs[i].lock_at = w.devs[i].now(); return .None }
+    if w.devs[i].now() > w.devs[i].lock_at + 8 { return .Some("${letter(i)}: Lock was asked for ${w.devs[i].now() - w.devs[i].lock_at} s ago, and the vault is open still") }
+    .None
+}
+
 /// What the model says of a device now, after `step` of its own (empty: of another's).
 fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
+    if w.locks(i) is .Some(x) { return .Some(x) }
     if !w.devs[i].up || w.devs[i].holds() || !w.devs[i].at_rest() { return .None }
     let x = w.devs[i].wrong(w.devs[i].was_open && !w.devs[i].w.s.open.there())
     if !x.is_empty() { return .Some("${letter(i)}: $x") }
@@ -182,6 +194,16 @@ fn World.look(mut w: World, i: u64, step: [str]) -> Option<str> {
     w.devs[i].half = false
     if !y.is_empty() { return .Some("${letter(i)}: $y") }
     w.devs[i].held_there = true
+    // What was written into notes is there, once each, as long as no note was deleted or emptied.
+    if w.devs.len() == 1 && !w.devs[i].loose && !w.devs[i].w.s.items.note.on() {
+        for t in w.model.written { let n: u64 = 0; for e in w.devs[i].w.s.open.contents.entries { if !e.deleted && e.notes.contains(t) { n += 1 } }; if n != 1 { return .Some("${letter(i)}: what was written into a note is there $n times: ${flat(t)}") } }
+    }
+    // The rules of forms, Copy, lists and files. Not where a write was refused and the person was told.
+    if !w.devs[i].loose {
+        let last = w.devs[i].last.clone()
+        for x in [if opened || w.devs.len() > 1 { Option<str>.None } else { w.devs[i].saved_as_typed(w.devs[i].form, last) }, w.devs[i].shown_wrong(step), w.devs[i].list_wrong(), if w.devs.len() == 1 { w.devs[i].blobs_wrong() } else { .None }] { if x is .Some(t) { return .Some("${letter(i)}: $t") } }
+    }
+    w.devs[i].form = Form {}
     w.devs[i].last = now.clone()
     // It turned up, and what becomes of it now is as with any other.
     let left: Vec<Owed> = []
@@ -199,7 +221,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     let step = a[1..].to_vec()
     if a[0] == "W" {
         let r = match a[1] {
-            "setup" => w.setup()
+            "setup" => { for d in w.devs { d.furnish() }; w.setup() }
             "settle" => return w.settle()
             "pass" => w.rounds(std.num.min(std.num.parse_u64(at(a, 2)) ?? 1, 120), 1)
             "unlock" => { let (.Some(x), .Some(y)) = (w.by(at(a, 2)), w.by(at(a, 3))) else { return "no such device" }; w.unlock(x, y) }
@@ -246,6 +268,15 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             r
         }
         // Of a login that was deleted anywhere nothing is promised: of a change and a deletion the later one stays, by the clocks they were made at.
+        // The text of a note is owed as it was written, until a note is deleted or emptied.
+        "note" | "more" => {
+            let had = w.devs[i].w.s.open.contents.entries.len()
+            let r = w.devs[i].act(step, "", w.net, w.dice)
+            let text = if a[1] == "note" { at(a, 2) } else { at(a, 3) }
+            if a[1] == "more" && text.is_empty() { w.model.written = [] }
+            else if r.is_empty() && w.devs[i].trouble().0 == GOOD && !w.devs[i].holds() && had > 0 { w.model.written.push(text) }
+            r
+        }
         "edit" => {
             let r = w.devs[i].act(step, "", w.net, w.dice)
             let d = w.devs[i]
@@ -271,6 +302,9 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         let s = w.devs[i].w.s
         if s.sheet == .None && s.error.is_empty() { return "FAULT ${letter(i)}: ${a[1]} is said to be saved, and the disk is full" }
     }
+    // Edited by hand, a note says something else.
+    if w.devs[i].noted && (a[1] == "type" || a[1] == "paste" || a[1] == "key" || a[1] == "press") { w.model.written = [] }
+    if may_delete(step) || a[1] == "kill" || a[1] == "row" || a[1] == "free" { w.model.written = [] }
     if w.look(i, step) is .Some(x) { return "FAULT $x" }
     if a[1] == "press" && at(a, 2) == "Delete vault" && !w.devs[i].w.s.has_main { w.ended = true }
     said
