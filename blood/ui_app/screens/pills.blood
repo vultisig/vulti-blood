@@ -31,7 +31,7 @@ fn draw_decoy_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// How high what stands under it is.
 fn App.under_pills(s: App) -> f32 {
     if s.items.files { return 0.0 }
-    if s.pill_on(app.listing.SHARED) { let n = app.shares.state(s.open).members.len(); PILL_SHARED + if n == 0 { PLAIN_ROW } else { PILL_MEMBER * n.to_f32() + (n - 1).to_f32() } }
+    if s.pill_on(app.listing.SHARED) { let n = app.shares.state(s.open).members.len(); PILL_SHARED + GAP + if n == 0 { PLAIN_ROW } else { PILL_MEMBER * n.to_f32() + (n - 1).to_f32() } }
         else { 0.0 }
 }
 
