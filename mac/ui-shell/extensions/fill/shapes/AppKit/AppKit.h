@@ -46,9 +46,9 @@ enum { NSUTF8StringEncoding = 4 };
 @end
 @interface NSMutableArray<T> : NSArray<T> + (instancetype)array; + (instancetype)arrayWithObject:(T)o; - (void)addObject:(T)o; @end
 @interface NSDictionary<K, V> : NSObject + (instancetype)dictionaryWithObjects:(const V __unsafe_unretained [])o forKeys:(const K __unsafe_unretained [])k count:(NSUInteger)n; - (V)objectForKeyedSubscript:(K)k; @end
-@interface NSURL : NSObject @property (readonly) NSString *path; @end
+@interface NSURL : NSObject @property (readonly) NSString *path, *pathExtension; @property (readonly) NSURL *URLByDeletingLastPathComponent; - (NSURL *)URLByAppendingPathComponent:(NSString *)c; @end
 @interface NSError : NSObject + (instancetype)errorWithDomain:(NSString *)d code:(NSInteger)c userInfo:(NSDictionary *)u; @end
-@interface NSBundle : NSObject @property (class, readonly) NSBundle *mainBundle; - (id)objectForInfoDictionaryKey:(NSString *)k; - (NSURL *)URLForResource:(NSString *)n withExtension:(NSString *)e subdirectory:(NSString *)s; @end
+@interface NSBundle : NSObject @property (class, readonly) NSBundle *mainBundle; @property (readonly) NSURL *bundleURL; - (id)objectForInfoDictionaryKey:(NSString *)k; - (NSURL *)URLForResource:(NSString *)n withExtension:(NSString *)e subdirectory:(NSString *)s; @end
 @interface NSFileManager : NSObject @property (class, readonly) NSFileManager *defaultManager; - (NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)g; @end
 @interface NSLocale : NSObject @property (class, readonly) NSArray<NSString *> *preferredLanguages; @end
 @interface NSJSONSerialization : NSObject + (id)JSONObjectWithData:(NSData *)d options:(NSUInteger)o error:(NSError **)e; @end

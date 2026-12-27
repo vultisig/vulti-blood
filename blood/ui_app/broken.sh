@@ -92,6 +92,13 @@ the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOT
 a site's page asks the list for its rows' corners~app/screens/entry.blood~s/false, c, Edge { boxed: true, .*}) }$/false, c, s.edge(g.2[k].to_u64())) }/~a site with two accounts
 the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
 the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
+browser: a device with shared logins alone has no vault~app/screens/d_work.blood~s/let has = s.gets() || open/let has = s.has_main || open/~a browser beside a device that has shared logins alone
+browser: the logins shared with this device are not looked at~app/core/browse.blood~s/for file in \[app.quick.STORE.clone(), app.member.STORE.clone()\]/for file in [app.quick.STORE.clone()]/~a browser beside a device that has shared logins alone
+browser: a save for the owner stays in this device's inbox~app/core/browse.blood~s/if shared { for_the_owner(e, host, now)?; return .Saved }/let _ = shared/~a browser beside a device that has shared logins alone
+browser: what came while locked is not taken first~app/core/browse.blood~s/^    if l.what != .Ask { app.fill.take_waiting() }$//~have what the other device saved meanwhile
+AutoFill: what came while locked is not taken first~app/core/fill.blood~s/^    let _ = app.brought.refresh()$//~have what the other device saved meanwhile
+AutoFill: the logins shared with this device are not looked at~app/core/fill.blood~s/for l in move find_in(app.member.STORE, q)?/for l in move find_in("nothing", q)?/~a browser beside a device that has shared logins alone
+a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer

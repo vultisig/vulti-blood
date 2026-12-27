@@ -115,7 +115,9 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             }
             .InstallExtension => {
                 if inside.is_empty() { return .No }
-                let from = "$inside/Resources/BrowserExtension"
+                // Safari's extension has the same files: where it is in the bundle, they are there alone.
+                let from = "$inside/PlugIns/VultiSafari.appex/Contents/Resources"
+                if !((try { std.sys.Fs.exists("$from/manifest.json")? } catch { _ => false })) { from = "$inside/Resources/BrowserExtension" }
                 let replaced = app.extension.install(from, support)
                 let _ = app.extension.hosts(from, library, "$inside/MacOS/vulti-native-host")
                 yes(replaced == .Some(true))

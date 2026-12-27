@@ -56,7 +56,7 @@ P
 # name in one workspace are refused.
 net="tls secure relaymap tcaddr nacl disco derp wireguard tcp6 tailcat libtailcat bonjour nearby nearby_apple here road"
 rm -rf "$to/blood"
-git -C "$root" archive "$rev" blood/xchacha blood/mlkem $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
+git -C "$root" archive "$rev" blood/xchacha blood/mlkem blood/pkg_zxing $(for n in $net; do echo "blood/net/$n"; done) | tar -xf - -C "$to"
 # Their calls for C and for the harnesses are not wanted here: with the toolkit in the program each would be a root of it, and ask for C.
 find "$to/blood" -name '*.blood' -exec sed -i.was '/^@export(/d' {} + ; find "$to/blood" -name '*.was' -exec rm {} +
 cmp "$to/app/xchacha/xchacha.blood" "$to/blood/xchacha/xchacha.blood"
@@ -69,4 +69,4 @@ for h in agent; do
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
-echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"
+echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/pkg_zxing", "blood/net/*", "app"] }' > "$to/workspace.blood"

@@ -30,7 +30,10 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
         let d = app.doors.desk()
         defer app.doors.end(move d)
         let support = app.own_name.folder(home)
-        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, app.doors.places(home, "$inside/MacOS")) }
+        let doors = app.doors.places(home, "$inside/MacOS")
+        // Safari's, where the bundle has that extension.
+        if app.doors.safari(app.keys_mac.folders(home).1, inside) is .Some(p) { if (try std.sys.Fs.exists(p.executable)) is .Ok(yes) { if yes { doors.push(p) } } }
+        let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, move doors) }
         // Before the first window. Without it no export comes in, and nothing else changes.
         let _ = ui_shell.exchange.listen(b)
         let code = told(b, d, support)
