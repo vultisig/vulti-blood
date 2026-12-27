@@ -20,6 +20,11 @@ compiler of `vulti/all-0.0.23` (read-only: change nothing in its folder; if you 
 `undefined.txt`, every error whole, and whether the archive holds objects of `shell_mac.m`. Entry B follows when
 `ios/ui_shell` is on main. Entry C (the owner's iPhone, new identifiers on the team) waits for the owner's word.
 
+**3. The watch on the simulator (2026-12-27).** Entry A of `reports/watch/mac-entries.md` (main cc84810 or later):
+the commands are there. Build, size (the released watch program against the one over the Blood core: the link map),
+speed, screens, with an iPhone simulator beside it. Nothing signed. Its scripts `drop-in.sh` and `speed.sh` have never
+run on a Mac: every error whole. Report `reports/handoff/ios/watch-1.md`. After entry 2.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
