@@ -48,6 +48,7 @@ Package {
             "CFGetTypeID",
             "CFLocaleCopyCurrent",
             "CFLocaleCreate",
+            "CFLocaleGetIdentifier",
             "CFNumberCreate",
             "CFNumberFormatterCreate",
             "CFNumberFormatterCreateStringWithNumber",

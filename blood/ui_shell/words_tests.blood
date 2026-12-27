@@ -75,9 +75,12 @@ test "how long ago is counted as the Swift counts it, not cut off" {
     }
 }
 
-test "an hour and a day have no leading nought, and what is quoted stays" {
-    assert narrow("HH:mm") == "H:mm" && narrow("d. MMM y, HH:mm") == "d. MMM y, H:mm" && narrow("h:mm a") == "h:mm a" && narrow("hh:mm a") == "h:mm a"
-    assert narrow("dd MMM y") == "d MMM y" && narrow("d 'de' MMMM 'dd' y") == "d 'de' MMMM 'dd' y" && narrow("HH 'h' mm") == "H 'h' mm" && narrow("y年M月d日 H:mm") == "y年M月d日 H:mm"
+test "an hour has no leading nought in the language's own time, keeps it in the other one, and what is quoted stays" {
+    assert narrow("HH:mm", "HH:mm") == "H:mm" && narrow("d. MMM y, HH:mm", "HH:mm") == "d. MMM y, H:mm" && narrow("h:mm a", "h:mm a") == "h:mm a" && narrow("hh:mm a", "h:mm a") == "h:mm a"
+    // 24 hours chosen in a language of 12, and 12 in one of 24.
+    assert narrow("d MMM y 'at' HH:mm", "h:mm a") == "d MMM y 'at' HH:mm" && narrow("hh:mm a", "HH:mm") == "hh:mm a"
+    assert narrow("dd MMM y", "h:mm a") == "dd MMM y" && narrow("HH 'hh' mm", "HH 'h' mm") == "H 'hh' mm" && narrow("y年M月d日 H:mm", "H:mm") == "y年M月d日 H:mm"
+    assert !of_24("h 'H' mm") && of_24("k:mm")
 }
 
 test "today and yesterday are this Mac's" {

@@ -100,8 +100,8 @@ Folders: **S** = `~/Library/Application Support/Vulti` (`Storage.swift:265-268`)
 **The names (`core/own_name.blood`, 2026-12-27).** All of them are in that one file: `Vulti Blood Screens`, `org.vulti.blood.screens`, `….shared`, `com.vulti.blood.screens.host`. So the app of the screens shares nothing with the first experiment app until the owner says that it
 replaces it; then the four lines change and nothing else. A bundle of another id is refused at the start, and a group of another app counts as none. **Still in common with the first app:** the Bonjour type `_vultiblood._tcp`, and the browser extension's id.
 
-**Sockets.** The Swift removes whatever socket is at its place. Here one that answers is left alone (`ui_shell.door.listening`, EADDRINUSE), the app goes on without that door and says so in English (`app.system.TAKEN`): **a text that i18n does not have, for the owner.** At the end the app
-removes only the socket it made. Two apps that start in the same moment can still miss each other.
+**Sockets.** The Swift removes whatever socket is at its place. Here one goes only if an earlier run of this app made it and is over: whoever listens holds `<socket>.lock` (flock) and has written into it which file its socket is. That a socket does not answer says nothing: on macOS a living app with a full queue refuses as a dead one does (`screens-mac-2.md`, finding B). Any other socket is left alone (`ui_shell.door.listening`, EADDRINUSE), the app goes on without that door and says so in English (`app.system.TAKEN`): **a text that i18n does not have, for the owner.** At the end the app
+removes only the socket it made. The lock also keeps two starts in the same moment apart. **On the day this app takes the first one's name:** quit that one first; a socket it left by a crash is not ours, so the line stays until `browser.sock` and `agent.sock` are deleted by hand.
 Without the group G is S (`Storage.swift:244`). Every write is whole or not at all (`.atomic`); `Folder` does that too. The Swift also asks for iOS file protection on most of them; on a Mac I know of no effect.
 
 | Swift | Folder | Line | Name in Blood |

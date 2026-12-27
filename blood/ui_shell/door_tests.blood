@@ -46,28 +46,29 @@ test "only the caller that is let in gets through; the others are closed unread"
     } }
 }
 
-test "a dead app's socket is replaced, a living one's is left alone, and only this account can come near" {
+fn busy(path: str) -> bool needs { std.os.Libc, std.sys.Fs } {
+    match move try listening(path) { .Ok(l) => { l.close(); false }, .Err(e) => e.code == std.os.EADDRINUSE }
+}
+
+test "a dead run's socket is replaced, and only this account can come near" {
     provide { std.sys.Host } { provide { std.os.Libc } {
         let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
-        let own = "${dir.path()}/own"
-        let path = "$own/a.sock"
-        let _ = try std.sys.Fs.create_dir_mode(own, 0o700)
-        // As a crash leaves it: the file is there, and nobody listens.
-        let dead = std.os.unix_listen_with_mode(path, 8, 0o600)?
-        std.os.close_quiet(move dead)
-        assert std.sys.Fs.exists(path)?
+        let path = "${dir.path()}/own/a.sock"
+        // As a crash leaves it: the files are there, nobody listens, and the system let go of the lock.
+        let Listener { fd, lock, .. } = listening(path)?
+        std.os.close_quiet(move fd)
+        std.os.close_quiet(move lock)
+        let was = which(path)
+        assert !was.is_empty()
         {
-            let first = listening(path)?
-            defer first.close()
-            assert std.sys.Fs.stat(own)?.mode & 0o777 == 0o700
-            assert std.sys.Fs.stat(path)?.mode & 0o777 == 0o600
-            let was = std.sys.Fs.stat(path)?.file_id()
-            for _ in 0..12 {
-                // Also when its backlog is full.
-                match move try listening(path) { .Ok(l) => { l.close(); assert false }, .Err(e) => assert e.code == std.os.EADDRINUSE }
-                assert std.sys.Fs.stat(path)?.file_id() == was
-            }
+            let l = listening(path)?
+            defer l.close()
+            assert which(path) != was
+            assert std.sys.Fs.stat("${dir.path()}/own")?.mode & 0o777 == 0o700
+            assert std.sys.Fs.stat(path)?.mode & 0o777 == 0o600 && std.sys.Fs.stat("$path.lock")?.mode & 0o777 == 0o600
+            let c = std.os.unix_connect(path)?
+            std.os.close_quiet(move c)
         }
         assert !(std.sys.Fs.exists(path)?)
         // A file that is no socket goes, as in the Swift.
@@ -77,26 +78,66 @@ test "a dead app's socket is replaced, a living one's is left alone, and only th
     } }
 }
 
+test "a living run's socket is left alone, also when nobody answers there, as with a full queue on a Mac" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        {
+            let l = listening(path)?
+            defer l.close()
+            let was = which(path)
+            // More than its queue holds.
+            for _ in 0..12 { assert busy(path) && which(path) == was }
+        }
+        // Only the lock is held: a connection is refused here on every system.
+        let Listener { fd, lock, .. } = listening(path)?
+        std.os.close_quiet(move fd)
+        let was = which(path)
+        let refused = match move try std.os.unix_connect_nonblocking(path) { .Ok(c) => { std.os.close_quiet(move c); false }, .Err(e) => e.code == std.os.ECONNREFUSED }
+        let left = busy(path) && busy(path) && which(path) == was
+        std.os.close_quiet(move lock)
+        assert refused && left
+        // Its end lets the next one in.
+        assert !busy(path)
+    } }
+}
+
+test "a socket of an app that keeps no lock is never taken: not a living one with a full queue, and not a dead one" {
+    provide { std.sys.Host } { provide { std.os.Libc } {
+        let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/a.sock"
+        // What an earlier run of ours wrote is still there, and speaks of another file.
+        let l = listening(path)?
+        l.close()
+        assert std.sys.Fs.exists("$path.lock")?
+        let theirs = std.os.unix_listen_with_mode(path, 8, 0o600)?
+        let was = which(path)
+        let held: u64 = 0
+        for _ in 0..12 { if busy(path) && which(path) == was { held += 1 } }
+        std.os.close_quiet(move theirs)
+        assert held == 12
+        assert busy(path) && which(path) == was
+        // Once it is gone the place is free.
+        std.sys.Fs.remove(path)?
+        assert !busy(path)
+    } }
+}
+
 test "whoever closes takes away its own socket, not one that came in its place" {
     provide { std.sys.Host } { provide { std.os.Libc } {
         let dir = std.r#test.TempDir.new_in("/tmp", "d")?
         defer dir.close_quiet()
         let path = "${dir.path()}/own/a.sock"
-        // Bound at one name and moved away: what comes in its place is another file.
         let first = listening(path)?
+        // Moved away, and another app's in its place.
         let moved = try std.sys.Fs.rename(path, "$path.old")
-        let second = try listening(path)
+        let second = try std.os.unix_listen_with_mode(path, 8, 0o600)
         first.close()
         assert moved is .Ok(_)
-        match move second {
-            .Ok(l) => {
-                defer l.close()
-                let c = std.os.unix_connect(path)?
-                std.os.close_quiet(move c)
-            }
-            .Err(_) => assert false
-        }
-        assert !(std.sys.Fs.exists(path)?)
+        match move second { .Ok(fd) => std.os.close_quiet(move fd), .Err(_) => assert false }
+        assert std.sys.Fs.exists(path)?
     } }
 }
 

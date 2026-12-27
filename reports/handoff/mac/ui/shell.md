@@ -321,7 +321,8 @@ A="target/ui-shell/app/Vulti Blood Screens.app/Contents/MacOS/vulti-blood"; O="$
 | 2 | `"$A"` **with no argument** (since `69ecadc3` that is the real app; `window <folder>` is the same app over a test folder with test keys), make a test vault, unlock, Get once, SSH agent on | `lsof -p` names nothing under `$O/` or `Group Containers/243DQ8379V.org.vulti.blood.shared`; the sockets are in `$N` |
 | 3 | the same command again while it runs | "it runs already", exit 0, the first window comes to the front, its sockets answer still |
 | 4 | quit it. `nc -lU "$N/agent.sock" &`, start it again | the first screen says "Another app already answers your browser, agents or ssh. …"; `nc`'s socket has the same inode after the app's end |
-| 5 | quit it, kill `nc` (its socket stays), start again | no such line; the socket is a new one |
+| 5 | quit it, kill `nc` (its socket stays), start again | **the line is still there** (since 27 December: a socket that is not the app's own is never taken, dead or not). `rm "$N/agent.sock"`, start again: no line, a new socket |
+| 5a | `kill -9` the app itself, start again | no line; both sockets are new. Beside each lies a `.lock`, 0600, which stays |
 | 6 | `bundle.sh` with `--name "Vulti Blood Wrong" --id org.vulti.blood.wrong` in place of `--screens`, start that | "this program is for a bundle of the identifier org.vulti.blood.screens …", exit 3, no window, nothing new in `$N` |
 | 7 | SSH agent off, quit | "Vulti Blood Screens" is not in Login Items; the first app still is, if it was |
 
@@ -354,7 +355,7 @@ for w in apple jobs files shared notice others words; do echo "== $w"; $B $w; ec
 ```sh
 swiftc mac/ui-shell/words-swift.swift -o target/ui-shell/words-swift
 $B words 2>&1 | head -32 > /tmp/w1; target/ui-shell/words-swift | head -32 > /tmp/w2; diff /tmp/w1 /tmp/w2 && echo same
-for l in de_DE ja_JP ar_SA; do
+for l in de_DE ja_JP ar_SA en_GB fr_FR es_ES pt_BR; do
   $B words -AppleLocale $l -AppleLanguages "($l)" 2>&1 | head -32 > /tmp/w1
   target/ui-shell/words-swift -AppleLocale $l -AppleLanguages "($l)" | head -32 > /tmp/w2; diff /tmp/w1 /tmp/w2 && echo same $l; done
 ```
@@ -414,7 +415,7 @@ for w in open image folder save photos touch share share-away; do echo "== $w"; 
 - `save` writes "a test file" where you say; delete it. Say whether the panel is a sheet on the window.
 - `photos`: choose two. It must ask for **no** permission.
 - `iphone`: a menu with one item, "Import from iPhone or iPad", and under it "Take Photo" for each phone. Take a photo of nothing private: "a photo came: yes". **The least certain of all:** if the item stays empty or grey, say so; nothing else depends on it.
-- `share` holds a made-up code, "vulti-test-code-of-nobody". **Open it and close it with Escape or a click beside it; which service to choose is the owner's to try.** The menu must be at the **top left** of the window, not the bottom, and then "the answer: cancelled". **If no answer comes after it is closed, say so: that is the least certain part.**
+- `share` holds a made-up code, "vulti-test-code-of-nobody". **Open it and close it with Escape or a click beside it; which service to choose is the owner's to try.** The menu must open right under a spot at the **top left** (its lower edge is 50 points under the title bar, so about 80 under the window's top: what `screens-mac-2.md` saw is right), not at the bottom of the window, and then "the answer: cancelled". **If no answer comes after it is closed, say so: that is the least certain part.**
 - `share-away`: touch nothing. The menu must go by itself after three seconds, as when the vault locks.
 - `"$A" overwritten`, with no window: "macOS has the text: yes", "and nothing of it once it is over: yes". A no in the second line means that macOS made a copy of its own.
 

@@ -76,19 +76,27 @@ fn counted(at: i64, now: i64) -> i64 needs { Calendar } {
     else { at }
 }
 
-/// Hours and days with no leading nought where the language has one ("HH:mm" of German): `Date.FormatStyle` asks ICU for the lengths that were wanted
-/// (UDATPG_MATCH_ALL_FIELDS_LENGTH, ICUPatternGenerator.swift), and CoreFoundation does not. What stands between quotes is text.
-fn narrow(pattern: str) -> str {
+/// The hour with no leading nought where the language's own way has one ("HH:mm" of German): `Date.FormatStyle` asks ICU for the lengths that were wanted
+/// (UDATPG_MATCH_ALL_FIELDS_LENGTH, ICUPatternGenerator.swift), and CoreFoundation does not. ICU does so only with the language's own time. Where the person chose
+/// 24 hours in a language of 12, or the other way, it takes a pattern of its list, which stays as it is: so on a Mac, "9:05" in German and "09:05" in Australian
+/// English (reports/handoff/mac/ui/screens-mac-2.md). `own`: the language's own pattern of the time. What stands between quotes is text.
+fn narrow(pattern: str, own: str) -> str {
+    if of_24(pattern) != of_24(own) { return pattern.clone() }
     let out = ""
     let quoted = false
     let last: std.text.Char = ' '
     for c in pattern.chars() {
         if c == '\'' { quoted = !quoted }
-        let twice = !quoted && c == last && (c == 'H' || c == 'h' || c == 'K' || c == 'k' || c == 'd')
+        let twice = !quoted && c == last && (c == 'H' || c == 'h' || c == 'K' || c == 'k')
         if !twice { std.text.push_char(mut out, c) }
         last = c
     }
     out
+}
+fn of_24(pattern: str) -> bool {
+    let quoted = false
+    for c in pattern.chars() { if c == '\'' { quoted = !quoted }; if !quoted && (c == 'H' || c == 'k') { return true } }
+    false
 }
 
 @derive(Copy, Eq, Show)
@@ -115,6 +123,7 @@ pub fn person() -> str needs { Words } { let n = Words.full_name(); if n.is_empt
 
 extern service Cf {
     priv fn locale() -> Option<ui_shell.cf.Own> = "CFLocaleCopyCurrent"
+    priv fn locale_name(l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> = "CFLocaleGetIdentifier"
     priv fn locale_of(alloc: Option<ui_shell.cf.Ref>, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFLocaleCreate"
     priv fn pattern(alloc: Option<ui_shell.cf.Ref>, letters: ui_shell.cf.Ref, how: u64, l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateDateFormatFromTemplate"
     priv fn dates(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, day: i64, time: i64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreate"
@@ -251,12 +260,24 @@ fn dated(at: i64, how: Style) -> str needs { Cf, ui_shell.cf.Sys } fails { ui_sh
     defer p.drop()
     let f = whole(move Cf.dates(.None, l.lend(), 0, 0))?
     defer f.drop()
-    let q = ui_shell.cf.text(narrow(ui_shell.cf.text_of(p.lend()) ?? ""))?
+    let q = ui_shell.cf.text(narrow(ui_shell.cf.text_of(p.lend()) ?? "", own_time(l.lend())))?
     defer q.drop()
     Cf.use_pattern(f.lend(), q.lend())
     let t = whole(move Cf.date(.None, f.lend(), at.to_f64() - EPOCH))?
     defer t.drop()
     ui_shell.cf.text_of(t.lend()) ?? ""
+}
+
+/// The time's pattern in the language of `l` without the person's choices: those are in the present locale alone, not in one that is made by its name.
+fn own_time(l: ui_shell.cf.Ref) -> str needs { Cf, ui_shell.cf.Sys } {
+    let .Some(id) = Cf.locale_name(l) else { return "" }
+    let .Some(plain) = Cf.locale_of(.None, id) else { return "" }
+    defer plain.drop()
+    let .Ok(letters) = move try ui_shell.cf.text("jmm") else { return "" }
+    defer letters.drop()
+    let .Some(p) = Cf.pattern(.None, letters.lend(), 0, plain.lend()) else { return "" }
+    defer p.drop()
+    ui_shell.cf.text_of(p.lend()) ?? ""
 }
 
 fn numbered(n: i64, language: str) -> str needs { Cf, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {

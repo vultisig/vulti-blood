@@ -82,7 +82,7 @@ an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { r
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
-a living app's socket is taken~shell/ui_shell/door.blood~s/fail std.os.Errno { code: std.os.EADDRINUSE } }$/let _ = try std.sys.Fs.remove(path) }/~a socket that another process
+a living app's socket is taken~shell/ui_shell/door.blood~s/if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)) is .Ok(_) {/if true {/~a socket that another process
 a taken socket is not said~app/screens/d_sockets.blood~s/, .Err(e) => if e.code == std.os.EADDRINUSE { note_taken(d) } }/, .Err(_) => () }/~a socket that another process
 a taken SSH socket is not said~app/screens/d_sockets.blood~s/.Err(e) => { if e.code == std.os.EADDRINUSE { note_taken(d) }; return }/.Err(_) => return/~a socket that another process
 the first app's keychain items~app/core/own_name.blood~s/"org.vulti.blood.screens.shared"/"org.vulti.blood.shared"/~no name is the first
