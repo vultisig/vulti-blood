@@ -567,6 +567,16 @@ anywhere.
     how long after B's expect C opened (B locks about 1 s after its
     expect: if C opens later, "Not linked" is right and the script's
     race is the finding).
+60. **The old app's figures, for decision 45** (the Swift test build,
+    a test vault of 1,000 and of 10,000 logins; no hurry, after the
+    faults): one table, each with its command: size on disk of the app
+    bundle and of each part in it (binary, frameworks, extensions,
+    resources) and of the vault's folder; memory (footprint) at rest
+    locked, with the list open, with a login's code ticking for a
+    minute, while typing in search; time from start to the first
+    window, unlock to the list, a search's letter to the list, opening
+    a login, saving one. The Blood app gets the same table when its
+    rows are built; say which of these you cannot measure by script.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault

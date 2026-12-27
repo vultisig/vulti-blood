@@ -429,3 +429,19 @@ types, so the Dock icon and Open With offer files to it (row 104). The
 probes' bundles still declare none. `otpauth` links stay off (decision
 42c). Known with it: the list has a catch-all as an alternate, so a file
 that no other program opens may open in this app by a double click.
+
+## 45. After the features: a pass for speed, memory and disk; the port must beat the old app (27 Dec, about 07:00 UTC)
+
+The owner: "then once done, do a pass for speed, ram, disc optimisations,
+we need to beat the legacy app as ROI for the port, if we can't it's
+worth it" (read as: if it cannot beat it, the port is not worth it).
+
+- Order: the 221 rows first (decision 42), then this pass.
+- The bar: the Blood app against the released Swift app on the same Mac,
+  same vault, same steps: time (start, unlock, search, open, type, sync),
+  memory (at rest, list, a code ticking, typing) and disk (the bundle,
+  the vault's folder). Every row measured on the Mac, both apps, with
+  the commands; a row that loses is listed as losing.
+- What is known to lose today: memory while drawing (about 173 MB and
+  more against about 18).
+
