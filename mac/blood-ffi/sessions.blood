@@ -451,6 +451,12 @@ pub fn vb_mac_setup_session_one_device(device_id: u64, context: [u8], mut out: [
 
 @export("vb_mac_setup_session_members")
 pub fn vb_mac_setup_session_members(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    setup_session_members_(h, mut out)
+}
+
+@inline(never)
+fn setup_session_members_(h: u64, mut out: [u8]) -> i32 {
     let members: [u8; 3] = [0; 3]
     if std.hot.try_with_box<Setup, bool>(h, |s| { members = s.members; true }).is_none() { return mac.held.CLOSED }
     let b: Vec<u8> = [3, 0, 0, 0, members[0], members[1], members[2]]
@@ -459,6 +465,12 @@ pub fn vb_mac_setup_session_members(h: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_setup_session_dealing")
 pub fn vb_mac_setup_session_dealing(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    setup_session_dealing_(h, mut out)
+}
+
+@inline(never)
+fn setup_session_dealing_(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Setup, bool>(h, |s| { b = s.dealer.dealing_frame(); true })
     if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
@@ -568,6 +580,12 @@ fn begun(share: key_shares.s384.KeyShare, participants: [u8]) -> Result<Dealer, 
 
 @export("vb_mac_reshare_session_dealing")
 pub fn vb_mac_reshare_session_dealing(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    reshare_session_dealing_(h, mut out)
+}
+
+@inline(never)
+fn reshare_session_dealing_(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Reshare, bool>(h, |r| { b = r.dealer.dealing_frame(); true })
     if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }

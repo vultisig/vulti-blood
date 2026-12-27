@@ -94,6 +94,12 @@ fn an_id(id: u8, mut out: [u8]) -> i32 {
 
 @export("vb_mac_next_cosigner_id")
 pub fn vb_mac_next_cosigner_id(h: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    next_cosigner_id_(h, mut out)
+}
+
+@inline(never)
+fn next_cosigner_id_(h: u64, mut out: [u8]) -> i32 {
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
         try { an_id(cosign.next_id(k.share.public)?, mut b) } catch { e => mac.key.failed(e, mut b) }
@@ -237,6 +243,12 @@ fn share_without_cosigner_(h: u64, id: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_share_cosigners")
 pub fn vb_mac_share_cosigners(h: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    share_cosigners_(h, mut out)
+}
+
+@inline(never)
+fn share_cosigners_(h: u64, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<mac.key.Key, bool>(h, |k| {
         let ids = k.share.public.cosigners.keys()
@@ -405,6 +417,12 @@ fn prove_holds_share_(h: u64, context: [u8], mut out: [u8]) -> i32 needs { key_s
 /// u8 0 and the id of the member that proved it.
 @export("vb_mac_verify_holds_share")
 pub fn vb_mac_verify_holds_share(h: u64, proof: [u8], context: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    verify_holds_share_(h, proof, context, mut out)
+}
+
+@inline(never)
+fn verify_holds_share_(h: u64, proof: [u8], context: [u8], mut out: [u8]) -> i32 {
     let b: [u8; 1024] = [0; 1024]
     let n = std.hot.try_with_box<mac.key.Key, i32>(h, |k| {
         try { verified(k.share.public, cosign.HoldsShare.from_json(proof)?, context, mut b)? } catch { e => mac.key.failed(e, mut b) }

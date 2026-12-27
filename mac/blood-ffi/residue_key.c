@@ -11,7 +11,7 @@
 
 enum { ROOM = 1 << 20, MOST = 128 };
 #define MASK 0x5C
-static uint8_t want[MOST][16]; static char what[MOST][40]; static int kinds;
+static uint8_t want[MOST][16]; static char what[MOST][40]; static int kinds, on;
 
 static void wipe(void *p, size_t n) { volatile uint8_t *v = p; while (n--) *v++ = 0; }
 
@@ -30,6 +30,7 @@ static int look(const char *when) {
     fclose(f);
     printf("  %-34s", when);
     for (int k = 0; k < kinds; k++) if (heap[k] || stack[k]) { printf(" [%s: %d off the stack, %d on it]", what[k], heap[k], stack[k]); all += heap[k] + stack[k]; }
+    on = 0; for (int k = 0; k < kinds; k++) on += stack[k];
     puts(all ? "" : " nothing");
     return all;
 }
@@ -53,6 +54,12 @@ int main(int argc, char **argv) {
     if (n != 9 || out[0]) return 1;
     memcpy(&h, out + 1, 8);
     look("alive");
+    /* What each of these reads is public; the share lies on the stack while it is lent. */
+    static int32_t (*const parts[])(uint64_t, uint8_t *, size_t) = { vb_mac_key_share_vault_public_key, vb_mac_key_share_device_id, vb_mac_key_share_epoch, vb_mac_key_share_members,
+        vb_mac_key_share_has_emergency_key, vb_mac_key_share_is_one_device, vb_mac_key_share_sealed_key, vb_mac_key_share_public_shares, vb_mac_key_share_has_signing_root, vb_mac_key_share_signing_epoch };
+    int left = 0;
+    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) { if (parts[i](h, out, ROOM) <= 0) return 1; look("alive, a public part read"); left += on; }
+    if (left) return 1;
     if (vb_mac_key_share_to_bytes(h, out, ROOM) <= 0) return 1;
     memcpy(blob, out + 5, len); wipe(out, ROOM); wipe(blob, len);
     look("after toBytes");
