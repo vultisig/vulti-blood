@@ -50,10 +50,11 @@ async function visit(browser, base, name, options, walk) {
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
   }
   console.log('==', name)
-  try { await walk(t) } catch (e) { check('the whole path', false, e.message.slice(0, 700)) }
+  try { await walk(t) } catch (e) { if (OUT) await p.screenshot({ path: path.join(OUT, `${name}-failed.png`), fullPage: true }).catch(() => {}); check(`the whole path of ${name}`, false, e.stack.slice(0, 900)) }
   check('the page\'s own words and buttons are on no screen', await p.evaluate(() => !document.querySelector('.screen .note, .screen button')))
   check('no request after it was loaded', asked.length === loaded, `${loaded} while loading: ${asked.map(u => u.replace(base, '')).join(' ')}${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
+  check('every file is asked for by its build', asked.filter(u => !u.endsWith('/index.html')).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
   check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
   check('no error, no warning', !wrong.length, wrong.join(' / '))
   check('no call for a system\'s window', (await p.evaluate(() => demo.ask('info'))).reached.length === 0)
@@ -206,7 +207,8 @@ async function three(t) {
   const { p, click, type, until, dev, shot } = t
   const requests = async () => (await p.evaluate(() => performance.getEntriesByType('resource').length))
   const before = await requests()
-  await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  check('Add a phone stands at the top, in the row and under the watch', await p.evaluate(() => ['morephone', 'ghost', 'more'].every(id => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 40 && r.bottom < innerHeight })))
+  await p.click('#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
   check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
@@ -320,10 +322,11 @@ async function guided(t) {
 const make = require('./vaults.cjs')({ check, save, holdUp })
 
 ;(async () => {
-  const server = http.createServer((q, r) => { const f = process.env.WASM && q.url === '/demo.wasm' ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
+  const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch()
   console.log(NAME, browser.version())
+  const s = require('child_process').spawnSync('python3', [path.join(__dirname, 'stamp.py'), '--check'], { encoding: 'utf8' }); check('the page says which build it is', s.status === 0, s.stdout.trim())
   const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
   const touch = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }
   const chromium = NAME === 'chromium'

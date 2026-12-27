@@ -13,7 +13,7 @@ h1 { font-size: 18px; letter-spacing: -.01em; }
 button { font: inherit; font-weight: 600; font-size: 14px; color: var(--bg); background: var(--gold); border: 1px solid var(--gold); border-radius: 9px; padding: 8px 14px; cursor: pointer; min-height: 38px; }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, .screen.focus, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.quiet, #restart { background: none; color: var(--gold); border-color: var(--line); }
+.quiet, #restart, #morephone { background: none; color: var(--gold); border-color: var(--line); }
 main { flex: 1; padding: 0 20px; }
 #guide { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 24px; align-items: center; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 12px 18px; max-width: 1400px; margin: 0 auto; }
 #guide h2 { font-size: 16px; }
@@ -29,6 +29,9 @@ main { flex: 1; padding: 0 20px; }
 #stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 34px; padding: 22px 0 6px; min-height: 420px; position: relative; }
 #loading { color: var(--muted); }
 .device { position: relative; flex: none; }
+#ghost { align-self: center; width: 116px; height: 460px; border: 2px dashed var(--gold); border-radius: 34px; background: none; color: var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
+#ghost b { font-size: 28px; line-height: 1; }
+#ghost:hover { border-color: var(--gold); }
 #side { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 figcaption { text-align: center; font-size: 13px; color: var(--muted); }
 figcaption em { font-style: normal; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
@@ -69,12 +72,14 @@ button.note { background: var(--gold); color: var(--bg); }
 .chooser button { text-align: left; overflow-wrap: anywhere; }
 .over .screen { outline: 3px solid var(--gold); }
 footer p + p { margin-top: 8px; }
+#build { font-variant-numeric: tabular-nums; }
 footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 13px; color: var(--muted); }
 .reader, .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 820px) {
   header { padding: 10px 14px; }
   h1 { flex: 1; }
-  #restart { order: 1; }
+  #restart, #morephone { order: 1; }
+  #ghost { display: none; }
   #plain { order: 2; flex-basis: 100%; font-size: 13px; }
   main { padding: 0 12px; }
   #guide { grid-template-columns: 1fr auto; padding: 10px 14px; }

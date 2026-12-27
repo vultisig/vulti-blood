@@ -2,9 +2,11 @@
 
 2026-12-27, decision 49. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
-Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
+Open `web-demo/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
 
-**Built from** main at `35c4124` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
+Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
+
+**Built from** main at `882da3a0` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -76,7 +78,7 @@ A name that no vault has, typed at Unlock, shows a code as any other does and sa
 
 ## The second phone
 
-**Add a phone**, under the watch (on a small screen under the device), starts one more copy of the app on the same bus, called "Phone 2". Two phones at most. Wide: all in a row, and below about 1300 points Phone 2 and the watch go under the others. Small: the tabs get "Phone 2". The guide has one step more, after its nine, "if you like".
+**Add a phone** starts one more copy of the app on the same bus, called "Phone 2". It stands at the top beside Restart demo, under the watch, and as a dashed outline in the row; on a small screen also as a tab. Two phones at most. Wide: all in a row, and below about 1300 points Phone 2 and the watch go under the others. Small: the tabs get "Phone 2". The guide has one step more, after its nine, "if you like".
 
 - **Which phone holds up to a code:** the page offers the button to the device the app's screen asks for ("your other device", "the new device"). One that is open and must scan gets "Lock it and hold up to …", for the app reads a code only where it is locked.
 - **Remove Phone 2** locks it, lets its jobs end and takes it away with its files and keys, as if it were lost. The app does not know that: the vault still counts three, the two others open it, and Settings then offers "Replaces a lost device", which works with a phone added anew.
@@ -89,7 +91,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 197 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 212 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -108,7 +110,7 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,322,584 bytes; gzip 3,233,617; **brotli 2,243,212** |
+| `demo.wasm` | 8,333,165 bytes; gzip and brotli of the build before, 8,322,584 bytes: 3,233,617 and **2,243,212** |
 | the seven files of the page | 85522 bytes, 30827 with gzip |
 | page start to first picture of all three | 146 to 164 ms, 5 visits (no network in it) |
 | all three made and drawn anew | median 1.8 ms, 95 % 2.4, worst 3.4 |

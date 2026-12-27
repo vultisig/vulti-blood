@@ -28,4 +28,4 @@ cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
 ls -l "$W/demo.wasm"
-[ "$how" = --dev ] || cp "$W/demo.wasm" "$here/page/demo.wasm"
+[ "$how" = --dev ] || { cp "$W/demo.wasm" "$here/page/demo.wasm"; python3 "$here/stamp.py" "$(git -C "$here" log -1 --format=%h -- ../blood/ui_app)"; }

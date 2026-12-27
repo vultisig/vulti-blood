@@ -50,7 +50,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js', { type: 'module' })
+    worker ||= new Worker('worker.js?v=291392a9', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -72,13 +72,13 @@ async function open() {
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
     $('loading').hidden = true
-    $('more').hidden = false
+    $('more').hidden = $('morephone').hidden = $('ghost').hidden = false
     $('guide').hidden = !guiding
     seen = {}
     await fit()
     if (mine !== run) return
     marks.first ||= performance.now()
-    window.demo.ready = true
+    window.demo.ready = true; tabs()
     look()
   } catch (e) {
     if (mine !== run) return
@@ -113,24 +113,30 @@ async function second(come) {
       if (d.box.classList.contains('front')) front('laptop')
     }
     tabs()
+    // The next press counts from here on.
+    moving = false
     tell(come ? 'Phone 2 is there' : 'Phone 2 is gone')
     await fit()
     look()
   } catch (e) { stopped(e) } finally { moving = false }
 }
 function tabs() {
-  $('tabs').querySelector('[data-to=phone2]').hidden = !all.phone2
-  $('more').textContent = all.phone2 ? 'Remove Phone 2' : 'Add a phone'
+  const there = !!all.phone2, t = $('tabs').querySelector('[data-to=phone2]')
+  t.hidden = false; t.textContent = there ? 'Phone 2' : '+ Phone'
+  if (there) t.removeAttribute('aria-label'); else t.setAttribute('aria-label', 'Add a phone')
+  for (const id of ['more', 'morephone']) $(id).textContent = there ? 'Remove Phone 2' : 'Add a phone'
+  $('ghost').hidden = there || !window.demo?.ready
 }
 function clear(d) { d.box.hidden = true; d.box.querySelector('.chooser')?.remove(); under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
-$('more').onclick = () => second(!all.phone2)
+$('more').onclick = $('morephone').onclick = () => second(!all.phone2)
+$('ghost').onclick = () => second(true)
 
 function fit() {
   if (!all.watch || !worker) return
   const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110)
   // All in a row; if they were too small so, the laptop and a phone, and the rest below.
   const row = (...w) => (wide - 34 * (w.length - 1) - 40 - 30 * w.length) / w.reduce((a, b) => a + b), four = row(820, 390, 390, 198)
-  const k = Math.min(1.1, !all.phone2 ? row(820, 390, 198) : four >= .6 ? four : row(820, 390), high / 800)
+  const k = Math.min(1.1, !all.phone2 ? row(820, 390, 198) - 150 / 1408 : four >= .6 ? four : row(820, 390), high / 800)
   return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches)
     const z = small.matches ? Math.min(id === 'watch' ? 1.3 : 1.1, (wide - 24) / w) : Math.max(.5, k)
@@ -523,7 +529,7 @@ const STEPS = [
       if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
       await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
-  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, below the devices. On the laptop: the gear, <b>Settings</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
+  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, at the top. On the laptop: the gear, <b>Settings</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
     done: s => s.third,
     async show(l, p) {
       if (!all.phone2) await second(true)
@@ -656,7 +662,7 @@ $('show').onclick = async () => {
   if (mine === run) { busy = false; look(); if (failed) $('say').textContent = 'That did not go through from here. Do the step by hand, or restart the demo.' }
 }
 $('skip').onclick = () => { guiding = false; $('guide').hidden = true; fit() }
-$('tabs').onclick = e => { if (e.target.dataset.to) { front(e.target.dataset.to); drawn = drawn && drawn + '.'; look() } }
+$('tabs').onclick = e => { if (e.target.dataset.to === 'phone2' && !all.phone2) second(true); else if (e.target.dataset.to) { front(e.target.dataset.to); drawn = drawn && drawn + '.'; look() } }
 $('restart').onclick = () => {
   // The worker closes the devices and begins anew. One that stopped, or does not answer, is ended with everything in it.
   if (dead || asked.size > 200) { worker?.terminate(); worker = null; dead = false }
@@ -665,7 +671,7 @@ $('restart').onclick = () => {
   for (const id in all) clear(all[id])
   for (const x of shelf) URL.revokeObjectURL(x.url)
   shelf = []; stock()
-  all = {}; busy = false; moving = false; tabs(); $('more').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
+  all = {}; busy = false; moving = false; tabs(); $('more').hidden = $('morephone').hidden = $('ghost').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
 }
