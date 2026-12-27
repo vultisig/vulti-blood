@@ -782,3 +782,5 @@ mac	15	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has t
 mac	17	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
 mac	133	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
 mac	156	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	127	mac	part	reports/handoff/mac/ui/system-mac-9.md	- **The key's picture and the code can be dragged out: 40 of 40 each, at the first try.**	by script with a stand-in drag session; no real drag
+mac	126	mac	part	reports/handoff/mac/ui/system-mac-9.md	- **A picture dropped on "Choose a picture to hide it in" is taken, 10 of 10.**	the drop into the chooser only
