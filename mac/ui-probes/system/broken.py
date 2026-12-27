@@ -125,6 +125,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("Mac: a leaving view takes clicks", "pkg/ui/mac/system_mac.inc", "return self.leaving ? nil : [super hitTest:point];", "return [super hitTest:point];", [H]),
  ("Mac: the date gone before its box", "pkg/ui/mac/system_mac.inc", "if (!box.ends || (box.leaving && !box.isHidden)) continue;", "if (!box.ends) continue;", [H]),
  ("Mac: full screen shows the old size first", "pkg/ui/mac/shell_mac.m", " || (s->changing_fullscreen && ev.kind == 2u)", "", [H]),
+ ("caret, countdown: the host's over a page that leaves", "pkg/ui/window/spins.blood", "    if shown.leaves.len() > 0u64 { return false }\n", "", [CT]),
+ ("countdown: the host's over a page that leaves", "pkg/ui/window/spins.blood", "    if shown.leaves.len() > 0u64 { return false }\n", "", [K]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),
