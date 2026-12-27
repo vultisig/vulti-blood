@@ -558,7 +558,7 @@ anywhere.
     AND working on Name and on the note (the caret moves), NOT on
     Password; the note's role (AXTextArea) and length right after a
     sheet over it closes, without typing; notes_window.sh again.
-59. **FIRST, small: the logs of the failing trio** (entry 29; test data
+59. **(07:50 UTC: answered in part without them: the script races (one side locks before the other has opened); a real hang with equal device names is mended on main `642e5641`; a third fault ("Connection lost" when the other device locks during the opening) has a patch that lands with A's next push. The logs are still wanted to tell which of the three each of your failures was. Rerun the trio after A's push; I say when.)** **FIRST, small: the logs of the failing trio** (entry 29; test data
     only): networking cannot make it fail on Linux (20 of 20 whole).
     Push, or send through the relay: the `log/*.txt` of one failing
     three-vault network run, above all both sides' logs of the one
