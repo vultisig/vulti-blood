@@ -7,7 +7,7 @@
 #   linux.sh keys    the Mac shell's event pump with several keys waiting at once, over the same stand-in: a key goes
 #                    to the field that has the focus when its turn comes
 #   linux.sh loop    the app's loop with many keys waiting at once: each lands where the keys before it put the focus; says how
-#                    many frames it waited for (LOOP_FAST=1 wants few)
+#                    many frames it waited for (LOOP_PACED=1 turns the pacing on, as on a Mac; LOOP_FAST=1 wants few)
 #   linux.sh words   what the Linux host's text caches keep after `forget_drawn`, with the real HarfBuzz, FreeType and Fontconfig
 #                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
@@ -52,6 +52,8 @@ loop)
     { for f in capabilities now_ns open poll poll_live present_frame set_ime_cursor ime_commit system_get; do echo "#define blood_ui_$f left_out_$f"; done; cat "$sh"
       for f in capabilities now_ns open poll poll_live present_frame set_ime_cursor ime_commit system_get; do echo "#undef blood_ui_$f"; done; echo '#include "key_host.h"'; } > "$sh.new"
     mv "$sh.new" "$sh"
+    # On a Mac it is on by itself.
+    [ -z "${LOOP_PACED:-}" ] || sed -i 's|// PACED|r.set_paced(true)|' "$work/keyloop/main.blood"
     (cd "$work" && blood build keyloop.main --release -o "$work/loop" >/dev/null)
     bad=0; tab=$(printf '\t'); nl='
 '

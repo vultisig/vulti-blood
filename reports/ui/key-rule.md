@@ -1,7 +1,10 @@
-# Leaving out frames while keys wait: what must still hold (for render)
+# Keys and frames: the rule for the app's loop
 
-A program that types for a person posts a whole text at once. Today each key waits for a frame: 300 letters take 2.5 s on the Mac, and 2,617 ms in the check below. What makes a password safe
-is not the frame but the order, so the frames may go and the order may not.
+**Kept by render's branch.** `vulti/ui-render` (5f311d57) leaves frames out while keys come in, where the pacing is on (`Runner.set_paced`: by itself on a Mac): the encoded frame stays pending, and the poll tells the
+host the focus. Checked on Linux with the check below, pacing turned on: all six cases, 12 frames and 116 ms for 300 letters; the Mac measured 45 to 197 ms. `vulti/ui-all` at fa522478 does not have it yet: 302 frames, 2.5 s. So the
+2.5 s on the Mac were of a loop without pacing. Nothing is to be built; this is for whoever touches the loop next.
+
+A program that types for a person posts a whole text at once. What makes a password safe is not the frame but the order, so the frames may go and the order may not.
 
 ## The rule
 
@@ -26,14 +29,13 @@ in a secret one past it, with secure keyboard input on.
 ## The check it must pass
 
 ```sh
-BLOOD_SRC=<your checkout> BLOOD_STD_STORE=<its std> LOOP_FAST=1 blood/ui_secure/linux.sh loop
+BLOOD_SRC=<your checkout> BLOOD_STD_STORE=<its std> LOOP_PACED=1 LOOP_FAST=1 blood/ui_secure/linux.sh loop
 ```
 
 The real `ui.app.Runner` against a host made up in `blood/ui_secure/loop/key_host.h`, which hands over keys with the shell's own `ui_key_hold.h` and counts those that it turned into text for the wrong kind of field.
-Its clock adds 8.333 ms for a frame and 0.3 ms for a turn. Six cases: Tab, a full field, there and back, a field that is not there yet, two windows, 300 letters. `LOOP_FAST=1` also wants 2 to 60 frames for the 300; without it the
-six pass today (302 frames).
+Its display takes one frame every 8.333 ms and ticks while a frame asked for it; a turn costs 0.3 ms. Six cases: Tab, a full field, there and back, a field that is not there yet, two windows, 300 letters. `LOOP_PACED=1` turns the pacing on, `LOOP_FAST=1` also wants 2 to 60 frames for the 300.
 
-Tried in scratch copies, to see that the check can tell:
+Tried in scratch copies of `vulti/ui-all`, without pacing and with a first, simpler clock, to see that the check can tell:
 
 | | six cases | 300 letters |
 |---|---|---|
@@ -43,8 +45,3 @@ Tried in scratch copies, to see that the check can tell:
 | the same, and the focus told only with a frame | 5 fail | 10 frames |
 
 The second line was five lines in `present_slot`, a proof and not a proposal. It does not cover rule 3: that is in `blood/ui_secure/keys.m` for the Mac's pump (`linux.sh keys`) and in `secret_tests.blood`. Run `linux.sh keys` too if you touch the pump.
-
-## What is missing
-
-The loop has to learn that keys wait. The made-up host answers `system_get(host, 35)` with their number; 35 is free in `system.blood` but not taken. On the Mac the answer would be whether the queue has a key press
-(`nextEventMatchingMask:` with `dequeue:NO` and `distantPast`), on the main thread. The secure session can write that half, if render wants it.

@@ -36,6 +36,7 @@ pub fn main() -> u8 {
         let two = std.sys.Env.var("KEYS_TWO") is .Some(_)
         let r = ui.app.Runner.open<Win, Msg>()
         defer r.close()
+        // PACED
         let turns = 0u64
         while turns < 20_000u64 && !s.done && r.next(mut s, { _s, mut sh =>
             sh.window(.Main, "Main", 400.0, 300.0)

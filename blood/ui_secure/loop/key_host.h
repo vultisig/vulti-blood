@@ -21,7 +21,7 @@ static const uint64_t FRAME_NS = 8333000u, TURN_NS = 300000u; // The host's time
 static struct {
     uint8_t ch[KEYS_MAX]; bool secret[KEYS_MAX]; uint32_t n, at, first; // `first`: where the script begins
     UiKeyHold hold; UiImeCursor cursor; UiImeCommitQueue texts;
-    uint64_t now, from, idle; uint32_t frames, wrong; bool open, told;
+    uint64_t now, from, idle, shown, tick; bool link; uint32_t frames, wrong; bool open, told;
 } kh = { .now = 1000000u };
 
 static void kh_open(void) {
@@ -36,9 +36,23 @@ static void kh_open(void) {
     }
 }
 
+static uint64_t kh_keys(HostEvent *ev);
 static uint64_t kh_poll(HostEvent *ev, uint64_t cap) {
-    if (cap == 0u) return 0u;
+    if (cap < 2u) return 0u;
     kh.now += TURN_NS;
+    uint64_t n = 0u;
+    // The display link, while the loop's last frame asked for it: one tick a refresh, naming when the next frame is shown.
+    if (kh.link && kh.now >= kh.tick + FRAME_NS) {
+        kh.tick += (kh.now - kh.tick) / FRAME_NS * FRAME_NS;
+        ev[n++] = (HostEvent){ .kind = 1u, .t_ns = kh.tick + FRAME_NS };
+    }
+    n += kh_keys(&ev[n]);
+    // Nothing to give: the time goes on to the next tick, or a little.
+    if (n == 0u) kh.now = kh.link ? kh.tick + FRAME_NS - TURN_NS : kh.now + 1000000u;
+    return n;
+}
+
+static uint64_t kh_keys(HostEvent *ev) {
     ui_key_hold_turn(&kh.hold);
     ui_key_hold_asked(&kh.hold);
     // The Tabs before the script, and each end, get some quiet turns, as if a person had paused.
@@ -87,9 +101,15 @@ uint64_t blood_ui_poll_live(uint64_t host, uint64_t wait_ms, HostEvent *ev, uint
 uint64_t blood_ui_present_frame(uint64_t host, const QuadInst *quads, uint64_t quad_count, const TriInst *tris, uint64_t tri_count, const IconRun *icons, uint64_t icon_count,
     const TextRun *runs, uint64_t run_count, const uint8_t *text_bytes, uint64_t text_len, const StrokeInst *strokes, uint64_t stroke_count, const ImageInst *images,
     uint64_t image_count, const ClipRect *clips, uint64_t clip_count, uint64_t flags, uint64_t sidebar_w_milli) {
-    (void)host; (void)quads; (void)quad_count; (void)tris; (void)tri_count; (void)icons; (void)icon_count; (void)runs; (void)run_count; (void)text_bytes; (void)text_len;
-    (void)strokes; (void)stroke_count; (void)images; (void)image_count; (void)clips; (void)clip_count; (void)flags; (void)sidebar_w_milli;
-    kh.now += FRAME_NS;
+    (void)quads; (void)quad_count; (void)tris; (void)tri_count; (void)icons; (void)icon_count; (void)runs; (void)run_count; (void)text_bytes; (void)text_len;
+    (void)strokes; (void)stroke_count; (void)images; (void)image_count; (void)clips; (void)clip_count; (void)sidebar_w_milli;
+    if (host != 7u) return 1u; // The other window has a display of its own.
+    // One frame a refresh: a second one waits until the display has taken the first.
+    if (kh.now < kh.shown + FRAME_NS) kh.now = kh.shown + FRAME_NS;
+    kh.shown = kh.now;
+    bool link = (flags & 1u) != 0u;
+    if (link && !kh.link) kh.tick = kh.now;
+    kh.link = link;
     if (kh.at > kh.first && kh.at < kh.n) kh.frames++;
     return 1u;
 }
