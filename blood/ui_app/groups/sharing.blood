@@ -833,6 +833,8 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     // One change of the vault at a time: the rest is the next round's.
     if s.saving() { return }
     s.dress()
+    // tailcat's relays: a public file, read as the Swift app reads it (Tailcat.swift 86-105). It says nothing of anybody.
+    if app.link.Link.map_wanted() is .Some(url) { s.ask(.App, .Fetch { url, accept: "application/json", most: 1 << 20 }, .Sharing { wanted: .RelayMap }) }
     app.auto.turn(mut s)
     app.tend_shared_file(mut s)
     if s.sharing.updated != s.sharing.updated_of {
@@ -905,7 +907,7 @@ pub fn over_list(s: app.App) -> f32 { s.banners_height() + if s.fetching().is_so
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.
 pub enum Wanted {
-    Nothing, Notify
+    Nothing, Notify, RelayMap
     /// A backup, for the open vault; and for a new device.
     Backup, RestoreFile
     /// A CSV to import; one that was saved; either in the Trash.
@@ -977,7 +979,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RestoreFile | .KeySaved | .Image | .SentCode => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode => app.host.wipe(move a)
     }
     false
 }
@@ -988,6 +990,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .Nothing => app.host.wipe(move a)
         // Sent or closed: nothing is said. A menu that did not come is.
         .SentCode => { let bad = a is .Failed; app.host.wipe(move a); s.sharing.sending_code = false; s.version += 1; if bad { fail app.call.Fault { tag: app.call.OTHER, why: "" } } }
+        .RelayMap => { app.link.Link.map_read(if a is .Bytes { bytes } { std.text.from_utf8_slice(bytes) ?? "" } else { "" }); app.host.wipe(move a) }
         // The person was asked, whatever the answer is; else it is asked again the next time the app runs.
         .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
         // No key and no picture of one stays in the app for it.

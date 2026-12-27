@@ -221,6 +221,7 @@ fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fe
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
 mine: a file from another app opens a form that cannot save~app/screens/d_drops.blood~s/(s.at_locked_home() \&\& s.has_main)/s.at_locked_home()/~only shared logins here
+map: what came is not handed on~app/groups/sharing.blood~s/^        .RelayMap => { app.link.Link.map_read(.*; app.host.wipe(move a) }$/        .RelayMap => app.host.wipe(move a)/~the relay map is read
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
