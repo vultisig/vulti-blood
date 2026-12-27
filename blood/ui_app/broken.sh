@@ -381,6 +381,12 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
+reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
+reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked
+reach: a co-signer has no Remove~app/screens/d_cosign.blood~s/^            app.say_button(s, mut v, "remove".*$//~Settings lists them under
+reach: an account here has no Share~app/screens/d_accounts.blood~s/^                app.say_button(s, mut v, "share".*$//~an account of this Mac: listed
 dates: what a draw wants is not asked for~app/core/dates.blood~s/^        if !b.wants.contains((at, kind)) .*$//~days as the system writes
 dates: a day the system does not say is asked for ever~app/core/dates.blood~s/^            b.have.insert(key(w.0, w.1), .*$/            if !text.is_empty() { b.have.insert(key(w.0, w.1), (minute(w.1, now), text.clone())) }/~days as the system writes
 dates: they stay after Lock~app/state.blood~s/^    app.dates.forget(s.words.book)$//~days as the system writes
