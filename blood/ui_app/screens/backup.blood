@@ -207,7 +207,7 @@ fn logins(s: App, n: u64) -> str { s.words.count(n, "{0} logins", []) }
 
 pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.Ink) {
     let on = p.count > 0 && !s.sharing.busy
-    sheet(s, mut v, s.t("Import passwords"), 0.0, c, { mut v =>
+    sheet(s, mut v, s.t("Import passwords"), 485.0, c, { mut v =>
         if s.sharing.imported.is_some() { say_button(s, mut v, "go", "Done", .Filled, true, c, .Cancel) } else { sheet_buttons(s, mut v, "Import", on, c, .Sharing { msg: .Import }) }
     }) { mut v =>
         if s.sharing.imported is .Some(n) {
@@ -223,26 +223,25 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
             footer(mut v, "why", "${s.words.with("{0} holds every password in plain text.", [p.source.clone()])} ${s.t(if s.sharing.file_gone { "Empty the Trash too." } else { "Delete it now that the logins are in Vulti." })}".trim(), c)
             return
         }
-        v.col("in", ui.Box { gap: 14.0 }) { mut v =>
-            app.look.section_at(mut v, "sum", if p.exchanged { s.words.with("From {0}", [if p.source.is_empty() { s.t("Another app") } else { p.source.clone() }]) } else { p.source.clone() }, 0.0, c) { mut v =>
-                plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
-                if p.duplicates > 0 { plain_row(mut v, "have", s.t("Already in Vulti"), "${p.duplicates}", c) }
-                if p.repeated > 0 { plain_row(mut v, "twice", s.t("Repeated in the file"), "${p.repeated}", c) }
-                if p.unusable > 0 { plain_row(mut v, "empty", s.t("Empty rows skipped"), "${p.unusable}", c) }
-                if p.skipped > 0 { plain_row(mut v, "other", s.t("Passkeys and other items skipped"), "${p.skipped}", c) }
+        app.look.section_at(mut v, "sum", if p.exchanged { s.words.with("From {0}", [if p.source.is_empty() { s.t("Another app") } else { p.source.clone() }]) } else { p.source.clone() }, 0.0, c) { mut v =>
+            plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
+            for (key, name, n) in [("have", "Already in Vulti", p.duplicates), ("twice", "Repeated in the file", p.repeated), ("empty", "Empty rows skipped", p.unusable), ("other", "Passkeys and other items skipped", p.skipped)] {
+                if n > 0 { row_rule(mut v, "r$key", c); plain_row(mut v, key, s.t(name), "$n", c) }
             }
-            if p.no_passwords { app.look.wrap(mut v, "none", s.t("No row of this file has a password. If it should have them, export it again."), app.look.SMALL, c.error) }
-            if p.count > 0 {
-                app.look.section(mut v, "list", s.t("To import"), c) { mut v =>
-                    for i in 0..p.listed.len() {
-                        v.col_ix(i, ui.Box { gap: 2.0, pad: ui.Insets.xy(0.0, 5.0) }) { mut v =>
-                            let host = if p.listed[i].0.is_empty() { s.t("Note") } else { p.listed[i].0.clone() }
-                            app.look.say(mut v, "h", app.look.fit(mut v, host, app.look.font(app.look.BODY, ui.FACE_REGULAR), 330.0), app.look.BODY, ui.FACE_REGULAR, c.word)
-                            if !p.listed[i].1.is_empty() { app.look.say(mut v, "u", app.look.fit(mut v, p.listed[i].1, app.look.font(CAPTION, ui.FACE_REGULAR), 330.0), CAPTION, ui.FACE_REGULAR, c.dim) }
-                        }
+        }
+        if p.no_passwords { v.row("none", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", s.t("No row of this file has a password. If it should have them, export it again."), app.look.SUB, c.error) } }
+        if p.count > 0 {
+            app.look.section(mut v, "list", s.t("To import"), c) { mut v =>
+                for i in 0..p.listed.len() {
+                    if i > 0 { row_rule(mut v, "r$i", c) }
+                    let host = if p.listed[i].0.is_empty() { s.t("Note") } else { p.listed[i].0.clone() }
+                    let who = p.listed[i].1
+                    v.col_ix(i, ui.Box { h: .Fixed { pt: if who.is_empty() { PLAIN_ROW } else { TWO_LINES } }, gap: 2.0, justify: .Center }) { mut v =>
+                        app.look.say(mut v, "h", app.look.fit(mut v, host, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.sheet_wide() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.word)
+                        if !who.is_empty() { app.look.say(mut v, "u", app.look.fit(mut v, who, app.look.font(app.look.SMALL, ui.FACE_REGULAR), s.sheet_wide() - 60.0), app.look.SMALL, ui.FACE_REGULAR, c.dim) }
                     }
-                    if p.count > p.listed.len() { app.look.say(mut v, "more", s.words.with("and {0} more", ["${p.count - p.listed.len()}"]), app.look.BODY, ui.FACE_REGULAR, c.dim) }
                 }
+                if p.count > p.listed.len() { row_rule(mut v, "rmore", c); words_row(mut v, "more", s.words.with("and {0} more", ["${p.count - p.listed.len()}"]), c.dim) }
             }
         }
     }
