@@ -329,7 +329,7 @@ pub fn section_at<Msg>(mut v: ui.View<Msg>, key: str, title: str, over: f32, c: 
     v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { over }, right: 0.0, bottom: 0.0 } }) { mut v =>
         if !title.is_empty() { v.row("head", ui.Box { h: .Fixed { pt: if sign.is_empty() { 16.0 } else { 17.8 } }, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             // A `Label` in a heading.
-            if !sign.is_empty() { v.row("sign", ui.Box { w: .Fixed { pt: 22.5 }, h: .Hug, pad: ui.Insets { left: 1.5, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", sign, BODY, 2u8, c.word) } }
+            if !sign.is_empty() { v.row("sign", ui.Box { w: .Fixed { pt: 22.5 }, h: .Hug }) { mut v => v.row("in", ui.Box { w: .Fixed { pt: std.num.max(sign_box(sign, BODY, 2u8).0 - 3.0, 4.0) }, h: .Hug, justify: .Center }) { mut v => symbol_as(mut v, "s", sign, BODY, 2u8, c.word) } } }
             say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.word); v.describe_heading() } }
         let st = v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: BOX_ROUND, pad: ui.Insets.xy(10.0, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
