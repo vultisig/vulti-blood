@@ -41,7 +41,7 @@ Both apply to main at `5dd41b53` with `git apply`, alone or together, and compil
 now and then (fault 2). Tests: 4 new and 1 new, all pass; the app's fast tests on both patches, before main moved on: 489 of 489. 10 broken copies, all caught. The slow tests and a Mac: not run.
 
 **`system-drag-out.patch`** (A; `key_pictures.blood`, `sharing.blood` are C's). `screens/key_drag.blood` is new.
-- The code and the picture can be pulled out of their pages: `Emergency code.png`, `Picture.png`, or `Picture.jpeg` for one that another device made (the Swift says `.jpg`).
+- The code and the picture can be pulled out of their pages: `Emergency code.png`, `Picture.png`, or `Picture.jpeg` for one that another device made (`.jpg` only when it is saved, as in the Swift, where macOS adds the ending to what is dragged).
 - The file is made on a job's thread when the button goes down, so a page nobody drags from has no copy more. It is overwritten when the drag is over, when it is let go, when the page closes, when a sheet comes over it, and at Lock.
 - A click still shows it large; a pull that comes back to where it began does not.
 - At the pointer is macOS's sign for a picture, not the key itself at 120 points as in the Swift: a small copy would stay in memory that AppKit does not overwrite. **A row for `visual-differences.md`, if it is to stay so.**
