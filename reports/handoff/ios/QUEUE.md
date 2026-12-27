@@ -258,3 +258,25 @@ patched copy (`scripts/shots/patch.py`: software keys, no owner check), which ne
 (the trial of `watch-2.md`: lists 1,277,839 to 94,771 bytes). An agent of mine makes it a checked step: every key
 the watch's Swift can reach, every screen in every language compared against the full lists, a broken copy that
 the check must catch. `watch-4.md` to come.
+
+**5 (crash).** `reports/handoff/ios/crash-1.md`, commit a4b76352, sources and three tables in `crash-1/`. By an agent of mine;
+each case once; a made-up marker, no vault open.
+- **Handlers that only `_exit` leave no `.ips`: 0 of 30** handled crashes left a file within 30 s (12 macOS processes,
+  12 simulator processes, 6 in the simulator app): SEGV, BUS, ILL, FPE, TRAP, ABRT, Swift `fatalError`, a bounds
+  check, a nil unwrap, an uncaught NSException, a bad pointer inside Blood. **Stack overflow is the exception**: it
+  still writes one unless the handlers run on their own stack (`sigaltstack` + `SA_ONSTACK`); with that, none.
+- **As built every crash writes an `.ips`** (36 of 36), the simulator's too, into the MAC's DiagnosticReports. The
+  marker was FOUND in 22 of 36, always as register values, never as text; stack and heap copies in none. A file
+  holds EVERY thread's registers (6 in the app), not only the crashed one as `switch-off.md` says.
+- **The unified log: FOUND.** An exception's reason and a `fatalError` message are logged by the system before any
+  handler runs, with the handlers in too. Only "no value in a message" stops that.
+- **No core file** (`/cores` is root's). `RLIMIT_CORE` 0 does not stop the `.ips`.
+- **Blood in the app** installs no signal handler; a Blood trap does not end the app: the call returns 0 and
+  `blood_last_trap_msg` holds function, file:line and the number made from the marked byte (FOUND). Whether today's
+  shell logs that message: not checked.
+- **My fault, and a finding.** Each of the 6 as-built crashes of the APP in the headless simulator raised the Mac's
+  own dialog ("quit unexpectedly ... send a report to Apple") on the owner's screen, 22:45 to 22:49: I had taken it
+  that a simulator's crash raises none. It may have covered the first agent's measuring for those minutes. No app
+  crash is run again on this Mac without the handlers. The 40 `.ips` files the tests made are deleted.
+- **Not done:** the Blood Mac app (as agreed: the same dialog); a vault open at the crash; a real device; release
+  signing; jetsam, watchdog and hang reports.
