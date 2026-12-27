@@ -340,10 +340,15 @@ anywhere.
     (`run.sh`, `mac_smoke_tests`), render, the 25 kB one way, the
     app's own map address, "mail" with the compiler's arm64 mend.
 35. **System probe again** (toolkit `vulti/ui-all` at `d494b014`, main
-    `fc9d22a4` or later): `build.sh`, then `sysprobe check`: expected
-    "49 ok, 0 failed" (the dragged picture now reaches another program;
-    the mark is no longer kept by the search). `parts .. upload`
-    (`system.md` section 4) waits for one more commit; do not run it yet.
+    `6da30e0f` or later, NOT `fc9d22a4`): `build.sh`, then `sysprobe
+    check`: expected "49 ok, 0 failed" (the dragged picture now reaches
+    another program; the mark is no longer kept by the search). Then
+    `parts .. upload` (`system.md` section 4), the WHOLE output: it now
+    has a third way for new glyphs (no GPU pass, a shared texture; the
+    first line says "unified memory: 1/0") and, under every step that
+    drew, the last frame's times split (nextDrawable, encoding, commit,
+    kernel, GPU). The probe's new lines were not compiled with Apple's
+    SDK: a compile error there is a result; write it with its text.
 
 ## Done
 
