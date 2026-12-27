@@ -376,7 +376,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     menu_item(mut v, "login", s.t("Login"), false, c, .Add)
                     for k in item.KINDS {
                         // Notes are on the Files side, which has its own editor.
-                        if k.group == k.kind && k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
+                        if k.group == k.kind && k.kind != item.NOTE { menu_item(mut v, k.kind, s.t(k.name), false, c, .AddItem { kind: k.kind.clone() }) }
                     }
                     menu_item(mut v, "import", s.t("Import Passwords…"), false, c, .Sharing { msg: .PickImport })
                     menu_item(mut v, "codes", s.t("Import Codes…"), false, c, .Items { msg: .Ask { sheet: .ImportCodes } })

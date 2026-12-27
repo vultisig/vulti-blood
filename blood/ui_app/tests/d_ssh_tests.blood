@@ -166,8 +166,24 @@ fn both(n: u8) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.L
 }
 
 fn new_form(mut x: Side, two: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    x.does(T0 + 60, .AddItem { kind: "ssh" })
-    x.does(T0 + 60, .System { msg: .SshNew { two } })
+    x.to_ssh_form()
+    x.presses(if two { "New key for two devices" } else { "New key on this Mac" })
+}
+
+/// As a person comes to it in an open vault: +, Secret key, its tab. A message of its own would not show that a menu lacks the way.
+fn Side.to_ssh_form(mut x: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    x.s.path = []
+    for t in ["Add", "Secret key", "SSH key"] { x.presses(t) }
+    assert x.s.sheet == (app.Sheet.Item { id: "", kind: "ssh" })
+}
+
+/// Presses what says `t`, on this device's window.
+fn Side.presses(mut x: Side, t: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let w = app.walk.Walk.new(std.mem.replace(mut x.s, app.App.new(app.words.Words.english())), "")
+    let said = w.press(t)
+    x.s = w.s
+    assert said == ""
+    x.go(T0 + 60)
 }
 
 fn ssh_items(s: app.App) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if !e.deleted { if e.item is .Some(it) { if it.kind == "ssh" { out.push(e.clone()) } } } }; out }
@@ -258,7 +274,7 @@ fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     assert b.list() == "" && b.sees("The key is in another of your devices and never leaves it. Only that device signs with it.")
     assert app.system.ssh_here(b.s, e.id).is_none()
     // Pasted: kept in the vault, and none of the agent's.
-    a.does(T0 + 60, .AddItem { kind: "ssh" })
+    a.to_ssh_form()
     assert a.sees("New key on this Mac") && a.sees("New key for two devices") && a.sees("Private key")
     a.s.typed[app.ITEM + 1].set("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f pasted")
     a.does(T0 + 60, .Save)

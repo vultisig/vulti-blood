@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 203 are built, 13 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 207 are built, 9 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -23,17 +23,17 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 85 | 3 | 0 | 1 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 43 | 5 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 1 | 0 | 3 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 38 | 3 | 0 | 1 | 42 |
-| **All** | **203** | **13** | **0** | **5** | **221** |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 0 | 1 | 42 |
+| **All** | **207** | **9** | **0** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
 **Not to be built here**, five rows: 16 and 174, the Apple Watch, which the Swift app does not offer on a Mac either (D); 118, which the plan leaves in Swift, and 116, which waits for it;
 214, only in a build with iroh. "Not begun" is what is still owed.
 The camera's rows (4, 8, 14, 15, 17, 19, 20, 133, 156) are built: the Scan page and a key's check have its picture, and where it is not allowed the way to the settings (`camera_tests.blood`, on Linux with a stand-in for the camera).
-Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 178, 179. The tests of the last four send `.AddItem` themselves, so none saw that the menu lacks it.
+Put back to "in part" on 27 December, since the code says so: 62 and 65. So were 95, 177, 178 and 179: an open vault's + had no Secret key, and their tests sent the message themselves. The menu has it now, and the tests press it.
 
 ## Not to be built here
 
@@ -56,15 +56,11 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 62 | A | Retire a login, and restore it | no "retired" tag in the list's row; a reader is told of it |
 | 65 | A | Label, from the list or "Your own" | no label of one's own ("Your own…"); the Mac's look branch adds it |
-| 95 | B | Add a private key or an API key | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
 | 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
 | 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
-| 177 | D | Make an SSH key on this Mac (Secure Enclave, Touch ID) | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
-| 178 | D | Make an SSH key that two devices sign with | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
-| 179 | D | Paste an existing SSH key; copy the public key | no Secret key in an open vault's + menu, so nobody can reach its form (the Mac's look branch adds it) |
 | 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
 
 ## Every row
@@ -81,7 +77,7 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | Passwords and generator | 3 | 0 | 0 | 0 | 72 b, 73 b, 74 b |
 | One-time codes | 11 | 0 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
 | Passkeys | 3 | 0 | 0 | 0 | 86 b, 87 b, 88 b |
-| Cards, IDs, Wi-Fi and secrets | 9 | 1 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 p, 96 b, 97 b, 98 b |
+| Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
 | Files, pictures and notes | 9 | 4 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 b |
 | Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
 | Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
@@ -93,7 +89,7 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | Sync | 5 | 1 | 0 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
 | Inbox and reminders | 3 | 0 | 0 | 0 | 169 b, 170 b, 171 b |
 | Co-signers | 2 | 0 | 0 | 1 | 172 b, 173 b, 174 x |
-| SSH agent | 4 | 3 | 0 | 0 | 175 b, 176 b, 177 p, 178 p, 179 p, 180 b, 181 b |
+| SSH agent | 7 | 0 | 0 | 0 | 175 b, 176 b, 177 b, 178 b, 179 b, 180 b, 181 b |
 | Browser extension | 12 | 0 | 0 | 0 | 182 b, 183 b, 184 b, 185 b, 186 b, 187 b, 188 b, 189 b, 190 b, 191 b, 192 b, 193 b |
 | AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
 | AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
@@ -195,6 +191,7 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | 92 | B | Scan an ID from a picture |
 | 93 | B | Add a Wi-Fi network, by hand or from its code |
 | 94 | B | Show a Wi-Fi network's QR code |
+| 95 | B | Add a private key or an API key |
 | 96 | B | See, reveal and copy an item's fields |
 | 97 | B | Delete an item |
 | 98 | B | Up to four photos on an item |
@@ -268,6 +265,9 @@ Put back to "in part" on 27 December, since the code says so: 62, 65, 95, 177, 1
 | 173 | C | Remove a co-signer (it needs a new emergency key) |
 | 175 | D | Turn the SSH agent on; the line for ~/.ssh/config, with Copy |
 | 176 | D | Menu bar item while the agent is on; opens at login |
+| 177 | D | Make an SSH key on this Mac (Secure Enclave, Touch ID) |
+| 178 | D | Make an SSH key that two devices sign with |
+| 179 | D | Paste an existing SSH key; copy the public key |
 | 180 | D | Sign in to a server with a key on this Mac |
 | 181 | D | Sign with two devices: "Sign once", "Allow for 15 minutes", Decline |
 | 182 | D | Steps to add the extension, per browser |
