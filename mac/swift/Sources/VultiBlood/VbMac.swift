@@ -4160,6 +4160,19 @@ public enum VBMac {
         }
     }
 
+    /// How many points a rebuild with an empty memo asks for, without a rebuild.
+    public static func quickKeyOperations(entries: [Entry]) throws -> UInt32 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_key_operations") {
+                vb_mac_quick_key_operations(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.u32()
+            }
+        }
+    }
+
     public static func changedSince(entries: [Entry], seen: UInt64, mine: [String]) throws -> UInt32 {
         let vbIn0 = VBFrame()
         try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }

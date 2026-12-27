@@ -745,6 +745,9 @@ int32_t vb_mac_quick_find_in_entries_ranked(const uint8_t *entries,
                                             size_t query_len, uint8_t *out,
                                             size_t out_cap);
 
+int32_t vb_mac_quick_key_operations(const uint8_t *entries, size_t entries_len,
+                                    uint8_t *out, size_t out_cap);
+
 int32_t vb_mac_changed_since(const uint8_t *entries, size_t entries_len,
                              uint64_t seen, const uint8_t *mine,
                              size_t mine_len, uint8_t *out, size_t out_cap);

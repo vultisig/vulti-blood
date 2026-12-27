@@ -23,7 +23,7 @@ A mend of the Swift goes into `mac/swift/App/`, not `DropIn/`; then run `generat
 - **On trouble:** `log stream --predicate 'subsystem == "vulti.blood"'` shows the names of calls that failed. A trap in a call that the Rust cannot refuse ends the app, as a panic does with UniFFI.
 
 ## The 294 calls
-Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **308** are Blood's. The app's code makes **294** of them (`coverage.md`), and the table counts these: all are Blood's. The other 14 that are answered came along; the 25 that are not, nobody calls.
+Two counts: UniFFI's file has **333** calls, and `binding.py` counts those: **309** are Blood's. The app's code makes **294** of them (`coverage.md`), and the table counts these: all are Blood's. The other 15 that are answered came along; the 24 that are not, nobody calls.
 
 <!-- calls -->
 **294 of 294 done, 0 in progress, none not started.**
@@ -105,10 +105,10 @@ Objects are `std.hot` handles (decision 22): Swift has a number. `mac/blood-ffi/
 All at `3f6bfc16` and pushed: totp, psl, health, usage, login_page, password_import, list_model, code_import, item, csv, merge, picture, picture_gallery, picture_key (`older/`), and each wipe of the Rust's is there or listed.
 - **Listed, not changed,** as the files are copied into frozen packages: three wipes (`older/item.md`, `merge.md`, `picture_key.md`), the stale copies in `blood/vault` and `blood/sync` (`older/stale-copies.md`), and
   `KeyShare.release` of `blood/shares`, which leaves a copy of the signing root in freed memory (`step4/key.md`; worked round here).
-- Speed (decision 13): `speed.md`, the table of 74 rows with the quick-rebuild patch, and the Mac beside it.
+- Speed (decision 13): `speed.md`, the table of 74 rows with the quick-rebuild patch (on main since `43403077`), and the Mac beside it.
 
 ## On the Mac (`../handoff/mac/blood-core-mac.md`, arm64, the first 184 exports)
 5,938,146 cases, 0 wrong, both back ends; every broken copy caught; nothing left in memory; Blood's Swift beside the Rust's: 455 checks right. Its two edits for macOS and its stale lines of `broken/` are taken over here. The other 145 exports were not compared there yet; the app uses many of them (attempt 2).
 
 ## In work
-Waiting: `step7/quick-rebuild.patch` (`blood/quick`) and `step7/picture-speed.patch` (`blood/picture_key`), reviewed, for the 0.0.23 session to put on main; then all again.
+`quick`'s rebuild patch is on main (`43403077`, `../crypto/quick-rebuild.md`): `quick`'s 44 broken copies all caught there, the four new ones too. Waiting: `step7/picture-speed.patch` (`blood/picture_key`), reviewed, for the 0.0.23 session to put on main; then all again.

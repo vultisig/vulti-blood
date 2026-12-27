@@ -2,7 +2,7 @@
 // this name. Written by mac/swift/App/binding.py: do not edit. AN EXPERIMENT: no
 // cryptographer has read it, nothing ships. Compiled on a Mac at 184 exports (reports/handoff/mac/first-build-attempt-1.md); what is newer is not, till that file says so.
 //
-// 308 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: QuickKeyMemo.copy, QuickStore.addDecoys, QuickStore.count, QuickStore.put, SecureSession.confirmationCode, SecureSession.purpose, UnlockedVault.openEntry, Vault.create, activityBoxCells, base64url, codeFromLink, defaultVaultName, editFields, passkeyAaguid, passkeyClientDataJson, passwordBits, quickFindInEntries, quickKeyOperations, rosterFingerprint, openLoginGrant, unrecordedDevices, healthOldAfterDays, siteFromText, siteQuery, siteTypedHost.
+// 309 of its 333 calls are Blood's. Not yet: a call of one stops the app with its name: QuickKeyMemo.copy, QuickStore.addDecoys, QuickStore.count, QuickStore.put, SecureSession.confirmationCode, SecureSession.purpose, UnlockedVault.openEntry, Vault.create, activityBoxCells, base64url, codeFromLink, defaultVaultName, editFields, passkeyAaguid, passkeyClientDataJson, passwordBits, quickFindInEntries, rosterFingerprint, openLoginGrant, unrecordedDevices, healthOldAfterDays, siteFromText, siteQuery, siteTypedHost.
 // swiftlint:disable all
 import Foundation
 import os
@@ -1549,7 +1549,7 @@ public func quickFindInEntriesRanked(entries: [Entry], recent: [String], query: 
 }
 
 public func quickKeyOperations(entries: [Entry]) -> UInt32 {
-    missing("quickKeyOperations")
+    Blood.must("quickKeyOperations") { try VBMac.quickKeyOperations(entries: entries) }
 }
 
 public func readOffer(qr: String) throws -> OfferInfo {
@@ -6093,6 +6093,19 @@ public enum VBMac {
                         return try r.list { try FoundLogin(from: &$0) }
                     }
                 }
+            }
+        }
+    }
+
+    /// How many points a rebuild with an empty memo asks for, without a rebuild.
+    public static func quickKeyOperations(entries: [Entry]) throws -> UInt32 {
+        let vbIn0 = VBFrame()
+        try vbIn0.list(entries) { vbX0 in try vbX0.write(to: vbIn0) }
+        return try vbSlice(vbIn0) { vbP0, vbN0 in
+            try library.require("vb_mac_quick_key_operations") {
+                vb_mac_quick_key_operations(vbP0, vbN0, $0, $1)
+            } read: { r in
+                try r.u32()
             }
         }
     }

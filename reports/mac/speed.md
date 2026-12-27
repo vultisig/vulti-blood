@@ -36,10 +36,10 @@ ms; Rust: mean of three runs; Blood, own back end: mean of two; clang: one. As S
 
 ## All calls
 
-**The library measured: main at `5bfb6795` with `step7/quick-rebuild.patch`,** which is reviewed and waits to be put on main. Without `step7/picture-speed.patch`, and from before the wipe in picture_key's decoder (`5a31fc21`). Own back end sha256 `9e00277452c9c04f`, clang `96794cf0aabf1122`.
+**The library measured: main at `5bfb6795` with the quick-rebuild patch,** which is on main since `43403077`. Without `step7/picture-speed.patch`, and from before the wipe in picture_key's decoder (`5a31fc21`). Own back end sha256 `9e00277452c9c04f`, clang `96794cf0aabf1122`.
 
 - **69 of 74 rows: Blood is as fast or faster.** 2 more are within 5%, 3 slower by more. Unlock 0.46 of the Rust's time, unlock with a first reconcile 0.53 to 0.55, a lock 0.28 to 0.31, words typed at 10,000 logins 0.18 to 0.44.
-- **The `QuickStore` rows are right now.** Before, the made-up logins had `quick` off and the store was nearly empty. A whole rebuild of 10,000 logins: 0.99 of the Rust's time at the first unlock on a device, 0.70 with the memo. **On main without the patch it is still 1.6 to 2 times.**
+- **The `QuickStore` rows are right now.** Before, the made-up logins had `quick` off and the store was nearly empty. A whole rebuild of 10,000 logins: 0.99 of the Rust's time at the first unlock on a device, 0.70 with the memo. Before the patch it was 1.6 to 2 times.
 
 Every row over 1.00, on either back end:
 
