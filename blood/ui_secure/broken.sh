@@ -107,6 +107,27 @@ broke note-change-unwiped    $K 's/    std\.text\.zeroize\(mut change\.text\)\n/
 broke note-units-unwiped     $K 's/    rich_wipe_units\(mut units\)\n//' $R
 broke note-grows-unwiped     $K 's/std\.crypto\.reserve_wiping\(mut s\.text, /s.text.reserve(/' $R
 broke note-copy-grows        $K 's/std\.text\.with_capacity\(b\.len \+ 1u64\)/""/' $R
+broke note-told-too-little   $K 's/    s\.told_z = std\.num\.min<u64>\(s\.told_z, used - hi\)\n//' $N
+broke note-told-all-again    $K 's/    s\.told_z = if more \{ z \} else \{ n \}/    s.told_z = 0u64/' $N
+broke note-told-elsewhere    $K 's/std\.f32\.to_bits\(s\.ox \+ x \* s\.zoom\)/std.f32.to_bits(x * s.zoom)/g' $N
+broke note-told-half-a-line  pkg/ui/ui_text_area.h 's/\? 2u : 1u;\n    if \(b\[p\] == 0xC2u/? 1u : 1u;\n    if (b[p] == 0xC2u/' $N
+# What the Mac is told of it, run by linux.sh ax.
+area() { # name, file, perl expression
+    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) case "$names" in "${1%%-*}-all") ;; *) return 0 ;; esac ;; esac
+    git checkout -q -- .
+    perl -0pi -e "$3" "$2"
+    git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
+    if BLOOD_SRC=$work "$here/linux.sh" ax > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    elif grep -q '^FAIL ax_area' log; then echo "PASS $1: $(grep -m1 -oE '^ax_area.m:[0-9]+' log)"
+    else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
+}
+V=pkg/ui/mac/a11y_mac.m
+area note-area-stays          $V 's/                    \[st dropArea:el\.nodeId\];\n//'
+area note-area-of-a-secret    $V 's/return self\.roleRaw == UI_A11Y_ROLE_TEXT_FIELD && self\.nodeId/return self.nodeId/'
+area note-area-unwiped        pkg/ui/ui_text_area.h 's/            ui_text_wipe\(a->bytes, a->cap\);\n//'
+area note-area-left-unwiped   pkg/ui/ui_text_area.h 's/    ui_text_wipe\(a->bytes, a->cap\);\n    free/    free/'
+area note-area-scale          $V 's/    double sc = \[self pointScale\];\n    NSView \*view = self\.hostView;\n    if \(!view \|\| !view\.window\) return NSMakePoint/    double sc = 1.0;\n    NSView *view = self.hostView;\n    if (!view || !view.window) return NSMakePoint/'
+area note-area-offered-to-all $V 's/return \[self area\] != NULL;/return YES;/'
 # The Linux host's text caches, run by linux.sh words.
 words() { # name, file, perl expression
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac

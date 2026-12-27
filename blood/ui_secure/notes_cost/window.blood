@@ -1,0 +1,42 @@
+/// The editor of notes in a window, for a person or a program to look at and work: a note with every look in it. On a Mac `notes_ax.swift`
+/// asks it what a screen reader would.
+namespace notes.window
+
+struct App { t: ui.RichText, ticked: u64 = 0u64 }
+enum Msg { Edit { change: ui.FieldChange } }
+
+const NOTE: str = "# A heading\nPlain words with **bold ones**, *slanted ones*, ***both***, ~~struck ones~~ and `code` in a line that is long enough to go on in a second row, or in a third.\n## A smaller heading\n- a dot\n  - further in\n- \n- [ ] a box\n- [x] ticked\n1. a number whose words are long enough to go on in a second row, under the words and not under the number\n> said by somebody\n\n***\n```\ncode *as it is*\n```\n| a | table |\n| --- | --- |\nA [link](https://example.com/) and https://example.com/ alone, 漢字, bätterý 🔋.\n"
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.scroll("page", ui.Box.fill()) { mut v =>
+        let st = v.style(ui.Style { pad: ui.Insets.xy(33.0, 20.0), bg: .Some(ui.Color.srgb(30u8, 30u8, 32u8, 1.0)) })
+        v.rich_editor("note", "Text", s.t, ui.RichSpec { width: 460.0, min_h: 560.0, style: st, caret: .Some(ui.Color.srgb(212u8, 175u8, 55u8, 1.0))
+            base: ui.RichBase { size: 14.0, ink: ui.Color.srgb(230u8, 230u8, 230u8, 1.0) } }, |move c| Msg.Edit { change: move c })
+    }
+}
+
+fn on(mut s: App, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move m {
+        .Edit { change } => {
+            let did = s.t.apply_change(move change, notes.real.looks, notes.real.enter, notes.real.back)
+            // A box is ticked, or not any more.
+            if did.tapped is .Some(tap) && tap.tag == 1u32 {
+                let e = s.t.with_units(|u: [u16]| -> Option<ui.RichEdit> {
+                    let at = tap.at
+                    while at + 1u64 < u.len && u[at] != 91u16 { at += 1u64 }
+                    if at + 1u64 >= u.len { return .None }
+                    .Some(ui.RichEdit { at: at + 1u64, len: 1u64, with: [if u[at + 1u64] == 32u16 { 120u16 } else { 32u16 }], sel: at })
+                })
+                let (sel, sel_len) = s.t.selection()
+                if e is .Some(found) && found is .Some(x) { let y = ui.RichEdit { sel, sel_len, at: x.at, len: x.len, with: x.with.clone() }; let _ = s.t.edit(move y, notes.real.looks) }
+            }
+        }
+    }
+    move c
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio } {
+        ui.run("Notes editor", 460.0, 560.0, App { t: ui.RichText.new(NOTE, notes.real.looks) }, draw, on)
+    }
+}

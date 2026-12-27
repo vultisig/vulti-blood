@@ -108,6 +108,26 @@ the key types. `probe.sh check` has two new lines for it, "typed by a program, w
 - And beside it, the same events into an `NSSecureTextField`, if you have one at hand: that it inserts the text is known from how AppKit works, it was not looked at.
 - With a person: a password manager's "type" command, dead keys by hand (Option+E, E), and one layout that is not Latin.
 
+## 6. The notes editor (toolkit 3f23009 or later)
+
+`v.rich_editor`: what it does and what was measured on Linux is in `reports/ui/notes-editor.md`. None of its Mac code has run: it was compiled for macos-arm64 up to Apple's linker.
+New there: six font slots in `metal_mac.m`, the text area in `a11y_mac.m`, `flush_areas` in `window/shell.blood`.
+
+```sh
+(cd "$BLOOD_SRC" && blood test pkg/ui/rich_tests.blood pkg/ui/secret_residue_tests.blood)      # 15 and 9
+BLOOD_SRC="$BLOOD_SRC" sh blood/ui_secure/notes_window.sh target/notes-window                  # the terminal needs Accessibility and Screen Recording
+```
+
+The second opens a window with a made-up note, asks it what a screen reader asks (`ax.txt`: 5 PASS lines and `all passed`), takes `screen.png` and closes it. Please send both, and say:
+
+1. In the picture: slanted, bold, and bold slanted words differ; `code` is monospaced; ticks, dots, the rule and the bar of the quotation are there; Chinese and the emoji are not boxes.
+   Is the space above "A heading" the same as in the Swift page? Ours adds it there; TextKit may leave it out at the top.
+2. Then start `target/notes-window/notes` and type: Enter in a list goes on with it, Backspace at its start takes the mark away, a click on a box ticks it, Cmd+Z undoes, accents and a Japanese
+   input method work inside a bold word, and the candidate window stands at the word.
+3. VoiceOver: "text area", by letter, word and line; the marks are read as in the Swift. Its cursor stands at the words, also after scrolling. VoiceOver cannot move our caret yet
+   (`setAccessibilitySelectedTextRange:` is not there).
+4. Hold a key down in a long note beside the Swift editor: which of them is smoother? A figure for both, if your tools have one.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program

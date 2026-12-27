@@ -91,27 +91,19 @@ cost)
         for i in 1 2 3; do echo "   $(COST_TIME=1 "$work/$p")"; done
     done ;;
 notes)
-    . "$here/workspace.sh"; probe_workspace "$work"; cp -R "$here/notes_cost" "$work/notes"
-    sed 's/^namespace app.note_text/namespace notes.note_text/' "$here/../ui_app/core/note_text.blood" > "$work/notes/note_text.blood"
-    sed -i 's/"uisec", "cost"/"notes"/' "$work/workspace.blood"; 
-    python3 - "$here/../ui_app" > "$work/notes/made.blood" <<'PY'
-import random, sys
-sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
-from note_check import PARTS
-r = random.Random(1); n = ["".join(r.choice(PARTS) for _ in range(r.randint(0, 14))) for _ in range(4000)]
-q = lambda c: c if " " <= c <= "~" and c not in '"\\$' else "\\u{%x}" % ord(c)
-print('namespace notes.made\npub const NOTES: str = "' + "".join(map(q, "\x01".join(n))) + '"')
-PY
-    cd "$work"
+    . "$here/workspace.sh"; notes_workspace "$work"; cd "$work"
     for p in ${NOTES_OF:-bench proto real caret}; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; [ $p = caret ] || "$work/n"; done ;;
 ax)
     fake=$here/../../mac/ui-probes/a11y src=$BLOOD_SRC/pkg/ui/mac gcc=$(dirname "$(gcc -print-file-name=libobjc.so)")
     mkdir "$work/inc"; ln -s "$gcc/include/objc" "$work/inc/objc"
     f="-fobjc-runtime=objfw -fconstant-string-class=NSConstantString -I$fake/fake -I$src -I$work/inc -std=gnu2x -g -w"
-    python3 "$fake/mrc.py" "$src/a11y_mac.m" > "$work/a11y.m"
-    for m in "$work/a11y.m" "$fake/fake/fake.m" "$here/ax_secret.m"; do clang $f -c "$m" -o "$work/$(basename "$m" .m).o"; done
-    clang "$work/fake.o" "$work/a11y.o" "$work/ax_secret.o" -L"$gcc" -lobjc -lm -Wl,--wrap=__objc_exec_class,--wrap=free -o "$work/ax"
-    "$work/ax" ;;
+    # Selectors with arguments need the same change as those without.
+    python3 "$fake/mrc.py" "$src/a11y_mac.m" | sed 's/selector == \(@selector([A-Za-z:]*)\)/sel_isEqual(selector, \1)/g' > "$work/a11y.m"
+    for m in "$work/a11y.m" "$fake/fake/fake.m" "$here/ax_secret.m" "$here/ax_area.m"; do clang $f -include "$here/ax_area_fake.h" -c "$m" -o "$work/$(basename "$m" .m).o"; done
+    clang $f -DAX_AREA_BODIES -c -x objective-c "$here/ax_area_fake.h" -o "$work/classes.o"
+    clang "$work/fake.o" "$work/a11y.o" "$work/ax_secret.o" "$work/classes.o" -L"$gcc" -lobjc -lm -Wl,--wrap=__objc_exec_class,--wrap=free -o "$work/ax"
+    clang "$work/fake.o" "$work/a11y.o" "$work/ax_area.o" "$work/classes.o" -L"$gcc" -lobjc -lm -Wl,--wrap=__objc_exec_class,--wrap=free -o "$work/area"
+    "$work/ax"; "$work/area" ;;
 keys)
     fake=$here/../../mac/ui-probes/a11y/fake src=$BLOOD_SRC/pkg/ui/mac gcc=$(dirname "$(gcc -print-file-name=libobjc.so)")
     mkdir "$work/inc"; ln -s "$gcc/include/objc" "$work/inc/objc"

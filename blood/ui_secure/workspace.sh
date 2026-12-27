@@ -17,3 +17,18 @@ probe_workspace() {
     fi
     echo 'Workspace { members: ["pkg/abi", "pkg/ui", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "uisec", "cost"] }' > "$1/workspace.blood"
 }
+
+# notes_workspace DIR: the programs of notes_cost, with the app's rules for a note and notes made up from note_check.py.
+notes_workspace() {
+    probe_workspace "$1"; cp -R "$here/notes_cost" "$1/notes"
+    sed 's/^namespace app.note_text/namespace notes.note_text/' "$here/../ui_app/core/note_text.blood" > "$1/notes/note_text.blood"
+    sed 's/"uisec", "cost"/"notes"/' "$1/workspace.blood" > "$1/w.new" && mv "$1/w.new" "$1/workspace.blood"
+    python3 - "$here/../ui_app" > "$1/notes/made.blood" <<'PY'
+import random, sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+from note_check import PARTS
+r = random.Random(1); n = ["".join(r.choice(PARTS) for _ in range(r.randint(0, 14))) for _ in range(4000)]
+q = lambda c: c if " " <= c <= "~" and c not in '"\\$' else "\\u{%x}" % ord(c)
+print('namespace notes.made\npub const NOTES: str = "' + "".join(map(q, "\x01".join(n))) + '"')
+PY
+}

@@ -1,7 +1,7 @@
 # The notes editor
 
-For screens D (rows 107-110). In the toolkit on `vultisig/blood` `vulti/ui-secure`; **not yet: accessibility** (VoiceOver finds a field with a name and no text), which waits for a11y's `6df8dc56`
-in `vulti/ui-all`. Shown on Linux without a window; not run on a Mac. What it must match: `NoteEditor.swift` at 3f6bfc16.
+For screens D (rows 107-110). In the toolkit on `vultisig/blood` `vulti/ui-secure`. Shown on Linux without a window; **not run on a Mac**, and no accessibility reviewer has seen it.
+What it must match: `NoteEditor.swift` at 3f6bfc16.
 
 `v.editor` could not be extended to this: it draws one text in one font, and the scene gives it no click, no key and no caret (`slab/field.blood`, `step.blood`: every `.MultiLine` field is left out).
 So this is a view of its own, `v.rich_editor`.
@@ -11,14 +11,14 @@ So this is a view of its own, `v.rich_editor`.
 `blood/ui_secure/notes_cost/real.blood` has all of this working with `app.note_text`: `looks`, `enter` and `back` there can be copied as they are.
 
 ```blood
-struct Note { text: ui.RichText = ui.RichText {}, .. }      // a handle of 8 bytes: copy it, keep it when the view is gone; the empty one costs nothing
+struct Note { text: ui.RichText, .. }                      // a handle of 8 bytes: copy it, keep it when the view is gone. `ui.RichText.none()` where there is none
 
 n.text = ui.RichText.new(opening, looks)                    // the caret goes to the end
 v.scroll("in", ui.Box.fill()) { mut v =>                    // no padding here: it is the editor's, so that a click in the margin reaches the text
     v.rich_editor("text", tr("Text"), n.text, ui.RichSpec {
         width: page_w, min_h: page_h                        // it fills the page and grows with its text
         base: ui.RichBase { size: 14.0, ink: c.text }
-        style: v.style(ui.Style { pad: ui.Insets.xy(28.0, 20.0) }), caret: .Some(c.primary), selection: .None
+        style: v.style(ui.Style { pad: ui.Insets.xy(33.0, 20.0) }), caret: .Some(c.primary), selection: .None
     }, |move x| Msg.Note { change: move x })
 }
 
@@ -35,6 +35,8 @@ n.text.relook(.Some(tag), looks)                            // a picture came: t
 n.text.wipe()                                               // empty, the handle stays good. With c.forget_drawn()
 n.text.close()                                              // frees it: once, when the note is left for good, or it stays in memory
 ```
+
+The padding is 33 by 20, not 28: AppKit leaves 5 points more beside each line (`lineFragmentPadding`).
 
 Places and lengths are UTF-16 units. **`looks` answers for one line**, without its line break, places from the line's beginning; it may capture:
 
@@ -66,7 +68,7 @@ The later one wins where two say the same thing of a letter; different things ad
 | `HangBehind` | the following rows begin where this stretch ends: a number's line |
 | `EndAtIndent` | this stretch ends at the indent: an empty item's mark (Swift 205-209) |
 | `Lead { lead: ui.Lead { shape, x, size, ink, tag } }` | this stretch is the line's own mark: the caret goes behind it, and back over it to the line above. `shape`: `Nothing` (a heading), `Dot`, `Box { on }`, `Bar`, `Rule`. `x` is the left edge from the text's. With a tag it takes clicks over the whole margin of the first row. A number's line has no `Lead` |
-| `Room { room: ui.LineRoom { image, w, h, most_w, most_h, less, radius, above, below, tag } }` | a picture under the line: its own size, fitted at each resize. The Swift's: `most_w: 640, most_h: 420, less: 10, radius: 10, above: 6, below: 4`. Without an image it takes no room and its `tag` finds the line again |
+| `Room { room: ui.LineRoom { image, w, h, most_w, most_h, less, radius, above, below, tag } }` | a picture under the line: its own size, fitted at each resize. The Swift's: `most_w: 640, most_h: 420, radius: 10, above: 6, below: 4` (its "less 10" is in the padding of 33). Without an image it takes no room and its `tag` finds the line again |
 
 ### The caret
 
@@ -92,7 +94,7 @@ Up to 1,000 steps or 1 MiB. `edit` takes the selection from the text, where the 
 
 ## Measured
 
-Linux, no window, release: `linux.sh notes`, `cost`. No font is measured by a host here, so the shaper's time is missing; nor is there accessibility yet. µs; two runs.
+Linux, no window, release: `linux.sh notes`, `cost`. No font is measured by a host here, so the shaper's time is missing; nor is what a screen reader is told in these numbers; it is in the suite's. µs; two runs.
 
 | A key and its frame, in a note of | 400 bytes | 3,400 | 100,000 |
 |---|---|---|---|
@@ -110,7 +112,7 @@ Linux, no window, release: `linux.sh notes`, `cost`. No font is measured by a ho
 | ``` typed above 100,000 bytes, so that everything becomes code | 600-1,090 |
 | a letter in **one line** of 2,000 / 10,000 / 100,000 bytes | 137-261 / 509-922 / 5,300-7,700 |
 
-Under 1 ms a key, then, but for one line of over some 10,000 bytes, and opening a note of 100,000 bytes takes one frame longer. The suite holds a key and its frame at 100,000 bytes under 1 ms.
+Under 1 ms a key, then, but for one line of over some 10,000 bytes, and opening a note of 100,000 bytes takes one frame longer. The suite holds a key, its frame and the message for a screen reader at 100,000 bytes under 1 ms, in its slower build.
 On the Mac, against the Swift page with the same notes: in a run through the queue, once D's page has it.
 
 ## Lost against NSTextView
@@ -131,7 +133,16 @@ From memory of AppKit, not tried. The Swift turns smart quotes and dashes off it
 ## VoiceOver
 
 It hears the Markdown marks, as in the Swift, whose view keeps every character and changes attributes only (`NoteEditor.swift:83`, set at line 1079): decided 2026-12-27.
-To do: a text area whose value is the note, handed to the host by the changed piece; line for a place, range of a line, text and frame of a range in `a11y_mac.m`, which a11y checks.
+
+- The editor is a text area (`AXTextArea`) with the note as its value, its length, selection, the line of the caret, the line for a place, the range of a line, the text of a range, the frame of
+  a range, the character at a point, and the range in view. Offered by this editor alone; a secure field answers none of them.
+- **Lines are the rows where they are in view**, and whole lines elsewhere. A range out of view answers with the editor's own frame.
+- The host has a copy of the text (`pkg/ui/ui_text_area.h`). It is sent the piece that changed, the selection and the rows in view, and is told all of it again when it says that a piece does not fit.
+  It is overwritten when the editor goes, when it needs a larger block, and when the window closes. **The strings that AppKit asks for are its own to free**; they are made so that their bytes are
+  overwritten with the last reference.
+- Checked on Linux: the area in C against a slow reading of the same questions over 3,000 edits (once with address and undefined-behaviour checks), the toolkit's messages through it (in the suite), and
+  `a11y_mac.m` itself over the stand-in for AppKit (`linux.sh ax`, 27 checks).
+- Not there: setting the selection from a screen reader (`setAccessibilitySelectedTextRange:`), which no field of the toolkit takes yet. On Linux and Windows the editor is a field with a name and no text.
 
 ## Not as in the Swift, or not known
 
