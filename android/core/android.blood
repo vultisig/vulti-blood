@@ -59,8 +59,16 @@ pub fn vb_mac_site_from_text(text: [u8], mut out: [u8]) -> i32 {
 /// `code_from_link`: the code of a link, and only of one. It has the offer's secret in it.
 @export("vb_mac_code_from_link")
 pub fn vb_mac_code_from_link(url: [u8], mut out: [u8]) -> i32 {
-    let .Some(u) = vault.text.of_bytes(url) else { return NONE }
+    defer unlock.cover_stack()
+    code_from_link_(url, mut out)
+}
+
+@inline(never)
+fn code_from_link_(url: [u8], mut out: [u8]) -> i32 {
+    let u = ""
     defer std.text.zeroize(mut u)
+    if !mac.wire.fill(mut u, url) { return NONE }
+    // A view into `u`: no copy of its own.
     let code = pairing.unlink_qr(u)
     if code.len() == sites.trim(u).len() || !code.starts_with("VULTI1:") { return NONE }
     out_text(code, mut out)
@@ -367,9 +375,11 @@ fn grant_of(plain: [u8], mut b: std.bytes.Bytes) -> Option<bool> {
     if v > 255 { return .None }
     let tag = m[0]?.own()?
     b.push_byte(OK)
-    for k in 2..4 { mac.wire.put_text(mut b, m[k]?.own()?) }
+    for k in 2..4 { let s = m[k]?.own()?; mac.wire.put_text(mut b, s); std.text.zeroize(mut s) }
     b.push_u64_le(m[4]?.as_u64()?)
-    mac.wire.put_text(mut b, m[5]?.own()?)
+    let purpose = m[5]?.own()?
+    mac.wire.put_text(mut b, purpose)
+    std.text.zeroize(mut purpose)
     let logins = m[6]?
     if !logins.is_array() { return .None }
     b.push_u32_le(logins.len().to_u32())
