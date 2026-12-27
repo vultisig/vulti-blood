@@ -13,6 +13,10 @@ R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
 CASES = [ # name, file, old, new, tests that must fail
+ ("blur: a held press is given up", "pkg/ui/window/core.blood", "        if ev.mods == ui.engine.BLUR_HELD { return .None }\n", "", [A]),
+ ("blur: what is carried is dropped nowhere", "pkg/ui/app/system.blood", "ev.kind == ui.engine.EV_BLUR && ev.mods != ui.engine.BLUR_HELD", "ev.kind == ui.engine.EV_BLUR", [A]),
+ ("blur: a lost release takes the keys too", "pkg/ui/app/runner.blood", "ev.kind == ui.engine.EV_BLUR && ev.mods != ui.engine.BLUR_POINTER", "ev.kind == ui.engine.EV_BLUR", [A]),
+ ("Mac: a held press is not told", "pkg/ui/mac/shell_mac.m", ".mods = held ? UI_BLUR_HELD : 0u,", ".mods = 0u,", ["pkg/ui/mac_shell_tests.blood"]),
  ("drop: after one drop the next no is not told", "pkg/ui/app/system.blood", "            if !gone { r.system.accepts[j] =", "            if true { r.system.accepts[j] =", [A]),
  ("Mac: files let go at once over a sheet are lost", "pkg/ui/mac/system_mac.inc", "(s->drop_known ? s->drop_takes : !sys_under_sheet(s, info.draggingLocation))", "(s->drop_takes || !s->drop_known)", [H]),
  ("pull: a still press sends no click", VW, "                v.reply = ui.engine.last_scoped_msg(v)\n", "                ()\n", [DG]),
