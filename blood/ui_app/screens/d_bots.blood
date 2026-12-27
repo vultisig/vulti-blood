@@ -254,7 +254,7 @@ fn bots_turn(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares.
     if s.open.there() { let v = s.open.version; s.system.bots.model.refresh(s.open, v, now) }
     show_bot(mut s)
     // A locked vault has no activity to write in: that is lost, as in the Swift app.
-    if !s.saving() { let did = std.mem.replace(mut s.system.bots.model.did, []); if app.shares.note(mut s.open, did, now) { s.fill() } }
+    if !s.saving() { let did = std.mem.replace(mut s.system.bots.model.did, []); s.note(did) }
     let v = s.system.bots.model.version
     if !s.system.bots.model.grants.is_empty() && (s.system.bots.ends_of != v || s.system.bots.ends_at != now / 60) { s.system.bots.ends_of = v; s.system.bots.ends_at = now / 60; say_ends(mut s) }
     fill_bot_page(mut s)

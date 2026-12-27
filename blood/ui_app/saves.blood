@@ -34,7 +34,13 @@ pub fn App.saving(s: App) -> bool { s.is_running("save") || s.is_running("close"
 /// `all` into the vault, as they are, beside the window. SECRET.
 pub fn App.change(mut s: App, move all: Vec<vault.entry.Entry>, move then: Then) {
     // `.App`: it lands also when the screen has gone on.
-    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, now: s.now, then: move then })
+    let _ = s.start(.App, .Save { open: s.open.lend(), all: move all, notes: [], now: s.now, then: move then })
+}
+
+/// Lines of the vault's activity, the same way. One that cannot be written is nobody's trouble (`app.shares.note`).
+pub fn App.note(mut s: App, notes: Vec<app.shares.Done>) {
+    if notes.is_empty() || !s.open.there() { return }
+    let _ = s.start(.App, .Save { open: s.open.lend(), all: [], notes: notes.clone(), now: s.now, then: .Told { n: 0 } })
 }
 
 /// One entry as a change made now (`Open.save`).
@@ -60,9 +66,9 @@ fn App.frame_for(mut s: App, report: bool) -> std.bytes.Bytes {
 }
 
 /// On a job's thread.
-fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
+fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, move then: Then) -> Answer needs { app.device.Disk, key_shares.Vc } {
     let (o, x) = (move open, move all)
-    let went: Result<(), app.call.Fault> = if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
+    let went: Result<(), app.call.Fault> = if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0

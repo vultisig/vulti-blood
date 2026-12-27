@@ -20,7 +20,7 @@ pub enum Job {
     Hide { key: u64, gallery: u64 }
     Quick { work: app.quick.Work }
     /// A change of the open vault, which is lent (saves.blood). SECRET.
-    Save { open: app.session.Open, all: Vec<vault.entry.Entry>, now: u64, then: Then }
+    Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
     /// Lock: the vault is this job's, to write and to end.
     Close { open: app.session.Open }
     /// The code's text of a key share, under a passphrase. `spare`: none in a vault on two devices.
@@ -284,7 +284,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             .Hidden { picture: app.keys.hide(key, p)? }
         }
         .End { old } => { let o = move old; o.end(); .Done }
-        .Save { open, all, now, then } => run_save(move open, move all, now, move then)
+        .Save { open, all, notes, now, then } => run_save(move open, move all, notes, now, move then)
         .Close { open } => {
             let o = move open
             // Recent goes with the vault's last write. Changes are on the disk since they were made: a disk that
