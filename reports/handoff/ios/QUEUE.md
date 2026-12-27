@@ -124,3 +124,17 @@ screen in red, light and dark, commit 67df5e64. Shown to the owner for a yes on 
 for every platform that shows these screens, and departs from decisions 39 and 61 (the released app's colours) on
 the owner's word; whether the Mac's parity pictures are taken before or after is yours to order. In my patch the
 error colour moves to orange so that it still differs from the red primary; "software key" keeps the amber.
+
+**Watch entry A1 and A2 (run by an agent of mine).** `reports/handoff/ios/watch-1.md`, commit fb50e040. YOUR scripts ran
+unchanged, first time. 23 calls, 0 missing. `BUILD SUCCEEDED`; the app starts in a watch simulator of my own
+("Add on your iPhone", picture seen by me); `nm` finds `vb_mac_cosign_unlock`, no `uniffi_vulti`, no `rust_`.
+Sizes, watch simulator, Release arm64, Blood against the Rust of `baseline-1.md`: program 9,921,760 against
+11,255,488; stripped 7,384,704 against 8,640,544; app 11,359,491 against 12,693,207. Core alone: Blood 4,675,914
+against Rust 6,531,966; but the wrapper is 1,612,890 against UniFFI's 634,197. **The map holds all 331 functions,
+and the cause is the wrapper, not Blood's tables**: Swift marks each `public` declaration of `vulti_ffi.swift` no-
+dead-strip, so each keeps its C function (`watch-1/why-live.txt`). A trial with `public` removed (built, measured,
+NOT run, not in the drop-in): 3,124,432 as built, 2,147,280 stripped, Blood's core 1,302,309. The fix belongs in
+`mac/swift/App/binding.py`; say whether you make it or I send a patch. Speed (one run, under load, repeat before
+relying on it): Blood faster in 10 of 16 rows; over 1.00 are the three of `linux.md` and three new on the Mac
+(`KeyShare.fromBytes` 1.52, `SecureSession.seal` 300 bytes 1.21, `open` 300 bytes 1.18). Not done: A3, A4, A5,
+arm64_32. My own scripts are beside yours as `watch/*-local.*`, `calls.py`, `smoke.sh`.
