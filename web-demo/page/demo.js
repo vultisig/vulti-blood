@@ -50,7 +50,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=291392a9', { type: 'module' })
+    worker ||= new Worker('worker.js?v=15f7e58a', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -123,13 +123,15 @@ async function second(come) {
 function tabs() {
   const there = !!all.phone2, t = $('tabs').querySelector('[data-to=phone2]')
   t.hidden = false; t.textContent = there ? 'Phone 2' : '+ Phone'
-  if (there) t.removeAttribute('aria-label'); else t.setAttribute('aria-label', 'Add a phone')
+  if (there) t.removeAttribute('aria-label'); else t.setAttribute('aria-label', 'Phone 2: add')
   for (const id of ['more', 'morephone']) $(id).textContent = there ? 'Remove Phone 2' : 'Add a phone'
   $('ghost').hidden = there || !window.demo?.ready
 }
 function clear(d) { d.box.hidden = true; d.box.querySelector('.chooser')?.remove(); under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
 $('more').onclick = $('morephone').onclick = () => second(!all.phone2)
 $('ghost').onclick = () => second(true)
+// These two are for the mouse, beside the one at the top: they take no focus.
+for (const id of ['more', 'ghost']) $(id).onpointerdown = $(id).onmousedown = e => e.preventDefault()
 
 function fit() {
   if (!all.watch || !worker) return
@@ -447,7 +449,12 @@ function camera() {
       const b = document.createElement('button')
       b.type = 'button'; b.className = 'note'; b.textContent = text
       b.onpointerdown = e => e.stopPropagation()
-      b.onclick = () => { const s = codeFor(d); if (s) held(s, d) }
+      b.onclick = e => {
+        const s = codeFor(d), box = d.box.querySelector('.reader')
+        // The button goes with the press. Who came by a key or a reader goes on in the device that read the code (`read`).
+        if (box && (!e.detail || b.matches(':focus-visible'))) box.focus({ preventScroll: true })
+        if (s) held(s, d)
+      }
       under(d).append(b)
     } else if (!s) had?.remove()
     else if (had.textContent !== text) had.textContent = text

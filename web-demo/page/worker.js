@@ -1,6 +1,6 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key hidden in a picture is made in one worker more (helper.js).
-import { start } from './machine.js?v=291392a9'
+import { start } from './machine.js?v=15f7e58a'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -42,10 +42,10 @@ function add(key, name, size, canvas) {
 const DO = {
   /// A second time: what was there is closed, and the module begins anew with a memory of its own.
   async open({ dark, still, sizes, canvases }) {
-    if (!helper) { helper = new Worker('helper.js?v=291392a9', { type: 'module' }); await new Promise(r => { helper.onmessage = helper.onerror = r }) }
+    if (!helper) { helper = new Worker('helper.js?v=15f7e58a', { type: 'module' }); await new Promise(r => { helper.onmessage = helper.onerror = r }) }
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null
-    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=291392a9'))
+    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=15f7e58a'))
     machine = await start(module)
     looks = { dark, still }
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])

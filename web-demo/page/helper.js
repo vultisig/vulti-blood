@@ -1,6 +1,6 @@
 // One job of the app on a copy of the module's memory: the key hidden in a picture, most of a minute of it. It gives back the
 // picture and lets go of the copy (worker.js).
-import { start } from './machine.js?v=291392a9'
+import { start } from './machine.js?v=15f7e58a'
 
 postMessage({ here: true })
 onmessage = async e => {

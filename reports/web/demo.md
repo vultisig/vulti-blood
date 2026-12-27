@@ -91,7 +91,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 212 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -135,7 +135,7 @@ One is open: the restore, above. Four of drawing are mended in main and in this 
 
 ## Not checked
 
-A real screen reader (the eleven faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, files and notes beyond opening their pages; Settings' own "Export emergency key" and "Make a new code and key"; a CSV or codes brought in through the chooser.
+A real screen reader (the thirteen faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, files and notes beyond opening their pages; Settings' own "Export emergency key" and "Make a new code and key"; a CSV or codes brought in through the chooser.
 
 ## Needs a Mac
 

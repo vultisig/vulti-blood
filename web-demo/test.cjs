@@ -160,7 +160,9 @@ async function byReader(t) {
   await p.keyboard.type('Read'); await p.waitForTimeout(400); at = await where(); check('which holds dots alone', /^•*$/.test(at.value), at.value)
   await press('laptop', 'Vault name again'); await p.keyboard.type('Read'); await p.waitForTimeout(300)
   await press('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code)
-  await p.locator('#phone .under button').focus(); await p.keyboard.press('Enter'); await until('phone', 'emergency key')
+  await p.locator('#phone .under button').focus(); await p.keyboard.press('Enter'); await until('phone', 'emergency key'); await p.waitForTimeout(600)
+  at = await where(); check('after "Hold up to the code" the place is in the phone', !at.body && await p.evaluate(() => document.getElementById('phone').contains(document.activeElement)), `${at.tag} ${at.name}`)
+  if (cdp) { const { nodes } = await cdp.send('Accessibility.getFullAXTree'); check('one button to add a phone is told', nodes.filter(n => !n.ignored && n.role?.value === 'button' && /^(Add a phone|.*Phone 2: add)$/.test(n.name?.value || '')).length === 1) }
   for (const d of ['phone', 'laptop']) { await press(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   await press('laptop', /^Add$/); await press('laptop', 'Login'); await press('laptop', 'Site'); await p.keyboard.type('reader.example'); await p.waitForTimeout(400)
   at = await where(); check('a plain field says its name and its text', at.name.startsWith('Site') && at.value === 'reader.example' && at.type === 'text', JSON.stringify(at))
@@ -251,8 +253,8 @@ async function later(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
   for (const d of ['phone', 'laptop']) { await click(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   await save(t, 'laptop', 'ember.example'); await until('phone', 'ember.example')
-  await p.locator('#more').focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
-  check('added by the keyboard, and the focus stays on the button', await p.evaluate(() => document.activeElement.id === 'more'))
+  await p.locator('#morephone').focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  check('added by the keyboard, and the focus stays on the button', await p.evaluate(() => document.activeElement.id === 'morephone'))
   await p.waitForTimeout(400)
   const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
   check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
