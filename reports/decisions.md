@@ -483,3 +483,18 @@ The owner: "yes, post them after you re-qualify each".
 - Issues only; no pull requests, no replies to maintainers without the
   owner. No commit message names an issue.
 
+## 48. Android arm64: a size comparison, beside the Mac work (27 Dec, about 07:30 UTC)
+
+The owner showed the released Android bundle (.aab, 64.3 MB, all
+processor types) and said: "yes start the android arm64 size comparison
+alongside mac".
+
+- One slice, arm64-v8a: the Rust core and the Go networking library as
+  shipped, against the Blood ports built as a drop-in native library
+  behind the existing Kotlin. Sizes as shipped and compressed; what ran
+  and what did not. No Kotlin is changed; nothing ships.
+- The Android toolchain (NDK, SDK tools, an emulator image if needed)
+  may be downloaded for this task, in the session that does it.
+- A session of its own; the Mac work keeps its order (decision 42).
+- Report: reports/android/size-arm64.md.
+
