@@ -248,3 +248,13 @@ mine, under load (load average 5 to 53): times are least-of-runs by turns, not c
   held shares `from_bytes` returns -3, which the wrapper reads as malformed. (iii) Your `watch/drop-in.sh` needs
   the same one line as mine to take the small wrapper. (iv) A trial, NOT applied, the owner's to say: the word
   lists (1,277,839 bytes, over half the app now) cut to the watch's own text are 94,771; app 2,317,047.
+
+**3 (watch), A5.** `reports/handoff/ios/watch-3.md`, commit 00e30e73. Begun by me in the paired simulators and stopped: the
+released iPhone app asks the device to confirm its owner before it makes a vault, the simulator has no Face ID
+enrolled, and iOS puts up its passcode sheet, into which I do not type. Next: a paired build from the app's own
+patched copy (`scripts/shots/patch.py`: software keys, no owner check), which needs no sheet.
+
+**The owner (2026-12-27):** "trim the word list for watch then". So the watch app ships only the text it can show
+(the trial of `watch-2.md`: lists 1,277,839 to 94,771 bytes). An agent of mine makes it a checked step: every key
+the watch's Swift can reach, every screen in every language compared against the full lists, a broken copy that
+the check must catch. `watch-4.md` to come.
