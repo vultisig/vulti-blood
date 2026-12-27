@@ -72,7 +72,7 @@ anywhere.
     without your three lines and rerun `sysprobe check`.
 11. **Toolkit, accessibility part**: `reports/handoff/mac/ui/a11y.md`
     parts 1 and 2 only (they need no person), vultisig/blood
-    `vulti/ui-all` at `76892265` or later, with vulti-blood main pulled (NOT `5480e506` or `7b05d1b8`, which has a
+    `vulti/ui-all` at `969c6db7` or later, with vulti-blood main pulled (NOT `5480e506` or `7b05d1b8`, which has a
     known fault and does not build with today's vulti-blood main), probe in `mac/ui-probes/a11y/`. Expect
     compile errors: no Objective-C there and not `ax.swift` either has met
     Apple's headers. Answer its two questions: does VoiceOver's scroll
@@ -130,7 +130,7 @@ anywhere.
     connections only. Do NOT apply `Link.swift.patch` (1 s to 5 s): that
     one waits for the owner.
 16. **Toolkit, secure part**: `reports/handoff/mac/ui/secure.md`,
-    vultisig/blood `vulti/ui-all` at `76892265` (after pulling vulti-blood main:
+    vultisig/blood `vulti/ui-all` at `969c6db7` (after pulling vulti-blood main:
     system, secure and accessibility together; NOT `e9630447`, which the
     probe on main no longer builds against). Entry 11's accessibility
     steps use this same commit. It needs the fork's compiler and a std
@@ -178,7 +178,7 @@ anywhere.
     the table whole, also where Blood loses. Step 5 is partly for a person.
     This entry comes before 12 to 17 if you have to choose: the screens'
     design waits for its answer.
-19. **Toolkit, system part again**: `vulti/ui-all` at `76892265` holds
+19. **Toolkit, system part again**: `vulti/ui-all` at `969c6db7` holds
     system, secure and accessibility together, with the Mac's three lines
     of entry 3 in it and new Mac code never compiled with Apple's SDK
     (Cmd+Q apart from closing, Dock click reopens, windows keep their
@@ -295,6 +295,16 @@ anywhere.
     together for the first time: if it does not link, that is the result.
     If macOS asks about the local network, answer nothing and say that it
     asked ("Needs the owner"). Change no setting.
+30. **What is left in memory after Lock, the Swift app and ours**
+    (`reports/handoff/mac/ui/secure.md`, part 4 and step 13; main at
+    `066a0aca` or later, toolkit `vulti/ui-all` `969c6db7`).
+    `blood/ui_secure/left.c` counts known TEST texts in a running program
+    and prints counts only; it refuses anything under /Applications. Run
+    it on the Swift build with the test vault of first-build-probe-3, then
+    on the Blood app. Its macOS half was written and never run: expect to
+    mend it. It needs sudo: if sudo asks for a password, do NOT work round
+    it and change no setting: put the two commands under "Needs the
+    owner". Never point it at the real app or a real vault.
 
 ## Done
 
