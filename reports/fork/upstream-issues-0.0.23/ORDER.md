@@ -12,7 +12,7 @@
 
 **12** short texts that `zeroize` cannot reach (`repro/short-text`): a draft of 26 December, not reviewed, not posted. Its duplicates were not looked for: this session cannot open upstream's issues.
 
-**13** arm64 masks built a lane at a time (`repro/neon-mask`): a draft of 27 December, not reviewed, not posted, its duplicates not looked for, for the same reason.
+**13** arm64 masks built a lane at a time (`repro/neon-mask`): posted by the Mac on 27 December as #8569, in its FIRST version, whose cause was wrong. `13-neon-mask-lanes.md` is the later text and was not posted; `13-comment-for-8569.md` is the correction, one comment, waiting for the owner's word.
 
 **Not written, and why**
 
