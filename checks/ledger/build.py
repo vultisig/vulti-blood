@@ -211,6 +211,8 @@ md = ["# The ledger: how far each platform is", "",
       "**Looks right** (decision 61): on the Mac, looks like the released Mac app; on every other platform, draws as the "
       "Blood Mac app does, not as that platform's released app. **Faster** is against the released app of the platform. "
       "Linux desktop: the cloud machines are the target (decision 60). Windows: a run under Wine is not a run on Windows.", "",
+      "**The bar is the released apps** (decision 67), and they differ from the pin `3f6bfc16` the rows were read at. Only "
+      "differences a session has written down are counted (so far rows 72-114 and 208-212, `reports/ui/screens-b.md`).", "",
       "## Counts (yes, +part)", "",
       "| Platform | Rows in scope | " + " | ".join(HEAD[c] for c in COLS) + " | Fully evidenced |",
       "|---|--:|" + "--:|" * 6]

@@ -1341,3 +1341,6 @@ mac	78	linux	part	blood/ui_app/tests/reach_tests.blood	("78", "?coded>coded.exam
 mac	209	linux	part	blood/ui_app/tests/reach_tests.blood	// 209: the core tells of a login that is not used once it has counted for half a year.	Retire pressed; "unused" is forced in the test
 mac	22	linux	part	checks/walks/faults/full_disk_tests.blood	test "a disk that refuses: the vault can be locked"	RED: with a refusing disk Lock never comes (walks fault 1, open)
 mac	22	built	part	checks/walks/faults/full_disk_tests.blood	test "a disk that refuses: the vault can be locked"	with a disk that refuses, Lock never comes (walks, open)
+mac	82	built	part	reports/ui/screens-b.md	| 82, both sides |	v26.9 differs: ask carries the vault mark; subdomain match; Decline
+mac	86	built	part	reports/ui/screens-b.md	| 86 | A passkey that comes from a member or a bot is refused (V-04)	v26.9 differs: refuses a passkey from a member or bot; per-vault list
+mac	87	built	part	reports/ui/screens-b.md	| 86, 87 | Only the vault in front is listed with the system	v26.9 differs: per-vault passkey list with the system
