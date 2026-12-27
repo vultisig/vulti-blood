@@ -232,8 +232,10 @@ pub mod blood {
             // Never a second call: it would count the key's operations twice.
             room += 1 << 20;
         } else if matches!(op, super::REBUILD | super::REBUILD_RANKED) {
-            // Nor for a rebuild, which is timed: every name gives slots.
-            room += 1 << 18;
+            // Nor for a rebuild, which is timed: every login gives slots, of
+            // over 1,000 characters each. (1 << 18 alone was enough for 100
+            // logins; a rebuild of 300 was made, and timed, twice.)
+            room += (1 << 18) + 64 * a.len();
         }
         loop {
             let mut out = vec![0u8; room];
