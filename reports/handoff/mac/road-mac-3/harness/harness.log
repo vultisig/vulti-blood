@@ -1,0 +1,499 @@
+host listening on 127.0.0.1:59360, decoy on 59361
+-- setup (Mac hosts)
+ok    a new device has no slots and no main vault
+ok    a device with no vault opens nothing, whatever the name
+ok    each guest was told 3 devices
+ok    three devices: no picture key, every connection closed
+ok    both phones get the Mac's partial with done, and it opens the vault there
+ok    phones got ids 2 and 3 in scan order
+ok    the join picture ends with all three names on every device
+ok    on the Mac the dots fill one by one, the Mac's first
+ok    the first phone sees the Mac and itself, then the second phone
+ok    a line fills when both ends joined, the new device's only when complete
+ok    received names: ids 1 to 3, trimmed, empty dropped
+ok    setup keeps the names the devices sent
+ok    all three store the same roster
+ok    all three derived the same vault key
+ok    all three store the same vault
+ok    the phones took the vault's name from the QR
+ok    the first vault is each device's main vault
+ok    the Mac's slots: the vault and its decoy vault among 9 fillers, all named alike
+ok    Mac lands unlocked on an empty vault, not linked
+ok    empty quick-store rebuild needs no user check
+ok    Mac saves an entry straight after setup
+ok    Mac's first rebuild with a site asks once (1)
+ok    Get on the Mac finds it, with a fresh user check (2 checks)
+-- locked Get / Add
+ok    locked Add asks once
+ok    a locked save waits in the inbox, not in the slot
+ok    Get finds the locked save at once on the same device
+ok    Get for an unknown site returns none
+ok    Get for something that is not a site returns nil
+ok    each Get asks once (3 checks)
+ok    a cancelled user check fails the Get
+-- sharing: marking, joining by QR, Get
+ok    owner's Mac and phone unlocked
+ok    a vault that never shared has no sharing state
+ok    marking syncs to the owner's other device
+ok    the first change creates the state, on both devices
+ok    only the marked login with a password is shared (not one without a password)
+ok    the vault's own phone is refused, nothing asked: "This is your own vault"
+ok    a phone of the vault that deleted it is asked about, not refused: Test Phone
+ok    a new phone: the owner is asked "Share with Member One?"
+ok    Don't: share_denied, "Not shared", nothing stored
+ok    Don't adds no member
+ok    Share: the phone shows "Shared by Test Mac", the owner "Shared with Member One"
+ok    Share: the owner's picture waits on Member One, then fills its bar as the phone reports (share_progress): ["0/0", "0/1", "1/1"]
+ok    the owner's state has the phone: id, name, kind, key, identity
+ok    the member stores its membership and the owner's public vault beside the main vault's files
+ok    a member has no slot: nothing that can unlock
+ok    after share_done the owner records lastSeen and synced = the current sharedDigest ("Up to date")
+ok    the tracking syncs
+ok    the owner's other device shows the same status and time (from the vault)
+ok    the member's Get finds the shared login
+ok    and nothing that is not shared
+ok    a newly shared login is not on the member before it scans
+ok    a change to what is shared: the member's synced differs ("Update waiting")
+ok    tracking that changes nothing saves nothing
+ok    a member's scan: no question, "Updated", a newer package
+ok    the member now Gets it
+ok    own: taken out of the member's own choice only: the default keeps it, the member has its own digest
+ok    own: after its scan the member no longer Gets it, and still Gets the rest
+ok    own: up to date against its own choice
+ok    own: Same as everyone else on again: it Gets it again
+ok    after the member's scan it is up to date again
+ok    Logins on: every login with a password reaches the member
+ok    Logins off: only the marked logins again
+-- sharing: cards, IDs, Wi-Fi, SSH keys, notes and files
+ok    the kinds, in the Sharing pane's order: ["Logins", "Notes", "Cards", "IDs", "Wi-Fi", "Secret keys", "SSH keys", "Files"]
+ok    every item and file can be shared, as its kind; a login without a password cannot
+ok    nothing of them is shared before it is chosen
+ok    the pane counts each kind: ["card": "0 of 1 shared", "identity": "0 of 1 shared", "file": "0 of 2 shared", "note": "0 of 1 shared", "login": "2 of 4 shared", "wifi": "0 of 1 shared", "ssh": "0 of 1 shared", "secret": "None yet"]
+ok    Everything turns every kind on and leaves the marked entries alone
+ok    sharedBlobs names every file's blob
+ok    with Everything on each kind is shared whole: ["file": "2 of 2 shared", "card": "1 of 1 shared", "ssh": "1 of 1 shared", "secret": "None yet", "login": "4 of 4 shared", "wifi": "1 of 1 shared", "note": "1 of 1 shared", "identity": "1 of 1 shared"]
+ok    the owner's picture goes on with the files ("Sending files to Member One"): ["1/2", "2/2"]
+ok    by kind: the member's Get finds the card, ID, Wi-Fi network, SSH key, note, both files and every login
+ok    every shared blob came on the share session, into member/blobs and not the device's own blob store
+ok    the member opens a 1.2 MB shared file (five pieces) to the same bytes, with no unlock
+ok    Everything off turns them all off; the marked entries stay
+ok    the next package leaves them out; the logins marked one by one are back
+ok    a file no longer shared: the member deletes its blob when it accepts the next package
+ok    what is shared of a card is its name, holder, number and expiry (no CVV, no PIN); of an SSH key its public key
+ok    a shared file goes with its key; only its blob is in sharedBlobs
+ok    one by one: the member's Get finds each marked entry, and not the file that is not shared
+ok    a shared card: holder, number and expiry, no CVV (no piece of it) and no PIN
+ok    a shared SSH key is its public key only; the Wi-Fi password, the note's text and the ID arrive
+ok    each is found by its kind's word too
+ok    a shared file is found by its label, with its whole reference
+ok    its blob came again, alone
+ok    and opens to the same bytes
+ok    a vault's own quick store still holds a file's label and name only (no key)
+ok    "with me" lists the sites, then the note, card, ID, Wi-Fi network, SSH key and file by name: ["Sharenote", "Sharevisa", "Alice Sharelicence", "Sharenet", "Sharekey", "Sharedeed"]
+ok    share_package names the shared blobs in `blobs`
+ok    a blob that is not shared (though the owner holds it), a bad id, an unknown id and a non-string are answered blob_none: 4
+ok    the shared blob is sent, in pieces, and matches its id
+ok    the host's test is sharedBlobs, not its blob store
+ok    Files on: every file is shared, the marked one stays marked
+ok    Files off: the file chosen one by one is shared again
+ok    the kinds and marks sync to the owner's other device
+ok    which shows the same
+ok    members never get one-time codes (a code needs two of the owner's devices)
+-- sharing: a member's saves
+ok    the member's Adds wait in its inbox
+ok    they are its unsynced changes, listed as saved for the owner
+ok    and Get finds them on the member at once
+ok    the owner has nothing before the member scans
+ok    a member's new login becomes an entry and is shared at once
+ok    a change to an existing login is a pending save
+ok    a save that would change a login that is not shared is dropped
+ok    delivered saves leave the member's inbox
+ok    with their notes: nothing is unsynced
+ok    the owner's other device gets them too
+ok    the member still Gets its login, now from the package
+ok    a package that is not newer than the stored one is ignored
+ok    a package for another member id is ignored
+ok    a package sealed for one member does not open on another
+ok    a member whose roster lacks the owner's device takes its code, with no question, and gets the new roster; its save waits
+ok    the next scan, from a device it knows, delivers it
+ok    a member whose roster has an older ML-DSA key for the owner's device takes its code and gets the new roster; its save waits
+ok    and the next scan delivers it
+ok    another phone with a member's id gets share_removed
+ok    Remove syncs to the owner's other device
+ok    a removed phone gets share_removed: "No longer shared"
+ok    it leaves: membership, published vault, quick store and inbox are gone
+ok    and the shared files it held
+ok    a phone that left is asked about again, as a new phone
+ok    joining again brings the shared file's blob again
+ok    Leave removes the shared logins
+ok    and every shared file
+ok    a member with a new device key is kept, nothing asked, and its new key recorded
+-- sharing: Mac accounts through the shared folder
+ok    a card is published; the owner lists the other account, not itself
+ok    folders are 0777 and files 0644
+ok    a card not owned by its account is ignored
+ok    nothing is offered before the owner shares
+ok    Share with a Mac account: the package is written to shares/<uid>/<mark>.bin
+ok    writing the package records sent = sharedDigest and sentSeq ("Nothing received yet", "Never connected")
+ok    with the folder and file modes
+ok    the shared file's blob is written to shares/<uid>/<mark>.blobs/<blob id>, unchanged, and nothing else
+ok    the account is offered it, named by the system for the file's owner: "Owner Account shared logins with you"
+ok    Use: the package is accepted and the file's owner is pinned
+ok    accepting writes the account's .seen with the package's seq
+ok    a .seen not owned by the member is ignored
+ok    the owner reads it (app to the front): synced = sent, lastSeen set ("Up to date")
+ok    reading an unchanged .seen writes nothing
+ok    the account's Get finds the shared login and nothing else
+ok    an unchanged package is not opened again
+ok    a change is written as a new package
+ok    a change: a new sent and sentSeq; synced is the old digest until the account takes it ("Update waiting")
+ok    the account does not have it before its next Get
+ok    the next Get opens the changed package first
+ok    and stores the newer seq
+ok    the Get that opened it wrote .seen; the owner then has the account up to date
+ok    a package not owned by the owner is ignored
+ok    a package that is a link is ignored
+ok    a package over 1 MiB is ignored
+ok    a missing package changes nothing
+ok    the account's Get finds the shared file, with its reference
+ok    it opens to the same bytes, read in place: the account keeps no copy
+ok    a blob file may be over 1 MiB (up to maxBlobSize); the 1 MiB rule holds for every other read
+ok    a blob file whose hash is not its name is ignored: "Not on this device yet"
+ok    a blob file not owned by the owner is ignored
+ok    a blob file that is a link is ignored
+ok    a blob file over maxBlobSize is ignored
+ok    a missing blob file: not on this device yet
+ok    the owner writes a missing blob again and deletes every other file in the folder
+ok    and the account opens the file again
+ok    a file no longer shared: its blob file is deleted and a new package written
+ok    and the account's next Get no longer finds it
+ok    shared again: the blob file is back
+ok    every Add is written to inbox/<mark>/
+ok    one save file, 0644, in a 0777 folder
+ok    the owner takes in the member's save (an entry, shared) and nothing else
+ok    the taken save is deleted; a file not owned by a member, a link and one too large stay unused
+ok    Remove: the package is deleted and the empty .removed written
+ok    with its .blobs folder
+ok    a .removed not owned by the owner is ignored
+ok    the account leaves ("No longer shared")
+ok    and Gets nothing
+ok    sharing again writes the package and removes the .removed
+ok    an account whose own vault is the one shared is offered nothing
+-- sharing in the decoy vault
+ok    the real vault's state is as the Mac left it
+ok    the decoy vault is open on both
+ok    the decoy vault has its own sharing state, none yet
+ok    a real member scanning a host in its decoy vault is asked about like a new phone; Don't is "Not shared"
+ok    and keeps its membership, quick store and inbox
+ok    the decoy host took nothing in and added no member
+ok    Share works in the decoy vault, on what it holds
+ok    the decoy's Sharing pane has the same rows; its Files row reads "None yet"
+ok    the same question and tick; the member holds the decoy vault
+ok    it Gets what the decoy shares and nothing from the real vault
+ok    a card the decoy shares by kind reaches its member, without its CVV; nothing of the real vault's, and no file
+-- sharing beside a vault of the device's own
+ok    its own vault stays the main vault; the shared one is in the member folder
+ok    Get finds its own logins and the shared ones
+ok    AutoFill finds the shared ones too
+ok    Add goes to its own vault, not to the owner
+ok    Get marks the results that are shared
+ok    Save to shared, and an Edit of a shared login, go to the owner
+ok    Get finds the login saved to the shared ones, as shared
+ok    the unlocked vault lists what is shared, names only: ["decoy-share.example", "Decoycard"]
+ok    Leave removes the shared logins and keeps its own vault
+ok    a member with no vault of its own adds for the owner
+ok    an earlier member's files move to the member folder
+ok    the real vault opens again
+ok    the real vault's sharing state is untouched by the decoy's
+ok    the decoy's member scanning the real vault's QR is asked; Don't keeps its membership
+ok    on Share it moves to the real vault, which lists it
+ok    and Gets the real vault's shared logins, not the decoy's
+ok    then updates normally from the real vault, delivering its save
+-- a member asking for a code
+ok    ask: the member's ask is open, and it dials its owner devices
+ok    ask: the same login again while open: the same ask
+ok    ask: code_ask {t,id,host,username} on each open owner session
+ok    ask: every owner device the member reaches shows "Mia asks for the 2FA code"
+ok    ask: it goes in share_hello's asks while open
+ok    give: Send code on an unlocked device
+ok    give: code_give {id, code, until, period}, never the secret
+ok    give: the member has the code and its seconds left
+ok    give: the device that made the code records code_given (site, member)
+ok    give: code_ask_done goes to the vault's other devices
+ok    give: answered on one device, the ask leaves the others
+ok    give: the member sends code_ask_end on its other owner session
+ok    give: a second answer changes nothing
+ok    give: an answered ask is not sent again
+ok    decline: a new ask after the answer
+ok    decline: code_declined to the member
+ok    decline: code_ask_done declined to the other devices, and the ask leaves them
+ok    decline: nothing in the activity log
+ok    decline: asked again on a new session, the member hears the decline again; another member hears nothing
+ok    drop: a login not shared with a code gets no ask and no answer
+ok    limits: 10 asks per member an hour, the rest dropped
+ok    limits: dropped with no answer
+ok    limits: one open ask per member and login
+ok    an ask unanswered for 2 minutes leaves
+ok    the member: no answer in 2 minutes
+ok    send: the current code, its period's end and the next code, with 19 s left
+ok    send: the same with 3 s left
+ok    next: taken
+ok    next: shown until the next period's end, then expired
+ok    member: other messages are not its; a malformed answer is dropped
+ok    codeLogins: hex SHA-256 of host, NUL, username
+ok    bridge: code-ask for a login no query gave with ownerCode fails
+ok    bridge: code-ask -> {ok, id}
+ok    bridge: code-ask-status: asking
+ok    bridge: code-ask-status: given, with the code and its seconds left
+ok    bridge: no answer or run out: ended; declined
+ok    bridge: an unknown ask fails
+-- a member's ask passed on to the owner's other devices
+ok    passed on: device 1 sends code_ask_fwd {id, host, username, member, left}
+ok    passed on: device 2 shows "Mia asks for the 2FA code"; device 3, away, not yet
+ok    passed on: device 3 shows it when it next connects
+ok    passed on: Send code on device 3
+ok    passed on: the code reaches the member through device 1, which holds its session
+ok    passed on: and the ask leaves every device
+ok    passed on: an answered ask is not passed on again
+ok    passed on: a second ask, on device 2
+ok    passed on: ended by the member, it leaves the other devices
+ok    passed on: a device that does not list the login as shared with a code shows nothing
+ok    passed on: device 2 has the ask from device 1 only
+ok    passed on: the member, away, has not heard the decline
+ok    passed on: it hears the decline when it reaches device 2, which declined it
+ok    passed on: another member hears nothing
+ok    passed on: device 2 has the ask from device 1 only
+ok    passed on: the member, away, has not heard the decline
+ok    passed on: it hears the decline when it reaches device 3, which only heard it was declined
+ok    passed on: another member hears nothing
+ok    passed on: device 2 sends the code while the member is away
+ok    passed on: with the share gone, the member does not get the code
+ok    passed on: the same id for another login does not get the code
+ok    passed on: the member that asked does, while it has the share
+-- automatic sync: asks to scan
+ok    scan ask: reaches the open device once, with what, who and the seconds left ({t, id, for, by, left})
+ok    scan ask: sent again on a session that opens, the same id is not taken twice
+ok    scan ask: a device back later gets it, with what it has left
+ok    scan ask: one with a second or less left, or for anything else, is ignored
+ok    scan ask: its end reaches every open device (scan_ask_end)
+ok    scan ask: once ended, not sent again
+ok    scan ask: one that comes after its end is not taken
+-- automatic sync: asks to scan over tailcat (dials recorded)
+ok    relay: each own device's address is dialled, one that has not taken it again every 10 s (here 0.2 s), none once taken
+ok    relay: one dial in flight per device, each with the seconds left
+ok    relay: its end goes once to each address, no retries, and the ask is not sent again
+ok    relay: a device that does not answer is tried while the ask is open (5 tries), then only the end
+-- automatic sync: code pieces
+ok    codes: a piece goes to the open device, once
+ok    codes: arrival alone is not acknowledged
+ok    codes: sent again before it is shown: no second ask, no acknowledgement
+ok    codes: shown, the Mac acknowledges with its roster id ({t, id, device})
+ok    codes: shown on one device, it still waits for the other
+ok    codes: sent again after it was shown: acknowledged again, no ask
+ok    codes: a device back later still gets it
+ok    codes: and until it shows it, it is still sent
+ok    codes: done once every other device has shown it
+ok    codes: and not sent again
+ok    codes: another Get sends a new piece
+ok    codes: an acknowledgement without device (an older app) ends it
+ok    codes: sent without a known roster, any acknowledgement ends it
+ok    codes: a whole code is never sent
+ok    codes out: a fill leaves at most 3 pieces, never a shared login's
+ok    codes out: and posts a Darwin notification for the app (1)
+ok    codes out: each with its site and the code_piece totp
+ok    codes out: the app takes them, and the file is deleted
+ok    codes out: sent as after a Get, each kept until shown
+ok    codes out: under the ids the extension gave them
+ok    codes out: at most 10 kept
+ok    codes out: older than the keep time, dropped
+ok    codes out: nothing left: nothing taken
+ok    code back: the extension's piece keeps its ask for the code through the container
+ok    code back: the piece arrives marked, under its id
+ok    code back: the asking device waits; an id it never sent is unknown
+ok    code back: shown there, the piece is acknowledged
+ok    code back: Send code makes the code from the whole secret
+ok    code back: the code reaches the device that asked, after the acknowledgement (1)
+ok    code back: given, with the seconds it has left
+ok    code back: only the code goes back, never a secret
+ok    code back: a piece alone gives no code
+ok    code back: not for a piece sent without the ask
+ok    code back: Deny there tells the device that asked
+ok    code back: a 60 s code's next one lasts its 60 s
+ok    cvv: two devices' Gets arrive as Show CVV, and neither has it yet
+ok    cvv: a piece is never sent back
+ok    cvv: Show CVV answers the piece shown
+ok    cvv: a cut session carries none
+ok    cvv: once it is back, it shows on the device that asked, and on no other
+ok    cvv: sent to that device only
+ok    cvv: a new Get asks again
+ok    both: not shown there yet
+ok    both: Show code answers the device that asked
+ok    both: the code shows there too, with its seconds left
+ok    both: and runs out
+ok    both: never the secret
+ok    code in: the extension finds the code left for its piece, and only that one
+ok    code in: about to run out, the next period's code is used
+ok    code in: both spent, none
+ok    code in: a decline is kept as one, beside the others
+-- automatic sync: Bonjour
+ok    Bonjour: an automatic host is found by its auto=1 record, named by 16 random hex characters
+ok    Bonjour: a locked device syncs with the host it found
+ok    and its "Synced" line says local
+-- automatic sync: a locked device of the vault
+ok    the Mac and the phone are unlocked and linked
+ok    a locked device keeps its main vault's roster beside it (public keys only)
+ok    the locked device has a save waiting in its inbox
+ok    news: it keeps the id its save will have (as a login, and its own), and its record id
+ok    it is an unsynced change with its note, and the reminder counts the same (1)
+ok    before it syncs, the locked device has nothing new
+ok    the locked device gets a device package, with no question asked
+ok    no approval during the session
+ok    news: the package says how many changes the other devices made (1), its own save not among them
+ok    news: the list names the login the other device added (["auto-new.example add"])
+ok    news: its own save is not in the list
+ok    news: one approval for the list
+ok    inbox: one check opens what arrived and what waits (1, 0)
+ok    inbox: one approval for both lists
+ok    the inbox items the host took are deleted
+ok    their notes went with them: nothing is unsynced, and nothing to remind about
+ok    its inbox save reached the vault
+ok    and the owner's linked phone has it too
+ok    the host records the device's last sync (Settings)
+ok    its next Get opens the package and finds the new login, under the Get's one approval
+ok    the package is deleted once used
+ok    and its own save is still found
+ok    a change on the host sends a new package
+ok    news: and one more change (2)
+ok    news: and one more note for the list
+ok    and the next Get finds it
+ok    recent: the new logins send a package
+ok    recent: a Recent change alone sends a new package
+ok    recent: the locked device's Get lists the one opened elsewhere first, then the one added after it, both marked ([("ann", true), ("bob", true)])
+ok    codes: a login with a code sends a new package
+ok    codes: the locked device's package holds its own piece (device 3), which alone gives no code
+ok    scan ask: over a locked device's session, once, and its end (scan_ask, scan_ask_end)
+ok    codes: after its Get the locked device sends its piece over the open session (code_piece)
+ok    codes: arrival alone is not acknowledged, and it shows once (1 waiting)
+ok    codes: once shown there, the acknowledgement (no roster: any device) ends the resending
+ok    codes: Show code on the locked device joins its piece with the Mac's, under one approval
+ok    codes: its own piece twice, or another login, is no code
+ok    codes: a whole code is never sent
+-- a member asking for a code: two locked devices
+ok    locked: the ask reaches the device the member reached
+ok    locked: Send code sends this device's piece to the vault's other device
+ok    locked: code_piece carries "ask":{id, member}
+ok    locked: one device alone gives no code
+ok    locked: the other device shows "Send Mia the 2FA code?", not a plain Show code
+ok    locked: its Send code joins the two pieces
+ok    locked: the device holding the member's session gives it the code (code_ask_done -> code_give)
+ok    locked: the device that made the code records code_given
+ok    locked: the ask leaves both devices
+ok    locked: the piece is acknowledged once used
+ok    an old package is deleted and changes nothing
+ok    a package stored for another main vault is deleted unopened
+ok    the guest ends its sessions (bye) when it goes to the background
+ok    a sync with nothing new shows the same "Synced"
+ok    nothing changed: device_same, no package stored
+-- automatic sync: a member
+ok    a newly shared login is not on the member yet
+ok    the member's save is its one unsynced change
+ok    the member gets an update without scanning; the package is stored, not opened
+ok    it shows "Updated <time>"
+ok    its save reached the owner and left its inbox
+ok    with its note: the member has nothing unsynced
+ok    on share_done the owner records Last connected and Up to date
+ok    the member's next Get opens it under its own approval and finds the shared login
+ok    the package is taken and deleted
+ok    a change to what is shared sends a new package
+ok    one update for the change
+ok    recording that the member took it sends no other (2 updates)
+ok    a later package with older content (lower version) does not replace the waiting one (version 146)
+ok    nor does one of the same version and seq
+ok    and the member's next Get has it
+-- automatic sync: a shared file
+ok    the file shared before came with the share code's session
+ok    a file newly shared: its blob comes on the open session (blobs in share_package, blob_want), with no Get
+ok    share_done goes once the blob is whole; the package waits, stored and not opened
+ok    a file that is not shared does not come, and nothing goes into the device's own blob store
+ok    the host gives a member only a blob in sharedBlobs (blob_none for one it merely holds)
+ok    the member's next Get finds the file and opens it to the same bytes
+ok    accepting that package keeps both shared files' blobs
+ok    no longer shared: a new package waits; the blob stays until a Get opens it
+ok    the Get that opens the package deletes the blob it no longer names
+ok    a package accepted by the AutoFill extension: the app drops the blobs it no longer names
+-- automatic sync: a member asks for a code
+ok    asks: a shared login with a code sends a new package
+ok    asks: the member's Get says only the owner has its code
+ok    asks: the browser's query says ownerCode:true for it, and no totp
+ok    asks: the ask reaches the unlocked owner over the open member session (code_ask), with the member's name
+ok    asks: Send code on the unlocked owner
+ok    asks: the member gets the code (code_give)
+ok    asks: code_given (site, member) is recorded
+ok    asks: a second ask reaches the owner
+ok    asks: Decline: the member hears code_declined
+ok    asks: a shared login without a code: dropped, no answer
+ok    asks: the member's session with the unlocked owner ends
+ok    asks: codeLogins come with device_package / device_same and are kept beside members
+-- automatic sync: asks to scan by a scan-only connection
+ok    scan-only: a scan ask reaches a locked host it has no session with
+ok    scan-only: and an unlocked host
+ok    scan-only: the same id again is not taken twice
+ok    scan-only: scan_ask_end reaches both the same way
+ok    scan-only: a member's scan ask is not taken
+ok    scan-only: a code piece goes on a connection of its own
+ok    scan-only: a code piece from an AutoFill sheet shows on a locked and an unlocked host
+ok    scan-only: the same piece again shows once, and a member's is not taken
+ok    scan-only: a piece that asks for the code back arrives so, on an unlocked and a locked host
+ok    scan-only: Send code goes back over the sheet's own connection
+ok    scan-only: and so does Deny
+ok    scan-only: a connection that comes after Send code gets the code at once
+ok    relay targets: a locked device dials the addresses kept beside its roster, not its own
+ok    relay targets: an unlocked device dials the addresses in its slot, not its own
+ok    relay targets: a member dials none of its owner's devices
+ok    scan-only: an ask goes to each host seen, once, and to one that appears while it is open, with what it has left
+ok    scan-only: its end goes to the hosts seen now; once ended, a host that appears gets nothing
+ok    asks: a locked owner takes the ask from share_hello
+ok    asks: share_held with the ask keeps the session open
+ok    asks: a locked Send code (one check each): its own piece alone, or joined with another device's piece
+ok    asks: the joined code goes
+ok    asks: the member gets it from the locked host's session
+ok    asks: answered, the session closes
+ok    asks: a locked owner drops an ask for a login not in codeLogins: share_held, closed
+ok    the member connects to the owner again
+-- automatic sync: the decoy, a stranger, a QR meanwhile
+ok    a stranger is refused at the handshake, nothing shown
+ok    while a QR is hosted, automatic connections are refused
+ok    a removed member gets share_removed and leaves ("No longer shared")
+ok    its shared logins are gone
+ok    and its shared files
+ok    the Mac and the phone are in the decoy vault
+ok    a real member of a host in its decoy is not pinned there: nothing shown
+ok    and keeps its membership, quick store and saves
+ok    a real locked device gets sync_none and sees the usual "Synced"
+ok    and keeps its saves; no package
+ok    the decoy took nothing in
+-- automatic sync: two unlocked devices link
+ok    the Mac unlocks with the phone
+ok    the phone locks; the Mac stays unlocked
+ok    a QR unlock still works while automatic sync runs
+ok    the higher device id does not connect at once
+ok    the lower id connects at once and the two unlocked devices link
+ok    scan ask: over a link, once, and its end (scan_ask, scan_ask_end)
+ok    codes: a piece sent after a browser Get goes over the link between two unlocked devices
+ok    codes: shown there, its acknowledgement comes back over the link
+ok    the higher id, after its wait, finds the link and does not connect
+ok    the higher id links after its wait when no link exists by then
+ok    a change on the Mac reaches the phone over the automatic link, and the phone's QR peer
+ok    and the Mac gets what the phones had
+ok    an already linked device does not connect again
+-- daily reminder: saves not synced yet
+ok    the reminder's text, one and many
+ok    a save at 09:00 is reminded at 10:00 the next day (12 hours old), then daily
+ok    a save from 20:00 the evening before is reminded at 10:00
+ok    never in the past: the next 10:00
+ok    an empty inbox reminds nothing
+ok    an owner device with saves waiting is reminded, counting them without an approval
+ok    the setting turns it off
+ok    and on again (the default)
+ok    a device with a membership is not reminded
+all checks passed

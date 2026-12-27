@@ -1245,6 +1245,21 @@ the paste NOT run: on Cmd+V the toolkit reads the general clipboard and `BLOOD_U
 pastes (the report names the small change). `motion.sh broken`: 7 of 8 at both commits: `forgets-too-late` not
 noticed, as `secret_residue_tests` returns at once unless on Linux.
 
+**82** (Mac, 27 Dec about 14:00 UTC, main `d01d1af4` built fresh, toolkit `4b4cde86`): `road-mac-3.md` and folder.
+(a) **Three devices: 169 and 0 in all 5 runs, no hang** (this afternoon 3 of 5 hung). C's lock to its `drop`, ms
+(renamed, made on three, two with one added): 63, 65, 175; 287, 433, 161; 169, 61, 60; 138, 67, 66; 62, 645, 160: 6
+of 15 at or under 66 ms, none hung (this afternoon 3 of 7 that short did). Not proof the two mends are the cause: the
+old build was not rerun as a control, and two of the three earlier hangs were at 54 and 58 ms, below today's
+shortest. The 1 s wait was not needed.
+(b) `harness-type.patch` applies at 3f6bfc16 and compiles (Debug, arm64, a scratch copy, its own bundle id). `strings
+VultiHarness | grep -c '_vulti\._tcp'`: **0** (without the patch 1); `_vbharness._tcp` is in the program. CARE: shown
+for Debug only: an optimised Swift build may keep text of 15 bytes or less inside the code where `strings` cannot see
+it: a 0 from a Release build alone proves nothing. One `--auto` run: 474 ok, 0 FAIL; `dns-sd` on `_vbharness._tcp`
+saw one instance with a random name; its sockets used this Mac's own addresses only, never port 47823. A browse of
+`_vulti._tcp` was not made (the released app is open and may announce it itself).
+(c) `nearby-copies.patch` applies; with it 26 of 26 broken copies are caught, exit 0; without it 19 of 21, exit 1
+(two copies had gone stale, not one; the patch mends both).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

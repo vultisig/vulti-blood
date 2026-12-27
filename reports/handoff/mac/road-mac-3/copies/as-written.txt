@@ -1,0 +1,21 @@
+lost with the first network: caught
+a loss told of one never found: caught
+found without an address: caught
+the same told again: caught
+only the first network's addresses: caught
+an address that went stays: caught
+a link-local address without its network: caught
+the system's own scope passed over: caught
+the resolved question left open: nothing was changed
+a question of an instance that went left open: caught
+no IPv6 taken for a failure: caught
+a refusal not told: caught
+a dead service not told: caught
+sockets left open after a failure: caught
+a name given up told as up: caught
+no end to the instances: caught
+one that answers pushed out: nothing was changed
+no end to the addresses: caught
+a flood opens every socket at once: caught
+an old answer taken for a new question's: caught
+the computer's name instead of none: caught

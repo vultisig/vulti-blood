@@ -1,0 +1,17 @@
+7c7
+< k=0; jobs=$(getconf _NPROCESSORS_ONLN)
+---
+> k=0; jobs=4
+27c27,32
+< one "the resolved question left open" 's/^                closed.push(op)$//'
+---
+> one "only the first port believed" 's/^                \/\/ Not there now; it may come\.$/                closed.push(op); o.seen[i].resolve = .None/'
+> one "another port passed over" 's/ \&\& o\.seen\[i\]\.port == port//'
+> one "the old port's question left open" 's/^                if o\.seen\[i\]\.lookup is \.Some(l) { closed\.push(l) }$//'
+> one "the same port asked for again" 's/^                if o\.seen\[i\]\.lookup is \.Some(_).*$//'
+> one "a new text passed over" 's/^                o\.seen\[i\]\.txt = txt\.clone()$/                if o.seen[i].port == 0 { o.seen[i].txt = txt.clone() }/'
+> one "one whose new port has no address yet pushed out" 's/!o\.is_told(o\.seen\[i\]\.name)/o.seen[i].at.is_empty()/'
+35c40
+< one "one that answers pushed out" 's/if idle is .None \&\& o.seen\[i\].at.is_empty() {/if idle is .None {/'
+---
+> one "one that answers pushed out" 's/if idle is .None \&\& !o.is_told(o.seen\[i\].name) {/if idle is .None {/'
