@@ -1,0 +1,59 @@
+/// Unlock on a device with no vault: create one with the name just typed (`CreateVaultConfirm`).
+namespace app.no_vault_tests
+
+const T0: u64 = 1766700000
+const NAME: str = "blood test one"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+
+test "Unlock finds no vault here: one is made of the name just typed, typed once more" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0) } {
+            let s = app.App.new(app.words.Words.english())
+            s.now = T0
+            s.load()
+            let w = app.walk.Walk.new(move s, "")
+            w.send(.AskUnlock)
+            assert w.type_into("Vault name", NAME) == "" && w.press("Unlock") == ""
+            w.settle()
+            assert w.s.screen == .NoSuchVault
+            let t = seen(mut w)
+            assert t.contains("AXHeading No vault on this device") && t.contains("AXStaticText Create one with that name? Choose your setup") && t.contains("AXButton Scan instead") && t.contains("AXButton Cancel")
+            // Nobody is told the name.
+            assert !t.contains(NAME)
+
+            assert w.press("This computer, a picture key and a QR code") == ""
+            let u = seen(mut w)
+            assert u.contains("AXHeading Type the name again") && u.contains("AXStaticText This name can't be recovered") && u.contains("AXButton Create vault (disabled)") && !u.contains(NAME)
+            // The cursor is in the field.
+            assert w.scene.focused() == w.s.field_id(app.AGAIN)
+            assert w.type_into("Vault name again", "blood test on") == ""
+            assert seen(mut w).contains("AXStaticText Names don't match") && seen(mut w).contains("AXButton Create vault (disabled)")
+            for size in app.walk.SIZES { w.resize(size.0, size.1); assert w.outside().is_empty() && app.layout.wrong(w) == "" }
+            // Back forgets what was typed again, not the name.
+            assert w.press("Back") == "" && w.s.devices == 0 && w.s.typed[app.AGAIN].is_empty() && w.s.screen == .NoSuchVault
+            assert w.press("This computer, a picture key and a QR code") == ""
+            assert w.type_into("Vault name again", " Blood  test ONE") == "" && w.press("Create vault") == ""
+            w.settle()
+            assert w.s.screen == .EmergencyForm && w.s.step == .Code && w.s.alone.stored.name == NAME
+            w.s.close()
+        }
+    }
+}
+
+test "no vault here: Cancel and Scan instead forget the name, and Create does nothing before a setup and the name again" {
+    for go in ["Cancel", "Scan instead"] {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .NoSuchVault
+        let _ = s.typed[app.NAME].set(NAME)
+        let _ = s.typed[app.AGAIN].set(NAME)
+        let w = app.walk.Walk.new(move s, "")
+        w.send(.Submit)
+        assert w.s.screen == .NoSuchVault && w.s.todo.is_empty()
+        assert w.press(go) == ""
+        assert w.s.typed[app.NAME].is_empty() && w.s.typed[app.AGAIN].is_empty()
+        assert w.s.screen == (if go == "Cancel" { app.Screen.Locked } else { .Scanning })
+    }
+}
