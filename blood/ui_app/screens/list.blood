@@ -280,6 +280,7 @@ fn draw_menu(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                     menu_item(mut v, "photos", s.t("Photos"), false, c, .UploadPhoto)
                     menu_item(mut v, "files", s.t("Files"), false, c, .Sharing { msg: .ChooseImage })
                 } else if s.menu == MENU_NOTE { note_menu(s, mut v, c)
+                } else if s.menu == MENU_FACTOR { factor_menu(s, mut v, c)
                 } else if s.menu == MENU_LABEL {
                     menu_item(mut v, "none", s.t("No label"), s.label.is_empty(), c, .Label { label: "" })
                     for l in vault.LABELS { menu_item(mut v, l, app.listing.label_name(l, list_model.LABEL, s.words), s.label == l, c, .Label { label: l.clone() }) }

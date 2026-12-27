@@ -40,3 +40,6 @@ own uses: never written~app/work.blood~s/^    s.share_uses()$//~a login opened i
 the page says the use that opened it~app/state.blood~s/{ s.used_before.insert(id.clone(), before); s.used_said = .None }/{ s.used_before.insert(id.clone(), s.now); s.used_said = .None }/~when a login was used before
 today and yesterday are hours, not days~app/work.blood~s/said = match app.host.Host.now(.When { .* }).text() {/said = match (if s.now - at < 86400 { "today" } else if s.now - at < 172800 { "yesterday" } else { "" }) {/~days of the calendar
 own uses: none in the decoy~app/work.blood~s/^    if !s.uses_due() { return }$/    if !s.uses_due() || s.open.stored.decoy { return }/~in the decoy what was used
+another two-factor way is not saved~app/work.blood~s/^    e.second_factor = s.factor_now(e.second_factor)$//~another two-factor way
+another two-factor way that was not touched is trimmed~app/screens/factor.blood~s/s.untouched(FACTOR, b.detail)/false/~another two-factor way
+another two-factor way stays for the next form~app/state.blood~s/^    s.factor = ""$//~another two-factor way
