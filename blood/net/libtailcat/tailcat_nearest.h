@@ -24,19 +24,22 @@ extern "C" {
  * config and kept, and derp_map the JSON object that came, or {} if none did. With {} a kept region is used as it is, and without
  * one the call fails.
  *
- * kept: what an earlier call told, as {"region": ..., "region_map": "..."}; NULL or empty if nothing was kept. A region kept from
+ * kept: what an earlier call told, as {"region": ..., "region_map": "...", "silent": ...} ("silent" may be missing); NULL or empty if nothing was kept. A region kept from
  * another map does not count.
  *
  * out: the server, a tc_server of tailcat.h, started; tc_close ends it.
  *
  * choice: JSON, to be freed with tc_free:
- *   {"region": {...}, "region_map": "https://...", "why": "kept", "kept_ms": 41, "near_ms": null}
- *   why       "kept"       the region given. Nothing new to keep.
- *             "switched"   it takes more than 200 ms, and this one at least a third less
+ *   {"region": {...}, "region_map": "https://...", "why": "kept", "kept_ms": 41, "near_ms": null, "silent": null}
+ *   why       "kept"       the region given. Nothing new to keep but "silent".
+ *             "switched"   it takes more than 200 ms, and this one at least a third less; or it is dead: it did not answer at three
+ *                          starts and for an hour, while others did
  *             "chosen"     nothing was kept, or it was of another map
  *             "fell back"  a server did not start on the kept one
  *             "map wanted" see derp_map; nothing runs and there is nothing to keep
  *             After "switched", "chosen" and "fell back" the app keeps region and region_map.
+ *   silent                 how long the kept relay has not answered, for the app to keep as it is and give back in kept; null: what was kept of
+ *                          it is to go. An app that does not keep it stays on a dead relay for ever, as before.
  *   kept_ms, near_ms       what the kept and the nearest relay took to answer an HTTPS request on an open connection; null if not
  *                          measured, or without an answer.
  *

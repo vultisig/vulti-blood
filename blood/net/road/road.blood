@@ -904,7 +904,7 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync
         std.text.zeroize(mut new)
     } else {
         let (area, map) = relay_in(kept)
-        if !area.is_empty() { relay = "{\"region\":$area,\"region_map\":$map}" }
+        if !area.is_empty() { relay = "{\"region\":$area,\"region_map\":$map,\"silent\":${silent_in(kept)}}" }
     }
     let keys = "\"private_key\":\"$key\",\"preshared_key\":\"$psk\""
     let where_ = if !o.area.is_empty() { ",\"region\":${o.area}" } else if !o.map.is_empty() { ",\"derp_map_url\":\"${o.map}\"" } else { "" }
@@ -927,8 +927,10 @@ fn started(net: libtailcat.Net, o: Options, kept: str, token: u64, all: std.sync
     }
     let word = try { std.json.Cursor.new(std.bytes.of_str(why)).str_or("why", "")? } catch { _ => "" }
     let (area, map) = relay_in(why)
-    if (word == "kept" || area.is_empty()) && !made { return (server, "") }
-    (server, if area.is_empty() { "{$keys}" } else { "{$keys,\"region\":$area,\"region_map\":$map}" })
+    // How long the relay has not answered goes with it: after three starts and an hour the library leaves it.
+    let silent = silent_in(why)
+    if (word == "kept" && silent == silent_in(kept) || area.is_empty()) && !made { return (server, "") }
+    (server, if area.is_empty() { "{$keys}" } else { "{$keys,\"region\":$area,\"region_map\":$map${if silent == "null" { "" } else { ",\"silent\":$silent" }}}" })
 }
 
 /// Asks for the map and waits; `{}` if none came, or if it is no JSON object: it goes into the configuration as it is.
@@ -968,6 +970,13 @@ fn keys_in(json: str) -> (str, str) {
 }
 
 /// The relay and the map it is of, each as its JSON; "" without either.
+fn silent_in(json: str) -> str {
+    try {
+        let .Some(s) = std.json.Cursor.new(std.bytes.of_str(json)).opt_field("silent")? else { return "null" }
+        std.bytes.to_str(s.raw()?) ?? "null"
+    } catch { _ => "null" }
+}
+
 fn relay_in(json: str) -> (str, str) {
     try {
         let c = std.json.Cursor.new(std.bytes.of_str(json))

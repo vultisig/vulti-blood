@@ -158,7 +158,7 @@ def rules():
     A = {i: FOUR[str(i)] for i in R}
     right("nothing kept: the nearest", start(), "chosen", A[303], None, (30, 60))
     ok("  three requests on one connection to each, one map; the one to avoid is let alone", (R[303].asked, R[303].probed, R[302].asked, R[302].probed, R[304].met, M.asked) == (3, 1, 3, 1, 0, 1), [(x.asked, x.probed) for x in R.values()])
-    right("  without its own certificate's name nobody is measured", start({"region": A[305], "region_map": URL}), "kept", A[305], None, None)
+    right("  without its own certificate's name nobody is measured", start({"region": A[305], "region_map": URL}), "kept", A[305], None, (30, 60))
     for how in ("chunks", "end"):
         right(f"  the map in another way: {how}", start(), "chosen", A[303], None, (30, 60))
     how = "length"
@@ -181,7 +181,25 @@ def rules():
         ok("  with nothing kept either: no server", s == FAILURE and "no relay map" in c, c)
     how, the_map, R[302].ms = "length", {"Regions": FOUR}, 80
     gone = area(302, "127.0.0.66")
-    right("a kept relay that is gone stays (as in the app: a server starts on it)", start({"region": gone, "region_map": URL}), "kept", gone, None, None)
+    c = right("a kept relay that is gone stays at first", start({"region": gone, "region_map": URL}), "kept", gone, None, (30, 90))
+    now = int(time.time())
+    ok("  and that it did not answer is to be kept", c["silent"]["times"] == 1 and abs(c["silent"]["since"] - now) < 5 and c["silent"]["last"] == c["silent"]["since"], c["silent"])
+    old = lambda **k: {"region": gone, "region_map": URL, "silent": {"since": now - 3700, "last": now - 60, "times": 2, **k}}
+    c = right("  silent three times and for an hour: left for the nearest", start(old()), "switched", A[303], None, (30, 90))
+    ok("  and nothing more is kept of it", c["silent"] is None, c)
+    for what, k in (("for less than an hour", {"since": now - 3000}), ("only twice", {"times": 1}), ("a week ago", {"since": now - 900_000, "last": now - 700_000}), ("by a clock that was set back", {"last": now + 5000})):
+        c = right(f"  silent {what}: it stays", start(old(**k)), "kept", gone, None, (30, 90))
+    c = right("  silent for long, and there it is again: it stays", start({**old(), "region": A[302]}), "kept", A[302], (80, 130), None)
+    ok("  and is not silent any more", c["silent"] is None, c)
+    the_map = {"Regions": {"7": area(7, "127.0.0.66"), "8": area(8, "127.0.0.67")}}
+    c = right("  silent for long, and nobody else answers either, as without a network: it stays", start(old()), "kept", gone, None, None)
+    ok("  and that does not count", c["silent"] == old()["silent"], c["silent"])
+    the_map = {"Regions": FOUR}
+    s, h, c, took = start(old(), conf={**CONF, "derp_map_url": URL, "derp_map": ""}, wanted=True)
+    ok("  the app reads the map: it is wanted", s == OK and h == 0 and c["why"] == "map wanted", c)
+    right("  and with it the dead one is left", start(old(), conf={**CONF, "derp_map_url": URL, "derp_map": the_map}), "switched", A[303], None, (30, 90))
+    for bad_one in (5, "x", None, {"since": "x", "last": -1, "times": 1e9}):
+        right(f"  a silence that is none ({bad_one}): it stays", start({"region": gone, "region_map": URL, "silent": bad_one}), "kept", gone, None, (30, 90))
     right("a kept region no server starts on", start({"region": {**A[302], "RegionID": 0}, "region_map": URL}), "fell back", A[303], (80, 120), (30, 60))
     right("a kept region that is none", start({"region": "x", "region_map": URL}), "fell back", A[303], None, (30, 60))
     the_map = {"Regions": {"7": area(7, "127.0.0.66"), "8": {"RegionID": 0, "Nodes": []}}}
@@ -203,7 +221,7 @@ def patience():
     R[303].ms = None
     A = FOUR["302"]
     right("one relay says nothing: 4 s, and the other", start(), "chosen", A, None, (80, 130), 5)
-    right("the kept one says nothing: 4 s, and it is used", start({"region": FOUR["303"], "region_map": URL}), "kept", FOUR["303"], None, None, 5)
+    right("the kept one says nothing: 4 s, the others are asked, 4 s, and it is used", start({"region": FOUR["303"], "region_map": URL}), "kept", FOUR["303"], None, (80, 130), 9)
     t = l.token(1)
     s, h, c, took = start(token=t)
     ok("a token that ends after 1 s", s == TIMEOUT and took < 1.3, f"{s} {c} {took:.2f} s")
@@ -301,6 +319,13 @@ def in_road(road):
     json.dump({**i, "region_map": "https://elsewhere/"}, open("i5", "w"))
     c, k = one("i5", "i6")
     ok("  a relay of another map: chosen anew", c == a and k == i)
+    gone = {**i, "region": area(302, "127.0.0.66")}
+    json.dump(gone, open("i10", "w"))
+    c, k = one("i10", "i11")
+    ok("  a kept relay that does not answer: it stays, and that is kept with it", c not in ("", a) and k and k["silent"]["times"] == 1 and {x: k[x] for x in gone} == gone, k and k.get("silent"))
+    json.dump({**gone, "silent": {"since": int(time.time()) - 4000, "last": int(time.time()) - 5, "times": 2}}, open("i12", "w"))
+    c, k = one("i12", "i13")
+    ok("  the third time and an hour later: the nearest, and nothing of it is left", c == a and k == i, k and k.get("silent"))
     # The caller reads the map (`m`): asked once, and only where it is needed.
     json.dump(the_map, open("m1", "w"))
     open("m2", "w").write('{"Regions": {}}, "region_id": 7')

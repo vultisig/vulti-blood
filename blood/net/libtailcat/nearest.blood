@@ -303,7 +303,7 @@ fn from_address(h: u64) -> Option<str> needs { std.sys.Clock } {
     } catch { _ => .None }
 }
 
-struct Kept_ { area: Option<str> = .None, map: str = "" }
+struct Kept_ { area: Option<str> = .None, map: str = "", silent: relaymap.Silence = relaymap.Silence {} }
 
 /// `{"region": ..., "region_map": "..."}` as this call gave it, or nothing.
 fn kept_from(json: str) -> Kept_ fails { Bad } {
@@ -317,11 +317,26 @@ fn kept_from(json: str) -> Kept_ fails { Bad } {
         if c.kind()? is .Null { return k }
         while c.next_field()? is .Some(f) {
             let name = f.key_str()?
-            if name == "region" { if !(f.value.kind()? is .Null) { k.area = .Some(std.bytes.to_str(f.value.raw()?) ?? "") } } else if name == "region_map" { if f.value.kind()? is .Str { k.map = f.value.as_str()? } } else { fail invalid("json: unknown field ${js(name)}") }
+            if name == "region" { if !(f.value.kind()? is .Null) { k.area = .Some(std.bytes.to_str(f.value.raw()?) ?? "") } } else if name == "region_map" { if f.value.kind()? is .Str { k.map = f.value.as_str()? } } else if name == "silent" { k.silent = silence_of(f.value) } else { fail invalid("json: unknown field ${js(name)}") }
         }
     } catch { std.json.Bad { .. } => fail invalid("invalid kept region"), e => fail e }
     k
 }
+
+/// As `silence_text` wrote it; anything else is as if there were none.
+fn silence_of(c: std.json.Cursor) -> relaymap.Silence {
+    try {
+        if !(c.kind()? is .Object) { return relaymap.Silence {} }
+        relaymap.Silence { since: count_in(c, "since")?, last: count_in(c, "last")?, times: count_in(c, "times")? }
+    } catch { _ => relaymap.Silence {} }
+}
+
+fn count_in(c: std.json.Cursor, name: str) -> u64 fails { std.json.Bad } {
+    let .Some(v) = c.opt_field(name)? else { return 0 }
+    std.num.parse_u64(std.bytes.to_str(v.raw()?) ?? "") catch { _ => 0 }
+}
+
+fn silence_text(s: relaymap.Silence) -> str { if s.times == 0 { "null" } else { "{\"since\":${s.since},\"last\":${s.last},\"times\":${s.times}}" } }
 
 fn whole(ms: Option<u64>) -> str { if ms is .Some(x) { "$x" } else { "null" } }
 
@@ -346,6 +361,11 @@ fn start_nearest(json: str, kept_json: str, token: u64) -> Got needs { std.sys.C
 fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync.Shared<std.sync.Mutex<Token>>>) -> Got needs { std.sys.Clock, std.sys.Random, Thread, Judge } fails { Bad } {
     let mine: Option<relaymap.Candidate> = if k.area is .Some(r) { try { .Some(relaymap.candidate(std.bytes.of_str(r))?) } catch { _ => .None } } else { .None }
     let rule = relaymap.Choice.new(k.area.is_some() && k.map == url, if mine is .Some(m) { m.id } else { .None })
+    let silent = k.silent.and(std.num.max(std.sys.Clock.wall().ns, 0).to_u64() / 1_000_000_000)
+    if mine.is_some() { rule.doubts(silent.is_long()) }
+    // What is to be kept of it: nothing once it has answered.
+    let quiet = relaymap.Silence {}
+    let missed = false
     let said = relaymap.Said.Nothing
     let map: Vec<relaymap.Candidate> = []
     let near: u64 = 0
@@ -362,6 +382,7 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
                     // It is asked even if its map would have it avoided.
                     one.avoid = false
                     kept_ms = times([one], t)?[0]
+                    if kept_ms.is_none() { quiet = k.silent; missed = true }
                 }
                 said = .Took(kept_ms)
             },
@@ -379,6 +400,12 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
                     near = i
                     near_ms = all[i]
                     said = .Nearest(.Some((map[i].id, all[i] ?? 0)))
+                    if mine is .Some(m) { if missed {
+                        let there = false
+                        for j in 0..map.len() { if map[j].host == m.host && all[j].is_some() { there = true } }
+                        // It was only late: it stays.
+                        if there { quiet = relaymap.Silence {}; said = .Nearest(.None) } else { quiet = silent }
+                    } }
                 }
             },
             .Start(pick) => {
@@ -399,7 +426,7 @@ fn choose(json: str, url: str, theirs: Option<str>, k: Kept_, t: Option<std.sync
             },
             .Done(why) => {
                 let word = match why { .Kept => "kept", .Switched => "switched", .Chosen => "chosen", .FellBack => "fell back" }
-                return Got { n: h, text: "{\"region\":$used,\"region_map\":${js(url)},\"why\":\"$word\",\"kept_ms\":${whole(kept_ms)},\"near_ms\":${whole(near_ms)}}" }
+                return Got { n: h, text: "{\"region\":$used,\"region_map\":${js(url)},\"why\":\"$word\",\"kept_ms\":${whole(kept_ms)},\"near_ms\":${whole(near_ms)},\"silent\":${silence_text(if why is .Kept { quiet } else { relaymap.Silence {} })}}" }
             },
             .GiveUp => fail why_not.clone(),
         }

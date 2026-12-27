@@ -68,6 +68,8 @@ COPIES = [
     ("tc.c", "RTMGRP_IPV4_IFADDR | RTMGRP_IPV6_IFADDR | RTMGRP_IPV4_ROUTE | RTMGRP_IPV6_ROUTE}", "0}", "the system not asked to tell", "changed"),
     ("engine.blood", "        for e in events { if e.token.raw == 4 { listened(mut air) } }\n", "", "the word not heard, and no rest either", "changed"),
     ("engine.blood", "if e is .TooOld { fail Lost { why: TOO_OLD } }", "", "a relay of TLS 1.2 not told", "refused"),
+    ("nearest.blood", "if missed {", "if kept_ms.is_none() {", "one of another map taken for the kept", "nearest"),
+    ("nearest.blood", "if kept_ms.is_none() { quiet = k.silent; missed = true }", "if kept_ms.is_none() { missed = true }", "a start without a network ends the silence", "nearest"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))

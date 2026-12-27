@@ -57,6 +57,18 @@ The map and the relays are checked as every relay is: by the system's roots, or 
 | Clock for the time | the wall clock (`Date`): wrong if it is set meanwhile | monotonic; the hour by the wall clock |
 | `Avoid: 1` | as true | as false |
 
+## A dead relay
+
+Beyond the Swift, whose device stays for ever on a kept relay that is gone. An address names its relay, and the other devices learn a new one only when they meet this device, so a short dropout must not move it.
+
+- A kept relay that does not answer at a start has the others asked. Nobody answers: there is no network, and nothing is counted.
+- Others answer: the device starts on the kept one all the same, and the choice says since when it is silent (`"silent"`), which the app keeps beside the region and gives back. An answer at any later start, also a late one in the same call, wipes that.
+- Silent at three starts, the first and the last at least an hour apart, no two of them more than a week: the nearest is taken, `"why": "switched"`.
+- `road` keeps it by itself (`identity`). `Tailcat.swift.patch` does too now (not compiled). An app that keeps nothing of it behaves as before.
+- **Its limits:** it is looked at when a server starts, so a program that runs for days stays on a dead relay until it starts again. And a start on a silent relay takes up to 4 s more, for the others.
+
+Seen: `live.sh ... nearest`, 84 of 84 on both back ends (13 of them on this), with the road 2 more; the rules in `choice_tests.blood`; 7 broken copies caught. Without `Choice.doubts` the rules are still the Swift's, 22,800 of 22,800.
+
 ## Where the Blood is not the Swift
 
 - Times by the monotonic clock, as asked.
@@ -76,7 +88,7 @@ The map and the relays are checked as every relay is: by the system's roots, or 
 | `checks/net/relaymap/swift.py`: **the Swift's own lines** beside the Blood, both back ends | 22,800 of 22,800 the same. How far that goes: there is no Swift here, so the 20 lines of `startTailcatServer` are taken out of the file and turned into Python line by line, by a table that stops at any line it does not know. Conditions, order and the 200 are the Swift's; what measuring and starting give is made up. Rules 1 to 6, not 7 to 9 |
 | `live.sh ... nearest`, both back ends: relays of 1 to 260 ms and a map server on 127.0.0.x, and Tailscale's own relay | 74 of 74, with the map read by the app and by the road's caller: each `why`, who was asked how often (3 requests, 1 connection), relays and maps that say nothing, are gone, or have another's certificate; tokens; a Go and a Blood client through the relay chosen; no thread or descriptor left after 40, none after a cancel |
 | the same built as for iOS, with a judge | 3 of 3 |
-| Broken copies | `checks/net/relaymap/broken.py` 36 of 36 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 19 of 19 (28 to 46), and the 28 older ones; an unbroken copy passes. At first a hang of the test itself counted as a finding for some; mended, all run again |
+| Broken copies | `checks/net/relaymap/broken.py` 41 of 41 (`broken.txt`; one got through at first, a test was mended), `checks/net/libtailcat/broken.py` 19 of 19 (28 to 46), and the 28 older ones; an unbroken copy passes. At first a hang of the test itself counted as a finding for some; mended, all run again |
 
 Rules 7 to 9 are compared by reading and by the live test, not with the app's code.
 
@@ -91,6 +103,6 @@ Rules 7 to 9 are compared by reading and by the live test, not with the app's co
 
 ## For the owner
 
-1. **A kept relay that is dead is never left, in the app of today.** Rule 5 waits for a start that fails. But a server starts on a relay that is not there, with Go's library as with ours (RAN, `live.sh ... refused`), and one that cannot be measured counts as good (rule 2, whose comment expects the start to tell). So if a kept relay is taken down, that device is not reached over the internet until its region is no longer in use, by hand or a new map URL. Ported as it is, as ordered. A way out: not measurable and another one answers: change.
-2. **Swift and Kotlin choose differently** (table above): which is right? The Kotlin's address can change at every start; the Swift's stays. This call has the Swift's; the Kotlin would have to keep a region to use it.
+1. ~~A kept relay that is dead is never left~~ **decided 2026-12-27 (left to this work), and done**: see "A dead relay".
+2. ~~Swift and Kotlin choose differently~~ **decided 2026-12-27: the Swift's rule.** This call has it. The Kotlin (Android and the desktop app) would have to keep the region and `silent` as the Swift does, and use this call; not written.
 3. A region the library chose itself is kept with number 1, as an address does not carry the number (READ, RAN). Rule 3 then takes the same relay for another one. It costs a start on the same relay.

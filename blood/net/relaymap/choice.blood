@@ -21,7 +21,7 @@ pub enum Pick {
 @derive(Eq, Show, Copy)
 pub enum Why {
     Kept,
-    /// The kept one is slow and another much nearer.
+    /// The kept one is slow and another much nearer; or it is dead (`doubts`).
     Switched,
     /// None was kept, or it is of another map.
     Chosen,
@@ -51,12 +51,34 @@ pub enum Said {
 }
 
 @derive(Copy)
-enum Step { New, Timing, Comparing(u64), Kept, Switching, Choosing, Nearest, Any, Over }
+enum Step { New, Timing, Comparing(u64), Doubting, Kept, Switching, Choosing, Nearest, Any, Over }
 
-pub struct Choice { step: Step, usable: bool, kept_id: Option<i64>, fell: bool }
+pub struct Choice { step: Step, usable: bool, kept_id: Option<i64>, fell: bool, dead: Option<bool> }
 
 /// `kept`: a region was kept, and it is of the map in use. `kept_id`: its number, if it has one.
-pub fn Choice.new(kept: bool, kept_id: Option<i64>) -> Choice { Choice { step: .New, usable: kept, kept_id, fell: false } }
+pub fn Choice.new(kept: bool, kept_id: Option<i64>) -> Choice { Choice { step: .New, usable: kept, kept_id, fell: false, dead: .None } }
+
+/// Beyond the Swift, whose servers stay for ever on a kept relay that is gone (the owner, 2026-12-27): one that does not answer has the others
+/// asked. `dead`: it has not answered for so long now that it is left for one that does (`Silence.is_long`). Without this call the rules are the Swift's.
+pub fn Choice.doubts(mut c: Choice, dead: bool) { c.dead = .Some(dead) }
+
+/// How a kept relay has failed to answer while others did: at starts of this device, none in between that it answered.
+@derive(Eq, Show, Copy)
+pub struct Silence { pub since: u64 = 0, pub last: u64 = 0, pub times: u64 = 0 }
+
+/// Seconds. An address names its relay, and other devices learn a new one only when they meet this one: so not for an hour's trouble.
+pub const DEAD_AFTER: u64 = 3600
+pub const DEAD_TIMES: u64 = 3
+/// Between two starts: what was before it says nothing of now.
+pub const STALE: u64 = 7 * 86_400
+
+/// With one more, now, in seconds of the wall clock. One that was set back, or a long pause, begins anew.
+pub fn Silence.and(s: Silence, now: u64) -> Silence {
+    if s.times == 0 || s.since > s.last || now < s.last || now - s.last > STALE { return Silence { since: now, last: now, times: 1 } }
+    Silence { since: s.since, last: now, times: std.num.min(s.times, 1_000_000) + 1 }
+}
+
+pub fn Silence.is_long(s: Silence) -> bool { s.times >= DEAD_TIMES && s.last >= s.since && s.last - s.since >= DEAD_AFTER }
 
 /// The next thing to do, until `Done` or `GiveUp`. An answer to something else ends it.
 pub fn Choice.next(mut c: Choice, said: Said) -> Do {
@@ -64,12 +86,14 @@ pub fn Choice.next(mut c: Choice, said: Said) -> Do {
         .New => if said is .Nothing { return if c.usable { c.to(.Timing, .TimeKept) } else { c.to(.Choosing, .TimeAll) } },
         .Timing => if said is .Took(t) {
             if t is .Some(ms) && ms > SLOW_MS { return c.to(.Comparing(ms), .TimeAll) }
+            if t.is_none() && c.dead.is_some() { return c.to(.Doubting, .TimeAll) }
             return c.to(.Kept, .Start(.Kept))
         },
         .Comparing(kept_ms) => if said is .Nearest(n) {
             if n is .Some((id, ms)) && much_nearer(ms, kept_ms) && id != c.kept_id { return c.to(.Switching, .Start(.Near)) }
             return c.to(.Kept, .Start(.Kept))
         },
+        .Doubting => if said is .Nearest(n) { return if n.is_some() && c.dead == .Some(true) { c.to(.Switching, .Start(.Near)) } else { c.to(.Kept, .Start(.Kept)) } },
         .Switching => if said is .Started(ok) { return if ok { c.to(.Over, .Done(.Switched)) } else { c.to(.Kept, .Start(.Kept)) } },
         .Kept => if said is .Started(ok) {
             if ok { return c.to(.Over, .Done(.Kept)) }

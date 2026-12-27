@@ -47,23 +47,24 @@ index 69f262c..41f6c9b 100644
  
      /// A share code with an address in it is `qrWithTailcat` under this
      /// fixed name: the real vault's name is not for the other person.
-@@ -499,6 +509,15 @@ final class TailcatNode: @unchecked Sendable {
+@@ -499,6 +509,16 @@ final class TailcatNode: @unchecked Sendable {
          #endif
      }
  
 +    #if canImport(CTailcatNearest)
 +    /// Keeps the region the library chose, and the map it is of, as it told them.
-+    private func keepRegion(_ region: Any, of map: Any) {
++    private func keepRegion(_ region: Any, of map: Any, silent: JSON?) {
 +        guard var j = identity() else { return }
 +        j["region"] = region
 +        j["region_map"] = map
++        j["silent"] = silent
 +        if let d = try? Wire.json(j) { try? secrets.set(account, d) }
 +    }
 +    #else
      /// Keeps (or with nil, drops) the region a start used.
      private func keepRegion(_ region: Any?) {
          guard var j = identity() else { return }
-@@ -506,6 +525,7 @@ final class TailcatNode: @unchecked Sendable {
+@@ -506,6 +526,7 @@ final class TailcatNode: @unchecked Sendable {
          j["region_map"] = region == nil ? nil : Tailcat.relayMapURL
          if let d = try? Wire.json(j) { try? secrets.set(account, d) }
      }
@@ -71,7 +72,7 @@ index 69f262c..41f6c9b 100644
  
      // MARK: server
  
-@@ -557,6 +577,42 @@ final class TailcatNode: @unchecked Sendable {
+@@ -557,6 +578,47 @@ final class TailcatNode: @unchecked Sendable {
          return lock.withLock { _address }
      }
  
@@ -95,6 +96,7 @@ index 69f262c..41f6c9b 100644
 +        var kept: JSON = [:]
 +        if let region = id["region"] { kept["region"] = region }
 +        if let map = id["region_map"] { kept["region_map"] = map }
++        if let silent = id["silent"] { kept["silent"] = silent }
 +        // Empty: the library says when it needs the map, and is asked again with it.
 +        config["derp_map"] = ""
 +        var started = await Self.start(config, kept)
@@ -106,7 +108,11 @@ index 69f262c..41f6c9b 100644
 +        if let c = try? Wire.parse(Data(choice.utf8)), let why = c["why"] as? String {
 +            let ms = { (k: String) in (c[k] as? Int).map { "\($0) ms" } ?? "not measured" }
 +            Log.net("tailcat: relay \(why) (kept: \(ms("kept_ms")), nearest: \(ms("near_ms")))")
-+            if why != "kept", let region = c["region"], let map = c["region_map"] { keepRegion(region, of: map) }
++            // How long the kept relay has not answered goes with it: dead for long, the library leaves it.
++            let silent = c["silent"] as? JSON
++            if why != "kept" || silent != nil || id["silent"] != nil, let region = c["region"], let map = c["region_map"] {
++                keepRegion(region, of: map, silent: silent)
++            }
 +        }
 +        return up(handle, address, ls)
 +    }
@@ -114,7 +120,7 @@ index 69f262c..41f6c9b 100644
      private func startTailcatServer() async -> String? {
          #if canImport(CTailcat)
          guard !disabled, let id = identity() else { return nil }
-@@ -611,14 +667,7 @@ final class TailcatNode: @unchecked Sendable {
+@@ -611,14 +673,7 @@ final class TailcatNode: @unchecked Sendable {
                  let token = try TC.Token(seconds: 20)
                  defer { token.close() }
                  try TC.check { tc_server_start(handle, token.handle, $0) }
@@ -130,7 +136,7 @@ index 69f262c..41f6c9b 100644
                  return (handle, address, ls)
              } catch {
                  Log.net("tailcat: server did not start (\(TC.describe(error)))")
-@@ -636,6 +685,56 @@ final class TailcatNode: @unchecked Sendable {
+@@ -636,6 +691,56 @@ final class TailcatNode: @unchecked Sendable {
          } else if keep, let region {
              keepRegion(region)
          }
@@ -187,7 +193,7 @@ index 69f262c..41f6c9b 100644
          lock.withLock {
              server = handle
              _tc = address
-@@ -646,10 +745,8 @@ final class TailcatNode: @unchecked Sendable {
+@@ -646,10 +751,8 @@ final class TailcatNode: @unchecked Sendable {
          acceptLoop(ls[0]) { [weak self] conn in self?.acceptedQR(conn) ?? conn.close() }
          acceptLoop(ls[1]) { [weak self] conn in self?.acceptedSync(conn) ?? conn.close() }
          return address

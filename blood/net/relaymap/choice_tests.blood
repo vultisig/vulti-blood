@@ -11,7 +11,11 @@ fn text(d: relaymap.Do) -> str {
 
 /// `fails`: which starts do not work, by the first letter of k(ept), n(ear), a(ny).
 fn run(kept: bool, kept_ms: Option<u64>, near: Option<(Option<i64>, u64)>, fails: str) -> str {
-    let c = relaymap.Choice.new(kept, .Some(301))
+    walk(relaymap.Choice.new(kept, .Some(301)), kept_ms, near, fails)
+}
+
+fn walk(move how: relaymap.Choice, kept_ms: Option<u64>, near: Option<(Option<i64>, u64)>, fails: str) -> str {
+    let c = move how
     let said = relaymap.Said.Nothing
     let out = ""
     for _ in 0..12u64 {
@@ -51,6 +55,36 @@ test "a kept relay stays unless it is slow and another is a third faster" {
     // It is itself the nearest, and quicker this time; one without a number is another.
     assert run(true, .Some(900), near(301, 1), "") == looked
     assert run(true, .Some(900), .Some((.None, 1)), "") == left
+}
+
+test "one that does not answer has the others asked, and is left once it is dead and another answers" {
+    let go = [(false, near(302, 5), "", "kept?, all?, start kept, = kept"), (true, near(302, 5), "", "kept?, all?, start near, = switched"),
+              (true, .None, "", "kept?, all?, start kept, = kept"), (true, near(302, 5), "n", "kept?, all?, start near, start kept, = kept"),
+              (false, near(302, 5), "k", "kept?, all?, start kept, all?, start near, = fell back")]
+    for (dead, n, fails, want) in go {
+        let c = relaymap.Choice.new(true, .Some(301))
+        c.doubts(dead)
+        assert walk(move c, .None, n, fails) == want
+        // One that answers is as ever, however long it was silent before.
+        let d = relaymap.Choice.new(true, .Some(301))
+        d.doubts(dead)
+        assert walk(move d, .Some(200), near(302, 1), "") == "kept?, start kept, = kept"
+    }
+}
+
+test "how long is dead: three starts and an hour, without a week's pause or a clock set back" {
+    let s = relaymap.Silence {}
+    assert !s.is_long()
+    s = s.and(1000)
+    s = s.and(1000 + 7200)
+    assert s.times == 2 && !s.is_long()
+    s = s.and(1000 + 7201)
+    assert s.is_long() && s.since == 1000
+    let quick = relaymap.Silence {}.and(0).and(1).and(3599)
+    assert quick.times == 3 && !quick.is_long() && quick.and(3600).is_long()
+    assert s.and(8201 + relaymap.STALE).is_long() && s.and(8202 + relaymap.STALE) == relaymap.Silence { since: 8202 + relaymap.STALE, last: 8202 + relaymap.STALE, times: 1 }
+    assert s.and(8200).times == 1 && !relaymap.Silence { since: 9, last: 5, times: 9 }.is_long() && relaymap.Silence { since: 9, last: 5, times: 9 }.and(10).times == 1
+    assert relaymap.Silence { since: 1, last: 9000, times: std.u64.MAX }.and(9001).times == 1_000_001
 }
 
 test "none kept, or of another map" {
