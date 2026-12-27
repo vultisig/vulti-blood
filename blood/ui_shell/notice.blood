@@ -4,6 +4,9 @@
 /// any program can send it.
 namespace ui_shell.notice
 
+/// macOS's own notice that the network may be another one (`kNotifySCNetworkChange`, <notify_keys.h>): several in a second when Wi-Fi goes or comes.
+pub const NETWORK: std.ffi.CStr = c"com.apple.system.config.network_change"
+
 extern service Sys {
     priv fn register(name: std.ffi.CStr, mut fd: i32, flags: i32, mut token: i32) -> u32 = "notify_register_file_descriptor"
     priv fn cancel(token: i32) -> u32 = "notify_cancel"

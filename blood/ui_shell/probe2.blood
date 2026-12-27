@@ -251,6 +251,23 @@ fn shared(what: str) needs { std.sys.Stdio, std.sys.Fs, std.sys.FsSys, std.os.Li
 }
 fn mode_of(path: str) -> u64 needs { std.sys.Fs } { try { std.sys.Fs.stat(path)?.mode.to_u64() & 0o777 } catch { _ => 0 } }
 
+/// For a minute, while a person switches Wi-Fi off and on: when macOS tells of the network, by the notice that the app's road waits on.
+fn network() needs { std.sys.Stdio, ui_shell.notice.Sys, std.sys.Clock, std.os.Libc } {
+    let .Some(w) = ui_shell.notice.watch(ui_shell.notice.NETWORK) else { say("the watch is set up", false); return }
+    say("the watch is set up", true)
+    say("a notice came before anything was done (must be no)", w.came())
+    std.sys.Stdio.eprintln("now switch Wi-Fi off, wait ten seconds, and on again; a minute from now this ends")
+    let began = std.sys.Clock.wall().ns
+    let times: u64 = 0
+    while std.sys.Clock.wall().ns - began < 60_000_000_000 {
+        let p = std.os.poll_batch(w.fd(), std.os.POLLIN)
+        let _ = std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 1000) ?? 0
+        if w.came() { times += 1; std.sys.Stdio.eprintln("told after ${(std.sys.Clock.wall().ns - began) / 1_000_000} ms") }
+    }
+    say("macOS told of it at least twice", times >= 2)
+    w.end()
+}
+
 fn heard() needs { std.sys.Stdio, ui_shell.notice.Sys, ui_shell.asker.Processes, std.os.Libc } fails { std.os.Errno } {
     match move ui_shell.notice.watch(c"org.vulti.blood.probe.codes") {
         .Some(w) => {

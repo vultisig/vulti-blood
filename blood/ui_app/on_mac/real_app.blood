@@ -13,7 +13,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     if home.is_empty() { say("no home folder"); return 3 }
     provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.words.Cf
-        ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Swift, ui_keys.Keys.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, app.keys_mac.Touch, ui_shell.shared.Accounts, std.sys.FsSys
+        ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Swift, ui_keys.Keys.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, app.keys_mac.Touch, ui_shell.shared.Accounts, ui_shell.notice.Sys, std.sys.FsSys
     } {
         // As `watched` asks, but before a key or a file is touched.
         if !app.own_name.may_start(ui_shell.app.identifier()) { say("this program is for a bundle of the identifier ${app.own_name.ID}: it does not start"); return 3 }
@@ -30,7 +30,12 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let store = app.keys_mac.own()
             let held = app.net_identity.read(store)
             defer held.wipe()
-            match move (try open_road(way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text))) {
+            let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+            // macOS tells of another network, so the road need not look every five seconds. The road alone reads it, until it is closed.
+            let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
+            defer { if move changes is .Some(w) { w.end() } }
+            o.changes = if changes is .Some(w) { w.fd() } else { -1 }
+            match move (try open_road(move o)) {
                 .Ok(way) => {
                     let r = move way
                     let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }

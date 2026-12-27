@@ -347,6 +347,7 @@ for w in apple jobs files shared notice others words; do echo "== $w"; $B $w; ec
 | `files` | yes, but no on the five "(must be no)" lines | what macOS shows as one file, bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
 | `shared` | yes, but no on the two "(must be no)" lines | a file that the accounts of this Mac share, whose it is, no link followed. In `/Users/Shared/Vulti Blood Probe`, which it takes away again. Another account: below |
 | `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
+| `network` | **a person, or `networksetup -setairportpower <en0> off` and `on`:** yes, no on the "(must be no)" line, "told after … ms" soon after each switch, yes | macOS tells of another network, by the notice the app's road waits on since 27 December. Then the same with the real app open and a device linked: `log` and the screen must show it back within a second or two of the network, not after five |
 | `others` | your browsers; Finder yes; nobody's program no; the extension "unknown" or "no" | reads only |
 | `words` | see below | dates, sizes, numbers |
 
