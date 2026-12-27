@@ -115,27 +115,27 @@ pub fn draw_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.section(mut v, "export", "", c) { mut v =>
             if s.sharing.file_count > 0 {
                 switch_row(s, mut v, "files", s.t("Include files"), s.words.count(s.sharing.file_count, "{0} files, {1}", [file_size(s.sharing.file_bytes)]), s.sharing.with_files, true, c, .Sharing { msg: .WithFiles })
-                app.look.rule(mut v, "r files", c)
+                row_rule(mut v, "r files", c)
             }
             if alone {
                 words_row(mut v, "last", s.last_backup(k), c.dim)
-                app.look.rule(mut v, "r last", c)
+                row_rule(mut v, "r last", c)
                 if k.auto is .Some(a) {
                     words_row(mut v, "to", s.words.with("Backs up to “{0}” after every change, replacing the last backup.", [s.kept_folder()]), c.dim)
-                    app.look.rule(mut v, "r to", c)
-                    if s.sharing.auto_failed { words_row(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), c.review); app.look.rule(mut v, "r failed", c) }
+                    row_rule(mut v, "r to", c)
+                    if s.sharing.auto_failed { words_row(mut v, "failed", s.t("Automatic backup failed. Choose the folder again."), c.review); row_rule(mut v, "r failed", c) }
                     row_button(s, mut v, "change", "Change backup folder…", .Link, on, c, .Sharing { msg: .AutoFolder })
-                    app.look.rule(mut v, "r change", c)
+                    row_rule(mut v, "r change", c)
                     row_button(s, mut v, "stop", "Stop automatic backup", .Link, on, c, .Sharing { msg: .AutoStop })
                 } else { row_button(s, mut v, "auto", "Back up automatically…", .Link, on, c, .Sharing { msg: .AutoFolder }) }
-                app.look.rule(mut v, "r auto", c)
+                row_rule(mut v, "r auto", c)
             }
             row_button(s, mut v, "save", "Save encrypted backup…", .Link, on, c, .Sharing { msg: .Backup })
-            app.look.rule(mut v, "r save", c)
+            row_rule(mut v, "r save", c)
             row_button(s, mut v, "restore", "Restore from backup…", .Link, on, c, .Sharing { msg: .Restore })
-            app.look.rule(mut v, "r restore", c)
+            row_rule(mut v, "r restore", c)
             row_button(s, mut v, "csv", "Export passwords as CSV…", .Link, on, c, .Sharing { msg: .AskCsv })
-            if !s.sharing.said.is_empty() { app.look.rule(mut v, "r csv", c); words_row(mut v, "said", s.sharing.said, c.dim) }
+            if !s.sharing.said.is_empty() { row_rule(mut v, "r csv", c); words_row(mut v, "said", s.sharing.said, c.dim) }
         }
         footer(mut v, "what", s.t("A backup is encrypted. It opens only in this vault, unlocked with two of your devices. Restoring adds what is missing and never undoes a newer change."), c)
         apart(mut v, "before keys")

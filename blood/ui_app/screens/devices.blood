@@ -32,19 +32,19 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let lost = s.lost_devices()
     app.look.section(mut v, "devices", s.t("This vault"), c) { mut v =>
         v.row("name", ui.Box { h: .Fixed { pt: 36.0 }, gap: 10.0, align: .Center }) { mut v =>
-            app.look.say(mut v, "label", s.t("Name"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            app.look.say(mut v, "label", s.t("Name"), app.look.BODY, ui.FACE_REGULAR, c.word)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 150.0), app.look.BODY, ui.FACE_REGULAR, c.soft)
+            app.look.say(mut v, "value", app.look.fit(mut v, s.open.stored.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 150.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
             say_button(s, mut v, "edit", "Edit", .Link, true, c, .Sharing { msg: .Page { page: .Rename } })
         }
         for d in s.device_rows() {
             let when = if d.this { s.t("This device") } else if d.synced_at is .Some(at) { s.words.with("Synced {0}", [app.devices.ago(s.words, at, s.now)]) } else { s.t("Not synced yet") }
-            app.look.rule(mut v, "r${d.id}", c)
+            row_rule(mut v, "r${d.id}", c)
             v.row("d${d.id}", ui.Box { min_h: 36.0, gap: 10.0, align: .Center }) { mut v =>
-                app.look.say(mut v, "label", app.look.fit(mut v, d.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 190.0), app.look.BODY, ui.FACE_REGULAR, c.text)
+                app.look.say(mut v, "label", app.look.fit(mut v, d.name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 190.0), app.look.BODY, ui.FACE_REGULAR, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.soft)
+                app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.dim)
                 v.decorative()
             }
             v.describe_combined()
@@ -52,9 +52,9 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
         }
         app.system.cosigner_rows(s, mut v, c)
-        app.look.rule(mut v, "rk", c)
+        row_rule(mut v, "rk", c)
         plain_row(mut v, "keys", s.t("Key storage"), s.t(if s.sharing.enclave { "Secure Enclave" } else { "Software" }), c)
-        app.look.rule(mut v, "ra", c)
+        row_rule(mut v, "ra", c)
         opens(mut v, "activity", "clock.arrow.circlepath", s.t("Activity"), s.t("Unlocks, Gets and changes, on each device"), c, .Items { msg: .Page { page: .Activity } })
     }
     app.look.section(mut v, "add", "", c) { mut v => v.row("row", ui.Box { h: .Fixed { pt: 52.0 }, align: .Center }) { mut v =>
