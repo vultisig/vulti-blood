@@ -1,0 +1,12 @@
+diff --git a/blood/ui_app/screens/d_note.blood b/blood/ui_app/screens/d_note.blood
+index 092aef6c..3e9c3ab3 100644
+--- a/blood/ui_app/screens/d_note.blood
++++ b/blood/ui_app/screens/d_note.blood
+@@ -215,7 +215,6 @@ fn keep_note(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
+ /// The page is left (`leave`).
+ fn left_note(mut s: App, move note: Note) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+     let n = note
+-    defer n.wipe()
+     if !s.open.there() { return }
+     let t = n.with_text()
+     defer std.text.zeroize(mut t)

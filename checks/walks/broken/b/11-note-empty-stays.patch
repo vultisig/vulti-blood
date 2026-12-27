@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/screens/d_note.blood b/blood/ui_app/screens/d_note.blood
+index 092aef6c..ce398f5b 100644
+--- a/blood/ui_app/screens/d_note.blood
++++ b/blood/ui_app/screens/d_note.blood
+@@ -219,7 +219,7 @@ fn left_note(mut s: App, move note: Note) needs { app.device.Disk, key_shares.Vc
+     if !s.open.there() { return }
+     let t = n.with_text()
+     defer std.text.zeroize(mut t)
+-    if no_words(t) {
++    if false {
+         let ids = n.added.clone()
+         if s.entry(n.id) is .Some(i) { delete_note(mut s, i, ids) } else { drop_pictures(mut s, ids, n.id) }
+         return

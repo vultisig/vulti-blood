@@ -17,7 +17,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. A bot's ask, Allow and the sealed grant run over a member's real session in a test. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs with the site's screenshots (fetched when their page is on; no real one was), Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
-| 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is the toolkit's `v.rich_editor`: click, selection, undo, input methods, and every look inside a line, in the Swift's points and colours |
+| 107-110 Notes | built, against difference 17 (spelling, Services, Look Up, a right-click menu, dragging selected text): a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is the toolkit's `v.rich_editor`: click, selection, undo, input methods, and every look inside a line, in the Swift's points and colours |
 | 104 Files from other apps | built: dropped on the window or the Dock icon, or opened with the app. One is its form; a folder comes with its folders, 200 at most, hidden files, links and packages left out; locked, one check for all and each waits in the inbox; without a vault they wait in memory |
 | 111, 114 A row's menu, dragging | built, "Add to decoy" and a note's "Show in decoy" too: the system's menu by the right button or a screen reader's action (Share, Move to, Rename, Delete); a file dragged onto a folder or the way up. The signs that stood on the rows in its place are gone |
 | 91 An ID's dates | built: the system's own date field (`sh.date_field`), and where there is none the stand-in |
@@ -36,12 +36,11 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 | | Rows | Number |
 |---|---|---|
-| Built | 91, 104, 114, 131, 149, 172, 173, 175-207, 211, 213, 215-221 | 50 |
+| Built | 91, 104, 107-111, 114, 131, 149, 172, 173, 175-207, 211, 213, 215-221 | 55 |
 | Not offered on a Mac | 16, 174 | 2 |
-| In part | 107-110 | 4 |
 | Not begun | 214 | 1 |
 
-| In part | What it lacks |
+| Built, and yet | What it lacks |
 |---|---|
 | 107-110 Notes | against NSTextView (`notes-editor.md`): spelling, corrections, Services, Look Up, a right-click menu, dragging selected text. No note, picture or input method was seen in a window, nor VoiceOver tried on it |
 

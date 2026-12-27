@@ -1,0 +1,12 @@
+diff --git a/blood/ui_app/core/session.blood b/blood/ui_app/core/session.blood
+index aabcd8c9..a6926172 100644
+--- a/blood/ui_app/core/session.blood
++++ b/blood/ui_app/core/session.blood
+@@ -268,7 +268,6 @@ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) need
+     } }
+     o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
+     // The blobs of deleted files leave this device (VaultOps.swift:106).
+-    for g in o.contents.gone_blobs { app.blobs.remove(g) }
+ }
+ 
+ fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
