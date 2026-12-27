@@ -32,6 +32,8 @@ pub struct State {
     rows: Vec<ui.VList> = []
     rows_room: f32 = 0.0
     minutes: u64 = 60
+    /// The menu of these times is open.
+    picking: bool = false
     /// As they are kept on this Mac. 0: not read yet.
     minutes_kept: u64 = 0
     closed: Closed = Closed {}
@@ -87,6 +89,7 @@ pub enum Msg {
     Filter { change: ui.FieldChange }
     Scroll { by: f32 }
     Minutes { n: u64 }
+    PickMinutes { open: bool }
     Allow
     AllowSite { yes: bool }
     EndAgent
@@ -139,7 +142,8 @@ pub fn on(mut s: app.App, move m: Msg, mut _c: ui.Cmds<app.Msg>) {
         .Tick { what } => on_tick(mut s, what)
         .Filter { change } => if s.system.filter.apply_change(change) is .Changed { lay_rows(mut s, true) }
         .Scroll { by } => if s.system.rows.len() == 1 && std.f32.is_finite(by) { let _ = s.system.rows[0].scroll_by(by) }
-        .Minutes { n } => for t in TIMES { if t.0 == n { s.system.minutes = n } }
+        .Minutes { n } => { s.system.picking = false; for t in TIMES { if t.0 == n { s.system.minutes = n } } }
+        .PickMinutes { open } => s.system.picking = open,
         .Allow => if may_answer(s) && s.system.chosen.len() > 0 { s.todo.push(.System { work: .Allow }) }
         .AllowSite { yes } => if !yes || may_answer(s) { s.todo.push(.System { work: .AllowSite { yes } }) }
         .EndAgent => s.todo.push(.System { work: .EndAgent })
@@ -226,7 +230,7 @@ pub fn filled(mut _s: app.App) { }
 pub fn close(mut s: app.App) { s.system.homes = []; s.system.lapsed = true; s.system.filter = ui.TextField {}; end_all_allowed(mut s); close_bots(mut s); forget_ranges(mut s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Help { paper } => draw_help_page(s, mut v, paper, c), .BotAlways { member } => draw_bot_always(s, mut v, member, c), .BotGrant { id } => draw_bot_grant(s, mut v, id, c) } }
-pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => draw_access(s, mut v, c), .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
+pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) { match t { .AgentAccess => { draw_access(s, mut v, c); if s.system.picking { draw_minutes(s, mut v, c) } }, .AgentSite => draw_site(s, mut v, c), .Steps { browser } => draw_steps(s, mut v, browser, c), .BotAsk => draw_bot_ask(s, mut v, c) } }
 pub fn draw_screen(_s: app.App, mut _v: ui.View<app.Msg>, _t: Screen, _c: app.look.Ink) { }
 
 /// What the group asked the system for (`App.ask`), so that the answer finds its way.

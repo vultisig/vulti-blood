@@ -15,12 +15,14 @@ run() { d=$1; shift; for s in "$@"; do "$app" walk "$d" "$s" > "log/$(basename "
 run base "$R/create.txt"
 for d in main reopen wrong; do cp -R base $d; done
 mkdir none
+# Not "press Unlock": a device with no vault has no such button, in the Swift app either (RootView.swift 883).
+grep -v '^press	Unlock$' "$R/novault.txt" > novault.txt
 # again.txt starts where one login is there: login.txt up to its first save.
 sed '/^compare/q' "$R/login.txt" > first.txt
 run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt" & a=$!
 run reopen first.txt "$R/again.txt" "$R/delete.txt" & b=$!
 run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt" & c=$!
-run none "$R/novault.txt"
+run none novault.txt
 wait $a; wait $b; wait $c
 echo "$(cat log/*.txt | grep -c '^ok  ') lines went well, $(cat log/*.txt | grep -c '^FAIL') did not:"
 grep -H '^FAIL' log/*.txt | sed 's/^log\///' || true

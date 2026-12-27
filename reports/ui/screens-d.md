@@ -26,15 +26,14 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 | | Rows | Number |
 |---|---|---|
-| Built | 175-188, 190-196, 198, 200-205, 211, 213, 215, 218, 220 | 33 |
-| In part | 189, 197, 199, 206, 207, 216, 217, 219, 221 | 9 |
+| Built | 175-188, 190-196, 198-205, 211, 213, 215, 218, 220 | 34 |
+| In part | 189, 197, 206, 207, 216, 217, 219, 221 | 8 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
 |---|---|
 | 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
 | 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
-| 199 Allow an agent | how long is chosen from three links, not from a pop-up button |
 | 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
 | 216, 217 The help window, Docs | the screenshots |
 | 219 Eleven languages | the menus' standard words are provisional in ten languages, one text is in English alone |
@@ -42,7 +41,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.
 
-The walks' two known failures: `nav newnote` in `items.txt` is New Note (107, group B), not built yet; `press Unlock` in `novault.txt` is no fault: a device with no vault has no Unlock, in the Swift app too (RootView.swift 883; the home is group A's).
+The walks' one known failure: `nav newnote` in `items.txt` is New Note (107), not built yet. `press Unlock` in `novault.txt` is left out of the walk: a device with no vault has no Unlock, in the Swift app too (RootView.swift 883).
 
 ## Sizes and texts
 
@@ -93,7 +92,6 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
 - An agent's access ends when the app does; the Swift app of `3f6bfc16` keeps it over a restart (AgentRotation.swift 268 to 325). Which of the two it is to be is asked.
 - **Open:** what an agent changes through its tools is saved while the window waits, since the tools want the answer in the same step: 500 to 547 ms for each change with 10,000 logins (12 changes; Linux, `--release`, files on a disk). A call that only reads takes 9 to 13 ms.
-- How long an agent's access lasts is chosen from three links beside one another, not from a pop-up button.
 - The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
   fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
