@@ -456,7 +456,7 @@ wipe: an event that landed, a copy of it~app/groups/sharing.blood~s/for b in mov
 wipe: an agent's password, a copy of it~app/core/agent_host.blood~s/if n == 0 { word(mut b, e.password) } else { word(mut b, e.password_history\[n - 1\].password) }/word(mut b, if n == 0 { e.password } else { e.password_history[n - 1].password })/~a wipe leaves nothing
 wipe: the fields of a page's fill stay~app/screens/d_agent.blood~s/^    defer app.agents.wipe_all(mut f)$//~a wipe leaves nothing
 wipe: a card's holder stays~app/screens/d_browser.blood~s/ std.text.zeroize(mut k.holder) }/ }/~a wipe leaves nothing
-wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    defer .*$//~a wipe leaves nothing
+wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    app.field_of(it, k)$/    let t = app.field_of(it, k); vault.text.own(t)/~a wipe leaves nothing
 wipe: a note's letters stay after its title~app/core/note_text.blood~/^fn title_in(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^pub fn pictures(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
