@@ -574,7 +574,7 @@ pub fn Val.fields(v: Val, names: [str]) -> Option<Vec<Option<Val>>> from { v } {
         let at: u64 = 0
         let it = v.elems()
         while it.next(v) is .Some(x) {
-            out[at] = .Some(x)
+            out[at] = .Some(Val { doc: v.doc, i: x.i })
             at = at + 1
         }
         return .Some(out)
