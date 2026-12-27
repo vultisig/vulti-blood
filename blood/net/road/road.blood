@@ -28,6 +28,9 @@ pub struct Options {
     pub no_proxy: str = "",
     /// What `Bell.ring` gets.
     pub bell: i32 = -1,
+    /// A descriptor that is readable when the network may have changed: on a Mac `ui_shell.notice`'s, for com.apple.system.config.network_change.
+    /// The caller's, open until `close` has returned; only the road reads it. -1: nobody says so, and tailcat looks every 5 s.
+    pub changes: i32 = -1,
 }
 
 // The Swift app's times, in ms: Tailcat.swift 36, 47, 115; HostLocator.swift 77, 88, 243, 255; HostServer.swift 205.
@@ -52,13 +55,31 @@ const MOST_DOORS: u64 = 32
 
 /// How the road says that there is something to look at: a frame, an end, an address that is known now. It may ring for nothing, and
 /// once for several. Called on the road's own thread, which it must not hold up; the layer has no state, so what it rings is a value.
-pub shareable service Bell { fn ring(bell: i32); }
+pub shareable service Bell {
+    fn ring(bell: i32);
+    /// Whether something came by `Options.changes`; takes it out, and never waits.
+    fn came(from: i32) -> bool;
+}
 
 /// For a program that looks by itself.
-pub layer Bell.Silent: Bell { fn ring(_bell: i32) {} }
+pub layer Bell.Silent: Bell { fn ring(_bell: i32) {} fn came(_from: i32) -> bool { false } }
 
 /// A byte into the pipe or socket with this number, which does not wait: a full one rings already. As ui_shell's bell does it.
-pub layer Bell.Pipe: Bell needs { std.os.Libc } { fn ring(bell: i32) { if bell >= 0 { let _ = try std.os.Libc.write(bell, [1u8]) } } }
+pub layer Bell.Pipe: Bell needs { std.os.Libc } {
+    fn ring(bell: i32) { if bell >= 0 { let _ = try std.os.Libc.write(bell, [1u8]) } }
+    fn came(from: i32) -> bool {
+        let any = false
+        let room: [u8; 256] = [0; 256]
+        // The pipe may be one that waits: so it is looked at before each reading.
+        for _ in 0..64u64 {
+            let p = std.os.poll_batch(from, std.os.POLLIN)
+            if (std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 0) ?? 0) <= 0 { break }
+            if (std.os.Libc.read(from, mut room) ?? 0) <= 0 { break }
+            any = true
+        }
+        any
+    }
+}
 
 const QR_PORT: u16 = 47823
 
@@ -549,6 +570,7 @@ fn note(mut x: Session, found: [nearby.Found], now: u64) {
 
 fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby, Bell } {
     let server = Vec.new_linear<std.sys.Thread<()>>()
+    let (net, changes) = all.with_mutex({ mut s => (s.net, s.o.changes) })
     loop {
         let now = ms()
         let (over, want, pause, news, bell) = all.with_mutex({ mut s =>
@@ -561,6 +583,7 @@ fn run(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.Net, st
         })
         if over { break }
         if news { Bell.ring(bell) }
+        if changes >= 0 { if Bell.came(changes) { net.network_changed() } }
         if want {
             let old = std.mem.replace(mut server, Vec.new_linear<std.sys.Thread<()>>())
             Vec.drain_with(move old) { move t => std.sys.Thread.join(move t) }
@@ -609,8 +632,9 @@ fn let_go_of(move all: std.sync.Shared<std.sync.Mutex<State>>) needs { std.sys.N
         let State { o, address, identity, held, tries, doors, leaving, tcp, sync_tcp, knocks, auto, .. } = move x
         std.text.zeroize(mut address)
         std.text.zeroize(mut identity)
-        let Options { identity: old, .. } = o
+        let Options { identity: old, proxy: by, .. } = o
         std.text.zeroize(mut old)
+        std.text.zeroize(mut by)
         Vec.drain_with(move held) { move h => { let Held { pipe, .. } = move h; pipe.close() } }
         Vec.drain_with(move tries) { move t => { let Try { pipe, .. } = move t; pipe.close() } }
         Vec.drain_with(move doors) { move d => { let Door { pipe, .. } = move d; pipe.close() } }

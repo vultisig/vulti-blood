@@ -169,6 +169,28 @@ test "noise in place of a server" {
     }
 }
 
+test "a server of TLS 1.2 is told apart: its hello, and the alert of one that wants an older client" {
+    for alert in [false, true] {
+        let c = secure.Channel.new("example.test", "", false, tls.TrustStore.new(), [7u8; 32], at(NOW))?
+        let w = std.bytes.Bytes.new()
+        let p = std.bytes.Bytes.new()
+        let _ = try c.start(mut w)
+        let answer: Vec<u8> = []
+        if alert { answer.push_bytes([21, 3, 3, 0, 2, 2, 70]) } else {
+            // Our own session id back, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, no extensions.
+            let id = w.view_of()[43..44 + w.view_of()[43].to_u64()].to_vec()
+            let n = 2 + 32 + id.len() + 3
+            answer.push_bytes([22, 3, 3, 0, (n + 4).to_u8(), 2, 0, 0, n.to_u8(), 3, 3])
+            answer.push_bytes([9u8; 32])
+            answer.push_bytes(id)
+            answer.push_bytes([0xc0, 0x2f, 0])
+        }
+        let why = try { c.receive(answer, mut p, mut w)?; "taken" } catch { e => "$e" }
+        c.close(mut w)
+        assert why == "Error.TooOld"
+    }
+}
+
 // ---- the chain judged by someone else (iOS): nothing is said or read before a yes
 
 fn left(c: secure.Channel) -> str { if c.ready() { "ready" } else if c.question() is .Some(_) { "asks" } else { "waits" } }

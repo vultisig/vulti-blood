@@ -52,6 +52,9 @@ COPIES = [
     (P, "        t.out.consume(n)\n", "        t.out.clear()\n", "what the socket did not take lost", "strangers"),
     (R, "if near { said_no(mut s.sessions[k].spots[i], f) }", "", "one that refuses speaks for the next of its name", "heirs"),
     (P, "if n == 0 { over = true }", "if n == 0 { break }", "the other side's end not seen", "dies"),
+    (R, "{ net.network_changed() }", "{ }", "the network's word not handed on", "changed"),
+    ("blood/net/libtailcat/direct.blood", "            s.look = true\n            nudge(s)\n", "            s.look = true\n", "a word that waits until something else happens", "changed"),
+    ("blood/net/libtailcat/engine.blood", "|| a.by_app { LOOK_SELDOM }", "{ LOOK_SELDOM }", "looks every 5 s though it is told", "changed"),
 ]
 go, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:4]]
 only = [int(x) for x in sys.argv[4:]] or range(len(COPIES))
@@ -76,8 +79,8 @@ for i in only:
     r = subprocess.run([d / "checks/net/road/build.sh", d / "out"], capture_output=True, text=True)
     assert r.returncode == 0, (i, why, (r.stdout + r.stderr)[-600:])
     try:
-        r = subprocess.run([str(x) for x in (d / "checks/net/libtailcat/live.sh", go, go, peer, d / "run", "road", d / "out/road")],
-                           env=dict(os.environ, ROAD_ONLY=part, ROAD_LIMIT="300"), capture_output=True, text=True, timeout=320)
+        r = subprocess.run([str(x) for x in (d / "checks/net/libtailcat/live.sh", go, go, peer, d / "run", *(["changed"] if part == "changed" else ["road", d / "out/road"]))],
+                           env=dict(os.environ, ROAD_ONLY=part, ROAD_LIMIT="300", VN_ROAD=str(d / "out/road")), capture_output=True, text=True, timeout=320)
         bad = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith("FAILED ")]
         note = bad[0][:130] if bad else "" if r.returncode == 0 else f"NO FINDING, exit {r.returncode}: {(r.stdout + r.stderr)[-150:]!r}"
     except subprocess.TimeoutExpired:

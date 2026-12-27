@@ -107,6 +107,51 @@ int32_t tcb_roots_from_env(void) { return 0; }
 #define TESTS ""
 #endif
 
+/* ---- the system tells that the network has changed (engine.blood, Kept.hears): a descriptor in the low half, what else it takes to
+ * end it in the high one; -1 if it does not tell, and then the network is looked at every 5 s. */
+#if defined(__APPLE__)
+#include <notify.h>
+#include <poll.h>
+#include <unistd.h>
+/* configd's word for any change of addresses, routes or the primary network (kNotifySCNetworkChange). The pipe is macOS's, and waits. */
+int64_t tcb_net_hears(void) {
+    int fd = -1, token = 0;
+    if (notify_register_file_descriptor("com.apple.system.config.network_change", &fd, 0, &token) != NOTIFY_STATUS_OK) return -1;
+    return (int64_t)token << 32 | fd;
+}
+void tcb_net_hears_no_more(int64_t at) { notify_cancel((int)(at >> 32)); }
+#elif defined(__linux__)
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+/* The groups Go listens to. Android lets no app do this since 11 (bind is refused): then -1. */
+int64_t tcb_net_hears(void) {
+    struct sockaddr_nl a = {.nl_family = AF_NETLINK, .nl_groups = RTMGRP_IPV4_IFADDR | RTMGRP_IPV6_IFADDR | RTMGRP_IPV4_ROUTE | RTMGRP_IPV6_ROUTE};
+    int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
+    if (fd < 0) return -1;
+    if (bind(fd, (struct sockaddr *)&a, sizeof a)) { close(fd); return -1; }
+    return fd;
+}
+void tcb_net_hears_no_more(int64_t at) { close((int)at); }
+#else
+int64_t tcb_net_hears(void) { return -1; }
+void tcb_net_hears_no_more(int64_t at) { (void)at; }
+#endif
+#if defined(__APPLE__) || defined(__linux__)
+int32_t tcb_net_heard(int64_t at) {
+    struct pollfd p = {.fd = (int)(at & 0x7fffffff), .events = POLLIN};
+    char b[4096];
+    int any = 0;
+    /* A read that fails for too much of it (ENOBUFS) is a word too. */
+    for (int i = 0; i < 64 && poll(&p, 1, 0) > 0; i++) { any = 1; if (read(p.fd, b, sizeof b) == 0) break; }
+    return any;
+}
+#else
+int32_t tcb_net_heard(int64_t at) { (void)at; return 0; }
+#endif
+
 void tcb_say(const uint8_t *what, size_t n) { fprintf(stderr, "tailcat: %.*s\n", (int)n, (const char *)what); }
 
 /* ---- who judges a relay's certificates (tailcat_judge.h) */

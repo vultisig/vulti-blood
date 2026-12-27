@@ -33,6 +33,12 @@ pub service Kept {
     fn relay_only() -> bool
     /// HTTPS_PROXY and NO_PROXY, or what the program gave for them. SECRET: the first can have a password in it.
     fn proxy() -> (str, str)
+    /// Asks the system to tell when the network changes: a descriptor in the low half, readable then, and what else it takes to end it in the
+    /// high one. -1: it does not tell, and the network is looked at every so often; or somebody says it by `State.look`.
+    fn hears() -> i64
+    /// Whether something came; takes it out, and never waits.
+    fn heard(at: i64) -> bool
+    fn hears_no_more(at: i64)
 }
 
 /// Reading them takes 0.1 s on a Mac. Go does not on a Mac, where it asks the system at each connection, and keeps them for good
@@ -95,6 +101,8 @@ pub linear struct State {
     trouble: str,
     /// Somebody wants the relay, or the network is another one: it is not waited for any longer before the next try.
     asked: bool,
+    /// Somebody has said that the network may be another one.
+    look: bool,
 }
 
 pub fn millis() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
@@ -105,7 +113,7 @@ pub fn peer(move n: tailcat.Node, area: tcaddr.Region, address: str) -> std.sync
     node.push_linear(n)
     std.sync.Shared.new_mutex<State>(State {
         common: 0,        node, tx: std.bytes.Bytes.new(), area: area.clone(), started: false, closed: false, inside: 0, items: [], serial: 0,
-        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false,
+        flags: Vec.new_linear<std.sync.Shared<std.sync.WaitFlag>>(), wakers: [], thread: 0, address: address.clone(), trouble: "", asked: false, look: false,
     })
 }
 
@@ -475,7 +483,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
         (s.area.clone(), s.closed)
     })
     if shut || area.nodes.len() == 0 { return }
-    let air = Air { fd: open_air(mut poller), left: [], port: 0, looked: 0, ends: [], servers: [] }
+    let air = Air { fd: open_air(mut poller), left: [], port: 0, looked: 0, ends: [], servers: [], hears: listen_to_system(mut poller), told: false, told_at: 0, by_app: false }
     defer close_air(move air, mut poller)
     let k: u64 = 0
     while !is_closed(p) {
@@ -511,7 +519,7 @@ pub fn serve(p: std.sync.Shared<std.sync.Mutex<State>>) needs { Judge, Kept, std
 
 fn is_closed(p: std.sync.Shared<std.sync.Mutex<State>>) -> bool { p.with_mutex({ mut s => s.closed }) }
 
-fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, until: u64, mut air: Air) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, until: u64, mut air: Air) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     while !is_closed(p) {
         let next = without_relay(p, mut poller, mut air)
         let now = millis()
@@ -522,16 +530,18 @@ fn nap(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, un
 }
 
 /// While there is no relay: what the direct paths have to do. When next.
-fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut air: Air) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, mut air: Air) -> u64 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     let now = millis()
     let wall = std.sys.Clock.wall()
     let (looked, was) = (air.looked, air.ends.clone())
+    listened(mut air)
     let _ = look_at_network(p, mut air, now)
     let other = looked > 0 && air.ends.len() > 0 && air.ends != was
     let heard = hear_air(air, mut std.bytes.Bytes.new())
     let next = p.with_mutex({ mut s =>
         if s.closed { return now }
         if other { s.asked = true }
+        said_look(mut s, mut air)
         for d in heard { s.node[0].datagram(d.to, d.data, now, wall, mut s.tx) }
         s.node[0].poll(now, wall, mut s.tx)
         if air.left.len() == 0 { air.left = s.node[0].outgoing() }
@@ -539,7 +549,7 @@ fn without_relay(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.
         s.node[0].next() ?? now + 1000
     })
     let _ = flush_air(p, mut poller, mut air)
-    next
+    std.num.min(next, look_due(air))
 }
 
 /// The socket for direct paths, if there is one.
@@ -552,10 +562,41 @@ linear struct Air {
     looked: u64,
     ends: Vec<disco.End>,
     servers: Vec<disco.End>,
+    /// `Kept.hears`.
+    hears: i64,
+    /// It may have changed since the last look; when that was said last and looked at.
+    told: bool,
+    told_at: u64,
+    /// The app says when to look, and not the system.
+    by_app: bool,
 }
 
-/// How often to look whether the network is another one. Go hears it from the system, which upstream's std does not offer.
+/// How often to look whether the network is another one, where nobody says so, and where somebody does, in case a word is lost.
 const LOOK_EVERY: u64 = 5_000
+const LOOK_SELDOM: u64 = 60_000
+/// The words come in bursts: the first is followed at once, the rest together, as Go does it.
+const BURST: u64 = 1_000
+
+fn listen_to_system(mut poller: std.sys.Poller) -> i64 needs { std.sys.Poll, Kept } {
+    let at = Kept.hears()
+    if at < 0 { return -1 }
+    if try { std.sys.Poll.register(mut poller, low_of(at), std.sys.Token { raw: 4 }, std.sys.Interest.of(.Readable))?; true } catch { _ => false } { return at }
+    Kept.hears_no_more(at)
+    -1
+}
+
+fn low_of(at: i64) -> i32 { (at & 0x7fff_ffff).to_i32() }
+
+/// Whether the system has said something.
+fn listened(mut a: Air) needs { Kept } { if a.hears >= 0 { if Kept.heard(a.hears) { a.told = true } } }
+
+fn said_look(mut s: State, mut a: Air) { if std.mem.replace(mut s.look, false) { a.told = true; a.by_app = true } }
+
+/// When to look next.
+fn look_due(a: Air) -> u64 {
+    let due = a.looked + if a.hears >= 0 || a.by_app { LOOK_SELDOM } else { LOOK_EVERY }
+    if a.told { std.num.min(due, a.told_at + BURST) } else { due }
+}
 
 fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, Kept } {
     if Kept.relay_only() { return .None }
@@ -570,8 +611,12 @@ fn open_air(mut poller: std.sys.Poller) -> Option<std.os.Fd> needs { std.sys.Net
     .None
 }
 
-fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll } {
-    let Air { fd, .. } = move a
+fn close_air(move a: Air, mut poller: std.sys.Poller) needs { std.sys.Net, std.sys.Poll, Kept } {
+    let Air { fd, hears, .. } = move a
+    if hears >= 0 {
+        let _ = try std.sys.Poll.deregister(mut poller, low_of(hears))
+        Kept.hears_no_more(hears)
+    }
     match move fd {
         .Some(f) => {
             let _ = try std.sys.Poll.deregister_fd(mut poller, f.borrow())
@@ -608,8 +653,12 @@ fn own_ends(port: u16) -> Vec<disco.End> needs { std.sys.Net } {
 /// Tells the node where this machine is, first and whenever that changes. True if it changed: then the connection to the relay is
 /// of the old network, and nobody else would say so for minutes.
 fn look_at_network(p: std.sync.Shared<std.sync.Mutex<State>>, mut a: Air, now: u64) -> bool needs { std.sys.Net, std.sys.Random } {
-    if a.looked > 0 && now < a.looked + LOOK_EVERY { return false }
+    if a.looked > 0 && now < look_due(a) { return false }
     let first = a.looked == 0
+    if a.told {
+        a.told = false
+        a.told_at = now
+    }
     a.looked = now
     if a.port == 0 { if a.fd is .Some(f) { a.port = std.sys.Net.local_port(f) catch { _ => 0 } } }
     let ends = own_ends(a.port)
@@ -688,6 +737,7 @@ struct Lost { why: str = "" }
 
 const NO_ROOTS: str = "this system gives no root certificates, and the relay's certificate is not one of Let's Encrypt's, for this host and time"
 const REFUSED: str = "the relay's certificate is not trusted here, is for another host, or is out of its time"
+const TOO_OLD: str = "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here"
 const NO_JUDGE: str = "nobody judges the relay's certificate: tc_set_chain_judge was not called"
 const SAID_NO: str = "the app's judge did not say yes to the relay's certificate"
 const NOT_DONE: str = "the relay's details ask for a check of its certificate that is not done here (CertName, InsecureForTests)"
@@ -915,7 +965,7 @@ fn dial(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, n
     fail Lost { why }
 }
 
-fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+fn connected(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, a: std.sys.SocketAddr, mut air: Air) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, Kept } {
     let started = std.sys.Net.connect_start(a) catch { _ => return .None }
     let (fd, wait) = match move started { .Connected { fd } => (fd, false), .InProgress { fd } => (fd, true) }
     let until = millis() + DIAL_MS
@@ -986,6 +1036,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 } }
                 (Option<u64>.None, true)
             } else {
+                said_look(mut s, mut air)
                 // Before anything of what it was to say first has gone out.
                 if ready && !l.met {
                     l.met = true
@@ -1029,10 +1080,11 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
         let interest = if full { std.sys.Interest.of(.Readable).with(.Writable) } else { std.sys.Interest.of(.Readable) }
         std.sys.Poll.modify_fd(mut poller, l.fd.borrow(), std.sys.Token { raw: 1 }, interest) catch { _ => fail Lost {} }
         let at = millis()
-        let until = std.num.min(next ?? at + 1000, air.looked + LOOK_EVERY)
+        let until = std.num.min(next ?? at + 1000, look_due(air))
         if look > 0 { until = std.num.min(until, look) }
         let events: Vec<std.sys.PollEvent> = []
         let _ = std.sys.Poll.wait(mut poller, mut events, .Some(if more || until <= at { 0 } else { (until - at) * 1_000_000 })) catch { _ => fail Lost {} }
+        for e in events { if e.token.raw == 4 { listened(mut air) } }
         for _ in 0..16u64 {
             rx.clear()
             let k = std.sys.Net.recv_upto(l.fd, mut rx, PIECE) catch { std.sys.IoError { kind, .. } => {
@@ -1045,6 +1097,7 @@ fn pass(p: std.sync.Shared<std.sync.Mutex<State>>, mut poller: std.sys.Poller, m
                 if e is .BadCertificate { forget_roots(Kept.swap(0)) }
                 let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
                 if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }
+                if e is .TooOld { fail Lost { why: TOO_OLD } }
                 return up
             } }
             if l.wire.len() > 0 || plain.len() >= 4 * PIECE { break }

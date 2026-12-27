@@ -243,6 +243,7 @@ fn talk(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, mut poller: std.sys.P
             if e is .Dead { f.ended() }
             let _ = try std.sys.Net.send_from(l.fd, l.wire, 0)
             if e is .BadCertificate { fail Lost { why: if l.given { REFUSED } else { NO_ROOTS } } }
+            if e is .TooOld { fail Lost { why: TOO_OLD } }
             return
         } }
     }

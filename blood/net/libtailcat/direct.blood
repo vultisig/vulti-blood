@@ -11,6 +11,8 @@ linear struct Common {
     judging: u64,
     /// Threads nobody waits for: joined once they are done, as std has no other way.
     left: Vec<std.sys.Thread<()>>,
+    /// The servers and clients, for `network_changed`; also some that are closed by now.
+    peers: Vec<u64>,
 }
 
 pub struct Options {
@@ -42,7 +44,7 @@ pub struct Net { n: u64 }
 const NET_KEY: std.hot.BoxKey<std.sync.Shared<std.sync.Mutex<Common>>> = std.hot.box_key<std.sync.Shared<std.sync.Mutex<Common>>>()
 
 pub fn Net.new(o: Options) -> Net fails { Bad } {
-    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), judging: 0, left: Vec.new_linear<std.sys.Thread<()>>() })
+    let all = std.sync.Shared.new_mutex<Common>(Common { roots: 0, reading: false, options: o.clone(), judging: 0, left: Vec.new_linear<std.sys.Thread<()>>(), peers: [] })
     match std.hot.try_box_new_shared<std.sync.Shared<std.sync.Mutex<Common>>>(move all) {
         .Ok(n) => Net { n },
         .Err(back) => {
@@ -88,7 +90,9 @@ fn shared_of(n: u64, retire: bool) -> Option<std.sync.Shared<std.sync.Mutex<Comm
 fn let_go_of(move c: std.sync.Shared<std.sync.Mutex<Common>>) needs { std.sys.Clock } {
     // Runs for the last reference alone.
     c.release_mutex_with({ move x =>
-        let Common { roots, left, .. } = move x
+        let Common { roots, left, options, .. } = move x
+        let Options { proxy: old, .. } = options
+        std.text.zeroize(mut old)
         forget_roots(roots)
         Vec.drain_with(move left) { move t => std.sys.Thread.join(move t) }
     })
@@ -108,6 +112,20 @@ fn belongs(h: u64, common: u64) needs { std.sys.Clock } {
         },
         other => end(move other),
     }
+    let .Some(all) = shared_of(common, false) else { return }
+    let many = all.with_mutex({ mut c => { c.peers.push(h); if c.peers.len() >= MANY { std.mem.replace(mut c.peers, []) } else { [] } } })
+    let there = many.filter({ x => is_there(x) })
+    all.with_mutex({ mut c => for x in there { c.peers.push(x) } })
+    let_go_of(move all)
+}
+
+/// Above this the closed ones are looked for: a client comes with every session.
+const MANY: u64 = 64
+
+fn is_there(h: u64) -> bool needs { std.sys.Clock } {
+    let c = begin(h, 0, [.Server, .Client]) catch { _ => return false }
+    c.done()
+    true
 }
 
 layer Held(common: u64): Kept needs { std.sys.Clock } {
@@ -147,6 +165,10 @@ layer Held(common: u64): Kept needs { std.sys.Clock } {
         let_go_of(move all)
         r
     }
+    /// The app says it: `Net.network_changed`.
+    fn hears() -> i64 { -1 }
+    fn heard(_at: i64) -> bool { false }
+    fn hears_no_more(_at: i64) {}
     fn relay_only() -> bool {
         let .Some(all) = shared_of(common, false) else { return false }
         let r = all.with_mutex({ mut c => c.options.relay_only })
@@ -402,6 +424,25 @@ pub fn Net.is_direct(_n: Net, conn: u64) -> bool needs { std.sys.Clock } {
     })
     c.done()
     r
+}
+
+/// The system says that the network may have changed: every server and client of this Net looks at once, or within a second when it has just
+/// looked, and from then on only once a minute without a word. Cheap, and right to call for nothing. Without it they look every 5 seconds.
+pub fn Net.network_changed(n: Net) needs { std.sys.Clock } {
+    let .Some(all) = shared_of(n.n, false) else { return }
+    let peers = all.with_mutex({ mut c => std.mem.replace(mut c.peers, []) })
+    let there: Vec<u64> = []
+    for h in peers {
+        let c = begin(h, 0, [.Server, .Client]) catch { _ => continue }
+        c.p.with_mutex({ mut s =>
+            s.look = true
+            nudge(s)
+        })
+        c.done()
+        there.push(h)
+    }
+    all.with_mutex({ mut c => for x in there { c.peers.push(x) } })
+    let_go_of(move all)
 }
 
 /// Closes any of them; what waits on it returns, `Bad` with `CLOSED`. A server's and a client's go with everything of theirs, wipe

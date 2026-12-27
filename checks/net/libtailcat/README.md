@@ -17,6 +17,7 @@ Report, and how to run each: `reports/net/libtailcat.md`. On a Mac: `reports/net
 | `far.py` | the relay far away: `live.sh ... far DELAY_MS KB PAIR` |
 | `parity.py` | what a switch could change, each case with both libraries: restart, many clients, sleep, a mute relay, idle, proxy, TLS 1.2, output (`reports/net/parity-2.md`): `live.sh ... with python3 .../parity.py GO.so BLOOD.so real.json CASE PAIR` |
 | `proxied.py` | the way out is a proxy, all four pairings; how often a relay that lets nobody in is tried: `live.sh ... proxied [CASE ...]`; the rules alone: `../proxy/run.sh` |
+| `changed.py` | the system says that the network has changed: how soon the library goes to the relay anew: `live.sh ... changed`, with the road by `VN_ROAD` |
 | `judge.py` | the app's judge of certificates, a stand-in: `live.sh ... judge LIKE_IOS.so`, that one built with `CFLAGS=-DTC_NO_SYSTEM_ROOTS` |
 | `judge-mac.sh`, `judge-mac.swift` | Apple's own, on a Mac; never compiled |
 | `size.sh`, `size.c` | what each library adds to a program |

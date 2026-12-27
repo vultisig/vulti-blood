@@ -65,6 +65,9 @@ COPIES = [
     ("nearest.blood", "if ask.len() > 0 && !through(", "if false && !through(", "measured without asking the proxy", "proxied nearest"),
     ("../tailcat/node.blood", "if now >= n.again_at { put_off(mut n) }; return", "return", "a relay that cannot be reached tried without pause", "proxied 'no password'"),
     ("api.blood", "if s.node[0].rejoin_at() is .Some(_) { s.asked = true }", "", "a call that waits for the next try", "proxied pressed"),
+    ("tc.c", "RTMGRP_IPV4_IFADDR | RTMGRP_IPV6_IFADDR | RTMGRP_IPV4_ROUTE | RTMGRP_IPV6_ROUTE}", "0}", "the system not asked to tell", "changed"),
+    ("engine.blood", "        for e in events { if e.token.raw == 4 { listened(mut air) } }\n", "", "the word not heard, and no rest either", "changed"),
+    ("engine.blood", "if e is .TooOld { fail Lost { why: TOO_OLD } }", "", "a relay of TLS 1.2 not told", "refused"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))

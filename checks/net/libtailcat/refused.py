@@ -12,12 +12,35 @@ CASES = {
     "a root nobody may use": "no root certificates",
     "a relay that is not there": None,
     "a relay that is trusted": None,
+    "a relay or filter with TLS 1.2 alone": "speaks no TLS 1.3",
 }
 CALLS = ("start", "info", "listen", "accept", "ping", "disco_ping", "dial")
 
 
 def made(bits, days=9):
     return subprocess.run(f"openssl req -x509 -newkey rsa:{bits} -nodes -keyout /dev/null -days {days} -subj /CN=other", shell=True, capture_output=True, text=True).stdout
+
+
+def old():
+    """A TLS server on this machine that speaks 1.2 at most."""
+    import socket
+    import ssl
+    subprocess.run("openssl req -x509 -newkey rsa:2048 -nodes -keyout old.key -out old.pem -days 9 -subj /CN=old", shell=True, check=True, capture_output=True)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain("old.pem", "old.key")
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    at = socket.create_server(("127.0.0.1", 0), backlog=64)
+
+    def run():
+        while True:
+            c = at.accept()[0]
+            try:
+                ctx.wrap_socket(c, server_side=True).close()
+            except OSError:
+                c.close()
+
+    threading.Thread(target=run, daemon=True).start()
+    return at.getsockname()[1]
 
 
 def one(lib, relay, case):
@@ -30,7 +53,7 @@ def one(lib, relay, case):
     else:
         open(file, "w").write({"another root": made(2048), "an empty file": "", "a root nobody may use": made(1024)}.get(case, good))
     out = {}
-    s = U64(need(l.handle("server_new", J({"region": region(9 if case == "a relay that is not there" else relay["derp_tls_port"])}))))
+    s = U64(need(l.handle("server_new", J({"region": region(9 if case == "a relay that is not there" else old() if "TLS 1.2" in case else relay["derp_tls_port"])}))))
     out["start"] = l.plain("server_start", s, l.token(5))
     time.sleep(1)
     st, t = l.text("info", s, NONE)
@@ -75,7 +98,7 @@ for case, says in CASES.items():
     b = got["blood"]
     if says:
         late = [n for n in CALLS if b[n][0] == TIMEOUT]
-        ok(f"{case}: told by {', '.join(late)} and info", len(late) == 4 and says in b["info"][1] and all(b[n][1].startswith("context deadline exceeded: ") and says in b[n][1] for n in late), b)
+        ok(f"{case}: told by {', '.join(late)} and info", len(late) == 4 and says in (b["info"][1] or "") and all(b[n][1].startswith("context deadline exceeded: ") and says in b[n][1] for n in late), b)
         ok(f"{case}: and once by each side on stderr", err["blood"].count("tailcat: ") == 2 and says in err["blood"], err["blood"])
     else:
         ok(f"{case}: nothing more than Go", all(b[n][1] in (None, got["go"][n][1]) for n in CALLS) and "tailcat: " not in err["blood"], (b, err["blood"]))

@@ -28,6 +28,8 @@ pub fn main() -> u8 {
         let (by, past) = libtailcat.proxy_from_environment()
         o.proxy = by
         o.no_proxy = past
+        // The network's word: a descriptor that the test has the other end of.
+        if std.sys.Env.var("ROAD_CHANGES") is .Some(n) { o.changes = (std.num.parse_u64(n) catch { _ => 0 }).to_i32() }
         provide { here.Here, road.Bell.Pipe } { work(move o, hears) }
     }
 }

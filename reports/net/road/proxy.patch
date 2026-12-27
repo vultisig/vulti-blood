@@ -1,0 +1,45 @@
+diff --git a/blood/ui_app/core/way_out.blood b/blood/ui_app/core/way_out.blood
+index 08cb93335..15f4dba2b 100644
+--- a/blood/ui_app/core/way_out.blood
++++ b/blood/ui_app/core/way_out.blood
+@@ -16,6 +16,13 @@ pub fn for_tests(mut o: road.Options, kind: Option<str>, port: Option<str>) {
+     o.port = std.num.parse_u16(port ?? "") ?? 0
+ }
+ 
++/// The way out through a company's proxy, as the program's environment has it (HTTPS_PROXY, NO_PROXY): what Go's tailcat did.
++pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
++    let (by, past) = libtailcat.proxy_from_environment()
++    o.proxy = by
++    o.no_proxy = past
++}
++
+ /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index ff720182d..21e8d3d0f 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -257,6 +257,7 @@ pub fn main() -> u8 {
+                 let held = app.net_identity.read(store)
+                 defer held.wipe()
+                 let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
++                app.by_proxy(mut o)
+                 o.local = ways.contains("l")
+                 o.tailcat = ways.contains("t")
+                 o.relay_only = ways.contains("r")
+diff --git a/blood/ui_app/on_mac/real_app.blood b/blood/ui_app/on_mac/real_app.blood
+index fa785f078..6eaac3fbf 100644
+--- a/blood/ui_app/on_mac/real_app.blood
++++ b/blood/ui_app/on_mac/real_app.blood
+@@ -30,7 +30,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
+             let store = app.keys_mac.own()
+             let held = app.net_identity.read(store)
+             defer held.wipe()
+-            match move (try open_road(way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text))) {
++            let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
++            app.by_proxy(mut o)
++            match move (try open_road(move o)) {
+                 .Ok(way) => {
+                     let r = move way
+                     let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }

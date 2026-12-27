@@ -5,7 +5,7 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 
 ## Answer
 
-**43 rows: 28 matched, 9 differ, 6 missing** (the proxy moved from missing to differs; one row more, 43). Eight more things in the question are in neither: the app's Go library is built without them.
+**43 rows: 29 matched, 8 differ, 6 missing.** Since the first count the proxy (12) went from missing to differs, the notice of a changed network (26) to matched, and row 43 is new. Eight more things in the question are in neither: the app's Go library is built without them.
 
 **Not ready to switch everywhere.** What a person would notice, the worst first:
 
@@ -13,9 +13,9 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 |---|---|---|---|---|
 | 1 | **No library for Windows, Intel Macs and Android's x86_64 and 32-bit ARM** | everyone there | no switch there at all; they keep Go | Android on arm64 is built and ran under qemu, not on a phone (`../android/size-arm64.md`); the other two have no Blood target. Windows: linking on Windows, a judge of certificates, then all of this again there. Intel Mac: upstream makes no static library for it |
 | 2 | **A company's proxy: done for `HTTPS_PROXY`, not for Windows' own settings** | Windows computers with a system proxy | tailcat does not work where Go's did; the local network still does | below, "The proxy" |
-| 3 | **TLS 1.3 alone** | networks whose filter opens TLS and speaks 1.2 to the inside | the same | a second TLS version: new protocol code, advised against. Or say so and accept it |
+| 3 | **TLS 1.3 alone: accepted by the owner, 2026-12-27** | networks whose filter opens TLS and speaks 1.2 to the inside | tailcat does not work there; the local network does. The app is told why at once (`tc_info`, `relay_error`), and every call that ran out of time ends with: "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here" | nothing: no TLS 1.2 is written |
 | 4 | **No direct path by IPv6** | homes and phones where only IPv6 gets through directly | slower, over the relay, never cut off | addresses from the system (upstream's `std` gives IPv4 alone), a second socket, STUN by IPv6: some days |
-| 5 | **A changed network is looked for every 5 s**, Go is told | whoever moves between networks; phones | up to 5 s more; a phone's battery | the system's notice (`std.sys` has none), or a call from the app, which knows it already |
+| 5 | ~~A changed network is looked for every 5 s~~ **closed** | | | row 26 |
 | 6 | **The library cannot read tailcat's relay map** | nobody with today's Swift and Kotlin, which read it and choose for themselves, but where no relay could be measured: Go then takes one by its own means | no relay at that start, tried again later | the app hands the map over: done in the Blood app (`0e7f66da`); for the Swift a patch that **nobody has compiled** (`relay-choice/`) |
 
 Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the Blood for constant time or for secrets left in memory** (row 42): not a missing feature, but Go's has been in use for years and this has not.
@@ -43,7 +43,7 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | # | | Go, as the app has it | Blood | | Seen |
 |---|---|---|---|---|---|
 | 10 | Tailscale's relay protocol over TLS 1.3, post-quantum key exchange | | | MATCHED | 60 of 60 live checks on each back end, all pairings |
-| 11 | TLS 1.2 | yes | **no** | **DIFFERS** (regression 3) | a relay held to 1.2: Go came through, Blood did not |
+| 11 | TLS 1.2 | yes | **no** | **DIFFERS, accepted** (regression 3) | a relay held to 1.2: Go came through, Blood says why not (`live.sh ... refused`) |
 | 12 | Through a proxy: `HTTPS_PROXY`, `NO_PROXY`; on Windows also the system's settings | yes | the environment's; **not Windows' settings, nor a proxy that is itself spoken to by TLS (`https://`)** | **DIFFERS** (regression 2) | 48 of 48, all four pairings; the rules the same as Go's in 2,000,000 made cases |
 | 13 | The relay's certificate: the system's roots, Let's Encrypt's beside them, a refusal told | | | MATCHED; on iOS the app judges (`ios-roots.md`), never run on a phone | 17 of 17, 3 of 3 |
 | 14 | The relay map | read by the library, kept an hour | **by the app** | **DIFFERS** (regression 6): tailcat.dev has no TLS 1.3 | 67 of 67 without the road's part, 76 of 76 with it |
@@ -63,7 +63,7 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | 23 | IPv6 | yes | **no** | **MISSING** (regression 4) | READ |
 | 24 | The relay ends, the direct path stays | | | MATCHED | all four, a new connection too |
 | 25 | A new address in the middle of a connection | goes on after 3 to 6 s; direct again in 1 of 3 runs within 40 s | after 6.3 s; direct again in 3 of 3 | MATCHED | 3 runs each, all four |
-| 26 | Told of a changed network by the system | yes | **looks every 5 s** | **DIFFERS** (regression 5). A new network with the same address is not noticed until the relay is missed | READ, and 25 |
+| 26 | Told of a changed network by the system | yes, at once and then at most once a second | the same: netlink on Linux, `com.apple.system.config.network_change` on Apple's (**compiled for no Apple system yet**), or the app's word (`road.Options.changes`). Every 5 s where nobody says it, as on Android; once a minute where somebody does | MATCHED on Linux | a new address: to the relay anew after 0.01 s, Go 0.00; between two homes data flows 0.0 to 0.1 s after the change and directly after 0.1 s, Blood dialling (Go 3.1 to 3.3 s and 8.6 s) |
 | 27 | A packet from an address not known | tried | dropped until its ping comes | DIFFERS: not seen to matter in 20 or 25 | READ |
 | 28 | Silence, then a word | | | MATCHED | 35 s of it, all four |
 

@@ -69,6 +69,7 @@ Rows 1 to 6 are needed for the first connection, 7 for a link that lasts. The la
 | Call | Waits? | |
 |---|---|---|
 | `Net.new(Options {})`, once; `n.close()` last | no; `close` for a name lookup still under way | `Options.roots`, `relay_only`: tests |
+| `n.network_changed()`, whenever the system says that the network may have changed; `road.Options.changes` does it for the road | no | without it every client and server looks every 5 s |
 | `n.keys()` | no | the device's identity, once in its life. **SECRET** |
 | `n.token(ms)`, `n.cancel(t)` | no | cancels whatever waits with it. 0 in place of a token: no limit |
 | `n.nearest(config, kept, t)` | **seconds** (up to 5 without a sign from the map, 4 from a relay) | a started server and `{"region","region_map","why","kept_ms","near_ms"}`: `tailcat_nearest.h`, `relay-choice.md` |

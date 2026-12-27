@@ -42,3 +42,8 @@ def default(via):
 def forget(name, address, bits):
     a = socket.inet_aton(address)
     nl(21, 0, struct.pack("=BBBBi", socket.AF_INET, bits, 0, 0, socket.if_nametoindex(name)) + attr(2, a) + attr(1, a))
+
+
+def route_of(net, bits):
+    """The body of a route to `net` by loopback, for `nl` 24 (new) and 25 (gone)."""
+    return struct.pack("=BBBBBBBBI", socket.AF_INET, bits, 0, 0, 254, 3, 253, 1, 0) + attr(1, socket.inet_aton(net)) + attr(4, struct.pack("=I", socket.if_nametoindex("lo")))

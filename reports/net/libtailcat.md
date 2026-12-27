@@ -50,7 +50,20 @@ In the Mac's own logs the first shows in the largest messages: 25 kB one way too
 **Why the first message takes 1.0 to 1.3 s on the Mac and 0.6 here.** Not ours: Go's took 0.93 to 1.83 in the same runs. Both devices ran on one Mac, so its logs give every message's time one way (worked out here from `relay-probe/results`): messages under 1.4 kB took 302 ms at best, in the middle **435 with Blood (46) and 482 with Go (40)**, many near 500. Half a round trip here is always 306, as nothing but the delay is in the way. So the public way adds 0.1 to 0.2 s to most messages, for both. Where on that way (VPN, network, relay) was not looked into. We ask the system to send at once (TCP_NODELAY, by upstream's `std`), as Go does.
 
 **"link: fingerprints differ when quiet"** (READ, `Link.swift` 125-144, and the Mac's log `fb-2-B`). No bytes are lost or exchanged: a connection gives them whole and in order, or breaks. The app compares fingerprints once nothing has moved for **1 s**, looked at every second. In that run the look came 1.003 s after the last movement, and the delta that made both equal came 1.018 s after it, as the answer to a sketch: there and back 0.6 s at best, mostly 0.9 or more.
-So at this distance it is chance, with Go too (2 of 5 there). **No transport can make it go**; a faster one only makes it rarer. What would: the app waits longer. `relay-choice/Link.swift.patch` makes it the 5 s it already calls quiet elsewhere (`Self.quiet`); a difference that is really there is then found 4 s later. One line, not compiled; Android has the same rule (`Link.kt`). Harmless as it is: one sketch too many.
+So at this distance it is chance, with Go too (2 of 5 there). **No transport can make it go**; a faster one only makes it rarer. What does: not to wait at all, see the next part.
+
+**No wait instead of 1 s** (the owner, 2026-12-27: "prefer not waiting"). `relay-choice/Link-no-wait.swift.patch`, for vulti 3f6bfc16 (`git apply --check` passes; **no compiler has seen it**). The second is a guess at "the other side has taken in what I sent". The order of the frames tells that exactly: a
+fingerprint told after everything sent there was taken in. So a side now tells its fingerprint as soon as it has taken in what came, not at the next tick, and a difference that is left is followed at once. Where the order does not tell, the old second still holds. No new message, no more sketches, and it works with a device
+that has the old rule. This is where the Mac's "0.37 s or 2.1 s" of a first sync of 1,000 logins comes from (`../handoff/mac/first-build-attempt-4.md`). RAN here as a model alone (`checks/net/link/model.py`: 1,000 records, 4,000 runs a line, 1 record in 4,096 hidden by a sketch, as in the app):
+
+| One way | The slowest tenth begins at, today | With the patch on both sides | On one side alone |
+|---:|---:|---:|---:|
+| 0.5 ms | 1,242 ms | 7 ms | 1,080 ms |
+| 20 ms | 1,310 | 88 | 1,137 |
+| 150 ms | 1,826 | 608 | 2,618 |
+| 400 ms | 2,792 | 1,540 | 3,622 |
+
+The medians are the same: most syncs miss nothing. With the patch on one side alone nothing much is won, and on a far link the slowest twentieth is up to 0.9 s slower than today (9,000 runs: 3,047 against 2,397 ms at 150 ms): both devices want the new version. Android's `Link.kt` (261-273) has the same rule and wants the same change; not written. `docs/APP-PROTOCOL.md` says "nothing has moved for a second" and would need a line.
 
 **A relay that is not trusted.** Go is silent about it too (RAN, `live.sh ... refused`): `tc_server_start` succeeds, the address is there, every wait ends in TC_TIMEOUT, "context deadline exceeded"; it writes one line to stderr. Ours gives the
 same statuses at the same times, writes one line as well, and says why where an app can see it: the `error` text of whatever waited in vain has the reason after "context deadline exceeded: ", and a server's `tc_info` has one field more while it lasts, `relay_error`.

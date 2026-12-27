@@ -1,0 +1,118 @@
+--- a/apple/Shared/Core/Link.swift
++++ b/apple/Shared/Core/Link.swift
+@@ -83,6 +83,14 @@
+ 
+     private func moved() { lock.withLock { movedAt = Date() } }
+ 
++    /// A delta goes out. One without a change in it (an answer has at least
++    /// one) will not move the other side's fingerprint: no new one comes then.
++    private func sendDelta(_ d: Data, first n: Int? = nil) throws {
++        let some = deltaChanges(delta: d) > 0
++        lock.withLock { movedAt = Date(); if some { sentSinceFp = true } }
++        try channel.send(n.map { ["t": "delta", "delta": d, "n": $0] } ?? ["t": "delta", "delta": d])
++    }
++
+     // MARK: sketches (docs/APP-PROTOCOL.md "Sketches"), under `lock`
+ 
+     /// Deltas taken into the log and not yet reconciled.
+@@ -94,6 +102,12 @@
+     /// The two fingerprints a fresh sketch was last sent for: one sketch for
+     /// each pair, so two devices never ping-pong.
+     private var resketchedFor: Data?
++    /// A delta went out, and the other side has not told its fingerprint since:
++    /// the one kept here is from before it.
++    private var sentSinceFp = false
++    /// Sketches sent whose answer has not ended. An answer ends with an `fp`
++    /// told before the other side took in what this one sent.
++    private var answersDue = 0
+     /// An answer to this side's sketch said how many changes it brings:
+     /// counted as its parts come.
+     private var countTotal = 0
+@@ -105,7 +119,7 @@
+         guard channel.sketches else { return ["t": "summary", "summary": try await session.summary()] }
+         let s = await session.sketch()
+         let fp = try? sketchFingerprint(sketch: s)
+-        lock.withLock { toldFp = fp }
++        lock.withLock { toldFp = fp; answersDue += 1 }
+         return ["t": "sketch", "sketch": s]
+     }
+ 
+@@ -119,9 +133,11 @@
+         await wantMissing()
+     }
+ 
+-    /// Quiet, and all taken in: tell the other side this side's fingerprint
+-    /// when it changed; when the two still differ, a sketch under a new
+-    /// salt finds what the last one hid (once for each pair of fingerprints).
++    /// All taken in: tell the other side this side's fingerprint when it
++    /// changed; when the two still differ, a sketch under a new salt finds
++    /// what the last one hid (once for each pair of fingerprints). At once
++    /// when the other side has told its own after all that was sent to it;
++    /// otherwise when nothing has moved for a second.
+     private func checkFingerprints() async {
+         guard channel.sketches, lock.withLock({ !unsettled }), channel.waiting == 0 else { return }
+         let mine = await session.fingerprint()
+@@ -132,14 +148,14 @@
+         }
+         if tell { try? channel.send(["t": "fp", "fp": mine]) }
+         let resketch = lock.withLock { () -> Bool in
+-            guard let theirs = theirFp, theirs != mine, Date().timeIntervalSince(movedAt) >= 1 else { return false }
++            guard let theirs = theirFp, theirs != mine, !sentSinceFp || Date().timeIntervalSince(movedAt) >= 1 else { return false }
+             let pair = mine + theirs
+             if resketchedFor == pair { return false }
+             resketchedFor = pair
+             return true
+         }
+         guard resketch, let m = try? await holdings() else { return }
+-        Log.net("link: fingerprints differ when quiet: a fresh sketch")
++        Log.net("link: fingerprints differ: a fresh sketch")
+         try? channel.send(m)
+     }
+ 
+@@ -271,7 +287,7 @@
+                 // Only before its first summary has come is it asked to
+                 // send one (`changed`), as a device from before this does.
+                 if let parts = try await self.session.push(to: self.hook) {
+-                    for d in parts { self.moved(); try self.channel.send(["t": "delta", "delta": d]) }
++                    for d in parts { try self.sendDelta(d) }
+                 } else {
+                     try self.channel.send(["t": "changed"])
+                 }
+@@ -304,6 +320,7 @@
+                     finish(.failed(error.reason))
+                     return
+                 }
++                await checkFingerprints()
+             }
+             let m: JSON
+             do {
+@@ -323,7 +340,7 @@
+                     await noteIncoming(theirs)
+                     // A big vault's delta does not fit one frame: in parts, each a delta of its own.
+                     for d in try await session.answer(summary: theirs, link: hook) {
+-                        moved(); try channel.send(["t": "delta", "delta": d])
++                        try sendDelta(d)
+                     }
+                 case "sketch":
+                     let theirs = try m.bytes("sketch")
+@@ -332,14 +349,18 @@
+                     let parts = try await session.answer(sketch: theirs, link: hook)
+                     let n = parts.reduce(0) { $0 + Int(deltaChanges(delta: $1)) }
+                     for (i, d) in parts.enumerated() {
+-                        moved(); try channel.send(i == 0 ? ["t": "delta", "delta": d, "n": n] : ["t": "delta", "delta": d])
++                        try sendDelta(d, first: i == 0 ? n : nil)
+                     }
+                     let mine = await session.fingerprint()
+                     lock.withLock { toldFp = mine }
+                     try channel.send(["t": "fp", "fp": mine])
+                 case "fp":
+                     let fp = try m.bytes("fp")
+-                    lock.withLock { theirFp = fp }
++                    lock.withLock {
++                        theirFp = fp
++                        if answersDue > 0 { answersDue -= 1 } else { sentSinceFp = false }
++                    }
++                    await checkFingerprints()
+                 case "delta":
+                     // Into the log at once (kept if the link drops); reconciled when the run of parts stops.
+                     let d = try m.bytes("delta")
