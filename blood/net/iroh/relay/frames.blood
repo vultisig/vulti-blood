@@ -1,0 +1,152 @@
+/// What each WebSocket message to and from a relay holds, in the versions 1 to 3 that iroh 1.7.0 speaks. Pure.
+///
+/// Adapted from biroh's `pkg/iroh/relay.blood` (github.com/DwieDave/biroh at 3765cccf, MIT), which was written after iroh 1.7.0's
+/// source (MIT), and changed where it was not as iroh: versions 1 and 2, and frames of a kind nobody knows. See
+/// `../THIRD-PARTY.md`.
+namespace iroh_relay
+
+@derive(Copy, Eq, Show)
+pub enum Version { V1, V2, V3 }
+
+/// In the order iroh offers them.
+priv const VERSIONS: str = "iroh-relay-v3, iroh-relay-v2, iroh-relay-v1"
+
+priv fn version_of(name: str) -> Option<Version> {
+    match name {
+        "iroh-relay-v3" => .Some(.V3)
+        "iroh-relay-v2" => .Some(.V2)
+        "iroh-relay-v1" => .Some(.V1)
+        _ => .None
+    }
+}
+
+priv const LOGIN: str = "iroh-relay handshake v1 challenge signature"
+priv const LOGIN_BOUND: str = "iroh-relay handshake v3 challenge signature"
+
+/// The most a relay takes in one message, its type included; and the most QUIC data that leaves room for.
+pub const MAX_MESSAGE: u64 = 65_536
+pub const MAX_PACKET: u64 = 65_502
+
+@derive(Copy, Eq, Show)
+priv struct BadFrame {}
+
+@derive(Eq, Show)
+priv enum Frame {
+    /// Prove your id: answer with `push_login`.
+    Challenge([u8; 16])
+    Confirmed
+    Denied { why: str }
+    /// From `at` on, each `segment` bytes are a QUIC packet, or all of it is one if that is 0. Nobody but the relay vouches for
+    /// `from`; QUIC proves it.
+    Packets { from: [u8; 32], ecn: u8, segment: u64, at: u64 }
+    /// An endpoint that sent us something has left the relay.
+    Gone([u8; 32])
+    Ping([u8; 8])
+    Pong([u8; 8])
+    Health { text: str }
+    /// Come back after `wait_ms`, and keep trying for `try_ms`.
+    Restarting { wait_ms: u32, try_ms: u32 }
+    /// 0: healthy. 1: another connection has our id. 2: we send too fast. What else it is, nobody knows.
+    Status { code: u8 }
+}
+
+/// Fails for what iroh gives a connection up for, frames it doesn't know among it.
+priv fn read_frame(message: [u8]) -> Frame fails { BadFrame } {
+    if message.len() == 0 { fail BadFrame {} }
+    let body = message[1..]
+    match message[0] {
+        0 => {
+            if body.len() != 16 { fail BadFrame {} }
+            let challenge: [u8; 16] = [0; 16]
+            let _ = std.slice.copy_bytes(mut challenge, body)
+            .Challenge(challenge)
+        }
+        2 => .Confirmed
+        3 => {
+            // A length in postcard's varint, then the text. More than two bytes of length are no reason to read on.
+            if body.len() == 0 { fail BadFrame {} }
+            let (len, at) = if body[0] < 0x80 { (body[0].to_u64(), 1u64) } else if body.len() > 1 && body[1] < 0x80 { ((body[0] & 0x7f).to_u64() | (body[1].to_u64() << 7), 2u64) } else { fail BadFrame {} }
+            if body.len() - at < len { fail BadFrame {} }
+            .Denied { why: tidy(body[at..at + len]) }
+        }
+        6 => {
+            if body.len() < 33 { fail BadFrame {} }
+            .Packets { from: id_at(body)?, ecn: body[32] & 3, segment: 0, at: 34 }
+        }
+        7 => {
+            if body.len() < 35 { fail BadFrame {} }
+            .Packets { from: id_at(body)?, ecn: body[32] & 3, segment: std.bytes.load_u16_be(body, 33).to_u64(), at: 36 }
+        }
+        8 => {
+            if body.len() != 32 { fail BadFrame {} }
+            .Gone(id_at(body)?)
+        }
+        9 => .Ping(eight(body)?)
+        10 => .Pong(eight(body)?)
+        11 => .Health { text: tidy(body) }
+        12 => {
+            if body.len() != 8 { fail BadFrame {} }
+            .Restarting { wait_ms: std.bytes.load_u32_be(body, 0), try_ms: std.bytes.load_u32_be(body, 4) }
+        }
+        13 => {
+            if body.len() == 0 { fail BadFrame {} }
+            .Status { code: body[0] }
+        }
+        _ => fail BadFrame {}
+    }
+}
+
+/// A relay's words, fit for a log: at most 200 characters, all of them ASCII's visible ones.
+priv fn tidy(text: [u8]) -> str {
+    let out: Vec<u8> = []
+    for b in text {
+        if out.len() == 200 { break }
+        out.push(if b >= ' ' && b < 0x7f { b } else { '?' })
+    }
+    std.text.from_utf8(out) ?? ""
+}
+
+priv fn id_at(b: [u8]) -> [u8; 32] fails { BadFrame } {
+    if b.len() < 32 { fail BadFrame {} }
+    let id: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut id, b[..32])
+    id
+}
+
+priv fn eight(b: [u8]) -> [u8; 8] fails { BadFrame } {
+    if b.len() != 8 { fail BadFrame {} }
+    let out: [u8; 8] = [0; 8]
+    let _ = std.slice.copy_bytes(mut out, b)
+    out
+}
+
+/// What proves our id to the relay. From version 3 on it is good for this relay's URL alone; before that a relay could have
+/// used it to log in as us elsewhere.
+priv fn login_text(challenge: [u8; 16], bound: Option<str>) -> [u8; 32] {
+    let .Some(url) = bound else { return std.hash.blake3_derive_key(LOGIN, challenge) }
+    let hash = std.hash.Blake3.derive_key(LOGIN_BOUND)
+    hash.update(challenge)
+    hash.update(url)
+    hash.finish()
+}
+
+priv fn push_login(id: [u8; 32], signature: [u8; 64], mut out: std.bytes.Bytes) {
+    out.push_byte(1)
+    out.push_bytes(id)
+    out.push_byte(64)
+    out.push_bytes(signature)
+}
+
+/// The start of a message with one QUIC packet for `to`, which follows. `ecn` is the IP header's two bits.
+priv fn push_packet_head(to: [u8; 32], ecn: u8, mut out: std.bytes.Bytes) {
+    out.push_byte(4)
+    out.push_bytes(to)
+    out.push_byte(ecn)
+}
+
+priv const PACKET_HEAD: u64 = 34
+
+priv fn push_eight(ty: u8, data: [u8; 8], mut out: std.bytes.Bytes) {
+    out.push_byte(ty)
+    out.push_bytes(data)
+}

@@ -1,0 +1,262 @@
+/// Our client against a relay made here, and iroh's own test vectors. The real iroh-relay is in `checks/net/iroh`.
+/// The vectors for frames and URLs are those of iroh-relay 1.7.0 (`protos/relay.rs`) and iroh-base 1.7.0 (`relay_url.rs`), by way
+/// of biroh's `relay_tests.blood`.
+namespace iroh_relay
+
+priv const KEY_42: str = "197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61"
+priv const HELLO: str = "48656c6c6f20576f726c6421"
+
+priv fn unhex(text: str) -> Vec<u8> { std.enc.hex_decode_vec(text) ?? [] }
+priv fn id_42() -> [u8; 32] { std.crypto.ed25519_public([42; 32]) }
+priv fn canonical(url: str) -> str { try { RelayUrl.parse(url)?.canonical() } catch { BadUrl {} => "refused" } }
+
+test "relay URLs get iroh's one spelling" {
+    assert canonical("https://relay.example.com") == "https://relay.example.com/"
+    assert canonical("wss://Relay.Example.COM.:443/") == "https://relay.example.com/"
+    assert canonical("ws://relay.example.com:80") == "http://relay.example.com/"
+    assert canonical("https://user:pw@relay.example.com/a?q=1#f") == "https://relay.example.com/a/"
+    assert canonical("https://relay.example.com:8443/a/") == "https://relay.example.com:8443/a/"
+    assert canonical("http://[0:0::1]:3340/") == "http://[::1]:3340/"
+    for bad in ["https://./", "https://relay.example.com../", "foo://relay.example.com/", "relay.example.com", "", "http://", "http://:80/", "http://a:65536/", "http://[::1/", "http://a b/"] { assert canonical(bad) == "refused" }
+    let u = RelayUrl.parse("http://127.0.0.1:3340/base")?
+    assert !u.tls && u.authority() == "127.0.0.1:3340" && u.target() == "/base/relay" && u.is_local()
+    let v = RelayUrl.parse("https://relay.example.com")?
+    assert v.tls && v.port() == 443 && v.authority() == "relay.example.com" && v.target() == "/relay" && !v.is_local()
+}
+
+test "no URL can put a line of its own into the request" {
+    for bad in ["http://a/x\r\nEvil: 1", "http://a\r\nEvil: 1/", "http://a/x y", "http://a/\u{0}", "http://a/x%0d%0aEvil: 1", "http://a/\tb"] {
+        let out = std.bytes.Bytes.new()
+        let .Ok(u) = (try RelayUrl.parse(bad)) else { continue }
+        push_upgrade(u, "k", mut out)
+        let text = std.text.from_utf8_slice(out.view_of())?
+        assert text.split("\r\n").len() == 9 && text.split("\r\n")[0].split(" ").len() == 3 && !text.contains("\u{0}") && !text.contains("\t")
+    }
+}
+
+test "frames are the bytes iroh's tests have" {
+    let id = id_42()
+    assert std.enc.hex_32(id) == KEY_42
+    assert read_frame(unhex("08$KEY_42"))? == .Gone(id)
+    assert read_frame(unhex("092a2a2a2a2a2a2a2a"))? == .Ping([42; 8])
+    assert read_frame(unhex("0a2a2a2a2a2a2a2a2a"))? == .Pong([42; 8])
+    assert read_frame(unhex("0c0000000a00000014"))? == .Restarting { wait_ms: 10, try_ms: 20 }
+    assert read_frame(unhex("0d01"))? == .Status { code: 1 }
+    assert read_frame(unhex("06${KEY_42}03$HELLO"))? == .Packets { from: id, ecn: 3, segment: 0, at: 34 }
+    assert read_frame(unhex("07${KEY_42}030006$HELLO"))? == .Packets { from: id, ecn: 3, segment: 6, at: 36 }
+    assert read_frame(unhex("00${"07".repeat(16)}"))? == .Challenge([7; 16])
+    assert read_frame(unhex("02"))? == .Confirmed && read_frame(unhex("03026e6f"))? == .Denied { why: "no" }
+    let out = std.bytes.Bytes.new()
+    push_packet_head(id, 3, mut out)
+    out.push_str("Hello World!")
+    assert std.enc.hex_str(out.view_of()) == "04${KEY_42}03$HELLO"
+}
+
+test "cut-off and unknown frames are refused and never trap" {
+    for tag in 0..=255 {
+        for len in 0..40 {
+            for fill in [0u8, 0x7f, 0xff] {
+                let message: Vec<u8> = [tag.to_u8()]
+                for _ in 0..len { message.push(fill) }
+                let frame = try read_frame(message)
+                if frame is .Ok(.Packets { at, .. }) { assert at <= message.len() }
+                if tag > 13 || tag == 1 || tag == 4 || tag == 5 { assert frame is .Err(_) }
+            }
+        }
+    }
+    assert (try read_frame(b"")) is .Err(_)
+    assert read_frame(b"\x03\x05a\x1b[2J")? == .Denied { why: "a?[2J" }
+}
+
+test "the upgrade's example in RFC 6455" {
+    let key = "dGhlIHNhbXBsZSBub25jZQ=="
+    assert accept_of(key) == "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+    let good = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: iroh-relay-v2"
+    assert read_upgrade(std.bytes.of_str(good), key)? == .V2
+    assert (try read_upgrade(std.bytes.of_str(good.replace("+xOo", "+xOp")), key)) == .Err(.NotARelay)
+    assert (try read_upgrade(std.bytes.of_str(good.replace("Upgrade: websocket", "Upgrade: h2c")), key)) == .Err(.NotARelay)
+    assert (try read_upgrade(std.bytes.of_str(good.replace("relay-v2", "relay-v9")), key)) == .Err(.NotARelay)
+    assert (try read_upgrade(std.bytes.of_str("$good\r\nSec-WebSocket-Extensions: permessage-deflate"), key)) == .Err(.NotARelay)
+    assert (try read_upgrade(std.bytes.of_str(good.replace("101 Switching", "426 Upgrade")), key)) == .Err(.Refused { status: 426 })
+}
+
+/// A relay's frame: never masked.
+priv fn served(opcode: u8, payload: [u8], fin: bool = true) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    out.push_byte((if fin { 0x80u8 } else { 0u8 }) | opcode)
+    if payload.len() < 126 { out.push_byte(payload.len().to_u8()) } else if payload.len() < 65_536 {
+        out.push_byte(126)
+        out.push_u16_be(payload.len().to_u16())
+    } else {
+        out.push_byte(127)
+        out.push_u64_be(payload.len())
+    }
+    out.push_bytes(payload)
+    out.into_vec()
+}
+
+/// The payloads of what a client sent, unmasked, as a relay reads them.
+priv fn sent(mut tx: std.bytes.Bytes) -> Vec<Vec<u8>> needs { std.test.Asserts } {
+    let out: Vec<Vec<u8>> = []
+    while !tx.is_empty() {
+        let b = tx.view_of()
+        assert b[0] & 0x70 == 0 && b[1] & 0x80 != 0
+        let short = (b[1] & 0x7f).to_u64()
+        let (len, at): (u64, u64) = if short < 126 { (short, 2) } else if short == 126 { (std.bytes.load_u16_be(b, 2).to_u64(), 4) } else { (std.bytes.load_u64_be(b, 2), 10) }
+        let one: Vec<u8> = []
+        for i in 0..len { one.push(b[at + 4 + i] ^ b[at + (i & 3)]) }
+        out.push(one)
+        tx.consume(at + 4 + len)
+    }
+    out
+}
+
+priv const HERE: str = "http://127.0.0.1:3340/"
+
+priv fn new_client() -> Client fails { BadUrl } { Client.new(RelayUrl.parse(HERE)?, [42; 32], [9; 32]) }
+
+/// Lets `c` log in to a relay that speaks `version`, with every byte sent alone if `cut`.
+priv fn log_in(mut c: Client, version: str, cut: bool, mut tx: std.bytes.Bytes, mut events: Vec<Event>) needs { std.test.Asserts } fails { Error, std.Malformed } {
+    c.start(mut tx)
+    let request = std.text.from_utf8_slice(tx.view_of())?.clone()
+    assert request.starts_with("GET /relay HTTP/1.1\r\nHost: 127.0.0.1:3340\r\n") && request.contains("sec-websocket-protocol: iroh-relay-v3, iroh-relay-v2, iroh-relay-v1\r\n") && request.ends_with("\r\n\r\n")
+    tx.clear()
+    let reply = std.bytes.Bytes.new()
+    reply.push_str("HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\nsec-websocket-accept: ${accept_of(c.nonce)}\r\nsec-websocket-protocol: $version\r\n\r\n")
+    let challenge: Vec<u8> = [0]
+    for _ in 0..16 { challenge.push(7) }
+    // The challenge comes with the reply.
+    reply.push_bytes(served(BINARY, challenge).view_of())
+    say(mut c, reply.view_of(), cut, mut tx, mut events)?
+    let answers = sent(mut tx)
+    assert answers.len() == 1 && answers[0].len() == 98 && answers[0][0] == 1 && answers[0][33] == 64
+    assert std.enc.hex_str(answers[0].view_of()[1..33]) == KEY_42 && !c.is_up() && events.is_empty()
+    // Which text it signed.
+    let old = std.hash.blake3_derive_key("iroh-relay handshake v1 challenge signature", [7u8; 16])
+    let bound = std.bytes.Bytes.new()
+    bound.push_bytes([7u8; 16])
+    bound.push_str(HERE)
+    let new = std.hash.blake3_derive_key("iroh-relay handshake v3 challenge signature", bound.view_of())
+    let signature = answers[0].view_of()[34..98]
+    assert std.crypto.ed25519_verify_bytes(id_42(), if version == "iroh-relay-v3" { new } else { old }, signature) is .Valid
+    assert !(std.crypto.ed25519_verify_bytes(id_42(), if version == "iroh-relay-v3" { old } else { new }, signature) is .Valid)
+    say(mut c, served(BINARY, [2]).view_of(), cut, mut tx, mut events)?
+    assert c.is_up() && events.len() == 1 && events[0] is .Up { .. }
+    events.clear()
+}
+
+priv fn say(mut c: Client, bytes: [u8], cut: bool, mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    if !cut { return c.receive(bytes, mut tx, mut events)? }
+    for i in 0..bytes.len() { c.receive(bytes[i..i + 1], mut tx, mut events)? }
+}
+
+test "logs in with every version, and signs the relay's URL from version 3 on" {
+    for version in ["iroh-relay-v1", "iroh-relay-v2", "iroh-relay-v3"] {
+        for cut in [false, true] {
+            let c = new_client()?
+            defer c.close()
+            let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+            assert !c.send([1; 32], b"early", mut tx) && tx.is_empty()
+            log_in(mut c, version, cut, mut tx, mut events)?
+        }
+    }
+}
+
+test "packets go both ways, whole, in pieces, and with pings between the pieces" {
+    let c = new_client()?
+    defer c.close()
+    let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+    log_in(mut c, "iroh-relay-v2", false, mut tx, mut events)?
+    for len in [1u64, 91, 92, 1200, 65_502] {
+        let packet = Vec.filled(len, 0xa5u8)
+        assert c.send([1; 32], packet.view_of(), mut tx, 2)
+        let got = sent(mut tx)
+        assert got.len() == 1 && got[0].len() == 34 + len && got[0][0] == 4 && got[0][33] == 2 && got[0][1] == 1 && std.bytes.eq(got[0].view_of()[34..], packet.view_of())
+    }
+    assert !c.send([1; 32], b"", mut tx) && !c.send([1; 32], Vec.filled(65_503, 0u8).view_of(), mut tx) && tx.is_empty()
+    // A batch, in three pieces with a ping of the WebSocket's between them.
+    let batch = unhex("07${KEY_42}030006$HELLO")
+    let all = std.bytes.Bytes.new()
+    all.push_bytes(served(BINARY, batch.view_of()[..5], false).view_of())
+    all.push_bytes(served(PING, b"hey").view_of())
+    all.push_bytes(served(MORE, batch.view_of()[5..40], false).view_of())
+    all.push_bytes(served(MORE, batch.view_of()[40..]).view_of())
+    all.push_bytes(served(BINARY, unhex("092a2a2a2a2a2a2a2a").view_of()).view_of())
+    say(mut c, all.view_of(), true, mut tx, mut events)?
+    assert events.len() == 1 && events[0] is .Packets { from, ecn, segment, bytes } && from == id_42() && ecn == 3 && segment == 6 && std.bytes.eq(bytes.view_of(), b"Hello World!")
+    let answers = sent(mut tx)
+    assert answers.len() == 2 && std.bytes.eq(answers[0].view_of(), b"hey") && std.bytes.eq(answers[1].view_of(), unhex("0a2a2a2a2a2a2a2a2a").view_of())
+}
+
+test "what a relay may not do ends the connection, and stays the end" {
+    let long = std.bytes.Bytes.new()
+    long.push_bytes(b"\x82\x7f")
+    long.push_u64_be(1_048_577)
+    let cases: Vec<Vec<u8>> = [
+        served(TEXT, b"hi"), served(MORE, b"x"), served(3, b"x"), served(11, b""), served(PING, b"x", false),
+        // Masked, a reserved bit, a length that could be shorter, and one over the limit.
+        [0x89, 0x80, 0, 0, 0, 0], [0xc2, 0x01, 2], [0x82, 126, 0, 5, 0, 0, 0, 0, 0], long.into_vec(),
+        // A second login, a second welcome, a refusal, and a frame nobody knows.
+        served(BINARY, Vec.filled(17, 0u8).view_of()), served(BINARY, [2]), served(BINARY, b"\x03\x01x"), served(BINARY, b"\x3f"), served(BINARY, b""),
+    ]
+    for bad in cases {
+        let c = new_client()?
+        defer c.close()
+        let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+        log_in(mut c, "iroh-relay-v2", false, mut tx, mut events)?
+        assert (try c.receive(bad.view_of(), mut tx, mut events)) == .Err(.BadFrame)
+        assert (try c.receive(served(BINARY, [9, 1, 2, 3, 4, 5, 6, 7, 8]).view_of(), mut tx, mut events)) == .Err(.Closed)
+        assert events.is_empty() && tx.is_empty() && !c.is_up() && !c.send([1; 32], b"x", mut tx)
+    }
+    let c = new_client()?
+    defer c.close()
+    let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+    log_in(mut c, "iroh-relay-v2", false, mut tx, mut events)?
+    assert (try c.receive(served(CLOSE, b"").view_of(), mut tx, mut events)) == .Err(.Closed)
+}
+
+test "nothing but the login comes before the relay has let us in" {
+    for early in [unhex("06${KEY_42}03$HELLO"), unhex("08$KEY_42"), unhex("092a2a2a2a2a2a2a2a"), unhex("0d01"), unhex("0c0000000a00000014")] {
+        let c = new_client()?
+        defer c.close()
+        let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+        c.phase = .Login { version: .V2 }
+        assert (try c.receive(served(BINARY, early.view_of()).view_of(), mut tx, mut events)) == .Err(.BadFrame) && events.is_empty() && tx.is_empty()
+    }
+    let c = new_client()?
+    defer c.close()
+    let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+    c.phase = .Login { version: .V2 }
+    assert (try c.receive(served(BINARY, unhex("03026e6f").view_of()).view_of(), mut tx, mut events)) == .Err(.Denied { why: "no" })
+}
+
+test "random bytes from a relay never trap" {
+    let state: u64 = 0x9e37_79b9_7f4a_7c15
+    for round in 0..3000 {
+        let c = new_client()?
+        defer c.close()
+        let (tx, events) = (std.bytes.Bytes.new(), Vec.new<Event>())
+        if round % 3 != 0 { log_in(mut c, "iroh-relay-v2", false, mut tx, mut events)? }
+        let bytes: Vec<u8> = []
+        for i in 0..120 {
+            state = state ^ (state << 13)
+            state = state ^ (state >> 7)
+            state = state ^ (state << 17)
+            // Mostly small numbers, which are what frames begin with.
+            bytes.push(if i % 4 == 0 && round % 2 == 0 { 0x82 } else if state & 3 != 0 { ((state >> 8) & 15).to_u8() } else { ((state >> 16) & 255).to_u8() })
+        }
+        let _ = try c.receive(bytes.view_of(), mut tx, mut events)
+        for e in events { if e is .Packets { bytes: b, .. } { assert !b.is_empty() && b.len() <= 120 } }
+    }
+}
+
+test "masks don't repeat" {
+    let m = Masks { key: [3; 32] }
+    let seen: Vec<u32> = []
+    for _ in 0..200 {
+        let mask = next_mask(mut m)
+        seen.push(std.bytes.load_u32_le(mask, 0))
+    }
+    seen.sort()
+    for i in 1..seen.len() { assert seen[i] != seen[i - 1] }
+}
