@@ -5,7 +5,7 @@ namespace app
 
 const USAGE: str = "vulti-blood [otpauth link] | walk FOLDER SCRIPT... | window FOLDER | plain FILE"
 
-fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
     let at = app.host_linux.places()
     if !at.own.starts_with("/") || at.home.is_empty() { say("no home folder"); return 3 }
     // For this account alone, whatever its rights were.
@@ -14,7 +14,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     if !(try { std.sys.Fs.stat(at.own)?.mode & 0o777 == 0o700 } catch { _ => false }) { say("the app's folder is not this account's alone: ${at.own}"); return 3 }
     let words = std.os.args()
     let link: str = if words.is_empty() { "" } else { words[0].clone() }
-    if !(provide { app.once_linux.Again, app.doors_linux.Kernel, std.sys.Threads.Live } { app.once_linux.first(app.doors_linux.socket_folder(std.sys.Env.var("XDG_RUNTIME_DIR") ?? "", at.own), link) }) { return 0 }
+    let sockets = app.doors_linux.socket_folder(std.sys.Env.var("XDG_RUNTIME_DIR") ?? "", at.own)
+    if link == "--remind" { app.remind_linux.once(at.own, sockets, at.buses); return 0 }
+    if !(provide { app.once_linux.Again, app.doors_linux.Kernel, std.sys.Threads.Live } { app.once_linux.first(sockets, link) }) { return 0 }
     let bell = ui_shell.bell.Bell.new()
     let all = std.sync.Shared.new_mutex<app.keys_linux.All>(app.keys_linux.All {})
     defer std.sync.Shared.release_mutex<app.keys_linux.All>(move all)
@@ -33,7 +35,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             match move (try open_road(move o)) {
                 .Ok(way) => {
                     let r = move way
-                    let code = provide { app.link.Real(r, held, store) } { on_threads(at.own, at.buses, bell, all) }
+                    let logged = std.sync.Shared.new_mutex<str>("")
+                    defer std.sync.Shared.release_mutex<str>(move logged)
+                    let code = provide { app.link.Real(r, held, store, logged) } { on_threads(at.own, at.buses, bell, all) }
                     r.close()
                     code
                 }

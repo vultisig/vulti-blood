@@ -35,6 +35,6 @@ import re
 p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, ", t); assert n == 1, f
-put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && a[0].lower().starts_with("otpauth:")) { return provide')
+put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P

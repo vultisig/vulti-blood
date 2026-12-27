@@ -5,6 +5,9 @@ namespace app.once_linux
 
 pub shareable extern service Again { priv fn started_again(link: [u8], token: [u8]) -> u64 = "blood_linux_started_again" }
 
+/// This app's own window, as a second start would bring it.
+pub fn to_front() needs { Again } { let _ = Again.started_again(std.bytes.of_str(""), std.bytes.of_str("")) }
+
 const LINK_MOST: u64 = 60000
 const TOKEN_MOST: u64 = 4000
 /// How long the other side has, in hundredths of a second.

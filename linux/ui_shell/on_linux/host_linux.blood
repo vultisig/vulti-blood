@@ -9,7 +9,7 @@ pub const RING: str = "vulti-blood"
 
 struct Out { n: u64, answer: ui_shell.jobs.Answer }
 /// What waits for an answer. `left`: nobody wants it any more, and it is wiped when it comes.
-pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [], shown: u32 = 0 }
+pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [] }
 
 /// What is asked, and by which number.
 pub struct Asked { n: u64, job: ui_shell.jobs.Job }
@@ -42,7 +42,7 @@ pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_s
 pub shareable extern service Opener { priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop" }
 fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
 
-pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener } {
+pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<u32>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
         let one: Option<Asked> = .Some(Asked { n, job: move job })
@@ -70,8 +70,8 @@ pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.S
             .When { at: t, now } => { let d = (now + offset(now)) / 86400 - (t + offset(t)) / 86400; if d == 0 { .Text { text: "today" } } else if d == 1 { .Text { text: "yesterday" } } else { .No } }
             .Size { bytes } => .Text { text: size(bytes) }
             .Version => { let v = try { std.sys.Fs.read_text("${at.res}/version")?.trim().clone() } catch { _ => "" }; if v.is_empty() { .No } else { .Text { text: v } } }
-            .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
-            .Remind { oldest, now, body } => { remind(at.buses, desk, oldest, now, body); .Yes }
+            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
+            .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
             // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
             .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookCopy { .. } | .LookGone | .InstallExtension | .Has { .. } | .SiteIn { .. } =>
                 provide { app.host.Desk(at.own.clone(), table) } { app.host.Host.now(ask) }
@@ -102,18 +102,6 @@ pub fn size(n: u64) -> str {
     if n < 1000 { return "$n bytes" }
     let (x, unit): (u64, str) = if n < 1_000_000 { (n / 100, "KB") } else if n < 1_000_000_000 { (n / 100_000, "MB") } else { (n / 100_000_000, "GB") }
     if x >= 100 || x % 10 == 0 { "${x / 10} $unit" } else { "${x / 10}.${x % 10} $unit" }
-}
-
-/// The notice of saves that wait, shown while the app runs (Reminder.kt): the app asks at its own times. `oldest` none: it goes.
-fn remind(at: linux_shell.ask.Buses, desk: std.sync.Shared<std.sync.Mutex<Desk>>, oldest: Option<i64>, now: i64, body: str) needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
-    let due = if oldest is .Some(t) { now - t > 12 * 3600 && !body.is_empty() } else { false }
-    let had = std.sync.Shared.with_mutex<Desk, u32>(desk, |mut d: Desk| -> u32 { d.shown })
-    if !due && had == 0 { return }
-    let .Some(b) = move linux_shell.ask.bus(at, .Session) else { return }
-    let n: u32 = 0
-    if due { n = linux_shell.notice.show(mut b, had, ENTRY, "Vulti", body, "Open Vulti") } else { linux_shell.notice.close(mut b, had) }
-    b.close()
-    std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.shown = n })
 }
 
 // ------------------------------------------------------------------ what waits, each on a thread of its own
@@ -189,6 +177,8 @@ fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.B
         .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } => .Failed
         // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
         .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
+        // Apple's own way for logins from app to app.
+        .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
         .Share { what, at: _ } => { what.wipe(); .Failed }
         .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Photos { .. } | .Touch { .. } => .Failed
     }
