@@ -1,7 +1,7 @@
 #!/bin/bash
 # mac.sh cases [part ...] | broken <k>/<n> | residue: the Mac library against vulti-ffi. broken: every n-th of all copies, beginning with the k-th
 here=$(cd "$(dirname "$0")" && pwd); . $here/env.sh fork; what=$1; shift; D=$R/maclib; mkdir -p $R/res
-[ -d $D ] || git clone -q $REPO $D; cd $D; L=$R/mac-out; mkdir -p $L; ffi=$D/mac/blood-ffi; J=${JOBS:-3}
+[ -d $D ] || git clone -q $REPO $D; cd $D; $B --version > BLOOD_VERSION; L=$R/mac-out; mkdir -p $L; ffi=$D/mac/blood-ffi; J=${JOBS:-3}
 gen=$R/tgt/mac/release/vb-mac-cases; [ -x $gen ] || (cd mac/differential && CARGO_TARGET_DIR=$R/tgt/mac cargo build --release --locked -j$J) 2>&1 | tail -1
 make() { d=$1; shift; mkdir -p $d; for w in $ffi/for-tests/*/; do [ -d $w ] && set -- "$@" --with $w; done; sh $ffi/build.sh "$@" -o $d > $d/log 2>&1 && cc -O2 -I$d $ffi/test.c $d/libvulti_blood.a -o $d/test -lm -lpthread -ldl; }
 case $what in
