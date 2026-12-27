@@ -84,11 +84,12 @@ test "Settings lists them under the devices; one that an earlier key change left
         t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
         t.turn(101)
         assert t.w.s.system.cosign.rows.len() == 4
-        t.w.send(.System { msg: .AskCosigner { id: 6 } })
+        // The first row's button, and then the question's.
+        assert app.reach_tests.first(mut t.w, "Remove") && t.w.s.sheet == (app.Sheet.System { sheet: .AskCosigner { id: 6 } })
         let y = seen(mut t.w)
         assert has(y, "AXHeading Remove Watch 6?") && has(y, "AXStaticText It already can't help unlock.")
         assert app.layout.everywhere(mut t.w) == ""
-        t.w.send(.System { msg: .RemoveCosigner { id: 6 } })
+        assert t.w.press("Remove") == ""
         t.turn(102)
         assert t.w.s.sheet == .None && t.w.s.error.is_empty() && !seen(mut t.w).contains("Watch 6") && t.w.s.system.cosign.rows.len() == 3
         provide { app.device.Memory(t.f) } { let k = app.beside.kept() ?? app.link.In {}; assert app.cosigners.read(k)[0].gone && app.cosigners.read(k)[0].at >= T0 }

@@ -50,6 +50,7 @@ pub struct State {
     merging: Option<Merging> = .None
     // Import.
     plan: Option<app.bring.Plan> = .None
+    exchange: app.exchange.Waiting = app.exchange.Waiting {}
     imported: Option<u64> = .None
     file_gone: bool = false
     // Restore on a new device.
@@ -299,6 +300,8 @@ pub enum Job {
     Csv { entries: std.bytes.Bytes }
     /// SECRET. The file, and the vault's own logins to tell the new ones by.
     Plan { name: str, path: str, data: Vec<u8>, there: std.bytes.Bytes, now: u64 }
+    /// SECRET.
+    Exchange { frame: Vec<u8>, there: std.bytes.Bytes, now: u64 }
     /// The records of a backup into the open vault's log: the numbers are the vault's.
     Merge { unlocked: u64, vault: u64, log: u64, file: Vec<u8> }
     /// The files of a restored backup.
@@ -664,6 +667,12 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             defer t.zeroize()
             .Planned { plan: app.bring.plan(name, path, d, t, now)? }
         }
+        .Exchange { frame, there, now } => {
+            let (d, t) = (move frame, move there)
+            defer d.zeroize()
+            defer t.zeroize()
+            .Planned { plan: app.bring.exchanged(d, t, now)? }
+        }
         .Merge { unlocked, vault, log, file } => { let f = move file; let m = app.backup.merged(unlocked, vault, log, f)?; .Merged { merged: move m, file: move f } }
         .Files { file, rest, said } => { let (n, cut) = app.backup.files_in(file, rest)?; .Files { n, cut, said } }
         .Inbox { reason, used, locked } => {
@@ -795,8 +804,10 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
         }
         .Planned { plan } => {
             drop_plan(mut s)
+            // Another app's comes when it comes: not over a form that is being filled in (`app.exchange.turn` shows it).
+            let over = plan.exchanged && s.sheet != .None
             s.sharing.plan = .Some(move plan)
-            s.sheet = .Sharing { sheet: .Import }
+            if !over { s.sheet = .Sharing { sheet: .Import } }
         }
         .Merged { merged, file } => { s.sharing.busy = true; app.merged_in(mut s, move file, merged) }
         .Files { n, cut, said } => {
@@ -995,6 +1006,8 @@ pub enum Wanted {
     Backup, RestoreFile
     /// A CSV to import; one that was saved; either in the Trash.
     Import, CsvSaved, Trashed { import: bool }
+    /// Another app's logins, by the system's exchange.
+    Exchanged
     /// A backup was saved: what it holds, and a line about files that are not in it.
     BackupSaved { mark: app.backup.Mark, more: str }
     /// The folder of automatic backup, what it is called, and whether the last one was written there.
@@ -1064,7 +1077,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .KeyCame { .. } => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .Exchanged | .KeyCame { .. } => app.host.wipe(move a)
     }
     false
 }
@@ -1081,6 +1094,7 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         // No key and no picture of one stays in the app for it.
         .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
         .KeyCopy => s.key_copy(move a),
+        .Exchanged => app.exchange.heard(mut s, move a)
         .KeyCame { n } => s.key_came(n, move a),
         .Image => { if move app.filer.opened(move a, unwritten())? is .Some(f) { let x = f; s.todo.push(.Image { bytes: move x.bytes }) } }
         .RestoreFile => { s.sharing.busy = false; s.restore_chosen(move a) }

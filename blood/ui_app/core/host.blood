@@ -68,6 +68,8 @@ pub enum Now {
     Boot
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
+    /// Another app exported its logins to this one (Passwords > Export to app): the token that buys them, in hex, once. No: nothing came.
+    Exchange
 }
 
 /// The `View.surface` in which the camera's picture lies.
@@ -234,6 +236,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
                 if ok { .Yes } else { .No }
             }
             .OpenAtLogin { .. } => .Yes
+            .Exchange => .No
             .Version => .No
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
@@ -319,6 +322,7 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Share { what, at: _ } => { what.wipe(); .Yes }
         // Looked at, and closed at once.
         .Look { .. } => .Yes
+        // No other app exports here.
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
         .SafariOn { .. } => .Unknown
         // A picture's words, a PDF, Photos, Touch ID and System Settings are not here. Touch ID is `Keys.person`'s stand-in.

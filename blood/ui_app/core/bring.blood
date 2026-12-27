@@ -21,6 +21,9 @@ pub struct Plan {
     repeated: u64
     unusable: u64
     no_passwords: bool
+    /// Of another app's exchange, and no file's: nothing goes to the Trash. `skipped`: what Vulti does not store, such as passkeys.
+    exchanged: bool = false
+    skipped: u64 = 0
 }
 
 pub fn Plan.end(mut p: Plan) {
@@ -53,7 +56,24 @@ pub fn plan(name: str, path: str, data: [u8], there: [u8], now: u64) -> Plan nee
     if a.is_empty() { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
     if a.byte(0) != 0 { fail app.call.Fault { tag: app.call.OTHER, why: refused(a.byte(0)) } }
     if a.len() != 9 { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
-    let p = Plan { source: name.clone(), path: path.clone(), made: std.bytes.load_u64_le(a, 1), count: 0, listed: [], duplicates: 0, repeated: 0, unusable: 0, no_passwords: false }
+    seen(name, path, std.bytes.load_u64_le(a, 1))?
+}
+
+/// The same of another app's exchange: `frame` as the shell gives it.
+pub fn exchanged(frame: [u8], there: [u8], now: u64) -> Plan needs { std.sys.Random } fails { app.call.Fault } {
+    let .Some(c) = app.exchange.read(frame) else { fail app.exchange.lost() }
+    defer c.wipe()
+    let a = app.call.answer(256, |mut out| mac.imports.vb_mac_plan_import_rows(c.rows, there, now, mut out))?
+    if a.len() != 9 || a.byte(0) != 0 { fail app.call.Fault { tag: app.call.BROKEN, why: "import" } }
+    let p = seen(c.from, "", std.bytes.load_u64_le(a, 1))?
+    p.exchanged = true
+    p.skipped = c.skipped
+    p
+}
+
+/// What the core holds under `made`.
+fn seen(name: str, path: str, made: u64) -> Plan fails { app.call.Fault } {
+    let p = Plan { source: name.clone(), path: path.clone(), made, count: 0, listed: [], duplicates: 0, repeated: 0, unusable: 0, no_passwords: false }
     errdefer p.end()
     let c = app.call.answer(256, |mut out| mac.imports.vb_mac_login_import_counts(p.made, mut out))?
     let i = mac.wire.In.new(c)
