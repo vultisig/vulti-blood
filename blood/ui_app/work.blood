@@ -245,12 +245,12 @@ pub fn App.lock(mut s: App) needs { app.device.Disk, app.device.Keys, app.device
     note_locks(mut s)
     s.settle_on()
     app.device.Keys.let_go()
-    // Not over a save that is still out, which has the vault on loan: that one ends by itself, its answer is wiped (`App.saved`), and the next unlock
-    // waits for it. What is not written then is Recent alone.
+    // Not over a save that is still out, which has the vault on loan: that one goes on to its end, and only then is the vault ended
+    // (`App.hand_out`); the next unlock waits for it. If the disk refuses it, the locked home says so (`App.saved`). What is not written then is Recent alone.
     if !s.saving() {
         let o = std.mem.replace(mut s.open, app.session.Open.none())
         s.open.version = o.version
-        let _ = s.start(.App, .Close { open: move o })
+        let _ = s.start(.App, .Close { open: move o, unsaved: s.unsaved })
     }
     // A copied password stays its 60 seconds, as in the Swift app.
     s.close()

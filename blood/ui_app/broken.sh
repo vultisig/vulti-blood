@@ -22,7 +22,7 @@ a check without a picture~app/state.blood~s/if s.step == .Picture \&\& s.picture
 the vault is written before the checks~app/core/keys.blood~/^pub fn alone(/s/needs {/needs { app.device.Disk,/; s/^    a.stored.share = with$/    a.stored.share = with; let _ = app.device.Disk.write("slots\/early", [1])/~made, saved
 a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_slot, name)?/    let other = load(slot, name)?/~made, saved
 a login is not written~app/core/stored.blood~s/^    if !round(new) { fail unwritten() }$/    let _ = new/~made, saved
-lock leaves the vault open~app/jobs.blood~/^        .Close { open } =>/,/^        }/s/^            o.end()$//~a save beside the window
+lock leaves the vault open~app/jobs.blood~/^        .Close { open, unsaved } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list
 all rows are drawn at once~app/screens/list.blood~s/for i in at.first..std.num.min(at.end, s.lines.len())/for i in 0..s.lines.len()/~a long list
@@ -59,7 +59,7 @@ idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle 
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
-a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/o.stored.save()?/~the window closes
+a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/o.stored.save()?/~a disk that refuses: the vault locks
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
 closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
 the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
@@ -99,6 +99,10 @@ browser: what came while locked is not taken first~app/core/browse.blood~s/^    
 AutoFill: what came while locked is not taken first~app/core/fill.blood~s/^    let _ = app.brought.refresh()$//~have what the other device saved meanwhile
 AutoFill: the logins shared with this device are not looked at~app/core/fill.blood~s/for l in move find_in(app.member.STORE, q)?/for l in move find_in("nothing", q)?/~a browser beside a device that has shared logins alone
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
+hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
+hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
+full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
+full disk: the app's own saves are told of~app/saves.blood~s/{ .Told { .. } | .First { .. } | .TakenIn { .. } => false, _ => true }/{ _ => true }/~a save that the disk refused, and room again
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
@@ -373,7 +377,7 @@ a long note is shown whole~app/screens/held.blood~s/if n == HELD_CHARS ||/if/~wh
 a change: what touches the vault does not wait~app/work.blood~s/^        if s.own.wait || (s.saving() .*continue }$//~a save beside the window
 a change: other answers do not wait~app/jobs.blood~s/^        if s.saving() \&\& !answer.beside() .*$//~a save and a form
 a change: an item's key goes though the item stayed~app/saves.blood~s/if fault.is_none() { app.system.ssh_gone/if true { app.system.ssh_gone/~a save and a form
-a change: Lock writes no Recent~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/()/~Lock writes last
+a change: Lock writes no Recent~app/jobs.blood~s/try { o.stored.save()? } catch { _ => lost = unsaved }/()/~Lock writes last
 while locked: an add without a check~app/core/locked.blood~s/^    if !app.device.Keys.person(w.reason) { return false }$//~a login added while locked
 while locked: Get does not know what was added~app/core/locked.blood~s/^    if store is .Some(b) .*$/    let _ = store.is_some()/~a login added while locked
 while locked: an edit takes all of the login~app/screens/locked_forms.blood~s/^        e.changes = s.edits()$/        e.changes = ["password", "username", "notes"]/~Edit of a found login
