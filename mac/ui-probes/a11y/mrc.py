@@ -8,7 +8,7 @@ src = re.sub(r'#if !__has_feature\(objc_arc\)\n.*?#endif\n', '', src, count=1, f
 # GCC's runtime reads another version of the protocol record; the question can be put this way too.
 src = src.replace('conformsToProtocol:@protocol(NSTextInputClient)', 'respondsToSelector:@selector(selectedRange)')
 # There, equal selectors need not be one pointer.
-src = re.sub(r'selector == (@selector\(\w+\))', r'sel_isEqual(selector, \1)', src)
+src = re.sub(r'selector == (@selector\([\w:]+\))', r'sel_isEqual(selector, \1)', src)
 props = {}
 def iface(m):
     name, body = m.group(2), m.group(3)
