@@ -3,20 +3,20 @@ function, and a main that makes each of them once provides for all what they pro
 import re
 
 def service(layer):
-    named = {"std.sys.SystemFs": "std.sys.Fs", "objc.DarwinBlockRuntime": "objc.BlockRuntime", "objc.DarwinAutoreleasePool": "objc.AutoreleasePool", "Live": "Mac"}
+    named = {"std.sys.SystemFs": "std.sys.Fs", "objc.DarwinBlockRuntime": "objc.BlockRuntime", "objc.DarwinAutoreleasePool": "objc.AutoreleasePool", "std.tasks.PoolTasks": "std.tasks.Tasks", "Live": "Mac"}
     return named.get(layer) or re.sub(r"\.Live$", "", layer)
 
 def outside(name): return "app.fill_ext." + name if name in ("Clock", "Live", "Mac") else name
 
 def as_plain(path, calls):
     t = open(path).read()
-    t = t.replace("provide { " + system + " }", nothing).replace("provide { std.sys.Clock.Live }", nothing).replace(", key_shares.Os, key_shares.System }", " }")
+    t = t.replace("provide { " + system + " }", nothing).replace("provide { std.sys.Clock.Live }", nothing).replace(", key_shares.Os, key_shares.System }", " }").replace(", std.tasks.PoolTasks }", " }")
     t, n = re.subn(r"@export\(.*\)\n(pub fn .*) \{\n", lambda m: m.group(1) + " needs { " + ", ".join(needs) + " } {\n", t)
     if n != calls: raise SystemExit("lib: %s has not the %d calls there were" % (path, calls))
     open(path, "w").write(t)
 
 system = re.search(r"provide \{ (std\.os\.Libc,.*?) \} \{", open("app/fill_ext.blood").read(), re.S).group(1)
-layers = re.split(r",\s*", system) + ["std.sys.Clock.Live", "key_shares.Os", "key_shares.System"]
+layers = re.split(r",\s*", system) + ["std.sys.Clock.Live", "std.tasks.PoolTasks", "key_shares.Os", "key_shares.System"]
 needs = [service(x) for x in layers if not x.startswith("key_shares.")] + ["key_shares.Vc"]
 nothing = "provide { app.device.Fixed(0) }"
 as_plain("app/fill_ext.blood", 12)

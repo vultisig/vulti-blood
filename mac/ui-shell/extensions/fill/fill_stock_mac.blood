@@ -27,7 +27,7 @@ pub fn vulti_fill_stock(folder: [u8]) -> i64 {
     let (d, ec, seed): ([u8; 32], [u8; 32], [u8; 32]) = ([1; 32], [41; 32], [91; 32])
     let check = std.sync.Shared.new_mutex<u64>(0)
     defer std.sync.Shared.release_mutex<u64>(move check)
-    provide { SYSTEM } { provide { app.places.Two("${text(folder)}/$SLOTS", text(folder)), key_shares.Os, key_shares.System } {
+    provide { SYSTEM } { provide { app.places.Two("${text(folder)}/$SLOTS", text(folder)), std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
         if app.device.Disk.read(app.stored.MAIN).is_some() || app.device.Disk.read(app.quick.STORE).is_some() || app.device.Disk.read(MADE).is_some() || !app.device.Disk.names("slots").is_empty() { return -2 }
         let s = shared()
         if s.group.is_empty() { return -3 }
@@ -37,7 +37,7 @@ pub fn vulti_fill_stock(folder: [u8]) -> i64 {
         if !app.device.Disk.write(MADE, std.bytes.of_str(if had { "vault" } else { "vault and key" })) { return -5 }
         try {
             let soft = app.device.Soft.of(d, ec, seed)?
-            provide { Mixed(check, soft), std.tasks.PoolTasks } {
+            provide { Mixed(check, soft) } {
                 if !app.device.Keys.person("make a test vault for AutoFill") { return -4 }
                 stock(now)?
             }
