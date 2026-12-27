@@ -1,0 +1,74 @@
+// Opening many things sealed to one key: `open` of blood/vault's seal3.blood makes the recipient's
+// public key and its long ML-KEM key from the secret each time (as vulti-core does); here they are made
+// once and lent to every opening. The rest is `open_one`, line for line, and the answers are the same.
+//
+// SECRET: `Ready` holds the ML-KEM half in its long form for as long as the records are being opened.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace vault.seal3
+
+pub linear struct Ready { priv dk: Vec<u8>, priv recipient: HybridPublic }
+
+pub fn Ready.release(move r: Ready) {
+    let Ready { dk, .. } = move r
+    std.mem.volatile_zero(mut dk)
+}
+
+pub fn HybridSecret.ready(k: HybridSecret) -> Ready fails { Error } {
+    let dk = std.Vec.zeroed_u8(2400)
+    let r = try ready_one(k, mut dk)
+    let _ = overwrite().black_box()
+    match r {
+        .Ok(recipient) => Ready { dk: move dk, recipient },
+        .Err(e) => {
+            std.mem.volatile_zero(mut dk)
+            fail e
+        },
+    }
+}
+
+@inline(never)
+fn ready_one(k: HybridSecret, mut out: [u8]) -> HybridPublic fails { Error } {
+    let dk: [u8; 2400] = [0; 2400]
+    defer std.mem.volatile_zero(mut dk)
+    let s = scalar(k.b.view_of()[0..EC_SECRET])?
+    defer s.wipe()
+    let p = half(k, s, mut dk)?
+    let _ = std.slice.copy_bytes(mut out, dk)
+    p
+}
+
+/// `open`, with what `ready` made of the same secret.
+pub fn open_ready(secret: HybridSecret, ready: Ready, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    let r = try open_ready_one(secret, ready, sealed, aad, mut out)
+    let _ = overwrite().black_box()
+    r?
+}
+
+@inline(never)
+fn open_ready_one(secret: HybridSecret, ready: Ready, sealed: [u8], aad: [u8], mut out: [u8]) -> u64 fails { Error } {
+    if sealed.len() < OVERHEAD || sealed[0] != VERSION { fail .Malformed }
+    let n = sealed.len() - OVERHEAD
+    if out.len() < n { fail .Room }
+    let eph = try { key_shares.c384.decode(sealed[1..(1 + EC_LEN)])? } catch { _ => { fail .BadPoint } }
+    let s = scalar(secret.b.view_of()[0..EC_SECRET])?
+    defer s.wipe()
+    let z: [u8; 49] = [0; 49]
+    defer std.mem.volatile_zero(mut z)
+    shared(eph, s, mut z)?
+    let ss: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ss)
+    let ct = sealed[(1 + EC_LEN)..BODY]
+    try { vault.seal3.mlkem.decaps_internal(ready.dk, ct, mut ss)? } catch { _ => { fail .Malformed } }
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    cipher(z, ss, sealed[1..(1 + EC_LEN)], ct, ready.recipient, mut key)
+    let nonce: [u8; 12] = [0; 12]
+    try { std.crypto.chacha20_poly1305_open_into(key, nonce, aad, sealed[BODY..sealed.len()], mut out[0..n])? } catch {
+        _ => {
+            std.mem.volatile_zero(mut out)
+            fail .Decrypt
+        },
+    }
+    n
+}

@@ -95,6 +95,15 @@ static int run(void) {
         if (want >= 0) need(&r, want);
         cases[op]++;
         given = random; given_len = rl; asked = over = 0;
+        int early = 0;
+        /* A reconcile with one byte too little comes before the right one, as the app asks: told so, it has read the
+         * log already, and after the right one it would read what that wrote, which no caller does. */
+        if (want > 0 && !strcmp(FN[op].name, "unlocked_vault_reconcile")) {
+            memset(copy, 0xA5, 64);
+            int32_t s = FN[op].call(a, n, x, copy, want - 1);
+            for (int i = 0; i < 64 && i < want - 1; i++) early |= copy[i] != 0xA5;
+            early |= s != VB_TOO_SMALL || asked || vulti_blood_last_trap_code(); small[op]++;
+        }
         int32_t got = FN[op].call(a, n, x, out, ROOM);
         int32_t from = 1; int list = lists(op, r.p, want), makes = list ? 0 : made(r.p, want, &from); if (from < 0) from += want;
         int bad = got != want || (want > 0 && (memcmp(out, r.p, list ? want - 8 : makes ? from : want) || (makes && memcmp(out + from + 8 * makes, r.p + from + 8 * makes, want - from - 8 * makes))));
@@ -109,7 +118,8 @@ static int run(void) {
         turn = turn * 1103515245 + 12345;
         /* One byte too little: told so, and nothing written. (A call that draws random bytes asks for the
          * most it may need, before it draws: told so as well.) */
-        if (want > 0 && turn >> 16 & 1) {
+        bad |= early;
+        if (want > 0 && turn >> 16 & 1 && strcmp(FN[op].name, "unlocked_vault_reconcile")) {
             size_t show = (size_t)want - 1 < 64 ? (size_t)want - 1 : 64;
             memset(copy, 0xA5, 64); given = random; given_len = rl; asked = 0;
             int32_t s = FN[op].call(a, n, x, copy, want - 1);

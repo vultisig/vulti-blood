@@ -121,6 +121,11 @@ impl V {
     /// A record of `body`, `authored` as an unlocked session writes it.
     pub fn record(&self, body: &str, authored: bool) -> Vec<u8> {
         let tag: Option<String> = authored.then(|| hmac(&self.author, body.as_bytes()).iter().map(|b| format!("{b:02x}")).collect());
+        self.tagged(body, serde_json::json!(tag))
+    }
+
+    /// A record of `body` with whatever stands for its tag.
+    pub fn tagged(&self, body: &str, tag: serde_json::Value) -> Vec<u8> {
         let plain = serde_json::to_vec(&serde_json::json!({ "body": body, "auth": tag })).unwrap();
         let key: Vec<u8> = (0..self.public.entry3.len() / 2).map(|i| u8::from_str_radix(&self.public.entry3[2 * i..2 * i + 2], 16).unwrap()).collect();
         let to = vulti_core::seal3::HybridPublic::from_bytes(&key).unwrap();
@@ -131,6 +136,20 @@ impl V {
 
     /// `e` as an unlocked session writes it, but with its own change times.
     pub fn written(&self, e: &vulti_core::vault::Entry) -> Vec<u8> { self.record(&serde_json::to_string(e).unwrap(), true) }
+    /// `e` with a tag that no session of this vault made: another key's, one bit off, cut, not hex, no text.
+    pub fn forged(&self, r: &mut Rng, e: &vulti_core::vault::Entry) -> Vec<u8> {
+        let body = serde_json::to_string(e).unwrap();
+        let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let mut right = hmac(&self.author, body.as_bytes()).to_vec();
+        let tag = match r.below(6) {
+            0 | 1 => hex(&hmac(&[7; 32], body.as_bytes())).into(),
+            2 => { let i = r.below(right.len() as u64) as usize; right[i] ^= 1 << r.below(8); hex(&right).into() }
+            3 => hex(&right[..31]).into(),
+            4 => "".into(),
+            _ => r.below(9).into(),
+        };
+        self.tagged(&body, tag)
+    }
     /// `e` as a locked device writes it.
     pub fn saved(&self, e: &vulti_core::vault::Entry) -> Vec<u8> { self.record(&serde_json::to_string(e).unwrap(), false) }
 }

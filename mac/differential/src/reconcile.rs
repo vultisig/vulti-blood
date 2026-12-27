@@ -360,7 +360,10 @@ fn write_some(r: &mut Rng, v: &V, on: &[On], ties: &[Ties], stranger: &V, l: (u8
                 }
             }
         };
+        // A forged record beside it now and then; by numbers of its own, so that all else stays as it was.
+        let mut f = Rng(s.iter().fold(l.0 as u64 + 1, |n, b| n.wrapping_mul(0x100_0000_01b3) ^ *b as u64) | 1);
         add(l.0, l.1, &s);
+        if f.chance(8) { let e = an_entry(&mut f); add(l.0, l.1, &v.forged(&mut f, &e)); }
     }
     if r.chance(5) {
         // One login added on several devices before they met.
@@ -483,6 +486,23 @@ fn meetings(r: &mut Rng, v: &V, stranger: &V, scale: u64) {
         }
         [kept, _] = ties;
         for at in 60..63 { ends(at); }
+    }
+}
+
+/// The decoy's note names the sharing records, which are entries still when it is read, and what is none.
+fn decoy_names(r: &mut Rng, v: &V) {
+    let on = On { u: (v.at + 1, &v.u), v: (v.at, &v.v) };
+    for retired in [true, false] {
+        case("vault_log_new", &[], &[], makes(63));
+        let l = VaultLog::new();
+        let status: E = share_status_entry(ShareStatus { device: 1, members: vec![], created_at: B, updated_at: B }).unwrap().into();
+        let shared = E { id: "vulti-shared".into(), notes: crate::sharing::note(r), created_at: B, updated_at: B, ..E::default() };
+        let ids = [shared.id.as_str(), &status.id, "vulti-device-1", "gone"];
+        let note = format!("{{\"vault\":\"7b7d\",\"ids\":{},\"retired\":{retired}}}", serde_json::to_string(&ids).unwrap());
+        let decoy = E { id: "vulti-decoy".into(), notes: note, created_at: B, updated_at: B, ..E::default() };
+        for e in [&status, &shared, &decoy] { add(63, &l, &v.written(e)); }
+        let _ = reconcile(on, (63, &l), B);
+        ends(63);
     }
 }
 
@@ -758,6 +778,7 @@ pub fn cases(r: &mut Rng, scale: u64) {
     exact(&v);
     large(r, &v);
     records_together(r, &v);
+    decoy_names(r, &v);
     for at in 20..24 { ends(at); }
     print_seen();
 }

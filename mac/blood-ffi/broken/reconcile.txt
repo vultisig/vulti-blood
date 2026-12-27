@@ -30,3 +30,9 @@ unlocked_vault_mirror|mac/reconcile.blood|s/ || mac.sharing.status_device(id).is
 unlocked_vault_mirror|mac/reconcile.blood|s/ || device_of(w.id).is_some() { continue }/ { continue }/
 vault_log_to_bytes|mac/reconcile.blood|s/if !mac.wire.is_owner_marker(t) {/if true {/
 vault_log_to_bytes|mac/reconcile.blood|s/deleted: true, file: match e.file { .Some(f) => .Some(f.twin()), .None => .None } })/deleted: true })/
+# Records opened ahead, on all cores: one that is refused is kept as if it was read, a save taken for an
+# authenticated version, all of them put in one place, a tag that is not looked at.
+unlocked_vault_reconcile|mac/parts_log.blood|s/if a.opened \&\& u.opened/if u.opened/
+unlocked_vault_reconcile|mac/parts_log.blood|s/        a.authenticated = authenticated/        a.authenticated = true/
+unlocked_vault_reconcile|mac/parts_log.blood|s/u.opened.insert(a.id.clone(), u.kept.len())/u.opened.insert(a.id.clone(), 0)/
+unlocked_vault_reconcile|mac/parts_log.blood|s/{ u.verify(body, tag)? }/{ let _ = tag.len() }/

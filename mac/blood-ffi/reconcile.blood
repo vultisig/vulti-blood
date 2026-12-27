@@ -170,8 +170,36 @@ fn Counted.add(mut c: Counted, e: vault.entry.Entry, authenticated: bool) {
     }
 }
 
+/// Opens the records of `log` that were not opened yet, on all cores: each is on its own, and what is
+/// kept of them is put in after, one by one in the log's order. This is most of a first reconcile.
+fn open_ahead(mut u: vault.UnlockedVault, log: sync.VaultLog) needs { std.tasks.Tasks } {
+    let todo: Vec<vault.Ahead> = []
+    log.records.for_each { id, blob =>
+        if u.known(id).is_none() { if sync.unhex(blob) is .Some(sealed) { todo.push(vault.Ahead { sealed }) } }
+    }
+    if todo.len() < 2 { return }
+    let made = try u.ready()
+    // Cannot be: the key was checked when the session was made. The records are then opened one by one.
+    let .Ok(r) = move made else { return }
+    let ready = move r
+    let session: vault.UnlockedVault = u
+    std.tasks.par_for_chunks_mut(mut todo[..], 4, |_, mut some| {
+        open_some(session, ready, mut some)
+        // This thread's stack: the caller overwrites its own alone.
+        unlock.cover_stack()
+    })
+    ready.release()
+    for i in 0..todo.len() { u.keep_ahead(mut todo[i]) }
+}
+
+@inline(never)
+fn open_some(u: vault.UnlockedVault, ready: vault.seal3.Ready, mut some: [vault.Ahead]) {
+    for i in 0..some.len() { u.open_ahead(ready, mut some[i]) }
+}
+
 /// The most the answer of a reconcile of `log` takes. Opens what was not opened yet.
-fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 {
+fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 needs { std.tasks.Tasks } {
+    open_ahead(mut u, log)
     let c = Counted {}
     log.records.for_each { id, blob =>
         if u.known(id) is .Some(i) {
@@ -195,11 +223,11 @@ fn room_for(mut u: vault.UnlockedVault, log: sync.VaultLog) -> u64 {
 @export("vb_mac_unlocked_vault_reconcile")
 pub fn vb_mac_unlocked_vault_reconcile(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    provide { mac.sharing.Shared, mac.entries.List, key_shares.System } { reconcile_(h, vault, log, now, mut out) }
+    provide { std.tasks.PoolTasks, mac.sharing.Shared, mac.entries.List, key_shares.System } { reconcile_(h, vault, log, now, mut out) }
 }
 
 @inline(never)
-fn reconcile_(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 needs { sync.Merging, vault.sites.Psl, key_shares.Vc } {
+fn reconcile_(h: u64, vault: u64, log: u64, now: u64, mut out: [u8]) -> i32 needs { std.tasks.Tasks, sync.Merging, vault.sites.Psl, key_shares.Vc } {
     let k = key_of(vault)
     let .Some(key) = move k else { return mac.held.CLOSED }
     // One lending of the session for all of it: the room is that of the log which is reconciled, and

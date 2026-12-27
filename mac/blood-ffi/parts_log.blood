@@ -1,5 +1,6 @@
 // What reconcile.blood needs of blood/vault beside its own functions: a look at
-// what a session has read already, which only its namespace may. No logic.
+// what a session has read already, which only its namespace may,
+// and `open_record` for many records at once.
 //
 // EXPERIMENT. Nothing ships.
 namespace vault
@@ -8,3 +9,61 @@ namespace vault
 pub fn UnlockedVault.known(u: UnlockedVault, record: str) -> Option<u64> { u.opened.get_cloned(record) }
 pub fn UnlockedVault.known_entry(u: UnlockedVault, place: u64) -> view vault.entry.Entry from { u } { u.kept[place].entry }
 pub fn UnlockedVault.known_authenticated(u: UnlockedVault, place: u64) -> bool { u.kept[place].authenticated }
+
+/// One record of a log on its way into the session: opened by any thread, put in by one.
+pub struct Ahead {
+    sealed: Vec<u8> = []
+    /// Its name as `open_record_cached` makes it.
+    id: str = ""
+    entry: vault.entry.Entry = vault.entry.Entry {}
+    authenticated: bool = false
+    opened: bool = false
+}
+
+/// What `open_ahead` opens with. SECRET.
+pub fn UnlockedVault.ready(u: UnlockedVault) -> vault.seal3.Ready fails { vault.seal3.Error } { move u.keys.entry.ready()? }
+
+/// `open_record`, line for line, with the record's key made once.
+fn UnlockedVault.open_record_ready(u: UnlockedVault, ready: vault.seal3.Ready, sealed: [u8]) -> (vault.entry.Entry, bool) fails { Error } {
+    let n = if sealed.len() > vault.seal3.OVERHEAD { sealed.len() - vault.seal3.OVERHEAD } else { 0 }
+    let json = std.Vec.zeroed_u8(n)
+    defer std.mem.volatile_zero(mut json)
+    try { let _ = vault.seal3.open_ready(u.keys.entry, ready, sealed, ENTRY_AAD, mut json)? } catch { e => { fail of_seal3(e) } }
+    let .Some(doc) = key_shares.sjson.Doc.parse(json, key_shares.sjson.Limits {}) else { fail .Malformed }
+    let .Some(m) = doc.root().fields(RECORD) else { fail .Malformed }
+    let .Some(b) = m[0] else { fail .Malformed }
+    let auth: Option<str> = .None
+    if given(m[1]) is .Some(a) {
+        auth = a.own()
+        if auth.is_none() { fail .Malformed }
+    }
+    let .Some(body) = b.own() else { fail .Malformed }
+    defer std.text.zeroize(mut body)
+    let authenticated = auth.is_some()
+    if auth is .Some(tag) { u.verify(body, tag)? }
+    let bytes: [u8] = body
+    let .Some(entry) = vault.entry.Entry.parse(bytes) else { fail .Malformed }
+    (entry, authenticated)
+}
+
+/// Opens `a`, or leaves it: a record that is refused is asked for again, and refused, in its turn.
+pub fn UnlockedVault.open_ahead(u: UnlockedVault, ready: vault.seal3.Ready, mut a: Ahead) {
+    a.id = std.enc.hex_str(std.crypto.sha256(a.sealed))
+    let opened = try u.open_record_ready(ready, a.sealed)
+    if move opened is .Ok(x) {
+        let (entry, authenticated) = move x
+        a.authenticated = authenticated
+        a.entry = entry.twin()
+        a.opened = true
+        zeroize_entry(mut entry)
+    }
+}
+
+/// Keeps what `open_ahead` opened, as `open_record_cached` would have.
+pub fn UnlockedVault.keep_ahead(mut u: UnlockedVault, mut a: Ahead) {
+    if a.opened && u.opened.get_cloned(a.id).is_none() {
+        u.opened.insert(a.id.clone(), u.kept.len())
+        u.kept.push(Kept { entry: a.entry.twin(), authenticated: a.authenticated })
+    }
+    zeroize_entry(mut a.entry)
+}

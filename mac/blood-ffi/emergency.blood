@@ -143,6 +143,8 @@ fn sealing(what: What, spare: [u8], passphrase: [u8], vault_name: [u8], mut out:
     let .Some(p) = text(passphrase) else { return NONE }
     defer std.text.zeroize(mut p)
     let .Some(v) = text(vault_name) else { return NONE }
+    // A caller that gives the passphrase as the name is refused: the name can be that secret.
+    defer std.text.zeroize(mut v)
     let room = match what { .Key { .. } => KEY_ROOM, .DecoyKey { .. } => KEY_ROOM, _ => CODE_ROOM }
     if out.len() < room { return TOO_SMALL }
     if wrong_passphrase(p, v) is .Some(why) { return mac.key.refused(OTHER, why, mut out) }
