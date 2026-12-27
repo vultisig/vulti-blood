@@ -1,0 +1,6 @@
+before, 2026-12-27T19:15:13Z:
+libc6 2.39-0ubuntu8.13
+libclang-rt-23-dev 
+apt rc=0; after, 2026-12-27T19:15:21Z:
+libc6 2.39-0ubuntu8.14
+libclang-rt-23-dev 1:23.1.8~++20261215074230+8bd1f7f0e771-1~exp1~20261215074251.108

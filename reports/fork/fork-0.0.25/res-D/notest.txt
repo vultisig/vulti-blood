@@ -1,4 +1,10 @@
-# no test for this machine (rc 2)
+# holds no test, a helper file (rc 2)
 compiler/asm/lower_x64_trap_tests.blood
 compiler/asm/obj_elf64_tests.blood
 compiler/check/fixture_core_tests.blood
+compiler/check/fixture_tests.blood
+compiler/eval/fixtures_tests.blood
+compiler/link/fixture_tests.blood
+compiler/llvm/llvm_fixtures_tests.blood
+compiler/query/fixture_tests.blood
+compiler/syntax/parse_repo_support_tests.blood

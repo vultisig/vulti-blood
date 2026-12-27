@@ -1,2 +1,2 @@
-# no test for this machine (rc 2)
+# holds no test, a helper file (rc 2)
 std/json_derive_orphan_fixture_tests.blood
