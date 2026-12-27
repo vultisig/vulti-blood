@@ -168,6 +168,11 @@ swiftc -O blood/ui_secure/cost/appkit.swift -o target/appkit && target/appkit   
 The two sides are **not alike**: ours lack the window, AppKit's lacks the Markdown. For a fair pair, hold a key in the notes window (part 6) and in the Swift app's note with the same text, and take both programs' CPU time and
 memory (`footprint <pid>`). `appkit.swift` was never compiled: no Mac here.
 
+## 10. A lock that nobody sees (from the review of motion, `reports/ui/motion-secure.md`)
+
+Reveal a test password in the app. Cover the window with another program's, let it lock by itself, bring it back, and film the first moments: does the password show, for however short? The same with the window minimised, and
+look at its small picture in the Dock and in Mission Control after the lock. Then the same in the Swift app.
+
 ## Known limits
 
 - The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program
