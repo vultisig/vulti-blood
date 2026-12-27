@@ -665,3 +665,15 @@ runs under Wine is said to be Wine, and a list of what needs a real
 Windows machine is kept for the owner. The Linux desktop's packages
 (D-Bus; PDF reading to be costed) are in scope for the packages
 session.
+
+## 61. One look: the Mac's (2026-12-27)
+
+The owner: "just get visual parity on the mac app, and then *all* apps
+will thus be visual parity to each other". So the look is measured
+against a released app on the Mac only (decision 39). Every other
+platform shows the same Blood screens and is compared with the Blood
+Mac app, not with its own released Kotlin or Swift app: no pixel
+comparison against those. What stays per platform: the released app's
+FEATURES, the platform's own manners (keyboard, back, safe areas,
+system dialogs, window sizes: decision 41), and faster than the
+released app there.
