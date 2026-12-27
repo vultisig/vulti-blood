@@ -122,3 +122,7 @@ fork compiler/drive/profile/prove_fault_tests.blood 0 picked=8 executed=8 passed
 fork compiler/drive/profile/sample_tests.blood 0 picked=22 executed=22 passed=22 failed=0 skipped=0 refused=0
 fork compiler/drive/query_v2_tests.blood 0 picked=103 executed=103 passed=103 failed=0 skipped=0 refused=0
 fork compiler/drive/qv2/companion_checkout_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0
+fork compiler/drive/qv2/frozen_ordinary_tests.blood 0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+fork compiler/drive/qv2/load_fold_tests.blood 0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+fork compiler/drive/qv2/toolchain_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0
+fork compiler/drive/read/map_tests.blood 0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
