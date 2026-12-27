@@ -436,6 +436,10 @@ anywhere.
     say yes for `AXSelectedTextRange` on our fields and on the note?
     Known at 5ae75d24 (found on Linux, being mended): after a sheet over
     the note closes, VoiceOver finds the note empty until the next edit.
+45. **Decision 43 (owner, 04:50 UTC):** yes, a script may type
+    Japanese, Korean and Chinese into the a11y probe's own window
+    (`ui/a11y-owner.md`, first item): run it. Touch ID: the owner gives
+    it when you ask (entry 40, the keys probe of entry 32): ask.
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with

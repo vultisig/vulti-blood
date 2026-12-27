@@ -401,3 +401,22 @@ strength of this message.
     Mac (`bundle.sh --links` stays off); (d) differences 1 to 9, 11 and
     12 stand as listed. The owner also said the work was to be finished:
     the measure is every one of the 221 rows built and checked on a Mac.
+
+## 43. 2026-12-27: a revealed password; four recommendations taken
+
+The owner, on five open questions: "1) yes of course. User expects that.
+2-5 I'll take your suggestions."
+
+1. A REVEALED password may be selected and copied by hand, as a person
+   expects. (A hidden one still gives nothing.)
+2. The private note on the decoy (group D's, not written here): the
+   screens stay as the Swift for now; it goes on the private list for the
+   owner, where a change would have to hold in both paths.
+3. The hybrid app's Swift values that keep short secrets: no new type
+   now. The Blood screens do not have the fault and replace that Swift;
+   it stays written down as known.
+4. Touch ID on the Mac: the owner gives it when the Mac asks (entry 40,
+   the keys probe).
+5. Accessibility (`reports/handoff/mac/ui/a11y-owner.md`): yes, a script
+   may type Japanese, Korean and Chinese into the probe's own window;
+   Text size and VoiceOver by hand when the owner has the time.
