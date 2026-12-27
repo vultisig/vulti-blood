@@ -201,7 +201,12 @@ priv struct HelloParts {
     priv alpn: Vec<str>
     /// Encoded quic_transport_parameters.
     priv transport_parameters: std.bytes.Bytes
+    /// VULTI: raw public keys, on both sides. No server name, no tickets.
+    priv raw: bool = false
 }
+
+/// Whether the hello names the server.
+priv fn sends_name(parts: HelloParts) -> bool { !parts.raw && parts.server_name is .Dns(_) }
 
 /// Appends a ClientHello (RFC 8446 section 4.1.2) with one key share. Its session ID is empty,
 /// since QUIC has no middlebox compatibility mode (RFC 9001 section 8.4). If it offers a ticket, it ends with zeros where the
@@ -213,7 +218,7 @@ priv fn push_client_hello(parts: HelloParts, group: tls.Group, share: [u8], cook
     out.push_bytes(parts.random)
     out.push_byte(0)
     let suites = open_len(mut out, 2)
-    for s in tls.SUITES { out.push_u16_be(s.code()) }
+    for s in if parts.raw { RAW_SUITES } else { tls.SUITES } { out.push_u16_be(s.code()) }
     close_len(mut out, suites, 2)
     // The only compression method is none.
     out.push_bytes([1, 0])
@@ -226,7 +231,7 @@ priv fn push_client_hello(parts: HelloParts, group: tls.Group, share: [u8], cook
 
 priv fn push_extensions(parts: HelloParts, group: tls.Group, share: [u8], cookie: [u8], mut out: std.bytes.Bytes) {
     // IP addresses are never sent as a name (RFC 6066 section 3).
-    if parts.server_name is .Dns(name) {
+    if !parts.raw && parts.server_name is .Dns(name) {
         let ext = open_extension(mut out, EXT_SERVER_NAME)
         let list = open_len(mut out, 2)
         out.push_byte(0)
@@ -242,25 +247,34 @@ priv fn push_extensions(parts: HelloParts, group: tls.Group, share: [u8], cookie
     close_len(mut out, versions, 2)
     let groups = open_extension(mut out, EXT_SUPPORTED_GROUPS)
     let group_list = open_len(mut out, 2)
-    for g in GROUPS { out.push_u16_be(g.code()) }
+    for g in groups_of(parts.raw) { out.push_u16_be(g.code()) }
     close_len(mut out, group_list, 2)
     close_len(mut out, groups, 2)
     let signatures = open_extension(mut out, EXT_SIGNATURE_ALGORITHMS)
     let schemes = open_len(mut out, 2)
-    for s in tls.SIG_SCHEMES { out.push_u16_be(s.code()) }
-    for code in tls.SIG_CERT_ONLY { out.push_u16_be(code) }
+    if parts.raw {
+        out.push_u16_be(tls.SigScheme.Ed25519.code())
+    } else {
+        for s in tls.SIG_SCHEMES { out.push_u16_be(s.code()) }
+        for code in tls.SIG_CERT_ONLY { out.push_u16_be(code) }
+    }
     close_len(mut out, schemes, 2)
     close_len(mut out, signatures, 2)
-    // Also asks for tickets, which servers don't send without it.
-    let modes = open_extension(mut out, EXT_PSK_KEY_EXCHANGE_MODES)
-    out.push_bytes([1, PSK_WITH_EXCHANGE])
-    close_len(mut out, modes, 2)
+    if parts.raw {
+        push_certificate_types(true, mut out)
+    } else {
+        // Also asks for tickets, which servers don't send without it.
+        let modes = open_extension(mut out, EXT_PSK_KEY_EXCHANGE_MODES)
+        out.push_bytes([1, PSK_WITH_EXCHANGE])
+        close_len(mut out, modes, 2)
+    }
     let key_share = open_extension(mut out, EXT_KEY_SHARE)
     let shares = open_len(mut out, 2)
     out.push_u16_be(group.code())
     let entry = open_len(mut out, 2)
     out.push_bytes(share)
     close_len(mut out, entry, 2)
+    if group is .X25519Mlkem768 { push_plain_share(share, mut out) }
     close_len(mut out, shares, 2)
     close_len(mut out, key_share, 2)
     push_alpn(parts.alpn, mut out)
@@ -414,7 +428,7 @@ priv struct ServerExtensions {
 
 /// Reads EncryptedExtensions. The server must choose an application protocol (RFC 9001 section 8.1)
 /// and send transport parameters (RFC 9001 section 8.2).
-priv fn read_encrypted_extensions(msg: [u8], offered: Vec<str>, sent_name: bool) -> ServerExtensions fails { HandshakeError } {
+priv fn read_encrypted_extensions(msg: [u8], offered: Vec<str>, sent_name: bool, raw: bool = false) -> ServerExtensions fails { HandshakeError } {
     let r = body_of(msg)
     let extensions = take_vec(mut r, msg, 2)?
     finish(r)?
@@ -422,10 +436,13 @@ priv fn read_encrypted_extensions(msg: [u8], offered: Vec<str>, sent_name: bool)
     let groups: Option<Reader> = .None
     let alpn: Option<Reader> = .None
     let transport: Option<Reader> = .None
+    let (ours, theirs): (Option<Reader>, Option<Reader>) = (.None, .None)
     while left(extensions) > 0 {
         let ty = take_u16(mut extensions, msg)?
         let body = take_vec(mut extensions, msg, 2)?
         match ty {
+            EXT_CLIENT_CERTIFICATE_TYPE if raw => keep(mut ours, body)?
+            EXT_SERVER_CERTIFICATE_TYPE if raw => keep(mut theirs, body)?
             EXT_SERVER_NAME if sent_name => {
                 keep(mut name, body)?
                 finish(body)?
@@ -439,6 +456,7 @@ priv fn read_encrypted_extensions(msg: [u8], offered: Vec<str>, sent_name: bool)
             _ => fail misplaced(ty, sent_name)
         }
     }
+    if raw && !(chose_raw(msg, ours) && chose_raw(msg, theirs)) { fail .NoRawKeys }
     let .Some(transport_parameters) = transport else { fail broken(.MissingExtension) }
     let .Some(chosen) = alpn else { fail broken(.NoApplicationProtocol) }
     ServerExtensions { alpn: read_alpn(msg, chosen, offered)?, transport_parameters }
@@ -470,7 +488,7 @@ priv fn read_alpn(msg: [u8], body: Reader, offered: Vec<str>) -> u64 fails { Han
 
 /// Checks a CertificateRequest (RFC 8446 section 4.3.2). We answer it with no certificate, so only
 /// its form matters.
-priv fn read_certificate_request(msg: [u8]) fails { HandshakeError } {
+priv fn read_certificate_request(msg: [u8], raw: bool = false) fails { HandshakeError } {
     let r = body_of(msg)
     let context = take_vec(mut r, msg, 1)?
     let extensions = take_vec(mut r, msg, 2)?
@@ -483,7 +501,9 @@ priv fn read_certificate_request(msg: [u8]) fails { HandshakeError } {
         let body = take_vec(mut extensions, msg, 2)?
         types.push(ty)
         if ty == EXT_SIGNATURE_ALGORITHMS {
-            let _ = read_codes(msg, body, 2)?
+            let codes = read_codes(msg, body, 2)?
+            // Our key signs with nothing else.
+            if raw && !has_code(msg, codes, tls.SigScheme.Ed25519.code()) { fail broken(.NoCommonSignature) }
         } else if misplaced(ty, true) == broken(.IllegalParameter) || ty == EXT_EARLY_DATA {
             fail broken(.IllegalParameter)
         }
@@ -516,7 +536,7 @@ priv fn read_certificates(msg: [u8]) -> Vec<std.bytes.Span> fails { HandshakeErr
 
 /// Checks a CertificateVerify over `transcript`, the messages up to Certificate (RFC 8446 section
 /// 4.4.3), and returns the scheme it was signed with. `key` is a range of `leaf`.
-priv fn verify_certificate_verify(msg: [u8], key: tls.PublicKey, leaf: [u8], transcript: tls.Sha2) -> tls.SigScheme fails { HandshakeError } {
+priv fn verify_certificate_verify(msg: [u8], key: tls.PublicKey, leaf: [u8], transcript: tls.Sha2, side: str = "server") -> tls.SigScheme fails { HandshakeError } {
     let r = body_of(msg)
     let code = take_u16(mut r, msg)?
     let signature = take_vec(mut r, msg, 2)?
@@ -527,7 +547,7 @@ priv fn verify_certificate_verify(msg: [u8], key: tls.PublicKey, leaf: [u8], tra
     let digest: [u8; 64] = [0; 64]
     let digest_len = transcript.alg().len()
     transcript.finish_into(mut digest[..digest_len])
-    let signed = certificate_verify_input(digest[..digest_len])
+    let signed = certificate_verify_input(digest[..digest_len], side)
     try {
         tls.verify_signature(scheme.alg(), key, leaf, signed, msg[signature.at..signature.end])?
     } catch {
@@ -536,11 +556,11 @@ priv fn verify_certificate_verify(msg: [u8], key: tls.PublicKey, leaf: [u8], tra
     scheme
 }
 
-/// What a server's CertificateVerify signs (RFC 8446 section 4.4.3).
-priv fn certificate_verify_input(transcript_hash: [u8]) -> std.bytes.Bytes {
+/// What the CertificateVerify of `side`, "server" or "client", signs (RFC 8446 section 4.4.3).
+priv fn certificate_verify_input(transcript_hash: [u8], side: str = "server") -> std.bytes.Bytes {
     let out = std.bytes.Bytes.with_capacity(162)
     out.resize(64, ' ')
-    out.push_str("TLS 1.3, server CertificateVerify")
+    out.push_str("TLS 1.3, $side CertificateVerify")
     out.push_byte(0)
     out.push_bytes(transcript_hash)
     out

@@ -15,6 +15,9 @@ pub struct ServerConfig {
     pub alpn: Vec<str>
     /// How to let clients come back without certificates. `.None` sends no tickets and takes none.
     pub tickets: Option<Tickets> = .None
+    /// VULTI: raw public keys in place of certificates, on both sides (RFC 7250): one identity, from `raw_identity`, and
+    /// every client has to prove a key of its own, which is then in `ClientInfo.key`. Without tickets.
+    pub raw_keys: bool = false
 }
 
 /// Without the private keys.
@@ -33,6 +36,8 @@ pub enum BadServerConfig {
     BadAlpn
     /// `tickets.lifetime` isn't more than 0 and at most `MAX_TICKET_LIFETIME`.
     BadTicketLifetime
+    /// VULTI: `raw_keys` with anything but one identity from `raw_identity`, or with tickets.
+    BadRawKeys
 }
 
 impl std.Show for BadServerConfig {
@@ -54,6 +59,7 @@ impl std.Show for BadServerConfig {
             .NoAlpn => s.push("alpn must have at least one protocol")
             .BadAlpn => push_bad_alpn(mut s)
             .BadTicketLifetime => s.push("tickets.lifetime must be more than 0 and at most 7 days")
+            .BadRawKeys => s.push("raw_keys needs one identity from raw_identity, and no tickets")
         }
     }
 }
@@ -74,6 +80,7 @@ priv struct ServerSettings {
     /// How long tickets are good for. `.None` if there are none.
     priv ticket_lifetime: Option<std.time.Duration>
     priv ticket_secret: [u8; 32]
+    priv raw: bool = false
 }
 
 /// A checked `ServerConfig`, held once however many handshakes use it. This is a counted handle:
@@ -86,13 +93,13 @@ pub linear struct SharedServerConfig {
 
 /// Checks `config` and gets it ready for `ServerHandshake.new`. On failure its keys are zeroed.
 pub fn ServerConfig.share(move config: ServerConfig) -> SharedServerConfig fails { BadServerConfig } {
-    let ServerConfig { identities, alpn, tickets } = config
+    let ServerConfig { identities, alpn, tickets, raw_keys } = config
     let has_tickets = tickets is .Some(_)
     let given = tickets ?? Tickets { secret: [0; 32], lifetime: std.time.seconds(0) }
     defer std.mem.volatile_zero(mut given.secret)
     let ready: Vec<Identity> = Vec.new_linear()
     let fault = try {
-        check_identities(identities)?
+        if raw_keys { check_raw_identity(identities, has_tickets)? } else { check_identities(identities)? }
         check_server_alpn(alpn)?
         if has_tickets && (given.lifetime.ns <= 0 || given.lifetime.ns > MAX_TICKET_LIFETIME.ns) { fail .BadTicketLifetime }
         Option<BadServerConfig>.None
@@ -105,7 +112,7 @@ pub fn ServerConfig.share(move config: ServerConfig) -> SharedServerConfig fails
         if fault is .None { push_certificate(chain, mut certificate) }
         ready.push_linear(Identity { key, names, certificate, certificate_hash: std.crypto.sha256(certificate) })
     }
-    let settings = ServerSettings { identities: ready, alpn, ticket_lifetime: .None, ticket_secret: [0; 32] }
+    let settings = ServerSettings { identities: ready, alpn, ticket_lifetime: .None, ticket_secret: [0; 32], raw: raw_keys }
     if has_tickets {
         settings.ticket_lifetime = .Some(given.lifetime)
         let _ = std.slice.copy_bytes(mut settings.ticket_secret, given.secret)
@@ -130,7 +137,7 @@ pub fn SharedServerConfig.duplicate(c: SharedServerConfig) -> SharedServerConfig
         for i in 0..s.identities.len() {
             identities.push_linear(Identity { key: s.identities[i].key.duplicate(), names: s.identities[i].names.clone(), certificate: s.identities[i].certificate.clone(), certificate_hash: s.identities[i].certificate_hash })
         }
-        ServerSettings { identities, alpn: s.alpn.clone(), ticket_lifetime: s.ticket_lifetime, ticket_secret: s.ticket_secret }
+        ServerSettings { identities, alpn: s.alpn.clone(), ticket_lifetime: s.ticket_lifetime, ticket_secret: s.ticket_secret, raw: s.raw }
     }
     SharedServerConfig { settings: std.sync.Shared.new_mutex(move settings) }
 }
@@ -153,6 +160,9 @@ priv fn wipe_settings(move s: ServerSettings) {
 priv fn ticket_lifetime(c: SharedServerConfig) -> Option<std.time.Duration> {
     std.sync.Shared.with_mutex(c.settings) { mut s => s.ticket_lifetime }
 }
+
+/// Whether it has raw public keys in place of certificates.
+priv fn has_raw_keys(c: SharedServerConfig) -> bool { std.sync.Shared.with_mutex(c.settings) { mut s => s.raw } }
 
 /// Writes the key of the ticket with this `id`. False if there are no tickets.
 priv fn ticket_key(c: SharedServerConfig, id: [u8], mut out: [u8; 32]) -> bool {
@@ -271,13 +281,18 @@ priv fn push_proof(c: SharedServerConfig, choice: Choice, seed: [u8; 32], mut tr
 }
 
 priv fn push_identity(identity: Identity, scheme: tls.SigScheme, seed: [u8; 32], mut transcript: tls.Sha2, mut out: std.bytes.Bytes) fails { HandshakeError } {
-    transcript.update(identity.certificate)
-    out.push_bytes(identity.certificate)
+    push_signed(identity.key, identity.certificate, scheme, seed, "server", mut transcript, mut out)?
+}
+
+/// The same for either side.
+priv fn push_signed(key: tls.ServerKey, certificate: [u8], scheme: tls.SigScheme, seed: [u8; 32], side: str, mut transcript: tls.Sha2, mut out: std.bytes.Bytes) fails { HandshakeError } {
+    transcript.update(certificate)
+    out.push_bytes(certificate)
     let digest: [u8; 64] = [0; 64]
     let digest_len = transcript.alg().len()
     transcript.finish_into(mut digest[..digest_len])
     let signature = try {
-        identity.key.sign_scheme(scheme, certificate_verify_input(digest[..digest_len]), seed)?
+        key.sign_scheme(scheme, certificate_verify_input(digest[..digest_len], side), seed)?
     } catch {
         tls.BadSignature { .. } => fail broken(.InternalError)
     }

@@ -42,3 +42,5 @@ no subprotocol         -> 400
 `stage.sh W UPSTREAM` makes a workspace of it, then `blood test --release bquic` there. `changes.sh BQUIC` shows every line we changed.
 
 2026-12-27, upstream's Blood 0.0.23, x86-64, libllvm, over `blood/net/tls`: **574 of 574 of bquic's own tests, 0 refused**, 24 s. In 4 of its test files a value is bound to a name before it is changed, as 0.0.23 wants it (9 definitions were refused); what they check is the same. Not run: the other back end, its programs against other QUICs.
+
+The numbers above are from before raw keys. Since then (`reports/net/iroh/stage-1.md`): 583 of 583, `live.sh BLOOD_TOOL RUST` with the real iroh 7 of 7 (run it by `checks/net/tailcat-peer/loopback.sh`), `broken.py BLOOD DB W` 14 of 14.

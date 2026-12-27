@@ -1,0 +1,232 @@
+//   iroh_try serve KEY PORT SECONDS        echoes what comes on each stream, after vulti-net's first byte, until its first
+//                                          connection ends
+//   iroh_try dial KEY SERVER PORT SIZE     opens a stream, sends that byte and SIZE more, and wants them back
+// KEY and SERVER are numbers from 0 to 255: a private key is that byte 32 times. Test keys only, and 127.0.0.1 only.
+namespace iroh_try
+
+const ALPN: str = "vulti/qr/1"
+/// vulti-net's first byte on its stream.
+const FIRST: u8 = 0x56
+
+fn say(s: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$s\n") }
+
+struct Oops { why: str }
+
+fn seed_of(byte: str) -> [u8; 32] fails { std.Malformed, std.Overflow } { [std.num.parse_u64(byte)?.to_u8(); 32] }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        try {
+            if a.len() == 4 && a[0] == "serve" {
+                serve(seed_of(a[1])?, std.num.parse_u64(a[2])?.to_u16(), std.num.parse_u64(a[3])?)?
+            } else if a.len() == 5 && a[0] == "dial" {
+                dial(seed_of(a[1])?, std.crypto.ed25519_public(seed_of(a[2])?), std.num.parse_u64(a[3])?.to_u16(), std.num.parse_u64(a[4])?)?
+            } else {
+                std.sys.Stdio.eprintln("iroh_try serve KEY PORT SECONDS | dial KEY SERVER PORT SIZE")
+                return 2
+            }
+            0
+        } catch {
+            Oops { why } => { say("failed: $why"); 1 }
+            std.sys.IoError { path, kind } => { say("failed: $path: $kind"); 1 }
+            std.os.Errno { .. } => { say("failed: no random bytes"); 1 }
+            std.Malformed { .. } | std.Overflow { .. } => { say("failed: not a number"); 2 }
+        }
+    }
+}
+
+fn now() -> std.time.Instant needs { std.sys.Clock } { std.time.Instant { ns: std.sys.Clock.now() } }
+
+fn random32() -> [u8; 32] needs { std.sys.Random } fails { std.os.Errno } {
+    let b = std.sys.Random.bytes(32)?
+    let out: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut out, b.view_of())
+    out
+}
+
+/// One UDP socket and what waits for it.
+linear struct Line { fd: std.os.Fd, poller: std.sys.Poller, ready: Vec<std.sys.PollEvent> }
+
+fn open_line(port: u16) -> Line needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let fd = std.sys.bind_udp(std.sys.SocketAddr.localhost(port))?
+    errdefer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.set_nonblocking(fd, true)?
+    let poller = std.sys.Poll.open()?
+    std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+    Line { fd, poller, ready: [] }
+}
+
+fn close_line(move l: Line) needs { std.sys.Net, std.sys.Poll } {
+    let Line { fd, poller, .. } = l
+    std.sys.Poll.close(mut poller) ?? ()
+    std.sys.Net.close_quiet(move fd)
+}
+
+/// Waits until something came or `until`, and takes up to 64 datagrams.
+fn hear(mut l: Line, until: Option<std.time.Instant>, mut into: bquic.Batch) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
+    let at = now().ns
+    // Never longer than 50 ms, so that the program's own end is seen too.
+    let wait: u64 = if until is .Some(t) { if t.ns <= at { 0 } else { std.num.min<u64>(t.ns - at, 50_000_000) } } else { 50_000_000 }
+    l.ready.clear()
+    if take(mut l, mut into)? > 0 { return }
+    let _ = std.sys.Poll.wait(mut l.poller, mut l.ready, .Some(wait))?
+    let _ = take(mut l, mut into)?
+}
+
+fn take(mut l: Line, mut into: bquic.Batch) -> u64 needs { std.sys.Net } fails { std.sys.IoError } {
+    for n in 0..64 {
+        let at = into.bytes.len()
+        let got = std.sys.Net.recv_from(l.fd, mut into.bytes, 65_535) catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => { return n }
+            e => fail e
+        }
+        into.items.push(bquic.Datagram { at, len: got.len, peer: got.addr })
+    }
+    64
+}
+
+fn tell(l: Line, out: bquic.Batch) needs { std.sys.Net } {
+    for d in out.items { let _ = try std.sys.Net.send_to(l.fd, d.peer, out.bytes.view_of()[d.at..d.at + d.len]) }
+}
+
+/// The same bytes as the Rust side's.
+fn pattern(i: u64) -> u8 { ((i * 31 + (i >> 11)) & 0xff).to_u8() }
+
+fn dial(seed: [u8; 32], server: [u8; 32], port: u16, size: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { Oops, std.sys.IoError, std.os.Errno } {
+    // Before the clock starts.
+    let data = std.bytes.Bytes.with_capacity(size + 1)
+    data.push_byte(FIRST)
+    for i in 0..size { data.push_byte(pattern(i)) }
+    let random = random32()?
+    let l = open_line(0)?
+    defer close_line(move l)
+    let config = bquic.ClientConfig { server_name: .Ip4 { addr: 0 }, roots: tls.TrustStore.new(), alpn: [ALPN] }
+    let start = now()
+    let c = bquic.Connection.client(move config, std.sys.SocketAddr.localhost(port), random, start, std.time.Timestamp { ns: 0 }, .None, .Some(bquic.tls.RawClient.new(seed, server))) catch { e => fail Oops { why: "$e" } }
+    defer c.wipe()
+    let (heard, out) = (bquic.Batch.new(), bquic.Batch.new())
+    let stream: Option<bquic.Stream> = .None
+    let (sent, back): (u64, u64) = (0, 0)
+    let part = std.bytes.Bytes.new()
+    let (up, done): (u64, bool) = (0, false)
+    loop {
+        while c.event() is .Some(e) {
+            match e {
+                .Connected => {
+                    up = now().ns
+                    let .Some(p) = c.peer() else { fail Oops { why: "no peer" } }
+                    say("connected in ${(up - start.ns) / 1000} us, ${p.group}, ${p.suite}, alpn ${p.alpn}")
+                    stream = .Some(c.open(.Bidi) catch { _ => fail Oops { why: "no stream" } })
+                }
+                .Closed { cause } => {
+                    if done { return }
+                    fail Oops { why: "closed: $cause" }
+                }
+                _ => {}
+            }
+        }
+        if stream is .Some(s) && !done {
+            if sent < data.len() {
+                sent += c.write(s, data.view_of()[sent..]) catch { _ => fail Oops { why: "write" } }
+                if sent == data.len() { c.finish(s) }
+            }
+            loop {
+                part.clear()
+                let r = c.read(s, mut part, 1_048_576) catch { _ => fail Oops { why: "read" } }
+                for b in part.view_of() {
+                    if b != pattern(back) { fail Oops { why: "byte $back came back changed" } }
+                    back += 1
+                }
+                if r.fin {
+                    if back != size { fail Oops { why: "$back of $size bytes came back" } }
+                    let st = c.stats()
+                    say("$size bytes there and back in ${(now().ns - up) / 1000} us, $st")
+                    done = true
+                    c.disconnect(0, "done", now())
+                    break
+                }
+                if r.len == 0 { break }
+            }
+        }
+        while c.transmit(mut out, now()) {
+            tell(l, out)
+            c.sent(mut out, out.items.len(), now())
+        }
+        if done { return }
+        if now().ns - start.ns > 40_000_000_000 { fail Oops { why: "too slow: $sent sent, $back back" } }
+        hear(mut l, c.deadline(), mut heard)?
+        c.receive(mut heard, now())
+        c.expire(now())
+    }
+}
+
+/// A stream being echoed: whether vulti-net's byte came, and what is still to go back.
+struct Echo { stream: bquic.Stream, first: bool, held: std.bytes.Bytes, fin: bool }
+
+fn serve(seed: [u8; 32], port: u16, seconds: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { Oops, std.sys.IoError, std.os.Errno } {
+    let random = random32()?
+    let l = open_line(port)?
+    defer close_line(move l)
+    let config = bquic.ServerConfig { identities: [bquic.tls.raw_identity(seed)], alpn: [ALPN], raw_keys: true }
+    let e = bquic.Endpoint.new(move config, random) catch { f => fail Oops { why: "$f" } }
+    defer e.wipe()
+    say("listening")
+    let (heard, out) = (bquic.Batch.new(), bquic.Batch.new())
+    let echoes: Vec<Echo> = []
+    let end = now().ns + seconds * 1_000_000_000
+    let (over, total): (bool, u64) = (false, 0)
+    while now().ns < end {
+        while e.event() is .Some((id, what)) {
+            match what {
+                .Connected => {
+                    let .Some(c) = e.connection(id) else { continue }
+                    let .Some(i) = c.client_info() else { fail Oops { why: "no client" } }
+                    let .Some(key) = i.key else { fail Oops { why: "a client without a key" } }
+                    say("connected: $key, ${i.group}, ${i.suite}, alpn ${i.alpn}")
+                }
+                .Opened { stream } => echoes.push(Echo { stream, first: false, held: std.bytes.Bytes.new(), fin: false })
+                .Closed { cause } => {
+                    say("closed: $cause, $total bytes echoed")
+                    over = true
+                }
+                _ => {}
+            }
+            for k in 0..echoes.len() { total += e.with(id) { mut c => echo(mut c, mut echoes[k]) } ?? 0 }
+        }
+        while e.transmit(mut out, now()) {
+            tell(l, out)
+            e.sent(mut out, out.items.len(), now())
+        }
+        if over { return }
+        hear(mut l, e.deadline(), mut heard)?
+        e.receive(mut heard, now())
+        e.expire(now())
+    }
+    fail Oops { why: "nobody finished within $seconds s" }
+}
+
+/// Moves what can be moved. How many bytes went back.
+fn echo(mut c: bquic.Connection, mut x: Echo) -> u64 {
+    let moved: u64 = 0
+    loop {
+        if !x.held.is_empty() {
+            let n = c.write(x.stream, x.held.view_of()) catch { _ => { return moved } }
+            x.held.consume(n)
+            moved += n
+            if !x.held.is_empty() { return moved }
+        }
+        if x.fin {
+            c.finish(x.stream)
+            return moved
+        }
+        let r = c.read(x.stream, mut x.held, 262_144) catch { _ => { return moved } }
+        if r.len > 0 && !x.first {
+            x.first = true
+            if x.held.byte(0) != FIRST { c.abandon(x.stream, 1); return moved }
+            x.held.consume(1)
+        }
+        x.fin = r.fin
+        if r.len == 0 && !r.fin { return moved }
+    }
+}

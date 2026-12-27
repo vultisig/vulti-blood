@@ -1,6 +1,6 @@
 # What exists in Blood for an iroh: take, adapt, leave
 
-2026-12-27, for decision 64. **Unaudited; nothing ships; of our own no protocol code is written yet.** READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
+2026-12-27, for decision 64. **Unaudited; nothing ships.** What was built since: `stage-1.md`. READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
 
 ## State of this survey: a base for QUIC is chosen; one repository could still matter for stage 2
 

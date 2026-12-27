@@ -237,15 +237,15 @@ priv fn another_part(p: EndpointPart, core: u64, growth: u64) -> EndpointPart {
 /// Checks `config`, and makes the only part of a server. This also wipes the private keys if it fails.
 priv fn first_part(move config: ServerConfig, seed: [u8; 32]) -> EndpointPart fails { BadServerConfig } {
     let checked: Result<bquic.tls.TransportParameters, BadLimit> = try server_parameters(config)
-    let ServerConfig { identities, alpn, handshake_timeout, limits, max_datagram, max_connections, max_handshakes, max_handshakes_per_address, max_connections_per_address, retry, max_growth, ticket_lifetime, .. } = config
+    let ServerConfig { identities, alpn, handshake_timeout, limits, max_datagram, max_connections, max_handshakes, max_handshakes_per_address, max_connections_per_address, retry, max_growth, ticket_lifetime, raw_keys, .. } = config
     let ticket_secret: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut ticket_secret)
     // The same for all parts.
     tls.hkdf_expand(.Sha256, seed, "tickets", mut ticket_secret)
     let tickets: Option<bquic.tls.Tickets> = .None
     // One that can't be is found in `checked`.
-    if checked.is_ok() && ticket_lifetime.ns > 0 { tickets = .Some(bquic.tls.Tickets { secret: ticket_secret, lifetime: ticket_lifetime }) }
-    let shared = bquic.tls.ServerConfig { identities, alpn, tickets }.share() catch { fault => fail .Tls(fault) }
+    if checked.is_ok() && ticket_lifetime.ns > 0 && !raw_keys { tickets = .Some(bquic.tls.Tickets { secret: ticket_secret, lifetime: ticket_lifetime }) }
+    let shared = bquic.tls.ServerConfig { identities, alpn, tickets, raw_keys }.share() catch { fault => fail .Tls(fault) }
     let parameters = match move checked {
         .Ok(parameters) => parameters
         .Err(fault) => {

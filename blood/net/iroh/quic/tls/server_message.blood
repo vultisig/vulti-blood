@@ -36,6 +36,8 @@ priv struct ClientHello {
     priv takes_tickets: bool
     /// Every extension.
     priv extensions: Reader
+    /// VULTI: whether it takes raw public keys from both sides.
+    priv takes_raw: bool
 }
 
 /// Reads a ClientHello. What QUIC and TLS 1.3 need must be there, and what we don't use is ignored:
@@ -61,6 +63,7 @@ priv fn read_client_hello(msg: [u8], retried: bool) -> ClientHello fails { Hands
     let server_name: Option<Reader> = .None
     let offer: Option<Reader> = .None
     let modes: Option<Reader> = .None
+    let (ours, theirs): (Option<Reader>, Option<Reader>) = (.None, .None)
     let types: Vec<u16> = []
     let rest = extensions
     while left(rest) > 0 {
@@ -83,6 +86,8 @@ priv fn read_client_hello(msg: [u8], retried: bool) -> ClientHello fails { Hands
             EXT_PRE_SHARED_KEY if left(rest) > 0 => fail broken(.IllegalParameter)
             EXT_PRE_SHARED_KEY => offer = .Some(body)
             EXT_PSK_KEY_EXCHANGE_MODES => modes = .Some(body)
+            EXT_CLIENT_CERTIFICATE_TYPE => theirs = .Some(body)
+            EXT_SERVER_CERTIFICATE_TYPE => ours = .Some(body)
             _ => {}
         }
     }
@@ -106,6 +111,7 @@ priv fn read_client_hello(msg: [u8], retried: bool) -> ClientHello fails { Hands
     ClientHello {
         suites, groups: group_list, signatures: signature_list, shares, alpn: read_alpn_offer(msg, alpn_body)?,
         transport_parameters, server_name, extensions,
+        takes_raw: offers_raw(msg, ours) && offers_raw(msg, theirs),
         offer: if offer is .Some(body) { .Some(read_offer(msg, body)?) } else { .None },
         takes_tickets: if modes is .Some(body) { read_modes(msg, body)? } else { false },
     }
@@ -196,7 +202,7 @@ priv struct GroupChoice { priv group: tls.Group, priv share: Option<Reader> }
 
 /// Chooses our favourite group among those the client has a share for, and failing that among those
 /// it supports (RFC 8446 section 4.2.8). After a retry for `retried`, that must be the only share.
-priv fn choose_group(msg: [u8], hello: ClientHello, retried: Option<tls.Group>) -> GroupChoice fails { HandshakeError } {
+priv fn choose_group(msg: [u8], hello: ClientHello, retried: Option<tls.Group>, raw: bool = false) -> GroupChoice fails { HandshakeError } {
     let list = hello.shares
     // Shares come in the order of supported_groups, at most one for each.
     let groups = hello.groups
@@ -211,14 +217,14 @@ priv fn choose_group(msg: [u8], hello: ClientHello, retried: Option<tls.Group>) 
         count += 1
     }
     let choice: Option<GroupChoice> = .None
-    for group in GROUPS {
+    for group in groups_of(raw) {
         let share = share_for(msg, hello.shares, group)?
         let is_wanted = if retried is .Some(asked) { group == asked && count == 1 } else { choice is .None }
         if share is .Some(_) && is_wanted { choice = .Some(GroupChoice { group, share }) }
     }
     if choice is .Some(chosen) { return chosen }
     if retried is .Some(_) { fail broken(.IllegalParameter) }
-    for group in GROUPS {
+    for group in groups_of(raw) {
         if has_code(msg, hello.groups, group.code()) { return GroupChoice { group, share: .None } }
     }
     fail broken(.NoCommonGroup)
@@ -293,7 +299,7 @@ priv fn push_server_hello(suite: tls.CipherSuite, random: [u8; 32], group: tls.G
 
 /// Appends EncryptedExtensions (RFC 8446 section 4.3.1). An empty server_name says that the
 /// client's name was used (RFC 6066 section 3).
-priv fn push_encrypted_extensions(by_name: bool, alpn: str, transport_parameters: [u8], mut out: std.bytes.Bytes) {
+priv fn push_encrypted_extensions(by_name: bool, alpn: str, transport_parameters: [u8], mut out: std.bytes.Bytes, raw: bool = false) {
     out.push_byte(ENCRYPTED_EXTENSIONS)
     let body = open_len(mut out, 3)
     let extensions = open_len(mut out, 2)
@@ -301,6 +307,7 @@ priv fn push_encrypted_extensions(by_name: bool, alpn: str, transport_parameters
         let name = open_extension(mut out, EXT_SERVER_NAME)
         close_len(mut out, name, 2)
     }
+    if raw { push_certificate_types(false, mut out) }
     push_alpn([alpn.clone()], mut out)
     let transport = open_extension(mut out, EXT_QUIC_TRANSPORT_PARAMETERS)
     out.push_bytes(transport_parameters)

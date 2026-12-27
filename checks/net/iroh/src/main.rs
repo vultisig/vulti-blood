@@ -169,5 +169,66 @@ async fn plain() -> Any<()> {
     Ok(())
 }
 
+/// A private key is one byte 32 times, as for the Blood program (`tool`).
+fn key(byte: &str) -> Any<SecretKey> { Ok(SecretKey::from_bytes(&[byte.parse::<u8>()?; 32])) }
+
+/// `serve KEY PORT WHO`: the real iroh, or with `plain` in the end the plain peer, echoes for one connection of WHO's.
+async fn serve(k: SecretKey, port: u16, who: iroh::PublicKey, is_plain: bool) -> Any<()> {
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    if is_plain {
+        let ep = noq::Endpoint::server(plain_server(&k)?, at)?;
+        println!("listening");
+        let c = ep.accept().await.ok_or("closed")?.await?;
+        answer!(c);
+        ep.wait_idle().await;
+    } else {
+        let ep = Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr(at)?
+            .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?;
+        println!("listening");
+        let c = ep.accept().await.ok_or("closed")?.await?;
+        assert_eq!(c.remote_id(), who, "iroh sees the peer's key");
+        answer!(c);
+        println!("iroh accepted {}, {} path(s)", c.remote_id(), c.paths().iter().count());
+        ep.close().await;
+    }
+    Ok(())
+}
+
+/// `dial KEY SERVER PORT`: the same as a client, 16 MiB there and back.
+async fn dial(k: SecretKey, server: iroh::PublicKey, port: u16, is_plain: bool) -> Any<()> {
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let start = std::time::Instant::now();
+    if is_plain {
+        let ep = noq::Endpoint::client(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        let c = ep.connect_with(plain_client(&k, server)?, at, "x.invalid")?.await?;
+        println!("connected in {} us", start.elapsed().as_micros());
+        dial!(c);
+        c.close(0u32.into(), b"done");
+        ep.wait_idle().await;
+    } else {
+        let ep = real(&k).await?;
+        let start = std::time::Instant::now();
+        let c = ep.connect(EndpointAddr::new(server).with_ip_addr(at), ALPN).await?;
+        let up = std::time::Instant::now();
+        println!("iroh connected to {} in {} us", c.remote_id(), (up - start).as_micros());
+        dial!(c);
+        println!("{MANY} bytes there and back in {} us", up.elapsed().as_micros());
+        c.close(0u32.into(), b"done");
+        ep.close().await;
+    }
+    Ok(())
+}
+
+async fn run() -> Any<()> {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let is_plain = a.last().is_some_and(|x| x == "plain");
+    match a.first().map(String::as_str) {
+        None => plain().await,
+        Some("serve") => serve(key(&a[1])?, a[2].parse()?, key(&a[3])?.public(), is_plain).await,
+        Some("dial") => dial(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?, is_plain).await,
+        _ => Err("serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
+    }
+}
+
 #[tokio::main]
-async fn main() -> Any<()> { tokio::time::timeout(std::time::Duration::from_secs(50), plain()).await? }
+async fn main() -> Any<()> { tokio::time::timeout(std::time::Duration::from_secs(50), run()).await? }

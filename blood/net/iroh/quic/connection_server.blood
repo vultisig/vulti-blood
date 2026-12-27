@@ -29,6 +29,9 @@ pub struct ServerConfig {
     pub identities: Vec<tls.ServerIdentity>
     /// Application protocols, most preferred first. There must be at least one.
     pub alpn: Vec<str>
+    /// VULTI: raw public keys in place of certificates, on both sides: see `bquic.tls.ServerConfig`. There are no tickets then,
+    /// whatever `ticket_lifetime` says.
+    pub raw_keys: bool = false
     /// How long nothing may arrive before a connection ends, at least 1 ms. The client can shorten it, and
     /// it is never less than three probe timeouts (RFC 9000 section 10.1).
     pub idle_timeout: std.time.Duration = std.time.Duration { ns: 30_000_000_000 }

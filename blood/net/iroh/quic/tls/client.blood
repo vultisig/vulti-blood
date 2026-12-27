@@ -139,6 +139,8 @@ priv linear struct State {
     priv signed_at: std.time.Timestamp
     /// The newest is the last.
     priv tickets: Vec<HeldTicket>
+    /// VULTI: with raw public keys, our key and the server's, until the handshake is complete.
+    priv raw: Vec<RawClient>
 }
 
 /// A client handshake in progress or complete. The compiler refuses to copy or drop one: `wipe`
@@ -155,9 +157,18 @@ pub linear struct ClientHandshake {
 ///
 /// `at` is the same moment on the clock that `receive` goes by. `session` is offered to the server if it's good for this
 /// connection, and makes no difference if not. It is wiped with the rest.
-pub fn ClientHandshake.new(move config: ClientConfig, seed: [u8; 32], now: std.time.Timestamp, at: std.time.Instant, move session: Option<Session> = .None) -> ClientHandshake fails { BadClientConfig } {
+///
+/// VULTI: `raw` is for raw public keys in place of certificates. Then `server_name`, `roots` and `session` count for nothing.
+pub fn ClientHandshake.new(move config: ClientConfig, seed: [u8; 32], now: std.time.Timestamp, at: std.time.Instant, move session: Option<Session> = .None, move raw: Option<RawClient> = .None) -> ClientHandshake fails { BadClientConfig } {
     let offer: Option<Session> = move session
     errdefer end_session(move offer)
+    let keys: Vec<RawClient> = Vec.new_linear()
+    errdefer end_raw(move keys)
+    match move raw {
+        .Some(r) => keys.push_linear(move r)
+        .None => {}
+    }
+    let is_raw = !keys.is_empty_linear()
     check_names(config.server_name, config.alpn)?
     let ClientConfig { server_name, roots, alpn, transport_parameters } = config
     let encoded = std.bytes.Bytes.new()
@@ -168,8 +179,8 @@ pub fn ClientHandshake.new(move config: ClientConfig, seed: [u8; 32], now: std.t
     }
     let random: [u8; 32] = [0; 32]
     expand_seed(seed, "client random", mut random)
-    let hello = HelloParts { random, server_name: server_name.clone(), alpn, transport_parameters: move encoded }
-    let leaf: Option<Leaf> = if offer is .Some(s) { check_session(s, server_name, roots, hello.alpn, now, at) } else { .None }
+    let hello = HelloParts { random, server_name: server_name.clone(), alpn, transport_parameters: move encoded, raw: is_raw }
+    let leaf: Option<Leaf> = if !is_raw && offer is .Some(s) { check_session(s, server_name, roots, hello.alpn, now, at) } else { .None }
     if leaf is .None { end_session(std.mem.replace(mut offer, .None)) }
     let slot: Vec<State> = Vec.with_capacity(1)
     slot.push_linear(State {
@@ -181,7 +192,7 @@ pub fn ClientHandshake.new(move config: ClientConfig, seed: [u8; 32], now: std.t
         hello,
         roots,
         seed: [0; 32],
-        group: GROUPS[0],
+        group: groups_of(is_raw)[0],
         suite: .None,
         retried: false,
         hellos: std.bytes.Bytes.new(),
@@ -204,6 +215,7 @@ pub fn ClientHandshake.new(move config: ClientConfig, seed: [u8; 32], now: std.t
         certificate: [],
         signed_at: now,
         tickets: Vec.new_linear(),
+        raw: move keys,
     })
     // Filled in on the heap, so that no copy stays on the stack.
     let _ = std.slice.copy_bytes(mut slot[0].seed, seed)
@@ -320,6 +332,7 @@ priv fn wipe_state(mut st: State) {
 
 /// Zeroes everything only the handshake itself needs.
 priv fn wipe_handshake_secrets(mut st: State) {
+    end_raw(std.mem.replace(mut st.raw, Vec.new_linear()))
     std.mem.volatile_zero(mut st.seed)
     std.mem.volatile_zero(mut st.client_secret)
     std.mem.volatile_zero(mut st.server_secret)
@@ -328,9 +341,12 @@ priv fn wipe_handshake_secrets(mut st: State) {
     end_session(std.mem.replace(mut st.offer, .None))
 }
 
+priv fn end_raw(move raw: Vec<RawClient>) { raw.drain_with { move r => r.wipe() } }
+
 /// Consumes the linear parts of a state `wipe_state` has zeroed.
 priv fn end_state(move st: State) {
-    let State { transcript, schedule, handshake_secrets, one_rtt_secrets, offer, tickets, .. } = st
+    let State { transcript, schedule, handshake_secrets, one_rtt_secrets, offer, tickets, raw, .. } = st
+    end_raw(move raw)
     transcript.wipe()
     wipe_schedule(move schedule)
     end_secrets(move handshake_secrets)
@@ -379,7 +395,7 @@ priv fn read_message(mut st: State, msg: [u8]) fails { HandshakeError } {
         .EncryptedExtensions => on_encrypted_extensions(mut st, msg)?
         .Certificate => {
             if msg[0] == CERTIFICATE_REQUEST {
-                read_certificate_request(msg)?
+                read_certificate_request(msg, st.hello.raw)?
                 st.certificate_requested = true
                 st.transcript.update(msg)
             } else {
@@ -417,10 +433,12 @@ priv fn send_client_hello(mut st: State, cookie: [u8]) {
 }
 
 priv fn on_server_hello(mut st: State, msg: [u8]) fails { HandshakeError } {
-    let hello = read_server_hello(msg, st.hello.server_name is .Dns(_), st.offer is .Some(_))?
+    let hello = read_server_hello(msg, sends_name(st.hello), st.offer is .Some(_))?
     if hello.retry { return on_retry_request(mut st, hello, msg)? }
     // A server that sent a retry keeps to the suite it chose there (RFC 8446 section 4.1.4).
     if st.suite is .Some(chosen) && chosen != hello.suite { fail broken(.IllegalParameter) }
+    // It may take the share for X25519 alone that goes with the hybrid's.
+    if st.group is .X25519Mlkem768 && answered_group(msg, hello.key_share)? == .Some(.X25519) { st.group = .X25519 }
     let share = read_share(msg, hello.key_share, st.group)?
     st.suite = .Some(hello.suite)
     st.hellos.push_bytes(msg)
@@ -467,8 +485,9 @@ priv fn on_retry_request(mut st: State, hello: ServerHello, msg: [u8]) fails { H
         let r = body
         let code = take_u16(mut r, msg)?
         finish(r)?
-        let .Some(group) = known_group(code) else { fail broken(.IllegalParameter) }
-        if group == st.group { fail broken(.IllegalParameter) }
+        let .Some(group) = known_group(code, st.hello.raw) else { fail broken(.IllegalParameter) }
+        // With raw keys we sent a share for both.
+        if group == st.group || st.hello.raw { fail broken(.IllegalParameter) }
         st.group = group
     }
     let cookie = std.bytes.Bytes.new()
@@ -485,7 +504,7 @@ priv fn on_retry_request(mut st: State, hello: ServerHello, msg: [u8]) fails { H
 }
 
 priv fn on_encrypted_extensions(mut st: State, msg: [u8]) fails { HandshakeError } {
-    let said = read_encrypted_extensions(msg, st.hello.alpn, st.hello.server_name is .Dns(_))?
+    let said = read_encrypted_extensions(msg, st.hello.alpn, sends_name(st.hello), st.hello.raw)?
     let raw = msg[said.transport_parameters.at..said.transport_parameters.end]
     let decoded = try {
         TransportParameters.decode(raw, .Server)?
@@ -500,8 +519,19 @@ priv fn on_encrypted_extensions(mut st: State, msg: [u8]) fails { HandshakeError
 }
 
 priv fn on_certificate(mut st: State, msg: [u8]) fails { HandshakeError } {
+    if st.hello.raw { return on_raw_key(mut st, msg)? }
     st.leaf = .Some(check_certificates(msg, st.roots, st.hello.server_name, st.now)?)
     if msg.len() <= MAX_KEPT_CERTIFICATE { st.certificate = msg.to_vec() }
+    st.transcript.update(msg)
+    st.phase = .CertificateVerify
+}
+
+/// The server's raw public key, which must be the one we were told.
+priv fn on_raw_key(mut st: State, msg: [u8]) fails { HandshakeError } {
+    let .Some(key) = read_raw_key(msg)? else { fail broken(.Decode) }
+    if st.raw.is_empty_linear() { fail broken(.InternalError) }
+    if key != st.raw[0].server { fail .Certificate { fault: .UnknownIssuer, depth: 0 } }
+    st.leaf = .Some(Leaf { der: spki_of(key), key: spki_range(), chain_len: 1, not_after: std.i64.MAX })
     st.transcript.update(msg)
     st.phase = .CertificateVerify
 }
@@ -527,7 +557,7 @@ priv fn check_certificates(msg: [u8], roots: tls.TrustStore, name: tls.ServerNam
 priv fn on_certificate_verify(mut st: State, msg: [u8]) fails { HandshakeError } {
     let scheme = {
         let .Some(leaf) = st.leaf else { fail broken(.InternalError) }
-        verify_certificate_verify(msg, leaf.key, leaf.der, st.transcript)?
+        if st.hello.raw { verify_raw(msg, st.raw[0].server, st.transcript, "server")? } else { verify_certificate_verify(msg, leaf.key, leaf.der, st.transcript)? }
     }
     st.scheme = .Some(scheme)
     st.transcript.update(msg)
@@ -554,7 +584,9 @@ priv fn on_finished(mut st: State, msg: [u8]) fails { HandshakeError } {
     let pair = level_secrets(suite, client, server)?
     set_secrets(mut st.one_rtt_secrets, .Some(move pair))
 
-    if st.certificate_requested {
+    if st.certificate_requested && st.hello.raw {
+        push_raw_proof(st.raw[0], mut st.transcript, mut st.handshake_output)?
+    } else if st.certificate_requested {
         // An empty Certificate declines the request (RFC 8446 section 4.4.2).
         let declined: [u8; 8] = [CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]
         st.handshake_output.push_bytes(declined)

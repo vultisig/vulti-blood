@@ -7,7 +7,7 @@
 Package {
     name: "bquic"
     caps: [.Fs]
-    deps: [Dep { name: "tls", source: .Path { path: "../../tls" }, caps: [.Fs], allow_ffi: true }]
+    deps: [Dep { name: "tls", source: .Path { path: "../../tls" }, caps: [.Fs], allow_ffi: true }, Dep { name: "mlkem", source: .Path { path: "../../../mlkem" }, caps: [], allow_ffi: true }]
     test_caps: [.Scheduler]
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

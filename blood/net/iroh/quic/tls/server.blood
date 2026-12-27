@@ -31,12 +31,17 @@ pub struct ClientInfo {
     pub server_name: Option<str>
     pub alpn: str
     pub transport_parameters: TransportParameters
+    /// VULTI: with `ServerConfig.raw_keys`, the client's Ed25519 key, once it has proved that it has it.
+    pub key: Option<RawKey> = .None
 }
 
 /// The message a server handshake waits for.
 @derive(Copy)
 priv enum ServerPhase {
     ClientHello
+    /// VULTI: these two only with raw public keys.
+    ClientKey
+    ClientProof { key: [u8; 32] }
     Finished
     Complete
     Failed { error: HandshakeError }
@@ -50,6 +55,22 @@ priv struct Retry {
     priv fingerprint: [u8; 32]
     /// The transcript so far: a hash in place of the first ClientHello, then our request.
     priv messages: std.bytes.Bytes
+}
+
+/// VULTI: what is needed to hear a client's key and proof out.
+priv linear struct Hearing {
+    /// Every message up to our Finished, and then the client's.
+    priv transcript: tls.Sha2
+    /// Its handshake traffic secret, for its Finished.
+    priv secret: [u8; 48]
+}
+
+priv fn end_hearing(move h: Vec<Hearing>) {
+    for i in 0..h.len_linear() { std.mem.volatile_zero(mut h[i].secret) }
+    h.drain_with { move one =>
+        let Hearing { transcript, .. } = one
+        transcript.wipe()
+    }
 }
 
 /// Everything a server handshake holds.
@@ -77,6 +98,7 @@ priv linear struct ServerState {
     priv send_secret: Option<TrafficSecret>
     /// Not to be taken before the handshake is complete.
     priv receive_secret: Option<TrafficSecret>
+    priv hearing: Vec<Hearing>
 }
 
 /// A server handshake in progress or complete. The compiler refuses to copy or drop one: `wipe`
@@ -112,6 +134,7 @@ pub fn ServerHandshake.new(config: SharedServerConfig, transport_parameters: Tra
         handshake_secrets: .None,
         send_secret: .None,
         receive_secret: .None,
+        hearing: Vec.new_linear(),
     })
     // Filled in on the heap, so that no copy stays on the stack.
     let _ = std.slice.copy_bytes(mut slot[0].seed, seed)
@@ -193,6 +216,7 @@ pub fn ServerHandshake.wipe(move h: ServerHandshake) {
 /// `end_server_state`.
 priv fn wipe_server_state(mut st: ServerState) {
     std.mem.volatile_zero(mut st.seed)
+    end_hearing(std.mem.replace(mut st.hearing, Vec.new_linear()))
     st.finished.zeroize()
     st.initial_output.clear()
     st.handshake_output.clear()
@@ -205,7 +229,8 @@ priv fn wipe_server_state(mut st: ServerState) {
 
 /// Consumes the linear parts of a state `wipe_server_state` has emptied.
 priv fn end_server_state(move st: ServerState) {
-    let ServerState { config, handshake_secrets, send_secret, receive_secret, .. } = st
+    let ServerState { config, handshake_secrets, send_secret, receive_secret, hearing, .. } = st
+    end_hearing(move hearing)
     end_config(move config)
     end_secrets(move handshake_secrets)
     end_secret(move send_secret)
@@ -229,7 +254,7 @@ priv fn end_secret(move secret: Option<TrafficSecret>) {
 priv fn client_level(phase: ServerPhase) -> Level {
     match phase {
         .ClientHello | .Failed(_) => .Initial
-        .Finished => .Handshake
+        .ClientKey | .ClientProof(_) | .Finished => .Handshake
         .Complete => .OneRtt
     }
 }
@@ -244,12 +269,19 @@ priv fn read_client_messages(mut st: ServerState, level: Level, bytes: [u8]) fai
         if level != client_level(st.phase) { fail .WrongLevel }
         let expected = match st.phase {
             .ClientHello => bytes[at] == CLIENT_HELLO
+            .ClientKey => bytes[at] == CERTIFICATE
+            .ClientProof(_) => bytes[at] == CERTIFICATE_VERIFY
             .Finished => bytes[at] == FINISHED
             .Complete | .Failed(_) => false
         }
         if st.inbox.is_empty() && !expected { fail broken(.UnexpectedMessage) }
         if take_message(mut st.inbox, bytes, mut at)? is .Some(msg) {
-            if st.phase is .ClientHello { on_client_hello(mut st, msg)? } else { on_client_finished(mut st, msg)? }
+            match st.phase {
+                .ClientHello => on_client_hello(mut st, msg)?
+                .ClientKey => on_client_key(mut st, msg)?
+                .ClientProof { key } => on_client_proof(mut st, msg, key)?
+                _ => on_client_finished(mut st, msg)?
+            }
         }
     }
 }
@@ -262,9 +294,11 @@ priv fn on_client_hello(mut st: ServerState, msg: [u8]) fails { HandshakeError }
     if st.retry is .Some(retry) {
         if !std.bytes.eq(hello_fingerprint(msg, hello)?, retry.fingerprint) { fail broken(.IllegalParameter) }
     }
-    let suite = choose_suite(msg, hello.suites)?
+    let raw = if st.config is .Some(config) { has_raw_keys(config) } else { fail broken(.InternalError) }
+    if raw && !hello.takes_raw { fail .NoRawKeys }
+    let suite = if raw { first_suite(msg, hello.suites)? } else { choose_suite(msg, hello.suites)? }
     let asked: Option<tls.Group> = if st.retry is .Some(retry) { .Some(retry.group) } else { .None }
-    let key_share = choose_group(msg, hello, asked)?
+    let key_share = choose_group(msg, hello, asked, raw)?
     let server_name: Option<str> = if hello.server_name is .Some(body) { read_server_name(msg, body)? } else { .None }
     let transport_parameters = try {
         TransportParameters.decode(msg[hello.transport_parameters.at..hello.transport_parameters.end], .Client)?
@@ -276,7 +310,7 @@ priv fn on_client_hello(mut st: ServerState, msg: [u8]) fails { HandshakeError }
         choose(config, msg, hello, server_name)?
     }
     let .Some(share) = key_share.share else { return send_retry_request(mut st, msg, hello, suite, key_share.group)? }
-    let resumed = send_flight(mut st, msg, hello, suite, key_share.group, msg[share.at..share.end], choice, server_name)?
+    let resumed = send_flight(mut st, msg, hello, suite, key_share.group, msg[share.at..share.end], choice, server_name, raw)?
     st.client = .Some(ClientInfo {
         suite,
         group: key_share.group,
@@ -286,7 +320,7 @@ priv fn on_client_hello(mut st: ServerState, msg: [u8]) fails { HandshakeError }
         alpn: choice.alpn.clone(),
         transport_parameters,
     })
-    st.phase = .Finished
+    st.phase = if raw { .ClientKey } else { .Finished }
 }
 
 /// Our favourite among the suites the client offers.
@@ -308,7 +342,7 @@ priv fn send_retry_request(mut st: ServerState, msg: [u8], hello: ClientHello, s
 }
 
 /// Queues ServerHello to Finished and derives every secret there will be. True if the client came back with a ticket.
-priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: tls.CipherSuite, group: tls.Group, share: [u8], choice: Choice, server_name: Option<str>) -> bool fails { HandshakeError } {
+priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: tls.CipherSuite, group: tls.Group, share: [u8], choice: Choice, server_name: Option<str>, raw: bool) -> bool fails { HandshakeError } {
     let len = suite.hash().len()
     let schedule = Schedule { hash: suite.hash() }
     defer wipe_schedule(move schedule)
@@ -324,7 +358,13 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
             begin_with_ticket(config, mut schedule, b"", msg, offer, suite.hash(), binding, st.now)?
         }
     }
-    enter_handshake(mut schedule, st.seed, group, share)?
+    let public = std.bytes.Bytes.with_capacity(65)
+    if group is .X25519Mlkem768 {
+        answer_hybrid(mut schedule, st.seed, share, mut public)?
+    } else {
+        enter_handshake(mut schedule, st.seed, group, share)?
+        push_public_key(st.seed, group, mut public)
+    }
     let transcript = tls.Sha2.new(suite.hash())
     defer transcript.wipe()
     if st.retry is .Some(retry) { transcript.update(retry.messages) }
@@ -332,8 +372,6 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
 
     let random: [u8; 32] = [0; 32]
     expand_seed(st.seed, "server random", mut random)
-    let public = std.bytes.Bytes.with_capacity(65)
-    push_public_key(st.seed, group, mut public)
     // Our HelloRetryRequest may still be waiting to be taken.
     let hello_at = st.initial_output.len()
     let index: Option<u16> = if resumed is .Some(r) { .Some(r.index) } else { .None }
@@ -348,7 +386,8 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
     let pair = level_secrets(suite, client, server)?
     set_secrets(mut st.handshake_secrets, .Some(move pair))
 
-    push_encrypted_extensions(choice.by_name, choice.alpn, st.transport_parameters, mut st.handshake_output)
+    push_encrypted_extensions(choice.by_name, choice.alpn, st.transport_parameters, mut st.handshake_output, raw)
+    if raw { push_certificate_request(mut st.handshake_output) }
     transcript.update(st.handshake_output)
     let salt: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut salt)
@@ -364,8 +403,14 @@ priv fn send_flight(mut st: ServerState, msg: [u8], hello: ClientHello, suite: t
     let finished_at = st.handshake_output.len()
     push_finished(transcript, server[..len], mut st.handshake_output)
     transcript.update(st.handshake_output.view_of()[finished_at..])
-    // All it covers is settled now, so work it out while the secret is at hand.
-    push_finished(transcript, client[..len], mut st.finished)
+    if raw {
+        // The client's Finished also covers its key and proof, which are yet to come.
+        st.hearing.push_linear(Hearing { transcript: transcript.fork(), secret: [0; 48] })
+        let _ = std.slice.copy_bytes(mut st.hearing[0].secret, client)
+    } else {
+        // All it covers is settled now, so work it out while the secret is at hand.
+        push_finished(transcript, client[..len], mut st.finished)
+    }
 
     enter_master(mut schedule)
     derive_pair(schedule, transcript, "c ap traffic", "s ap traffic", mut client, mut server)
@@ -398,6 +443,34 @@ priv fn prepare_ticket(mut st: ServerState, schedule: Schedule, transcript: tls.
     let ticket = std.bytes.Bytes.with_capacity(TICKET_LEN)
     if !seal_ticket(config, seed[..TICKET_ID_LEN], proven, hash, secret, binding, mut ticket) { return }
     push_ticket(seconds.to_u32(), seed[TICKET_ID_LEN..TICKET_ID_LEN + 4], ticket, mut st.ticket_output)
+}
+
+/// The client's raw public key. It may be any.
+priv fn on_client_key(mut st: ServerState, msg: [u8]) fails { HandshakeError } {
+    let .Some(key) = read_raw_key(msg)? else { fail .NoClientKey }
+    st.hearing[0].transcript.update(msg)
+    st.phase = .ClientProof { key }
+}
+
+/// Its signature, which proves that the key is its own.
+priv fn on_client_proof(mut st: ServerState, msg: [u8], key: [u8; 32]) fails { HandshakeError } {
+    let _ = verify_raw(msg, key, st.hearing[0].transcript, "client")?
+    expect_finished(mut st.hearing[0], msg, mut st.finished)
+    end_hearing(std.mem.replace(mut st.hearing, Vec.new_linear()))
+    name_client(mut st.client, key)
+    st.phase = .Finished
+}
+
+/// Works out the client's Finished, which also covers `proof`, its CertificateVerify.
+priv fn expect_finished(mut h: Hearing, proof: [u8], mut out: std.bytes.Bytes) {
+    h.transcript.update(proof)
+    let len = h.transcript.alg().len()
+    push_finished(h.transcript, h.secret[..len], mut out)
+}
+
+priv fn name_client(mut slot: Option<ClientInfo>, key: [u8; 32]) {
+    let .Some(client) = std.mem.replace(mut slot, .None) else { return }
+    slot = .Some(ClientInfo { key: .Some(RawKey { bytes: key }), ..client })
 }
 
 /// Checks the client's Finished (RFC 8446 section 4.4.4).

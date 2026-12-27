@@ -1,0 +1,272 @@
+/// VULTI: raw public keys and X25519MLKEM768, our client against our server. The real iroh is in `checks/net/iroh`.
+namespace bquic.tls
+
+priv const SERVER_KEY: [u8; 32] = [0x51; 32]
+priv const CLIENT_KEY: [u8; 32] = [0x52; 32]
+
+priv fn public_of(seed: [u8; 32]) -> [u8; 32] { std.crypto.ed25519_public(seed) }
+
+priv fn raw_server() -> SharedServerConfig fails { BadServerConfig } {
+    ServerConfig { identities: [raw_identity(SERVER_KEY)], alpn: ["echo", "first"], raw_keys: true }.share()?
+}
+
+/// A client that knows `server`.
+priv fn raw_client(server: [u8; 32]) -> ClientHandshake fails { BadClientConfig, SetupFailed } {
+    ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT, .None, .Some(RawClient.new(CLIENT_KEY, server)))?
+}
+
+/// The server's answer to `c`, as far as it got: the first bytes that the client hasn't seen yet are `.Handshake`'s.
+priv fn raw_answer(mut c: ClientHandshake, mut s: ServerHandshake, chunk: u64) -> Vec<u8> fails { HandshakeError } {
+    feed_server(mut s, .Initial, output(mut c, .Initial).view_of(), chunk)?
+    feed(mut c, .Initial, server_output(mut s, .Initial).view_of(), chunk)?
+    server_output(mut s, .Handshake)
+}
+
+priv fn same_secrets(move ours: Option<LevelSecrets>, move theirs: Option<LevelSecrets>) -> bool {
+    let same = ours is .Some(a) && theirs is .Some(b) && a.client.suite() == b.client.suite()
+        && std.bytes.eq(a.client.bytes[0], b.client.bytes[0]) && std.bytes.eq(a.server.bytes[0], b.server.bytes[0])
+    end_secrets(move ours)
+    end_secrets(move theirs)
+    same
+}
+
+test "both sides prove their keys, over the hybrid exchange, however the bytes are cut" {
+    let config = raw_server()?
+    defer config.release()
+    for chunk in [0u64, 1, 7, 1200] {
+        let c = raw_client(public_of(SERVER_KEY))?
+        defer c.wipe()
+        let s = start_server(config)?
+        defer s.wipe()
+        let flight = raw_answer(mut c, mut s, chunk)?
+        assert same_secrets(c.take_secrets(.Handshake), s.take_handshake_secrets())
+        feed(mut c, .Handshake, flight.view_of(), chunk)?
+        assert c.is_complete() && c.peer() is .Some(p) && p.group is .X25519Mlkem768 && p.alpn == "echo" && p.scheme is .Some(.Ed25519) && !p.resumed && p.suite is .Aes256GcmSha384
+        // Nothing is told of the client before it has proved it, and its data can't be read.
+        assert !s.is_complete() && s.client() is .Some(early) && early.key is .None
+        let receive = s.take_receive_secret()
+        assert receive is .None
+        end_secret(move receive)
+        let reply = output(mut c, .Handshake)
+        // The key alone, without its proof.
+        feed_server(mut s, .Handshake, reply.view_of()[..57], chunk)?
+        assert s.slot[0].phase is .ClientProof(_) && s.client() is .Some(shown) && shown.key is .None
+        feed_server(mut s, .Handshake, reply.view_of()[57..], chunk)?
+        assert s.is_complete() && s.client() is .Some(i) && i.key == .Some(RawKey { bytes: public_of(CLIENT_KEY) }) && i.group is .X25519Mlkem768
+        let (send, receive2) = (s.take_send_secret(), s.take_receive_secret())
+        let one_rtt = c.take_secrets(.OneRtt)
+        assert one_rtt is .Some(pair) && send is .Some(a) && receive2 is .Some(b) && std.bytes.eq(pair.server.bytes[0], a.bytes[0]) && std.bytes.eq(pair.client.bytes[0], b.bytes[0])
+        end_secrets(move one_rtt)
+        end_secret(move send)
+        end_secret(move receive2)
+        // No tickets, and no keys left behind.
+        assert server_output(mut s, .OneRtt).is_empty() && c.slot[0].raw.is_empty_linear() && s.slot[0].hearing.is_empty_linear()
+    }
+}
+
+test "a ClientHello as iroh wants it" {
+    let c = raw_client(public_of(SERVER_KEY))?
+    defer c.wipe()
+    let hello = output(mut c, .Initial)
+    assert hello_extension(hello, EXT_CLIENT_CERTIFICATE_TYPE) == .Some(b"\x01\x02") && hello_extension(hello, EXT_SERVER_CERTIFICATE_TYPE) == .Some(b"\x01\x02")
+    assert hello_extension(hello, EXT_SUPPORTED_GROUPS) == .Some(b"\x00\x04\x11\xec\x00\x1d")
+    assert hello_extension(hello, EXT_SIGNATURE_ALGORITHMS) == .Some(b"\x00\x02\x08\x07")
+    // The suites, after the version, random and empty session ID.
+    assert std.bytes.eq(hello.view_of()[39..47], b"\x00\x06\x13\x02\x13\x01\x13\x03")
+    assert hello_extension(hello, EXT_SERVER_NAME) is .None && hello_extension(hello, EXT_PSK_KEY_EXCHANGE_MODES) is .None
+    let .Some(shares) = hello_extension(hello, EXT_KEY_SHARE) else { assert false; return }
+    // Two shares, with the same X25519 key in both.
+    assert shares.len() == 2 + 4 + 1216 + 4 + 32
+    assert std.bytes.eq(shares.view_of()[2..6], b"\x11\xec\x04\xc0") && std.bytes.eq(shares.view_of()[1222..1226], b"\x00\x1d\x00\x20")
+    assert std.bytes.eq(shares.view_of()[1190..1222], shares.view_of()[1226..1258])
+}
+
+test "a server with another key is refused with unknown_ca" {
+    let config = raw_server()?
+    defer config.release()
+    let c = raw_client(public_of([0x53; 32]))?
+    defer c.wipe()
+    let s = start_server(config)?
+    defer s.wipe()
+    let flight = raw_answer(mut c, mut s, 0)?
+    let .Some(why) = received(mut c, .Handshake, flight.view_of()) else { assert false; return }
+    assert why == .Certificate { fault: .UnknownIssuer, depth: 0 } && why.transport_error() == .Crypto(48)
+    assert !c.is_complete() && c.peer() is .None && output(mut c, .Handshake).is_empty()
+}
+
+test "whoever shows a key without having it is refused, on either side" {
+    let wrong = BAD_PROOF
+    // A server that shows the right key and signs with another. No config is made like that, so its key is changed afterwards.
+    let config = raw_server()?
+    defer config.release()
+    std.sync.Shared.with_mutex(config.settings) { mut s => std.mem.replace(mut s.identities[0].key, tls.ServerKey.ed25519([0x54; 32])).wipe() }
+    let c = raw_client(public_of(SERVER_KEY))?
+    defer c.wipe()
+    let s = start_server(config)?
+    defer s.wipe()
+    let flight = raw_answer(mut c, mut s, 0)?
+    let .Some(why) = received(mut c, .Handshake, flight.view_of()) else { assert false; return }
+    assert why == wrong && why.transport_error() == .Crypto(51) && !c.is_complete() && output(mut c, .Handshake).is_empty()
+    // A client that does.
+    let honest = raw_server()?
+    defer honest.release()
+    let usual = usual_config()?
+    let raw = RawClient { key: tls.ServerKey.ed25519([0x54; 32]), public: public_of(CLIENT_KEY), server: public_of(SERVER_KEY) }
+    let d = ClientHandshake.new(move usual, SEED, NOW, NOW_AT, .None, .Some(move raw))?
+    defer d.wipe()
+    let t = start_server(honest)?
+    defer t.wipe()
+    let flight = raw_answer(mut d, mut t, 0)?
+    feed(mut d, .Handshake, flight.view_of(), 0)?
+    assert server_received(mut t, .Handshake, output(mut d, .Handshake).view_of()) == .Some(wrong)
+    assert !t.is_complete() && t.client() is .None
+}
+
+priv const BAD_PROOF: HandshakeError = .Protocol { rule: .BadCertificateVerify }
+
+test "raw keys and certificates don't mix" {
+    // A client with certificates, at a server with raw keys.
+    let raw = raw_server()?
+    defer raw.release()
+    let plain = ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT)?
+    defer plain.wipe()
+    let s = start_server(raw)?
+    defer s.wipe()
+    let .Some(why) = server_received(mut s, .Initial, output(mut plain, .Initial).view_of()) else { assert false; return }
+    assert why == .NoRawKeys && why.transport_error() == .Crypto(40) && server_output(mut s, .Initial).is_empty()
+    // The other way round.
+    let usual = server_with(.Ed25519)?
+    defer usual.release()
+    let c = raw_client(public_of(SERVER_KEY))?
+    defer c.wipe()
+    let t = start_server(usual)?
+    defer t.wipe()
+    let flight = raw_answer(mut c, mut t, 0)?
+    assert c.slot[0].group is .X25519
+    assert received(mut c, .Handshake, flight.view_of()) == .Some(.NoRawKeys) && !c.is_complete()
+}
+
+test "a client that shows no key is refused with certificate_required" {
+    let config = raw_server()?
+    defer config.release()
+    let c = raw_client(public_of(SERVER_KEY))?
+    defer c.wipe()
+    let s = start_server(config)?
+    defer s.wipe()
+    let _ = raw_answer(mut c, mut s, 0)?
+    let .Some(why) = server_received(mut s, .Handshake, [CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]) else { assert false; return }
+    assert why == .NoClientKey && why.transport_error() == .Crypto(116)
+    // Nor may it go straight to its Finished.
+    let u = start_server(config)?
+    defer u.wipe()
+    let d = raw_client(public_of(SERVER_KEY))?
+    defer d.wipe()
+    let _ = raw_answer(mut d, mut u, 0)?
+    assert server_received(mut u, .Handshake, [FINISHED, 0, 0, 32]) == .Some(.Protocol(.UnexpectedMessage))
+}
+
+test "a turned bit anywhere in either flight ends the handshake" {
+    let config = raw_server()?
+    defer config.release()
+    // The server's: its extensions, request, key, proof and Finished.
+    let len: u64 = 1
+    let at: u64 = 0
+    while at < len {
+        let c = raw_client(public_of(SERVER_KEY))?
+        defer c.wipe()
+        let s = start_server(config)?
+        defer s.wipe()
+        let flight = raw_answer(mut c, mut s, 0)?
+        len = flight.len()
+        flight[at] = flight[at] ^ (1u8 << (at % 8).to_u8())
+        let _ = received(mut c, .Handshake, flight.view_of())
+        assert !c.is_complete() && c.peer() is .None
+        at += 1
+    }
+    // The client's: its key, proof and Finished.
+    at = 0
+    len = 1
+    while at < len {
+        let c = raw_client(public_of(SERVER_KEY))?
+        defer c.wipe()
+        let s = start_server(config)?
+        defer s.wipe()
+        let flight = raw_answer(mut c, mut s, 0)?
+        feed(mut c, .Handshake, flight.view_of(), 0)?
+        let reply = output(mut c, .Handshake)
+        len = reply.len()
+        reply[at] = reply[at] ^ (1u8 << (at % 8).to_u8())
+        let _ = server_received(mut s, .Handshake, reply.view_of())
+        assert !s.is_complete()
+        at += 1
+    }
+    assert len == 4 + 1 + 3 + 3 + 44 + 2 + 4 + 2 + 2 + 64 + 4 + 32 || len == 4 + 1 + 3 + 3 + 44 + 2 + 4 + 2 + 2 + 64 + 4 + 48
+}
+
+test "a share that is no hybrid share is refused, by either side" {
+    let schedule = Schedule { hash: .Sha256 }
+    defer wipe_schedule(move schedule)
+    let out = std.bytes.Bytes.new()
+    push_hybrid_share(SEED, mut out)
+    let share = out.into_vec()
+    let answered = std.bytes.Bytes.new()
+    begin_schedule(mut schedule, .Sha256, b"")
+    answer_hybrid(mut schedule, [8; 32], share.view_of(), mut answered)?
+    assert share.len() == 1216 && answered.len() == 1120
+    let secret = schedule.secret
+    begin_schedule(mut schedule, .Sha256, b"")
+    enter_hybrid(mut schedule, SEED, answered.view_of())?
+    assert std.bytes.eq(schedule.secret, secret)
+    // Another ciphertext gives another secret, and no error (FIPS 203 section 6.3).
+    let changed = std.slice.to_vec(answered.view_of())
+    changed[5] = changed[5] ^ 1
+    begin_schedule(mut schedule, .Sha256, b"")
+    enter_hybrid(mut schedule, SEED, changed.view_of())?
+    assert !std.bytes.eq(schedule.secret, secret)
+    // Either side's X25519 key counts too.
+    let theirs = std.slice.to_vec(answered.view_of())
+    let _ = std.slice.copy_bytes(mut theirs[1088..], std.crypto.x25519_public([3; 32]))
+    begin_schedule(mut schedule, .Sha256, b"")
+    enter_hybrid(mut schedule, SEED, theirs.view_of())?
+    assert !std.bytes.eq(schedule.secret, secret)
+    // Too short, too long, a coefficient of 4095, and an X25519 key that makes the secret zero.
+    let spoiled = std.slice.to_vec(share.view_of())
+    spoiled[0] = 0xff
+    spoiled[1] = 0xff
+    let zero = std.slice.to_vec(share.view_of())
+    for i in 1184..1216 { zero[i] = 0 }
+    let long = std.slice.to_vec(share.view_of())
+    long.push(0)
+    let none = std.bytes.Bytes.new()
+    for bad in [spoiled.view_of(), zero.view_of(), long.view_of(), share.view_of()[..1215], b""] {
+        assert (try answer_hybrid(mut schedule, [8; 32], bad, mut none)) == .Err(.Protocol(.BadKeyShare))
+    }
+    let gone = std.slice.to_vec(answered.view_of())
+    for i in 1088..1120 { gone[i] = 0 }
+    for bad in [gone.view_of(), answered.view_of()[..1119], b""] {
+        assert (try enter_hybrid(mut schedule, SEED, bad)) == .Err(.Protocol(.BadKeyShare))
+    }
+}
+
+test "a server config with raw keys has one raw identity and no tickets" {
+    let two = ServerConfig { identities: [raw_identity(SERVER_KEY), raw_identity(CLIENT_KEY)], alpn: ["echo"], raw_keys: true }
+    assert refusal(move two) == .Some(.BadRawKeys)
+    let tickets = ServerConfig { identities: [raw_identity(SERVER_KEY)], alpn: ["echo"], raw_keys: true, tickets: .Some(Tickets { secret: [1; 32], lifetime: std.time.seconds(5) }) }
+    assert refusal(move tickets) == .Some(.BadRawKeys)
+    let certificate = ServerConfig { identities: [identity_of(.Ed25519, [])?], alpn: ["echo"], raw_keys: true }
+    assert refusal(move certificate) == .Some(.BadRawKeys)
+    let other = raw_identity(SERVER_KEY)
+    other.chain = [spki_of(public_of(CLIENT_KEY))]
+    assert refusal(ServerConfig { identities: [move other], alpn: ["echo"], raw_keys: true }) == .Some(.BadIdentity { index: 0, fault: .KeyMismatch })
+    // Nor is a raw key taken for a certificate.
+    assert refusal(ServerConfig { identities: [raw_identity(SERVER_KEY)], alpn: ["echo"] }) is .Some(.BadIdentity { .. })
+}
+
+priv fn refusal(move config: ServerConfig) -> Option<BadServerConfig> {
+    try {
+        config.share()?.release()
+        Option<BadServerConfig>.None
+    } catch {
+        fault => .Some(fault)
+    }
+}

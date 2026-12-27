@@ -259,6 +259,8 @@ pub linear struct Connection {
 ///
 /// `session` is from an earlier connection to the server. `Peer.resumed` tells whether it was still good and the server took
 /// it. If not, the server sends its certificates as usual.
+///
+/// VULTI: `raw` is for raw public keys in place of certificates, as in `ClientHandshake.new`.
 pub fn Connection.client(
     move config: ClientConfig,
     address: std.sys.SocketAddr,
@@ -266,10 +268,15 @@ pub fn Connection.client(
     now: std.time.Instant,
     wall: std.time.Timestamp,
     move session: Option<bquic.tls.Session> = .None,
+    move raw: Option<bquic.tls.RawClient> = .None,
 ) -> Connection fails { BadClientConfig } {
     let ClientConfig { server_name, roots, alpn, idle_timeout, limits, max_datagram } = config
     let parameters = own_parameters(limits, idle_timeout) catch { fault => {
         drop_session(move session)
+        match move raw {
+            .Some(r) => r.wipe()
+            .None => {}
+        }
         fail .Limits(fault)
     } }
     let local_id = made_up_id(seed, "local connection id", LOCAL_ID_LEN)
@@ -282,7 +289,7 @@ pub fn Connection.client(
         roots,
         alpn,
         transport_parameters: bquic.tls.TransportParameters { initial_source_connection_id: local_id, ..parameters },
-    }, tls_seed, wall, now, move session) catch { fault => fail .Tls(fault) }
+    }, tls_seed, wall, now, move session, move raw) catch { fault => fail .Tls(fault) }
     let c = new_connection(.Client, Path { address, validated: true }, client_handshake(move handshake), initial_keys(.Client, original_id), local_id, original_id, limits, idle_timeout, max_datagram, now)
     queue_crypto(mut c, .Initial)
     c
