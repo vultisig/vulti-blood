@@ -25,7 +25,7 @@ The road does as the released app does (`Iroh.swift`, `Tailcat.swift` 392 to 560
 
 **Two differences.** If iroh connects first and breaks before the `hello`, tailcat is dialled after all; the released app gives up. And Android, Linux and Windows would give out a bare `vn...` too when tailcat did not start; the released ones give none. Neither changes the wire.
 
-RAN with a stand-in for iroh (plain TCP on this machine, `stand.blood`): `road.py` 162 of 162 in 20 parts, 23 lines of them the race; 225 of 225 in `blood/net`; the addresses 0 mismatches against tailcat, 49,489 the same as the Kotlin; 7 broken copies caught;
+RAN with a stand-in for iroh (plain TCP on this machine, `stand.blood`): `road.py` 162 of 162 in 20 parts, 25 lines of them the race; 225 of 225 in `blood/net`; the addresses 0 mismatches against tailcat, 49,489 the same as the Kotlin; 7 broken copies caught;
 0 places in freed memory with iroh's key, after 5 were found and mended. **Not run: any real iroh, a Mac, the clang back end.**
 
 ## For the iroh session: what to answer
@@ -36,7 +36,7 @@ RAN with a stand-in for iroh (plain TCP on this machine, `stand.blood`): `road.p
 
 ## The app's part (C)
 
-- Settings, "On trial": the switch "Use iroh as well as tailcat", two lines, the footer, as `VaultViews.swift` 1804 to 1815. The words are in the ten languages already. Shown only where the build has iroh.
+- Settings, "On trial": the switch "Use iroh as well as tailcat", two lines, the footer, as `VaultViews.swift` 1804 to 1815. The words are in the released app's ten languages (`i18n/words`). Shown only where the build has iroh.
 - Kept on this device: `net.iroh.off`; the counts as `net.trial.<tailcat|iroh>.<first|also|late|lost>`, `lost` for what the road calls failed.
 - **The key, where the released app has it,** so that the device keeps its iroh address after the change: Apple, the keychain account `tailcat.identity.iroh`, `{"key": base64}`; Android and the desktops, `iroh_key` inside the tailcat record. **Our road writes that record anew without it today:** the app should carry over what it does not know.
 - `addresses.blood`: `is_address` takes `vn` too, as the Swift (`Tailcat.swift` 132); the test of `without-iroh-app.patch` turns round.
