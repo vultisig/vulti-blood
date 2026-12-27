@@ -85,11 +85,11 @@ fn file(n: u8) -> vault.entry.FileRef needs { std.sys.Random } { vault.entry.Fil
 
 /// The names of the cases, in the order of their marks. The first two are of the test itself: one that is never wiped has
 /// to be found, and one that is made and wiped in place must not be.
-const CASES: [str; 41] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
+const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
     "the vault for an agent", "a login's code for an agent", "a panel's fields", "a dropped event", "a landed event", "an entry", "the open vault", "a waiting save", "Want.Save", "Want.Edit",
     "Want.AddCode", "Fill", "a file that was sealed", "a member's code", "a joined code", "a code told", "what sign-in found", "a passkey's key", "a locked save", "a row of the Inbox",
     "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device", "an older note, opened",
-    "a login's password for an agent", "a page's fill from the tools", "cards for a page", "a note's title", "a note's pictures"]
+    "a login's password for an agent", "a page's fill from the tools", "cards for a page", "a note's title", "a note's pictures", "another app's export"]
 
 @inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     match k {
@@ -181,6 +181,24 @@ const CASES: [str; 41] = ["found when it is there", "made here", "Put.Add", "Put
         }
         39 => { let s = secret(k); let t = app.note_text.title(s); std.text.zeroize(mut t); std.text.zeroize(mut s) }
         40 => { let s = secret(k); let n = app.note_text.pictures(s); assert n.is_empty(); std.text.zeroize(mut s) }
+        41 => {
+            // A login, a note and a code's key, each with the mark: read into rows, which are wiped, as the frame is by whoever has it.
+            let b = std.bytes.Bytes.with_capacity(8 * LONG)
+            mac.wire.put_text(mut b, "Passwords")
+            b.push_u32_le(1)
+            mac.wire.put_text(mut b, "Amber")
+            mac.wire.put_text(mut b, "https://amber.example")
+            b.push_u32_le(3)
+            let s = secret(k)
+            b.push_byte(1); mac.wire.put_text(mut b, "ada"); mac.wire.put_text(mut b, s)
+            b.push_byte(3); mac.wire.put_text(mut b, s)
+            b.push_byte(1); mac.wire.put_text(mut b, s); mac.wire.put_text(mut b, s)
+            std.text.zeroize(mut s)
+            let c = app.exchange.read(b)
+            b.zeroize()
+            assert c.is_some()
+            if move c is .Some(x) { let y = move x; assert y.rows.len() > 5 * LONG; y.wipe() }
+        }
         _ => ()
     }
 }

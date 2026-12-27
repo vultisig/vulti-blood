@@ -29,7 +29,7 @@ extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_n
 /// nothing decrypted is written. `inside`: the bundle's Contents; "" outside one. `library`: ~/Library/Application Support.
 pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move support: str, move library: str, move temp: str, move inside: str): app.host.Host needs {
     std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.show.Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
-    ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.keychain.Items, Clock
+    ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.exchange.Kit, ui_shell.keychain.Items, Clock
 } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
         // None: macOS has no memory for it, and its bytes are wiped there.
@@ -132,6 +132,7 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .SetItem { account, text } => match shared().set(account, text) { .Refused { .. } => .Failed, .Kept | .LoginKeychain | .OldLeft { .. } => .Yes }
             .Boot => match Clock.nanoseconds(MONOTONIC_RAW) { 0 => .Failed, n => .Text { text: "$n" } }
             .OpenAtLogin { on } => yes(ui_shell.login_item.set(on))
+            .Exchange => match move ui_shell.exchange.came() { .Some(t) => { let b = move t; defer b.zeroize(); told(std.enc.hex_str(b)) }, .None => .No }
         }
     }
 }

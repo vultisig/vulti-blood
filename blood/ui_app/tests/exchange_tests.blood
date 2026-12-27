@@ -1,0 +1,209 @@
+/// Logins from another app over Apple's credential exchange: what the shell's frame becomes.
+namespace app.exchange_tests
+
+const T0: u64 = 1766700000
+fn text(mut b: std.bytes.Bytes, s: str) { mac.wire.put_text(mut b, s) }
+fn item(mut b: std.bytes.Bytes, title: str, url: str, parts: u32) { text(mut b, title); text(mut b, url); b.push_u32_le(parts) }
+fn login(mut b: std.bytes.Bytes, user: str, password: str) { b.push_byte(1); text(mut b, user); text(mut b, password) }
+fn code(mut b: std.bytes.Bytes, secret: [u8], issuer: str, user: str) { b.push_byte(2); mac.wire.put_bytes(mut b, secret); text(mut b, issuer); text(mut b, user); text(mut b, "sha1"); b.push_u32_le(6); b.push_u32_le(30) }
+fn note(mut b: std.bytes.Bytes, t: str) { b.push_byte(3); text(mut b, t) }
+
+/// The items of the Swift app's own test (Harness/ImportTest.swift 295 to 309).
+pub fn swifts() -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    text(mut b, "Passwords")
+    b.push_u32_le(4)
+    item(mut b, "Bank", "https://www.bank.example/login", 3)
+    login(mut b, "alice", "s3cret")
+    code(mut b, b"12345678901234567890", "Bank", "alice")
+    note(mut b, "pin is elsewhere")
+    item(mut b, "Passkey only", "https://keys.example", 0)
+    item(mut b, "Door code", "", 1)
+    note(mut b, "4711")
+    item(mut b, "Known", "https://hidden.example", 1)
+    login(mut b, "h", "hidden-pw")
+    b
+}
+
+fn rows(c: app.exchange.Came) -> Vec<Vec<str>> {
+    let i = mac.wire.In.new(c.rows)
+    let out: Vec<Vec<str>> = []
+    for _ in 0..i.u32() ?? 0 { let r: Vec<str> = []; for _ in 0..6 { r.push(i.text() ?? "?") }; out.push(r) }
+    assert i.done()
+    out
+}
+fn one(b: std.bytes.Bytes) -> Vec<Vec<str>> { let .Some(c) = app.exchange.read(b) else { return [] }; let r = rows(c); c.wipe(); r }
+
+test "the items of the Swift's own test: a login with its code and note, a note, one that is in the vault, one with a passkey alone" {
+    let b = swifts()
+    let .Some(c) = app.exchange.read(b) else { assert false; return }
+    assert c.from == "Passwords" && c.skipped == 1
+    let r = rows(c)
+    assert r.len() == 3
+    assert r[0] == ["Bank", "https://www.bank.example/login", "alice", "s3cret", "pin is elsewhere", "otpauth://totp/Bank:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Bank&algorithm=SHA1&digits=6&period=30"]
+    assert r[1] == ["Door code", "", "", "", "4711", ""] && r[2] == ["Known", "https://hidden.example", "h", "hidden-pw", "", ""]
+    c.wipe()
+}
+
+test "an item with several logins, codes and notes: a row for each login, each with all of them" {
+    let b = std.bytes.Bytes.new()
+    text(mut b, "")
+    b.push_u32_le(3)
+    item(mut b, "Two", "https://two.example", 6)
+    note(mut b, "")
+    login(mut b, "a", "1")
+    note(mut b, "second")
+    code(mut b, b"foobar", "", "")
+    login(mut b, "", "")
+    code(mut b, b"f", "A/B: c&d=e+f?#", "ä;x")
+    item(mut b, "A code alone", "", 1)
+    code(mut b, b"foo", "", "")
+    // A note that is empty is nothing.
+    item(mut b, "", "", 1)
+    note(mut b, "")
+    let r = one(b)
+    assert r.len() == 3 && r[0][2] == "a" && r[0][3] == "1" && r[1][2] == "" && r[1][3] == "" && r[0][4] == "\nsecond" && r[1][4] == r[0][4] && r[1][5] == r[0][5]
+    assert r[0][5] == "otpauth://totp/Two?secret=MZXW6YTBOI&issuer=Two&algorithm=SHA1&digits=6&period=30\notpauth://totp/A%2FB:%20c&d=e+f%3F%23:%C3%A4%3Bx?secret=MY&issuer=A/B:%20c%26d%3De+f?%23&algorithm=SHA1&digits=6&period=30"
+    assert r[2][5].starts_with("otpauth://totp/A%20code%20alone?secret=MZXW6&issuer=A%20code%20alone&")
+}
+
+test "a frame that is cut short anywhere, or goes on, is none" {
+    let b = swifts()
+    let all = b.view_of().to_vec()
+    for n in 0..all.len() { let c = std.bytes.Bytes.from_vec(all[0..n].to_vec()); assert app.exchange.read(c).is_none() }
+    let c = std.bytes.Bytes.from_vec(all.clone())
+    c.push_byte(0)
+    assert app.exchange.read(c).is_none()
+    // A kind that is not one of the three, and a number of items that cannot be.
+    let d = std.bytes.Bytes.new()
+    text(mut d, "")
+    d.push_u32_le(1)
+    item(mut d, "", "", 1)
+    d.push_byte(4)
+    d.push_u32_le(0)
+    assert app.exchange.read(d).is_none()
+    let e = std.bytes.Bytes.new()
+    text(mut e, "")
+    e.push_u32_le(4294967295)
+    assert app.exchange.read(e).is_none()
+}
+
+/// Another app, and the system between: the token that has come, and what it buys. `frame` empty: the system refuses.
+struct Export { token: str, frame: Vec<u8>, bought: Vec<str> = [], ready: Vec<(u64, bool)> = [], last: u64 = 0 }
+layer Other(e: std.sync.Shared<std.sync.Mutex<Export>>): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let token = if job is .Exchange { token } { std.enc.hex_str(token) } else { "" }
+        let j = move job
+        app.host.spent(move j)
+        std.sync.Shared.with_mutex<Export, u64>(e, |mut x: Export| -> u64 { x.last += 1; if !token.is_empty() { x.bought.push(token.clone()) }; x.ready.push((x.last, !token.is_empty())); x.last })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        let frame = std.sync.Shared.with_mutex<Export, Vec<u8>>(e, |mut x: Export| -> Vec<u8> { for r in x.ready { if r.0 == ticket && r.1 { return x.frame.clone() } }; [] })
+        .Some(if frame.is_empty() { .Failed } else { .Bytes { bytes: move frame } })
+    }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        if !(ask is .Exchange) { return .No }
+        let t = std.sync.Shared.with_mutex<Export, str>(e, |mut x: Export| std.mem.replace(mut x.token, ""))
+        if t.is_empty() { .No } else { .Text { text: t } }
+    }
+}
+fn sends(e: std.sync.Shared<std.sync.Mutex<Export>>, token: str) { std.sync.Shared.with_mutex<Export, ()>(e, |mut x: Export| { x.token = token.clone() }) }
+fn bought(e: std.sync.Shared<std.sync.Mutex<Export>>) -> u64 { std.sync.Shared.with_mutex<Export, u64>(e, |mut x: Export| x.bought.len()) }
+fn turn(mut w: app.walk.Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    for _ in 0..4 { app.work(mut w.s); w.send(.Now { at: w.s.now }) }
+    w.draw()
+}
+const ONE: str = "00112233445566778899aabbccddeeff"
+const TWO: str = "ffeeddccbbaa99887766554433221100"
+const ON: app.Sheet = app.Sheet.Sharing { sheet: .Import }
+
+test "an export from another app: shown, imported in one save, nothing for the Trash; the same token counts once" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
+    defer std.sync.Shared.release_mutex<Export>(move sent)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
+        w.s.open.save_all([app.core_tests.login("hidden.example", "h", "hidden-pw", "", T0)?], T0 + 6)?
+        w.settle()
+        let had = w.s.open.contents.entries.len()
+        sends(sent, ONE)
+        turn(mut w)
+        assert w.s.sheet == ON && bought(sent) == 1
+        let t = app.screens_tests.seen(mut w)
+        for l in ["AXHeading From Passwords", "bank.example", "alice", "Note", "Already in Vulti", "Passkeys and other items skipped"] { assert t.contains(l) }
+        assert !t.contains("s3cret") && !t.contains("GEZDG") && app.layout.everywhere(mut w) == ""
+        sends(sent, ONE)
+        turn(mut w)
+        assert bought(sent) == 1
+        assert w.press("Import") == ""
+        turn(mut w)
+        let after = app.screens_tests.seen(mut w)
+        assert after.contains("Imported 2 logins") && !after.contains("Trash") && !after.contains("plain text")
+        assert w.s.open.contents.entries.len() == had + 2
+        for e in w.s.open.contents.entries { if e.host == "bank.example" { assert e.password == "s3cret" && e.notes == "pin is elsewhere" && e.totp is .Some(c) && c.secret == "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" && c.issuer == "Bank" && c.account == "alice" } }
+        assert w.press("Done") == ""
+        turn(mut w)
+        assert w.s.sheet == .None && w.s.sharing.plan.is_none()
+        w.s.close()
+    }
+}
+
+test "an export while the vault is locked: only the token waits, and it is fetched at the unlock; one that is refused is said" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
+    defer std.sync.Shared.release_mutex<Export>(move sent)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
+        w.settle()
+        let open = std.mem.replace(mut w.s.open, app.session.Open.none())
+        w.s.screen = .Locked
+        w.s.has_main = true
+        sends(sent, ONE)
+        turn(mut w)
+        assert bought(sent) == 0 && w.s.sharing.plan.is_none() && app.screens_tests.seen(mut w).contains("Unlock to finish the import.")
+        w.s.open = move open
+        w.s.screen = .Unlocked
+        turn(mut w)
+        assert bought(sent) == 1 && w.s.sheet == ON
+        w.send(.Cancel)
+        turn(mut w)
+        assert w.s.sheet == .None && w.s.sharing.plan.is_none() && bought(sent) == 1
+        // The token was used, or was for another app.
+        std.sync.Shared.with_mutex<Export, ()>(sent, |mut x: Export| { x.frame = [] })
+        sends(sent, TWO)
+        turn(mut w)
+        assert bought(sent) == 2 && w.s.sheet == .None && w.s.error == "The import did not arrive. Export again from the other app."
+        // What came and is not whole is the same.
+        w.s.error = ""
+        std.sync.Shared.with_mutex<Export, ()>(sent, |mut x: Export| { x.frame = [1, 2, 3] })
+        sends(sent, ONE)
+        turn(mut w)
+        assert bought(sent) == 3 && w.s.sheet == .None && w.s.error == "The import did not arrive. Export again from the other app."
+        w.s.close()
+    }
+}
+
+test "an export that comes over a form leaves the form alone, and is shown once it is closed; a lock drops it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let sent = std.sync.Shared.new_mutex<Export>(Export { token: "", frame: swifts().view_of().to_vec() })
+    defer std.sync.Shared.release_mutex<Export>(move sent)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Other(sent), app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(move app.a11y_tests.full(0)?, "")
+        w.settle()
+        w.send(.Add)
+        assert w.s.sheet == .Login { id: "" }
+        sends(sent, ONE)
+        turn(mut w)
+        assert w.s.sheet == .Login { id: "" } && w.s.sharing.plan.is_some()
+        w.send(.Cancel)
+        turn(mut w)
+        assert w.s.sheet == ON
+        w.s.close()
+        assert w.s.sharing.plan.is_none()
+    }
+}
