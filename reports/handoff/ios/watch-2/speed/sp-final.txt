@@ -1,0 +1,22 @@
+rust: 10204128 bytes
+blood: 2291632 bytes
+| Call | Rust, µs | Blood, µs | Blood / Rust |
+|---|--:|--:|--:|
+| cosignerFirstId and cosignerLastId | 0.01 | 0.02 | 2.00 |
+| splitQr, with a vault's name | 1.05 | 0.22 | 0.21 |
+| readOffer | 24.64 | 12.98 | 0.53 |
+| SessionResponder.init, pinned, and response | 1053.72 | 455.87 | 0.43 |
+| a whole session, both ends | 2481.95 | 1339.46 | 0.54 |
+| openEnrollPart | 93.39 | 86.82 | 0.93 |
+| enrollCosigner | 1059.34 | 395.82 | 0.37 |
+| KeyShare.fromBytes | 4.19 | 6.77 | 1.62 |
+| KeyShare.toBytes | 4.41 | 1.84 | 0.42 |
+| KeyShare.deviceId, epoch, vaultPublicKey | 0.51 | 10.30 | 20.20 |
+| cosignUnlock | 1023.25 | 313.92 | 0.31 |
+| SecureSession.seal, 300 bytes | 1.55 | 1.68 | 1.08 |
+| SecureSession.open, 300 bytes, with the phone's seal | 3.12 | 3.37 | 1.08 |
+| SecureSession.seal, 60000 bytes | 194.06 | 41.85 | 0.22 |
+| SecureSession.open, 60000 bytes, with the phone's seal | 394.10 | 84.82 | 0.22 |
+| newPqIdentitySeed | 0.59 | 1.95 | 3.31 |
+
+6 over 1.00 (the median of three runs' medians)

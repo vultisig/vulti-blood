@@ -1,0 +1,24 @@
+clang: warning: using sysroot for 'macOS 27.2' but targeting 'arm64-apple-watchos10.4.0-simulator' [-Wincompatible-sysroot]
+rust: 10204128 bytes
+clang: warning: using sysroot for 'macOS 27.2' but targeting 'arm64-apple-watchos10.4.0-simulator' [-Wincompatible-sysroot]
+blood: 8887904 bytes
+| Call | Rust, µs | Blood, µs | Blood / Rust |
+|---|--:|--:|--:|
+| cosignerFirstId and cosignerLastId | 0.02 | 0.06 | 3.00 |
+| splitQr, with a vault's name | 1.02 | 0.23 | 0.23 |
+| readOffer | 24.23 | 13.00 | 0.54 |
+| SessionResponder.init, pinned, and response | 1065.56 | 460.32 | 0.43 |
+| a whole session, both ends | 2473.07 | 1357.33 | 0.55 |
+| openEnrollPart | 94.99 | 89.49 | 0.94 |
+| enrollCosigner | 1095.98 | 394.35 | 0.36 |
+| KeyShare.fromBytes | 4.26 | 6.38 | 1.50 |
+| KeyShare.toBytes | 4.58 | 2.37 | 0.52 |
+| KeyShare.deviceId, epoch, vaultPublicKey | 0.51 | 11.02 | 21.61 |
+| cosignUnlock | 1035.64 | 318.99 | 0.31 |
+| SecureSession.seal, 300 bytes | 1.59 | 1.88 | 1.18 |
+| SecureSession.open, 300 bytes, with the phone's seal | 3.16 | 3.70 | 1.17 |
+| SecureSession.seal, 60000 bytes | 190.33 | 40.69 | 0.21 |
+| SecureSession.open, 60000 bytes, with the phone's seal | 381.95 | 80.54 | 0.21 |
+| newPqIdentitySeed | 0.60 | 2.29 | 3.82 |
+
+6 over 1.00 (the median of three runs' medians)
