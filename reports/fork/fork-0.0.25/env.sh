@@ -1,6 +1,7 @@
 # . env.sh [fork|plain]: the compiler setup.sh built, with caches of its own. Work lives in R.
 R=${R:-/opt/b25}; C=${1:-fork}; export R C REPO=${REPO:-$(git rev-parse --show-toplevel)}
 unset BLOOD_STD_STORE BLOOD_DB BLOOD_LTO BLOOD_CC BLOOD_CPU BLOOD_RELEASE_CC
+export VB_BLOOD=0.0.25   # the build scripts refuse a version that is not the pinned one
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_JOBS=${BLOOD_JOBS:-3} B=$R/$C/blood BLOOD_CACHE_DIR=$R/use/$C
 [ -d "$R/$C/std-store" ] && export BLOOD_STD_STORE=$R/$C/std-store
 export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup} CARGO_NET_GIT_FETCH_WITH_CLI=true
