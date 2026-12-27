@@ -7,25 +7,35 @@
 MB more than the process had with the slot's bytes read. Each side in a process of its own, two runs within 1 MB. The core alone: Swift's own copies are the same on both sides and are not in it.
 `speed memory make <file> 10000`, then `speed memory rust|blood <file>` (`mac/differential/examples/speed.rs`). "Peak" is the most within that step.
 
-| | Rust | Blood | Blood, with both patches |
+| | Rust | Blood, main at `7cd5c25b` | Blood, branch `vulti-wip/packed-log` |
 |---|--:|--:|--:|
-| the log read | 31 (peak 60) | 36 (peak 36) | 36 |
-| the first reconcile, its answer held | 117 | 151 | 112 (peak 151) |
-| at rest: the list and its index | 119 | 151 | 114 |
-| after a reconcile again (each save makes one) | 152 (peak 152) | 185 (peak 208) | 129 (peak 191) |
-| locked | 152 | 128 | **91** |
-| locked, the log and the vault ended too | 152 | 128 | 91 |
+| the log read | 31 (peak 60) | 36 | **21** |
+| the first reconcile, its answer held | 117 | 151 | 131 |
+| at rest: the list and its index | 119 | 151 | 129 |
+| after a reconcile again (each save makes one) | 151 (peak 151) | 185 (peak 208) | 154 (peak 154) |
+| locked | 151 | 128 | 152 |
 
-**Blood holds a quarter more at rest than the Rust, and that is mostly not in use.** With what is freed given back to the system (`malloc_trim`, `TRIM=1`): 112 against 107 at rest, 113 against 121 after a reconcile again. After a lock and with all ended: 13 against 5.
-Opening the records on all cores is 5 MB of the 151.
+That is what the process holds. What is in use is less: glibc keeps what is freed. With that given back to the system (`TRIM=1`):
 
-Two patches, neither on main:
+| In use | Rust | Blood, main | Blood, the branch |
+|---|--:|--:|--:|
+| at rest | 107 | 112 | **82** |
+| after a reconcile again | 121 | 113 | **82** |
+| locked, the log still open | 81 | not measured | **61** |
+| all ended | 5 | 13 | 13 |
 
-- `step7/trim-opened.patch`, the port `blood/vault`. `trim_opened` copies every entry the session keeps at each reconcile, also when none goes, as is the rule; the Rust's `retain` moves none. With it nothing is copied then: a reconcile again 116 ms instead of 143 at 10,000 logins, and 12 MB less at the peak. The answers are the same: `reconcile`, `activity`, `log`, `list`, `hold`, `sharing`, two seeds, both back ends, 0 wrong. Its broken copies and the harness are the port's session's.
-- `step7/give-back.patch`, this library. After an answer of over 1 MB, and at the end of a session that has read 4,000 records or more, it gives free memory back (`std.mem.trim_heap`; on macOS `malloc_zone_pressure_relief`). On Linux Blood then holds less than the Rust at rest, after a save and locked; the peak within a reconcile stays higher (191 against 152).
-  It costs 15 to 27 ms a reconcile: one with a login changed 0.65 of the Rust's time at 10,000 logins, not 0.55; a lock 0.62, not 0.54. **Not proposed for main until a Mac has measured it**: it may gain nothing there. With both patches: `reconcile`, `activity`, `log`, `hold`, one seed, both back ends, 0 wrong in 177,016 cases; the search of memory clean; the app's calls as they were.
+On Linux the branch holds 10 MB more than the Rust at rest and is level with it after a save and locked, while it uses a quarter to a third less. Which of the two a Mac shows is to be measured there; there it was the data in use that was more than the Rust's (`reports/handoff/mac/speed-mac-4.md`).
 
-Tried and dropped: opening the records 1,024 at a time. No less memory, and the first reconcile was slower (0.18 of the Rust's time, not 0.14).
+What the branch changes; the answers and the bytes written are the same:
+
+- `blood/sync/held.blood`: a log holds each record as its bytes and not as their hex text: 15 MB for 30. A text that is no lowercase hex of whole bytes, which only a damaged log has, is kept as it is. No call on the log is slower.
+- `blood/sync/reconcile.blood`: the lists of all entries are made at their size. An entry is 1.2 KB before its texts, so a list that doubles took 19.5 MB where 11.5 do, and left as many behind on its way.
+- `blood/vault/session.blood`, `trim_opened`: nothing is done when no record goes, and those that stay are moved, not copied, when some do; a list that was more than twice as long is made anew. This is in the place of `trim-opened.patch`.
+- `mac/blood-ffi`: a first reconcile opens 1,024 records at a time, read where the log has them.
+
+The first reconcile of this file is of 10,000 logins that a locked device saved (each is sealed anew), not of a vault as it lies on a disk: the worse case of the two for memory.
+
+`step7/give-back.patch` (free memory given back after a large answer) stays unproposed: it did nothing on a Mac, and it costs 15 to 27 ms a save. The owner's rule is speed a person feels before memory.
 
 ## Size
 

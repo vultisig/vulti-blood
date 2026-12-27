@@ -195,6 +195,9 @@ def main():
     # The harness as it is now, so that work on it does not disturb this.
     shutil.rmtree(os.path.join(scratch, 'harness'), ignore_errors=True)
     shutil.copytree(HERE, os.path.join(scratch, 'harness'), ignore=shutil.ignore_patterns('core-tests', 'results', 'target'))
+    # What src/bin/secrets.rs takes from beside it.
+    os.makedirs(os.path.join(scratch, 'harness-ct'), exist_ok=True)
+    shutil.copy(os.path.join(REPO, 'harness-ct/heap.rs'), os.path.join(scratch, 'harness-ct'))
     shutil.rmtree(os.path.join(scratch, 'sync'), ignore_errors=True)
     shutil.copytree(os.path.join(REPO, 'blood/sync'), os.path.join(scratch, 'sync'), ignore=shutil.ignore_patterns('.blood'))
     # Each lane starts from what run-tests.py built, not from nothing.
