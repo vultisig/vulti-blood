@@ -1,0 +1,14 @@
+0 the mask added by both | places 2 | blood ['passed=2 failed=3'] | tampered 205/6271, enrollment 747/6811 | parts seen 3, tests failed 3
+1 the higher id adds | places 1 | blood ['passed=5 failed=0'] | tampered 403/6271, enrollment 1494/6978 | parts seen 3, tests failed 3
+2 k not masked | places 1 | blood ['passed=4 failed=1'] | tampered 198/6271 | parts seen 2, tests failed 3
+3 both masks under one label | places 1 | blood ['passed=5 failed=0'] | tampered 403/6271 | parts seen 2, tests failed 3
+4 the share not checked against the members | places 1 | blood ['passed=4 failed=1'] | tampered 339/6271 | parts seen 3, tests failed 1
+5 epoch of a part not checked | places 1 | blood ['passed=4 failed=1'] | tampered 115/6271 | parts seen 3, tests failed 1
+6 a taken co-signer id allowed | places 1 | blood ['passed=5 failed=0'] | tampered 26/6271 | parts seen 3, tests failed 1
+7 id 16 a co-signer | places 1 | blood ['passed=3 failed=2'] | tampered 182/6271 | parts seen 3, tests failed 2
+8 a threshold of three allowed | places 1 | blood ['passed=5 failed=0'] | tampered 1/6271 | parts seen 3, tests failed 1
+9 a non-member participant allowed | places 1 | blood ['passed=5 failed=0'] | tampered 117/6271 | parts seen 3, tests failed 1
+10 a co-signer may prove it holds | places 2 | blood ['passed=4 failed=1'] | tampered 54/6271 | parts seen 3, tests failed 1
+11 context left out of the proof | places 1 | blood ['passed=4 failed=1'] | tampered 738/6271 | parts seen 2, tests failed 3
+12 epoch of a proof not checked | places 1 | blood ['passed=4 failed=1'] | tampered 81/6271 | parts seen 3, tests failed 1
+13 another label on a sealed part | places 1 | blood ['passed=5 failed=0'] | tampered 431/6271 | parts seen 2, tests failed 2

@@ -1,0 +1,14 @@
+flag-not-set: assertions 5000 of 5000; malformed 1881 of 21581; creations 4777 of 33662;  CAUGHT
+cbor-long-head: cbor 169 of 2300; malformed 2213 of 21581; creations 9554 of 33662;  CAUGHT
+no-key-rejection: creations 625 of 34064;  CAUGHT
+short-key-left: malformed 456 of 21581; assertions 621 of 22516;  CAUGHT
+rp-id-trimmed: lists 1 of 6000; texts 223 of 6000; malformed 65 of 21581; creations 26 of 38257;  CAUGHT
+reader-wants-utf8: passed over 7452 of 40000;  CAUGHT
+fold-host: ties 689 of 4000;  CAUGHT
+fold-oldest: ties 518 of 4000;  CAUGHT
+fold-id: lists 1 of 6000; ties 291 of 4000;  CAUGHT
+order-user-name: lists 119 of 6000; ties 365 of 4000; malformed 18 of 21581;  CAUGHT
+order-not-stable: lists 3 of 6000; ties 289 of 4000;  CAUGHT
+id-after-key: malformed 53 of 21581;  CAUGHT
+spki-last-byte: malformed 2213 of 21581; creations 9554 of 33662;  CAUGHT
+list-not-round: lists 967 of 6000; ties 1396 of 4000; malformed 148 of 21581;  CAUGHT

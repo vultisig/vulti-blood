@@ -1,0 +1,12 @@
+0 threshold not checked | places 3 | blood ['passed=3 failed=1'] | tampered-25519 52/2000, tampered-256 66/2000, tampered-384 75/2000 | parts seen 9, tests failed 3
+1 the first equation not checked | places 3 | blood ['passed=3 failed=1'] | tampered-25519 80/2000, tampered-256 78/2000, tampered-384 82/2000 | parts seen 9, tests failed 3
+2 the second equation not checked | places 3 | blood ['passed=3 failed=1'] | tampered-25519 77/2000, tampered-256 66/2000, tampered-384 72/2000 | parts seen 9, tests failed 3
+3 epoch not checked | places 3 | blood ['passed=3 failed=1'] | tampered-25519 181/2000, tampered-256 177/2000, tampered-384 177/2000 | parts seen 9, tests failed 3
+4 epoch looked at after the proof | places 3 | blood ['passed=3 failed=1'] | tampered-25519 22/2000, tampered-256 24/2000, tampered-384 30/2000 | parts seen 9, tests failed 3
+5 all partials used, not the first few | places 3 | blood ['passed=3 failed=1'] | tampered-25519 319/2000, tampered-256 340/2000, tampered-384 295/2000, unlock-25519 68/1575, unlock-256 69/1500, unlock-384 61/1525 | parts seen 9, tests failed 6
+6 the same device twice | places 3 | blood ['passed=4 failed=0'] | tampered-25519 8/2000, tampered-256 14/2000, tampered-384 9/2000 | parts seen 9, tests failed 3
+7 weighted by another set | places 3 | blood ['passed=3 failed=1'] | tampered-25519 360/2000, tampered-256 367/2000, tampered-384 311/2000, unlock-25519 412/1575, unlock-256 418/1500, unlock-384 399/1525 | parts seen 9, tests failed 7
+8 the id left out of the hash | places 3 | blood ['passed=4 failed=0'] | tampered-25519 978/2000, tampered-256 988/2000, tampered-384 996/2000 | parts seen 6, tests failed 8
+9 the ephemeral left out of the hash | places 3 | blood ['passed=4 failed=0'] | tampered-25519 978/2000, tampered-256 988/2000, tampered-384 996/2000 | parts seen 6, tests failed 8
+10 nonce drawn first | places 3 | blood ['passed=4 failed=0'] | tampered-25519 50/2000, tampered-256 66/2000, tampered-384 42/2000 | parts seen 9, tests failed 3
+11 co-signers not known | places 3 | blood ['passed=4 failed=0'] | tampered-25519 199/2000, tampered-256 151/2000, tampered-384 159/2000, unlock-25519 133/1575, unlock-256 62/1500, unlock-384 237/1525 | parts seen 9, tests failed 6

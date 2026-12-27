@@ -1,0 +1,84 @@
+intact: nothing (control)
+    passes; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 0; tests failed 0 of 6
+    differential (mismatches/comparisons): none fail
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: 0
+info: the HKDF info begins "vulti/seal/v4"
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 733/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+combiner_order: ss before z in the HKDF input
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 733/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+no_ss: the ML-KEM secret is left out of the key
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8754 mismatches 8948; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 1033/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+no_z: the ECDH secret is left out of the key
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 733/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+ct_not_bound: the ML-KEM ciphertext is not bound to the key
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8754 mismatches 8948; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 1033/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+kem_key_unhashed: the recipient's ML-KEM key is bound without its last 32 bytes
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 733/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+eph_rewritten: open binds the ephemeral point as written again, not as sent
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8807 mismatches 380; tests failed 2 of 6
+    differential (mismatches/comparisons): mutated_blobs 100/5200, made_by_hand 280/4200
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+reject_known: a bad ML-KEM ciphertext keeps the secret it decrypts to (no implicit rejection)
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8966 mismatches 388; tests failed 1 of 6
+    differential (mismatches/comparisons): made_by_hand 388/4200
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+reject_other: the implicit rejection forgets z
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 300; tests failed 1 of 6
+    differential (mismatches/comparisons): made_by_hand 300/4200
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+version: open takes any version
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8739 mismatches 315; tests failed 1 of 6
+    differential (mismatches/comparisons): mutated_blobs 315/5200
+    fixtures failed: 0 of 3; Blood's own tests: passed=8 failed=1; secrets left on the stack by public, seal, open: not looked at
+point_first: open looks at the point before the version
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8938 mismatches 116; tests failed 1 of 6
+    differential (mismatches/comparisons): mutated_blobs 116/5200
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+kem_first: from_bytes looks at the ML-KEM key before the point
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8595 mismatches 918; tests failed 1 of 6
+    differential (mismatches/comparisons): public_keys_read 918/9512
+    fixtures failed: 0 of 3; Blood's own tests: passed=8 failed=1; secrets left on the stack by public, seal, open: not looked at
+no_modulus_check: from_bytes takes an ML-KEM key with coefficients not below q
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8458 mismatches 1192; tests failed 1 of 6
+    differential (mismatches/comparisons): public_keys_read 1192/9512
+    fixtures failed: 0 of 3; Blood's own tests: passed=8 failed=1; secrets left on the stack by public, seal, open: not looked at
+zero_scalar: a drawn zero is not drawn again
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39262 refused by both 9051 mismatches 454; tests failed 3 of 6
+    differential (mismatches/comparisons): random_secrets 159/3798, public_keys_read 18/9512, seal_open_round_trips 277/14552
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+zero_part: from_parts takes the scalar zero
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 8968 mismatches 86; tests failed 2 of 6
+    differential (mismatches/comparisons): public_keys 38/2000, mutated_blobs 48/5200
+    fixtures failed: 0 of 3; Blood's own tests: passed=8 failed=1; secrets left on the stack by public, seal, open: not looked at
+reduce: a drawn scalar not below n is reduced, not thrown away
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39697 refused by both 9048 mismatches 1057; tests failed 3 of 6
+    differential (mismatches/comparisons): random_secrets 351/3802, public_keys_read 68/9512, seal_open_round_trips 638/14983
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+seed_last: HybridSecret.random draws the scalar before the seed
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39699 refused by both 9048 mismatches 1956; tests failed 1 of 6
+    differential (mismatches/comparisons): random_secrets 1956/3804
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: not looked at
+m_first: seal draws m before the scalar
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9051 mismatches 3113; tests failed 2 of 6
+    differential (mismatches/comparisons): public_keys_read 298/9512, seal_open_round_trips 2815/14983
+    fixtures failed: 1 of 3; Blood's own tests: passed=8 failed=1; secrets left on the stack by public, seal, open: not looked at
+nonce: the nonce ends in 1, in seal and in open
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 8648; tests failed 4 of 6
+    differential (mismatches/comparisons): public_keys_read 256/9512, seal_open_round_trips 7257/14983, mutated_blobs 402/5200, made_by_hand 733/4200
+    fixtures failed: 2 of 3; Blood's own tests: passed=7 failed=2; secrets left on the stack by public, seal, open: not looked at
+not_off_the_stack: the stack is not overwritten
+    CAUGHT; TOTAL (seed 0x5653335345414c33): cases 17300 comparisons 39693 refused by both 9054 mismatches 0; tests failed 0 of 6
+    differential (mismatches/comparisons): none fail
+    fixtures failed: 0 of 3; Blood's own tests: passed=9 failed=0; secrets left on the stack by public, seal, open: 1

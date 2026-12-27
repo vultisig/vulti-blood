@@ -1,0 +1,102 @@
+intact: nothing (control)
+    passes; 9 tests ran; none fail
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+tag_unchecked_i: finish does not look at the responder's tag
+    CAUGHT; 9 tests ran; order 20/2000, wrong 62/6386
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+tag_unchecked_r: complete does not look at the initiator's tag
+    CAUGHT; 9 tests ran; order 23/2000, wrong 59/6386
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+ecdsa_unchecked: the ECDSA signature is not checked
+    CAUGHT; 9 tests ran; forged 264/1492, order 172/2000, wrong 675/6386
+    the core's pins reproduced; Blood's own tests: passed=7 failed=3
+mldsa_unchecked: the ML-DSA signature is not checked
+    CAUGHT; 9 tests ran; forged 239/1492, order 77/2000, wrong 213/6386
+    the core's pins reproduced; Blood's own tests: passed=8 failed=2
+ek_unchecked: a KEM key that is none is refused after the KEM's bytes are drawn, not before
+    CAUGHT; 9 tests ran; forged 95/1492, order 37/2000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+pq_pin_i: finish does not compare the pin's ML-DSA key
+    CAUGHT; 9 tests ran; forged 81/1492, order 58/2000, wrong 41/6386
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+pq_pin_r: complete does not compare the pin's ML-DSA key
+    CAUGHT; 9 tests ran; forged 73/1492, order 273/2000, wrong 38/6386
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+last_pin: of two pins for one key the last counts
+    CAUGHT; 9 tests ran; forged 50/1492, order 29/2000, wrong 37/6385
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+pin_late: finish looks for the pin after the tag
+    CAUGHT; 9 tests ran; order 59/2000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+pin_late_r: complete looks at the pin's ML-DSA key after the tag and the signatures
+    CAUGHT; 9 tests ran; forged 73/1492, order 206/2000, wrong 26/6386
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+ek_early: finish looks at the KEM key before it asks for the device's own
+    CAUGHT; 9 tests ran; order 13/2000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+respond_pin_late: respond asks the device for its key before it looks for the pin
+    CAUGHT; 9 tests ran; order 40/2000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+directions: complete sends under the key it should receive with
+    CAUGHT; 9 tests ran; counters 32148/60000, handshakes 2538/14378, a_handshake_gives_the_bytes_the_core_pins stopped
+    the core's pins NOT reproduced; Blood's own tests: passed=8 failed=2
+counter_wraps: open takes the last count and starts again
+    CAUGHT; 9 tests ran; counters 3158/60000
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+nonce_le: the counter is little-endian in the nonce
+    CAUGHT; 9 tests ran; counters 50286/60000, handshakes 2358/14378
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+counter_on_failure: a message that does not open is counted
+    CAUGHT; 9 tests ran; counters 2243/60000, handshakes 514/14378
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+no_aad: the session id is not bound to a message
+    CAUGHT; 9 tests ran; counters 50462/60000, handshakes 5000/14378, a_handshake_gives_the_bytes_the_core_pins stopped
+    the core's pins NOT reproduced; Blood's own tests: passed=10 failed=0
+context: a handshake's ML-DSA signature is made under another context
+    CAUGHT; 8 tests ran; forged 660/1000, handshakes 1000/2489, order 68/2000, wrong 2257/3000, counters stopped, a_handshake_gives_the_bytes_the_core_pins stopped
+    the core's pins NOT reproduced; Blood's own tests: passed=3 failed=7
+info: the info of the code is that of a key
+    CAUGHT; 9 tests ran; forged 244/1492, handshakes 2000/5866, order 100/2000, wrong 318/6386, a_handshake_gives_the_bytes_the_core_pins stopped
+    the core's pins NOT reproduced; Blood's own tests: passed=10 failed=0
+draw_order: the secret is drawn before the session id
+    CAUGHT; 8 tests ran; forged 336/1492, handshakes 1000/1124, order 168/2000, wrong 2473/5257, counters stopped, a_handshake_gives_the_bytes_the_core_pins stopped
+    the core's pins NOT reproduced; Blood's own tests: passed=10 failed=0
+identity_early: the device is asked for its key before the offer's bytes are drawn
+    CAUGHT; 9 tests ran; wrong 61/6386
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+ecdsa_first: the ECDSA signature is asked for before the ML-DSA randomness is drawn
+    CAUGHT; 9 tests ran; order 46/2000, wrong 45/6386
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+version: an offer of version 2 is read
+    CAUGHT; 9 tests ran; offers 402/60000, order 42/2000, wrong 4/6386
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+purpose: purpose 7 is read as Cosign
+    CAUGHT; 9 tests ran; offers 235/60000, order 17/2000
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+hex_colon: a colon counts as a hex digit
+    CAUGHT; 9 tests ran; offers 24/60000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+http_link: the http link is not taken off
+    CAUGHT; 9 tests ran; offers 1267/60000
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+trim_ascii: only ASCII white space is trimmed
+    CAUGHT; 9 tests ran; offers 1237/60000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+bare_link: the link alone is taken off too
+    CAUGHT; 9 tests ran; offers 106/60000
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+code_five: the code is one digit short of its zeros in front
+    CAUGHT; 9 tests ran; forged 28/1492, handshakes 224/13356, order 11/2000, wrong 30/6386
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+roster_order: a roster is hashed in the order its devices were put in
+    CAUGHT; 9 tests ran; rosters 1295/3000
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+roster_first: a roster keeps the first pin of an id
+    CAUGHT; 9 tests ran; rosters 849/3000
+    the core's pins reproduced; Blood's own tests: passed=9 failed=1
+short_end: a signed end with no DER is split
+    CAUGHT; 9 tests ran; order 3/2000, wrong 25/6386
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
+zero_scalar: generate takes the first 32 bytes as they are
+    CAUGHT; 9 tests ran; identities 175/1618
+    the core's pins reproduced; Blood's own tests: passed=10 failed=0
