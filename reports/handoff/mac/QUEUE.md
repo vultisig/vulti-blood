@@ -472,10 +472,13 @@ anywhere.
     64x64 picture, a smaller queue, frames without a render pass, the
     queue dropped after each frame (average and cost), CPU-drawn layers.
     Type-checked only in the cloud: a compile error is a result. Short.
-**Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
-device that has just joined says "device key"; `pair.sh` 161 and 24
-fail). Entry 40 with ONE device is not touched by it; for anything with
-two Blood devices wait for the cloud to name the mended commit.
+**Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
+185 and 0, trio 169 and 0 on Linux): use this commit or later for
+entries 37, 39, 40, 48 and anything with two Blood devices. The fault
+was the app's (a yes to Touch ID could be dropped when a run with another
+device began), so 69ecadc3 to 5aee4744 must not be used for those.
+Toolkit `vulti/ui-all` is `fa05cf9d` (the smoke test's import mended).
+
 
 ## Done
 
