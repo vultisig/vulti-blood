@@ -1,0 +1,61 @@
+#!/bin/sh
+# build.sh sim|device OUT      makes "OUT/Vulti Blood Screens.app" without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
+#   BLOOD_SRC         a clone of vultisig/blood that has workspace.sh's PIN      BLOOD_STD_STORE   made from that commit: blood build --std-store FOLDER
+#   WORDS             i18n/words of vultisig/vulti at 3f6bfc16; without it the app speaks English
+#   sim: signed for this Mac alone, with drive.m in it. device: NOT signed; it cannot be installed like that.
+set -eu
+die() { echo "build: $*" >&2; exit 1; }
+kind=${1:-} out=${2:?sim or device, and the folder to make}; here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
+case "$kind" in
+    sim) sdk=iphonesimulator target=arm64-apple-ios17.4-simulator blood=ios-sim-arm64 extra=-DVB_DRIVE more="$here/drive.m" platform=iPhoneSimulator ;;
+    device) sdk=iphoneos target=arm64-apple-ios17.4 blood=ios-arm64 extra= more= platform=iPhoneOS ;;
+    *) die "sim or device" ;;
+esac
+own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$root/blood/ui_app/core/own_name.blood"; }
+name=$(own NAME) id=$(own ID)
+case "$id" in org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+grep -q "Name = @\"$name\"" "$here/main.m" || die "main.m has another name than own_name.blood"
+case "$out" in /Applications*) die "not there" ;; esac
+mkdir -p "$out"; out=$(cd "$out" && pwd); w=$out/work; o=$out/objects-$kind; app="$out/$name.app"
+mkdir -p "$w" "$o"; "$here/workspace.sh" "$w"; ui=$w/pkg/ui
+(cd "$w" && blood build app --target "$blood" --emit staticlib --emit-header "$o/BloodApp.h" -o "$o/libapp.a")
+cc() { xcrun -sdk "$sdk" clang -target "$target" "$@"; }
+for f in "$ui/ios/BloodView.m" "$ui/mac/metal_mac.m" "$here/main.m" $more; do
+    cc -std=c23 -fobjc-arc -O2 -Wall -Wextra $extra -I"$o" -I"$ui/ios" -I"$ui/mac" -I"$ui" -c "$f" -o "$o/$(basename "$f" .m).o"
+done
+rm -rf "$app"; mkdir -p "$app"
+objects=$(cd "$o" && ls ./*.o)
+(cd "$o" && cc -fobjc-arc -Wl,-dead_strip $objects libapp.a -framework UIKit -framework Foundation -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics \
+    -framework ImageIO -framework UniformTypeIdentifiers -framework CoreVideo -framework IOSurface -o "$app/vulti-blood")
+[ -z "${WORDS:-}" ] || cp -R "$WORDS" "$app/words"
+cat > "$app/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$id</string>
+<key>CFBundleName</key><string>$name</string>
+<key>CFBundleDisplayName</key><string>Vulti Blood</string>
+<key>CFBundleExecutable</key><string>vulti-blood</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleShortVersionString</key><string>26.6</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>de</string><string>es</string><string>fr</string><string>it</string><string>ja</string><string>ko</string><string>nl</string><string>pl</string><string>pt-BR</string><string>zh-Hans</string></array>
+<key>MinimumOSVersion</key><string>17.4</string>
+<key>UIDeviceFamily</key><array><integer>1</integer></array>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>metal</string></array>
+<key>UILaunchScreen</key><dict/>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/><key>UISceneConfigurations</key><dict>
+<key>UIWindowSceneSessionRoleApplication</key><array><dict><key>UISceneConfigurationName</key><string>one</string><key>UISceneDelegateClassName</key><string>Scene</string></dict></array></dict></dict>
+</dict></plist>
+P
+plutil -lint "$app/Info.plist" >/dev/null
+# What iOS does not have, or does not want named.
+xcrun nm -u "$app/vulti-blood" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|IORegister|IODeregister|IOAllow|proc_pid|NSApplication|NSWorkspace)' && die "that is macOS's"
+xcrun nm -u "$app/vulti-blood" | grep -q getdirentries && echo "build: __getdirentries64 is in it (reports/ios/ui-plan.md)"
+[ "$kind" = device ] || codesign --force --sign - "$app"
+echo "made: $app"; ls -l "$app/vulti-blood" | awk '{ print $5 " bytes, not stripped" }'

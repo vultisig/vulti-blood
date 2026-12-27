@@ -1,0 +1,43 @@
+namespace app.entry_tests
+
+test "a fresh install, and a vault's name typed as the keyboard does" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.h != 0
+        assert r.tree().contains("How Vulti works")
+        assert r.go("press Got it") && r.go("press Add vault")
+        assert r.go("press This computer, a phone and an emergency key. Plus an emergency key, if a device is lost")
+        // Quicker than any frame but the one after each letter. The view hears that it is a secret, and nothing of it.
+        assert r.go("press Vault name") && r.typing() == ui.ios.TYPING_SECRET
+        assert r.go("type phone one") && r.typed() == "phone one"
+        // Backspace, as the keyboard sends it.
+        let _ = r.send(ui.engine.EV_KEY, 0, 127, 0, [])
+        assert r.typed() == "phone on"
+        assert !r.tree().contains("phone on")
+        assert r.close()
+    }
+}
+
+test "in the background a job goes on and the vault's lock is asked for once" {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let dir = std.r#test.TempDir.with_prefix("phone")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let r = app.phone_walk.Rig.open(dir.join("test")?)
+        assert r.go("press Got it") && r.go("leave")
+        // At rest nothing asks for another frame: the battery's.
+        for _ in 0..4 { let _ = r.tick() }
+        assert r.tick() & ui.ios.REQ_WANTS_FRAME == 0
+        assert r.tree().contains("Add vault")
+        assert r.close()
+    }
+}
+
+test "a folder that cannot be is refused, and a window that is gone answers nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        assert app.opened(std.bytes.of_str("not/a/path\nx\nen\ndark")) == 0
+        assert app.opened(std.bytes.of_str("/only/one")) == 0
+        assert app.opened([0xFF, 0xFE]) == 0
+    }
+}

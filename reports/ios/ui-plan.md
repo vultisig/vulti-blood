@@ -6,8 +6,15 @@
 
 - **The whole app compiles for the iPhone and for the simulator today, with no change**: screens, core, network, tailcat (COMPILED to `arm64-apple-ios17.4` with `--emit ir`, 278 pieces, 0 errors, some 50 s; the same with the Mac's services of `blood/ui_shell` in it). Not linked: that needs Xcode's SDK.
 - **The core needs no port.** Two things to settle, below: one private system call in Blood's `std`, and that Blood cannot tell iOS from macOS.
-- **The toolkit's iOS part is a start, not a host for this app.** It draws, scrolls and speaks to VoiceOver, but it keeps the typed text in a `UITextField` (a password as a string that nobody can wipe), has no fling, no pictures, no clipboard, no multi-line typing.
+- **The toolkit's iOS part was a start, not a host for this app** (what has been written since: next section). It draws, scrolls and speaks to VoiceOver, but it keeps the typed text in a `UITextField` (a password as a string that nobody can wipe), has no fling, no pictures, no clipboard, no multi-line typing.
 - **One necessary Swift file**, the same as on the Mac: `mac/ui-shell/keys/DeviceKeys.swift` (decision 36). The host is Objective-C, as the toolkit's is.
+
+## Where it stands (27 December, evening)
+
+- **Written: the host** (`BloodView`, branch `vulti/ui-ios`) **and the app round it** (`ios/ui_shell`). RAN on Linux without a screen, through the same calls the phone will make: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it, and the app started again and opened. 3 of 3 tests of the entry, 5 of 5 new ones of the toolkit, and 6 of 6 broken copies of the toolkit's part were caught.
+- RAN on the Mac by the second local agent (`../handoff/ios/link-1.md`): both archives build with 0 errors. The functions that had no body there have one now, or are asked for no more.
+- **Not compiled with Apple's compiler yet: the Objective-C.** It was read against headers written from memory (`ios/ui_shell/check`), which finds a wrong name and not a wrong belief.
+- In it already, of the table below: typing, lines and notes, paste by the system, fling, back, 120 Hz, the insets, pictures, offsets, the clipboard's functions. Not yet: Copy and Select All, rubber band, shaders built in, text sizes, a native view, haptics. The app does not use the clipboard's functions yet.
 
 ## What the toolkit has for iOS (READ)
 
@@ -66,6 +73,8 @@ All of it goes to a new branch **`vulti/ui-ios`** of `vultisig/blood`, from `vul
 
 `blood/ui_app` was written as the Mac app, and the released Swift asks `isMac` in 11 places and `#if os(iOS)` in 75: rows for the browser extension and agents, "this Mac" in words, "drop it here", Take Photo first, number keys. No look is changed by this session: what is content goes to the coordinating session as patches, one switch `App.mac`, after the first screen is seen.
 
+No comparison of looks with the released iPhone app (decision 61): the look is the Blood screens' own, one phone layout with Android.
+
 ## Order
 
 1. **First screen in the simulator**: `ios/ui_shell` with a test folder and software keys, as Android's first. The toolkit's host with insets, offsets, pictures.
@@ -94,7 +103,22 @@ cd pkg/ui && for f in mac/metal_mac.m; do xcrun -sdk iphonesimulator clang -targ
 
 Report: the two sizes and times, `undefined.txt`, every error whole. Whether the archive holds objects of `shell_mac.m` (AppKit): then the toolkit's package needs a part for iOS.
 
-**B. When `ios/ui_shell` is on main**: `ios/ui_shell/build.sh sim` makes the app without an Xcode project (`blood` to an archive, `clang` for the host, `swiftc` for the key file, a bundle), then `xcrun simctl install` and `launch` on a simulator of your own, and screenshots with `simctl io`.
+**B. The first screens in the simulator.** `BLOOD_SRC` now needs branch `vulti/ui-ios` (`git fetch origin vulti/ui-ios`; the script takes its commit by itself); the std store of entry A serves.
+
+```sh
+export WORDS=<vultisig/vulti at 3f6bfc16>/i18n/words          # to read alone
+ios/ui_shell/build.sh sim /tmp/vb-ios/b                       # clang's warnings too: whole, please
+D=<a simulator of your own>                                   # simctl create "vb-ios" "iPhone 18 Pro"
+FRESH=1 TIME=150 ios/ui_shell/run.sh $D "/tmp/vb-ios/b/Vulti Blood Screens.app" /tmp/vb-ios/first ios/ui_shell/scripts/first.txt
+TIME=60 ios/ui_shell/run.sh $D "/tmp/vb-ios/b/Vulti Blood Screens.app" /tmp/vb-ios/again ios/ui_shell/scripts/again.txt
+ios/ui_shell/build.sh device /tmp/vb-ios/d                    # not signed: only whether it links
+```
+
+1. Apple's compiler has never seen `BloodView.m`, `main.m`, `drive.m`: expect errors. Mend in scratch, the diff into the report.
+2. In the simulator the script ends at `leave: NO`, which is right: there Home has to be pressed. Every line before it says `done`.
+3. Pictures into the report: the first screen, a field with the keyboard up (a secret one shows iOS's own keyboard, without suggestions), the unlocked list, the login. Whether anything lies under the island, the home indicator or the keyboard.
+4. With somebody at it, or with your own hands in Simulator.app: a flick runs on and a tap stops it; a swipe from the left edge goes back; the app switcher shows a plain page; back in the app the vault is locked; light and dark while it is open; Japanese typing into Search.
+5. Sizes of both programs, before and after `strip -x`.
 
 **C. The owner's iPhone** needs profiles: a small Xcode project around the same script, `-allowProvisioningUpdates`, which registers `org.vulti.blood.screens`, its group and later its extensions on team `243DQ8379V`. **Not before the owner's yes in the queue.** First on the iPhone: Face ID, the Secure Enclave, the camera, 120 Hz, the local network.
 
