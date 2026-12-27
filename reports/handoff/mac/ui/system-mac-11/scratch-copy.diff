@@ -1,0 +1,137 @@
+diff --git a/blood/ui_app/core/own_name.blood b/blood/ui_app/core/own_name.blood
+index 1d390161..1bdadced 100644
+--- a/blood/ui_app/core/own_name.blood
++++ b/blood/ui_app/core/own_name.blood
+@@ -6,14 +6,14 @@
+ // first one, these lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared", "org.vulti.blood.safari", "/Users/Shared/Vulti Blood" and "com.vulti.blood.host", and nothing else changes.
+ namespace app.own_name
+ 
+-pub const NAME: str = "Vulti Blood Screens"
+-pub const ID: str = "org.vulti.blood.screens"
+-pub const SHARED: str = "org.vulti.blood.screens.shared"
++pub const NAME: str = "Vulti Blood Site"
++pub const ID: str = "org.vulti.blood.site"
++pub const SHARED: str = "org.vulti.blood.site.shared"
+ /// The extension in Safari.
+-pub const SAFARI: str = "org.vulti.blood.screens.safari"
++pub const SAFARI: str = "org.vulti.blood.site.safari"
+ /// Where this Mac's accounts share (`ui_shell.shared`); every account can write there. The released app's is /Users/Shared/Vulti.
+-pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Screens"
+-pub const HOST: str = "com.vulti.blood.screens.host"
++pub const ACCOUNTS: str = "/Users/Shared/Vulti Blood Site"
++pub const HOST: str = "com.vulti.blood.site.host"
+ 
+ /// Its folder in ~/Library/Application Support.
+ pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+diff --git a/blood/ui_app/core/way_out.blood b/blood/ui_app/core/way_out.blood
+index 15f4dba2..24e00097 100644
+--- a/blood/ui_app/core/way_out.blood
++++ b/blood/ui_app/core/way_out.blood
+@@ -7,7 +7,7 @@ pub const NEARBY: str = "_vultiblood._tcp"
+ 
+ /// Of a program over a test folder (walks, pair.sh, trio.sh, `window FOLDER`): the apps that a person runs on this network neither see it nor are looked for by it.
+ /// The bundle names it too, for a test folder's window in a bundle.
+-pub const TESTS: str = "_vbuitest._tcp"
++pub const TESTS: str = "_vbsite101._tcp"
+ 
+ /// What a program over a test folder has of the local network. `kind`, `port`: as VULTI_KIND and VULTI_PORT say, for a test beside another app on purpose. Without
+ /// them the tests' own type and any free port, for a person's app may want 47823.
+@@ -26,7 +26,7 @@ pub fn by_proxy(mut o: road.Options) needs { std.sys.Env } {
+ /// Both ways, by the local network and by tailcat, directly or by a relay. `identity`: SECRET, "" for a new one.
+ pub fn way_out(called: str, bell: i32, identity: str) -> road.Options {
+     road.Options {
+-        name: called.clone(), bell, local: true, tailcat: true, relay_only: false, reads_map: true,
+-        kind: NEARBY.clone(), port: 47823, identity: vault.text.own(identity), area: "", roots: "",
++        name: called.clone(), bell, local: true, tailcat: false, relay_only: false, reads_map: false,
++        kind: TESTS.clone(), port: 0, identity: vault.text.own(identity), area: "", roots: "",
+     }
+ }
+diff --git a/blood/ui_app/main.blood b/blood/ui_app/main.blood
+index d4e69a60..743c6017 100644
+--- a/blood/ui_app/main.blood
++++ b/blood/ui_app/main.blood
+@@ -185,7 +185,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
+             // VultiMacApp.swift:38; the first size is the system's choice there.
+             sh.window_with(Win.Main, "Vulti", ui.app.WindowSpec {
+                 kind: .Standard { initial_size: ui.app.Size.new(640.0, 760.0), min: .Some(ui.app.Size.new(460.0, 600.0)), toolbar: .Unified {} }
+-                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: true
++                theme: app.look.theme(s.dark), motion: if s.still { .Reduced } else { .Full }, capacity: 4096, screen_share_private: false
+             })
+             sh.remember_frame("main")
+             sh.on_change { info => .Size { info } }
+diff --git a/blood/ui_app/walk.blood b/blood/ui_app/walk.blood
+index 1198043d..2b69fc7d 100644
+--- a/blood/ui_app/walk.blood
++++ b/blood/ui_app/walk.blood
+@@ -266,6 +266,23 @@ fn Walk.nav(mut w: Walk, to: str) -> str {
+     ""
+ }
+ 
++const SEED: [(str, str, str, str, str, u64); 14] = [
++    ("fernmail.example", "ada@example.com", "Test-violet!harbour88 lamp", "Personal", "Made-up login for pictures.\nSecond line of the note.", 20)
++    ("oakshop.example", "ada@example.com", "Test-reused!river 21 stone", "Shopping", "", 20)
++    ("pineforum.example", "ada", "Test-reused!river 21 stone", "", "", 20)
++    ("willownews.example", "ada.reader", "Test-reused!river 21 stone", "", "", 500)
++    ("cedarclub.example", "ada", "letmein1", "", "", 20)
++    ("briargames.example", "ada_plays", "password", "Personal", "", 20)
++    ("aldergrove-bank.example", "ada.example", "Test-copper!meadow 47 kite", "Banking", "", 420)
++    ("larktravel.example", "ada@example.com", "Test-amber!willow 63 gate", "", "", 20)
++    ("work.harbour.example", "ada.l", "Test-granite!sparrow 9 oar", "Work", "", 20)
++    ("cloud.harbour.example", "ada.l", "Test-marble!thunder 5 fern", "Work", "", 20)
++    ("mossvideo.example", "ada", "Test-linen!orchard 77 bell", "", "", 20)
++    ("reedmusic.example", "ada", "Test-cedar!lantern 31 moss", "", "", 20)
++    ("hazelclosed.example", "ada", "Test-hollow!pebble 12 tarn", "", "", 20)
++    ("ivykeys.example", "ada@example.com", "", "", "", 0)
++]
++
+ const BENCH: [str; 26] = ["amber", "bridge", "copper", "delta", "ember", "falcon", "garnet", "harbor", "island", "juniper", "kettle", "lantern", "meadow", "nickel", "orchid", "pepper", "quartz", "ribbon", "saddle", "timber", "umbra", "velvet", "walnut", "xenon", "yarrow", "zephyr"]
+ 
+ /// One line of a script: whether it went well, and what is said of it.
+@@ -398,6 +415,47 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk,
+             w.settle()
+             (true, "")
+         }
++        "newfolder" => { w.send(.Items { msg: .Ask { sheet: .NewFolder { inside: part(a, 1) } } }); w.settle(); (true, "") }
++        "files" => { w.send(.Items { msg: .Dropped { paths: [part(a, 1)] } }); w.settle(); (true, "") }
++        // The made-up logins of the Swift reference pictures (reports/handoff/mac/ui/reference/tools/Probe-e12.swift, seedReference).
++        "seed" => {
++            let all: Vec<vault.entry.Entry> = []
++            let day: u64 = 86400
++            for r in SEED {
++                let at = w.s.now - r.5 * day
++                let b = try { app.call.answer(2048, |mut out| mac.imports.vb_mac_new_login(r.0, r.1, r.2, r.4, 1, [0], "", at, mut out))? } catch { e => return (false, e.why) }
++                let i = mac.wire.In.new(b)
++                let .Some(e) = i.entry() else { return (false, "no entry") }
++                e.label = r.3.clone()
++                if r.0 == "larktravel.example" { e.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "larktravel.example", account: "ada@example.com", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false }) }
++                if r.0 == "work.harbour.example" { e.second_factor = .Some(vault.entry.SecondFactor { method: "sms", detail: "+1 555 0100" }) }
++                if r.0 == "fernmail.example" { e.alt_hosts = ["webfernmail.example"] }
++                if r.0 == "hazelclosed.example" { e.retired_at = w.s.now - 40 * day }
++                if r.0 == "ivykeys.example" {
++                    let sevens: Vec<u8> = []
++                    for _ in 0..32u64 { sevens.push(7) }
++                    e.passkey = .Some(vault.entry.Passkey { rp_id: "ivykeys.example", credential_id: sevens[0..16].to_vec(), user_handle: sevens[0..16].to_vec(), user_name: "ada@example.com", user_display_name: "Ada Example", private_key: sevens, created_at: at })
++                }
++                all.push(e)
++            }
++            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { e => "refused: ${e.why}" }
++            w.s.fill()
++            w.settle()
++            (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
++        }
++        // site HOST COUNT: one save of that many made logins of one site.
++        "site" => {
++            let all: Vec<vault.entry.Entry> = []
++            for i in 0..std.num.parse_u64(part(a, 2)) ?? 1 {
++                let b = try { app.call.answer(1024, |mut out| mac.imports.vb_mac_new_login(part(a, 1), "person$i", "Test-$i!site", "", 1, [0], "", w.s.now - i * 86400, mut out))? } catch { e => return (false, e.why) }
++                let r = mac.wire.In.new(b)
++                if r.entry() is .Some(e) { all.push(e) }
++            }
++            let done = try { w.s.open.save_all(all, w.s.now)?; "" } catch { e => "refused: ${e.why}" }
++            w.s.fill()
++            w.settle()
++            (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
++        }
+         "rows" => (true, w.rows())
+         "compare" => {
+             for e in w.s.open.contents.entries {

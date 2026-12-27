@@ -46,9 +46,10 @@ var why string
 
 // Refusals that Blood does not share, looked at one by one (reports/fuzz/status.md, "Looser than the original"): they stop nothing.
 var known = map[string][]string{
+	"tcaddr": {"overflows Go's int64"}, // under a key nobody knows: Blood passes over it
 	// Names, and extensions that are not marked critical and that the Blood does not use: it passes over them whole.
 	"cert": {"invalid RDNSequence", "CRL distribution point", "authority info access", "authority key identifier", "subject key identifier", "certificate policies",
-		"policy constraints", "policy mappings", "inhibit any policy", "invalid extended key usages"},
+		"policy constraints", "policy mappings", "inhibit any policy", "invalid extended key usages", "malformed extension"},
 	"fetch": {"malformed HTTP status code"}, // `200x` is 200
 	"proxy": {"after host"},                 // `::1:3128`: Go has no proxy then, Blood one of that name
 }

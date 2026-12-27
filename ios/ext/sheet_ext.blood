@@ -1,0 +1,122 @@
+// What the share sheet and iOS's "save this password" call: `app.fill.Sheet` behind C, as fill_ext.blood is `Flow` (its layers, its numbers and its threads:
+// a number that is not known is refused, and a call that traps gives 0). C's side: Panel.m, and check/sheet_test.c.
+namespace app.fill_ext
+
+/// A code is shown: ask for a turn each second.
+pub const TICKS: i64 = 16
+
+/// One sheet.
+struct Open { sheet: app.fill.Sheet, folder: str }
+struct SheetWork { task: app.fill.SheetTask, words: app.words.Words, folder: str }
+
+fn known(move s: app.fill.Sheet, folder: [u8], key: bool) -> u64 {
+    let x = move s
+    // Without the key or the group's folder there is nothing to look in, and the sheet says that there is no vault.
+    if !key || folder.is_empty() { x.begun = true }
+    match move std.hot.try_box_new_shared<Open>(Open { sheet: move x, folder: text(folder) }) { .Ok(h) => h, .Err(lost) => { let y = lost; y.sheet.wipe(); 0 } }
+}
+/// The share sheet; `address`: what was shared, or nothing.
+@export("vulti_sheet_share")
+pub fn vulti_sheet_share(address: [u8], folder: [u8], language: [u8], words: [u8]) -> u64 {
+    known(app.fill.Sheet.share(text(address), app.words.Words.read(text(language), words) ?? app.words.Words.english()), folder, provide { SYSTEM } { !Mac.public().is_empty() })
+}
+/// iOS asks to save this login. `whole` 1: `site` is a page's address, 0: an app's domain. SECRET.
+@export("vulti_sheet_save")
+pub fn vulti_sheet_save(site: [u8], whole: i32, username: [u8], password: [u8], folder: [u8], language: [u8], words: [u8]) -> u64 {
+    let p = text(password)
+    defer std.text.zeroize(mut p)
+    known(app.fill.Sheet.save(text(site), whole == 1, text(username), p, app.words.Words.read(text(language), words) ?? app.words.Words.english()), folder, provide { SYSTEM } { !Mac.public().is_empty() })
+}
+
+fn sheet_back(h: u64, move p: Open) -> i64 {
+    let s = HERE
+    if p.sheet.over != 0 { s |= ENDED } else { if p.sheet.task.is_some() { s |= WORK }; if p.sheet.ticks() { s |= TICKS } }
+    if move std.hot.try_box_put<Open>(h, move p) is .Some(lost) { let x = lost; x.sheet.wipe(); return GONE }
+    s
+}
+/// `what` 0: a turn, right after it was opened; `app.fill.TYPE`: `typed` is all that stands in field `i`; else what was pressed. SECRET: `typed`.
+@export("vulti_sheet_tell")
+pub fn vulti_sheet_tell(h: u64, what: i32, i: u64, typed: [u8]) -> i64 {
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { return GONE }
+    let now = provide { std.sys.Clock.Live } { seconds() }
+    if what == app.fill.TYPE { let t = text(typed); app.fill.typed(mut p.sheet, i, t); std.text.zeroize(mut t); return sheet_back(h, move p) }
+    provide { SYSTEM } { provide { Files(p.folder.clone()), Shown, Limit, key_shares.Os, key_shares.System } {
+        if what != 0 { app.fill.on_sheet(mut p.sheet, what, i, now) }
+        app.fill.turn_sheet(mut p.sheet, now)
+    } }
+    sheet_back(h, move p)
+}
+/// How many bytes it is, also when `out` is too small, and then nothing is written. SECRET: a password that is shown is in it.
+@export("vulti_sheet_panel")
+pub fn vulti_sheet_panel(h: u64, mut out: [u8]) -> i64 {
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { return GONE }
+    let now = provide { std.sys.Clock.Live } { seconds() }
+    let parts = app.fill.sheet_panel(p.sheet, now)
+    let b = app.fill.panel_json(parts)
+    defer b.zeroize()
+    app.fill.wipe_parts(mut parts)
+    let _ = sheet_back(h, move p)
+    if b.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, b.view_of()) }
+    b.len().to_i64()
+}
+@export("vulti_sheet_work")
+pub fn vulti_sheet_work(h: u64) -> u64 {
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { return 0 }
+    let w: Option<SheetWork> = match move std.mem.replace(mut p.sheet.task, .None) { .Some(task) => .Some(SheetWork { task: move task, words: p.sheet.words.clone(), folder: p.folder.clone() }), .None => .None }
+    let _ = sheet_back(h, move p)
+    match move w { .Some(w) => match move std.hot.try_box_new_shared<SheetWork>(move w) { .Ok(n) => n, .Err(lost) => { let x = lost; x.task.wipe(); 0 } }, .None => 0 }
+}
+/// Not on the main thread: the person is asked in it. Its answer goes to `land` whatever it is; when nobody wants it, to `forget`.
+@export("vulti_sheet_run")
+pub fn vulti_sheet_run(work: u64) -> u64 {
+    let .Some(w) = std.hot.try_box_into_inner<SheetWork>(work) else { return 0 }
+    let SheetWork { task, words, folder } = move w
+    let now = provide { std.sys.Clock.Live } { seconds() }
+    let check = std.sync.Shared.new_mutex<u64>(0)
+    defer std.sync.Shared.release_mutex<u64>(move check)
+    let got = provide { SYSTEM } {
+        let got = provide { Files(folder), Quick(check), key_shares.Os, key_shares.System } { app.fill.run_sheet(move task, words, now) }
+        let under = std.sync.Shared.with_mutex<u64, u64>(check, |mut c: u64| -> u64 { c })
+        if under != 0 { Mac.done(under) }
+        got
+    }
+    match move std.hot.try_box_new_shared<app.fill.SheetGot>(move got) { .Ok(n) => n, .Err(lost) => { let x = lost; x.wipe(); 0 } }
+}
+@export("vulti_sheet_land")
+pub fn vulti_sheet_land(h: u64, got: u64) -> i64 {
+    let g = std.hot.try_box_into_inner<app.fill.SheetGot>(got) ?? app.fill.SheetGot { why: "" }
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { g.wipe(); return GONE }
+    provide { SYSTEM } { provide { Limit } { app.fill.land_sheet(mut p.sheet, move g) } }
+    sheet_back(h, move p)
+}
+/// What Copy puts on the clipboard: its length and one, also when `out` is too small, and then nothing is written; -1: nothing. SECRET.
+@export("vulti_sheet_value")
+pub fn vulti_sheet_value(h: u64, i: u64, mut out: [u8]) -> i64 {
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { return GONE }
+    let now = provide { std.sys.Clock.Live } { seconds() }
+    let v = p.sheet.value(i, now)
+    let _ = sheet_back(h, move p)
+    let .Some(t) = v else { return GONE }
+    if t.len() <= out.len() { let _ = std.slice.copy_bytes(mut out, t) }
+    let n = t.len().to_i64() + 1
+    std.text.zeroize(mut t)
+    n
+}
+/// 0: it goes on; 1: the person's no, or Done; 2: saved.
+@export("vulti_sheet_over")
+pub fn vulti_sheet_over(h: u64) -> i64 {
+    let .Some(p) = std.hot.try_box_take<Open>(h) else { return GONE }
+    let n = p.sheet.over
+    let _ = sheet_back(h, move p)
+    n
+}
+@export("vulti_sheet_forget")
+pub fn vulti_sheet_forget(n: u64) -> i64 {
+    if std.hot.try_box_into_inner<app.fill.SheetGot>(n) is .Some(g) { let x = g; x.wipe(); return HERE }
+    if std.hot.try_box_into_inner<SheetWork>(n) is .Some(w) { let x = w; x.task.wipe(); return HERE }
+    GONE
+}
+@export("vulti_sheet_close")
+pub fn vulti_sheet_close(h: u64) -> i64 {
+    if std.hot.try_box_into_inner<Open>(h) is .Some(p) { let x = p; x.sheet.wipe(); HERE } else { GONE }
+}

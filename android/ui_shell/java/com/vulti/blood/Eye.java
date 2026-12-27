@@ -1,0 +1,191 @@
+package com.vulti.blood;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.ImageFormat;
+import android.graphics.Matrix;
+import android.graphics.Outline;
+import android.graphics.SurfaceTexture;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureRequest;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.util.Size;
+import android.view.Surface;
+import android.view.TextureView;
+import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.widget.FrameLayout;
+
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * The camera for the scanner: the back one, its picture in a view over Blood's where Blood has left room, and its frames' brightness for
+ * Blood to read a code from. One at a time. No frame is kept, and none is written anywhere.
+ */
+final class Eye {
+    /** What {@link #open} came to. */
+    interface Came { void with(byte what); }
+
+    private final Main main;
+    private final HandlerThread thread = new HandlerThread("vulti-camera");
+    private final Handler on;
+    private final TextureView view;
+    private final Came came;
+    private CameraDevice device;
+    private ImageReader frames;
+    private Size size = new Size(1280, 720);
+    private float radius;
+    private boolean over, told;
+
+    private static Eye now;
+    /** The last frame, for {@link #frame}; there is one at the most, and a newer takes its place. */
+    private static byte[] last;
+    /** Views of Blood that are gone, whose readers wait no more. */
+    private static final java.util.HashSet<Long> gone = new java.util.HashSet<>();
+
+    private Eye(Main m, Came c) {
+        main = m;
+        came = c;
+        thread.start();
+        on = new Handler(thread.getLooper());
+        view = new TextureView(m);
+        view.setVisibility(View.INVISIBLE);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        view.setClipToOutline(true);
+        view.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius); } });
+    }
+
+    /** On the main thread, the person's leave given. */
+    static void open(Main m, Came c) {
+        stop();
+        if (m.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { c.with(Phone.NO); return; }
+        Eye e = now = new Eye(m, c);
+        m.over.addView(e.view, new FrameLayout.LayoutParams(1, 1));
+        e.view.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) { e.on.post(() -> e.begin(t)); }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture t, int w, int h) { e.turn(); }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture t) { return true; }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {}
+        });
+        e.view.setVisibility(View.VISIBLE);
+        e.view.setAlpha(0);
+    }
+
+    private void tell(byte what) { if (!told) { told = true; came.with(what); } }
+    private void failed() { tell(Phone.FAILED); main.runOnUiThread(this::end); }
+
+    private void begin(SurfaceTexture t) {
+        try {
+            CameraManager all = main.getSystemService(CameraManager.class);
+            String id = null;
+            for (String x : all.getCameraIdList()) {
+                Integer way = all.getCameraCharacteristics(x).get(CameraCharacteristics.LENS_FACING);
+                if (id == null || (way != null && way == CameraCharacteristics.LENS_FACING_BACK)) { id = x; if (way != null && way == CameraCharacteristics.LENS_FACING_BACK) break; }
+            }
+            if (id == null) { failed(); return; }
+            CameraCharacteristics c = all.getCameraCharacteristics(id);
+            // Wide enough for the large codes of an emergency key, small enough for many a second.
+            long best = Long.MAX_VALUE;
+            for (Size s : c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP).getOutputSizes(ImageFormat.YUV_420_888)) {
+                long off = Math.abs(1920L * 1080 - (long) s.getWidth() * s.getHeight());
+                if (off < best) { best = off; size = s; }
+            }
+            t.setDefaultBufferSize(size.getWidth(), size.getHeight());
+            main.runOnUiThread(this::turn);
+            frames = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 2);
+            frames.setOnImageAvailableListener(r -> { try (Image i = r.acquireLatestImage()) { if (i != null) put(i); } catch (IllegalStateException e) { /* it is closing */ } }, on);
+            Surface seen = new Surface(t), read = frames.getSurface();
+            int[] focus = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+            boolean follows = focus != null && Arrays.stream(focus).anyMatch(x -> x == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+            all.openCamera(id, new CameraDevice.StateCallback() {
+                @Override public void onOpened(CameraDevice d) {
+                    if (over) { d.close(); return; }
+                    device = d;
+                    try {
+                        d.createCaptureSession(List.of(seen, read), new CameraCaptureSession.StateCallback() {
+                            @Override public void onConfigured(CameraCaptureSession s) {
+                                try {
+                                    CaptureRequest.Builder b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                                    b.addTarget(seen);
+                                    b.addTarget(read);
+                                    if (follows) b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+                                    s.setRepeatingRequest(b.build(), null, on);
+                                    tell(Phone.CAMERA_IS);
+                                } catch (Exception e) { failed(); }
+                            }
+                            @Override public void onConfigureFailed(CameraCaptureSession s) { failed(); }
+                        }, on);
+                    } catch (Exception e) { failed(); }
+                }
+                @Override public void onDisconnected(CameraDevice d) { d.close(); failed(); }
+                @Override public void onError(CameraDevice d, int code) { d.close(); failed(); }
+            }, on);
+        } catch (Exception e) { failed(); }
+    }
+
+    /** The camera lies on its side in a phone held upright: the picture fills the view, and what is too much is cut off. */
+    private void turn() {
+        float w = view.getWidth(), h = view.getHeight(), pw = size.getHeight(), ph = size.getWidth();
+        if (w < 2 || h < 2) return;
+        float k = Math.max(w / pw, h / ph);
+        Matrix m = new Matrix();
+        m.setScale(pw * k / w, ph * k / h, w / 2, h / 2);
+        view.setTransform(m);
+        view.invalidateOutline();
+    }
+
+    private static void put(Image i) {
+        Image.Plane p = i.getPlanes()[0];
+        ByteBuffer b = p.getBuffer();
+        byte[] out = new byte[12 + b.remaining()];
+        ByteBuffer.wrap(out).putInt(i.getWidth()).putInt(i.getHeight()).putInt(p.getRowStride());
+        b.get(out, 12, out.length - 12);
+        synchronized (Eye.class) { if (last != null) Arrays.fill(last, (byte) 0); last = out; Eye.class.notifyAll(); }
+    }
+
+    /** Width, height, row length, and the brightness of each pixel. Waits for the next frame, as long as it takes; null once {@link #finish} was called for `reader`. */
+    static synchronized byte[] frame(long reader) throws InterruptedException {
+        while (last == null && !gone.contains(reader)) Eye.class.wait();
+        if (gone.remove(reader)) return null;
+        byte[] f = last;
+        last = null;
+        return f;
+    }
+    static synchronized void finish(long reader) { gone.add(reader); Eye.class.notifyAll(); }
+
+    /** Where its picture lies, in pixels of the window; no width: nowhere. On the main thread. */
+    static void place(int x, int y, int w, int h, float radius) {
+        Eye e = now;
+        if (e == null) return;
+        if (w <= 0) { e.view.setAlpha(0); return; }
+        e.radius = radius;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, h);
+        p.leftMargin = x;
+        p.topMargin = y;
+        e.view.setLayoutParams(p);
+        e.view.setAlpha(1);
+    }
+
+    static void stop() { if (now != null) now.end(); }
+    private void end() {
+        if (over) return;
+        over = true;
+        if (now == this) now = null;
+        main.over.removeView(view);
+        on.post(() -> {
+            if (device != null) device.close();
+            if (frames != null) frames.close();
+            thread.quitSafely();
+        });
+        synchronized (Eye.class) { if (last != null) Arrays.fill(last, (byte) 0); last = null; }
+    }
+}

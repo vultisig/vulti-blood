@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Searches the app's memory after EACH step of a walk, not only after Lock, for the secrets the walk itself put in. Linux.
   steps.py [-v] <vulti-ui, built with --symbols> <folder walk.sh made>      from a checkout with walk.patch applied
-Two counts for each step and secret:
+Three counts for each step and secret:
   places   in the whole process. An open vault has some; what counts is that a page left behind leaves none: each page is gone through twice, and the list
            after the second time may hold no more than after the first. After Lock: none.
   freed    places in the program that first gave back, in this step, a block with the secret still in it (freed.c). A copy that nobody wipes shows there, whatever lies over it later. None is right.
+  inline   places where a secret of up to 23 bytes lay in a value itself, on the stack (inline.c). Such a one now and then stays in memory after Lock, about once in
+           40 runs, which the first two then miss. None but the walk's own reading of the screen, which is there to be seen: it shows that somebody looked.
 The secrets come from files (`typefile`), so that neither the script nor the walk's log has one. -v: every step. Ends with 1 if either count is wrong."""
-import concurrent.futures, os, re, shutil, subprocess, sys, tempfile, time, json
+import bisect, concurrent.futures, os, re, shutil, subprocess, sys, tempfile, time, json
 from pathlib import Path
 loud = "-v" in sys.argv; app, base = (Path(a).resolve() for a in [a for a in sys.argv[1:] if a != "-v"][:2])
 here = Path(__file__).absolute().parent.parent; room = Path(tempfile.mkdtemp(prefix="steps")); so = room / "freed.so"
 subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-fno-omit-frame-pointer", "-shared", "-fPIC", here / "freed.c", "-o", so, "-ldl"], check=True)
+flat = room / "inline.so"; subprocess.run([shutil.which("clang-23") or "clang", "-std=c2x", "-O2", "-fno-omit-frame-pointer", "-shared", "-fPIC", here / "inline.c", "-o", flat, "-ldl"], check=True)
 g = {}; src = (here.parent / "ui_app/leftovers.py").read_text(); argv, sys.argv = sys.argv, ["leftovers.py", str(app), str(base)]
 exec(src[:src.index("VERBOSE =")], g); sys.argv = argv
 F = g["FIND"]
@@ -79,10 +82,24 @@ def freed(k):
     calls = [" < ".join(re.sub(r"_[0-9a-f]{12,}$|^vulti_app_", "", l.strip()) for l in p.split("\n")[1:5]) for p in re.split(r"(?m)^UTF-", places)[1:]]
     return at, calls
 
+def inline(k):
+    out = room / ("inline-" + re.sub(r"\W", "_", k)); word = "".join("%02x" % (b ^ 0x5A) for b in WORDS[k].encode())
+    lines = lambda: out.read_text().splitlines() if out.exists() else []
+    at = run("run-" + out.name, lambda p, i: len(lines()), dict(INLINE_TO=str(out), INLINE_WORD=word, LD_PRELOAD=str(flat)))
+    names = sorted((int(p[0], 16), p[2]) for p in (l.split(" ", 2) for l in subprocess.run(["nm", "--defined-only", app], capture_output=True, text=True).stdout.splitlines()) if len(p) == 3 and p[1] in "tTwW")
+    starts = [a for a, _ in names]; found = {}
+    for n, l in enumerate(lines()):
+        f = [names[bisect.bisect_right(starts, int(a, 16) - 1) - 1][1] for a in l.split()]
+        f = [re.sub(r"_[0-9a-f]{10,}$", "", x.split("$")[1] if "$" in x else x).replace("vulti_app_", "") for x in f]
+        f = [x for x in f if not x.startswith(("std.", "__blood", "vault.text.own"))]
+        found.setdefault(" < ".join(f[:5]), next((i for i, a in enumerate(at) if n < a), len(at)))
+    return {f: i for f, i in found.items() if not f.startswith("app.walk.Walk.")}, len(found)
+
 wrong = 0
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     first = pool.submit(run, "places", look); gone = {k: pool.submit(freed, k) for k in WORDS}
-    there = first.result(); gone = {k: v.result() for k, v in gone.items()}
+    flats = {k: pool.submit(inline, k) for k in WORDS if len(WORDS[k].encode()) <= 23}
+    there = first.result(); flats = {k: v.result() for k, v in flats.items()}; gone = {k: v.result() for k, v in gone.items()}
 blind = [k for k in WORDS if not any(c[k] for c in there)]
 if blind: sys.exit("the search does not find what is there: " + ", ".join(blind))
 first = {}
@@ -98,9 +115,13 @@ for i, s in enumerate(STEPS):
     elif name in first: more = {k: v - first[name][k] for k, v in there[i].items() if v > first[name][k]}
     else: first[name] = there[i]; more = {}
     if more: wrong += 1; print(f"{i:3} {name}, left after `{text}`: {say(more)}" + ("" if name == "locked" else " more than the first time"))
-for l in NEAR[:12]: print("    " + l)
 total = sum(at[-1] for at, _ in gone.values())
+for k, (at, _) in flats.items():
+    if at: print(f"{k}: inline on the stack in {len(at)} places"); [print(f"    {STEPS[i][:30]!r}: {f}") for f, i in list(at.items())[:12]]
+if not any(n for _, n in flats.values()): sys.exit("nobody looked at the stack")
+total += sum(len(at) for at, _ in flats.values())
+for l in NEAR[:12]: print("    " + l)
 for k, (at, calls) in gone.items():
     if at[-1]: print(f"{k}: freed as it was in {at[-1]} places"); [print("    " + c) for c in calls[:12]]
-print(f"{len(STEPS)} steps, {len(WORDS)} secrets: {total} places that free one as it is, {wrong} pages that leave more")
+print(f"{len(STEPS)} steps, {len(WORDS)} secrets: {total} places that free one as it is or have it inline, {wrong} pages that leave more")
 shutil.rmtree(room); sys.exit(1 if total or wrong else 0)

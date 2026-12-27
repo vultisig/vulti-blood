@@ -1,0 +1,1801 @@
+program-round	run	load	logins	step	ms
+base-1	1	7.34	1000	launch: home screen ready, no window	15.559
+base-1	1	7.34	1000	unlock 1: name entered to code shown, drawn	0.090
+base-1	1	7.34	1000	unlock 1: name entered to code shown, settled	8.354
+base-1	1	7.34	1000	unlock 1: name entered to code shown, window	0.000
+base-1	1	7.34	1000	unlock 1: name entered to code shown, longest	6.711
+base-1	1	7.34	1000	unlock 2: code answered to list shown, drawn	105.329
+base-1	1	7.34	1000	unlock 1+2	113.683
+base-1	1	7.34	1000	unlock 2: code answered to list shown, settled	437.443
+base-1	1	7.34	1000	list: open one letter (A), drawn	0.180
+base-1	1	7.34	1000	list: open one letter (A), settled	0.287
+base-1	1	7.34	1000	list: open one letter (A), window	0.000
+base-1	1	7.34	1000	list: open one letter (A), longest	0.111
+base-1	1	7.34	1000	list: close it, drawn	0.148
+base-1	1	7.34	1000	list: close it, settled	0.247
+base-1	1	7.34	1000	list: close it, window	0.000
+base-1	1	7.34	1000	list: close it, longest	0.099
+base-1	1	7.34	1000	search: first key ("a"), drawn	0.165
+base-1	1	7.34	1000	search: first key ("a"), settled	0.249
+base-1	1	7.34	1000	search: first key ("a"), window	0.000
+base-1	1	7.34	1000	search: first key ("a"), longest	0.098
+base-1	1	7.34	1000	search: "am", drawn	0.133
+base-1	1	7.34	1000	search: "am", settled	0.210
+base-1	1	7.34	1000	search: "am", window	0.000
+base-1	1	7.34	1000	search: "am", longest	0.079
+base-1	1	7.34	1000	search: "amber", drawn	0.105
+base-1	1	7.34	1000	search: "amber", settled	0.182
+base-1	1	7.34	1000	search: "amber", window	0.000
+base-1	1	7.34	1000	search: "amber", longest	0.080
+base-1	1	7.34	1000	search: matches every login ("mail"), drawn	0.129
+base-1	1	7.34	1000	search: matches every login ("mail"), settled	0.206
+base-1	1	7.34	1000	search: matches every login ("mail"), window	0.000
+base-1	1	7.34	1000	search: matches every login ("mail"), longest	0.079
+base-1	1	7.34	1000	search: cleared, drawn	0.149
+base-1	1	7.34	1000	search: cleared, settled	0.248
+base-1	1	7.34	1000	search: cleared, window	0.000
+base-1	1	7.34	1000	search: cleared, longest	0.106
+base-1	1	7.34	1000	list: every row (All), drawn	0.449
+base-1	1	7.34	1000	list: every row (All), settled	0.550
+base-1	1	7.34	1000	list: every row (All), window	0.000
+base-1	1	7.34	1000	list: every row (All), longest	0.103
+base-1	1	7.34	1000	list: a step of the wheel in All, drawn	0.192
+base-1	1	7.34	1000	list: a step of the wheel in All, settled	0.280
+base-1	1	7.34	1000	list: a step of the wheel in All, window	0.000
+base-1	1	7.34	1000	list: a step of the wheel in All, longest	0.094
+base-1	1	7.34	1000	login: opened, drawn	0.277
+base-1	1	7.34	1000	login: opened, settled	155.515
+base-1	1	7.34	1000	login: opened, window	112.785
+base-1	1	7.34	1000	login: opened, longest	32.819
+base-1	1	7.34	1000	login: its password copied, drawn	0.208
+base-1	1	7.34	1000	login: its password copied, settled	0.252
+base-1	1	7.34	1000	login: its password copied, window	0.000
+base-1	1	7.34	1000	login: its password copied, longest	0.044
+base-1	1	7.34	1000	login: a new one saved, drawn	0.396
+base-1	1	7.34	1000	login: a new one saved, settled	124.767
+base-1	1	7.34	1000	login: a new one saved, window	78.915
+base-1	1	7.34	1000	login: a new one saved, longest	16.351
+base-1	1	7.34	1000	lock, drawn	0.420
+base-1	1	7.34	1000	lock, settled	9.935
+base-1	1	7.34	1000	lock, window	9.635
+base-1	1	7.34	1000	lock, longest	9.106
+base-1	1	8.58	10000	launch: home screen ready, no window	11.599
+base-1	1	8.58	10000	unlock 1: name entered to code shown, drawn	0.088
+base-1	1	8.58	10000	unlock 1: name entered to code shown, settled	41.617
+base-1	1	8.58	10000	unlock 1: name entered to code shown, window	41.616
+base-1	1	8.58	10000	unlock 1: name entered to code shown, longest	40.086
+base-1	1	8.58	10000	unlock 2: code answered to list shown, drawn	294.363
+base-1	1	8.58	10000	unlock 1+2	335.980
+base-1	1	8.58	10000	unlock 2: code answered to list shown, settled	1166.299
+base-1	1	8.58	10000	list: open one letter (A), drawn	0.484
+base-1	1	8.58	10000	list: open one letter (A), settled	0.731
+base-1	1	8.58	10000	list: open one letter (A), window	0.000
+base-1	1	8.58	10000	list: open one letter (A), longest	0.263
+base-1	1	8.58	10000	list: close it, drawn	0.343
+base-1	1	8.58	10000	list: close it, settled	0.584
+base-1	1	8.58	10000	list: close it, window	0.000
+base-1	1	8.58	10000	list: close it, longest	0.240
+base-1	1	8.58	10000	search: first key ("a"), drawn	0.868
+base-1	1	8.58	10000	search: first key ("a"), settled	1.080
+base-1	1	8.58	10000	search: first key ("a"), window	0.000
+base-1	1	8.58	10000	search: first key ("a"), longest	0.261
+base-1	1	8.58	10000	search: "am", drawn	1.089
+base-1	1	8.58	10000	search: "am", settled	1.269
+base-1	1	8.58	10000	search: "am", window	0.000
+base-1	1	8.58	10000	search: "am", longest	0.182
+base-1	1	8.58	10000	search: "amber", drawn	0.360
+base-1	1	8.58	10000	search: "amber", settled	0.538
+base-1	1	8.58	10000	search: "amber", window	0.000
+base-1	1	8.58	10000	search: "amber", longest	0.180
+base-1	1	8.58	10000	search: matches every login ("mail"), drawn	1.223
+base-1	1	8.58	10000	search: matches every login ("mail"), settled	1.416
+base-1	1	8.58	10000	search: matches every login ("mail"), window	0.000
+base-1	1	8.58	10000	search: matches every login ("mail"), longest	0.247
+base-1	1	8.58	10000	search: cleared, drawn	1.312
+base-1	1	8.58	10000	search: cleared, settled	1.532
+base-1	1	8.58	10000	search: cleared, window	0.000
+base-1	1	8.58	10000	search: cleared, longest	0.253
+base-1	1	8.58	10000	list: every row (All), drawn	1.294
+base-1	1	8.58	10000	list: every row (All), settled	1.516
+base-1	1	8.58	10000	list: every row (All), window	0.000
+base-1	1	8.58	10000	list: every row (All), longest	0.231
+base-1	1	8.58	10000	list: a step of the wheel in All, drawn	0.437
+base-1	1	8.58	10000	list: a step of the wheel in All, settled	0.631
+base-1	1	8.58	10000	list: a step of the wheel in All, window	0.000
+base-1	1	8.58	10000	list: a step of the wheel in All, longest	0.204
+base-1	1	8.58	10000	login: opened, drawn	2.069
+base-1	1	8.58	10000	login: opened, settled	394.868
+base-1	1	8.58	10000	login: opened, window	211.771
+base-1	1	8.58	10000	login: opened, longest	28.182
+base-1	1	8.58	10000	login: its password copied, drawn	0.183
+base-1	1	8.58	10000	login: its password copied, settled	0.224
+base-1	1	8.58	10000	login: its password copied, window	0.000
+base-1	1	8.58	10000	login: its password copied, longest	0.041
+base-1	1	8.58	10000	login: a new one saved, drawn	0.378
+base-1	1	8.58	10000	login: a new one saved, settled	384.170
+base-1	1	8.58	10000	login: a new one saved, window	178.423
+base-1	1	8.58	10000	login: a new one saved, longest	19.926
+base-1	1	8.58	10000	lock, drawn	0.337
+base-1	1	8.58	10000	lock, settled	16.249
+base-1	1	8.58	10000	lock, window	16.003
+base-1	1	8.58	10000	lock, longest	15.581
+base-2	1	4.93	1000	launch: home screen ready, no window	11.586
+base-2	1	4.93	1000	unlock 1: name entered to code shown, drawn	0.091
+base-2	1	4.93	1000	unlock 1: name entered to code shown, settled	8.378
+base-2	1	4.93	1000	unlock 1: name entered to code shown, window	0.000
+base-2	1	4.93	1000	unlock 1: name entered to code shown, longest	6.972
+base-2	1	4.93	1000	unlock 2: code answered to list shown, drawn	103.004
+base-2	1	4.93	1000	unlock 1+2	111.382
+base-2	1	4.93	1000	unlock 2: code answered to list shown, settled	437.863
+base-2	1	4.93	1000	list: open one letter (A), drawn	0.725
+base-2	1	4.93	1000	list: open one letter (A), settled	1.220
+base-2	1	4.93	1000	list: open one letter (A), window	0.000
+base-2	1	4.93	1000	list: open one letter (A), longest	0.495
+base-2	1	4.93	1000	list: close it, drawn	0.544
+base-2	1	4.93	1000	list: close it, settled	0.832
+base-2	1	4.93	1000	list: close it, window	0.000
+base-2	1	4.93	1000	list: close it, longest	0.323
+base-2	1	4.93	1000	search: first key ("a"), drawn	0.497
+base-2	1	4.93	1000	search: first key ("a"), settled	0.728
+base-2	1	4.93	1000	search: first key ("a"), window	0.000
+base-2	1	4.93	1000	search: first key ("a"), longest	0.263
+base-2	1	4.93	1000	search: "am", drawn	0.320
+base-2	1	4.93	1000	search: "am", settled	0.500
+base-2	1	4.93	1000	search: "am", window	0.000
+base-2	1	4.93	1000	search: "am", longest	0.182
+base-2	1	4.93	1000	search: "amber", drawn	0.238
+base-2	1	4.93	1000	search: "amber", settled	0.417
+base-2	1	4.93	1000	search: "amber", window	0.000
+base-2	1	4.93	1000	search: "amber", longest	0.187
+base-2	1	4.93	1000	search: matches every login ("mail"), drawn	0.299
+base-2	1	4.93	1000	search: matches every login ("mail"), settled	0.478
+base-2	1	4.93	1000	search: matches every login ("mail"), window	0.000
+base-2	1	4.93	1000	search: matches every login ("mail"), longest	0.183
+base-2	1	4.93	1000	search: cleared, drawn	0.303
+base-2	1	4.93	1000	search: cleared, settled	0.505
+base-2	1	4.93	1000	search: cleared, window	0.000
+base-2	1	4.93	1000	search: cleared, longest	0.208
+base-2	1	4.93	1000	list: every row (All), drawn	0.988
+base-2	1	4.93	1000	list: every row (All), settled	1.206
+base-2	1	4.93	1000	list: every row (All), window	0.000
+base-2	1	4.93	1000	list: every row (All), longest	0.217
+base-2	1	4.93	1000	list: a step of the wheel in All, drawn	0.445
+base-2	1	4.93	1000	list: a step of the wheel in All, settled	0.640
+base-2	1	4.93	1000	list: a step of the wheel in All, window	0.000
+base-2	1	4.93	1000	list: a step of the wheel in All, longest	0.225
+base-2	1	4.93	1000	login: opened, drawn	0.521
+base-2	1	4.93	1000	login: opened, settled	133.801
+base-2	1	4.93	1000	login: opened, window	92.570
+base-2	1	4.93	1000	login: opened, longest	16.659
+base-2	1	4.93	1000	login: its password copied, drawn	0.168
+base-2	1	4.93	1000	login: its password copied, settled	0.207
+base-2	1	4.93	1000	login: its password copied, window	0.000
+base-2	1	4.93	1000	login: its password copied, longest	0.039
+base-2	1	4.93	1000	login: a new one saved, drawn	0.357
+base-2	1	4.93	1000	login: a new one saved, settled	119.146
+base-2	1	4.93	1000	login: a new one saved, window	76.790
+base-2	1	4.93	1000	login: a new one saved, longest	16.756
+base-2	1	4.93	1000	lock, drawn	1.287
+base-2	1	4.93	1000	lock, settled	12.384
+base-2	1	4.93	1000	lock, window	11.709
+base-2	1	4.93	1000	lock, longest	10.211
+base-2	1	4.51	10000	launch: home screen ready, no window	10.303
+base-2	1	4.51	10000	unlock 1: name entered to code shown, drawn	0.088
+base-2	1	4.51	10000	unlock 1: name entered to code shown, settled	39.698
+base-2	1	4.51	10000	unlock 1: name entered to code shown, window	39.696
+base-2	1	4.51	10000	unlock 1: name entered to code shown, longest	38.292
+base-2	1	4.51	10000	unlock 2: code answered to list shown, drawn	294.997
+base-2	1	4.51	10000	unlock 1+2	334.695
+base-2	1	4.51	10000	unlock 2: code answered to list shown, settled	1246.546
+base-2	1	4.51	10000	list: open one letter (A), drawn	0.778
+base-2	1	4.51	10000	list: open one letter (A), settled	1.204
+base-2	1	4.51	10000	list: open one letter (A), window	0.000
+base-2	1	4.51	10000	list: open one letter (A), longest	0.435
+base-2	1	4.51	10000	list: close it, drawn	0.446
+base-2	1	4.51	10000	list: close it, settled	0.680
+base-2	1	4.51	10000	list: close it, window	0.000
+base-2	1	4.51	10000	list: close it, longest	0.245
+base-2	1	4.51	10000	search: first key ("a"), drawn	0.836
+base-2	1	4.51	10000	search: first key ("a"), settled	1.028
+base-2	1	4.51	10000	search: first key ("a"), window	0.000
+base-2	1	4.51	10000	search: first key ("a"), longest	0.226
+base-2	1	4.51	10000	search: "am", drawn	1.137
+base-2	1	4.51	10000	search: "am", settled	1.319
+base-2	1	4.51	10000	search: "am", window	0.000
+base-2	1	4.51	10000	search: "am", longest	0.186
+base-2	1	4.51	10000	search: "amber", drawn	0.370
+base-2	1	4.51	10000	search: "amber", settled	0.543
+base-2	1	4.51	10000	search: "amber", window	0.000
+base-2	1	4.51	10000	search: "amber", longest	0.180
+base-2	1	4.51	10000	search: matches every login ("mail"), drawn	0.949
+base-2	1	4.51	10000	search: matches every login ("mail"), settled	1.108
+base-2	1	4.51	10000	search: matches every login ("mail"), window	0.000
+base-2	1	4.51	10000	search: matches every login ("mail"), longest	0.158
+base-2	1	4.51	10000	search: cleared, drawn	1.471
+base-2	1	4.51	10000	search: cleared, settled	1.710
+base-2	1	4.51	10000	search: cleared, window	0.000
+base-2	1	4.51	10000	search: cleared, longest	0.305
+base-2	1	4.51	10000	list: every row (All), drawn	1.383
+base-2	1	4.51	10000	list: every row (All), settled	1.608
+base-2	1	4.51	10000	list: every row (All), window	0.000
+base-2	1	4.51	10000	list: every row (All), longest	0.237
+base-2	1	4.51	10000	list: a step of the wheel in All, drawn	0.436
+base-2	1	4.51	10000	list: a step of the wheel in All, settled	0.629
+base-2	1	4.51	10000	list: a step of the wheel in All, window	0.000
+base-2	1	4.51	10000	list: a step of the wheel in All, longest	0.205
+base-2	1	4.51	10000	login: opened, drawn	2.132
+base-2	1	4.51	10000	login: opened, settled	361.102
+base-2	1	4.51	10000	login: opened, window	187.942
+base-2	1	4.51	10000	login: opened, longest	17.656
+base-2	1	4.51	10000	login: its password copied, drawn	0.167
+base-2	1	4.51	10000	login: its password copied, settled	0.204
+base-2	1	4.51	10000	login: its password copied, window	0.000
+base-2	1	4.51	10000	login: its password copied, longest	0.038
+base-2	1	4.51	10000	login: a new one saved, drawn	0.354
+base-2	1	4.51	10000	login: a new one saved, settled	359.083
+base-2	1	4.51	10000	login: a new one saved, window	156.502
+base-2	1	4.51	10000	login: a new one saved, longest	16.540
+base-2	1	4.51	10000	lock, drawn	1.599
+base-2	1	4.51	10000	lock, settled	25.084
+base-2	1	4.51	10000	lock, window	14.193
+base-2	1	4.51	10000	lock, longest	12.230
+base-3	1	10.78	1000	launch: home screen ready, no window	12.382
+base-3	1	10.78	1000	unlock 1: name entered to code shown, drawn	0.088
+base-3	1	10.78	1000	unlock 1: name entered to code shown, settled	8.074
+base-3	1	10.78	1000	unlock 1: name entered to code shown, window	0.000
+base-3	1	10.78	1000	unlock 1: name entered to code shown, longest	6.553
+base-3	1	10.78	1000	unlock 2: code answered to list shown, drawn	100.670
+base-3	1	10.78	1000	unlock 1+2	108.744
+base-3	1	10.78	1000	unlock 2: code answered to list shown, settled	432.504
+base-3	1	10.78	1000	list: open one letter (A), drawn	0.174
+base-3	1	10.78	1000	list: open one letter (A), settled	0.277
+base-3	1	10.78	1000	list: open one letter (A), window	0.000
+base-3	1	10.78	1000	list: open one letter (A), longest	0.108
+base-3	1	10.78	1000	list: close it, drawn	0.145
+base-3	1	10.78	1000	list: close it, settled	0.242
+base-3	1	10.78	1000	list: close it, window	0.000
+base-3	1	10.78	1000	list: close it, longest	0.098
+base-3	1	10.78	1000	search: first key ("a"), drawn	0.153
+base-3	1	10.78	1000	search: first key ("a"), settled	0.235
+base-3	1	10.78	1000	search: first key ("a"), window	0.000
+base-3	1	10.78	1000	search: first key ("a"), longest	0.094
+base-3	1	10.78	1000	search: "am", drawn	0.129
+base-3	1	10.78	1000	search: "am", settled	0.206
+base-3	1	10.78	1000	search: "am", window	0.000
+base-3	1	10.78	1000	search: "am", longest	0.078
+base-3	1	10.78	1000	search: "amber", drawn	0.100
+base-3	1	10.78	1000	search: "amber", settled	0.177
+base-3	1	10.78	1000	search: "amber", window	0.000
+base-3	1	10.78	1000	search: "amber", longest	0.079
+base-3	1	10.78	1000	search: matches every login ("mail"), drawn	0.127
+base-3	1	10.78	1000	search: matches every login ("mail"), settled	0.204
+base-3	1	10.78	1000	search: matches every login ("mail"), window	0.000
+base-3	1	10.78	1000	search: matches every login ("mail"), longest	0.078
+base-3	1	10.78	1000	search: cleared, drawn	0.144
+base-3	1	10.78	1000	search: cleared, settled	0.242
+base-3	1	10.78	1000	search: cleared, window	0.000
+base-3	1	10.78	1000	search: cleared, longest	0.103
+base-3	1	10.78	1000	list: every row (All), drawn	0.441
+base-3	1	10.78	1000	list: every row (All), settled	0.542
+base-3	1	10.78	1000	list: every row (All), window	0.000
+base-3	1	10.78	1000	list: every row (All), longest	0.102
+base-3	1	10.78	1000	list: a step of the wheel in All, drawn	0.173
+base-3	1	10.78	1000	list: a step of the wheel in All, settled	0.261
+base-3	1	10.78	1000	list: a step of the wheel in All, window	0.000
+base-3	1	10.78	1000	list: a step of the wheel in All, longest	0.093
+base-3	1	10.78	1000	login: opened, drawn	0.210
+base-3	1	10.78	1000	login: opened, settled	119.673
+base-3	1	10.78	1000	login: opened, window	78.947
+base-3	1	10.78	1000	login: opened, longest	16.417
+base-3	1	10.78	1000	login: its password copied, drawn	0.178
+base-3	1	10.78	1000	login: its password copied, settled	0.219
+base-3	1	10.78	1000	login: its password copied, window	0.000
+base-3	1	10.78	1000	login: its password copied, longest	0.041
+base-3	1	10.78	1000	login: a new one saved, drawn	0.370
+base-3	1	10.78	1000	login: a new one saved, settled	117.794
+base-3	1	10.78	1000	login: a new one saved, window	75.066
+base-3	1	10.78	1000	login: a new one saved, longest	16.377
+base-3	1	10.78	1000	lock, drawn	0.334
+base-3	1	10.78	1000	lock, settled	12.247
+base-3	1	10.78	1000	lock, window	12.019
+base-3	1	10.78	1000	lock, longest	11.598
+base-3	1	9.96	10000	launch: home screen ready, no window	11.514
+base-3	1	9.96	10000	unlock 1: name entered to code shown, drawn	0.091
+base-3	1	9.96	10000	unlock 1: name entered to code shown, settled	42.401
+base-3	1	9.96	10000	unlock 1: name entered to code shown, window	42.400
+base-3	1	9.96	10000	unlock 1: name entered to code shown, longest	41.010
+base-3	1	9.96	10000	unlock 2: code answered to list shown, drawn	318.715
+base-3	1	9.96	10000	unlock 1+2	361.116
+base-3	1	9.96	10000	unlock 2: code answered to list shown, settled	1202.425
+base-3	1	9.96	10000	list: open one letter (A), drawn	0.255
+base-3	1	9.96	10000	list: open one letter (A), settled	0.402
+base-3	1	9.96	10000	list: open one letter (A), window	0.000
+base-3	1	9.96	10000	list: open one letter (A), longest	0.150
+base-3	1	9.96	10000	list: close it, drawn	0.168
+base-3	1	9.96	10000	list: close it, settled	0.269
+base-3	1	9.96	10000	list: close it, window	0.000
+base-3	1	9.96	10000	list: close it, longest	0.103
+base-3	1	9.96	10000	search: first key ("a"), drawn	0.335
+base-3	1	9.96	10000	search: first key ("a"), settled	0.420
+base-3	1	9.96	10000	search: first key ("a"), window	0.000
+base-3	1	9.96	10000	search: first key ("a"), longest	0.101
+base-3	1	9.96	10000	search: "am", drawn	0.469
+base-3	1	9.96	10000	search: "am", settled	0.548
+base-3	1	9.96	10000	search: "am", window	0.000
+base-3	1	9.96	10000	search: "am", longest	0.082
+base-3	1	9.96	10000	search: "amber", drawn	0.168
+base-3	1	9.96	10000	search: "amber", settled	0.247
+base-3	1	9.96	10000	search: "amber", window	0.000
+base-3	1	9.96	10000	search: "amber", longest	0.081
+base-3	1	9.96	10000	search: matches every login ("mail"), drawn	0.452
+base-3	1	9.96	10000	search: matches every login ("mail"), settled	0.531
+base-3	1	9.96	10000	search: matches every login ("mail"), window	0.000
+base-3	1	9.96	10000	search: matches every login ("mail"), longest	0.081
+base-3	1	9.96	10000	search: cleared, drawn	0.570
+base-3	1	9.96	10000	search: cleared, settled	0.674
+base-3	1	9.96	10000	search: cleared, window	0.000
+base-3	1	9.96	10000	search: cleared, longest	0.113
+base-3	1	9.96	10000	list: every row (All), drawn	0.577
+base-3	1	9.96	10000	list: every row (All), settled	0.680
+base-3	1	9.96	10000	list: every row (All), window	0.000
+base-3	1	9.96	10000	list: every row (All), longest	0.104
+base-3	1	9.96	10000	list: a step of the wheel in All, drawn	0.197
+base-3	1	9.96	10000	list: a step of the wheel in All, settled	0.285
+base-3	1	9.96	10000	list: a step of the wheel in All, window	0.000
+base-3	1	9.96	10000	list: a step of the wheel in All, longest	0.094
+base-3	1	9.96	10000	login: opened, drawn	0.932
+base-3	1	9.96	10000	login: opened, settled	361.349
+base-3	1	9.96	10000	login: opened, window	177.453
+base-3	1	9.96	10000	login: opened, longest	17.865
+base-3	1	9.96	10000	login: its password copied, drawn	0.177
+base-3	1	9.96	10000	login: its password copied, settled	0.218
+base-3	1	9.96	10000	login: its password copied, window	0.000
+base-3	1	9.96	10000	login: its password copied, longest	0.041
+base-3	1	9.96	10000	login: a new one saved, drawn	0.369
+base-3	1	9.96	10000	login: a new one saved, settled	403.328
+base-3	1	9.96	10000	login: a new one saved, window	173.398
+base-3	1	9.96	10000	login: a new one saved, longest	16.171
+base-3	1	9.96	10000	lock, drawn	0.337
+base-3	1	9.96	10000	lock, settled	11.352
+base-3	1	9.96	10000	lock, window	11.104
+base-3	1	9.96	10000	lock, longest	10.681
+base-4	1	4.05	1000	launch: home screen ready, no window	10.390
+base-4	1	4.05	1000	unlock 1: name entered to code shown, drawn	0.085
+base-4	1	4.05	1000	unlock 1: name entered to code shown, settled	8.003
+base-4	1	4.05	1000	unlock 1: name entered to code shown, window	0.000
+base-4	1	4.05	1000	unlock 1: name entered to code shown, longest	6.487
+base-4	1	4.05	1000	unlock 2: code answered to list shown, drawn	103.641
+base-4	1	4.05	1000	unlock 1+2	111.644
+base-4	1	4.05	1000	unlock 2: code answered to list shown, settled	451.763
+base-4	1	4.05	1000	list: open one letter (A), drawn	0.178
+base-4	1	4.05	1000	list: open one letter (A), settled	0.283
+base-4	1	4.05	1000	list: open one letter (A), window	0.000
+base-4	1	4.05	1000	list: open one letter (A), longest	0.110
+base-4	1	4.05	1000	list: close it, drawn	0.147
+base-4	1	4.05	1000	list: close it, settled	0.245
+base-4	1	4.05	1000	list: close it, window	0.000
+base-4	1	4.05	1000	list: close it, longest	0.098
+base-4	1	4.05	1000	search: first key ("a"), drawn	0.167
+base-4	1	4.05	1000	search: first key ("a"), settled	0.250
+base-4	1	4.05	1000	search: first key ("a"), window	0.000
+base-4	1	4.05	1000	search: first key ("a"), longest	0.098
+base-4	1	4.05	1000	search: "am", drawn	0.135
+base-4	1	4.05	1000	search: "am", settled	0.212
+base-4	1	4.05	1000	search: "am", window	0.000
+base-4	1	4.05	1000	search: "am", longest	0.079
+base-4	1	4.05	1000	search: "amber", drawn	0.104
+base-4	1	4.05	1000	search: "amber", settled	0.182
+base-4	1	4.05	1000	search: "amber", window	0.000
+base-4	1	4.05	1000	search: "amber", longest	0.081
+base-4	1	4.05	1000	search: matches every login ("mail"), drawn	0.130
+base-4	1	4.05	1000	search: matches every login ("mail"), settled	0.208
+base-4	1	4.05	1000	search: matches every login ("mail"), window	0.000
+base-4	1	4.05	1000	search: matches every login ("mail"), longest	0.079
+base-4	1	4.05	1000	search: cleared, drawn	0.149
+base-4	1	4.05	1000	search: cleared, settled	0.248
+base-4	1	4.05	1000	search: cleared, window	0.000
+base-4	1	4.05	1000	search: cleared, longest	0.105
+base-4	1	4.05	1000	list: every row (All), drawn	0.456
+base-4	1	4.05	1000	list: every row (All), settled	0.596
+base-4	1	4.05	1000	list: every row (All), window	0.000
+base-4	1	4.05	1000	list: every row (All), longest	0.140
+base-4	1	4.05	1000	list: a step of the wheel in All, drawn	0.180
+base-4	1	4.05	1000	list: a step of the wheel in All, settled	0.322
+base-4	1	4.05	1000	list: a step of the wheel in All, window	0.000
+base-4	1	4.05	1000	list: a step of the wheel in All, longest	0.142
+base-4	1	4.05	1000	login: opened, drawn	0.244
+base-4	1	4.05	1000	login: opened, settled	137.746
+base-4	1	4.05	1000	login: opened, window	97.144
+base-4	1	4.05	1000	login: opened, longest	18.451
+base-4	1	4.05	1000	login: its password copied, drawn	0.188
+base-4	1	4.05	1000	login: its password copied, settled	0.232
+base-4	1	4.05	1000	login: its password copied, window	0.000
+base-4	1	4.05	1000	login: its password copied, longest	0.044
+base-4	1	4.05	1000	login: a new one saved, drawn	0.377
+base-4	1	4.05	1000	login: a new one saved, settled	117.732
+base-4	1	4.05	1000	login: a new one saved, window	73.923
+base-4	1	4.05	1000	login: a new one saved, longest	16.551
+base-4	1	4.05	1000	lock, drawn	0.328
+base-4	1	4.05	1000	lock, settled	16.777
+base-4	1	4.05	1000	lock, window	16.565
+base-4	1	4.05	1000	lock, longest	16.152
+base-4	1	6.55	10000	launch: home screen ready, no window	11.475
+base-4	1	6.55	10000	unlock 1: name entered to code shown, drawn	0.085
+base-4	1	6.55	10000	unlock 1: name entered to code shown, settled	41.524
+base-4	1	6.55	10000	unlock 1: name entered to code shown, window	41.524
+base-4	1	6.55	10000	unlock 1: name entered to code shown, longest	40.016
+base-4	1	6.55	10000	unlock 2: code answered to list shown, drawn	294.775
+base-4	1	6.55	10000	unlock 1+2	336.299
+base-4	1	6.55	10000	unlock 2: code answered to list shown, settled	1167.208
+base-4	1	6.55	10000	list: open one letter (A), drawn	0.774
+base-4	1	6.55	10000	list: open one letter (A), settled	1.194
+base-4	1	6.55	10000	list: open one letter (A), window	0.000
+base-4	1	6.55	10000	list: open one letter (A), longest	0.443
+base-4	1	6.55	10000	list: close it, drawn	0.346
+base-4	1	6.55	10000	list: close it, settled	0.575
+base-4	1	6.55	10000	list: close it, window	0.000
+base-4	1	6.55	10000	list: close it, longest	0.231
+base-4	1	6.55	10000	search: first key ("a"), drawn	0.774
+base-4	1	6.55	10000	search: first key ("a"), settled	0.960
+base-4	1	6.55	10000	search: first key ("a"), window	0.000
+base-4	1	6.55	10000	search: first key ("a"), longest	0.219
+base-4	1	6.55	10000	search: "am", drawn	1.066
+base-4	1	6.55	10000	search: "am", settled	1.244
+base-4	1	6.55	10000	search: "am", window	0.000
+base-4	1	6.55	10000	search: "am", longest	0.180
+base-4	1	6.55	10000	search: "amber", drawn	0.376
+base-4	1	6.55	10000	search: "amber", settled	0.554
+base-4	1	6.55	10000	search: "amber", window	0.000
+base-4	1	6.55	10000	search: "amber", longest	0.194
+base-4	1	6.55	10000	search: matches every login ("mail"), drawn	0.846
+base-4	1	6.55	10000	search: matches every login ("mail"), settled	0.973
+base-4	1	6.55	10000	search: matches every login ("mail"), window	0.000
+base-4	1	6.55	10000	search: matches every login ("mail"), longest	0.176
+base-4	1	6.55	10000	search: cleared, drawn	0.875
+base-4	1	6.55	10000	search: cleared, settled	1.023
+base-4	1	6.55	10000	search: cleared, window	0.000
+base-4	1	6.55	10000	search: cleared, longest	0.169
+base-4	1	6.55	10000	list: every row (All), drawn	0.886
+base-4	1	6.55	10000	list: every row (All), settled	1.037
+base-4	1	6.55	10000	list: every row (All), window	0.000
+base-4	1	6.55	10000	list: every row (All), longest	0.157
+base-4	1	6.55	10000	list: a step of the wheel in All, drawn	0.303
+base-4	1	6.55	10000	list: a step of the wheel in All, settled	0.434
+base-4	1	6.55	10000	list: a step of the wheel in All, window	0.000
+base-4	1	6.55	10000	list: a step of the wheel in All, longest	0.141
+base-4	1	6.55	10000	login: opened, drawn	1.419
+base-4	1	6.55	10000	login: opened, settled	353.799
+base-4	1	6.55	10000	login: opened, window	179.248
+base-4	1	6.55	10000	login: opened, longest	17.462
+base-4	1	6.55	10000	login: its password copied, drawn	0.174
+base-4	1	6.55	10000	login: its password copied, settled	0.214
+base-4	1	6.55	10000	login: its password copied, window	0.000
+base-4	1	6.55	10000	login: its password copied, longest	0.040
+base-4	1	6.55	10000	login: a new one saved, drawn	0.347
+base-4	1	6.55	10000	login: a new one saved, settled	364.043
+base-4	1	6.55	10000	login: a new one saved, window	162.187
+base-4	1	6.55	10000	login: a new one saved, longest	17.480
+base-4	1	6.55	10000	lock, drawn	1.473
+base-4	1	6.55	10000	lock, settled	24.715
+base-4	1	6.55	10000	lock, window	16.063
+base-4	1	6.55	10000	lock, longest	14.229
+base-5	1	7.40	1000	launch: home screen ready, no window	10.483
+base-5	1	7.40	1000	unlock 1: name entered to code shown, drawn	0.086
+base-5	1	7.40	1000	unlock 1: name entered to code shown, settled	8.190
+base-5	1	7.40	1000	unlock 1: name entered to code shown, window	0.000
+base-5	1	7.40	1000	unlock 1: name entered to code shown, longest	6.797
+base-5	1	7.40	1000	unlock 2: code answered to list shown, drawn	101.353
+base-5	1	7.40	1000	unlock 1+2	109.543
+base-5	1	7.40	1000	unlock 2: code answered to list shown, settled	435.578
+base-5	1	7.40	1000	list: open one letter (A), drawn	0.205
+base-5	1	7.40	1000	list: open one letter (A), settled	0.309
+base-5	1	7.40	1000	list: open one letter (A), window	0.000
+base-5	1	7.40	1000	list: open one letter (A), longest	0.109
+base-5	1	7.40	1000	list: close it, drawn	0.144
+base-5	1	7.40	1000	list: close it, settled	0.241
+base-5	1	7.40	1000	list: close it, window	0.000
+base-5	1	7.40	1000	list: close it, longest	0.097
+base-5	1	7.40	1000	search: first key ("a"), drawn	0.206
+base-5	1	7.40	1000	search: first key ("a"), settled	0.297
+base-5	1	7.40	1000	search: first key ("a"), window	0.000
+base-5	1	7.40	1000	search: first key ("a"), longest	0.101
+base-5	1	7.40	1000	search: "am", drawn	0.132
+base-5	1	7.40	1000	search: "am", settled	0.209
+base-5	1	7.40	1000	search: "am", window	0.000
+base-5	1	7.40	1000	search: "am", longest	0.078
+base-5	1	7.40	1000	search: "amber", drawn	0.106
+base-5	1	7.40	1000	search: "amber", settled	0.184
+base-5	1	7.40	1000	search: "amber", window	0.000
+base-5	1	7.40	1000	search: "amber", longest	0.082
+base-5	1	7.40	1000	search: matches every login ("mail"), drawn	0.126
+base-5	1	7.40	1000	search: matches every login ("mail"), settled	0.203
+base-5	1	7.40	1000	search: matches every login ("mail"), window	0.000
+base-5	1	7.40	1000	search: matches every login ("mail"), longest	0.078
+base-5	1	7.40	1000	search: cleared, drawn	0.156
+base-5	1	7.40	1000	search: cleared, settled	0.255
+base-5	1	7.40	1000	search: cleared, window	0.000
+base-5	1	7.40	1000	search: cleared, longest	0.103
+base-5	1	7.40	1000	list: every row (All), drawn	0.468
+base-5	1	7.40	1000	list: every row (All), settled	0.570
+base-5	1	7.40	1000	list: every row (All), window	0.000
+base-5	1	7.40	1000	list: every row (All), longest	0.102
+base-5	1	7.40	1000	list: a step of the wheel in All, drawn	0.194
+base-5	1	7.40	1000	list: a step of the wheel in All, settled	0.284
+base-5	1	7.40	1000	list: a step of the wheel in All, window	0.000
+base-5	1	7.40	1000	list: a step of the wheel in All, longest	0.095
+base-5	1	7.40	1000	login: opened, drawn	0.287
+base-5	1	7.40	1000	login: opened, settled	115.707
+base-5	1	7.40	1000	login: opened, window	74.943
+base-5	1	7.40	1000	login: opened, longest	16.464
+base-5	1	7.40	1000	login: its password copied, drawn	0.172
+base-5	1	7.40	1000	login: its password copied, settled	0.213
+base-5	1	7.40	1000	login: its password copied, window	0.000
+base-5	1	7.40	1000	login: its password copied, longest	0.040
+base-5	1	7.40	1000	login: a new one saved, drawn	0.364
+base-5	1	7.40	1000	login: a new one saved, settled	113.909
+base-5	1	7.40	1000	login: a new one saved, window	71.227
+base-5	1	7.40	1000	login: a new one saved, longest	16.417
+base-5	1	7.40	1000	lock, drawn	0.332
+base-5	1	7.40	1000	lock, settled	9.814
+base-5	1	7.40	1000	lock, window	9.614
+base-5	1	7.40	1000	lock, longest	9.198
+base-5	1	7.07	10000	launch: home screen ready, no window	10.641
+base-5	1	7.07	10000	unlock 1: name entered to code shown, drawn	0.090
+base-5	1	7.07	10000	unlock 1: name entered to code shown, settled	40.765
+base-5	1	7.07	10000	unlock 1: name entered to code shown, window	40.764
+base-5	1	7.07	10000	unlock 1: name entered to code shown, longest	39.352
+base-5	1	7.07	10000	unlock 2: code answered to list shown, drawn	279.096
+base-5	1	7.07	10000	unlock 1+2	319.861
+base-5	1	7.07	10000	unlock 2: code answered to list shown, settled	1172.312
+base-5	1	7.07	10000	list: open one letter (A), drawn	0.194
+base-5	1	7.07	10000	list: open one letter (A), settled	0.297
+base-5	1	7.07	10000	list: open one letter (A), window	0.000
+base-5	1	7.07	10000	list: open one letter (A), longest	0.107
+base-5	1	7.07	10000	list: close it, drawn	0.149
+base-5	1	7.07	10000	list: close it, settled	0.245
+base-5	1	7.07	10000	list: close it, window	0.000
+base-5	1	7.07	10000	list: close it, longest	0.097
+base-5	1	7.07	10000	search: first key ("a"), drawn	0.307
+base-5	1	7.07	10000	search: first key ("a"), settled	0.387
+base-5	1	7.07	10000	search: first key ("a"), window	0.000
+base-5	1	7.07	10000	search: first key ("a"), longest	0.094
+base-5	1	7.07	10000	search: "am", drawn	0.434
+base-5	1	7.07	10000	search: "am", settled	0.510
+base-5	1	7.07	10000	search: "am", window	0.000
+base-5	1	7.07	10000	search: "am", longest	0.077
+base-5	1	7.07	10000	search: "amber", drawn	0.149
+base-5	1	7.07	10000	search: "amber", settled	0.224
+base-5	1	7.07	10000	search: "amber", window	0.000
+base-5	1	7.07	10000	search: "amber", longest	0.076
+base-5	1	7.07	10000	search: matches every login ("mail"), drawn	0.433
+base-5	1	7.07	10000	search: matches every login ("mail"), settled	0.510
+base-5	1	7.07	10000	search: matches every login ("mail"), window	0.000
+base-5	1	7.07	10000	search: matches every login ("mail"), longest	0.078
+base-5	1	7.07	10000	search: cleared, drawn	0.542
+base-5	1	7.07	10000	search: cleared, settled	0.641
+base-5	1	7.07	10000	search: cleared, window	0.000
+base-5	1	7.07	10000	search: cleared, longest	0.105
+base-5	1	7.07	10000	list: every row (All), drawn	0.553
+base-5	1	7.07	10000	list: every row (All), settled	0.654
+base-5	1	7.07	10000	list: every row (All), window	0.000
+base-5	1	7.07	10000	list: every row (All), longest	0.102
+base-5	1	7.07	10000	list: a step of the wheel in All, drawn	0.194
+base-5	1	7.07	10000	list: a step of the wheel in All, settled	0.281
+base-5	1	7.07	10000	list: a step of the wheel in All, window	0.000
+base-5	1	7.07	10000	list: a step of the wheel in All, longest	0.093
+base-5	1	7.07	10000	login: opened, drawn	0.899
+base-5	1	7.07	10000	login: opened, settled	341.198
+base-5	1	7.07	10000	login: opened, window	162.236
+base-5	1	7.07	10000	login: opened, longest	17.144
+base-5	1	7.07	10000	login: its password copied, drawn	0.181
+base-5	1	7.07	10000	login: its password copied, settled	0.223
+base-5	1	7.07	10000	login: its password copied, window	0.000
+base-5	1	7.07	10000	login: its password copied, longest	0.041
+base-5	1	7.07	10000	login: a new one saved, drawn	0.374
+base-5	1	7.07	10000	login: a new one saved, settled	379.833
+base-5	1	7.07	10000	login: a new one saved, window	165.656
+base-5	1	7.07	10000	login: a new one saved, longest	17.170
+base-5	1	7.07	10000	lock, drawn	0.339
+base-5	1	7.07	10000	lock, settled	11.845
+base-5	1	7.07	10000	lock, window	10.149
+base-5	1	7.07	10000	lock, longest	9.723
+final-1	1	4.84	1000	launch: home screen ready, no window	9.876
+final-1	1	4.84	1000	unlock 1: name entered to code shown, drawn	0.082
+final-1	1	4.84	1000	unlock 1: name entered to code shown, settled	7.858
+final-1	1	4.84	1000	unlock 1: name entered to code shown, window	0.000
+final-1	1	4.84	1000	unlock 1: name entered to code shown, longest	6.344
+final-1	1	4.84	1000	unlock 2: code answered to list shown, drawn	107.427
+final-1	1	4.84	1000	unlock 1+2	115.285
+final-1	1	4.84	1000	unlock 2: code answered to list shown, settled	415.603
+final-1	1	4.84	1000	list: open one letter (A), drawn	0.180
+final-1	1	4.84	1000	list: open one letter (A), settled	0.287
+final-1	1	4.84	1000	list: open one letter (A), window	0.000
+final-1	1	4.84	1000	list: open one letter (A), longest	0.110
+final-1	1	4.84	1000	list: close it, drawn	0.146
+final-1	1	4.84	1000	list: close it, settled	0.245
+final-1	1	4.84	1000	list: close it, window	0.000
+final-1	1	4.84	1000	list: close it, longest	0.099
+final-1	1	4.84	1000	search: first key ("a"), drawn	0.158
+final-1	1	4.84	1000	search: first key ("a"), settled	0.245
+final-1	1	4.84	1000	search: first key ("a"), window	0.000
+final-1	1	4.84	1000	search: first key ("a"), longest	0.097
+final-1	1	4.84	1000	search: "am", drawn	0.131
+final-1	1	4.84	1000	search: "am", settled	0.208
+final-1	1	4.84	1000	search: "am", window	0.000
+final-1	1	4.84	1000	search: "am", longest	0.078
+final-1	1	4.84	1000	search: "amber", drawn	0.101
+final-1	1	4.84	1000	search: "amber", settled	0.178
+final-1	1	4.84	1000	search: "amber", window	0.000
+final-1	1	4.84	1000	search: "amber", longest	0.080
+final-1	1	4.84	1000	search: matches every login ("mail"), drawn	0.127
+final-1	1	4.84	1000	search: matches every login ("mail"), settled	0.204
+final-1	1	4.84	1000	search: matches every login ("mail"), window	0.000
+final-1	1	4.84	1000	search: matches every login ("mail"), longest	0.080
+final-1	1	4.84	1000	search: cleared, drawn	0.149
+final-1	1	4.84	1000	search: cleared, settled	0.247
+final-1	1	4.84	1000	search: cleared, window	0.000
+final-1	1	4.84	1000	search: cleared, longest	0.106
+final-1	1	4.84	1000	list: every row (All), drawn	0.444
+final-1	1	4.84	1000	list: every row (All), settled	0.545
+final-1	1	4.84	1000	list: every row (All), window	0.000
+final-1	1	4.84	1000	list: every row (All), longest	0.104
+final-1	1	4.84	1000	list: a step of the wheel in All, drawn	0.176
+final-1	1	4.84	1000	list: a step of the wheel in All, settled	0.263
+final-1	1	4.84	1000	list: a step of the wheel in All, window	0.000
+final-1	1	4.84	1000	list: a step of the wheel in All, longest	0.094
+final-1	1	4.84	1000	login: opened, drawn	0.238
+final-1	1	4.84	1000	login: opened, settled	134.632
+final-1	1	4.84	1000	login: opened, window	86.130
+final-1	1	4.84	1000	login: opened, longest	20.359
+final-1	1	4.84	1000	login: its password copied, drawn	0.197
+final-1	1	4.84	1000	login: its password copied, settled	0.238
+final-1	1	4.84	1000	login: its password copied, window	0.000
+final-1	1	4.84	1000	login: its password copied, longest	0.041
+final-1	1	4.84	1000	login: a new one saved, drawn	0.369
+final-1	1	4.84	1000	login: a new one saved, settled	106.715
+final-1	1	4.84	1000	login: a new one saved, window	64.534
+final-1	1	4.84	1000	login: a new one saved, longest	16.717
+final-1	1	4.84	1000	lock, drawn	1.743
+final-1	1	4.84	1000	lock, settled	29.672
+final-1	1	4.84	1000	lock, window	28.768
+final-1	1	4.84	1000	lock, longest	26.657
+final-1	1	4.89	10000	launch: home screen ready, no window	11.428
+final-1	1	4.89	10000	unlock 1: name entered to code shown, drawn	0.088
+final-1	1	4.89	10000	unlock 1: name entered to code shown, settled	42.026
+final-1	1	4.89	10000	unlock 1: name entered to code shown, window	42.024
+final-1	1	4.89	10000	unlock 1: name entered to code shown, longest	40.394
+final-1	1	4.89	10000	unlock 2: code answered to list shown, drawn	300.971
+final-1	1	4.89	10000	unlock 1+2	342.997
+final-1	1	4.89	10000	unlock 2: code answered to list shown, settled	1192.279
+final-1	1	4.89	10000	list: open one letter (A), drawn	0.200
+final-1	1	4.89	10000	list: open one letter (A), settled	0.307
+final-1	1	4.89	10000	list: open one letter (A), window	0.000
+final-1	1	4.89	10000	list: open one letter (A), longest	0.111
+final-1	1	4.89	10000	list: close it, drawn	0.150
+final-1	1	4.89	10000	list: close it, settled	0.247
+final-1	1	4.89	10000	list: close it, window	0.000
+final-1	1	4.89	10000	list: close it, longest	0.098
+final-1	1	4.89	10000	search: first key ("a"), drawn	0.318
+final-1	1	4.89	10000	search: first key ("a"), settled	0.400
+final-1	1	4.89	10000	search: first key ("a"), window	0.000
+final-1	1	4.89	10000	search: first key ("a"), longest	0.097
+final-1	1	4.89	10000	search: "am", drawn	0.432
+final-1	1	4.89	10000	search: "am", settled	0.509
+final-1	1	4.89	10000	search: "am", window	0.000
+final-1	1	4.89	10000	search: "am", longest	0.077
+final-1	1	4.89	10000	search: "amber", drawn	0.152
+final-1	1	4.89	10000	search: "amber", settled	0.229
+final-1	1	4.89	10000	search: "amber", window	0.000
+final-1	1	4.89	10000	search: "amber", longest	0.078
+final-1	1	4.89	10000	search: matches every login ("mail"), drawn	0.432
+final-1	1	4.89	10000	search: matches every login ("mail"), settled	0.508
+final-1	1	4.89	10000	search: matches every login ("mail"), window	0.000
+final-1	1	4.89	10000	search: matches every login ("mail"), longest	0.077
+final-1	1	4.89	10000	search: cleared, drawn	0.613
+final-1	1	4.89	10000	search: cleared, settled	0.714
+final-1	1	4.89	10000	search: cleared, window	0.000
+final-1	1	4.89	10000	search: cleared, longest	0.106
+final-1	1	4.89	10000	list: every row (All), drawn	0.563
+final-1	1	4.89	10000	list: every row (All), settled	0.664
+final-1	1	4.89	10000	list: every row (All), window	0.000
+final-1	1	4.89	10000	list: every row (All), longest	0.103
+final-1	1	4.89	10000	list: a step of the wheel in All, drawn	0.191
+final-1	1	4.89	10000	list: a step of the wheel in All, settled	0.278
+final-1	1	4.89	10000	list: a step of the wheel in All, window	0.000
+final-1	1	4.89	10000	list: a step of the wheel in All, longest	0.092
+final-1	1	4.89	10000	login: opened, drawn	0.955
+final-1	1	4.89	10000	login: opened, settled	370.424
+final-1	1	4.89	10000	login: opened, window	193.992
+final-1	1	4.89	10000	login: opened, longest	19.819
+final-1	1	4.89	10000	login: its password copied, drawn	0.177
+final-1	1	4.89	10000	login: its password copied, settled	0.243
+final-1	1	4.89	10000	login: its password copied, window	0.000
+final-1	1	4.89	10000	login: its password copied, longest	0.065
+final-1	1	4.89	10000	login: a new one saved, drawn	0.364
+final-1	1	4.89	10000	login: a new one saved, settled	362.251
+final-1	1	4.89	10000	login: a new one saved, window	155.668
+final-1	1	4.89	10000	login: a new one saved, longest	17.436
+final-1	1	4.89	10000	lock, drawn	0.333
+final-1	1	4.89	10000	lock, settled	11.479
+final-1	1	4.89	10000	lock, window	11.238
+final-1	1	4.89	10000	lock, longest	10.814
+final-2	1	3.80	1000	launch: home screen ready, no window	11.345
+final-2	1	3.80	1000	unlock 1: name entered to code shown, drawn	0.087
+final-2	1	3.80	1000	unlock 1: name entered to code shown, settled	8.607
+final-2	1	3.80	1000	unlock 1: name entered to code shown, window	0.000
+final-2	1	3.80	1000	unlock 1: name entered to code shown, longest	7.209
+final-2	1	3.80	1000	unlock 2: code answered to list shown, drawn	101.684
+final-2	1	3.80	1000	unlock 1+2	110.291
+final-2	1	3.80	1000	unlock 2: code answered to list shown, settled	530.216
+final-2	1	3.80	1000	list: open one letter (A), drawn	0.321
+final-2	1	3.80	1000	list: open one letter (A), settled	0.516
+final-2	1	3.80	1000	list: open one letter (A), window	0.000
+final-2	1	3.80	1000	list: open one letter (A), longest	0.200
+final-2	1	3.80	1000	list: close it, drawn	0.270
+final-2	1	3.80	1000	list: close it, settled	0.450
+final-2	1	3.80	1000	list: close it, window	0.000
+final-2	1	3.80	1000	list: close it, longest	0.181
+final-2	1	3.80	1000	search: first key ("a"), drawn	0.300
+final-2	1	3.80	1000	search: first key ("a"), settled	0.447
+final-2	1	3.80	1000	search: first key ("a"), window	0.000
+final-2	1	3.80	1000	search: first key ("a"), longest	0.165
+final-2	1	3.80	1000	search: "am", drawn	0.215
+final-2	1	3.80	1000	search: "am", settled	0.343
+final-2	1	3.80	1000	search: "am", window	0.000
+final-2	1	3.80	1000	search: "am", longest	0.129
+final-2	1	3.80	1000	search: "amber", drawn	0.167
+final-2	1	3.80	1000	search: "amber", settled	0.295
+final-2	1	3.80	1000	search: "amber", window	0.000
+final-2	1	3.80	1000	search: "amber", longest	0.131
+final-2	1	3.80	1000	search: matches every login ("mail"), drawn	0.208
+final-2	1	3.80	1000	search: matches every login ("mail"), settled	0.336
+final-2	1	3.80	1000	search: matches every login ("mail"), window	0.000
+final-2	1	3.80	1000	search: matches every login ("mail"), longest	0.130
+final-2	1	3.80	1000	search: cleared, drawn	0.250
+final-2	1	3.80	1000	search: cleared, settled	0.413
+final-2	1	3.80	1000	search: cleared, window	0.000
+final-2	1	3.80	1000	search: cleared, longest	0.172
+final-2	1	3.80	1000	list: every row (All), drawn	0.762
+final-2	1	3.80	1000	list: every row (All), settled	0.932
+final-2	1	3.80	1000	list: every row (All), window	0.000
+final-2	1	3.80	1000	list: every row (All), longest	0.178
+final-2	1	3.80	1000	list: a step of the wheel in All, drawn	0.305
+final-2	1	3.80	1000	list: a step of the wheel in All, settled	0.455
+final-2	1	3.80	1000	list: a step of the wheel in All, window	0.000
+final-2	1	3.80	1000	list: a step of the wheel in All, longest	0.157
+final-2	1	3.80	1000	login: opened, drawn	0.393
+final-2	1	3.80	1000	login: opened, settled	129.017
+final-2	1	3.80	1000	login: opened, window	88.405
+final-2	1	3.80	1000	login: opened, longest	16.533
+final-2	1	3.80	1000	login: its password copied, drawn	0.172
+final-2	1	3.80	1000	login: its password copied, settled	0.212
+final-2	1	3.80	1000	login: its password copied, window	0.000
+final-2	1	3.80	1000	login: its password copied, longest	0.040
+final-2	1	3.80	1000	login: a new one saved, drawn	0.340
+final-2	1	3.80	1000	login: a new one saved, settled	118.780
+final-2	1	3.80	1000	login: a new one saved, window	76.394
+final-2	1	3.80	1000	login: a new one saved, longest	16.699
+final-2	1	3.80	1000	lock, drawn	1.029
+final-2	1	3.80	1000	lock, settled	12.045
+final-2	1	3.80	1000	lock, window	11.453
+final-2	1	3.80	1000	lock, longest	10.214
+final-2	1	4.02	10000	launch: home screen ready, no window	10.591
+final-2	1	4.02	10000	unlock 1: name entered to code shown, drawn	0.079
+final-2	1	4.02	10000	unlock 1: name entered to code shown, settled	40.467
+final-2	1	4.02	10000	unlock 1: name entered to code shown, window	40.466
+final-2	1	4.02	10000	unlock 1: name entered to code shown, longest	39.101
+final-2	1	4.02	10000	unlock 2: code answered to list shown, drawn	275.159
+final-2	1	4.02	10000	unlock 1+2	315.626
+final-2	1	4.02	10000	unlock 2: code answered to list shown, settled	1162.921
+final-2	1	4.02	10000	list: open one letter (A), drawn	0.182
+final-2	1	4.02	10000	list: open one letter (A), settled	0.281
+final-2	1	4.02	10000	list: open one letter (A), window	0.000
+final-2	1	4.02	10000	list: open one letter (A), longest	0.101
+final-2	1	4.02	10000	list: close it, drawn	0.142
+final-2	1	4.02	10000	list: close it, settled	0.234
+final-2	1	4.02	10000	list: close it, window	0.000
+final-2	1	4.02	10000	list: close it, longest	0.093
+final-2	1	4.02	10000	search: first key ("a"), drawn	0.306
+final-2	1	4.02	10000	search: first key ("a"), settled	0.383
+final-2	1	4.02	10000	search: first key ("a"), window	0.000
+final-2	1	4.02	10000	search: first key ("a"), longest	0.091
+final-2	1	4.02	10000	search: "am", drawn	0.416
+final-2	1	4.02	10000	search: "am", settled	0.489
+final-2	1	4.02	10000	search: "am", window	0.000
+final-2	1	4.02	10000	search: "am", longest	0.074
+final-2	1	4.02	10000	search: "amber", drawn	0.142
+final-2	1	4.02	10000	search: "amber", settled	0.213
+final-2	1	4.02	10000	search: "amber", window	0.000
+final-2	1	4.02	10000	search: "amber", longest	0.072
+final-2	1	4.02	10000	search: matches every login ("mail"), drawn	0.434
+final-2	1	4.02	10000	search: matches every login ("mail"), settled	0.514
+final-2	1	4.02	10000	search: matches every login ("mail"), window	0.000
+final-2	1	4.02	10000	search: matches every login ("mail"), longest	0.084
+final-2	1	4.02	10000	search: cleared, drawn	0.646
+final-2	1	4.02	10000	search: cleared, settled	0.741
+final-2	1	4.02	10000	search: cleared, window	0.000
+final-2	1	4.02	10000	search: cleared, longest	0.109
+final-2	1	4.02	10000	list: every row (All), drawn	0.573
+final-2	1	4.02	10000	list: every row (All), settled	0.680
+final-2	1	4.02	10000	list: every row (All), window	0.000
+final-2	1	4.02	10000	list: every row (All), longest	0.106
+final-2	1	4.02	10000	list: a step of the wheel in All, drawn	0.194
+final-2	1	4.02	10000	list: a step of the wheel in All, settled	0.281
+final-2	1	4.02	10000	list: a step of the wheel in All, window	0.000
+final-2	1	4.02	10000	list: a step of the wheel in All, longest	0.089
+final-2	1	4.02	10000	login: opened, drawn	1.014
+final-2	1	4.02	10000	login: opened, settled	343.570
+final-2	1	4.02	10000	login: opened, window	167.404
+final-2	1	4.02	10000	login: opened, longest	17.023
+final-2	1	4.02	10000	login: its password copied, drawn	0.180
+final-2	1	4.02	10000	login: its password copied, settled	0.222
+final-2	1	4.02	10000	login: its password copied, window	0.000
+final-2	1	4.02	10000	login: its password copied, longest	0.041
+final-2	1	4.02	10000	login: a new one saved, drawn	0.386
+final-2	1	4.02	10000	login: a new one saved, settled	363.980
+final-2	1	4.02	10000	login: a new one saved, window	158.474
+final-2	1	4.02	10000	login: a new one saved, longest	16.263
+final-2	1	4.02	10000	lock, drawn	0.356
+final-2	1	4.02	10000	lock, settled	13.898
+final-2	1	4.02	10000	lock, window	12.089
+final-2	1	4.02	10000	lock, longest	11.647
+final-3	1	10.06	1000	launch: home screen ready, no window	11.227
+final-3	1	10.06	1000	unlock 1: name entered to code shown, drawn	0.089
+final-3	1	10.06	1000	unlock 1: name entered to code shown, settled	8.188
+final-3	1	10.06	1000	unlock 1: name entered to code shown, window	0.000
+final-3	1	10.06	1000	unlock 1: name entered to code shown, longest	6.790
+final-3	1	10.06	1000	unlock 2: code answered to list shown, drawn	110.316
+final-3	1	10.06	1000	unlock 1+2	118.504
+final-3	1	10.06	1000	unlock 2: code answered to list shown, settled	459.788
+final-3	1	10.06	1000	list: open one letter (A), drawn	0.180
+final-3	1	10.06	1000	list: open one letter (A), settled	0.285
+final-3	1	10.06	1000	list: open one letter (A), window	0.000
+final-3	1	10.06	1000	list: open one letter (A), longest	0.109
+final-3	1	10.06	1000	list: close it, drawn	0.148
+final-3	1	10.06	1000	list: close it, settled	0.247
+final-3	1	10.06	1000	list: close it, window	0.000
+final-3	1	10.06	1000	list: close it, longest	0.099
+final-3	1	10.06	1000	search: first key ("a"), drawn	0.160
+final-3	1	10.06	1000	search: first key ("a"), settled	0.247
+final-3	1	10.06	1000	search: first key ("a"), window	0.000
+final-3	1	10.06	1000	search: first key ("a"), longest	0.097
+final-3	1	10.06	1000	search: "am", drawn	0.130
+final-3	1	10.06	1000	search: "am", settled	0.208
+final-3	1	10.06	1000	search: "am", window	0.000
+final-3	1	10.06	1000	search: "am", longest	0.078
+final-3	1	10.06	1000	search: "amber", drawn	0.101
+final-3	1	10.06	1000	search: "amber", settled	0.179
+final-3	1	10.06	1000	search: "amber", window	0.000
+final-3	1	10.06	1000	search: "amber", longest	0.080
+final-3	1	10.06	1000	search: matches every login ("mail"), drawn	0.130
+final-3	1	10.06	1000	search: matches every login ("mail"), settled	0.208
+final-3	1	10.06	1000	search: matches every login ("mail"), window	0.000
+final-3	1	10.06	1000	search: matches every login ("mail"), longest	0.082
+final-3	1	10.06	1000	search: cleared, drawn	0.157
+final-3	1	10.06	1000	search: cleared, settled	0.259
+final-3	1	10.06	1000	search: cleared, window	0.000
+final-3	1	10.06	1000	search: cleared, longest	0.107
+final-3	1	10.06	1000	list: every row (All), drawn	0.444
+final-3	1	10.06	1000	list: every row (All), settled	0.547
+final-3	1	10.06	1000	list: every row (All), window	0.000
+final-3	1	10.06	1000	list: every row (All), longest	0.104
+final-3	1	10.06	1000	list: a step of the wheel in All, drawn	0.173
+final-3	1	10.06	1000	list: a step of the wheel in All, settled	0.294
+final-3	1	10.06	1000	list: a step of the wheel in All, window	0.000
+final-3	1	10.06	1000	list: a step of the wheel in All, longest	0.121
+final-3	1	10.06	1000	login: opened, drawn	0.222
+final-3	1	10.06	1000	login: opened, settled	122.993
+final-3	1	10.06	1000	login: opened, window	80.369
+final-3	1	10.06	1000	login: opened, longest	16.377
+final-3	1	10.06	1000	login: its password copied, drawn	0.185
+final-3	1	10.06	1000	login: its password copied, settled	0.227
+final-3	1	10.06	1000	login: its password copied, window	0.000
+final-3	1	10.06	1000	login: its password copied, longest	0.042
+final-3	1	10.06	1000	login: a new one saved, drawn	0.375
+final-3	1	10.06	1000	login: a new one saved, settled	120.953
+final-3	1	10.06	1000	login: a new one saved, window	77.273
+final-3	1	10.06	1000	login: a new one saved, longest	18.338
+final-3	1	10.06	1000	lock, drawn	0.340
+final-3	1	10.06	1000	lock, settled	41.222
+final-3	1	10.06	1000	lock, window	12.588
+final-3	1	10.06	1000	lock, longest	12.160
+final-3	1	9.94	10000	launch: home screen ready, no window	10.758
+final-3	1	9.94	10000	unlock 1: name entered to code shown, drawn	0.087
+final-3	1	9.94	10000	unlock 1: name entered to code shown, settled	43.173
+final-3	1	9.94	10000	unlock 1: name entered to code shown, window	43.171
+final-3	1	9.94	10000	unlock 1: name entered to code shown, longest	41.773
+final-3	1	9.94	10000	unlock 2: code answered to list shown, drawn	335.746
+final-3	1	9.94	10000	unlock 1+2	378.919
+final-3	1	9.94	10000	unlock 2: code answered to list shown, settled	1215.242
+final-3	1	9.94	10000	list: open one letter (A), drawn	0.195
+final-3	1	9.94	10000	list: open one letter (A), settled	0.301
+final-3	1	9.94	10000	list: open one letter (A), window	0.000
+final-3	1	9.94	10000	list: open one letter (A), longest	0.109
+final-3	1	9.94	10000	list: close it, drawn	0.151
+final-3	1	9.94	10000	list: close it, settled	0.258
+final-3	1	9.94	10000	list: close it, window	0.000
+final-3	1	9.94	10000	list: close it, longest	0.106
+final-3	1	9.94	10000	search: first key ("a"), drawn	0.345
+final-3	1	9.94	10000	search: first key ("a"), settled	0.429
+final-3	1	9.94	10000	search: first key ("a"), window	0.000
+final-3	1	9.94	10000	search: first key ("a"), longest	0.103
+final-3	1	9.94	10000	search: "am", drawn	0.461
+final-3	1	9.94	10000	search: "am", settled	0.539
+final-3	1	9.94	10000	search: "am", window	0.000
+final-3	1	9.94	10000	search: "am", longest	0.079
+final-3	1	9.94	10000	search: "amber", drawn	0.181
+final-3	1	9.94	10000	search: "amber", settled	0.258
+final-3	1	9.94	10000	search: "amber", window	0.000
+final-3	1	9.94	10000	search: "amber", longest	0.078
+final-3	1	9.94	10000	search: matches every login ("mail"), drawn	0.480
+final-3	1	9.94	10000	search: matches every login ("mail"), settled	0.561
+final-3	1	9.94	10000	search: matches every login ("mail"), window	0.000
+final-3	1	9.94	10000	search: matches every login ("mail"), longest	0.087
+final-3	1	9.94	10000	search: cleared, drawn	0.682
+final-3	1	9.94	10000	search: cleared, settled	0.782
+final-3	1	9.94	10000	search: cleared, window	0.000
+final-3	1	9.94	10000	search: cleared, longest	0.111
+final-3	1	9.94	10000	list: every row (All), drawn	0.639
+final-3	1	9.94	10000	list: every row (All), settled	0.743
+final-3	1	9.94	10000	list: every row (All), window	0.000
+final-3	1	9.94	10000	list: every row (All), longest	0.107
+final-3	1	9.94	10000	list: a step of the wheel in All, drawn	0.203
+final-3	1	9.94	10000	list: a step of the wheel in All, settled	0.293
+final-3	1	9.94	10000	list: a step of the wheel in All, window	0.000
+final-3	1	9.94	10000	list: a step of the wheel in All, longest	0.095
+final-3	1	9.94	10000	login: opened, drawn	1.135
+final-3	1	9.94	10000	login: opened, settled	371.092
+final-3	1	9.94	10000	login: opened, window	184.875
+final-3	1	9.94	10000	login: opened, longest	15.883
+final-3	1	9.94	10000	login: its password copied, drawn	0.186
+final-3	1	9.94	10000	login: its password copied, settled	0.230
+final-3	1	9.94	10000	login: its password copied, window	0.000
+final-3	1	9.94	10000	login: its password copied, longest	0.043
+final-3	1	9.94	10000	login: a new one saved, drawn	0.383
+final-3	1	9.94	10000	login: a new one saved, settled	406.102
+final-3	1	9.94	10000	login: a new one saved, window	182.208
+final-3	1	9.94	10000	login: a new one saved, longest	16.761
+final-3	1	9.94	10000	lock, drawn	0.343
+final-3	1	9.94	10000	lock, settled	90.618
+final-3	1	9.94	10000	lock, window	8.644
+final-3	1	9.94	10000	lock, longest	8.214
+final-4	1	6.37	1000	launch: home screen ready, no window	10.408
+final-4	1	6.37	1000	unlock 1: name entered to code shown, drawn	0.088
+final-4	1	6.37	1000	unlock 1: name entered to code shown, settled	8.191
+final-4	1	6.37	1000	unlock 1: name entered to code shown, window	0.000
+final-4	1	6.37	1000	unlock 1: name entered to code shown, longest	6.799
+final-4	1	6.37	1000	unlock 2: code answered to list shown, drawn	105.719
+final-4	1	6.37	1000	unlock 1+2	113.910
+final-4	1	6.37	1000	unlock 2: code answered to list shown, settled	427.499
+final-4	1	6.37	1000	list: open one letter (A), drawn	0.178
+final-4	1	6.37	1000	list: open one letter (A), settled	0.284
+final-4	1	6.37	1000	list: open one letter (A), window	0.000
+final-4	1	6.37	1000	list: open one letter (A), longest	0.111
+final-4	1	6.37	1000	list: close it, drawn	0.151
+final-4	1	6.37	1000	list: close it, settled	0.249
+final-4	1	6.37	1000	list: close it, window	0.000
+final-4	1	6.37	1000	list: close it, longest	0.100
+final-4	1	6.37	1000	search: first key ("a"), drawn	0.158
+final-4	1	6.37	1000	search: first key ("a"), settled	0.241
+final-4	1	6.37	1000	search: first key ("a"), window	0.000
+final-4	1	6.37	1000	search: first key ("a"), longest	0.097
+final-4	1	6.37	1000	search: "am", drawn	0.133
+final-4	1	6.37	1000	search: "am", settled	0.210
+final-4	1	6.37	1000	search: "am", window	0.000
+final-4	1	6.37	1000	search: "am", longest	0.080
+final-4	1	6.37	1000	search: "amber", drawn	0.102
+final-4	1	6.37	1000	search: "amber", settled	0.180
+final-4	1	6.37	1000	search: "amber", window	0.000
+final-4	1	6.37	1000	search: "amber", longest	0.081
+final-4	1	6.37	1000	search: matches every login ("mail"), drawn	0.216
+final-4	1	6.37	1000	search: matches every login ("mail"), settled	0.320
+final-4	1	6.37	1000	search: matches every login ("mail"), window	0.000
+final-4	1	6.37	1000	search: matches every login ("mail"), longest	0.129
+final-4	1	6.37	1000	search: cleared, drawn	0.185
+final-4	1	6.37	1000	search: cleared, settled	0.292
+final-4	1	6.37	1000	search: cleared, window	0.000
+final-4	1	6.37	1000	search: cleared, longest	0.126
+final-4	1	6.37	1000	list: every row (All), drawn	0.471
+final-4	1	6.37	1000	list: every row (All), settled	0.577
+final-4	1	6.37	1000	list: every row (All), window	0.000
+final-4	1	6.37	1000	list: every row (All), longest	0.112
+final-4	1	6.37	1000	list: a step of the wheel in All, drawn	0.180
+final-4	1	6.37	1000	list: a step of the wheel in All, settled	0.272
+final-4	1	6.37	1000	list: a step of the wheel in All, window	0.000
+final-4	1	6.37	1000	list: a step of the wheel in All, longest	0.096
+final-4	1	6.37	1000	login: opened, drawn	0.207
+final-4	1	6.37	1000	login: opened, settled	109.246
+final-4	1	6.37	1000	login: opened, window	68.645
+final-4	1	6.37	1000	login: opened, longest	15.636
+final-4	1	6.37	1000	login: its password copied, drawn	0.183
+final-4	1	6.37	1000	login: its password copied, settled	0.225
+final-4	1	6.37	1000	login: its password copied, window	0.000
+final-4	1	6.37	1000	login: its password copied, longest	0.041
+final-4	1	6.37	1000	login: a new one saved, drawn	0.410
+final-4	1	6.37	1000	login: a new one saved, settled	112.056
+final-4	1	6.37	1000	login: a new one saved, window	68.440
+final-4	1	6.37	1000	login: a new one saved, longest	16.501
+final-4	1	6.37	1000	lock, drawn	0.330
+final-4	1	6.37	1000	lock, settled	13.655
+final-4	1	6.37	1000	lock, window	13.435
+final-4	1	6.37	1000	lock, longest	13.019
+final-4	1	6.35	10000	launch: home screen ready, no window	10.524
+final-4	1	6.35	10000	unlock 1: name entered to code shown, drawn	0.100
+final-4	1	6.35	10000	unlock 1: name entered to code shown, settled	44.910
+final-4	1	6.35	10000	unlock 1: name entered to code shown, window	44.909
+final-4	1	6.35	10000	unlock 1: name entered to code shown, longest	43.507
+final-4	1	6.35	10000	unlock 2: code answered to list shown, drawn	324.097
+final-4	1	6.35	10000	unlock 1+2	369.007
+final-4	1	6.35	10000	unlock 2: code answered to list shown, settled	1516.266
+final-4	1	6.35	10000	list: open one letter (A), drawn	0.550
+final-4	1	6.35	10000	list: open one letter (A), settled	0.841
+final-4	1	6.35	10000	list: open one letter (A), window	0.000
+final-4	1	6.35	10000	list: open one letter (A), longest	0.304
+final-4	1	6.35	10000	list: close it, drawn	0.401
+final-4	1	6.35	10000	list: close it, settled	0.672
+final-4	1	6.35	10000	list: close it, window	0.000
+final-4	1	6.35	10000	list: close it, longest	0.270
+final-4	1	6.35	10000	search: first key ("a"), drawn	0.907
+final-4	1	6.35	10000	search: first key ("a"), settled	1.130
+final-4	1	6.35	10000	search: first key ("a"), window	0.000
+final-4	1	6.35	10000	search: first key ("a"), longest	0.263
+final-4	1	6.35	10000	search: "am", drawn	1.097
+final-4	1	6.35	10000	search: "am", settled	1.278
+final-4	1	6.35	10000	search: "am", window	0.000
+final-4	1	6.35	10000	search: "am", longest	0.183
+final-4	1	6.35	10000	search: "amber", drawn	0.352
+final-4	1	6.35	10000	search: "amber", settled	0.510
+final-4	1	6.35	10000	search: "amber", window	0.000
+final-4	1	6.35	10000	search: "amber", longest	0.165
+final-4	1	6.35	10000	search: matches every login ("mail"), drawn	0.967
+final-4	1	6.35	10000	search: matches every login ("mail"), settled	1.135
+final-4	1	6.35	10000	search: matches every login ("mail"), window	0.000
+final-4	1	6.35	10000	search: matches every login ("mail"), longest	0.168
+final-4	1	6.35	10000	search: cleared, drawn	1.522
+final-4	1	6.35	10000	search: cleared, settled	1.746
+final-4	1	6.35	10000	search: cleared, window	0.000
+final-4	1	6.35	10000	search: cleared, longest	0.266
+final-4	1	6.35	10000	list: every row (All), drawn	1.229
+final-4	1	6.35	10000	list: every row (All), settled	1.451
+final-4	1	6.35	10000	list: every row (All), window	0.000
+final-4	1	6.35	10000	list: every row (All), longest	0.227
+final-4	1	6.35	10000	list: a step of the wheel in All, drawn	0.402
+final-4	1	6.35	10000	list: a step of the wheel in All, settled	0.593
+final-4	1	6.35	10000	list: a step of the wheel in All, window	0.000
+final-4	1	6.35	10000	list: a step of the wheel in All, longest	0.201
+final-4	1	6.35	10000	login: opened, drawn	1.924
+final-4	1	6.35	10000	login: opened, settled	365.060
+final-4	1	6.35	10000	login: opened, window	189.427
+final-4	1	6.35	10000	login: opened, longest	17.380
+final-4	1	6.35	10000	login: its password copied, drawn	0.180
+final-4	1	6.35	10000	login: its password copied, settled	0.221
+final-4	1	6.35	10000	login: its password copied, window	0.000
+final-4	1	6.35	10000	login: its password copied, longest	0.041
+final-4	1	6.35	10000	login: a new one saved, drawn	0.362
+final-4	1	6.35	10000	login: a new one saved, settled	374.844
+final-4	1	6.35	10000	login: a new one saved, window	162.197
+final-4	1	6.35	10000	login: a new one saved, longest	17.352
+final-4	1	6.35	10000	lock, drawn	1.333
+final-4	1	6.35	10000	lock, settled	18.838
+final-4	1	6.35	10000	lock, window	14.645
+final-4	1	6.35	10000	lock, longest	12.956
+final-5	1	8.18	1000	launch: home screen ready, no window	12.294
+final-5	1	8.18	1000	unlock 1: name entered to code shown, drawn	0.113
+final-5	1	8.18	1000	unlock 1: name entered to code shown, settled	8.241
+final-5	1	8.18	1000	unlock 1: name entered to code shown, window	0.000
+final-5	1	8.18	1000	unlock 1: name entered to code shown, longest	6.803
+final-5	1	8.18	1000	unlock 2: code answered to list shown, drawn	109.110
+final-5	1	8.18	1000	unlock 1+2	117.351
+final-5	1	8.18	1000	unlock 2: code answered to list shown, settled	575.724
+final-5	1	8.18	1000	list: open one letter (A), drawn	0.177
+final-5	1	8.18	1000	list: open one letter (A), settled	0.281
+final-5	1	8.18	1000	list: open one letter (A), window	0.000
+final-5	1	8.18	1000	list: open one letter (A), longest	0.109
+final-5	1	8.18	1000	list: close it, drawn	0.146
+final-5	1	8.18	1000	list: close it, settled	0.244
+final-5	1	8.18	1000	list: close it, window	0.000
+final-5	1	8.18	1000	list: close it, longest	0.098
+final-5	1	8.18	1000	search: first key ("a"), drawn	0.157
+final-5	1	8.18	1000	search: first key ("a"), settled	0.241
+final-5	1	8.18	1000	search: first key ("a"), window	0.000
+final-5	1	8.18	1000	search: first key ("a"), longest	0.097
+final-5	1	8.18	1000	search: "am", drawn	0.130
+final-5	1	8.18	1000	search: "am", settled	0.207
+final-5	1	8.18	1000	search: "am", window	0.000
+final-5	1	8.18	1000	search: "am", longest	0.078
+final-5	1	8.18	1000	search: "amber", drawn	0.101
+final-5	1	8.18	1000	search: "amber", settled	0.179
+final-5	1	8.18	1000	search: "amber", window	0.000
+final-5	1	8.18	1000	search: "amber", longest	0.080
+final-5	1	8.18	1000	search: matches every login ("mail"), drawn	0.128
+final-5	1	8.18	1000	search: matches every login ("mail"), settled	0.206
+final-5	1	8.18	1000	search: matches every login ("mail"), window	0.000
+final-5	1	8.18	1000	search: matches every login ("mail"), longest	0.079
+final-5	1	8.18	1000	search: cleared, drawn	0.151
+final-5	1	8.18	1000	search: cleared, settled	0.250
+final-5	1	8.18	1000	search: cleared, window	0.000
+final-5	1	8.18	1000	search: cleared, longest	0.103
+final-5	1	8.18	1000	list: every row (All), drawn	0.446
+final-5	1	8.18	1000	list: every row (All), settled	0.548
+final-5	1	8.18	1000	list: every row (All), window	0.000
+final-5	1	8.18	1000	list: every row (All), longest	0.103
+final-5	1	8.18	1000	list: a step of the wheel in All, drawn	0.170
+final-5	1	8.18	1000	list: a step of the wheel in All, settled	0.259
+final-5	1	8.18	1000	list: a step of the wheel in All, window	0.000
+final-5	1	8.18	1000	list: a step of the wheel in All, longest	0.093
+final-5	1	8.18	1000	login: opened, drawn	0.203
+final-5	1	8.18	1000	login: opened, settled	117.021
+final-5	1	8.18	1000	login: opened, window	75.416
+final-5	1	8.18	1000	login: opened, longest	15.623
+final-5	1	8.18	1000	login: its password copied, drawn	0.179
+final-5	1	8.18	1000	login: its password copied, settled	0.221
+final-5	1	8.18	1000	login: its password copied, window	0.000
+final-5	1	8.18	1000	login: its password copied, longest	0.041
+final-5	1	8.18	1000	login: a new one saved, drawn	0.377
+final-5	1	8.18	1000	login: a new one saved, settled	118.908
+final-5	1	8.18	1000	login: a new one saved, window	76.325
+final-5	1	8.18	1000	login: a new one saved, longest	17.493
+final-5	1	8.18	1000	lock, drawn	0.343
+final-5	1	8.18	1000	lock, settled	9.874
+final-5	1	8.18	1000	lock, window	9.654
+final-5	1	8.18	1000	lock, longest	9.225
+final-5	1	8.05	10000	launch: home screen ready, no window	10.883
+final-5	1	8.05	10000	unlock 1: name entered to code shown, drawn	0.088
+final-5	1	8.05	10000	unlock 1: name entered to code shown, settled	45.011
+final-5	1	8.05	10000	unlock 1: name entered to code shown, window	45.007
+final-5	1	8.05	10000	unlock 1: name entered to code shown, longest	43.610
+final-5	1	8.05	10000	unlock 2: code answered to list shown, drawn	321.715
+final-5	1	8.05	10000	unlock 1+2	366.726
+final-5	1	8.05	10000	unlock 2: code answered to list shown, settled	1325.706
+final-5	1	8.05	10000	list: open one letter (A), drawn	0.189
+final-5	1	8.05	10000	list: open one letter (A), settled	0.294
+final-5	1	8.05	10000	list: open one letter (A), window	0.000
+final-5	1	8.05	10000	list: open one letter (A), longest	0.109
+final-5	1	8.05	10000	list: close it, drawn	0.151
+final-5	1	8.05	10000	list: close it, settled	0.249
+final-5	1	8.05	10000	list: close it, window	0.000
+final-5	1	8.05	10000	list: close it, longest	0.099
+final-5	1	8.05	10000	search: first key ("a"), drawn	0.318
+final-5	1	8.05	10000	search: first key ("a"), settled	0.399
+final-5	1	8.05	10000	search: first key ("a"), window	0.000
+final-5	1	8.05	10000	search: first key ("a"), longest	0.095
+final-5	1	8.05	10000	search: "am", drawn	0.441
+final-5	1	8.05	10000	search: "am", settled	0.517
+final-5	1	8.05	10000	search: "am", window	0.000
+final-5	1	8.05	10000	search: "am", longest	0.079
+final-5	1	8.05	10000	search: "amber", drawn	0.154
+final-5	1	8.05	10000	search: "amber", settled	0.615
+final-5	1	8.05	10000	search: "amber", window	0.000
+final-5	1	8.05	10000	search: "amber", longest	0.460
+final-5	1	8.05	10000	search: matches every login ("mail"), drawn	0.528
+final-5	1	8.05	10000	search: matches every login ("mail"), settled	0.608
+final-5	1	8.05	10000	search: matches every login ("mail"), window	0.000
+final-5	1	8.05	10000	search: matches every login ("mail"), longest	0.093
+final-5	1	8.05	10000	search: cleared, drawn	0.839
+final-5	1	8.05	10000	search: cleared, settled	0.945
+final-5	1	8.05	10000	search: cleared, window	0.000
+final-5	1	8.05	10000	search: cleared, longest	0.128
+final-5	1	8.05	10000	list: every row (All), drawn	0.607
+final-5	1	8.05	10000	list: every row (All), settled	0.713
+final-5	1	8.05	10000	list: every row (All), window	0.000
+final-5	1	8.05	10000	list: every row (All), longest	0.109
+final-5	1	8.05	10000	list: a step of the wheel in All, drawn	0.205
+final-5	1	8.05	10000	list: a step of the wheel in All, settled	0.297
+final-5	1	8.05	10000	list: a step of the wheel in All, window	0.000
+final-5	1	8.05	10000	list: a step of the wheel in All, longest	0.097
+final-5	1	8.05	10000	login: opened, drawn	1.055
+final-5	1	8.05	10000	login: opened, settled	378.039
+final-5	1	8.05	10000	login: opened, window	187.504
+final-5	1	8.05	10000	login: opened, longest	17.070
+final-5	1	8.05	10000	login: its password copied, drawn	0.187
+final-5	1	8.05	10000	login: its password copied, settled	0.229
+final-5	1	8.05	10000	login: its password copied, window	0.000
+final-5	1	8.05	10000	login: its password copied, longest	0.041
+final-5	1	8.05	10000	login: a new one saved, drawn	0.386
+final-5	1	8.05	10000	login: a new one saved, settled	399.962
+final-5	1	8.05	10000	login: a new one saved, window	174.545
+final-5	1	8.05	10000	login: a new one saved, longest	16.902
+final-5	1	8.05	10000	lock, drawn	0.349
+final-5	1	8.05	10000	lock, settled	12.611
+final-5	1	8.05	10000	lock, window	10.173
+final-5	1	8.05	10000	lock, longest	9.736
+small-1	1	7.90	1000	launch: home screen ready, no window	12.493
+small-1	1	7.90	1000	unlock 1: name entered to code shown, drawn	0.092
+small-1	1	7.90	1000	unlock 1: name entered to code shown, settled	8.598
+small-1	1	7.90	1000	unlock 1: name entered to code shown, window	0.000
+small-1	1	7.90	1000	unlock 1: name entered to code shown, longest	7.055
+small-1	1	7.90	1000	unlock 2: code answered to list shown, drawn	101.502
+small-1	1	7.90	1000	unlock 1+2	110.100
+small-1	1	7.90	1000	unlock 2: code answered to list shown, settled	551.935
+small-1	1	7.90	1000	list: open one letter (A), drawn	0.183
+small-1	1	7.90	1000	list: open one letter (A), settled	0.289
+small-1	1	7.90	1000	list: open one letter (A), window	0.000
+small-1	1	7.90	1000	list: open one letter (A), longest	0.111
+small-1	1	7.90	1000	list: close it, drawn	0.148
+small-1	1	7.90	1000	list: close it, settled	0.247
+small-1	1	7.90	1000	list: close it, window	0.000
+small-1	1	7.90	1000	list: close it, longest	0.099
+small-1	1	7.90	1000	search: first key ("a"), drawn	0.159
+small-1	1	7.90	1000	search: first key ("a"), settled	0.243
+small-1	1	7.90	1000	search: first key ("a"), window	0.000
+small-1	1	7.90	1000	search: first key ("a"), longest	0.098
+small-1	1	7.90	1000	search: "am", drawn	0.131
+small-1	1	7.90	1000	search: "am", settled	0.210
+small-1	1	7.90	1000	search: "am", window	0.000
+small-1	1	7.90	1000	search: "am", longest	0.080
+small-1	1	7.90	1000	search: "amber", drawn	0.102
+small-1	1	7.90	1000	search: "amber", settled	0.181
+small-1	1	7.90	1000	search: "amber", window	0.000
+small-1	1	7.90	1000	search: "amber", longest	0.081
+small-1	1	7.90	1000	search: matches every login ("mail"), drawn	0.141
+small-1	1	7.90	1000	search: matches every login ("mail"), settled	0.226
+small-1	1	7.90	1000	search: matches every login ("mail"), window	0.000
+small-1	1	7.90	1000	search: matches every login ("mail"), longest	0.091
+small-1	1	7.90	1000	search: cleared, drawn	0.155
+small-1	1	7.90	1000	search: cleared, settled	0.257
+small-1	1	7.90	1000	search: cleared, window	0.000
+small-1	1	7.90	1000	search: cleared, longest	0.107
+small-1	1	7.90	1000	list: every row (All), drawn	0.459
+small-1	1	7.90	1000	list: every row (All), settled	0.563
+small-1	1	7.90	1000	list: every row (All), window	0.000
+small-1	1	7.90	1000	list: every row (All), longest	0.104
+small-1	1	7.90	1000	list: a step of the wheel in All, drawn	0.172
+small-1	1	7.90	1000	list: a step of the wheel in All, settled	0.261
+small-1	1	7.90	1000	list: a step of the wheel in All, window	0.000
+small-1	1	7.90	1000	list: a step of the wheel in All, longest	0.094
+small-1	1	7.90	1000	login: opened, drawn	0.235
+small-1	1	7.90	1000	login: opened, settled	116.316
+small-1	1	7.90	1000	login: opened, window	75.637
+small-1	1	7.90	1000	login: opened, longest	16.537
+small-1	1	7.90	1000	login: its password copied, drawn	0.185
+small-1	1	7.90	1000	login: its password copied, settled	0.228
+small-1	1	7.90	1000	login: its password copied, window	0.000
+small-1	1	7.90	1000	login: its password copied, longest	0.043
+small-1	1	7.90	1000	login: a new one saved, drawn	0.385
+small-1	1	7.90	1000	login: a new one saved, settled	115.873
+small-1	1	7.90	1000	login: a new one saved, window	70.158
+small-1	1	7.90	1000	login: a new one saved, longest	16.430
+small-1	1	7.90	1000	lock, drawn	0.356
+small-1	1	7.90	1000	lock, settled	12.179
+small-1	1	7.90	1000	lock, window	11.923
+small-1	1	7.90	1000	lock, longest	11.482
+small-1	1	8.03	10000	launch: home screen ready, no window	12.021
+small-1	1	8.03	10000	unlock 1: name entered to code shown, drawn	0.088
+small-1	1	8.03	10000	unlock 1: name entered to code shown, settled	44.007
+small-1	1	8.03	10000	unlock 1: name entered to code shown, window	44.006
+small-1	1	8.03	10000	unlock 1: name entered to code shown, longest	42.479
+small-1	1	8.03	10000	unlock 2: code answered to list shown, drawn	313.057
+small-1	1	8.03	10000	unlock 1+2	357.064
+small-1	1	8.03	10000	unlock 2: code answered to list shown, settled	1202.544
+small-1	1	8.03	10000	list: open one letter (A), drawn	0.208
+small-1	1	8.03	10000	list: open one letter (A), settled	0.317
+small-1	1	8.03	10000	list: open one letter (A), window	0.000
+small-1	1	8.03	10000	list: open one letter (A), longest	0.113
+small-1	1	8.03	10000	list: close it, drawn	0.157
+small-1	1	8.03	10000	list: close it, settled	0.260
+small-1	1	8.03	10000	list: close it, window	0.000
+small-1	1	8.03	10000	list: close it, longest	0.102
+small-1	1	8.03	10000	search: first key ("a"), drawn	0.333
+small-1	1	8.03	10000	search: first key ("a"), settled	0.418
+small-1	1	8.03	10000	search: first key ("a"), window	0.000
+small-1	1	8.03	10000	search: first key ("a"), longest	0.101
+small-1	1	8.03	10000	search: "am", drawn	0.458
+small-1	1	8.03	10000	search: "am", settled	0.538
+small-1	1	8.03	10000	search: "am", window	0.000
+small-1	1	8.03	10000	search: "am", longest	0.081
+small-1	1	8.03	10000	search: "amber", drawn	0.160
+small-1	1	8.03	10000	search: "amber", settled	0.241
+small-1	1	8.03	10000	search: "amber", window	0.000
+small-1	1	8.03	10000	search: "amber", longest	0.081
+small-1	1	8.03	10000	search: matches every login ("mail"), drawn	0.456
+small-1	1	8.03	10000	search: matches every login ("mail"), settled	0.536
+small-1	1	8.03	10000	search: matches every login ("mail"), window	0.000
+small-1	1	8.03	10000	search: matches every login ("mail"), longest	0.081
+small-1	1	8.03	10000	search: cleared, drawn	0.674
+small-1	1	8.03	10000	search: cleared, settled	0.778
+small-1	1	8.03	10000	search: cleared, window	0.000
+small-1	1	8.03	10000	search: cleared, longest	0.109
+small-1	1	8.03	10000	list: every row (All), drawn	0.604
+small-1	1	8.03	10000	list: every row (All), settled	0.712
+small-1	1	8.03	10000	list: every row (All), window	0.000
+small-1	1	8.03	10000	list: every row (All), longest	0.108
+small-1	1	8.03	10000	list: a step of the wheel in All, drawn	0.206
+small-1	1	8.03	10000	list: a step of the wheel in All, settled	0.299
+small-1	1	8.03	10000	list: a step of the wheel in All, window	0.000
+small-1	1	8.03	10000	list: a step of the wheel in All, longest	0.097
+small-1	1	8.03	10000	login: opened, drawn	1.039
+small-1	1	8.03	10000	login: opened, settled	370.172
+small-1	1	8.03	10000	login: opened, window	174.523
+small-1	1	8.03	10000	login: opened, longest	17.833
+small-1	1	8.03	10000	login: its password copied, drawn	0.188
+small-1	1	8.03	10000	login: its password copied, settled	0.233
+small-1	1	8.03	10000	login: its password copied, window	0.000
+small-1	1	8.03	10000	login: its password copied, longest	0.044
+small-1	1	8.03	10000	login: a new one saved, drawn	0.396
+small-1	1	8.03	10000	login: a new one saved, settled	401.437
+small-1	1	8.03	10000	login: a new one saved, window	168.342
+small-1	1	8.03	10000	login: a new one saved, longest	17.444
+small-1	1	8.03	10000	lock, drawn	0.397
+small-1	1	8.03	10000	lock, settled	13.189
+small-1	1	8.03	10000	lock, window	9.043
+small-1	1	8.03	10000	lock, longest	8.553
+small-2	1	4.17	1000	launch: home screen ready, no window	11.242
+small-2	1	4.17	1000	unlock 1: name entered to code shown, drawn	0.088
+small-2	1	4.17	1000	unlock 1: name entered to code shown, settled	7.998
+small-2	1	4.17	1000	unlock 1: name entered to code shown, window	0.000
+small-2	1	4.17	1000	unlock 1: name entered to code shown, longest	6.591
+small-2	1	4.17	1000	unlock 2: code answered to list shown, drawn	98.043
+small-2	1	4.17	1000	unlock 1+2	106.041
+small-2	1	4.17	1000	unlock 2: code answered to list shown, settled	417.219
+small-2	1	4.17	1000	list: open one letter (A), drawn	0.176
+small-2	1	4.17	1000	list: open one letter (A), settled	0.280
+small-2	1	4.17	1000	list: open one letter (A), window	0.000
+small-2	1	4.17	1000	list: open one letter (A), longest	0.109
+small-2	1	4.17	1000	list: close it, drawn	0.145
+small-2	1	4.17	1000	list: close it, settled	0.243
+small-2	1	4.17	1000	list: close it, window	0.000
+small-2	1	4.17	1000	list: close it, longest	0.098
+small-2	1	4.17	1000	search: first key ("a"), drawn	0.161
+small-2	1	4.17	1000	search: first key ("a"), settled	0.243
+small-2	1	4.17	1000	search: first key ("a"), window	0.000
+small-2	1	4.17	1000	search: first key ("a"), longest	0.095
+small-2	1	4.17	1000	search: "am", drawn	0.129
+small-2	1	4.17	1000	search: "am", settled	0.207
+small-2	1	4.17	1000	search: "am", window	0.000
+small-2	1	4.17	1000	search: "am", longest	0.078
+small-2	1	4.17	1000	search: "amber", drawn	0.100
+small-2	1	4.17	1000	search: "amber", settled	0.179
+small-2	1	4.17	1000	search: "amber", window	0.000
+small-2	1	4.17	1000	search: "amber", longest	0.080
+small-2	1	4.17	1000	search: matches every login ("mail"), drawn	0.127
+small-2	1	4.17	1000	search: matches every login ("mail"), settled	0.205
+small-2	1	4.17	1000	search: matches every login ("mail"), window	0.000
+small-2	1	4.17	1000	search: matches every login ("mail"), longest	0.079
+small-2	1	4.17	1000	search: cleared, drawn	0.146
+small-2	1	4.17	1000	search: cleared, settled	0.244
+small-2	1	4.17	1000	search: cleared, window	0.000
+small-2	1	4.17	1000	search: cleared, longest	0.102
+small-2	1	4.17	1000	list: every row (All), drawn	0.447
+small-2	1	4.17	1000	list: every row (All), settled	0.549
+small-2	1	4.17	1000	list: every row (All), window	0.000
+small-2	1	4.17	1000	list: every row (All), longest	0.102
+small-2	1	4.17	1000	list: a step of the wheel in All, drawn	0.170
+small-2	1	4.17	1000	list: a step of the wheel in All, settled	0.258
+small-2	1	4.17	1000	list: a step of the wheel in All, window	0.000
+small-2	1	4.17	1000	list: a step of the wheel in All, longest	0.091
+small-2	1	4.17	1000	login: opened, drawn	0.207
+small-2	1	4.17	1000	login: opened, settled	119.060
+small-2	1	4.17	1000	login: opened, window	78.597
+small-2	1	4.17	1000	login: opened, longest	16.530
+small-2	1	4.17	1000	login: its password copied, drawn	0.173
+small-2	1	4.17	1000	login: its password copied, settled	0.214
+small-2	1	4.17	1000	login: its password copied, window	0.000
+small-2	1	4.17	1000	login: its password copied, longest	0.041
+small-2	1	4.17	1000	login: a new one saved, drawn	0.364
+small-2	1	4.17	1000	login: a new one saved, settled	113.132
+small-2	1	4.17	1000	login: a new one saved, window	69.380
+small-2	1	4.17	1000	login: a new one saved, longest	16.541
+small-2	1	4.17	1000	lock, drawn	0.331
+small-2	1	4.17	1000	lock, settled	8.757
+small-2	1	4.17	1000	lock, window	8.540
+small-2	1	4.17	1000	lock, longest	8.123
+small-2	1	4.79	10000	launch: home screen ready, no window	12.421
+small-2	1	4.79	10000	unlock 1: name entered to code shown, drawn	0.086
+small-2	1	4.79	10000	unlock 1: name entered to code shown, settled	44.804
+small-2	1	4.79	10000	unlock 1: name entered to code shown, window	44.803
+small-2	1	4.79	10000	unlock 1: name entered to code shown, longest	43.384
+small-2	1	4.79	10000	unlock 2: code answered to list shown, drawn	298.345
+small-2	1	4.79	10000	unlock 1+2	343.149
+small-2	1	4.79	10000	unlock 2: code answered to list shown, settled	1196.870
+small-2	1	4.79	10000	list: open one letter (A), drawn	0.204
+small-2	1	4.79	10000	list: open one letter (A), settled	0.312
+small-2	1	4.79	10000	list: open one letter (A), window	0.000
+small-2	1	4.79	10000	list: open one letter (A), longest	0.113
+small-2	1	4.79	10000	list: close it, drawn	0.158
+small-2	1	4.79	10000	list: close it, settled	0.261
+small-2	1	4.79	10000	list: close it, window	0.000
+small-2	1	4.79	10000	list: close it, longest	0.102
+small-2	1	4.79	10000	search: first key ("a"), drawn	0.353
+small-2	1	4.79	10000	search: first key ("a"), settled	0.438
+small-2	1	4.79	10000	search: first key ("a"), window	0.000
+small-2	1	4.79	10000	search: first key ("a"), longest	0.102
+small-2	1	4.79	10000	search: "am", drawn	0.472
+small-2	1	4.79	10000	search: "am", settled	0.552
+small-2	1	4.79	10000	search: "am", window	0.000
+small-2	1	4.79	10000	search: "am", longest	0.086
+small-2	1	4.79	10000	search: "amber", drawn	0.170
+small-2	1	4.79	10000	search: "amber", settled	0.250
+small-2	1	4.79	10000	search: "amber", window	0.000
+small-2	1	4.79	10000	search: "amber", longest	0.083
+small-2	1	4.79	10000	search: matches every login ("mail"), drawn	0.465
+small-2	1	4.79	10000	search: matches every login ("mail"), settled	0.545
+small-2	1	4.79	10000	search: matches every login ("mail"), window	0.000
+small-2	1	4.79	10000	search: matches every login ("mail"), longest	0.083
+small-2	1	4.79	10000	search: cleared, drawn	0.667
+small-2	1	4.79	10000	search: cleared, settled	0.771
+small-2	1	4.79	10000	search: cleared, window	0.000
+small-2	1	4.79	10000	search: cleared, longest	0.120
+small-2	1	4.79	10000	list: every row (All), drawn	0.613
+small-2	1	4.79	10000	list: every row (All), settled	0.721
+small-2	1	4.79	10000	list: every row (All), window	0.000
+small-2	1	4.79	10000	list: every row (All), longest	0.108
+small-2	1	4.79	10000	list: a step of the wheel in All, drawn	0.201
+small-2	1	4.79	10000	list: a step of the wheel in All, settled	0.292
+small-2	1	4.79	10000	list: a step of the wheel in All, window	0.000
+small-2	1	4.79	10000	list: a step of the wheel in All, longest	0.097
+small-2	1	4.79	10000	login: opened, drawn	1.095
+small-2	1	4.79	10000	login: opened, settled	360.422
+small-2	1	4.79	10000	login: opened, window	171.466
+small-2	1	4.79	10000	login: opened, longest	16.932
+small-2	1	4.79	10000	login: its password copied, drawn	0.199
+small-2	1	4.79	10000	login: its password copied, settled	0.246
+small-2	1	4.79	10000	login: its password copied, window	0.000
+small-2	1	4.79	10000	login: its password copied, longest	0.046
+small-2	1	4.79	10000	login: a new one saved, drawn	0.402
+small-2	1	4.79	10000	login: a new one saved, settled	384.581
+small-2	1	4.79	10000	login: a new one saved, window	170.993
+small-2	1	4.79	10000	login: a new one saved, longest	17.237
+small-2	1	4.79	10000	lock, drawn	0.331
+small-2	1	4.79	10000	lock, settled	61.172
+small-2	1	4.79	10000	lock, window	9.946
+small-2	1	4.79	10000	lock, longest	9.529
+small-3	1	3.55	1000	launch: home screen ready, no window	10.472
+small-3	1	3.55	1000	unlock 1: name entered to code shown, drawn	0.083
+small-3	1	3.55	1000	unlock 1: name entered to code shown, settled	8.430
+small-3	1	3.55	1000	unlock 1: name entered to code shown, window	0.000
+small-3	1	3.55	1000	unlock 1: name entered to code shown, longest	6.910
+small-3	1	3.55	1000	unlock 2: code answered to list shown, drawn	101.771
+small-3	1	3.55	1000	unlock 1+2	110.201
+small-3	1	3.55	1000	unlock 2: code answered to list shown, settled	444.018
+small-3	1	3.55	1000	list: open one letter (A), drawn	0.726
+small-3	1	3.55	1000	list: open one letter (A), settled	1.159
+small-3	1	3.55	1000	list: open one letter (A), window	0.000
+small-3	1	3.55	1000	list: open one letter (A), longest	0.467
+small-3	1	3.55	1000	list: close it, drawn	0.387
+small-3	1	3.55	1000	list: close it, settled	0.622
+small-3	1	3.55	1000	list: close it, window	0.000
+small-3	1	3.55	1000	list: close it, longest	0.236
+small-3	1	3.55	1000	search: first key ("a"), drawn	0.432
+small-3	1	3.55	1000	search: first key ("a"), settled	0.633
+small-3	1	3.55	1000	search: first key ("a"), window	0.000
+small-3	1	3.55	1000	search: first key ("a"), longest	0.237
+small-3	1	3.55	1000	search: "am", drawn	0.309
+small-3	1	3.55	1000	search: "am", settled	0.470
+small-3	1	3.55	1000	search: "am", window	0.000
+small-3	1	3.55	1000	search: "am", longest	0.176
+small-3	1	3.55	1000	search: "amber", drawn	0.221
+small-3	1	3.55	1000	search: "amber", settled	0.382
+small-3	1	3.55	1000	search: "amber", window	0.000
+small-3	1	3.55	1000	search: "amber", longest	0.165
+small-3	1	3.55	1000	search: matches every login ("mail"), drawn	0.268
+small-3	1	3.55	1000	search: matches every login ("mail"), settled	0.428
+small-3	1	3.55	1000	search: matches every login ("mail"), window	0.000
+small-3	1	3.55	1000	search: matches every login ("mail"), longest	0.163
+small-3	1	3.55	1000	search: cleared, drawn	0.323
+small-3	1	3.55	1000	search: cleared, settled	0.532
+small-3	1	3.55	1000	search: cleared, window	0.000
+small-3	1	3.55	1000	search: cleared, longest	0.220
+small-3	1	3.55	1000	list: every row (All), drawn	1.041
+small-3	1	3.55	1000	list: every row (All), settled	1.264
+small-3	1	3.55	1000	list: every row (All), window	0.000
+small-3	1	3.55	1000	list: every row (All), longest	0.232
+small-3	1	3.55	1000	list: a step of the wheel in All, drawn	0.391
+small-3	1	3.55	1000	list: a step of the wheel in All, settled	0.585
+small-3	1	3.55	1000	list: a step of the wheel in All, window	0.000
+small-3	1	3.55	1000	list: a step of the wheel in All, longest	0.208
+small-3	1	3.55	1000	login: opened, drawn	0.508
+small-3	1	3.55	1000	login: opened, settled	158.089
+small-3	1	3.55	1000	login: opened, window	86.472
+small-3	1	3.55	1000	login: opened, longest	15.642
+small-3	1	3.55	1000	login: its password copied, drawn	0.174
+small-3	1	3.55	1000	login: its password copied, settled	0.216
+small-3	1	3.55	1000	login: its password copied, window	0.000
+small-3	1	3.55	1000	login: its password copied, longest	0.041
+small-3	1	3.55	1000	login: a new one saved, drawn	0.361
+small-3	1	3.55	1000	login: a new one saved, settled	213.889
+small-3	1	3.55	1000	login: a new one saved, window	164.473
+small-3	1	3.55	1000	login: a new one saved, longest	38.543
+small-3	1	3.55	1000	lock, drawn	1.529
+small-3	1	3.55	1000	lock, settled	13.912
+small-3	1	3.55	1000	lock, window	13.145
+small-3	1	3.55	1000	lock, longest	11.408
+small-3	1	3.86	10000	launch: home screen ready, no window	10.600
+small-3	1	3.86	10000	unlock 1: name entered to code shown, drawn	0.081
+small-3	1	3.86	10000	unlock 1: name entered to code shown, settled	40.247
+small-3	1	3.86	10000	unlock 1: name entered to code shown, window	40.245
+small-3	1	3.86	10000	unlock 1: name entered to code shown, longest	38.727
+small-3	1	3.86	10000	unlock 2: code answered to list shown, drawn	283.783
+small-3	1	3.86	10000	unlock 1+2	324.030
+small-3	1	3.86	10000	unlock 2: code answered to list shown, settled	1218.891
+small-3	1	3.86	10000	list: open one letter (A), drawn	0.791
+small-3	1	3.86	10000	list: open one letter (A), settled	1.214
+small-3	1	3.86	10000	list: open one letter (A), window	0.000
+small-3	1	3.86	10000	list: open one letter (A), longest	0.442
+small-3	1	3.86	10000	list: close it, drawn	0.619
+small-3	1	3.86	10000	list: close it, settled	0.891
+small-3	1	3.86	10000	list: close it, window	0.000
+small-3	1	3.86	10000	list: close it, longest	0.401
+small-3	1	3.86	10000	search: first key ("a"), drawn	0.780
+small-3	1	3.86	10000	search: first key ("a"), settled	0.970
+small-3	1	3.86	10000	search: first key ("a"), window	0.000
+small-3	1	3.86	10000	search: first key ("a"), longest	0.222
+small-3	1	3.86	10000	search: "am", drawn	1.092
+small-3	1	3.86	10000	search: "am", settled	1.299
+small-3	1	3.86	10000	search: "am", window	0.000
+small-3	1	3.86	10000	search: "am", longest	0.206
+small-3	1	3.86	10000	search: "amber", drawn	0.432
+small-3	1	3.86	10000	search: "amber", settled	0.630
+small-3	1	3.86	10000	search: "amber", window	0.000
+small-3	1	3.86	10000	search: "amber", longest	0.246
+small-3	1	3.86	10000	search: matches every login ("mail"), drawn	1.010
+small-3	1	3.86	10000	search: matches every login ("mail"), settled	1.142
+small-3	1	3.86	10000	search: matches every login ("mail"), window	0.000
+small-3	1	3.86	10000	search: matches every login ("mail"), longest	0.195
+small-3	1	3.86	10000	search: cleared, drawn	0.993
+small-3	1	3.86	10000	search: cleared, settled	1.144
+small-3	1	3.86	10000	search: cleared, window	0.000
+small-3	1	3.86	10000	search: cleared, longest	0.170
+small-3	1	3.86	10000	list: every row (All), drawn	0.810
+small-3	1	3.86	10000	list: every row (All), settled	0.949
+small-3	1	3.86	10000	list: every row (All), window	0.000
+small-3	1	3.86	10000	list: every row (All), longest	0.142
+small-3	1	3.86	10000	list: a step of the wheel in All, drawn	0.254
+small-3	1	3.86	10000	list: a step of the wheel in All, settled	0.372
+small-3	1	3.86	10000	list: a step of the wheel in All, window	0.000
+small-3	1	3.86	10000	list: a step of the wheel in All, longest	0.131
+small-3	1	3.86	10000	login: opened, drawn	1.395
+small-3	1	3.86	10000	login: opened, settled	348.070
+small-3	1	3.86	10000	login: opened, window	173.286
+small-3	1	3.86	10000	login: opened, longest	16.090
+small-3	1	3.86	10000	login: its password copied, drawn	0.166
+small-3	1	3.86	10000	login: its password copied, settled	0.204
+small-3	1	3.86	10000	login: its password copied, window	0.000
+small-3	1	3.86	10000	login: its password copied, longest	0.038
+small-3	1	3.86	10000	login: a new one saved, drawn	0.355
+small-3	1	3.86	10000	login: a new one saved, settled	369.477
+small-3	1	3.86	10000	login: a new one saved, window	162.882
+small-3	1	3.86	10000	login: a new one saved, longest	17.318
+small-3	1	3.86	10000	lock, drawn	0.696
+small-3	1	3.86	10000	lock, settled	15.819
+small-3	1	3.86	10000	lock, window	10.014
+small-3	1	3.86	10000	lock, longest	9.138
+small-4	1	4.30	1000	launch: home screen ready, no window	11.178
+small-4	1	4.30	1000	unlock 1: name entered to code shown, drawn	0.092
+small-4	1	4.30	1000	unlock 1: name entered to code shown, settled	8.415
+small-4	1	4.30	1000	unlock 1: name entered to code shown, window	0.000
+small-4	1	4.30	1000	unlock 1: name entered to code shown, longest	6.990
+small-4	1	4.30	1000	unlock 2: code answered to list shown, drawn	106.470
+small-4	1	4.30	1000	unlock 1+2	114.885
+small-4	1	4.30	1000	unlock 2: code answered to list shown, settled	423.285
+small-4	1	4.30	1000	list: open one letter (A), drawn	0.675
+small-4	1	4.30	1000	list: open one letter (A), settled	1.100
+small-4	1	4.30	1000	list: open one letter (A), window	0.000
+small-4	1	4.30	1000	list: open one letter (A), longest	0.434
+small-4	1	4.30	1000	list: close it, drawn	0.591
+small-4	1	4.30	1000	list: close it, settled	0.991
+small-4	1	4.30	1000	list: close it, window	0.000
+small-4	1	4.30	1000	list: close it, longest	0.404
+small-4	1	4.30	1000	search: first key ("a"), drawn	0.639
+small-4	1	4.30	1000	search: first key ("a"), settled	0.883
+small-4	1	4.30	1000	search: first key ("a"), window	0.000
+small-4	1	4.30	1000	search: first key ("a"), longest	0.378
+small-4	1	4.30	1000	search: "am", drawn	0.338
+small-4	1	4.30	1000	search: "am", settled	0.526
+small-4	1	4.30	1000	search: "am", window	0.000
+small-4	1	4.30	1000	search: "am", longest	0.189
+small-4	1	4.30	1000	search: "amber", drawn	0.254
+small-4	1	4.30	1000	search: "amber", settled	0.442
+small-4	1	4.30	1000	search: "amber", window	0.000
+small-4	1	4.30	1000	search: "amber", longest	0.191
+small-4	1	4.30	1000	search: matches every login ("mail"), drawn	0.316
+small-4	1	4.30	1000	search: matches every login ("mail"), settled	0.501
+small-4	1	4.30	1000	search: matches every login ("mail"), window	0.000
+small-4	1	4.30	1000	search: matches every login ("mail"), longest	0.189
+small-4	1	4.30	1000	search: cleared, drawn	0.364
+small-4	1	4.30	1000	search: cleared, settled	0.600
+small-4	1	4.30	1000	search: cleared, window	0.000
+small-4	1	4.30	1000	search: cleared, longest	0.246
+small-4	1	4.30	1000	list: every row (All), drawn	1.178
+small-4	1	4.30	1000	list: every row (All), settled	1.391
+small-4	1	4.30	1000	list: every row (All), window	0.000
+small-4	1	4.30	1000	list: every row (All), longest	0.214
+small-4	1	4.30	1000	list: a step of the wheel in All, drawn	0.359
+small-4	1	4.30	1000	list: a step of the wheel in All, settled	0.547
+small-4	1	4.30	1000	list: a step of the wheel in All, window	0.000
+small-4	1	4.30	1000	list: a step of the wheel in All, longest	0.197
+small-4	1	4.30	1000	login: opened, drawn	0.665
+small-4	1	4.30	1000	login: opened, settled	126.201
+small-4	1	4.30	1000	login: opened, window	83.837
+small-4	1	4.30	1000	login: opened, longest	16.185
+small-4	1	4.30	1000	login: its password copied, drawn	0.172
+small-4	1	4.30	1000	login: its password copied, settled	0.213
+small-4	1	4.30	1000	login: its password copied, window	0.000
+small-4	1	4.30	1000	login: its password copied, longest	0.041
+small-4	1	4.30	1000	login: a new one saved, drawn	0.365
+small-4	1	4.30	1000	login: a new one saved, settled	115.094
+small-4	1	4.30	1000	login: a new one saved, window	71.639
+small-4	1	4.30	1000	login: a new one saved, longest	16.641
+small-4	1	4.30	1000	lock, drawn	1.347
+small-4	1	4.30	1000	lock, settled	12.611
+small-4	1	4.30	1000	lock, window	12.013
+small-4	1	4.30	1000	lock, longest	10.310
+small-4	1	4.10	10000	launch: home screen ready, no window	10.976
+small-4	1	4.10	10000	unlock 1: name entered to code shown, drawn	0.088
+small-4	1	4.10	10000	unlock 1: name entered to code shown, settled	40.263
+small-4	1	4.10	10000	unlock 1: name entered to code shown, window	40.262
+small-4	1	4.10	10000	unlock 1: name entered to code shown, longest	38.852
+small-4	1	4.10	10000	unlock 2: code answered to list shown, drawn	271.914
+small-4	1	4.10	10000	unlock 1+2	312.177
+small-4	1	4.10	10000	unlock 2: code answered to list shown, settled	1204.661
+small-4	1	4.10	10000	list: open one letter (A), drawn	0.837
+small-4	1	4.10	10000	list: open one letter (A), settled	1.265
+small-4	1	4.10	10000	list: open one letter (A), window	0.000
+small-4	1	4.10	10000	list: open one letter (A), longest	0.436
+small-4	1	4.10	10000	list: close it, drawn	0.638
+small-4	1	4.10	10000	list: close it, settled	0.952
+small-4	1	4.10	10000	list: close it, window	0.000
+small-4	1	4.10	10000	list: close it, longest	0.434
+small-4	1	4.10	10000	search: first key ("a"), drawn	0.760
+small-4	1	4.10	10000	search: first key ("a"), settled	0.939
+small-4	1	4.10	10000	search: first key ("a"), window	0.000
+small-4	1	4.10	10000	search: first key ("a"), longest	0.228
+small-4	1	4.10	10000	search: "am", drawn	0.968
+small-4	1	4.10	10000	search: "am", settled	1.135
+small-4	1	4.10	10000	search: "am", window	0.000
+small-4	1	4.10	10000	search: "am", longest	0.173
+small-4	1	4.10	10000	search: "amber", drawn	0.331
+small-4	1	4.10	10000	search: "amber", settled	0.497
+small-4	1	4.10	10000	search: "amber", window	0.000
+small-4	1	4.10	10000	search: "amber", longest	0.168
+small-4	1	4.10	10000	search: matches every login ("mail"), drawn	0.950
+small-4	1	4.10	10000	search: matches every login ("mail"), settled	1.117
+small-4	1	4.10	10000	search: matches every login ("mail"), window	0.000
+small-4	1	4.10	10000	search: matches every login ("mail"), longest	0.168
+small-4	1	4.10	10000	search: cleared, drawn	1.318
+small-4	1	4.10	10000	search: cleared, settled	1.533
+small-4	1	4.10	10000	search: cleared, window	0.000
+small-4	1	4.10	10000	search: cleared, longest	0.233
+small-4	1	4.10	10000	list: every row (All), drawn	1.255
+small-4	1	4.10	10000	list: every row (All), settled	1.447
+small-4	1	4.10	10000	list: every row (All), window	0.000
+small-4	1	4.10	10000	list: every row (All), longest	0.222
+small-4	1	4.10	10000	list: a step of the wheel in All, drawn	0.346
+small-4	1	4.10	10000	list: a step of the wheel in All, settled	0.510
+small-4	1	4.10	10000	list: a step of the wheel in All, window	0.000
+small-4	1	4.10	10000	list: a step of the wheel in All, longest	0.172
+small-4	1	4.10	10000	login: opened, drawn	1.998
+small-4	1	4.10	10000	login: opened, settled	362.490
+small-4	1	4.10	10000	login: opened, window	187.031
+small-4	1	4.10	10000	login: opened, longest	17.384
+small-4	1	4.10	10000	login: its password copied, drawn	0.166
+small-4	1	4.10	10000	login: its password copied, settled	0.206
+small-4	1	4.10	10000	login: its password copied, window	0.000
+small-4	1	4.10	10000	login: its password copied, longest	0.040
+small-4	1	4.10	10000	login: a new one saved, drawn	0.360
+small-4	1	4.10	10000	login: a new one saved, settled	366.249
+small-4	1	4.10	10000	login: a new one saved, window	160.222
+small-4	1	4.10	10000	login: a new one saved, longest	17.232
+small-4	1	4.10	10000	lock, drawn	1.305
+small-4	1	4.10	10000	lock, settled	83.248
+small-4	1	4.10	10000	lock, window	10.497
+small-4	1	4.10	10000	lock, longest	8.951
+small-5	1	8.22	1000	launch: home screen ready, no window	10.757
+small-5	1	8.22	1000	unlock 1: name entered to code shown, drawn	0.085
+small-5	1	8.22	1000	unlock 1: name entered to code shown, settled	8.095
+small-5	1	8.22	1000	unlock 1: name entered to code shown, window	0.000
+small-5	1	8.22	1000	unlock 1: name entered to code shown, longest	6.705
+small-5	1	8.22	1000	unlock 2: code answered to list shown, drawn	108.231
+small-5	1	8.22	1000	unlock 1+2	116.326
+small-5	1	8.22	1000	unlock 2: code answered to list shown, settled	451.632
+small-5	1	8.22	1000	list: open one letter (A), drawn	0.208
+small-5	1	8.22	1000	list: open one letter (A), settled	0.319
+small-5	1	8.22	1000	list: open one letter (A), window	0.000
+small-5	1	8.22	1000	list: open one letter (A), longest	0.120
+small-5	1	8.22	1000	list: close it, drawn	0.199
+small-5	1	8.22	1000	list: close it, settled	0.301
+small-5	1	8.22	1000	list: close it, window	0.000
+small-5	1	8.22	1000	list: close it, longest	0.148
+small-5	1	8.22	1000	search: first key ("a"), drawn	0.162
+small-5	1	8.22	1000	search: first key ("a"), settled	0.246
+small-5	1	8.22	1000	search: first key ("a"), window	0.000
+small-5	1	8.22	1000	search: first key ("a"), longest	0.097
+small-5	1	8.22	1000	search: "am", drawn	0.155
+small-5	1	8.22	1000	search: "am", settled	0.240
+small-5	1	8.22	1000	search: "am", window	0.000
+small-5	1	8.22	1000	search: "am", longest	0.094
+small-5	1	8.22	1000	search: "amber", drawn	0.110
+small-5	1	8.22	1000	search: "amber", settled	0.190
+small-5	1	8.22	1000	search: "amber", window	0.000
+small-5	1	8.22	1000	search: "amber", longest	0.086
+small-5	1	8.22	1000	search: matches every login ("mail"), drawn	0.133
+small-5	1	8.22	1000	search: matches every login ("mail"), settled	0.255
+small-5	1	8.22	1000	search: matches every login ("mail"), window	0.000
+small-5	1	8.22	1000	search: matches every login ("mail"), longest	0.122
+small-5	1	8.22	1000	search: cleared, drawn	0.208
+small-5	1	8.22	1000	search: cleared, settled	0.316
+small-5	1	8.22	1000	search: cleared, window	0.000
+small-5	1	8.22	1000	search: cleared, longest	0.151
+small-5	1	8.22	1000	list: every row (All), drawn	0.581
+small-5	1	8.22	1000	list: every row (All), settled	0.686
+small-5	1	8.22	1000	list: every row (All), window	0.000
+small-5	1	8.22	1000	list: every row (All), longest	0.111
+small-5	1	8.22	1000	list: a step of the wheel in All, drawn	0.198
+small-5	1	8.22	1000	list: a step of the wheel in All, settled	0.287
+small-5	1	8.22	1000	list: a step of the wheel in All, window	0.000
+small-5	1	8.22	1000	list: a step of the wheel in All, longest	0.095
+small-5	1	8.22	1000	login: opened, drawn	0.223
+small-5	1	8.22	1000	login: opened, settled	128.994
+small-5	1	8.22	1000	login: opened, window	88.228
+small-5	1	8.22	1000	login: opened, longest	16.274
+small-5	1	8.22	1000	login: its password copied, drawn	0.179
+small-5	1	8.22	1000	login: its password copied, settled	0.221
+small-5	1	8.22	1000	login: its password copied, window	0.000
+small-5	1	8.22	1000	login: its password copied, longest	0.042
+small-5	1	8.22	1000	login: a new one saved, drawn	0.464
+small-5	1	8.22	1000	login: a new one saved, settled	112.449
+small-5	1	8.22	1000	login: a new one saved, window	68.455
+small-5	1	8.22	1000	login: a new one saved, longest	15.552
+small-5	1	8.22	1000	lock, drawn	0.339
+small-5	1	8.22	1000	lock, settled	11.338
+small-5	1	8.22	1000	lock, window	11.113
+small-5	1	8.22	1000	lock, longest	10.688
+small-5	1	9.63	10000	launch: home screen ready, no window	11.227
+small-5	1	9.63	10000	unlock 1: name entered to code shown, drawn	0.086
+small-5	1	9.63	10000	unlock 1: name entered to code shown, settled	41.594
+small-5	1	9.63	10000	unlock 1: name entered to code shown, window	41.591
+small-5	1	9.63	10000	unlock 1: name entered to code shown, longest	40.204
+small-5	1	9.63	10000	unlock 2: code answered to list shown, drawn	314.114
+small-5	1	9.63	10000	unlock 1+2	355.708
+small-5	1	9.63	10000	unlock 2: code answered to list shown, settled	1184.611
+small-5	1	9.63	10000	list: open one letter (A), drawn	0.192
+small-5	1	9.63	10000	list: open one letter (A), settled	0.297
+small-5	1	9.63	10000	list: open one letter (A), window	0.000
+small-5	1	9.63	10000	list: open one letter (A), longest	0.109
+small-5	1	9.63	10000	list: close it, drawn	0.153
+small-5	1	9.63	10000	list: close it, settled	0.252
+small-5	1	9.63	10000	list: close it, window	0.000
+small-5	1	9.63	10000	list: close it, longest	0.099
+small-5	1	9.63	10000	search: first key ("a"), drawn	0.337
+small-5	1	9.63	10000	search: first key ("a"), settled	0.420
+small-5	1	9.63	10000	search: first key ("a"), window	0.000
+small-5	1	9.63	10000	search: first key ("a"), longest	0.099
+small-5	1	9.63	10000	search: "am", drawn	0.464
+small-5	1	9.63	10000	search: "am", settled	0.543
+small-5	1	9.63	10000	search: "am", window	0.000
+small-5	1	9.63	10000	search: "am", longest	0.081
+small-5	1	9.63	10000	search: "amber", drawn	0.162
+small-5	1	9.63	10000	search: "amber", settled	0.240
+small-5	1	9.63	10000	search: "amber", window	0.000
+small-5	1	9.63	10000	search: "amber", longest	0.079
+small-5	1	9.63	10000	search: matches every login ("mail"), drawn	0.455
+small-5	1	9.63	10000	search: matches every login ("mail"), settled	0.532
+small-5	1	9.63	10000	search: matches every login ("mail"), window	0.000
+small-5	1	9.63	10000	search: matches every login ("mail"), longest	0.080
+small-5	1	9.63	10000	search: cleared, drawn	0.639
+small-5	1	9.63	10000	search: cleared, settled	0.740
+small-5	1	9.63	10000	search: cleared, window	0.000
+small-5	1	9.63	10000	search: cleared, longest	0.112
+small-5	1	9.63	10000	list: every row (All), drawn	0.605
+small-5	1	9.63	10000	list: every row (All), settled	0.709
+small-5	1	9.63	10000	list: every row (All), window	0.000
+small-5	1	9.63	10000	list: every row (All), longest	0.106
+small-5	1	9.63	10000	list: a step of the wheel in All, drawn	0.204
+small-5	1	9.63	10000	list: a step of the wheel in All, settled	0.293
+small-5	1	9.63	10000	list: a step of the wheel in All, window	0.000
+small-5	1	9.63	10000	list: a step of the wheel in All, longest	0.094
+small-5	1	9.63	10000	login: opened, drawn	1.052
+small-5	1	9.63	10000	login: opened, settled	360.476
+small-5	1	9.63	10000	login: opened, window	177.584
+small-5	1	9.63	10000	login: opened, longest	17.878
+small-5	1	9.63	10000	login: its password copied, drawn	0.178
+small-5	1	9.63	10000	login: its password copied, settled	0.221
+small-5	1	9.63	10000	login: its password copied, window	0.000
+small-5	1	9.63	10000	login: its password copied, longest	0.042
+small-5	1	9.63	10000	login: a new one saved, drawn	0.430
+small-5	1	9.63	10000	login: a new one saved, settled	414.014
+small-5	1	9.63	10000	login: a new one saved, window	172.922
+small-5	1	9.63	10000	login: a new one saved, longest	17.213
+small-5	1	9.63	10000	lock, drawn	0.426
+small-5	1	9.63	10000	lock, settled	60.832
+small-5	1	9.63	10000	lock, window	9.402
+small-5	1	9.63	10000	lock, longest	8.867

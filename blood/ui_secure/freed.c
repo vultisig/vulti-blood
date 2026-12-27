@@ -76,9 +76,13 @@ static int holds(const uint8_t *b, size_t n) {
     return 0;
 }
 // `blood test` removes the program when it is done, and freed.py wants its names.
+// It may make several of them, and an address says nothing without the one that it is in: `program` tells them apart by a part of their code.
+static uint64_t program;
 static void keep_program(void) {
     char name[1100], part[65536];
-    snprintf(name, sizeof name, "%s.program", to);
+    program = 14695981039346656037uLL;
+    for (uintptr_t p = text_from; p + 8u <= text_to; p += 512u) { uint64_t w; memcpy(&w, (void *)p, 8u); program = (program ^ w) * 1099511628211uLL; }
+    snprintf(name, sizeof name, "%s.program.%llx", to, (unsigned long long)program);
     int in = open("/proc/self/exe", O_RDONLY), out = open(name, O_WRONLY | O_CREAT | O_EXCL, 0700);
     for (ssize_t n; in >= 0 && out >= 0 && (n = read(in, part, sizeof part)) > 0; ) { ssize_t did = write(out, part, (size_t)n); (void)did; }
     if (in >= 0) close(in);
@@ -119,13 +123,13 @@ static void look(uint8_t *p, void *caller) {
     size_t s = 0;
     while (s < site_count && sites[s] != key) s++;
     if (s == site_count && s < SITES) {
+        if (!site_count) keep_program();
         sites[site_count++] = key;
         char line[4096];
-        size_t len = (size_t)snprintf(line, sizeof line, "freed UTF-%d %zu bytes", kind, n);
+        size_t len = (size_t)snprintf(line, sizeof line, "freed UTF-%d %zu bytes %llx", kind, n, (unsigned long long)program);
         for (int k = 0; k < d; k++) len += (size_t)snprintf(line + len, sizeof line - len, " %zx", (size_t)((uintptr_t)at[k] - base));
         line[len++] = '\n';
         int f = open(to, O_WRONLY | O_CREAT | O_APPEND, 0600);
-        if (site_count == 1u) keep_program();
         if (f >= 0) { ssize_t did = write(f, line, len); (void)did; close(f); }
     }
     pthread_mutex_unlock(&mu);

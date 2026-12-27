@@ -1,0 +1,4 @@
+// Which system the shared screens speak of (core/os.blood).
+namespace app.this_os
+
+pub const OS: app.os.Os = .Windows
