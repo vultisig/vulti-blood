@@ -58,7 +58,7 @@ What made it fast: rows of pixels compared 32 at a time, runs walked by words of
 
 ## On the fork (`vulti/all-0.0.23`, `ee537182`)
 
-Builds as it is. All runs above but the broken copies again: the same counts, 0 different, 0 traps, 0 found in memory. Reading 0.15 to 0.34 on the drawn pictures, no picture slower; making a code 0.34 (23 of 1,000 small ones slower, the check's own Python in the port's time). 398,488 bytes stripped.
+Builds as it is. All runs above but the broken copies again: the same counts, 0 different, 0 traps, 0 found in memory. Reading 0.15 to 0.34 on the drawn pictures, no picture slower; making a code 0.34 (of 1,000, slower on 20 texts, all with emoji, where ZXing gives up and the port makes a code). 398,488 bytes stripped.
 
 ## Size
 
