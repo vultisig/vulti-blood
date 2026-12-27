@@ -1,0 +1,16 @@
+library main, filter 'typed', run 3
+before:  9:17  up 3 days,  2:44, 2 users, load averages: 2.36 2.19 2.31
+    Finished `release` profile [optimized] target(s) in 0.05s
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+<!-- 1000 logins: the log is 3025956 bytes, the slot's JSON 4038704 -->
+| EntryIndex.view, "a" typed, 1000 logins | 34.96 | 14.42 | 0.41 |
+| EntryIndex.view, "mail" typed, 1000 logins | 19.92 | 20.29 | 1.02 |
+| EntryIndex.view, "amber" typed, 1000 logins | 11.33 | 5.04 | 0.44 |
+<!-- 10000 logins: the log is 30323448 bytes, the slot's JSON 40435360 -->
+| EntryIndex.view, "a" typed, 10000 logins | 493.21 | 152.00 | 0.31 |
+| EntryIndex.view, "mail" typed, 10000 logins | 299.58 | 206.88 | 0.69 |
+| EntryIndex.view, "amber" typed, 10000 logins | 150.38 | 40.46 | 0.27 |
+over 1: ["EntryIndex.view, \"mail\" typed, 1000 logins 1.02"]
+exit 0
+after:  9:17  up 3 days,  2:44, 2 users, load averages: 2.31 2.18 2.31

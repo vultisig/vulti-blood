@@ -1,0 +1,16 @@
+84a85,99
+>         if let Ok(side) = std::env::var("PROF_SIDE") {
+>             #[inline(never)] fn not_timed<T>(made: &mut impl FnMut() -> T) -> T { black_box(made()) }
+>             #[inline(never)] fn timed_part<T>(f: &mut impl FnMut(T), x: T) { f(x); black_box(()); }
+>             let secs: u64 = std::env::var("PROF_SECS").unwrap().parse().unwrap();
+>             let (mut n, mut sum) = (0u64, 0f64);
+>             eprintln!("PROF start {side} {name} pid {}", std::process::id());
+>             let t = Instant::now();
+>             while t.elapsed().as_secs() < secs {
+>                 if side == "rust" { let x = not_timed(&mut rust_made); let u = Instant::now(); timed_part(&mut rust, x); sum += u.elapsed().as_secs_f64(); }
+>                 else { let x = not_timed(&mut blood_made); let u = Instant::now(); timed_part(&mut blood, x); sum += u.elapsed().as_secs_f64(); }
+>                 n += 1;
+>             }
+>             eprintln!("PROF end {side} {name}: {n} calls, mean {:.2} us", sum * 1e6 / n as f64);
+>             return;
+>         }

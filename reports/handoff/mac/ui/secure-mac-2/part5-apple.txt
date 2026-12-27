@@ -1,0 +1,41 @@
+== 12 ASCII, by units
+posted as units: 12 UTF-16 units
+holds 12 characters, 12 bytes, 12 UTF-16 units; as expected: yes; key window yes, secure input ON
+== 12 ASCII, by keys
+posted as keys: 12 UTF-16 units
+holds 12 characters, 12 bytes, 12 UTF-16 units; as expected: yes; key window yes, secure input ON
+== 12 ASCII, by all
+posted as all: 12 UTF-16 units
+holds 12 characters, 12 bytes, 12 UTF-16 units; as expected: yes; key window yes, secure input ON
+== 20 ASCII, by all
+posted as all: 20 UTF-16 units
+holds 20 characters, 20 bytes, 20 UTF-16 units; as expected: yes; key window yes, secure input ON
+== 12 letters a, by units
+posted as units: 12 UTF-16 units
+holds 12 characters, 12 bytes, 12 UTF-16 units; as expected: yes; key window yes, secure input ON
+== accents and symbols, 9, by units
+posted as units: 9 UTF-16 units
+holds 9 characters, 17 bytes, 9 UTF-16 units; as expected: yes; key window yes, secure input ON
+== accents and symbols, 9, by chars
+posted as chars: 9 UTF-16 units
+holds 9 characters, 17 bytes, 9 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, by units
+posted as units: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, by chars
+posted as chars: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON
+== e and a combining accent, 9, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 11 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== e and a combining accent, 9, by chars
+posted as chars: 10 UTF-16 units
+holds 9 characters, 11 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== after Cmd+A, Delete
+holds 0 characters, 0 bytes, 0 UTF-16 units; as expected: NO; key window yes, secure input ON
+== with U+F8FF (Option+Shift+K on Apple layouts), 10, by units
+posted as units: 10 UTF-16 units
+holds 10 characters, 12 bytes, 10 UTF-16 units; as expected: yes; key window yes, secure input ON
+== with an emoji, 10, again, by units
+posted as units: 11 UTF-16 units
+holds 10 characters, 13 bytes, 11 UTF-16 units; as expected: yes; key window yes, secure input ON

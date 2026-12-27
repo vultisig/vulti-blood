@@ -1,0 +1,80 @@
+== 12 ASCII, by units
+posted as units: 12 UTF-16 units
+holds 12 characters, 12 bytes
+scan: UTF-8 5, UTF-16 0
+state: secure input ON, key window yes
+== 12 ASCII, by keys
+posted as keys: 12 UTF-16 units
+holds 12 characters, 12 bytes
+scan: UTF-8 5, UTF-16 0
+state: secure input ON, key window yes
+== 12 ASCII, by all
+posted as all: 12 UTF-16 units
+holds 12 characters, 12 bytes
+scan: UTF-8 5, UTF-16 10
+state: secure input ON, key window yes
+== 20 ASCII, by all
+posted as all: 20 UTF-16 units
+holds 20 characters, 20 bytes
+scan: UTF-8 13, UTF-16 26
+state: secure input ON, key window yes
+== 12 letters a, by units
+posted as units: 12 UTF-16 units
+holds 12 characters, 12 bytes
+scan: UTF-8 5, UTF-16 0
+state: secure input ON, key window yes
+== accents and symbols, 9, by units
+posted as units: 9 UTF-16 units
+holds 9 characters, 17 bytes
+scan: UTF-8 10, UTF-16 0
+state: secure input ON, key window yes
+== accents and symbols, 9, by chars
+posted as chars: 9 UTF-16 units
+holds 9 characters, 17 bytes
+scan: UTF-8 10, UTF-16 0
+state: secure input ON, key window yes
+== with an emoji, 10, by units
+posted as units: 11 UTF-16 units
+holds 9 characters, 9 bytes
+scan: UTF-8 0, UTF-16 0
+state: secure input ON, key window yes
+== with an emoji, 10, by chars
+posted as chars: 11 UTF-16 units
+holds 10 characters, 13 bytes
+scan: UTF-8 6, UTF-16 0
+state: secure input ON, key window yes
+== e and a combining accent, 9, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 11 bytes
+scan: UTF-8 4, UTF-16 0
+state: secure input ON, key window yes
+== e and a combining accent, 9, by chars
+posted as chars: 10 UTF-16 units
+holds 9 characters, 11 bytes
+scan: UTF-8 4, UTF-16 0
+state: secure input ON, key window yes
+== after Cmd+A, Delete
+holds 0 characters, 0 bytes
+scan: UTF-8 0, UTF-16 0
+state: secure input ON, key window yes
+== one event with 12 ASCII: held, after a lock (Cmd+4), after 5 s
+posted as all: 12 UTF-16 units
+holds 12 characters, 12 bytes
+scan: UTF-8 5, UTF-16 10
+state: secure input ON, key window yes
+holds 0 characters, 0 bytes
+scan: UTF-8 0, UTF-16 5
+state: secure input ON, key window yes
+holds 0 characters, 0 bytes
+scan: UTF-8 0, UTF-16 5
+state: secure input ON, key window yes
+== with U+F8FF (Option+Shift+K on Apple layouts), 10, by units
+posted as units: 10 UTF-16 units
+holds 9 characters, 9 bytes
+scan: UTF-8 0, UTF-16 0
+state: secure input ON, key window yes
+== with an emoji, 10, again, by units
+posted as units: 11 UTF-16 units
+holds 9 characters, 9 bytes
+scan: UTF-8 0, UTF-16 0
+state: secure input ON, key window yes

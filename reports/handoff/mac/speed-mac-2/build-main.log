@@ -1,0 +1,7 @@
+build: SCRATCH/mac3/e27/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+gathered 181 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> SCRATCH/mac3/e38/lib-main/libvulti_blood.a
+SCRATCH/mac3/e38/lib-main/vb_mac.h: the same 330 functions
+built 330 functions, 9157664 bytes, sha256 68d51f15b171ece5
+$R/mac/blood-ffi/build.sh -o $M/e38/lib-main  67.21s user 2.52s system 766% cpu 9.103 total

@@ -1,0 +1,159 @@
+#### units, run 1
+-- before anything is typed
+holds 0 characters, 0 bytes, locked 0 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 0 as UTF-8, 0 as UTF-16
+417 MiB looked through, 0 KiB could not be read
+posted as units: 16 UTF-16 units
+posted as units: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, locked 0 times
+password: 1 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    password, UTF-8, memory of kind 7: 1
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+429 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+429 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+437 MiB looked through, 0 KiB could not be read
+#### units, run 2
+-- before anything is typed
+holds 0 characters, 0 bytes, locked 0 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 0 as UTF-8, 0 as UTF-16
+409 MiB looked through, 0 KiB could not be read
+posted as units: 16 UTF-16 units
+posted as units: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, locked 0 times
+password: 1 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    password, UTF-8, memory of kind 7: 1
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+431 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+431 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+430 MiB looked through, 0 KiB could not be read
+#### revealed and shown, units
+-- before anything is typed
+holds 0 characters, 0 bytes, locked 0 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 0 as UTF-8, 0 as UTF-16
+418 MiB looked through, 0 KiB could not be read
+posted as units: 16 UTF-16 units
+posted as units: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, locked 0 times
+password: 1 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 10 as UTF-8, 0 as UTF-16
+    password, UTF-8, memory of kind 7: 1
+    username, UTF-8, memory of kind 2: 9
+    username, UTF-8, memory of kind 30: 1
+434 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 11 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 10
+    username, UTF-8, memory of kind 30: 1
+433 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 11 as UTF-8, 0 as UTF-16
+    username, UTF-8, memory of kind 2: 10
+    username, UTF-8, memory of kind 30: 1
+432 MiB looked through, 0 KiB could not be read
+#### the note's text in the secret field, revealed and shown
+-- before anything is typed
+holds 0 characters, 0 bytes, locked 0 times
+password: 0 as UTF-8, 0 as UTF-16
+425 MiB looked through, 0 KiB could not be read
+posted as units: 14 UTF-16 units
+-- held
+holds 14 characters, 17 bytes, locked 0 times
+password: 1 as UTF-8, 0 as UTF-16
+    password, UTF-8, memory of kind 7: 1
+441 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+441 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 0 as UTF-16
+440 MiB looked through, 0 KiB could not be read
+#### one event for the whole text
+-- before anything is typed
+holds 0 characters, 0 bytes, locked 0 times
+password: 0 as UTF-8, 0 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 0 as UTF-8, 0 as UTF-16
+421 MiB looked through, 0 KiB could not be read
+posted as all: 16 UTF-16 units
+posted as all: 17 UTF-16 units
+-- held
+holds 17 characters, 17 bytes, locked 0 times
+password: 1 as UTF-8, 2 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 12 as UTF-8, 0 as UTF-16
+    password, UTF-8, memory of kind 7: 1
+    password, UTF-16, memory of kind 2: 1
+    password, UTF-16, memory of kind 30: 1
+    username, UTF-8, memory of kind 2: 11
+    username, UTF-8, memory of kind 30: 1
+426 MiB looked through, 0 KiB could not be read
+-- 2 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 1 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 12 as UTF-8, 0 as UTF-16
+    password, UTF-16, memory of kind 30: 1
+    username, UTF-8, memory of kind 2: 11
+    username, UTF-8, memory of kind 30: 1
+426 MiB looked through, 0 KiB could not be read
+-- 25 s after Lock
+holds 0 characters, 0 bytes, locked 1 times
+password: 0 as UTF-8, 1 as UTF-16
+notes: 0 as UTF-8, 0 as UTF-16
+username: 12 as UTF-8, 0 as UTF-16
+    password, UTF-16, memory of kind 30: 1
+    username, UTF-8, memory of kind 2: 11
+    username, UTF-8, memory of kind 30: 1
+426 MiB looked through, 0 KiB could not be read

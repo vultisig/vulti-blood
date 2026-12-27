@@ -638,6 +638,30 @@ The known sheet fault is seen (twice, with a sheet added in scratch): after the 
 (Pinyin, Simplified) in Keyboard, Input Sources; the four notes checks by hand (steps in `ui/a11y-mac-2.md`).
 Running now: 33, 30, 38. Then 37 with 40, 43, 39, 31, 32. 29 waits for the cloud's mended commit (two Blood devices).
 
+**33, 30, 38** (Mac, 27 Dec, main `afe18832`, toolkit `5ae75d24`, fork compiler): `ui/secure-mac-2.md`, `speed-mac-2.md` and
+their folders.
+33: `probe.sh check` twice: 46 PASS, 0 FAIL (the `grep` limit is mended on main). 300 letters at once: 2,519 and 2,502
+ms, still a frame per letter. Tests 73 of 73 and 35 of 37 (the two: `mac_smoke_tests`, the missing import of
+`smoke_mac.m`, see the entry above). Part 5: both fields hold the same lengths in 11 of 13 cases. **The other two:
+the toolkit's secret field drops a character without a sign** (an emoji posted as two events, and U+F8FF: 9 of 10
+characters, `NSSecureTextField` 10 of 10). By reading: `mac_units_utf8` in `pkg/ui/mac/secret_mac.h` skips every unit
+from D800 to F8FF that is not a pair within one event; real keys go the same way (Option+Shift+K not tried).
+30 (copies UTF-8 / UTF-16; `left.c` ran on macOS unmended; sudo asks for a password and was not used: the three
+programs the agent started were re-signed ad hoc with `get-task-allow` alone): **the Swift test build (`a3/pr`, the
+older core) still holds the whole test password and the whole note after Lock**: 1/0 each at 25 s in 4 of 4 runs
+(open 2/0 to 4/0; at 2 s 1/0, once 2/0); whether Swift's or the core's, live or freed, not checked. The toolkit's
+probe, typed key by key (4 runs): 1/0 open, 0/0 at 2 s and 25 s. One event for the whole secret (1 run): 1/2 open,
+0/1 after Lock, on a stack, still there at 25 s (secure.md names event strings as a known limit). The Blood app,
+windowless `walk`, no bundle: 0 copies of the password, the note and five other secrets after Lock in 5 of 5 cases
+(user name 0 to 4, file name 1 to 2, which `leftovers.py` accepts); `walk.sh` 489 and 0. Not like for like: the Swift
+build had a window and an older core. Optional diffs: `left_c.diff`, `leftovers_mac.diff`.
+38: Blood / Rust, median of three, load 2.1 to 2.4: 10,000 logins "mail" 0.69 (was 1.13), "a" 0.43 (was 1.44),
+"amber" 0.27; 1,000 logins 1.02 (was 1.48), 0.58 (was 1.46), 0.44. `Pieces.find` is 7 % of "a" (was 59 %); what is
+left of "mail" is mostly `std.bytes.find`, 57 %. `residue.sh`: exit 0, 28 of 28, "nothing left behind".
+A slip: the agent once piped the general clipboard into a byte count whose result was thrown away; nothing shown,
+kept or written. Needs the owner: VoiceOver over a long list; in the secret field a password manager's "type"
+command, Option+E then E, a non-Latin layout, Option+Shift+K. Running now: 37 with 40 (one device).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

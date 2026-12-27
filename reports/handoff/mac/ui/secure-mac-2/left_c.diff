@@ -1,0 +1,46 @@
+--- DEV/vulti-blood/blood/ui_secure/left.c	2026-12-27 04:35:10
++++ left2.c	2026-12-27 09:05:58
+@@ -36,13 +36,16 @@
+     }
+ }
+ 
+-enum { BLOCK = 1 << 20, OVER = 1024 };
++enum { BLOCK = 1 << 20, OVER = 1024, PAGE = 16384 };
++static unsigned long long unread; // Bytes that could not be read, even page by page.
++static unsigned long where[32][2][256]; // By the kind of memory (VM_MEMORY_*), with LEFT_WHERE set: never an address, never what lies there.
+ typedef size_t (*Reader)(void *ctx, uint64_t at, uint8_t *out, size_t n);
+ static unsigned long long region(Reader r, void *ctx, uint64_t at, uint64_t end, uint8_t *buf) {
+     unsigned long long seen = 0; size_t kept = 0;
+     while (at < end) {
+         size_t want = end - at < BLOCK ? (size_t)(end - at) : BLOCK, got = r(ctx, at, buf + kept, want);
+-        if (got == 0) { kept = 0; at += want; continue; }
++        if (got == 0 && want > PAGE) { want = PAGE - at % PAGE; got = r(ctx, at, buf + kept, want); }
++        if (got == 0) { unread += want; kept = 0; at += want; continue; }
+         look(buf, kept + got, kept);
+         seen += got; at += got;
+         size_t all = kept + got; kept = all < OVER ? all : OVER;
+@@ -76,7 +79,14 @@
+     for (mach_vm_address_t at = 0;;) {
+         mach_vm_size_t n; vm_region_basic_info_data_64_t i; mach_msg_type_number_t c = VM_REGION_BASIC_INFO_COUNT_64; mach_port_t o;
+         if (mach_vm_region(task, &at, &n, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&i, &c, &o) != KERN_SUCCESS) break;
+-        if ((i.protection & (VM_PROT_READ | VM_PROT_WRITE)) == (VM_PROT_READ | VM_PROT_WRITE)) seen += region(rd, &task, at, at + n, buf);
++        if ((i.protection & (VM_PROT_READ | VM_PROT_WRITE)) == (VM_PROT_READ | VM_PROT_WRITE)) {
++            unsigned long before[32][2];
++            for (int t = 0; t < count; t++) memcpy(before[t], texts[t].found, sizeof before[t]);
++            seen += region(rd, &task, at, at + n, buf);
++            vm_region_extended_info_data_t e; mach_vm_address_t a2 = at; mach_vm_size_t n2; c = VM_REGION_EXTENDED_INFO_COUNT;
++            if (!getenv("LEFT_WHERE") || mach_vm_region(task, &a2, &n2, VM_REGION_EXTENDED_INFO, (vm_region_info_t)&e, &c, &o) != KERN_SUCCESS) { at += n; continue; }
++            for (int t = 0; t < count; t++) for (int k = 0; k < 2; k++) if (texts[t].found[k] > before[t][k]) where[t][k][e.user_tag & 255] += texts[t].found[k] - before[t][k];
++        }
+         at += n;
+     }
+     task_resume(task);
+@@ -120,6 +130,7 @@
+     if (!count || !buf) { fputs("no texts\n", stderr); return 2; }
+     unsigned long long seen = search(pid, buf);
+     for (int t = 0; t < count; t++) printf("%s: %lu as UTF-8, %lu as UTF-16\n", texts[t].name, texts[t].found[0], texts[t].found[1]);
+-    printf("%llu MiB looked through\n", seen >> 20);
++    for (int t = 0; t < count; t++) for (int k = 0; k < 2; k++) for (int g = 0; g < 256; g++) if (where[t][k][g]) printf("    %s, %s, memory of kind %d: %lu\n", texts[t].name, k ? "UTF-16" : "UTF-8", g, where[t][k][g]);
++    printf("%llu MiB looked through, %llu KiB could not be read\n", seen >> 20, unread >> 10);
+     return 0;
+ }

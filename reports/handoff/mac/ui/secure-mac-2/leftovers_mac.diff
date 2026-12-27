@@ -1,0 +1,37 @@
+--- DEV/vulti-blood/blood/ui_app/leftovers.py	2026-12-27 07:04:06
++++ leftovers-mac.py	2026-12-27 09:14:11
+@@ -24,18 +24,14 @@
+         "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
+ 
+ def places(pid):
++    # macOS: blood/ui_secure/left.c, by the kind of memory. "its bytes" is no text and is not looked for.
++    names = [k for k in FIND if k != "its bytes"]
++    r = subprocess.run(["SCRATCH/mac3/e33/left/left2", str(pid), str(app)], input="".join(f"{k}\t{FIND[k]}\n" for k in names).encode(), stdout=subprocess.PIPE, env={**os.environ, "LEFT_WHERE": "1"}, check=True).stdout.decode()
+     out = {k: [] for k in FIND}
+-    with open(f"/proc/{pid}/mem", "rb", 0) as mem:
+-        for line in open(f"/proc/{pid}/maps"):
+-            m = re.match(r"([0-9a-f]+)-([0-9a-f]+) (r\S+) \S+ \S+ \S+\s*(.*)", line)
+-            if not m or "[v" in m[4] or "w" not in m[3]: continue
+-            a, b = int(m[1], 16), int(m[2], 16)
+-            try: mem.seek(a); d = mem.read(b - a)
+-            except OSError: continue
+-            for k, v in FIND.items():
+-                w = v.encode("latin-1" if k == "its bytes" else "utf-8"); at = d.find(w)
+-                while at >= 0:
+-                    out[k].append((m[4] or "mapped", a + at)); at = d.find(w, at + 1)
++    for l in r.splitlines():
++        m = re.match(r"    (.*), (UTF-8|UTF-16), memory of kind (\d+): (\d+)$", l)
++        if m: out[m[1]] += [(f"{m[2]}, kind {m[3]}", 0)] * int(m[4])
++    if "could not be read" in r and ", 0 KiB" not in r: print("   " + r.splitlines()[-1])
+     return out
+ 
+ def run(name, script):
+@@ -77,7 +73,7 @@
+ for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
+     f = run(name, OPEN + what + "press\tLock\nwait\tlocked\t5\nhold\t4\nend\n")
+     for k, v in f.items() if VERBOSE else []:
+-        for where, at in v: print(f"    {k}: {where} {at:x}")
++        for where in sorted({w for w, _ in v}): print(f"    {k}: {where}: {sum(w == where for w, _ in v)}")
+     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
+     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
+     # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.

@@ -1,0 +1,24 @@
+open: password 3, password, 8 bytes of it 3, notes 8, username 16, card number 2, key's passphrase 2, key 2, one-time code's secret 2, its bytes 0, file name 11, file 3
+locked, only opened: password 0, password, 8 bytes of it 0, notes 0, username 0, card number 0, key's passphrase 0, key 0, one-time code's secret 0, its bytes 0, file name 1, file 0
+    file name: UTF-8, kind 2: 1
+  KNOWN, open: file name 1 (short texts, the core's to mend)
+locked, page, Reveal, form: password 0, password, 8 bytes of it 0, notes 0, username 3, card number 0, key's passphrase 0, key 0, one-time code's secret 0, its bytes 0, file name 1, file 0
+    username: UTF-8, kind 2: 2
+    username: UTF-8, kind 30: 1
+    file name: UTF-8, kind 2: 1
+  KNOWN, open: username 3, file name 1 (short texts, the core's to mend)
+locked, and copied: password 0, password, 8 bytes of it 0, notes 0, username 4, card number 0, key's passphrase 0, key 0, one-time code's secret 0, its bytes 0, file name 2, file 0
+    username: UTF-8, kind 2: 3
+    username: UTF-8, kind 30: 1
+    file name: UTF-8, kind 2: 2
+  KNOWN, open: username 4, file name 2 (short texts, the core's to mend)
+locked, a login saved again: password 0, password, 8 bytes of it 0, notes 0, username 2, card number 0, key's passphrase 0, key 0, one-time code's secret 0, its bytes 0, file name 1, file 0
+    username: UTF-8, kind 2: 1
+    username: UTF-8, kind 30: 1
+    file name: UTF-8, kind 2: 1
+  KNOWN, open: username 2, file name 1 (short texts, the core's to mend)
+locked right after Save: password 0, password, 8 bytes of it 0, notes 0, username 2, card number 0, key's passphrase 0, key 0, one-time code's secret 0, its bytes 0, file name 1, file 0
+    username: UTF-8, kind 2: 1
+    username: UTF-8, kind 30: 1
+    file name: UTF-8, kind 2: 1
+  KNOWN, open: username 2, file name 1 (short texts, the core's to mend)
