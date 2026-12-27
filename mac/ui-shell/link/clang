@@ -1,0 +1,9 @@
+#!/bin/sh
+# Apple's clang for a program's last link, with what Blood's manifest cannot say (it refuses `-Wl,` flags on a Mac). mac/ui-shell/app.sh and
+# helpers.sh use it by BLOOD_CC; the name must be clang. Only linking is changed: no instruction of ours but the stubs that call Objective-C.
+#   -no_function_starts     a table that only debuggers and profilers read
+#   -objc_stubs_small       those stubs without the padding between them: 12 bytes each in place of 32
+#   -no_exported_symbols    nobody looks a function up in a program by its name
+for a in "$@"; do case "$a" in -c|-E|-S|-fsyntax-only|--version|-v|-dumpversion|-print*|-shared|-dynamiclib|-bundle) exec /usr/bin/clang "$@" ;; esac; done
+[ -z "${VB_MAP:-}" ] || set -- "$@" "-Wl,-map,$VB_MAP"
+exec /usr/bin/clang "$@" -Wl,-no_function_starts -Wl,-objc_stubs_small -Wl,-no_exported_symbols
