@@ -44,8 +44,8 @@ pub fn path_of(uri: str) -> Option<str> {
 }
 
 /// The dialog, until the person is done with it. `parent`: "x11:<window in hex>" or "wayland:<handle>", "" for none.
-fn dialog(member: str, parent: str, title: str, move options: Vec<(str, dbus.wire.Value)>) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } {
-    let .Some(b) = move linux_shell.ask.bus(.Session) else { return .Nobody }
+fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move options: Vec<(str, dbus.wire.Value)>) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let .Some(b) = move linux_shell.ask.bus(at, .Session) else { return .Nobody }
     // The answer comes as a signal of a place that is known beforehand: listened to first, so that a fast answer is not missed.
     let token = "vulti${std.sys.Clock.now()}"
     let own = b.name[1..].clone()
@@ -56,12 +56,12 @@ fn dialog(member: str, parent: str, title: str, move options: Vec<(str, dbus.wir
         b.listen("type='signal',sender='$NAME',interface='org.freedesktop.portal.Request',member='Response'")?
         let r = b.call(linux_shell.ask.to(NAME, PATH, "$CHOOSER.$member", [dbus.wire.text(parent), dbus.wire.text(title), dbus.wire.table(move o)]), 30_000)?
         // An old portal names a place of its own.
-        let at = if r.at(0) is .Some(v) { v.text() } else { request.clone() }
+        let place = if r.at(0) is .Some(v) { v.text() } else { request.clone() }
         let said: Chosen = .Nobody
         // As long as the person takes.
         loop {
             let .Some(m) = b.next(60_000)? else { continue }
-            if m.member != "Response" || (m.path != at && m.path != request) { continue }
+            if m.member != "Response" || (m.path != place && m.path != request) { continue }
             let code = if m.at(0) is .Some(v) { v.whole() ?? 2 } else { 2 }
             if code == 1 { said = .Cancelled; break }
             if code != 0 { break }
@@ -77,13 +77,13 @@ fn dialog(member: str, parent: str, title: str, move options: Vec<(str, dbus.wir
 }
 
 /// Files to open, or one folder.
-pub fn open(parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])]) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } {
+pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])]) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     let o: Vec<(str, dbus.wire.Value)> = [("multiple", .Bool { v: many }), ("directory", .Bool { v: folder }), ("modal", .Bool { v: true })]
     if !kinds.is_empty() { o.push(("filters", filters(kinds))) }
-    dialog("OpenFile", parent, title, move o)
+    dialog(at, "OpenFile", parent, title, move o)
 }
 /// Where to save; the dialog has asked about a file that is there.
-pub fn save(parent: str, title: str, name: str) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } { dialog("SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })]) }
+pub fn save(at: linux_shell.ask.Buses, parent: str, title: str, name: str) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } { dialog(at, "SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })]) }
 
 /// Whether the person wants dark windows. None: nobody says.
 pub fn dark(mut b: dbus.bus.Bus) -> Option<bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {

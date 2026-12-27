@@ -1,0 +1,78 @@
+// In the place of blood/ui_app/core/watched.blood in the Linux app's workspace: the window, with what the desktop tells of the computer. A thread for each bus
+// listens to it and rings the window's bell; the window asks (`App.heed`) and locks.
+//
+// Unlike a Mac, nothing holds the computer awake until the vault is locked: the released app does not hold it either (no inhibitor lock is taken).
+namespace app
+
+struct Heard { events: Vec<ui_shell.lock_on.Event> = [], over: bool = false }
+
+struct Ears { at: linux_shell.ask.Buses, which: linux_shell.ask.Which, heard: std.sync.Shared<std.sync.Mutex<Heard>>, bell: Option<ui_shell.bell.Bell> }
+
+shareable extern service Look {
+    priv fn set_look(bits: u64) -> u64 = "blood_linux_set_look"
+    priv fn set_symbols(path: [u8]) -> u64 = "blood_linux_set_symbols"
+}
+
+/// Until the app ends, or its bus does.
+fn hear(move e: Ears) needs { std.os.Libc, std.sys.Net, std.sys.Clock, Look } {
+    let Ears { at, which, heard, bell } = move e
+    {
+        if move linux_shell.session.listen(at, which) is .Some(x) {
+            let (b, mine) = move x
+            if which == .Session { let _ = linux_shell.portal.listen(mut b); tell_look(linux_shell.portal.dark(mut b)) }
+            loop {
+                let m = match move try b.next(1000) { .Ok(m) => m, .Err(_) => break }
+                if std.sync.Shared.with_mutex<Heard, bool>(heard, |mut h: Heard| -> bool { h.over }) { break }
+                let .Some(s) = m else { continue }
+                if which == .Session { if linux_shell.portal.changed(s) is .Some(d) { tell_look(.Some(d)); continue } }
+                let .Some(what) = linux_shell.session.meaning(s, mine) else { continue }
+                let ev: ui_shell.lock_on.Event = match what { .Sleep => .Sleep, .OtherAccount => .OtherAccount, .ScreenLocked => .ScreenLocked }
+                std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| h.events.push(ev))
+                ui_shell.bell.ring(bell)
+            }
+            b.close()
+        }
+    }
+    std.sync.Shared.release_mutex<Heard>(move heard)
+}
+fn tell_look(dark: Option<bool>) needs { Look } { if dark is .Some(d) { let _ = Look.set_look(if d { 1 } else { 0 }) } }
+
+layer Desktop(heard: std.sync.Shared<std.sync.Mutex<Heard>>): app.notices.Notices {
+    fn next() -> Option<ui_shell.lock_on.Event> {
+        std.sync.Shared.with_mutex<Heard, Option<ui_shell.lock_on.Event>>(heard, |mut h: Heard| -> Option<ui_shell.lock_on.Event> { if h.events.is_empty() { .None } else { try { .Some(h.events.remove(0)?) } catch { _ => .None } } })
+    }
+}
+
+fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Net, std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    provide { Look, app.host_linux.Opener, std.sys.Threads.Live } {
+        let at = app.host_linux.places()
+        // The look is asked before the window opens, so that it does not open light and turn dark.
+        if move linux_shell.ask.bus(at.buses, .Session) is .Some(b) { let c = move b; tell_look(linux_shell.portal.dark(mut c)); c.close() }
+        if !at.res.is_empty() { let _ = Look.set_symbols(std.bytes.of_str("${at.res}/symbols.otf")) }
+        let heard = std.sync.Shared.new_mutex<Heard>(Heard {})
+        for which in [linux_shell.ask.Which.System, .Session] {
+            match move std.sys.Thread.spawn(Ears { at: at.buses.clone(), which, heard: heard.share(), bell }, std.sys.Thread.Options { name: .Some("vulti-ears") }, { move e => hear(move e) }) {
+                .Ok(t) => app.host_linux.on_its_own(move t)
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Ears { heard, .. } = move arg; std.sync.Shared.release_mutex<Heard>(move heard) }
+            }
+        }
+        let desk = std.sync.Shared.new_mutex<app.host_linux.Desk>(app.host_linux.Desk {})
+        let line = std.sync.Shared.new<std.sync.Channel<app.host_linux.Asked>>(std.sync.Channel.new<app.host_linux.Asked>(0))
+        let own = if folder.is_empty() { at.own.clone() } else { folder.clone() }
+        for _ in 0..app.host_linux.HANDS {
+            match move std.sys.Thread.spawn(app.host_linux.Hand { line: line.share(), desk: desk.share(), bell, root: own.clone(), data: at.data.clone(), buses: at.buses.clone() }, std.sys.Thread.Options { name: .Some("vulti-ask") }, { move h => app.host_linux.work(move h) }) {
+                .Ok(t) => app.host_linux.on_its_own(move t)
+                .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let app.host_linux.Hand { line, desk, .. } = move arg; app.host_linux.let_go(move line, move desk) }
+            }
+        }
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        let code = provide { app.host_linux.Linux(line, desk, app.host_linux.Places { own: own.clone(), res: at.res.clone(), home: at.home.clone(), data: at.data.clone(), buses: at.buses.clone() }, table), Desktop(heard) } { window(bell, .None, own) }
+        std.sync.Shared.with_mutex<Heard, ()>(heard, |mut h: Heard| { h.over = true })
+        std.sync.Shared.release_mutex<Heard>(move heard)
+        // The threads end with it, but for one whose dialog stands open: that one ends with the program.
+        line.with({ c => std.sync.Channel.close(c) })
+        app.host_linux.let_go(move line, move desk)
+        std.sync.Shared.release_mutex<app.host.Table>(move table)
+        code
+    }
+}
