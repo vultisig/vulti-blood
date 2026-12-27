@@ -68,4 +68,6 @@ for h in agent; do
     (cd "$here/../helpers/$h" && ls *.blood | grep -v -e seam -e _tests -e '^package' | xargs tar -cf -) | tar -xf - -C "$to/app/$h"
 done
 for p in "$@"; do patch -s -d "$to/app" -p1 < "$p"; done
+# One small sort in the place of std's, which is made anew for each of the app's 125 calls: half a megabyte.
+python3 "$here/tidy.py" "$to/app"
 echo 'Workspace { members: ["pkg/abi", "pkg/verify", "pkg/image", "pkg/ui", "pkg/ui/app", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/tokens", "pkg/objc", "pkg/cbor", "shell/ui_shell", "shell/ui_keys", "blood/xchacha", "blood/mlkem", "blood/net/*", "app"] }' > "$to/workspace.blood"

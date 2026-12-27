@@ -1,0 +1,59 @@
+// One small sort for the app's own lists, in the place of std's `sort_by` (tidy.py puts it there). std's is made anew for each closure,
+// about 11 kB each time: a sort of its own for short lists, for long ones and for lists that are nearly in order. This one is a few hundred bytes for
+// each and does the same: stable, so that for one order there is one answer.
+namespace tidy
+
+/// Sorts `xs` by `cmp`; equal items stay in their order. Numbers of places are merged, from runs of one; items move once, at the end.
+@overflow(wrap)
+pub fn by<T>(mut xs: [T], cmp: |T, T| -> std.Ordering) {
+    let n = xs.len
+    if n < 2 { return }
+    let w = places(n)
+    let from: u64 = 0
+    let size: u64 = 1
+    while size < n {
+        let to = n - from
+        let lo: u64 = 0
+        while lo < n {
+            let mid = std.num.min(lo + size, n)
+            let hi = std.num.min(mid + size, n)
+            let (i, j, k) = (lo, mid, lo)
+            // First the last of the left run against the first of the right: two runs in order stay as they are.
+            let first = true
+            while i < mid && j < hi {
+                let l = if first { mid - 1 } else { i }
+                let less = cmp(xs[w[from + j].to_u64()], xs[w[from + l].to_u64()]) is .Less
+                if first { if !less { break }; first = false; continue }
+                if less { w[to + k] = w[from + j]; j = j + 1 } else { w[to + k] = w[from + i]; i = i + 1 }
+                k = k + 1
+            }
+            rest(mut w, from + i, to + k, mid - i)
+            rest(mut w, from + j, to + k + (mid - i), hi - j)
+            lo = hi
+        }
+        from = to
+        size = size * 2
+    }
+    for i in 0..n {
+        let at = i
+        loop {
+            let next = w[from + at].to_u64()
+            w[from + at] = at.to_u32()
+            if next == i || next == at { break }
+            xs.swap(at, next)
+            at = next
+        }
+    }
+}
+
+/// 0, 1, 2 and so on to `n`, and room for as many.
+@inline(never)
+fn places(n: u64) -> Vec<u32> {
+    let w: Vec<u32> = Vec.with_capacity(2 * n)
+    for i in 0..n { w.push(i.to_u32()) }
+    for _ in 0..n { w.push(0) }
+    w
+}
+
+@inline(never)
+fn rest(mut w: [u32], at: u64, to: u64, n: u64) { for i in 0..n { w[to + i] = w[at + i] } }
