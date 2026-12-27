@@ -166,8 +166,9 @@ fn new_password(q: Vec<str>) -> std.bytes.Bytes needs { key_shares.Vc, std.sys.R
 /// What goes into the page's form, as the tools give it: rotation, form, username, current, new, and a code if there is one.
 fn fill_of(b: [u8]) -> Option<app.browser.Fill> {
     let f = app.agents.fields_of(b)?
+    defer app.agents.wipe_all(mut f)
     if f.len() < 5 { return .None }
-    .Some(app.browser.Fill { rotation: f[0].clone(), form: f[1].clone(), username: f[2].clone(), current: f[3].clone(), new: if f[4].is_empty() { .None } else { .Some(f[4].clone()) }, code: if f.len() > 5 { .Some(f[5].clone()) } else { .None } })
+    .Some(app.browser.Fill { rotation: f[0].clone(), form: f[1].clone(), username: f[2].clone(), current: vault.text.own(f[3]), new: if f[4].is_empty() { .None } else { .Some(vault.text.own(f[4])) }, code: if f.len() > 5 { .Some(vault.text.own(f[5])) } else { .None } })
 }
 
 // ------------------------------------------------------------- the questions

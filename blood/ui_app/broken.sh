@@ -392,6 +392,12 @@ wipe: an agent's login keeps its file's name~app/core/agent_host.blood~s/defer a
 wipe: the panel's password goes through a list~app/core/fill_panel.blood~s/part(mut b, "value", p.value)/for x in [p.value.clone()] { part(mut b, "value", x) }/~a wipe leaves nothing
 wipe: an event nobody waits for, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; c.zeroize() }/for b in events { let c = b; c.zeroize() }/~a wipe leaves nothing
 wipe: an event that landed, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; if/for b in events { let c = b; if/~a wipe leaves nothing
+wipe: an agent's password, a copy of it~app/core/agent_host.blood~s/if n == 0 { word(mut b, e.password) } else { word(mut b, e.password_history\[n - 1\].password) }/word(mut b, if n == 0 { e.password } else { e.password_history[n - 1].password })/~a wipe leaves nothing
+wipe: the fields of a page's fill stay~app/screens/d_agent.blood~s/^    defer app.agents.wipe_all(mut f)$//~a wipe leaves nothing
+wipe: a card's holder stays~app/screens/d_browser.blood~s/ std.text.zeroize(mut k.holder) }/ }/~a wipe leaves nothing
+wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    defer .*$//~a wipe leaves nothing
+wipe: a note's letters stay after its title~app/core/note_text.blood~/^fn title_in(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
+wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^pub fn pictures(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
 check: the restored vault's is not kept~app/groups/sharing.blood~s/.Ok(alone) => { app.device.Keys.keep(); /.Ok(alone) => { /~slow:a vault restored from its backup, its code and its picture, by the screens
 check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left

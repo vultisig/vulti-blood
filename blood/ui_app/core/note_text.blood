@@ -51,6 +51,8 @@ pub const STEP: u32 = 21
 pub const BOX: u32 = 16
 
 pub fn units(s: str) -> Vec<u16> { std.utf16.utf8_to_utf16(s) }
+/// Whoever has made units of a note wipes them.
+fn forget(mut t: Vec<u16>) { std.mem.volatile_zero_slice(mut t); t.clear() }
 pub fn text(u: [u16]) -> str { std.utf16.utf16_to_utf8_lossy(u) }
 
 // ------------------------------------------------------------- the letters
@@ -604,6 +606,7 @@ pub fn title(s: str) -> str {
 /// Of one line.
 fn title_in(s: str) -> str {
     let t = units(s)
+    defer forget(mut t)
     let at: u64 = 0
     while at < t.len() {
         let end = at
@@ -612,22 +615,32 @@ fn title_in(s: str) -> str {
         at = end + 1
         if from == to || is_fence(t, from, to) || is_rule(t, from, to) { continue }
         if mark_of(t, from, to) is .Some(m) { from = m.end }
-        let out: Vec<u16> = []
+        // Each with all the room it needs: one that grows gives its smaller blocks back as they are.
+        let out: Vec<u16> = Vec.with_capacity(to - from + 1)
+        defer forget(mut out)
         let i = from
         while i < to {
             if t[i] == 33 && i + 1 < to && t[i + 1] == OPEN { if link_of(t, i + 1, to, true) is .Some((_, _, e)) { i = e; continue } }
             out.push(t[i])
             i += 1
         }
-        let bare_: Vec<u16> = []
+        let bare_: Vec<u16> = Vec.with_capacity(out.len() + 1)
+        defer forget(mut bare_)
         i = 0
         while i < out.len() {
             if out[i] == OPEN && !(i > 0 && out[i - 1] == 33) { if link_of(out, i, out.len(), false) is .Some((label, _, e)) { for u in out[i + 1..label] { bare_.push(u) }; i = e; continue } }
             bare_.push(out[i])
             i += 1
         }
-        let words = text(bare_).replace("**", "").replace("__", "").replace("~~", "").replace("`", "").replace("|", " ")
-        let line = ""
+        let words = text(bare_)
+        defer std.text.zeroize(mut words)
+        for (mark, by) in [("**", ""), ("__", ""), ("~~", ""), ("`", ""), ("|", " ")] {
+            let next = words.replace(mark, by)
+            let old = std.mem.replace(mut words, move next)
+            std.text.zeroize(mut old)
+        }
+        let line = std.text.with_capacity(words.len() + 1)
+        defer std.text.zeroize(mut line)
         let gap = false
         for c in words.chars() { if std.text.is_whitespace(c) { gap = true } else { if gap && !line.is_empty() { line.push(" ") }; gap = false; std.text.push_char(mut line, c) } }
         let only = true
@@ -679,6 +692,7 @@ pub fn under(t: str, notes: str) -> str {
 /// The file entries of the pictures it shows, in their order.
 pub fn pictures(s: str) -> Vec<str> {
     let t = units(s)
+    defer forget(mut t)
     let out: Vec<str> = []
     let at: u64 = 0
     while at < t.len() { let l = line_from(t, at); if picture_of(t, l.from, l.to) is .Some((i, n)) { out.push(text(t[i..i + n])) }; at = l.next }
