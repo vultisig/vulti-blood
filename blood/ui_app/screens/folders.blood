@@ -63,12 +63,12 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
             }
             for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
-                if n > 0 { app.look.rule(mut v, "over-folder$n", c) }
+                if n > 0 { app.look.rule(mut v, "over-folder-${t.folders[n].0}", c) }
                 folder_row(s, mut v, n, c)
             }
             for n in 0..std.num.min(t.files.len(), FILES_MOST) {
                 if t.files[n] >= s.open.contents.entries.len() { continue }
-                if n > 0 || !t.folders.is_empty() { app.look.rule(mut v, "over-file${t.files[n]}", c) }
+                if n > 0 || !t.folders.is_empty() { app.look.rule(mut v, "over-file-${s.open.contents.entries[t.files[n]].id}", c) }
                 file_row(s, mut v, t.files[n], c)
             }
         }
@@ -79,7 +79,8 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     let (path, held) = s.items.tree.folders[n]
     let name = app.b.leaf(path)
     let count = s.words.count(held, "{0} items", [])
-    v.row("folder$n", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
+    // By its path and a file by its id, never by its place: a drag stays with the row it began on when the list changes.
+    v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             app.look.symbol(mut v, "sign", "folder.fill", 14.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
@@ -96,7 +97,7 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
 fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     let (sign, one, two) = if e.file is .Some(f) { ("doc", f.label.clone(), s.file_summary(f)) } else if e.item is .Some(it) { let t = app.listing.item_title(it, s.words); (item_symbol(it.kind).clone(), t.0, t.1) } else { return }
-    v.row("file$i", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
+    v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
             app.look.symbol(mut v, "sign", sign, 14.0, c.soft)
             two_lines(mut v, one, two, s.room(130.0), c)

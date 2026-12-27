@@ -47,7 +47,11 @@ fn on_row(mut s: App, move msg: RowMsg) {
         }
         .Gone => s.items.rows.menu = .None
         .Share { id, on } => app.sharing.begin(mut s, .Give { member: "", give: .Entry { id, on } })
-        .Carry { id, x, y } => { if s.entry(id) is .Some(i) { if folder_of(s.open.contents.entries[i]).is_some() { s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y } } }
+        .Carry { id, x, y } => {
+            // One at a time: what is held stays what is let go.
+            if !s.items.rows.carry.is_empty() && s.items.rows.carry != id { return }
+            if s.entry(id) is .Some(i) { if folder_of(s.open.contents.entries[i]).is_some() { s.items.rows.carry = id; s.items.rows.at_x = x; s.items.rows.at_y = y } }
+        }
         .Over { path } => s.items.rows.over = path
         .Drop { item, path } => {
             s.items.rows.over = .None
@@ -142,7 +146,7 @@ fn menu_row(s: App, mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.loo
         if of is .Entry { id } {
             v.on_drag { e => match e.kind {
                 .Move => if std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM { .Some(Msg.Items { msg: .Row { msg: .Carry { id: id.clone(), x: e.x, y: e.y } } }) } else { .None }
-                .Start => .None
+                // The start too: a drag whose row went while it was held may never have ended.
                 _ => .Some(Msg.Items { msg: .Row { msg: .End } })
             } }
         }
