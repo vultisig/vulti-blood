@@ -206,11 +206,11 @@ test "the extension's two copies are exactly the bundle's, written when they dif
         std.sys.Fs.make_dir_all("$support/Arc/User Data")?
         std.sys.Fs.make_dir_all("$support/Firefox")?
         assert app.extension.hosts(from, support, "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host") == 3
-        let c = std.sys.Fs.read_text("$support/Google/Chrome/NativeMessagingHosts/com.vulti.blood.host.json")?
+        let c = std.sys.Fs.read_text("$support/Google/Chrome/NativeMessagingHosts/${app.own_name.HOST}.json")?
         // sha256(00 01 .. 0f) is be45cb26…, in letters.
         assert c.contains("\"allowed_origins\": [\"chrome-extension://loefmlcgaflpdglnioldmgafiicodacf/\"]") || c.contains("chrome-extension://${app.extension.chrome_id(std.bytes.of_str(MANIFEST)) ?? ""}/")
-        assert c.contains("\"path\": \"/A/Vulti Blood.app/Contents/MacOS/vulti-native-host\"") && c.contains("\"name\": \"com.vulti.blood.host\"")
-        assert std.sys.Fs.read_text("$support/Mozilla/NativeMessagingHosts/com.vulti.blood.host.json")?.contains("\"allowed_extensions\": [\"vulti-blood@vulti.app\"]")
+        assert c.contains("\"path\": \"/A/Vulti Blood.app/Contents/MacOS/vulti-native-host\"") && c.contains("\"name\": \"${app.own_name.HOST}\"")
+        assert std.sys.Fs.read_text("$support/Mozilla/NativeMessagingHosts/${app.own_name.HOST}.json")?.contains("\"allowed_extensions\": [\"vulti-blood@vulti.app\"]")
         assert !(std.sys.Fs.exists("$support/Vivaldi")?)
     }
     // The real extension's key gives the id that the Swift has written down (BrowserService.swift:16).

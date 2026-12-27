@@ -544,6 +544,7 @@ pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         app.toggle(s, mut v, "on", s.t("SSH agent"), s.system.ssh.on, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         app.look.wrap(mut v, "what", s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), app.look.SMALL, c.soft)
         if !s.system.ssh.on { return }
+        taken_line(s, mut v, c)
         v.col("config", ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
             app.look.say(mut v, "t", s.t("Add to ~/.ssh/config"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
             v.text_box("lines", config_lines(s), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.SMALL, ui.FACE_MONO), color: .Some(c.text) }))

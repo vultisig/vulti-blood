@@ -24,7 +24,7 @@ late dns-sd -L "Blood. é one" $type local. >apple-look 2>&1
 sleep 9
 kill "$two" 2>/dev/null
 wait $p1 $p2 $p3
-sleep 1
+sleep 3
 kill $pids 2>/dev/null; wait 2>/dev/null
 bad=0
 want() { if grep -q -- "$2" "$1"; then echo "ok      $3"; else echo "FAILED  $3 (no \"$2\" in $1)"; bad=1; fi; }

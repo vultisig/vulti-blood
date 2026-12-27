@@ -19,8 +19,7 @@ fn told(t: str) -> app.host.Said { if t.is_empty() { .No } else { .Text { text: 
 
 /// `store.quickSecrets`: what the app shares with its AutoFill extension. Its names are this app's own, never the real
 /// one's (reports/handoff/mac/APP-IDENTITY.md); the group is what the bundle was signed for, none in a build without one.
-const SHARED: str = "org.vulti.blood.shared"
-fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { ui_shell.keychain.Store { service: SHARED.clone(), group: ui_shell.app.info("VultiSharedKeychainGroup") ?? "" } }
+fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { ui_shell.keychain.Store { service: app.own_name.SHARED.clone(), group: app.own_name.group(ui_shell.app.info("VultiSharedKeychainGroup")) } }
 
 /// `CLOCK_MONOTONIC_RAW`: it runs in sleep too, and no date changes it.
 const MONOTONIC_RAW: i32 = 4
@@ -29,7 +28,7 @@ extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_n
 /// `support`: the app's own folder. `temp`: this account's own temporary folder; "" when macOS names none, and then
 /// nothing decrypted is written. `inside`: the bundle's Contents; "" outside one. `library`: ~/Library/Application Support.
 pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move support: str, move library: str, move temp: str, move inside: str): app.host.Host needs {
-    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.reminder.Notices,
+    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
     ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.keychain.Items, Clock
 } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {

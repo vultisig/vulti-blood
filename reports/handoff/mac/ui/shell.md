@@ -120,14 +120,15 @@ grep -o "[\$_a-zA-Z0-9]*SecureEnclaveO4P256O7SigningO10PrivateKeyV[a-zA-Z0-9_]*"
 mac/ui-shell/bundle.sh --exe $P --out target/ui-shell/app --name "Vulti Blood Probe" --id org.vulti.blood.probe --sign <certificate hash>
 A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 "$A" keychain; "$A" enclave; "$A" login; "$A" app
-"$A" group 243DQ8379V.org.vulti.blood.shared     # an empty file is written there and removed
+"$A" group 243DQ8379V.org.vulti.blood.screens.shared     # an empty file is written there and removed
 ```
 
 - The script ends with five checks, each "yes". It installs and registers nothing, and refuses the real app's id, name and team, an Applications folder, and a folder that is not its own.
 - Running the program registers the bundle with Launch Services, by its path too (seen in `shell-mac-2.md`). Afterwards: `lsregister -u <the .app>`.
-- For the real screens, later: `--exe` is their program, without `--name` and `--id`; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. `mac/ui-shell/helpers.sh` makes those two.
+- **For the app of the screens: always `--screens`, never a name or an id by hand.** It is then "Vulti Blood Screens", `org.vulti.blood.screens`, with a folder, sockets, keychain items, app group, settings, login item and browsers' host of
+  those names, all from one file, `blood/ui_app/core/own_name.blood`. In a bundle of any other id the program says so and ends (code 3) before it touches anything. `--exe` is their program; add `--words`, `--core`, `--icon`, and `--helper` for each of the two programs of `blood/helpers`. `mac/ui-shell/helpers.sh --folder "Vulti Blood Screens"` makes those two; `--screens` refuses helpers made for another folder.
 - **`--extension` takes the folder `extension/` of vultisig/vulti and makes the copy the experiment's own:** the id `giombcnemgpojlaibciioemelcgpcjmm` (Firefox: `vulti-blood@vulti.app`), the
-  host `com.vulti.blood.host`, the name "Vulti Blood". The script takes the bundle away again if the real app's host or ids are anywhere in it. **A bundle made before this has the real extension's key and host: do not load
+  host `com.vulti.blood.screens.host`, the name "Vulti Blood Screens". The id is the first experiment app's too, so a browser holds one of the two extensions at a time. The script takes the bundle away again if the real app's host or ids are anywhere in it. **A bundle made before this has the real extension's key and host: do not load
   its extension in a browser, and remove it from any browser that has it.** `mac/ui-shell/extension/test.sh <extension>` shows that the check can fail.
 - **`--links` makes the app claim `otpauth:` links. Leave it out unless the owner asks for it:** the released app claims them too, and once Vulti Blood was opened macOS may hand them to it. After a trial with it, or if a bundle of main `0a0f7032` was opened: `lsregister -u <the .app>`, then `open 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP'` must open what it opened before. Say so if not.
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
@@ -136,7 +137,7 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
 `first-build-signed.md`; **do not make one without the owner**), add `--profile FILE`, then:
 
 ```sh
-G=243DQ8379V.org.vulti.blood.shared
+G=243DQ8379V.org.vulti.blood.screens.shared
 "$A" keychain $G; "$A" keychain; "$A" cosigner; "$A" enclave-kept $G
 ```
 
@@ -199,7 +200,7 @@ result: they were checked against headers I wrote from memory, not Apple's.
 ```sh
 python3 - <<'PY'
 import os, socket, struct
-p = os.path.expanduser("~/Library/Group Containers/243DQ8379V.org.vulti.blood.shared/safari-probe.sock")
+p = os.path.expanduser("~/Library/Group Containers/243DQ8379V.org.vulti.blood.screens.shared/safari-probe.sock")
 if os.path.exists(p): os.unlink(p)
 s = socket.socket(socket.AF_UNIX); s.bind(p); s.listen(1); s.settimeout(120)
 c, _ = s.accept(); n = struct.unpack("<I", c.recv(4))[0]; print("asked:", c.recv(n) == b'{"type":"probe"}')
@@ -208,7 +209,7 @@ PY
 ```
 
 **AutoFill: the real one now** (a person, and two profiles that only the owner can have made: for `org.vulti.blood.probe`, with the keychain group
-`243DQ8379V.org.vulti.blood.shared`, and for `org.vulti.blood.probe.autofill`, with that group and AutoFill). The rules, the lookup, the passkeys and
+`243DQ8379V.org.vulti.blood.screens.shared`, and for `org.vulti.blood.probe.autofill`, with that group and AutoFill). The rules, the lookup, the passkeys and
 the texts are Blood's; the class in Objective-C asks and shows. It looks in the app group's folder under this Mac's quick key, so a program beside it
 first makes a vault of made-up logins there. **It does nothing where a vault or a slot is already: then stop and say so.** Nothing of the real app is named anywhere.
 
@@ -233,7 +234,7 @@ Vulti Blood Probe in System Settings > General > AutoFill & Passwords, and serve
 | 5 | in the panel: type `bank`, Return | Touch ID, two rows, ada and bob, "bank.com" under each. A click fills; try also Tab and Space, and VoiceOver: "ada, bank.com" |
 | 6 | type `nothing`, Return, six times | "None found. …", and then "Too many tries. Wait 10 minutes." with no Touch ID |
 | 7 | a field with `autocomplete="one-time-code"`, on a page of a host that `/etc/hosts` calls `otp.example` | a code of six digits. If macOS does not offer the provider there, say so |
-| 8 | the same on `half.example` | "Send the code from your other device", a spinner, Cancel. `notifyutil -1 243DQ8379V.org.vulti.blood.shared.codes-out`, started before, ends |
+| 8 | the same on `half.example` | "Send the code from your other device", a spinner, Cancel. `notifyutil -1 243DQ8379V.org.vulti.blood.screens.shared.codes-out`, started before, ends |
 | 9 | make a passkey on webauthn.io with a made-up name, provider Vulti Blood Probe; then sign in with it | "Save a passkey", Site, Account; Return saves after Touch ID; the site takes it. Signing in asks once and works. Then making it again under the same name is refused |
 | 10 | macOS in German for one of them | the panel in German |
 | 11 | a picture of 1, 5 and 8, light and dark, beside the Swift app's if it is there | nothing cut off, the rows scroll, 16 points at the sides |
@@ -258,7 +259,7 @@ $K/ui-keys-probe open        # Blood, through the small Swift file, opens them
 $K/ui-keys-probe make        # and the other way round
 $K/vulti-real-keys open
 $K/ui-keys-probe open-touch  # a person: one touch for the quick key and the SSH key
-d=$(mktemp -d); G=243DQ8379V.org.vulti.blood.shared
+d=$(mktemp -d); G=243DQ8379V.org.vulti.blood.screens.shared
 $K/ui-keys-probe move $d $G  # last, since it takes the quick key away from where `make` put it
 $K/vulti-real-keys moved $G
 $K/vulti-real-keys clean     # first: these are its own, and only it can delete them without a profile
@@ -288,6 +289,30 @@ echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | "$M/vulti-mcp"; wait
 - Before the last line, try a stranger: `echo hello | nc -U "$D/agent.sock"` must come back at once, and the door must go on waiting.
 - Clean up: `rm -r "$D"`. **Do not use the folder `Vulti Blood`:** the Swift experiment app's own sockets are in it.
 
+## 8. The screens app beside the first Vulti Blood
+
+Answers finding 1 of `screens-mac.md`. Leave the signed "Vulti Blood" running all the time, with its SSH agent on; nothing here may disturb it. Without `isolation.diff`. Test vault alone. **Before the first start, read `own_name.blood` and
+the bundle's Info.plist, and start it only if both say `screens`.**
+
+```sh
+mac/ui-shell/helpers.sh --folder "Vulti Blood Screens"
+mac/ui-shell/bundle.sh --screens --exe <vulti-ui> --out target/ui-shell/app --sign <certificate hash> --words <vulti>/i18n/words \
+  --helper target/ui-shell/helpers/vulti-mcp --helper target/ui-shell/helpers/vulti-native-host
+A="target/ui-shell/app/Vulti Blood Screens.app/Contents/MacOS/vulti-blood"; O="$HOME/Library/Application Support/Vulti Blood"; N="$O Screens"
+```
+
+| | Do | Must be |
+|---|---|---|
+| 1 | `ls -li "$O"/*.sock` and `shasum` of the browsers' `com.vulti.blood.host.json`, before 2 and after 7 | the same inodes, the same sums |
+| 2 | `"$A" window <test folder>`, unlock, Get once, SSH agent on | `lsof -p` names nothing under `$O/` or `Group Containers/243DQ8379V.org.vulti.blood.shared`; the sockets are in `$N` |
+| 3 | the same command again while it runs | "it runs already", exit 0, the first window comes to the front, its sockets answer still |
+| 4 | quit it. `nc -lU "$N/agent.sock" &`, start it again | the first screen says "Another app already answers your browser, agents or ssh. …"; `nc`'s socket has the same inode after the app's end |
+| 5 | quit it, kill `nc` (its socket stays), start again | no such line; the socket is a new one |
+| 6 | `bundle.sh` with `--name "Vulti Blood Wrong" --id org.vulti.blood.wrong` in place of `--screens`, start that | "this program is for a bundle of the identifier org.vulti.blood.screens …", exit 3, no window, nothing new in `$N` |
+| 7 | SSH agent off, quit | "Vulti Blood Screens" is not in Login Items; the first app still is, if it was |
+
+A window's test folder still holds the vault, as section 6 of `screens.md` says; what is in `$N` are the sockets and the extension's copy.
+
 ## 9. Files, pictures, dates, other programs and macOS's own windows
 
 Do this after section 1. `B` is the bare program, `A` the one in the bundle of section 3.
@@ -299,7 +324,7 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 
 | Probe | Must print | It means |
 |---|---|---|
-| `apple` | "all 54 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
+| `apple` | "all 57 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
 | `jobs` | five times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
 | `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
 | `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |

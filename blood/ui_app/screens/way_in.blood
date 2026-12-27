@@ -39,6 +39,7 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
         if s.has_main { synced_line(s, mut v, c); get_field(s, mut v, c) }
+        app.system.taken_line(s, mut v, c)
         if s.has_main && !s.notice.is_empty() { app.look.hint(mut v, "notice", s.notice, c) }
         v.row("words", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
             if s.has_main { say_button(s, mut v, "unlock", "Unlock", .Word, true, c, .AskUnlock) }

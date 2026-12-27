@@ -1,0 +1,14 @@
+// Everything the app has on a Mac is its own: neither the released app's nor, until the owner says so, the first experiment app's.
+namespace app.own_name_tests
+
+test "no name is the first experiment app's or the released one's, and a group of another app is none" {
+    for n in [app.own_name.NAME, app.own_name.ID, app.own_name.SHARED, app.own_name.HOST] { assert n != "Vulti Blood" && n != "org.vulti.blood" && n != "org.vulti.blood.shared" && n != "com.vulti.blood.host" }
+    assert app.own_name.NAME.starts_with("Vulti Blood") && app.own_name.ID.starts_with("org.vulti.blood") && app.own_name.SHARED == "${app.own_name.ID}.shared" && app.own_name.HOST.starts_with("com.vulti.blood")
+    assert app.own_name.folder("/Users/a") == "/Users/a/Library/Application Support/${app.own_name.NAME}"
+    assert app.own_name.group(.Some("TEAM1.${app.own_name.SHARED}")) == "TEAM1.${app.own_name.SHARED}"
+    for g in ["TEAM1.org.vulti.blood.shared", "TEAM1.org.vulti.shared", app.own_name.SHARED, ".${app.own_name.SHARED}", "TEAM1.x.${app.own_name.SHARED}", "TEAM1.${app.own_name.SHARED}.x", ""] { assert app.own_name.group(.Some(g.clone())) == "" }
+    assert app.own_name.group(.None) == ""
+    assert app.own_name.may_start(.Some(app.own_name.ID.clone()))
+    for i in ["org.vulti.blood", "org.vulti.app", "org.vulti.blood.probe", ""] { assert !app.own_name.may_start(.Some(i.clone())) }
+    assert !app.own_name.may_start(.None)
+}

@@ -6,12 +6,13 @@
 
 key.pub is the public half of a key made for this alone (2026-12-26). A browser makes the extension's id of it. The private half was
 never written down: it would only be needed to publish the extension, which is not meant to happen.
-blood/ui_app/core/extension.blood has the same host name, and takes the id from the manifest that is made here.
+The host is named in blood/ui_app/core/own_name.blood, and blood/ui_app/core/extension.blood takes the id from the manifest that is made here.
 """
 import base64, hashlib, json, re, shutil, sys
 from pathlib import Path
 
-HOST = "com.vulti.blood.host"
+OWN = Path(__file__).parents[3] / "blood/ui_app/core/own_name.blood"
+HOST, NAME = [re.search(rf'(?m)^pub const {n}: str = "([A-Za-z0-9. ]+)"$', OWN.read_text())[1] for n in ("HOST", "NAME")]
 KEY = (Path(__file__).parent / "key.pub").read_text().strip()
 # The real app's, at 3f6bfc16: BrowserService.swift 13 to 25, extension/manifest.json and background.js.
 REAL_HOST = "com.vulti.host"
@@ -44,8 +45,8 @@ def make(src, to):
     if js.count(REAL_LINE) != 1 or js.count(REAL_HOST) != 1:
         die("background.js does not name its host where this expects it: look at it, and mend this script")
     shutil.copytree(src, to, ignore=shutil.ignore_patterns(".DS_Store"))
-    m["key"], m["name"] = KEY, "Vulti Blood"
-    m.setdefault("action", {})["default_title"] = "Vulti Blood"
+    m["key"], m["name"] = KEY, NAME
+    m.setdefault("action", {})["default_title"] = NAME
     # The add-on's id for Firefox is put in by the app when it installs the copy.
     (to / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n")
     (to / "background.js").write_text(js.replace(REAL_LINE, OUR_LINE))

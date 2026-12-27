@@ -1,0 +1,21 @@
+#!/bin/sh
+# bundle.sh --screens: the app of the screens has its own name, id, group and helpers. Needs no Mac.
+#   mac/ui-shell/screens-test.sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
+name=$("$here/own-name.sh" NAME); id=$("$here/own-name.sh" ID); shared=$("$here/own-name.sh" SHARED); bad=0
+printf 'program' > "$w/exe"; mkdir "$w/ours" "$w/theirs"
+printf 'x%s\0y' "/Library/Application Support/$name" > "$w/ours/vulti-mcp"; printf 'x%s\0y' "/Library/Application Support/Vulti Blood" > "$w/theirs/vulti-mcp"
+make() { o=$1; shift; "$here/bundle.sh" --exe "$w/exe" --out "$w/$o" --no-sign "$@" > "$w/said" 2>&1; }
+yes() { if "$@"; then echo "$what: yes"; else echo "$what: NO"; bad=1; fi; }
+no() { if "$@"; then echo "$what: NOT REFUSED"; bad=1; else echo "$what: refused"; fi; }
+what="the bundle is made"; yes make good --screens --helper "$w/ours/vulti-mcp"
+what="its name, id and group are its own"; yes python3 - "$w/good/$name.app/Contents/Info.plist" "$name" "$id" "243DQ8379V.$shared" <<'P'
+import plistlib, sys
+p = plistlib.load(open(sys.argv[1], "rb"))
+sys.exit(not ([p["CFBundleName"], p["CFBundleDisplayName"], p["CFBundleIdentifier"], p["VultiAppGroup"], p["VultiSharedKeychainGroup"]] == [sys.argv[2], *sys.argv[2:]] + [sys.argv[4]]))
+P
+what="a helper that talks to another app's folder"; no make theirs --screens --helper "$w/theirs/vulti-mcp"
+what="another id"; no make id --screens --id org.vulti.blood
+what="another name"; no make name --screens --name "Vulti Blood"
+exit $bad

@@ -3,7 +3,7 @@ namespace ui_shell.named
 
 /// Class, method, and whether it is the class's own: the names of Apple's that were written from memory for section 9. One
 /// that is missing would end the app where it is called.
-pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 54] = [
+pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 57] = [
     (c"NSOpenPanel", c"beginSheetModalForWindow:completionHandler:", false), (c"NSOpenPanel", c"beginWithCompletionHandler:", false),
     (c"NSOpenPanel", c"setAllowedContentTypes:", false), (c"NSSavePanel", c"setNameFieldStringValue:", false), (c"UTType", c"typeWithIdentifier:", true),
     (c"NSURL", c"bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error:", false),
@@ -22,6 +22,7 @@ pub const ASKED: [(std.ffi.CStr, std.ffi.CStr, bool); 54] = [
     (c"ASCredentialIdentityStore", c"removeAllCredentialIdentitiesWithCompletion:", false), (c"ASCredentialIdentityStore", c"getCredentialIdentitiesForService:credentialIdentityTypes:completionHandler:", false),
     (c"ASPasskeyCredentialIdentity", c"initWithRelyingPartyIdentifier:userName:credentialID:userHandle:recordIdentifier:", false),
     (c"ASOneTimeCodeCredentialIdentity", c"initWithServiceIdentifier:label:recordIdentifier:", false), (c"ASCredentialServiceIdentifier", c"initWithIdentifier:type:", false),
+    (c"NSCalendar", c"components:fromDate:toDate:options:", false), (c"NSCalendar", c"dateByAddingUnit:value:toDate:options:", false), (c"NSDateComponents", c"weekOfMonth", false),
     (c"NSRelativeDateTimeFormatter", c"localizedStringForDate:relativeToDate:", false), (c"NSRelativeDateTimeFormatter", c"setDateTimeStyle:", false), (c"NSByteCountFormatter", c"stringFromByteCount:countStyle:", true),
     (c"NSHost", c"localizedName", false), (c"NSSharingServicePicker", c"showRelativeToRect:ofView:preferredEdge:", false), (c"NSSharingServicePicker", c"setDelegate:", false), (c"NSSharingServicePicker", c"close", false), (c"NSItemProvider", c"initWithItem:typeIdentifier:", false),
     (c"QLPreviewPanel", c"sharedPreviewPanel", true), (c"PHPickerConfiguration", c"setPreferredAssetRepresentationMode:", false), (c"PHPickerFilter", c"imagesFilter", true),

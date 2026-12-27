@@ -3,8 +3,7 @@
 // (blood/ui_app/on_mac/host_mac.blood), in the group that the extension's Info.plist names.
 namespace app.fill_ext
 
-const SHARED: str = "org.vulti.blood.shared"
-fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { ui_shell.keychain.Store { service: SHARED.clone(), group: ui_shell.app.info("VultiSharedKeychainGroup") ?? "" } }
+fn shared() -> ui_shell.keychain.Store needs { ui_shell.app.Mac, ui_shell.cf.Sys } { ui_shell.keychain.Store { service: app.own_name.SHARED.clone(), group: app.own_name.group(ui_shell.app.info("VultiSharedKeychainGroup")) } }
 
 /// `CLOCK_MONOTONIC_RAW`, as the app's.
 const MONOTONIC_RAW: i32 = 4

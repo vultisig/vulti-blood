@@ -1,0 +1,26 @@
+// **The one setting of what this app is on a Mac.** Its folder, sockets, keychain items, app group, login item, settings and browsers' host all have these
+// names, so that it touches nothing of the first experiment app ("Vulti Blood", org.vulti.blood), which the owner runs beside it, and nothing of the
+// released one (reports/handoff/mac/APP-IDENTITY.md; reports/handoff/mac/ui/screens-mac.md, finding 1).
+//
+// mac/ui-shell/bundle.sh, helpers.sh, extension/own.py and extensions/build.sh read them from here. On the day the owner says that this app replaces the
+// first one, these four lines become "Vulti Blood", "org.vulti.blood", "org.vulti.blood.shared" and "com.vulti.blood.host", and nothing else changes.
+namespace app.own_name
+
+pub const NAME: str = "Vulti Blood Screens"
+pub const ID: str = "org.vulti.blood.screens"
+pub const SHARED: str = "org.vulti.blood.screens.shared"
+pub const HOST: str = "com.vulti.blood.screens.host"
+
+/// Its folder in ~/Library/Application Support.
+pub fn folder(home: str) -> str { "$home/Library/Application Support/$NAME" }
+
+/// `group` as the bundle names it, if it is this app's (`<team>.$SHARED`); "" for any other: then all lies in the app's own folder and keychain.
+pub fn group(named: Option<str>) -> str {
+    let .Some(g) = named else { return "" }
+    let dot = g.find(".") ?? return ""
+    if dot > 0 && g[dot + 1..] == SHARED { g.clone() } else { "" }
+}
+
+/// Whether a program in a bundle of the identifier `id` may start. macOS keeps the settings and the login item by the bundle's identifier, whatever stands
+/// above: in another app's bundle it would change that app's.
+pub fn may_start(id: Option<str>) -> bool { if id is .Some(i) { i == ID } else { false } }

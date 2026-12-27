@@ -1,6 +1,6 @@
 // Where the app's files lie on a Mac: exactly where the Swift app's do (reports/ui/shell-keychain-and-files.md), in the experiment's own folders. The app's
 // names stay as they are. The main vault's files, `main/x`, and the stores of a locked lookup are in the folder of the app group, which the AutoFill extension
-// reads too; all else is in the app's own, ~/Library/Application Support/Vulti Blood. One layer for both programs.
+// reads too; all else is in the app's own (`app.own_name.folder`). One layer for both programs.
 namespace app.places
 
 @derive(Copy, Eq, Show) pub enum Side { Own, Group }

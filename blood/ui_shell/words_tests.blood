@@ -11,6 +11,75 @@ layer Words.At(zone: i64, move computer: Option<str>, move account: str, move fu
     fn full_name() -> str { full.clone() }
 }
 
+/// Days since 1970 to a Gregorian year, month and day, and back.
+fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, doy - (153 * mp + 2) / 5 + 1)
+}
+fn days_of(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year }
+    let era = y / 400
+    let yoe = y - era * 400
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1
+    era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468
+}
+fn months_back(n: i64, from: i64) -> i64 {
+    let (y, m, d) = civil(from / 86400)
+    let at = y * 12 + m - 1 - n
+    let (year, month) = (at / 12, at % 12 + 1)
+    let long = days_of(if month == 12 { year + 1 } else { year }, if month == 12 { 1 } else { month + 1 }, 1) - days_of(year, month, 1)
+    days_of(year, month, std.num.min(d, long)) * 86400 + from % 86400
+}
+
+/// Gregorian, in UTC, with weeks from Monday.
+layer Plain: Calendar {
+    fn between(now: i64, at: i64) -> [i64; 4] {
+        let months: i64 = 0
+        while months_back(months + 1, now) >= at { months += 1 }
+        let days = (months_back(months, now) - at) / 86400
+        [months / 12, months % 12, days / 7, days % 7]
+    }
+    fn last_second(of: Unit, at: i64) -> i64 {
+        let d = at / 86400
+        let (y, m, _) = civil(d)
+        let next = match of { .Day => d + 1, .Week => d - (d + 3) % 7 + 7, .Month => if m == 12 { days_of(y + 1, 1, 1) } else { days_of(y, m + 1, 1) }, .Year => days_of(y + 1, 1, 1) }
+        next * 86400 - 1
+    }
+    fn back(n: i64, of: Unit, from: i64) -> i64 { match of { .Day => from - n * 86400, .Week => from - n * 604800, .Month => months_back(n, from), .Year => months_back(12 * n, from) } }
+}
+
+test "how long ago is counted as the Swift counts it, not cut off" {
+    provide { Plain } {
+        // 2026-12-27, 06:10 UTC, a Sunday.
+        let now = days_of(2026, 12, 27) * 86400 + 22200
+        assert civil(days_of(2024, 2, 29)) == (2024, 2, 29)
+        // The one that the Mac found: 60 days are two months, for December is counted to its end.
+        assert counted(now - 5184000, now) == months_back(2, now)
+        assert counted(now - 40000000, now) == months_back(12, now)
+        // Days from the end of today: yesterday and the day before, whatever the hour.
+        assert counted(now - 86400, now) == now - 86400
+        assert counted(now - 108000, now) == now - 86400 && counted(now - 108000 - 3600, now) == now - 2 * 86400
+        // Under a day it is hours, though it was yesterday; half is rounded up.
+        assert counted(now - 20 * 3600, now) == now - 20 * 3600
+        assert counted(now - 5400, now) == now - 7200 && counted(now - 5399, now) == now - 3600
+        assert counted(now - 90, now) == now - 120 && counted(now - 89, now) == now - 60
+        assert counted(now - 85800, now) == now - 86400
+        for s in [0i64, 1, 59] { assert counted(now - s, now) == now - s }
+        assert counted(now - 1209600, now) == now - 1209600
+    }
+}
+
+test "an hour and a day have no leading nought, and what is quoted stays" {
+    assert narrow("HH:mm") == "H:mm" && narrow("d. MMM y, HH:mm") == "d. MMM y, H:mm" && narrow("h:mm a") == "h:mm a" && narrow("hh:mm a") == "h:mm a"
+    assert narrow("dd MMM y") == "d MMM y" && narrow("d 'de' MMMM 'dd' y") == "d 'de' MMMM 'dd' y" && narrow("HH 'h' mm") == "H 'h' mm" && narrow("y年M月d日 H:mm") == "y年M月d日 H:mm"
+}
+
 test "today and yesterday are this Mac's" {
     let noon: i64 = 1798243200 + 12 * 3600
     provide { Words.At(0, .None, "", "") } {
@@ -23,7 +92,7 @@ test "today and yesterday are this Mac's" {
 }
 
 test "what another device's fast clock says is now" {
-    provide { Words.At(0, .None, "", "") } { assert ago(100, 60) == "0" && ago(10, 60) == "50" }
+    provide { Words.At(0, .None, "", ""), Plain } { assert ago(100, 60) == "0" && ago(10, 60) == "50" }
 }
 
 test "the names of the Mac and its account" {

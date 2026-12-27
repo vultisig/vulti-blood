@@ -9,6 +9,8 @@ namespace app.system
 pub struct State {
     /// The app's end of the helpers' doors (screens/d_work.blood). 0: none.
     front: u64 = 0
+    /// Another process has one of the doors, and was left alone (`app.doors.was_taken`).
+    taken: bool = false
     /// Asks that wait for the person, in their order, and the one that is asked now.
     held: Vec<Held> = []
     looking: u64 = 0

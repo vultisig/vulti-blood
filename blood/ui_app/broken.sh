@@ -78,6 +78,12 @@ an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { r
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
+a living app's socket is taken~shell/ui_shell/door.blood~s/fail std.os.Errno { code: std.os.EADDRINUSE } }$/let _ = try std.sys.Fs.remove(path) }/~a socket that another process
+a taken socket is not said~app/screens/d_sockets.blood~s/, .Err(e) => if e.code == std.os.EADDRINUSE { note_taken(d) } }/, .Err(_) => () }/~a socket that another process
+a taken SSH socket is not said~app/screens/d_sockets.blood~s/.Err(e) => { if e.code == std.os.EADDRINUSE { note_taken(d) }; return }/.Err(_) => return/~a socket that another process
+the first app's keychain items~app/core/own_name.blood~s/"org.vulti.blood.screens.shared"/"org.vulti.blood.shared"/~no name is the first
+another app's group~app/core/own_name.blood~s/dot > 0 \&\& g\[dot + 1..\] == SHARED/dot > 0/~no name is the first
+it starts in any bundle~app/core/own_name.blood~s/{ i == ID }/{ true }/~no name is the first
 a stranger at the door~shell/ui_shell/door.blood~s/if d.check.allows(raw) {/if true {/~a stranger is closed unread
 a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes { fail_with("Cancelled") }/else if false { fail_with("Cancelled") }/~a check that is refused
 no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check

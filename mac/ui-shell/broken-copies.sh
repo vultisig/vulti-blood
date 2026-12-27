@@ -61,8 +61,11 @@ one "launchd taken for a browser" 's/parent <= 1/parent < 1/'
 one "a browser's team left out" 's/"KL8N8XSYF4"/"XXXXXXXXXX"/'
 one "any one signer for a browser" 's/ or "/ and "/'
 file=ui_shell/door.blood
+one "a living one's socket taken" 's/fail std.os.Errno { code: std.os.EADDRINUSE } }$/let _ = try std.sys.Fs.remove(path) }/'
+one "a busy one's socket taken" 's/if e.code != std.os.ECONNREFUSED \&\& e.code != std.os.ENOTSOCK {/if false {/'
+one "another's socket taken away at the end" 's/if file.is_some() \&\& there == file {/if true {/'
 one "a stranger let in at the door" 's/if d.check.allows(raw) {/if d.check.allows(raw) || true {/'
-one "a dead app's socket left there" 's/^    let _ = try std.sys.Fs.remove(path)$//'
+one "a dead app's socket left there" 's/^            let _ = try std.sys.Fs.remove(path)$//'
 one "a socket that others may use" 's/0o600/0o666/'
 file=ui_shell/account_door.blood
 one "another account's program let in" 's/if who == Account.mine() {/if who != 0 {/'
@@ -108,7 +111,7 @@ one "two suggestions taken for a choice" 's/if n == 1 {/if n >= 1 {/'
 one "a site that had none gets one" 's/had.is_empty() || //'
 one "the old suggestion stays" 's/^    let _ = List.remove(had)$//'
 file=ui_shell/words.blood
-one "a time to come" 's/Words.ago(std.num.min(at, now), now)/Words.ago(at, now)/'
+one "a time to come" 's/counted(std.num.min(at, now), now)/counted(at, now)/'
 one "today in Greenwich" 's/at + Words.offset(at)/at/'
 one "a Mac without a name" 's/Words.computer() ?? "Mac"/Words.computer() ?? ""/'
 file=ui_shell/asker.blood
@@ -149,6 +152,11 @@ one "a share menu that was not shown told as closed" 's/.Dismissed => .Cancelled
 one "a camera started unasked" 's/if !Person.camera_allowed() { .No } else/if false { .No } else/'
 one "a camera left running" 's/{ Person.camera_stop(camera); .Yes }/.Yes/'
 one "Safari's silence taken for off" 's/.None => .Unknown }$/.None => .No }/'
+file=ui_shell/words.blood
+one "a time ago cut off" 's/largest(Calendar.between(Calendar.last_second(l.0, now), at)) ?? l/l/'
+one "half an hour not rounded" 's/if s % 3600 \/ 60 >= half { 1 }/if false { 1 }/'
+one "a leading nought" 's/if !twice {/if true {/'
+one "quoted text narrowed" 's/let twice = !quoted \&\& /let twice = /'
 file=ui_keys/keys.blood
 one "a locked Enclave item taken for none" 's/^    if enclave.status() is .Some(status) { return .Unavailable { status } }$//'
 one "a locked seed taken for none" 's/^    if pq.status() is .Some(status) { return .Unavailable { status } }$//'

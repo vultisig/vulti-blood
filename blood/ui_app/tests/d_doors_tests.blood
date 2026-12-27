@@ -241,7 +241,52 @@ test "the SSH agent's socket comes and goes; any program of this account is let 
 test "the helpers' places are the experiment's own, and none without a home" {
     let p = app.doors.places("/Users/a", "/A/Vulti Blood.app/Contents/MacOS")
     assert p.len() == 2 && p[0].from == .Browser && p[1].from == .Agent
-    assert p[0].path == "/Users/a/Library/Application Support/Vulti Blood/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
-    assert p[1].path == "/Users/a/Library/Application Support/Vulti Blood/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
+    assert p[0].path == "${app.own_name.folder("/Users/a")}/browser.sock" && p[0].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-native-host" && p[0].identifier == "org.vulti.blood.native-host"
+    assert p[1].path == "${app.own_name.folder("/Users/a")}/agent.sock" && p[1].executable == "/A/Vulti Blood.app/Contents/MacOS/vulti-mcp" && p[1].identifier == "org.vulti.blood.mcp"
     assert app.doors.places("", "/A").is_empty() && app.doors.places("/Users/a", "").is_empty()
+}
+
+test "a socket that another process answers on is left alone: its helpers go on, ours are said to be taken, and ending takes nothing away" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("doors")?
+        defer dir.close_quiet()
+        let path = "${dir.path()}/own/b.sock"
+        let seen = std.sync.Shared.new_mutex<Seen>(Seen { lets: [], asked: 0 })
+        let d = app.doors.desk()
+        let well = true
+        match move try ui_shell.door.listening(path) {
+            .Ok(theirs) => {
+                defer theirs.close()
+                let was = try { std.sys.Fs.stat(path)?.file_id() } catch { _ => Option<std.sys.FileId>.None }
+                let places = [app.doors.Place { from: .Browser, path: path.clone(), executable: "/exe", identifier: "org.vulti.blood.native-host" }]
+                scope {
+                    let t = fork { provide { Known(seen), Mine, Git } { app.doors.run(d, places) } }
+                    let told = false
+                    for _ in 0..2000 { if app.doors.was_taken(d) { told = true; break }; std.sys.Clock.sleep(std.time.Duration { ns: 1000000 }) }
+                    well = told
+                    // The SSH agent's, turned on over it: told again.
+                    app.doors.ssh(d, path)
+                    told = false
+                    for _ in 0..2000 { if app.doors.was_taken(d) { told = true; break }; std.sys.Clock.sleep(std.time.Duration { ns: 1000000 }) }
+                    well = well && told
+                    app.doors.stop(d)
+                    well = std.tasks.Task.join_ok(move t) && well
+                }
+                well = well && was.is_some() && (try { std.sys.Fs.stat(path)?.file_id() } catch { _ => Option<std.sys.FileId>.None }) == was
+                let c = try std.os.unix_connect(path)
+                match move c { .Ok(fd) => std.os.close_quiet(move fd), .Err(_) => { well = false } }
+            }
+            .Err(_) => { well = false }
+        }
+        app.doors.end(move d)
+        std.sync.Shared.release_mutex<Seen>(move seen)
+        assert well
+    }
+}
+
+test "that is said on the first screen, once it is known, whether there is a vault or not" {
+    let w = app.screens_tests.at(.Locked)
+    assert !app.screens_tests.seen(mut w).contains(app.system.TAKEN)
+    w.s.system.taken = true
+    assert app.screens_tests.seen(mut w).contains(app.system.TAKEN)
 }
