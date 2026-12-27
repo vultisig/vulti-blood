@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""broken.py BLOOD DB W: breaks the raw-key handshake and the relay's client in the workspace W (stage.sh) one way at a time, and
-wants the tests of raw_key_tests.blood or relay_tests.blood to fail each time. W is put back after each."""
+"""broken.py BLOOD DB W [TEXT]: breaks the raw-key handshake and the relay's client in the workspace W (stage.sh) one way at a time, and
+wants the tests of raw_key_tests.blood or relay_tests.blood to fail each time. W is put back after each.
+With TEXT only the copies with it in their name."""
 import pathlib, subprocess, sys
 blood, db, w = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
+ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
 PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood"}
 RANDOM = [
     ("a connection's seed comes from the endpoint's", "endpoint_receive.blood", "if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh))", "secrets.seed = make_secret(mut e)\n    if is_raw && !take_random(mut e, mut secrets.fresh)"),
     ("a client is taken without any", "endpoint.blood", "    if e.random.len() < 32 { return false }\n", "    if e.random.len() < 32 { return true }\n"),
+    ("zeros in place of the random bytes", "endpoint.blood", "    let _ = std.slice.copy_bytes(mut out, e.random.view_of()[at..])\n", ""),
     ("the same bytes for all", "endpoint.blood", "    e.random.truncate(at)\n", ""),
 ]
 RELAY = [
@@ -39,6 +42,9 @@ CASES = [
     ("the key of a client told before it is proved", "server.blood", "    st.phase = .ClientProof { key }", "    name_client(mut st.client, key)\n    st.phase = .ClientProof { key }"),
     ("our key kept after the handshake", "client.blood", "    end_raw(std.mem.replace(mut st.raw, Vec.new_linear()))\n", ""),
     ("ML-KEM's message is the seed's", "server.blood", "st.fresh.view_of(), share,", "st.seed, share,"),
+    ("ML-KEM's message is zeros", "server.blood", "st.fresh.view_of(), share,", "Vec.filled(32, 0u8).view_of(), share,"),
+    ("ML-KEM's key is made of zeros", "raw_key.blood", "fresh: fresh.to_vec()", "fresh: Vec.filled(64, 0u8)"),
+    ("ML-KEM's key is made of half its bytes", "hybrid.blood", "(fresh[..32], fresh[32..],", "(fresh[..32], fresh[..32],"),
     ("another order of suites", "raw_key.blood", "[.Aes256GcmSha384, .Aes128GcmSha256,", "[.Aes128GcmSha256, .Aes256GcmSha384,"),
     ("a key that isn't the identity's", "raw_key.blood", "if !identities[0].key.matches(spki_range(), identities[0].chain[0])", "if false"),
 ]
@@ -52,6 +58,7 @@ for part, cases in (("bquic/tls", CASES), ("bquic", RANDOM), ("relay", RELAY)):
     if code: sys.exit("the whole copy fails:\n" + out[-2000:])
     print(f"{part}, whole:", out.strip().splitlines()[-1])
     for name, file, old, new in cases:
+        if ONLY not in name: continue
         total += 1
         p = w / part / file; s = p.read_text()
         if old not in s: sys.exit(f"{name}: not found in {file}")

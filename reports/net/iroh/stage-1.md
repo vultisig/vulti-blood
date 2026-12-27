@@ -68,14 +68,14 @@ It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from versi
 
 ## Tests
 
-- **586 of 586** (RAN): bquic's own 574 and 12 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
+- **587 of 587** (RAN): bquic's own 574 and 13 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
 - The relay's client: 11 of 11: iroh's own vectors, a relay made here that speaks each version, pieces, a relay that breaks the rules in 14 ways, 3,000 runs of random bytes.
-- **Broken copies: 32 of 32 caught** (`broken.py`): 15 of the handshake, 3 of where randomness comes from, 14 of the relay's client. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
+- **Broken copies: 36 of 36 caught** (`broken.py`): 18 of the handshake, 4 of where randomness comes from, 14 of the relay's client. Two more were missed until the networking session's hint: a client's ML-KEM key made of zeros, or of half its bytes. The code was right, the tests did not show it. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
 
 ## For the owner
 
 1. **Randomness, mended on 27 December.** Two things were not as in iroh, and now are:
-   - *A server's keys all came from one secret.* bquic makes the seed of every connection from the endpoint's own, which stays in memory while it runs. Whoever read it later could have worked out the keys of every recorded connection that came in: no forward secrecy (READ). With raw public keys each connection now takes 32 bytes of its own from the system, by `Endpoint.add_random`; without them no connection begins. bquic's path for certificates is as it was, and is not used. For its author this is a finding; nothing is posted.
+   - *A server's keys all came from one secret.* bquic makes the seed of every connection from the endpoint's own, which stays in memory while it runs. Whoever read it later could have worked out the keys of every recorded connection that came in: no forward secrecy (RAN on the untouched bquic: a finished connection's X25519 key made again from what the endpoint holds). With raw public keys each connection now takes 32 bytes of its own from the system, by `Endpoint.add_random`; without them no connection begins. bquic's path for certificates is as it was, and is not used. For its author this is a finding; nothing is posted.
    - *ML-KEM's random bytes came from the handshake's seed*, by HKDF. Now they are drawn apart: 64 for a client, 32 for a server.
    What is still derived: X25519's private key and the hello's random, from one seed of 32 bytes that is drawn for that connection alone. iroh draws each. An onlooker can't tell unless HKDF-SHA256 is broken.
    **Our TLS to tailcat's relays still derives ML-KEM's bytes from the handshake's seed**, on the client, its only side: `blood/net/tls/hybrid.blood`, ours and not upstream's, which has no ML-KEM; it follows upstream's rule that all of a handshake comes from one seed. Go draws 64 fresh bytes there (READ, Go 1.27.5: `crypto/tls/key_schedule.go` calls `mlkem.GenerateKey768`). Told to the networking session.

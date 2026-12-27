@@ -299,3 +299,19 @@ test "ML-KEM's random bytes are the caller's alone" {
     defer s.wipe()
     assert server_received(mut s, .Initial, output(mut client, .Initial).view_of()) == .Some(.Protocol(.InternalError)) && server_output(mut s, .Initial).is_empty()
 }
+
+test "ML-KEM's key is the one that the caller's 64 bytes make, and the hello has it" {
+    let fresh: [u8; 64] = [0; 64]
+    for i in 0..64 { fresh[i] = (i * 3 + 1).to_u8() }
+    let c = ClientHandshake.new(usual_config()?, SEED, NOW, NOW_AT, .None, .Some(RawClient.new(CLIENT_KEY, public_of(SERVER_KEY), fresh)))?
+    defer c.wipe()
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    mlkem.keygen_internal(fresh[..32], fresh[32..], mut ek, mut dk) catch { _ => { assert false } }
+    let .Some(shares) = hello_extension(output(mut c, .Initial), EXT_KEY_SHARE) else { assert false; return }
+    assert std.bytes.eq(shares.view_of()[6..1190], ek)
+    // The second half shows in the private key alone: what a false ciphertext is answered with (FIPS 203, algorithm 18).
+    let (ek2, dk2): ([u8; 1184], [u8; 2400]) = ([0; 1184], [0; 2400])
+    hybrid_keys(fresh, mut ek2, mut dk2)
+    assert std.bytes.eq(ek2, ek) && std.bytes.eq(dk2, dk) && std.bytes.eq(dk[2368..], fresh[32..])
+}
