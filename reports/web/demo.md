@@ -35,7 +35,7 @@ The phone shows the **Mac** app's screens at 390 by 760 points, not the iPhone a
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 81 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Seven visits:
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 85 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Seven visits:
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **By "Show me"**, all nine steps, wide and dark; and on a phone's screen (390 by 844, touch).
@@ -85,7 +85,7 @@ Sent to the sessions whose files they are. Mended there, they go with the next b
 
 ## Not checked
 
-A real screen reader (the seven faults of `a11y.md` are mended, and looked at by the page's tree alone), input methods, slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
+A real screen reader (the seven faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
 
 ## Needs a Mac
 

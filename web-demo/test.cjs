@@ -138,6 +138,13 @@ async function byFinger(t) {
 /// By what a screen reader has alone: the page's own buttons and the keyboard, no point on a canvas. Asked for by reports/web/a11y.md.
 async function byReader(t) {
   const { p, until } = t, where = () => p.evaluate(() => { const a = document.activeElement; return { body: a === document.body, tag: a.tagName, type: a.type, name: a.getAttribute('aria-label') || a.textContent, value: a.value } })
+  // What the browser hands to a screen reader (Chromium's accessibility tree), not what the page's HTML says.
+  const cdp = (process.env.BROWSER || 'chromium') === 'chromium' ? await p.context().newCDPSession(p) : null
+  const heard = async (role, name) => {
+    if (!cdp) return null
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree'), n = nodes.find(n => !n.ignored && n.role?.value === role && (n.name?.value || '').startsWith(name))
+    return n && { name: n.name.value, value: n.value?.value, description: n.description?.value, ...Object.fromEntries((n.properties || []).map(x => [x.name, x.value.value])) }
+  }
   const lost = [], find = (d, text) => p.locator(`#${d} .reader`).locator('button:not([disabled])', { hasText: text }).first()
   const press = async (d, text) => { const b = find(d, text); await b.waitFor({ state: 'attached', timeout: 15000 }); await b.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(500); if ((await where()).body) lost.push(text) }
   await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
@@ -150,9 +157,12 @@ async function byReader(t) {
   for (const d of ['phone', 'laptop']) { await press(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
   await press('laptop', /^Add$/); await press('laptop', 'Login'); await press('laptop', 'Site'); await p.keyboard.type('reader.example'); await p.waitForTimeout(400)
   at = await where(); check('a plain field says its name and its text', at.name.startsWith('Site') && at.value === 'reader.example' && at.type === 'text', JSON.stringify(at))
+  if (cdp) { const h = await heard('textbox', 'Site'); check('Chromium tells a reader the field, its text, that it is focused, and the way out', h?.value === 'reader.example' && h.focused === true && /Escape, then Tab/.test(h.description || ''), JSON.stringify(h)) }
   const quick = p.locator('#laptop .reader [role=switch]', { hasText: 'Quick access' }), was = await quick.getAttribute('aria-checked')
   await press('laptop', 'Quick access'); check('a switch says its state, and that it changed', ['true', 'false'].includes(was) && await quick.getAttribute('aria-checked') !== was, `${was} to ${await quick.getAttribute('aria-checked')}`)
+  if (cdp) { const h = await heard('switch', 'Quick access'); check('Chromium tells a reader that it is a switch, and how it stands', String(h?.checked) === await quick.getAttribute('aria-checked'), JSON.stringify(h)) }
   await press('laptop', 'Username'); await p.keyboard.type('ada'); await press('laptop', 'Generate password'); await press('laptop', /^Save$/); await until('phone', 'reader.example'); await p.waitForTimeout(500)
+  if (cdp) { const { nodes } = await cdp.send('Accessibility.getFullAXTree'); check('no secret in Chromium\'s tree', !JSON.stringify(nodes).includes('"Read"')) ; check('the watch\'s box is not told', !nodes.some(n => !n.ignored && n.role?.value === 'textbox' && /watch/i.test(n.name?.value || ''))) }
   check('what arrives is told', /Phone: 1 entry/.test(await p.textContent('#news')), await p.textContent('#news'))
   check('the place was never lost', !lost.length, lost.join(', '))
   await press('laptop', 'Search'); await p.keyboard.press('Escape'); await p.keyboard.press('Tab'); at = await where(); check('Escape, then Tab, leaves the laptop', !/laptop/.test(at.name) && !at.body, at.name)
