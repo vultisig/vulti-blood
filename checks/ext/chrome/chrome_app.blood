@@ -1,0 +1,303 @@
+// The Blood app's side of a browser with no window, over a vault in memory that a script fills: for run.py, which has the real extension in a real Chromium
+// talk to it through the real vulti-native-host and vulti-mcp. Made-up logins alone. No part of the app.
+//
+//   chrome-app FOLDER        sockets browser.sock and agent.sock in FOLDER, for FOLDER/bin/vulti-native-host and FOLDER/bin/vulti-mcp alone, until its input ends.
+//
+// Each line of its input is an object; each is answered with one line on its output:
+//   {"do":"vault","logins":[{"host","username","password","secret","digits","recent","alone"}],"card":{..}|null,"locked":bool}   a new vault with these: "done"
+//   {"do":"holds","host","username","password"}      whether the open vault has that login so: "yes" or "no"
+//   {"do":"alternate","host","username","site"}      whether that login has the site among its alternate ones
+//   {"do":"code","host","username","secret"}         whether that login has a code with this secret
+//   {"do":"two","kind":"elsewhere"|"owner","host","username","password","secret"}   from here on this app is one of two, both locked: a vault's second device,
+//                                                    whose login needs both for its code; or a member's, whose owner keeps the code: "done"
+//   {"do":"press","what":"Share"|"Decline"}          what the person at the other one does with the question there: "done", or why it cannot be done
+//   {"do":"unlock"}                                  the two unlock each other: "done"
+//
+// The person at the checks says yes. On an agent's access sheet they tick every login and press Allow after its moment.
+namespace app.chrome_app
+
+/// Whose program is on the socket that is being looked at.
+struct Caller { program: Option<str>, pid: i32 }
+
+/// Linux in macOS's place: who is on a socket is told by the kernel, its program and its parents by /proc. There are no signatures: a browser is a program
+/// whose file is called chrome.
+layer ByPath(box: u64): ui_shell.peer.Code needs { std.os.Libc, std.sys.Fs } {
+    fn token(fd: i32) -> Option<ui_shell.peer.Token> {
+        let f = std.os.from_raw(fd)
+        let pid = match try std.os.unix_peer(f) { .Ok(x) => x.pid(), .Err(_) => Option<i32>.None }
+        let _ = std.os.into_raw(move f)
+        let at: Option<str> = match pid { .Some(p) => file_of(p), .None => .None }
+        std.hot.with_box_mut<Caller, ()>(box) { mut c => c.program = at.clone(); c.pid = pid ?? 0 }
+        .Some(ui_shell.peer.a_token())
+    }
+    fn valid_at(token: ui_shell.peer.Token, requirement: str) -> Option<str> { std.hot.with_box<Caller, Option<str>>(box) { c => c.program.clone() } }
+    fn same(path: str, executable: str) -> bool { path == executable }
+    fn parent(pid: i32) -> Option<i32> { parent_of(std.hot.with_box<Caller, i32>(box) { c => c.pid }) }
+    /// The recorder of run.py may stand between the browser and the helper.
+    fn valid_process(pid: i32, requirement: str) -> bool {
+        let at = pid
+        for _ in 0..4 {
+            if at <= 1 { return false }
+            if file_of(at) is .Some(f) { if f.ends_with("/chrome") { return true } }
+            at = parent_of(at) ?? 0
+        }
+        false
+    }
+    fn own_team() -> Option<str> { .None }
+}
+
+fn file_of(pid: i32) -> Option<str> needs { std.sys.Fs } { try { .Some(std.sys.Fs.read_link("/proc/$pid/exe")?) } catch { _ => .None } }
+fn parent_of(pid: i32) -> Option<i32> needs { std.sys.Fs } {
+    let t = try { std.sys.Fs.read_text("/proc/$pid/status")? } catch { _ => return .None }
+    for l in t.lines() { if l.starts_with("PPid:") { return try { .Some(std.num.parse_i32(l[5..].trim())?) } catch { _ => .None } } }
+    .None
+}
+
+fn text(v: key_shares.sjson.Val, key: str) -> str { let x = v.get(key) ?? { return "" }; x.own() ?? "" }
+fn yes(v: key_shares.sjson.Val, key: str) -> bool { let x = v.get(key) ?? { return false }; std.text.from_utf8_lossy(x.raw()) == "true" }
+
+/// A new vault with what `m` says, open, or locked with its quick store written.
+fn made(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) -> app.App needs { std.tasks.Tasks, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let now = app.device.Now.seconds()
+    let s = app.App.new(app.words.Words.english())
+    s.now = now
+    let f = app.stored.find("blood test one")?
+    s.alone = app.keys.alone("blood test one", f.slot, f.decoy_slot, now - 100)?
+    app.commit(mut s)?
+    let all: Vec<vault.entry.Entry> = []
+    let recent: Vec<str> = []
+    if m.get("logins") is .Some(logins) {
+        let it = logins.elems()
+        while it.next(logins) is .Some(x) {
+            let e = app.core_tests.login(text(x, "host"), text(x, "username"), text(x, "password"), "", now - 90)?
+            let secret = text(x, "secret")
+            if !secret.is_empty() { e.totp = .Some(vault.entry.Totp { secret, issuer: "", account: "", digits: if text(x, "digits") == "8" { 8 } else { 6 }, period: 30, algorithm: .Sha1, piece: 0, alone: yes(x, "alone"), fixed: false }) }
+            if yes(x, "recent") { recent.push(e.id.clone()) }
+            all.push(e)
+        }
+    }
+    if m.get("card") is .Some(c) { if c.is_object() {
+        let card = vault.entry.Entry { id: "00c0ffee", created_at: now - 90, updated_at: now - 90 }
+        let fields: std.BTreeMap<str, str> = std.BTreeMap.new()
+        fields.insert("cardholder", text(c, "holder"))
+        fields.insert("number", text(c, "number"))
+        fields.insert("expiry", text(c, "expiry"))
+        fields.insert("cvv", text(c, "cvv"))
+        fields.insert("pin", "0000")
+        card.item = .Some(vault.entry.Item { kind: "card", title: "Visa", fields, folder: "" })
+        all.push(card)
+    } }
+    s.open.save_all(all, now - 80)?
+    for id in recent { s.open.note_used(id, now - 10) }
+    s.memo = app.quick.memo(s.open.unlocked)?
+    let w = app.quick.work_of(s.open, s.memo)
+    defer w.wipe()
+    app.quick.rebuild(w)?
+    s.quick_of = s.open.version
+    s.fill()
+    s.screen = .Unlocked
+    if !app.system.open_front(mut s, d) { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+    if yes(m, "locked") { let k = ui.Cmds.new<app.Msg>(); app.on(mut s, .Lock, mut k); for _ in 0..8 { app.work(mut s) } }
+    s
+}
+
+fn shut(mut s: app.App) {
+    if s.open.there() { s.close() }
+    app.system.end_agents(mut s)
+    app.system.close_front(mut s)
+}
+
+fn holds(s: app.App, m: key_shares.sjson.Val, which: str) -> bool {
+    for e in s.open.contents.entries {
+        if e.deleted || (app.browse.site(e.host) ?? e.host) != (app.browse.site(text(m, "host")) ?? "") || e.username != text(m, "username") { continue }
+        if which == "holds" && e.password == text(m, "password") { return true }
+        if which == "alternate" && e.alt_hosts.contains(text(m, "site")) { return true }
+        if which == "code" { if e.totp is .Some(t) { if t.secret == text(m, "secret") { return true } } }
+    }
+    false
+}
+
+/// A line that was read, if there is one.
+fn next_line(lines: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> Option<str> { lines.with_mutex { mut t => if t.is_empty() { Option<str>.None } else { try { .Some(t.remove(0)?) } catch { _ => .None } } } }
+fn say(t: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$t\n") }
+
+/// The login is in both, and the two have met.
+fn arranged(mut t: app.auto_tests.Three, m: key_shares.sjson.Val, member: bool, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // Made at its tests' time; from here on it is the time of day, less what passes before the two have met: what they agreed is not from last year then.
+    let now = app.device.Now.seconds() - 12
+    let e = app.core_tests.login(text(m, "host"), text(m, "username"), text(m, "password"), "", now)?
+    e.totp = .Some(vault.entry.Totp { secret: text(m, "secret"), issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+    let id = e.id.clone()
+    t.a.now = now
+    t.b.now = now
+    t.c.now = now
+    t.rounds(1)
+    provide { app.device.Memory(t.a.f) } { t.a.w.s.open.save(e, now)? }
+    t.a.w.s.fill()
+    if member {
+        let s = app.joined_tests.state(t.a)
+        s.ids.push(id)
+        if !app.joined_tests.set(mut t.a, s) { fail app.call.Fault { tag: app.call.BROKEN, why: "not shared" } }
+        t.meet("Mac A", "Phone C")
+        t.pass(10)
+    } else {
+        t.rounds(4)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        let _ = app.adding_tests.unlock(mut t.a, mut t.b, t.wire)
+        t.rounds(6)
+        app.adding_tests.lock(mut t.a, t.wire)
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(6)
+    }
+    let ok = if member { app.system.open_front(mut t.c.w.s, d) } else { app.system.open_front(mut t.b.w.s, d) }
+    if !ok { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+}
+
+/// Two apps, each with its own files and keys, as blood/ui_app/tests/d_ways_tests.blood and asks_tests.blood have them, at the time of day; the browser's door
+/// is the second one's. Until the next "vault" or the end: that line, for `work`.
+fn two(m: key_shares.sjson.Val, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, lines: std.sync.Shared<std.sync.Mutex<Vec<str>>>, over: std.sync.Shared<std.sync.Mutex<bool>>) -> Option<str> needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Now, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let member = text(m, "kind") == "owner"
+    let t = if member { app.with_me_tests.shared()? } else { app.auto_tests.Three.new(2, false)? }
+    let ready = try arranged(mut t, m, member, d)
+    if ready is .Err(e) { t.end(); fail e }
+    say("done")
+    let next: Option<str> = .None
+    let (answer, since) = ("", 0u64)
+    while next.is_none() && !(over.with_mutex { mut o => o }) {
+        if next_line(lines) is .Some(l) {
+            let doc = key_shares.sjson.Doc.parse_text(std.bytes.of_str(l), key_shares.sjson.Limits {}) ?? { say("not an object"); continue }
+            let what = text(doc.root(), "do")
+            if what == "vault" || what == "two" { next = .Some(l); continue }
+            if what == "unlock" {
+                // What waited of the ask is the lock's to end; the two then meet at one's code.
+                t.a.w.send(.Items { msg: .CloseCode })
+                app.adding_tests.lock(mut t.a, t.wire)
+                app.adding_tests.lock(mut t.b, t.wire)
+                let _ = app.adding_tests.unlock(mut t.a, mut t.b, t.wire)
+                say(if t.b.w.s.open.there() { "done" } else { "still locked" })
+                continue
+            }
+            // The owner's device comes in reach, as the network has it when somebody opens it.
+            if member { t.meet("Mac A", "Phone C") }
+            answer = text(doc.root(), "what")
+            since = app.device.Now.seconds()
+        }
+        // The person answers once the question is on their screen.
+        if !answer.is_empty() {
+            let there = t.a.seen().contains(if member { "asks for the 2FA code" } else { " · 2FA" })
+            if there {
+                if answer == "Share" { say(match t.a.w.press("Share") { "" => "done", why => why }) }
+                else { t.a.w.send(.Items { msg: if member { app.items.Msg.CloseMember } else { app.items.Msg.CloseCode } }); say("done") }
+                answer = ""
+            } else if app.device.Now.seconds() > since + 6 { say("nobody was asked"); answer = "" }
+        }
+        let now = app.device.Now.seconds()
+        t.a.now = now
+        t.b.now = now
+        t.c.now = now
+        t.rounds(1)
+        std.sys.Clock.sleep(std.time.Duration { ns: 3000000 })
+    }
+    if member { app.system.close_front(mut t.c.w.s) } else { app.system.close_front(mut t.b.w.s) }
+    t.end()
+    next
+}
+
+/// Serves until `over`.
+fn work(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, lines: std.sync.Shared<std.sync.Mutex<Vec<str>>>, over: std.sync.Shared<std.sync.Mutex<bool>>) needs { std.sys.Fs, std.os.Libc, std.sys.Clock, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let none = key_shares.sjson.Doc.parse_text(b"{}", key_shares.sjson.Limits {}) ?? { return }
+    let s = made(none.root(), d)?
+    say("ready")
+    while !(over.with_mutex { mut o => o }) {
+        while next_line(lines) is .Some(first) {
+            let l = first
+            loop {
+                let doc = key_shares.sjson.Doc.parse_text(std.bytes.of_str(l), key_shares.sjson.Limits {}) ?? { say("not an object"); break }
+                let what = text(doc.root(), "do")
+                if what == "two" {
+                    app.system.close_front(mut s)
+                    let after = two(doc.root(), d, lines, over)?
+                    if !app.system.open_front(mut s, d) { fail app.call.Fault { tag: app.call.BROKEN, why: "no room" } }
+                    l = after ?? break
+                    continue
+                }
+                if what == "vault" {
+                    shut(mut s)
+                    // Jobs of the vault before are not this one's.
+                    for j in move waiting.with_mutex({ mut w => std.mem.replace(mut w, []) }) { let (_, k) = move j; let x = move app.run(move k); app.drop_answer(move x) }
+                    files.with_mutex { mut f => f = app.device.Files.new() }
+                    s = made(doc.root(), d)?
+                    say("done")
+                } else { say(if holds(s, doc.root(), what) { "yes" } else { "no" }) }
+                break
+            }
+        }
+        app.work(mut s)
+        if app.system.may_answer(s) {
+            let c = ui.Cmds.new<app.Msg>()
+            app.on(mut s, .System { msg: .Tick { what: .None } }, mut c)
+            for e in s.open.contents.entries.clone() { if e.item.is_none() { app.on(mut s, .System { msg: .Tick { what: .One { id: e.id.clone() } } }, mut c) } }
+            app.on(mut s, .System { msg: .Allow }, mut c)
+        }
+        std.sys.Clock.sleep(std.time.Duration { ns: 3000000 })
+    }
+    shut(mut s)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let a = std.os.args()
+        if a.len() != 1 { return 2 }
+        let folder = a[0].clone()
+        let k = std.sync.Shared.new_mutex<app.device.Soft>(app.core_tests.soft() ?? { return 5 })
+        let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+        let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        let over = std.sync.Shared.new_mutex<bool>(false)
+        let lines = std.sync.Shared.new_mutex<Vec<str>>([])
+        let d = app.doors.desk()
+        let well = false
+        provide { app.host.Quiet, app.device.Memory(files), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(wire, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Wall } { provide { app.Inline(waiting) } {
+            let places = [
+                app.doors.Place { from: .Browser, path: "$folder/browser.sock", executable: "$folder/bin/vulti-native-host", identifier: "org.vulti.blood.native-host" }
+                app.doors.Place { from: .Agent, path: "$folder/agent.sock", executable: "$folder/bin/vulti-mcp", identifier: "org.vulti.blood.mcp" }
+            ]
+            scope {
+                let sockets = fork {
+                    let box = std.hot.box_new<Caller>(Caller { program: .None, pid: 0 })
+                    let ok = provide { ByPath(box), app.doors_tests.Mine, app.doors_tests.Git } { app.doors.run(d, places) }
+                    let _ = std.hot.box_take<Caller>(box)
+                    ok
+                }
+                let input = fork {
+                    let b = std.bytes.Bytes.new()
+                    while (try { std.sys.Stdio.read_in(mut b)? } catch { _ => 0 }) > 0 {
+                        let t = std.text.from_utf8_lossy(b)
+                        let end = t.rfind("\n") ?? continue
+                        for l in t[0..end].lines() { lines.with_mutex { mut x => x.push(l.clone()) } }
+                        let rest = std.bytes.of_str(t[end + 1..])
+                        b.clear()
+                        b.push_bytes(rest)
+                    }
+                    over.with_mutex { mut o => o = true }
+                }
+                well = try { work(files, waiting, d, lines, over)?; true } catch { e => { std.sys.Stdio.eprintln("${e.tag} ${e.why}"); false } }
+                std.tasks.Task.join_ok(move input)
+                app.doors.stop(d)
+                well = std.tasks.Task.join_ok(move sockets) && well
+            }
+        } }
+        app.doors.end(move d)
+        std.sync.Shared.release_mutex<app.device.Soft>(move k)
+        std.sync.Shared.release_mutex<app.device.Files>(move files)
+        std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+        std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+        std.sync.Shared.release_mutex<Vec<str>>(move lines)
+        std.sync.Shared.release_mutex<bool>(move over)
+        if well { 0 } else { 1 }
+    }
+}
