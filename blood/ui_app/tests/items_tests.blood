@@ -307,9 +307,9 @@ test "at every size of the window: nothing over the edge, the column at most 704
             w.s.path = []
             w.send(.Items { msg: .Files { on: true } })
             let _ = seen(mut w)
-            let mode = frame(w, ["list", "over", "pills", "in", "mode"])
+            let mode = frame(w, ["list", "mid", "in", "over", "pills", "in", "mode"])
             assert mode.w == 76.0 && mode.h == 28.0 && mode.x + mode.w <= ww - 15.9
-            let rows = frame(w, ["list", "files", "rows"])
+            let rows = frame(w, ["list", "mid", "in", "files", "rows"])
             assert rows.w > 0.0 && rows.w <= 704.1 && rows.x >= 19.9 && rows.x + rows.w <= ww - 19.9
             w.send(.Items { msg: .Ask { sheet: .Rename { path: "Taxes" } } })
             let _ = seen(mut w)

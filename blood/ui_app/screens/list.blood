@@ -32,11 +32,16 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !s.search_apart() { search_field(s, mut v, std.num.min(s.w / 3.0, 301.0), c) }
         }
         if s.search_apart() { v.row("bar", ui.Box { h: .Fixed { pt: s.bar_high() - 52.0 }, align: .Center, pad: ui.Insets.xy(ASIDE, 4.0) }) { mut v => search_field(s, mut v, s.w - 2.0 * ASIDE, c) } }
-        if s.sharing.with_me_on || s.items.files {
-            // These have a list of their own under it.
-            v.scroll("over", ui.Box { h: .Fixed { pt: s.fixed_high() } }) { mut v => draw_over(s, mut v, c) }
-            if s.sharing.with_me_on { draw_with_me(s, mut v, c) } else { explorer(s, mut v, c) }
-        } else { draw_lines(s, mut v, c) }
+        v.stack("mid", ui.Box.fill()) { mut v =>
+            v.col("in", ui.Box.fill()) { mut v =>
+                if s.sharing.with_me_on || s.items.files {
+                    // These have a list of their own under it.
+                    v.scroll("over", ui.Box { h: .Fixed { pt: s.fixed_high() } }) { mut v => draw_over(s, mut v, c) }
+                    if s.sharing.with_me_on { draw_with_me(s, mut v, c) } else { explorer(s, mut v, c) }
+                } else { draw_lines(s, mut v, c) }
+            }
+            draw_plus(s, mut v, c)
+        }
         v.row("foot", ui.Box { style: v.style(ui.Style { bg: .Some(c.raised) }), h: .Fixed { pt: FOOT }, gap: 8.0, align: .Center, justify: .Center }) { mut v =>
             if s.by_key {
                 app.look.symbol(mut v, "key", "key.fill", 11.0, c.soft)
@@ -69,9 +74,9 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
     v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, w: .Fixed { pt: wide } }) { move change => .Edit { at: SEARCH, change: move change } }
 }
 
-/// The + at the bottom right, over the list and clear of the foot.
+/// The + at the bottom right, over the list.
 fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 20.0 + FOOT } }) { mut v =>
+    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 20.0 } }) { mut v =>
         v.stack("add", ui.Box.fixed(56.0, 56.0)) { mut v =>
             let st = v.style(ui.Style { overlay: true, corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 10.0, shadow_dy: 3.0, hover_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.primary, c.on_primary, 0.16)) })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
@@ -140,7 +145,7 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 const KEYS: [(ui.KeyIn, Hop); 6] = [(.Up, .Up), (.Down, .Down), (.PageUp, .PageUp), (.PageDown, .PageDown), (.Home, .First), (.End, .Last)]
 
 /// Where line `i` of the list is pressed.
-fn App.row_id(s: App, i: u64) -> ui.Id { s.base().child("list").child("lines").child("rows").index(i).child("do") }
+fn App.row_id(s: App, i: u64) -> ui.Id { s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i).child("do") }
 
 /// The line a key goes to: headings, notes and the letters are passed over. Where there is none, `from` itself.
 fn App.row_after(s: App, from: u64, to: Hop) -> u64 {

@@ -257,7 +257,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
         v.key(.Escape, ui.Mods {}, .Escape)
-        if s.path.is_empty() { draw_list(s, mut v, c); draw_plus(s, mut v, c) }
+        if s.path.is_empty() { draw_list(s, mut v, c) }
         else {
             match s.path[s.path.len() - 1] {
                 .Entry { id } => if s.entry(id) is .Some(i) { draw_detail(s, mut v, i, c) } else { over(s, mut v, s.t("Deleted"), c, { _v => () }) { _v => () } },

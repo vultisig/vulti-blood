@@ -10,7 +10,7 @@ fn line(w: app.walk.Walk) -> u64 {
         let r = w.scene.rect_of(w.s.row_id(i)) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
         let top = w.s.bar_high()
         assert r.h > 0.0 && r.y >= top - 0.6 && r.y + r.h <= top + w.s.list_height() + 0.6
-        if w.scene.rect_of(ui.key("root").child("list").child("lines").child("rows").child("pin")) is .Some(p) { assert r.y >= p.y + p.h - 0.6 }
+        if w.scene.rect_of(ui.key("root").child("list").child("mid").child("in").child("lines").child("rows").child("pin")) is .Some(p) { assert r.y >= p.y + p.h - 0.6 }
         return i
     }
     9999
@@ -110,7 +110,7 @@ test "a row says its signs in the Swift's order: the site, Recent, the username"
             let clocks: u64 = 0
             for i in 0..w.s.lines.len() {
                 if !(w.s.lines[i] is .Entry { recent: true, .. }) { continue }
-                let text = w.s.base().child("list").child("lines").child("rows").index(i).child("face").child("text").child("first")
+                let text = w.s.base().child("list").child("mid").child("in").child("lines").child("rows").index(i).child("face").child("text").child("first")
                 let (one, clock) = (w.scene.rect_of(text.child("one")), w.scene.rect_of(text.child("recent")))
                 assert one is .Some(a) && clock is .Some(b) && b.x >= a.x + a.w && b.y < a.y + a.h
                 clocks += 1

@@ -1060,7 +1060,7 @@ fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.own.software || !s
 fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
 
 /// The + over the list.
-pub fn App.plus_id(s: App) -> ui.Id { s.base().child("adding").child("add").child("do") }
+pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
 pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.search_apart() { "bar" } else { "top" }).child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
