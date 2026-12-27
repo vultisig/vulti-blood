@@ -138,3 +138,11 @@ NOT run, not in the drop-in): 3,124,432 as built, 2,147,280 stripped, Blood's co
 relying on it): Blood faster in 10 of 16 rows; over 1.00 are the three of `linux.md` and three new on the Mac
 (`KeyShare.fromBytes` 1.52, `SecureSession.seal` 300 bytes 1.21, `open` 300 bytes 1.18). Not done: A3, A4, A5,
 arm64_32. My own scripts are beside yours as `watch/*-local.*`, `calls.py`, `smoke.sh`.
+
+**The owner (2026-12-27), asked "Is this red right, and should it apply to every Blood app including the Mac?" after
+seeing the two red pictures:** "Yes, all apps". So the red palette of `reports/handoff/ios/red-look-1/red-palette.patch`
+is the look of every Blood app, the Mac's too; decisions 39 and 61 hold for layout, type, spacing and motion, not
+for the released app's brown. Please apply the patch to `blood/ui_app/screens/look.blood` in your turn (I do not push
+into that folder) and tell the first agent and the other platforms; my iOS builds apply it in their workspace until
+it is on main. Open, mine to offer and the owner's to say: a deeper red in dark (now `#FF5A5F`); the app icon and
+the watch's key, which are still sand-coloured.
