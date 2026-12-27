@@ -441,13 +441,17 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
     v.col("note", ui.Box.fill()) { mut v =>
         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 0.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+        // The bar stands apart from the page here, with a line under it.
+        v.row("top", ui.Box { style: v.style(ui.Style { bg: .Some(c.foot) }), h: .Fixed { pt: 51.0 }, gap: 12.0, align: .Center, pad: ui.Insets { left: s.bar_left(), top: 1.0, right: 8.0, bottom: 0.0 } }) { mut v =>
+            let c = if s.dark { app.look.Ink { raised: ui.Color.from_rgb(0x252B2E, 1.0), shine: ui.Color.from_rgb(0x343E44, 1.0), ..c } } else { c }
             bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up)
             app.look.say(mut v, "name", app.look.fit(mut v, name, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 270.0, 80.0)), 15.0, ui.FACE_SEMIBOLD, bar_ink(s, c))
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             if s.page_entry().is_some() { bar_button(s, mut v, "more", s.t("More"), "ellipsis.circle", c.primary, c, .Items { msg: .Note { msg: .More } }, true); menu_hears(s, mut v, MENU_NOTE) }
         }
+        v.rect("edge", ui.Box { style: v.style(ui.Style { bg: .Some(if s.dark { ui.Color.from_rgb(0x232323, 1.0) } else { c.edge }) }), h: .Fixed { pt: 1.0 } })
+        v.decorative()
         draw_tools(s, mut v, c)
         v.scroll("text", ui.Box.fill()) { mut v =>
             // The text begins 28 and 20 points in, and 5 more that AppKit leaves beside each line.
@@ -460,7 +464,7 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// `NoteFormatBar`: twelve of 40 by 34, 2 between them; narrower where the window is, which the Swift scrolls.
 fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let w = std.num.min((s.w - 32.0 - 22.0) / 12.0, 40.0)
-    v.row("tools", ui.Box { gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
+    v.row("tools", ui.Box { style: v.style(ui.Style { bg: .Some(c.head) }), gap: 2.0, pad: ui.Insets.xy(16.0, 6.0) }) { mut v =>
         for t in TOOLS {
             v.stack(t.1, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: 34.0 } }) { mut v =>
                 let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
