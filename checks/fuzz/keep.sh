@@ -5,9 +5,10 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); export W=$(cd "$1" && pwd) K=$here/corpus; jobs=${2:-3}; mkdir -p "$K"
 one() {
-    t=$2; m=$W/kept/$t; rm -rf "${m:?}"; mkdir -p "$m"
-    FZ=$t timeout ${FZ_LIMIT:-3000} "$1" -merge=1 -max_len=16000 -rss_limit_mb=4000 "$m" "$W/corpus/$t" > "$W/kept/$t.log" 2>&1 || { echo "$t: the merge failed: $(tail -1 "$W/kept/$t.log")"; return; }
-    [ -n "$(ls "$m")" ] || return 0
+    t=$2; m=$W/kept/$t; rm -rf "${m:?}" "$m.from"; mkdir -p "$m"
+    cp -r "$W/corpus/$t" "$m.from" 2>/dev/null || true   # a run that goes on takes files away
+    FZ=$t timeout ${FZ_LIMIT:-3000} "$1" -merge=1 -max_len=16000 -rss_limit_mb=4000 "$m" "$m.from" > "$W/kept/$t.log" 2>&1 || { echo "$t: the merge failed: $(tail -1 "$W/kept/$t.log")"; return; }
+    rm -rf "$m.from"; [ -n "$(ls "$m")" ] || return 0
     tar -C "$W/kept" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - "$t" | xz -9 > "$K/$t.tar.xz"
     echo "$t: $(ls "$W/corpus/$t" | wc -l) -> $(ls "$m" | wc -l), $(stat -c %s "$K/$t.tar.xz") bytes"
 }; export -f one

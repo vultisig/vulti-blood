@@ -5,6 +5,9 @@ An experiment: nothing ships, no cryptographer has reviewed it. Linux x86-64, 4 
 **No crash, no trap, no hang, no memory fault, and no difference from the Rust so far.** The runs are hours old, not days: the table says how young each is.
 Four parsers of `blood/net` take a little more than the originals do; none of it matters by what I can see (below).
 
+**Stops looked at and found to be the harness's own** (each mended, and what it asks made exact): a password "nobody granted" that the same input had stored itself; a timer "never done" that was a packet waiting to be sent;
+a TCP answer to a sender I had not expected; a clean QR code that is not read, by the original neither.
+
 ## Can it fail?
 
 Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `broken.sh`):
@@ -79,7 +82,7 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 
 ## Looser than the original
 
-Only `blood/net`, beside Go. The compared text of what both take is the same but for the first two.
+`blood/net` beside Go, and D-Bus. The compared text of what both take is the same but for the first two.
 
 | Parser | What Blood does | Matters? |
 |---|---|---|
@@ -88,6 +91,7 @@ Only `blood/net`, beside Go. The compared text of what both take is the same but
 | relay map over HTTP | takes `200x` for 200, and headers Go finds malformed | no: one answer a connection |
 | certificates | takes odd names, and damaged extensions it does not use when they are not critical | no: names are compared byte by byte, and only the ones it uses decide |
 | proxy setting | `::1:3128` without brackets: Blood asks a proxy of that name, Go none | a mistyped setting: no way out here, a direct one there |
+| D-Bus on Linux (`ui_shell/dbus/wire`) | takes a message whose path is no path, or was sent as a plain text. No original beside it: by the specification's rule | no: the bus itself refuses such a message before the app sees it |
 
 Addresses, STUN and disco: no difference. `NO_PROXY`'s rules: none.
 

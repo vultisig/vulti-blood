@@ -202,7 +202,11 @@ fn node(d: [u8]) -> i32 needs { std.sys.Random } {
             if !any { break }
         }
         while s.accept(tailcat.QR_PORT) is .Some(i) { let b = std.bytes.Bytes.new(); let _ = s.read(i, mut b, 65536) }
-        if s.next() is .Some(t) { if t + 60_000 < now { return 3 } }
+        // What was due is done: a caller that sleeps until `next` does not go round and round.
+        s.poll(now, wall(now), mut ws.up)
+        c.poll(now, wall(now), mut wc.up)
+        if s.next() is .Some(t) { if t <= now { return 3 } }
+        if c.next() is .Some(t) { if t <= now { return 4 } }
         now = now + 5
     }
     1
@@ -565,6 +569,8 @@ pub fn fz_proxy(d: [u8]) -> i32 {
 pub fn fz_dbus(d: [u8]) -> i32 {
     let _ = try { let _ = net_fuzz.wire.length(d)?; true } catch { _ => false }
     let m = try { net_fuzz.wire.unpack(d)? } catch { _ => return 1 }
+    // A path that is none, or was sent as a plain text, is read, and cannot be written: reports/fuzz/status.md.
+    if !m.path.is_empty() && !net_fuzz.wire.good_path(m.path) { return 1 }
     let a = net_fuzz.wire.pack(m)
     let n = try { net_fuzz.wire.unpack(a)? } catch { _ => return 2 }
     if !std.bytes.eq(net_fuzz.wire.pack(n), a) { return 3 }
