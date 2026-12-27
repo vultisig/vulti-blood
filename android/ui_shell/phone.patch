@@ -1,17 +1,17 @@
 diff --git a/jobs.blood b/jobs.blood
-index 268176d..8360db6 100644
+index 3250662..1db6ac4 100644
 --- a/jobs.blood
 +++ b/jobs.blood
-@@ -362,7 +362,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
-             o.end()
-             .Closed
+@@ -370,7 +370,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
          }
+         // What `.Quick` does when nothing changed.
+         .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
 -        .Quick { work } => {
 +        .Quick { work } => try {
              let w = move work
              defer w.wipe()
              // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
-@@ -377,7 +377,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+@@ -385,7 +385,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
              let i = mac.wire.In.new(w.entries)
              for _ in 0..i.count(8) ?? 0 { all.push(i.entry() ?? { break }) }
              .Rebuilt { list: app.fill.listing(all), of }
@@ -692,10 +692,10 @@ index 707da75..b9db06d 100644
  }
  
 diff --git a/state.blood b/state.blood
-index efa2f51..2a0d5ef 100644
+index c3bddc6..cc84ef4 100644
 --- a/state.blood
 +++ b/state.blood
-@@ -636,24 +636,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
+@@ -639,24 +639,26 @@ pub const HELD: str = "This can't be edited here. It is kept as it is."
  pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
  
  /// A row of two lines, and the line under it where another follows (reports/handoff/mac/ui/reference-mac.md).
@@ -730,7 +730,7 @@ index efa2f51..2a0d5ef 100644
      if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
      // The emergency key's form is a screen of its own (`model.screen`), wherever it was asked for.
      if s.path[s.path.len() - 1] is .System { page: .KeyForm { .. } } { return .None }
-@@ -669,10 +671,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
+@@ -672,10 +674,10 @@ pub fn App.page_wide(s: App) -> f32 { if s.sheet_page().is_some() { std.num.min(
  pub fn App.page_high(s: App) -> f32 { if s.sheet_page() is .Some(h) { std.num.min(h, s.h - 16.0) } else { s.h } }
  
  /// Where the bar begins, clear of the window's own three buttons, whose centres are at 26, 49 and 72.
@@ -744,7 +744,7 @@ index efa2f51..2a0d5ef 100644
  
  /// How many letter tiles stand beside one another.
  pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
-@@ -686,7 +688,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
+@@ -689,7 +691,7 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
      }
  }
  /// The same with the line between it and the next of its box.
@@ -753,7 +753,7 @@ index efa2f51..2a0d5ef 100644
  fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
  
  /// Between the bar and the foot.
-@@ -697,9 +699,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
+@@ -700,9 +702,9 @@ fn App.pills_two(s: App) -> bool { s.sharing.ship.is_some() && !s.items.files &&
  fn App.pills_high(s: App) -> f32 { if s.pills_two() { PILLS + 38.0 } else if s.items.files && !s.items.folder.is_empty() { PILLS + 4.0 } else { PILLS } }
  
  /// Twenty under the bar, the pills, what is to be known, and Password health.
