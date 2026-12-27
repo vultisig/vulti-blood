@@ -5,6 +5,7 @@
 #include <string.h>
 
 unsigned g_posted;
+id g_focus_told;
 NSRect NSIntersectionRect(NSRect a, NSRect b) {
     double x0 = a.origin.x > b.origin.x ? a.origin.x : b.origin.x, y0 = a.origin.y > b.origin.y ? a.origin.y : b.origin.y;
     double x1 = MIN(a.origin.x + a.size.width, b.origin.x + b.size.width), y1 = MIN(a.origin.y + a.size.height, b.origin.y + b.size.height);
@@ -15,7 +16,7 @@ NSString *NSAccessibilityRoleDescription(NSString *role, NSString *sub) { return
 NSString *NSAccessibilityActionDescription(NSString *a) { return a; }
 NSArray *NSAccessibilityUnignoredChildren(NSArray *a) { return a; }
 id g_view_parent;
-void NSAccessibilityPostNotification(id e, NSString *n) { (void)e; (void)n; g_posted++; }
+void NSAccessibilityPostNotification(id e, NSString *n) { if ([n isEqualToString:NSAccessibilityFocusedUIElementChangedNotification]) g_focus_told = e; g_posted++; }
 void NSAccessibilityPostNotificationWithUserInfo(id e, NSString *n, NSDictionary *i) { (void)e; (void)n; (void)i; g_posted++; }
 
 @implementation NSObject

@@ -291,7 +291,24 @@ static void area_caret(void) {
 }
 #endif
 
+// A sheet with the focus goes, and nothing has it after: the reader is told that it is on the window's view,
+// not left on an element that is gone, and it finds what was under the sheet.
+static void focus_gone(void) {
+    NSView *view = [NSView alloc];
+    view.window = [NSWindow alloc];
+    UiMacA11y *ax = ui_mac_a11y_create(view, act, NULL);
+    UiA11yNode sheet = {.id = 2, .role = UI_A11Y_ROLE_SECURE_FIELD, .flags = UI_A11Y_FLAG_SECURE, PASSWORD}, under = {.id = 3, .role = UI_A11Y_ROLE_BUTTON, LOGIN};
+    CHECK(ui_mac_a11y_update(ax, &sheet, 1, NULL, 0, (const uint8_t *)txt, sizeof txt - 1, 2, true));
+    CHECK(g_focus_told != nil && g_focus_told != view && g_focus_told == (__bridge id)ui_mac_a11y_focused_element(ax));
+    uint64_t gone = 2;
+    CHECK(ui_mac_a11y_update(ax, &under, 1, &gone, 1, (const uint8_t *)txt, sizeof txt - 1, 0, true));
+    CHECK(g_focus_told == view && ui_mac_a11y_focused_element(ax) == NULL);
+    CHECK([(NSArray *)ui_mac_a11y_shown_roots(ax) count] == 1 && eq([[(NSArray *)ui_mac_a11y_shown_roots(ax) objectAtIndexedSubscript:0] accessibilityRole], "AXButton"));
+    ui_mac_a11y_destroy(ax);
+}
+
 int main(void) {
+    focus_gone();
 #ifdef UI_A11Y_ACT_CARET
     area_caret();
 #endif
