@@ -317,6 +317,14 @@ anywhere.
     under "Needs the owner". The small program that makes a vault of
     made-up logins does nothing where a vault already is and removes only
     what it made. Do not switch the extension on in System Settings.
+32. **The Mac's real disk layout and device keys, as probes**
+    (`reports/handoff/mac/ui/shell.md` section 10; main at `5769eeae` or
+    later): `device-probe places` (no person), the app's own link with
+    the CryptoKit file, and `device-probe keys`, which needs ONE Touch ID
+    touch: run the first two; put the keys probe under "Needs the owner"
+    unless the owner is there. No profile needed. Everything is under
+    `org.vulti.blood.probe.device` and a temporary folder; nothing of the
+    real app's group, service or files is read or written.
 
 ## Done
 
