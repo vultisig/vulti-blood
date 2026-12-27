@@ -118,6 +118,9 @@ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     sh.end_menu()
     sh.submenu(app.system.standard(s.words, "File"))
     sh.role(.CloseWindow, s.t("Close"))
+    // `ImportFromDevicesCommands`, VultiMacApp.swift:56. macOS fills it with the iPhones near by, while the vault is open (`phone_turn`).
+    sh.separator()
+    sh.role(.ImportFromDevice, app.system.standard(s.words, "Import from iPhone or iPad"))
     sh.end_menu()
     sh.submenu(app.system.standard(s.words, "Edit"))
     for r in [(ui.MenuRole.Undo, "Undo"), (.Redo, "Redo"), (.Cut, "Cut"), (.Copy, "Copy"), (.Paste, "Paste"), (.SelectAll, "Select All")] {

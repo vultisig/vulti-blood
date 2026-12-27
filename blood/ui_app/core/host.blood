@@ -24,6 +24,10 @@ pub enum Now {
     CameraSees { camera: ui_shell.camera.Running, on: bool }
     /// Its picture into the window's slot `CAMERA_SLOT` (`ui.Window.host_handle`), or out of it again: before `CameraStop`.
     CameraView { camera: Option<ui_shell.camera.Running>, window: u64 }
+    /// The window takes photos from the person's iPhone (File > Import from iPhone or iPad), or no more; and the next one that
+    /// came: Photo, or No.
+    Phone { on: bool }
+    PhonePhoto
     SafariSettings { extension: str }
     /// "3 minutes ago"; a day; a day with its time; "4 MB"; "1,234": as the system says them.
     Ago { at: i64, now: i64 }
@@ -68,7 +72,7 @@ pub enum Now {
 pub const CAMERA_SLOT: u32 = 7
 
 /// `Failed`: the system did not answer, which is not No. What protects something refuses then (`app.throttle`).
-pub enum Said { Yes, No, Failed, Text { text: str } }
+pub enum Said { Yes, No, Failed, Text { text: str }, Photo { bytes: Vec<u8> } }
 pub fn Said.yes(s: Said) -> bool { s is .Yes }
 pub fn Said.text(s: Said) -> str { if s is .Text { text } { text.clone() } else { "" } }
 
@@ -138,6 +142,8 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
         if ask is .Flag { key } { if key == "breachCheck" { return .No } }
         if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
         if ask is .CameraSees { on, .. } { return in_view(table, on) }
+        if ask is .Phone { on } { std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.phones.push(on)) }
+        if ask is .PhonePhoto { return from_phone(table) }
         .Yes
     }
 }
@@ -152,6 +158,14 @@ pub struct Table {
     asked: Vec<str> = []
     /// The codes held up to the camera, one after another; "passkey" for a passkey sign-in code.
     in_view: Vec<str> = []
+    /// Photos taken with the person's iPhone.
+    phone: Vec<Vec<u8>> = []
+    /// Each time the window was told to take them (true) or no more.
+    phones: Vec<bool> = []
+}
+
+fn from_phone(table: std.sync.Shared<std.sync.Mutex<Table>>) -> Said {
+    std.sync.Shared.with_mutex<Table, Said>(table, |mut t: Table| -> Said { match move (try t.phone.remove(0)) { .Ok(p) => .Photo { bytes: move p }, .Err(_) => .No } })
 }
 
 fn in_view(table: std.sync.Shared<std.sync.Mutex<Table>>, on: bool) -> Said {
@@ -198,6 +212,8 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
             .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } | .CameraView { .. } => .Yes
             .CameraSees { on, .. } => in_view(table, on)
+            .Phone { .. } => .No
+            .PhonePhoto => from_phone(table)
             .Has { .. } => .No
             .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
             .LookGone => if app.looks.clear(root) { .Yes } else { .No }

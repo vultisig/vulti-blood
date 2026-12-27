@@ -3,7 +3,7 @@
 namespace app.host_mac
 
 /// What waits for an answer. A ticket is worth nothing once it was answered or left, so it leaves the list first.
-pub struct Desk { last: u64 = 0, out: Vec<(u64, ui_shell.jobs.Ticket)> = [] }
+pub struct Desk { last: u64 = 0, out: Vec<(u64, ui_shell.jobs.Ticket)> = [], phone: Option<ui_shell.iphone.Behind> = .None }
 
 fn took(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Ticket> {
     std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Ticket>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Ticket> {
@@ -28,7 +28,7 @@ extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_n
 /// `support`: the app's own folder. `temp`: this account's own temporary folder; "" when macOS names none, and then
 /// nothing decrypted is written. `inside`: the bundle's Contents; "" outside one. `library`: ~/Library/Application Support.
 pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move support: str, move library: str, move temp: str, move inside: str): app.host.Host needs {
-    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
+    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.show.Kit, objc.Runtime, objc.ClassRuntime, std.Unsafe, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
     ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.keychain.Items, Clock
 } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
@@ -71,6 +71,20 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
                 let there = ui.MacUnsafeHost.surface_attach(window, app.host.CAMERA_SLOT, v.address()) == 1
                 v.drop()
                 yes(there)
+            }
+            .Phone { on } => {
+                let was = std.sync.Shared.with_mutex<Desk, Option<ui_shell.iphone.Behind>>(desk, |mut d: Desk| -> Option<ui_shell.iphone.Behind> { std.mem.replace(mut d.phone, .None) })
+                if was is .Some(p) { p.claim().close() }
+                if !on { return .Yes }
+                // No window yet, or the app is not in front: it is asked again.
+                let .Some(i) = ui_shell.iphone.open(.Some(bell)) else { return .Failed }
+                let now = i.pass()
+                std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| { d.phone = .Some(now) })
+                .Yes
+            }
+            .PhonePhoto => {
+                let .Some(p) = std.sync.Shared.with_mutex<Desk, Option<ui_shell.iphone.Behind>>(desk, |mut d: Desk| -> Option<ui_shell.iphone.Behind> { d.phone }) else { return .No }
+                match move p.photo() { .Some(bytes) => .Photo { bytes: move bytes }, .None => .No }
             }
             .SafariSettings { extension } => { ui_shell.open.Elsewhere.safari_settings(extension); .Yes }
             .Ago { at, now } => told(ui_shell.words.ago(at, now))

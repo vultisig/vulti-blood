@@ -248,6 +248,23 @@ fn photos_picked(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host
     }
 }
 
+/// Each turn: while the vault is open its window takes photos from an iPhone (File > Import from iPhone or iPad:
+/// `importsItemProviders`, PhotoViews.swift 53-63), and what came goes the way of those from Photos. One that comes while a
+/// sheet is up waits in the system's part, so that nothing typed is lost.
+fn phone_turn(mut s: App) needs { app.host.Host } {
+    let on = s.open.there() && s.window
+    if on != s.items.phone && app.host.Host.now(.Phone { on }).yes() { s.items.phone = on }
+    if !s.items.phone || !on || s.sheet != .None || s.items.picking || s.items.busy || !s.items.raw.is_empty() || !s.items.plain.is_empty() { return }
+    let came: Vec<Vec<u8>> = []
+    while came.len() < PICK_MOST { if move app.host.Host.now(.PhonePhoto) is .Photo { bytes } { came.push(move bytes) } else { break } }
+    if came.is_empty() { return }
+    s.error = ""
+    s.notice = ""
+    s.items.many = came.len() > 1
+    s.items.raw = move came
+    if (try next_photo(mut s)) is .Err(e) { s.trouble(e) }
+}
+
 /// One after another, so that no more than one is large in the memory of the system's part.
 fn next_photo(mut s: App) fails { app.call.Fault } {
     if !s.items.raw.is_empty() {

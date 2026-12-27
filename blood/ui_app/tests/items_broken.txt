@@ -151,6 +151,9 @@ camera: a closed window leaves it running~app/state.blood~/s.window = false$/{n;
 camera: a code held still is taken again~app/screens/camera.blood~s/if std.bytes.eq(t, s.items.eye.last) { return }//~transfer codes one after another
 camera: the next transfer code is not looked for~app/screens/camera.blood~s/let on = s.items.eye.to == .*/let on = false/~transfer codes one after another
 camera: refused is told as none there~app/screens/camera.blood~s/s.items.eye.no = .NotAllowed }/s.items.eye.no = .NotFound }/~why there is no picture
-camera: the sheet's colour lies over the picture~app/screens/camera.blood~s/if rim.is_some() \&\& e.shows { ui.Color.clear() }/if false { ui.Color.clear() }/~the camera's sheet lies well
+camera: the sheet's colour lies over the picture~app/screens/camera.blood~s/if rim.is_some() \&\& e.shows \&\& /if false \&\& /~the camera's sheet lies well
 camera: its sheet lets a screen reader through~app/screens/camera.blood~s/overlay: true, blocks_input: true, bg: .Some(ui.Color.clear())/bg: .Some(ui.Color.clear())/~the camera's sheet lies well
 camera: Escape closes the form with it~app/state.blood~s/if s.items.eye.sheet().is_some() { eye_close(mut s); return }//~no camera is left running
+phone: its photos are taken by a locked vault~app/screens/pictures.blood~s/let on = s.open.there() \&\& s.window/let on = s.window/~a photo from the person's iPhone
+phone: one opens over the sheet that is up~app/screens/pictures.blood~s/ || s.sheet != .None || s.items.picking/ || s.items.picking/~a photo from the person's iPhone
+phone: one that waited for a sheet is forgotten~app/groups/items.blood~s/^    if s.items.phone { s.todo.push.*//~a photo from the person's iPhone

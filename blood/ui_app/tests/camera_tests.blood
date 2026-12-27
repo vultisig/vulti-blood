@@ -170,12 +170,24 @@ test "the camera's sheet lies well in every window, with its picture, without on
             } } } }
             // VaultViews.swift 1766: 420 by 315, in 32 of the panel.
             w.s.items.eye.no = .None
+            w.s.items.eye.passkey = false
             app.layout.size(mut w, 1000.0, 700.0)
             let (big, _) = slot(w)
             assert covers(w) == 1
             w.s.items.eye.shows = true
             w.draw()
             assert covers(w) == 0
+            // The Mac's view may lie over all that is drawn: the note is beside it, and it is away while a member's ask is up.
+            w.s.items.eye.passkey = true
+            app.layout.size(mut w, 1000.0, 700.0)
+            let (less, _) = slot(w)
+            assert less.w == 420.0 && less.h > 200.0 && less.y > big.y + 30.0 && std.num.max(less.y + less.h, big.y + 315.0) - std.num.min(less.y + less.h, big.y + 315.0) < 0.6
+            w.s.items.eye.passkey = false
+            w.s.items.member.id = "x"
+            app.layout.size(mut w, 1000.0, 700.0)
+            let (none, there) = slot(w)
+            assert none.w == 0.0 && !there
+            w.s.items.member.id = ""
             assert big.w == 420.0 && big.h == 315.0 && big.x > 289.4 && big.x < 290.6
             app.layout.size(mut w, 460.0, 600.0)
             let (small, seen_it) = slot(w)
@@ -205,4 +217,43 @@ fn covers(w: app.walk.Walk) -> u64 {
         if st.bg is .Some(c) { if c != ui.Color.clear() { n += 1 } }
     }
     n
+}
+
+fn sent(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, n: u8) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.phone.push([0xFF, 0xD8, n, 0xFF, 0xD9])) }
+fn phone(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
+    std.sync.Shared.with_mutex<app.host.Table, str>(t, |mut t: app.host.Table| -> str { t.asked.retain { x => x.starts_with("photo") }; for on in t.phones { t.asked.push(if on { "phone on" } else { "phone off" }) }; t.phones = []; let all = std.text.join(t.asked, ", "); t.asked = []; all })
+}
+
+test "a photo from the person's iPhone: taken while the vault is open alone, after the sheet that is up; one opens the form, two are saved" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.s.window = true
+        for _ in 0..3 { app.work(mut w.s) }
+        assert phone(table) == "phone on" && w.s.items.phone
+        w.send(.Add)
+        w.s.fields[app.SITE].set("mine.example")
+        sent(table, 1)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert phone(table) == "" && (w.s.sheet is .Login { .. }) && w.s.fields[app.SITE].value == "mine.example"
+        says(table, .Bytes { bytes: [0xFF, 0xD8, 1, 0xFF, 0xD9] })
+        w.send(.Cancel)
+        assert !w.s.todo.is_empty()
+        for _ in 0..4 { app.work(mut w.s) }
+        assert phone(table) == "photo" && w.s.sheet == (app.Sheet.Items { sheet: .File { id: "" } }) && w.s.items.draft == [0xFF, 0xD8, 1, 0xFF, 0xD9]
+        w.send(.Cancel)
+        let n = w.s.open.contents.entries.len()
+        for i in [2u8, 3] { sent(table, i); says(table, .Bytes { bytes: [0xFF, 0xD8, i, 0xFF, 0xD9] }) }
+        for _ in 0..12 { app.work(mut w.s) }
+        assert w.s.open.contents.entries.len() == n + 2 && w.s.sheet == .None
+        w.send(.Lock)
+        for _ in 0..3 { app.work(mut w.s) }
+        sent(table, 5)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert phone(table) == "photo, photo, phone off" && !w.s.items.phone && w.s.sheet == .None && w.s.items.raw.is_empty()
+        w.s.close()
+    }
 }

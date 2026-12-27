@@ -165,6 +165,7 @@ pub fn App.unask(mut s: App, n: u64) {
 fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     look_page(mut s)
     eye_turn(mut s)
+    phone_turn(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
     keep_style(mut s)

@@ -102,6 +102,11 @@ fn eye_code(mut s: App, text: str) {
     match s.items.eye.to { .Nothing => (), .Form { what } => code_scanned(mut s, what, text) }
 }
 
+/// What lies over every screen is up: an ask for a code, an SSH key's use, a help sheet, an alert.
+fn App.asked_over(s: App) -> bool {
+    s.items.asked.piece.is_some() || !s.items.member.id.is_empty() || s.system.ssh.shown.is_some() || s.system.help.open.is_some() || !s.error.is_empty()
+}
+
 /// "Scan QR code", "Scan codes" and Scan on a form: the camera's sheet over it.
 fn scan_open(mut s: App, what: Scan) {
     if !s.scans(what) || s.items.scanning || s.items.eye.scans(what) { return }
@@ -123,7 +128,7 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, name: str, w: f32, h: f32, radius: f32,
     let more = if rim is .Some(color) { draw_rim(mut v, w, h, radius, color); RIM } else { 0.0 }
     v.stack("camera", ui.Box { w: .Fixed { pt: w + 2.0 * more }, h: .Fixed { pt: h + 2.0 * more }, pad: ui.Insets.all(more) }) { mut v =>
         // Black until the picture is there; over it this would hide it.
-        let bg = if rim.is_some() && e.shows { ui.Color.clear() } else { ui.Color.from_rgb(0, 1.0) }
+        let bg = if rim.is_some() && e.shows && !s.asked_over() { ui.Color.clear() } else { ui.Color.from_rgb(0, 1.0) }
         v.stack("eye", ui.Box { style: v.style(ui.Style { bg: .Some(bg), radius }), w: .Fill, h: .Fill }) { mut v =>
             if e.no != .None {
                 v.col("none", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
@@ -134,13 +139,16 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, name: str, w: f32, h: f32, radius: f32,
                 }
                 return
             }
-            v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
-            v.describe_name(name)
-            if e.passkey {
-                v.col("over", ui.Box { w: .Fill, align: .Center, pad: ui.Insets.all(14.0) }) { mut v =>
-                    let st = v.style(ui.Style { overlay: true, blocks_input: false, bg: .Some(ui.Color.from_rgb(0, 0.75)), radius: 10.0, pad: ui.Insets.xy(14.0, 10.0) })
-                    v.col("note", ui.Box { style: st, max_w: 440.0 }) { mut v => app.look.middle(mut v, "t", s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti."), app.look.BODY, ui.FACE_REGULAR, white) }
+            // The Mac's view may lie over whatever is drawn: it is not there while another sheet is, and the note is not on it
+            // (in the Swift it is) but above it.
+            if s.asked_over() { return }
+            v.col("shown", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                if e.passkey {
+                    let st = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), radii: .Some(ui.CornerRadii.new(radius, radius, 0.0, 0.0)), pad: ui.Insets.xy(28.0, 12.0) })
+                    v.col("note", ui.Box { style: st, w: .Fill }) { mut v => app.look.middle(mut v, "t", s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti."), app.look.BODY, ui.FACE_REGULAR, white) }
                 }
+                v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
+                v.describe_name(name)
             }
         }
     }

@@ -11,22 +11,22 @@
 | One-time codes | 75-85 | 11 | 0 | 0 |
 | Passkeys | 86-88 | 3 | 0 | 0 | 86 and 87 are group D's and `shell`'s, in the AutoFill extension |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 10 | 0 | 0 |
-| Files, pictures, notes | 99-111 | 6 | 5 | 2 | 107-110, in part, are group D's |
+| Files, pictures, notes | 99-111 | 7 | 4 | 2 | 107-110, in part, are group D's |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **39** | **7** | **2** | not begun: 104, 111 |
+| **All** | **48** | **40** | **6** | **2** | not begun: 104, 111 |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-Of the 39, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+Of the 40, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 93 of 93: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 5 |
+| Our tests | 94 of 94: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 155 of 155 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 158 of 158 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -59,6 +59,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - No camera is left running: Cancel, Esc, Lock, a closed window, a form that is gone, and one that comes after its sheet was closed. Its view is taken out of the window first.
 - **Transfer codes go on one after another**; a code held still is taken once. The Swift's reader stops at the first (`delivered` in QRScanner.swift is never set back), so on the Mac its sheet reads one code for each opening.
 - STAND-IN: the toolkit draws whatever is `overlay` over the Mac's own views, so a sheet would cover the picture. Its panel is drawn in pieces round a hole, and the form under it is not drawn meanwhile (in the Swift it is seen, dimmed).
+- The note over a passkey sign-in code stands above the picture, which is smaller meanwhile (in the Swift it lies on it), and the picture is away while an ask or an alert is up: the toolkit's next version (`2782de82`) lays the Mac's views over all that is drawn.
 - "No code in that image" is said in the sheet, in red; in the Swift it is an alert over it.
 - For other pages: a case of `app.For`, `eye_open` and `eye_close`, `draw_eye`, a line in `eye_code`.
 - A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
@@ -101,7 +102,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 101 | `FileDetail` 89-205, `FilePeek` 207-317, `preview` and `clearPreviews` AppModel.swift 3119-3139 | built: Export, Open in Quick Look, and the preview of a text, an image or a PDF's first page |
 | 102 | 129-136, `isHere` AppModel.swift 3103 | built: the page says "Not on this device yet" and offers nothing; when the file comes from another device it changes by itself |
 | 103 | `FileForm` 11-87, `edited` in BlobStore.swift, Delete 144-170 | built: the label and the notes change and nothing else; a deleted file's blob leaves this device (VaultOps.swift 106) |
-| 105 | + menu, `PhotoSources`, `addPhotos` AppModel.swift 2885-2915 | **in part:** a file and Choose from Photos (one opens the form, several are saved at once). Not yet: Continuity Camera |
+| 105 | + menu, `PhotoSources`, `addPhotos` AppModel.swift 2885-2915, `ImportFromDevicesCommands` VultiMacApp.swift 56 | built: a file, Choose from Photos (one opens the form, several are saved at once), and File > Import from iPhone or iPad. That menu is macOS' own, filled while the vault is open; a photo that comes while a sheet is up waits until it is closed, so that nothing typed is lost. Its title is in English in every language until a Mac says how macOS writes it |
 | 106 | `PhotoGallery`, PhotoViews.swift 441-560 | built: arrows, Left, Right, Esc, "Front" and "Back" of two |
 
 - What was picked, the opened file and its first lines are wiped at Cancel, Back and Lock. **The lines of the preview are drawn as plain text**, as in the Swift: the toolkit's own buffers of a drawn text are not wiped.
@@ -176,8 +177,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | Open a link in the notes | 109, 69 | `system` |
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
-| A `View.surface` inside an overlay (`SurfacePlacement.overlay`, which the Mac host does not read) | 76, 84, 93 | the toolkit |
+| A `View.surface` inside an overlay, seen on a Mac (`2782de82`): then the form can stay under the camera's sheet | 76, 84, 93 | the Mac, entry 42 |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
-| Continuity Camera | 105, 110 | `shell` |
 | The text view for notes, in a slot | 107-110 | `system` |
 | Row "Activity" in Settings | 212 | group D |

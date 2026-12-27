@@ -4,7 +4,7 @@
 /// takes pictures. That responder is made here and stands behind the window. All of it on the main thread; nothing waits.
 namespace ui_shell.iphone
 
-extern service Kit {
+pub extern service Kit {
     @objc_class("NSResponder") priv fn responder_class() -> objc.ObjcClass
     @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
     @objc_class("NSImage") priv fn image_class() -> objc.ObjcClass
@@ -97,6 +97,22 @@ pub fn open(bell: Option<ui_shell.bell.Bell>) -> Option<Import> needs { Kit, ui_
         }
         .None => { let _ = std.hot.try_box_into_inner<Tray>(tray); .None }
     }
+}
+
+/// The same as a plain value, for whoever has nowhere to keep an `Import`: `claim` and `close` end it, once.
+@derive(Copy)
+pub struct Behind { priv responder: ui_shell.cf.Ref, priv window: ui_shell.cf.Ref, priv tray: u64 }
+pub fn Import.pass(move i: Import) -> Behind {
+    let Import { responder, window, tray } = i
+    Behind { responder: responder.park(), window: window.park(), tray }
+}
+pub fn Behind.claim(b: Behind) -> Import { Import { responder: ui_shell.cf.claim(b.responder), window: ui_shell.cf.claim(b.window), tray: b.tray } }
+/// `Import.photo`.
+pub fn Behind.photo(b: Behind) -> Option<Vec<u8>> {
+    let i = b.claim()
+    let p = i.photo()
+    let _ = i.pass()
+    p
 }
 
 /// The menu with the iPhones near by, at `at`; `title` is the app's "Import from iPhone or iPad". Returns when the menu closes; the
