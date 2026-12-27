@@ -609,3 +609,20 @@ Decided by it at once:
   that target it is dropped, by the speed rule.
 - Apple Watch arm64_32 may stay in our fork if upstream declines it.
 - Page slide: a quarter width with the fade stays.
+
+## 56. A person's speed before the device's memory (2026-12-27)
+
+As the Mac agent reports the owner's words: "I think as a rule I
+prefer user-speed over device ram usage." A memory saving that costs
+time a person feels is not taken (the large-block cache switch; giving
+memory back at each save); savings that cost no such time stay wanted.
+Decision 45's comparison stands, with speed first.
+
+## 57. Accessibility: enough for the App Store (2026-12-27)
+
+As the Mac agent reports the owner's words: "personally I don't care
+about accessibilty, just enough to pass app store". Kept: names and
+roles on every control, the main flows by keyboard and by VoiceOver,
+no crash with VoiceOver on, and what the released app already does.
+No further refinements or Mac reruns for it; the accessibility session
+lands what is finished and stops.
