@@ -1,4 +1,7 @@
 // The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
+import { around } from './around.js?v=b10de1d3'
+import { samples } from './samples.js?v=b10de1d3'
+import { programs } from './programs.js?v=b10de1d3'
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -6,11 +9,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const small = matchMedia('(max-width: 820px)'), still = matchMedia('(prefers-reduced-motion: reduce)')
 const PRESS = new Set([7, 9, 12, 64, 65, 66, 69, 73]), FIELD = new Set([8, 72])
 // The size of each screen in the app's points: as a window of the app, a phone and a watch have them.
-const NAME = { laptop: 'Laptop', phone: 'Phone', phone2: 'Phone 2', watch: 'Watch' }, low = d => NAME[d.key].toLowerCase()
+const NAME = { laptop: 'Laptop', phone: 'Phone', phone2: 'Phone 2', watch: 'Watch', help: 'Vulti Help', fill: 'AutoFill' }, low = d => NAME[d.key].toLowerCase()
 // Their numbers in the module. Whichever has no app is not among them.
 const APPS = { laptop: 0, phone: 1, phone2: 2 }
 const apps = () => Object.keys(APPS).filter(k => all[k]).map(k => all[k])
-const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], phone2: () => [390, 760], watch: () => [198, 242] }
+const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], phone2: () => [390, 760], watch: () => [198, 242], help: small => small ? [380, 520] : [640, 560], fill: () => [380, 320] }
 
 let worker = null, all = {}, run = 0, guiding = true, seen = {}, busy = false
 const marks = window.demoMarks = {}
@@ -22,7 +25,7 @@ let asks = 0
 function ask(to, call, args, move = []) {
   return new Promise((done, not) => { const n = ++asks; asked.set(n, [done, not]); worker.postMessage({ n, to, call, args }, move) })
 }
-const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew']
+const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew', 'pick', 'sys', 'seen', 'photo', 'look', 'lay', 'reply']
 /// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
 function remote(key) {
   const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
@@ -50,14 +53,15 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=07aa777e', { type: 'module' })
+    worker ||= new Worker('worker.js?v=b10de1d3', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
       if (m.what === 'did') { asked.get(m.n)?.[0](m.value); asked.delete(m.n) }
       else if (m.what === 'failed') { asked.get(m.n)?.[1](Error(m.why)); asked.delete(m.n) }
+      else if (m.what === 'filled') { filled?.(m.text); filled = null; if (all.fill) { clear(all.fill); delete all.fill } }
       else if (!d) return
-      else if (m.what === 'state') { const { tree, ...state } = m.state; Object.assign(d, state); if (tree) d.said = tree; soon() }
+      else if (m.what === 'state') { const { tree, ...state } = m.state; const was = d.more; Object.assign(d, state); if (tree) d.said = tree; if (was !== d.more && window.demo.ready) sys.draw(); soon() }
       else if (m.what === 'out') out(d, m)
       else if (m.what === 'clip') copied(d, m.text, m.ms)
       else if (m.what === 'touch') note(d, 'Fingerprint: yes', 1500, '<path d="M6 11a6 6 0 0 1 12 0v2M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3"/>')
@@ -80,6 +84,7 @@ async function open() {
     marks.first ||= performance.now()
     await ask(null, 'helpers')
     if (mine !== run) return
+    if ($('tongue').value !== 'en') await speak($('tongue').value)
     window.demo.ready = true; tabs()
     look()
   } catch (e) {
@@ -94,14 +99,17 @@ async function open() {
 
 let moving = false
 /// It comes, or it goes as if it were lost: a vault that has it still counts it.
-async function second(come) {
+/// `account`: not a phone, but the laptop's other account, with a window of the app of its own.
+async function second(come, account = false) {
   if (moving || !window.demo.ready || !!all.phone2 === come) return
   const mine = run
   moving = true
   try {
     if (come) {
+      NAME.phone2 = account ? 'Second account' : 'Phone 2'
+      $('phone2').querySelector('figcaption').textContent = NAME.phone2; $('phone2').setAttribute('aria-label', NAME.phone2); $('phone2').classList.toggle('window', account)
       const canvas = fresh('phone2')
-      await ask(null, 'add', { key: 'phone2', name: NAME.phone2, size: SIZE.phone2(), canvas }, [canvas])
+      await ask(null, 'add', { key: 'phone2', name: NAME.phone2, size: SIZE.phone2(), canvas, account: account ? 502 : 0 }, [canvas])
       if (mine !== run) return
       all.phone2.box.hidden = false
       hands(all.phone2)
@@ -117,16 +125,16 @@ async function second(come) {
     tabs()
     // The next press counts from here on.
     moving = false
-    tell(come ? 'Phone 2 is there' : 'Phone 2 is gone')
+    tell(`${NAME.phone2} is ${come ? 'there' : 'gone'}`)
     await fit()
     look()
   } catch (e) { stopped(e) } finally { moving = false }
 }
 function tabs() {
   const there = !!all.phone2, t = $('tabs').querySelector('[data-to=phone2]')
-  t.hidden = false; t.textContent = there ? 'Phone 2' : '+ Phone'
+  t.hidden = false; t.textContent = there ? NAME.phone2 : '+ Phone'
   if (there) t.removeAttribute('aria-label'); else t.setAttribute('aria-label', 'Phone 2: add')
-  for (const id of ['more', 'morephone']) $(id).textContent = there ? 'Remove Phone 2' : 'Add a phone'
+  for (const id of ['more', 'morephone']) $(id).textContent = there ? 'Remove ' + NAME.phone2 : 'Add a phone'
   $('ghost').hidden = there || !window.demo?.ready
 }
 function clear(d) { d.box.hidden = true; d.box.querySelector('.chooser')?.remove(); under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
@@ -143,9 +151,10 @@ function fit() {
   const k = Math.min(1.1, !all.phone2 ? row(820, 390, 198) - 150 / 1408 : four >= .6 ? four : row(820, 390), high / 800)
   return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches)
-    const z = small.matches ? Math.min(id === 'watch' ? 1.3 : 1.1, (wide - 24) / w) : Math.max(.5, k)
+    const z = small.matches ? Math.min(id === 'watch' ? 1.3 : 1.1, (wide - 24) / w) : id === 'help' || id === 'fill' ? Math.min(1, high / 640) : Math.max(.5, k)
     d.screen.style.width = w * z + 'px'
     d.screen.style.height = h * z + 'px'
+    if (id === 'help') d.screen.style.maxHeight = 'none'
     if (id === 'laptop') d.box.querySelector('.lights').style.transform = `scale(${z})`
     d.width = w; d.height = h
     return d.resize(z * Math.min(3, devicePixelRatio || 1), w, h)
@@ -154,6 +163,55 @@ function fit() {
 let fitting = 0
 addEventListener('resize', () => { cancelAnimationFrame(fitting); fitting = requestAnimationFrame(fit) })
 small.addEventListener('change', fit)
+// Light, dark and motion as the visitor's system has them now, as on a Mac.
+const dark = matchMedia('(prefers-color-scheme: dark)'), dress = () => { if (window.demo.ready) ask(null, 'dress', { dark: dark.matches, still: still.matches }) }
+dark.addEventListener('change', dress); still.addEventListener('change', dress)
+
+// ---- help's own window, and the languages
+
+let helping = false
+async function helps(on) {
+  if (helping || on === !!all.help) return
+  helping = true
+  try {
+    if (on) {
+      const canvas = fresh('help')
+      await ask(null, 'window', { canvas, size: SIZE.help(small.matches) }, [canvas])
+      all.help.box.hidden = false; hands(all.help)
+      await fit(); $('help').scrollIntoView({ block: 'nearest' }); all.help.pen.focus({ preventScroll: true }); tell('Vulti Help is open')
+    } else {
+      const d = all.help
+      delete all.help
+      await ask(null, 'window', {})
+      clear(d); all.laptop?.pen?.focus({ preventScroll: true })
+    }
+  } catch (e) { stopped(e) } finally { helping = false }
+}
+$('helpclose').onclick = () => all.laptop.sys(10, 0)
+
+/// AutoFill's panel over the page's example website; what it gave the website, or "cancel".
+let filled = null
+async function autofill(ask1) {
+  if (!all.laptop || !window.demo.ready) return null
+  await endFill()
+  const canvas = fresh('fill'), done = new Promise(r => { filled = r })
+  await ask(null, 'fill', { canvas, size: SIZE.fill(), ask: { ...ask1, data: ask1.data.buffer.slice(0) } }, [canvas])
+  // With one login for the site it may be over by now.
+  if (all.fill) { all.fill.box.hidden = false; hands(all.fill); await fit(); all.fill?.pen.focus({ preventScroll: true }) }
+  return done
+}
+async function endFill() { filled?.('cancel'); filled = null; if (all.fill) { const d = all.fill; delete all.fill; clear(d); await ask(null, 'fill', {}) } }
+
+/// The app's words in the language chosen; the page itself is English.
+let table = {}
+async function speak(to) { const t = await ask(null, 'speak', { to }); if (t) { table = to === 'en' ? {} : t; drawn = ''; look() } }
+$('tongue').onchange = () => { if (window.demo.ready) speak($('tongue').value).catch(stopped) }
+/// What the app says for an English text, or for the first of its texts that begins so.
+function tr(text) {
+  if (typeof table[text] === 'string') return table[text]
+  for (const k in table) if (k.startsWith(text) && typeof table[k] === 'string') return table[k]
+  return text
+}
 
 // ---- fingers and keys
 
@@ -188,12 +246,20 @@ function hands(d) {
   const place = () => {
     if (d.focus) { const z = screen.clientWidth / d.width; pen.style.left = Math.max(0, d.focus.x * z) + 'px'; pen.style.top = Math.max(0, d.focus.y * z) + 'px' }
   }
+  // The right button, or a finger that stays: a row's menu.
+  let stays = 0
+  const ask2 = p => { d.step(EV.move, 0, ...p.map(v => Math.round(v * 16))); d.step(EV.down, 1 << 16, ...p.map(v => Math.round(v * 16))); d.step(EV.up, 1 << 16, ...p.map(v => Math.round(v * 16))).then(look) }
+  screen.oncontextmenu = e => e.preventDefault()
   screen.onpointerdown = e => {
+    if (d.has?.menu) { d.has.menu = null; d.box.querySelector('.rowmenu')?.remove(); d.pick(-1, -1); return }
+    if (e.button === 2 && e.isPrimary) { e.preventDefault(); ask2(at(e)); return }
     if (e.button || !e.isPrimary) return
     e.preventDefault()
     screen.setPointerCapture(e.pointerId)
     down = { at: at(e), y: e.clientY, touch: e.pointerType !== 'mouse', clientX: e.clientX, clientY: e.clientY }
     scrolling = false
+    clearTimeout(stays)
+    if (down.touch) { const p = down.at; stays = setTimeout(() => { if (!down || scrolling) return; down = null; d.step(EV.blur); ask2(p) }, 550) }
     d.point(EV.move, ...down.at)
     d.point(EV.down, ...down.at)
   }
@@ -209,7 +275,7 @@ function hands(d) {
     if (down?.touch) {
       const dy = e.clientY - down.y
       if (!scrolling && Math.abs(dy) < 8) return
-      if (!scrolling) { scrolling = true; d.step(EV.blur) }
+      if (!scrolling) { scrolling = true; clearTimeout(stays); d.step(EV.blur) }
       down.y = e.clientY
       // A device that is higher than the window: the page comes along first, until its edge is there.
       const r = screen.getBoundingClientRect()
@@ -218,9 +284,17 @@ function hands(d) {
     } else if (e.isPrimary) d.point(EV.move, ...p)
   }
   screen.onpointerup = e => {
+    clearTimeout(stays)
     if (!down) return
-    const p = at(e)
+    const p = at(e), touch = down.touch || d.key === 'watch' || d.key === 'help' || d.key === 'fill' || Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 4
     down = null
+    // A file's row over a folder, or the key's picture that was pulled out of the window.
+    // The module knows whether there is one: what the page last heard may be older than a quick hand.
+    if (!touch) {
+      d.sys(15, ...p.map(v => Math.round(v * 16)), 1)
+      const to = nearest(e.clientX, e.clientY)
+      if (to !== d) { d.gives = to; d.sys(16).then(() => { delete d.gives }) }
+    }
     if (scrolling) return
     // On a touch screen the keyboard comes only for a field, and only at once: before the worker has answered.
     const mouse = e.pointerType === 'mouse', field = d.said.fields.find(f => p[0] >= f.x && p[0] <= f.x + f.w && p[1] >= f.y && p[1] <= f.y + f.h)
@@ -230,7 +304,7 @@ function hands(d) {
     d.point(EV.up, ...p).then(place)
     if (!mouse) d.step(EV.move, 0, -160, -160)
   }
-  screen.onpointercancel = () => { down = null; d.step(EV.blur) }
+  screen.onpointercancel = () => { clearTimeout(stays); down = null; if (APPS[d.key] !== undefined) d.sys(15, 0, 0, 0); d.step(EV.blur) }
   screen.onpointerleave = () => { if (!down) d.step(EV.move, 0, -160, -160) }
   screen.onwheel = e => {
     if (e.ctrlKey) return
@@ -248,6 +322,7 @@ function hands(d) {
     // The way out for who has no mouse: Escape twice leaves the device to the page.
     if (e.key === 'Tab' && pen.dataset.out) { delete pen.dataset.out; return }
     if (e.key === 'Escape') pen.dataset.out = '1'; else if (e.key !== 'Shift') delete pen.dataset.out
+    if (cmd && ['?', '/'].includes(e.key) && ['laptop', 'help'].includes(d.key)) { e.preventDefault(); all.laptop.sys(10, 1); return }
     if (KEYS[e.key]) { e.preventDefault(); send(KEYS[e.key], mods); return }
     if (cmd && !e.altKey && ['a', 'c', 'x', 'z', 'f', 'n', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); send(e.key.toLowerCase().charCodeAt(0), mods) }
   }
@@ -310,12 +385,15 @@ function note(d, text, ms, picture) {
 
 // ---- files: what a device saves goes to the visitor and on the shelf; what it asks for is chosen there or on the visitor's own disk
 
-const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', csv: 'text/csv' }
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', csv: 'text/csv', txt: 'text/plain', md: 'text/plain', json: 'application/json', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' }
 const ASKS = { 1: 'a file', 2: 'a picture', 3: 'a CSV file', 4: 'a file', 5: 'a photo' }
-const ACCEPT = { 2: 'image/png,image/jpeg', 3: '.csv', 5: 'image/png,image/jpeg' }
+const ACCEPT = { 2: 'image/*', 3: '.csv', 5: 'image/*' }
 let shelf = []
 const pictured = x => x.type.startsWith('image/')
 function out(d, { name, bytes, how }) {
+  // What goes to the Trash goes off the shelf.
+  if (how === 3 && name === 'Trash') { const at = shelf.findIndex(x => x.name === new TextDecoder().decode(bytes)); if (at >= 0) { URL.revokeObjectURL(shelf[at].url); shelf.splice(at, 1); stock() } note(d, 'In the Trash', 1800); return }
+  if (how === 3) { sys.told(d, name, new TextDecoder().decode(bytes)); return }
   if (how === 2) { copied(d, new TextDecoder().decode(bytes), 0); return }
   // The app writes its own backup over the last one; what a person saves again gets a number, as a browser does it.
   const old = how === 1 ? shelf.findIndex(x => x.kept && x.name === name && x.from === d.key) : -1
@@ -324,12 +402,14 @@ function out(d, { name, bytes, how }) {
   const x = { name, bytes, type, from: d.key, kept: how === 1, url: URL.createObjectURL(new Blob([bytes], { type })) }
   if (old < 0) shelf.push(x); else { URL.revokeObjectURL(shelf[old].url); shelf[old] = x }
   stock()
+  // Dragged out: onto another device, or onto the page.
+  if (d.gives !== undefined) { const to = d.gives; delete d.gives; if (to && all[to.key] === to && takes(to, x)) give(to, x); else note(d, 'On the shelf below', 2200); return }
   if (how === 1) { note(d, 'Backup on the shelf below', 2200); return }
   Object.assign(document.createElement('a'), { href: x.url, download: name }).click()
   note(d, 'Saved: downloaded, and on the shelf below', 3200)
 }
 /// Whether the device can do something with `x` now: a panel is open, or the app takes a picture that is dropped on it.
-const takes = (d, x) => d && (d.wants ? ![2, 5].includes(d.wants) || pictured(x) : pictured(x) && ['locked', 'scanning', 'keyopen', 'checkkey', 'emergencypicture'].includes(d.said.screen))
+const takes = (d, x) => d && d.wants !== 6 && !['help', 'fill'].includes(d.key) && (d.wants ? ![2, 5].includes(d.wants) || pictured(x) : pictured(x) && ['locked', 'scanning', 'keyopen', 'checkkey', 'emergencypicture'].includes(d.said.screen))
 function give(d, x) {
   tell(`${x.name} given to ${low(d)}`)
   front(d.key)
@@ -379,6 +459,7 @@ async function within(entry, at, out) {
 function nearest(x, y) {
   let best = null, far = 48
   for (const id in all) {
+    if (id === 'help' || id === 'fill') continue
     const r = all[id].box.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
     if (r.width && d < far) { far = d; best = all[id] }
   }
@@ -434,7 +515,7 @@ function land(d, got, at) {
 function choosers() {
   for (const d of apps()) {
     const had = d.box.querySelector('.chooser')
-    if (!d.wants) { if (had) { const mine = had.contains(document.activeElement); had.remove(); if (mine) d.pen?.focus({ preventScroll: true }) }; continue }
+    if (!d.wants || d.wants === 6) { if (had) { const mine = had.contains(document.activeElement); had.remove(); if (mine) d.pen?.focus({ preventScroll: true }) }; continue }
     if (had?.dataset.ticket === String(d.ticket)) continue
     had?.remove()
     const { ticket, wants } = d, box = Object.assign(document.createElement('div'), { className: 'chooser' }), button = (text, go) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.onclick = go; box.append(b); return b }
@@ -443,6 +524,7 @@ function choosers() {
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title)
     box.append(Object.assign(document.createElement('b'), { textContent: title }))
     for (const x of [...shelf].reverse()) if (takes(d, x)) button(x.name, () => give(d, x)).append(Object.assign(document.createElement('small'), { textContent: `, saved on ${low({ key: x.from })}` }))
+    for (const s of samples(wants, n => TYPES[n.split('.').pop()] || '')) button('An example: ' + s.name, async () => { const { x, lines } = await s.make(); if (lines) await ask(null, 'sample', { bytes: x.bytes.slice(0), lines }); if (d.wants && d.ticket === ticket) give(d, x) })
     const pick = Object.assign(document.createElement('input'), { type: 'file', hidden: true, accept: ACCEPT[wants] || '' })
     pick.onchange = async () => { if (pick.files[0]) { const x = await file(pick.files[0]); if (d.wants && d.ticket === ticket) give(d, x) } }
     box.append(pick)
@@ -459,25 +541,26 @@ function choosers() {
 
 // ---- the camera: a code on one screen, and another device held up to it
 
-const words = d => d.tree().nodes.map(n => n.text).join('\n')
 /// Whose code `d` could be held up to now; null: nobody's.
 function codeFor(d) {
   if (!d || d.code) return null
   for (const s of apps()) {
     if (s === d || !s.code) continue
-    const at = s.tree().screen, vault = at === 'hosting' || (at === 'showqr' && s.vault && /can with your (other|third) device/.test(words(s)))
+    const at = s.tree().screen, vault = at === 'hosting' || (at === 'showqr' && s.vault && ['Scan with your other device', 'Scan with your third device', 'Now scan with your third device'].some(t => has(s, tr(t))))
     // The app reads a code only where it is locked. A device of the vault that is open locks first.
     if (d.open && !(d.vault && vault)) continue
     if (!d.open && !['locked', 'scanning'].includes(d.tree().screen)) continue
     // An unlock, and "your other device", are for one that has the vault; "the new device" is for one that has none.
     if (vault && !d.vault) continue
-    if (d.vault && at === 'showqr' && has(s, 'the new device')) continue
+    if (d.vault && at === 'showqr' && (has(s, tr('Scan with the new device')) || has(s, tr('Now scan with the new device')))) continue
     return s
   }
   return null
 }
+/// Locked, or on its Scan page: the app opens that by itself when another device of the vault shows a code.
+const ready = d => !d.open && ['locked', 'scanning'].includes(d.tree().screen)
 async function hold([shows, reads]) {
-  if (reads.open) { await reads.lock(); await until(() => reads.tree().screen === 'locked') }
+  if (reads.open) { await reads.lock(); await until(() => ready(reads)) }
   const ok = await reads.scan(APPS[shows.key])
   note(reads, ok ? 'Code seen' : 'No code there', 1200); front(reads.key); look()
   return ok
@@ -532,6 +615,7 @@ function camera() {
 // ---- the path
 
 const named = (d, text, set) => {
+  text = tr(text)
   const ns = d.tree().nodes.filter(n => set.has(n.role) || (set === FIELD && n.role === 0 && n.text)).filter(n => !(n.flags & 8))
   return ns.find(n => n.text === text) || ns.find(n => n.text.startsWith(text)) || ns.find(n => n.text.includes(text))
 }
@@ -611,7 +695,7 @@ const STEPS = [
       while (named(l, 'Back', PRESS)) await press(l, 'Back')
       if (!named(l, 'Add device', PRESS)) await press(l, 'Settings')
       await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
-      if (p.open) { await p.lock(); await until(() => p.tree().screen === 'locked') }
+      if (p.open) { await p.lock(); await until(() => ready(p)) }
       await sleep(600); await hold([l, p]); await until(() => l.code && has(l, 'Now scan with the new device'))
       await sleep(600); await hold([l, n]); await until(() => seen.third && p.open)
     } },
@@ -630,10 +714,11 @@ function learn() {
   if (l.at === 'unlocked' && p.at === 'unlocked') seen.opened = true
   if (w.open) seen.watch = true
   for (const d of apps()) { if (d.entries > (d.heard || 0)) tell(`${NAME[d.key]}: ${d.entries} ${d.entries === 1 ? 'entry' : 'entries'}`); d.heard = d.entries }
+  const word = t => tr(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   seen.logins = Math.max(seen.logins || 0, l.entries, p.entries)
-  if (/Search \/ ./.test(ls + '\n' + ps)) seen.searched = true
-  if (seen.logins && !l.open && /Copy password/.test(ls) && lt.screen === 'locked') seen.got = true
-  if (seen.got && /seconds left|Copy code/.test(ps) && /2FA|One-time code/.test(ps)) seen.code = true
+  if (new RegExp(`${word('Search')} / .`).test(ls + '\n' + ps)) seen.searched = true
+  if (seen.logins && !l.open && ls.includes(tr('Copy password')) && lt.screen === 'locked') seen.got = true
+  if (seen.got && (ps.includes(tr('Copy code')) || /seconds left/.test(ps)) && (ps.includes(tr('One-time code')) || /2FA/.test(ps))) seen.code = true
   if (was.shut && l.open) seen.again = true
   if (seen.logins && l.at === 'locked' && l.vault) seen.shut = true
   if (l.open && all.phone2?.open && all.phone2.tree().screen === 'unlocked') seen.third = true
@@ -647,7 +732,7 @@ const at = () => { const i = STEPS.findIndex(s => !s.done(seen)); return i < 0 ?
 let drawn = ''
 function look() {
   if (!all.watch?.said.nodes.length || !all.phone.said.screen) return
-  learn(); camera(); choosers(); stock()
+  learn(); camera(); choosers(); stock(); sys.draw()
   const i = at(), s = STEPS[i] || DONE
   const key = i + ' ' + busy
   if (key !== drawn) {
@@ -655,7 +740,7 @@ function look() {
     $('count').textContent = i < STEPS.length ? s.optional ? 'One more, if you like' : `Step ${i + 1} of ${STEPS.filter(x => !x.optional).length}` : 'Done'
     $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; l.append(Object.assign(document.createElement('span'), { className: 'heard', textContent: x.title + (n < i ? ', done' : '') })); if (n === i) l.setAttribute('aria-current', 'step'); return l }))
     $('title').textContent = s.title
-    $('say').innerHTML = s.say
+    $('say').innerHTML = s.say.replace(/<b>(.*?)<\/b>/g, (_, t) => `<b>${tr(t)}</b>`)
     if (guiding && !busy) tell(`${$('count').textContent}: ${s.title}. ${$('say').textContent}`)
     $('show').hidden = !s.show
     $('show').disabled = busy
@@ -669,7 +754,7 @@ const soon = () => { waits ||= setTimeout(() => { waits = 0; look() }, 250) }
 
 function front(id) {
   for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.to === id); b.setAttribute('aria-pressed', b.dataset.to === id) }
-  for (const x in SIZE) $(x).classList.toggle('front', x === id)
+  for (const x in NAME) $(x).classList.toggle('front', x === id)
 }
 /// What the screens say, for who cannot see them: each device's controls as real ones, beside its picture, with their states.
 function read() {
@@ -745,11 +830,13 @@ $('restart').onclick = () => {
   for (const id in all) clear(all[id])
   for (const x of shelf) URL.revokeObjectURL(x.url)
   dragged = null; hover(null)
-  shelf = []; stock()
+  shelf = []; stock(); filled = null; others.reset()
   all = {}; busy = false; moving = false; tabs(); $('more').hidden = $('morephone').hidden = $('ghost').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
 }
+const sys = around({ all: () => all, note, tell, still, look, typed: n => TYPES[n.slice(n.lastIndexOf('.') + 1).toLowerCase()] || 'application/octet-stream', name: d => NAME[d.key], help: helps, second })
+const others = programs({ all: () => all, bot: a => ask(null, 'bot', a), name: d => NAME[d.key], copy: t => copied(all.laptop, t, 60000), fill: a => autofill(a).catch(e => { console.error(e); return null }), fillEnd: () => endFill().catch(stopped), fillBox: () => $('fill'), fillHome: () => document.querySelector('main').append($('fill')) })
 window.demo = { ready: false, get all() { return all }, get seen() { return seen }, get shelf() { return shelf }, ask: (call, args) => ask(null, call, args) }
 front('laptop')
 open()

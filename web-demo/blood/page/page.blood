@@ -6,4 +6,7 @@ pub shareable extern service Page {
     fn seconds() -> f64 = "pg_seconds";
     /// How wide a character is on the canvas, of a text one point high: `face` is one of `ui.FACE_*`.
     fn advance(face: u32, scalar: u32) -> f32 = "pg_advance";
+    /// A moment or a number as the browser writes it, in the person's language and time zone (`Intl`): `how` 0 a day, 1 a day with its time, 2 the time,
+    /// 3 "2 hours ago" from `now`, 4 a file's size, 5 a number, 6 "today" or "yesterday". Its length; 0: neither.
+    fn say(how: u32, at: f64, now: f64, mut out: [u8]) -> u32 = "pg_say";
 }

@@ -1,0 +1,4 @@
+// DEMO (web-demo): see demo_camera.blood.
+namespace ui_shell.wait
+pub fn demo_signal() -> Semaphore { Semaphore { raw: 0 } }
+pub fn demo_queue() -> Queue { Queue { raw: 0 } }

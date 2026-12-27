@@ -4,7 +4,7 @@
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
 const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
-const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css' }
+const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json' }
 let good = 0, bad = 0
 const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
 const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
@@ -46,13 +46,13 @@ async function visit(browser, base, name, options, walk) {
       throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
     },
     type: text => p.keyboard.type(text),
-    async until(d, text, most = 15000) { const end = Date.now() + most; while (!(await t.dev(d, 'text')).includes(text)) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
+    async until(d, text, most = 15000) { const end = Date.now() + most; const there = s => text.endsWith(' | ') ? s.startsWith(text) : s.includes(text); while (!there(await t.dev(d, 'text'))) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
     shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
   }
   console.log('==', name)
   try { await walk(t) } catch (e) { if (OUT) await p.screenshot({ path: path.join(OUT, `${name}-failed.png`), fullPage: true }).catch(() => {}); check(`the whole path of ${name}`, false, e.stack.slice(0, 900)) }
-  check('the page\'s own words and buttons are on no screen', await p.evaluate(() => !document.querySelector('.screen .note, .screen button')))
-  check('no request after it was loaded', asked.length === loaded, `${loaded} while loading: ${asked.map(u => u.replace(base, '')).join(' ')}${asked.slice(loaded).join(' ')}`)
+  const over = await p.evaluate(() => [...document.querySelectorAll('.screen .note, .screen button:not(.camera button)')].map(e => `${e.closest('.device').id} ${e.closest('[class]')?.className}: ${e.textContent}`)); check('the page\'s own words and buttons are on no screen, but the camera\'s', !over.length, over.join(' / '))
+  check('no request after it was loaded', asked.length === loaded, `${loaded} while loading; ${asked.slice(loaded).join(' ')}`)
   check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
   check('every file is asked for by its build', asked.filter(u => !u.endsWith('/index.html')).every(u => /\?v=[0-9a-f]{8}$/.test(u)))
   check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + ((await indexedDB.databases?.()) || []).length + (await caches.keys().catch(() => [])).length) === 0)
@@ -213,7 +213,7 @@ async function three(t) {
   await p.click('#ghost'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
   check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
   await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
-  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
+  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device:not([hidden])')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
   await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones')
   await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
   await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
@@ -259,7 +259,7 @@ async function later(t) {
   const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
   check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
   await click('laptop', 'Settings'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
-  check('the phone of the vault is asked, not the new one', await p.evaluate(() => /Lock it and hold/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
+  check('the phone of the vault is asked, not the new one', await p.evaluate(() => /old up to/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
   await holdUp(p, 'phone'); await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
   check('then the new one', await p.evaluate(() => !document.querySelector('#phone .under button') && !!document.querySelector('#phone2 .under button'))); await shot('new-device')
   await holdUp(p, 'phone2'); for (const d of ['laptop', 'phone', 'phone2']) await until(d, 'unlocked | ', 30000)
@@ -339,7 +339,7 @@ async function guided(t) {
   if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
 }
 
-const make = require('./vaults.cjs')({ check, save, holdUp })
+const make = require('./vaults.cjs')({ check, save, holdUp }), round = require('./around.cjs')({ check, save, holdUp })
 
 ;(async () => {
   const server = http.createServer((q, r) => { const f = process.env.WASM && q.url.startsWith('/demo.wasm') ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
@@ -359,6 +359,7 @@ const make = require('./vaults.cjs')({ check, save, holdUp })
     () => visit(browser, base, 'three', { ...wide, colorScheme: 'light', reducedMotion: 'reduce' }, three),
     () => visit(browser, base, 'later', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, later),
     ...['laptop', 'phone'].flatMap(d => [['code', make.withCode], ['two', make.two], ['three', make.three]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` }))),
+    ...Object.entries(round).map(([n, w]) => Object.assign(() => visit(browser, base, n, { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }, w), { called: n })),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]

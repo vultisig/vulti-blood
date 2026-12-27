@@ -1,12 +1,12 @@
 # The demo in the browser
 
-2026-12-27, decision 49. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
+2026-12-27, decisions 49 and 58. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
 Open `web-demo/page/` from any web server (not as a file). **Is it the latest?** The last line of the page says it: "Build <hash of the page's files>, app <commit>, <time> UTC". Every file is asked for by that hash (`?v=`), so a browser cannot mix in an old one; `stamp.py` writes it, and the test fails when a file was changed without it. `index.html` itself has no such name: if the line is old, reload.
 
-Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
+Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `files-carry.png`, `agent-filled.png`, `autofill-passkey.png`, `ssh-two.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
 
-**Built from** main at `b8a684f3` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
+**Built from** main at `9585768a` (the app) and the toolkit at `93b6799b`. No patch of the app is in it. **All 221 features of the released Mac app are in the table at the end:** what works, what is a named stand-in, what a page cannot do.
 
 ## Can the compiler do it
 
@@ -24,8 +24,17 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | Clipboard, share menu | STAND-IN (`Scrap`): what is copied, or a code that is shared, goes to the visitor's clipboard; see "The clipboard" |
 | Device keys, Touch ID | STAND-IN: keys in the page's memory; the check always says yes and shows a small picture |
 | The network | STAND-IN: `bus.blood`, written after `Road`'s contract; frames as the app seals them |
-| Camera | STAND-IN: the other device's code is drawn as a PNG by the app and read out of its pixels by the app. The Scan page says "No camera found." Breach check, Quick Look, help from the web: not there |
+| Camera | STAND-IN: another device's code is drawn as a PNG by the app and read out of its pixels by the app; on a form the page holds up a made-up code. Or, if the visitor presses for it and allows it, the computer's own camera, whose picture stays in the page: **never tried with a camera** |
+| What the system tells the app: sleep, screen lock, another account, idle, window closed, quit | STAND-IN: buttons in "What a computer does around the app" |
+| A row's menu, a date's field, Quick Look, help's window | STAND-IN: the page draws them; what is in them the app says |
+| Pictures other than a plain PNG; JPEG and PNG written | the browser does it, where the Mac's shell has macOS do it |
+| Text in a picture | STAND-IN: only the page's two example pictures have their text (`samples.js`). No browser reads text in a picture |
+| Breach check | STAND-IN: 20 well-known bad passwords in the page (`jobs.js`), in the form of the real service's answer |
+| Browser extension, AutoFill, AI agent, a bot, ssh and git, their websites and servers | STAND-IN: small programs of the page (`programs.js`). They speak to the app by its own door (`app.doors`), in the real helpers' messages; what answers is the app. AutoFill's panel is the app's own (`app.fill`) |
+| A second account on the Mac | STAND-IN: one more copy of the app, with a shared folder in memory (`account.blood`) |
+| A bot | STAND-IN: Phone 2 is marked as a bot, and its ask is laid where a session's message comes in: that message does not cross the bus |
 | Jobs | one at a time on the module's only thread, but for the key hidden in a picture |
+| Languages, help | the released app's own, from `vultisig/vulti` at `3f6bfc16` (public): `site/help.json` unchanged, and `i18n/words/*.json` packed by `blood/i18n/pack.py`, which the app reads itself. Dates, sizes and numbers by the browser's `Intl`. Help's pictures are not there |
 | Text | the visitor's system font. Where the app measures a text itself the toolkit guesses 7.8 points a letter, so some are cut too early ("amber.e…") |
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
 | The watch | A SKETCH after the Swift watch app at `3f6bfc16`: help the phone unlock, Ready, Unlocked, Code sent. No key, no message, nothing waits for it. That app never shows a code, so the sketch does not |
@@ -51,7 +60,7 @@ Now:
 - **From the shelf** a key goes back by "Give to laptop" or a drag, wherever the app takes a dropped picture.
 - **Back up automatically** writes to the shelf after each change, without a download.
 
-**Not offered by the app** at these steps, so not there: Print and Copy (its text says "Print it", but there is no button), words to write down (the passphrase is the person's own), dragging the key's picture out of the window (row 127).
+**Not offered by the app** at these steps, so not there: Print and Copy (its text says "Print it", but there is no button), words to write down (the passphrase is the person's own).
 
 ## Dropping
 
@@ -117,7 +126,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad. The visits, beside those of "Every way to a vault":
+`web-demo/test.cjs`, Chromium 159, headless, on Linux: **626 checks in 42 walks, 0 bad** (each walk by `ONLY=<name>`, up to four at a time); with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad. The features one after another are `web-demo/around.cjs`; which walk shows what is in the table at the end. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -126,9 +135,9 @@ It refused nothing else of what was asked for.
 - **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
 - **By what a screen reader has alone:** the page's real buttons and the keyboard, from Add vault to a login that arrives on the phone. The place is never lost, a field says its name and text, a secret holds dots, a switch says its state, what happens is told, Escape and Tab lead out.
 - **A key hidden in a picture**, and it is on the phone too. **Copy password:** on the clipboard for its minute, then gone.
-- In each: 18 requests while loading (more or fewer with the number of cores), all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
+- In each: 24 requests while loading, more or fewer with the number of cores, all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
 
-By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without an error, and a picture key was saved and checked. xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
+xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
 ## Size and speed
 
@@ -136,19 +145,21 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,333,165 bytes; gzip and brotli of the build before, 8,322,584 bytes: 3,233,617 and **2,243,212** |
-| the seven files of the page | 85522 bytes, 30827 with gzip |
-| page start to first picture of all three | 146 to 164 ms, 5 visits (no network in it) |
-| all three made and drawn anew | median 1.8 ms, 95 % 2.4, worst 3.4 |
-| **with the second phone**, one vault on three | median 2.5 ms, 95 % 4.6, worst 1905: I take the slow ones for the stand-still below, for it was measured 4 s after the third device came; not profiled |
+| `demo.wasm` | **8,803,086 bytes; 3,437,067 with gzip, 2,344,350 with brotli** (8,333,165 before decision 58) |
+| `hide.wasm` | 466,084; 172,260; 134,959 |
+| the eleven languages, one pack | 213,835, packed already |
+| the whole page | 9,757,315 bytes; 3.92 MB with gzip, 2.77 MB with brotli |
+| page start to first picture of all three | 153 to 177 ms, 5 visits (no network in it); 146 to 164 before |
+| all three made and drawn anew | median 2.1 ms, 95 % 2.7, worst 3.4 |
+| **with the second phone**, one vault on three | median 2.9 ms, 95 % 4.2, worst 1971.0: I take the slow ones for the stand-still below; not profiled |
 | that at each refresh, 3 s | 60 frames a second; with the second phone 60 too |
-| at rest | 0 frames; 2.3 % of one core, 3.0 with the second phone, from looking for the other device 5 times a second |
-| memory of the module | 69 MiB after five steps; **84 MiB with the second phone** after all ten; 224 MiB after a picture key |
+| at rest | 0 frames; 2.64 % of one core, 3.39 with the second phone, from looking for the other device 5 times a second |
+| memory of the module | 71 MiB after five steps; **88 MiB with the second phone** after all ten; 241 MiB after a picture key |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 60 frames a second, but for about a second soon after the start, the stand-still below: 35, 4, 24, then 60 each second; beside another visit 48, 0, 0, 30, then 60. The build before has the same. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
+- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 21 to 23 s against 43 before the helpers, one after the other; with other walks beside it 32 s. The app draws its progress at 60 frames a second, but for about a second soon after the start, the stand-still below: 35, 4, 24, then 60 each second; beside another visit 48, 0, 0, 30, then 60. The build before has the same. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -157,11 +168,17 @@ The app asks that a secret be taken off again after 60 seconds, and the page doe
 
 ## Faults of the app seen here
 
-None is open. The restore, above, and four of drawing are mended in main and in this build, by picture: the locked page's Get field and its Get button, the Add button's plus, "Shared" twice.
+None is open that is confirmed. Found here and mended by the app's owner in `9585768a`: with the vault open, the + menu had no "Secret key", so no key for ssh could be made (rows 95, 177 to 179).
+
+Seen, not looked into: on the "shared" page the row of a member has no text for a screen reader.
+
+The restore, above, and four of drawing are mended.
+
+**A fault of the demo, mended:** when the app locks, it waits for its jobs, and the stand-in for threads gave it one in a turn. So it could stand still for ten seconds, or for good if something was being saved.
 
 ## Not checked
 
-A real screen reader (the thirteen faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, files and notes beyond opening their pages; Settings' own "Export emergency key" and "Make a new code and key"; a CSV or codes brought in through the chooser.
+The rows marked "not walked" in the table. A real screen reader, input methods, slow networks, the computer's own camera, Safari and Firefox, a real phone.
 
 ## Needs a Mac
 
@@ -171,7 +188,7 @@ Safari, Firefox and a real phone. Nothing is installed but, if wanted, Playwrigh
 2. By eye, in each: three devices within a second or two; text sharp and whole, none over its button; "Show me" through all nine steps; the phone dragged by its edge onto the laptop's code; typing, Backspace, arrows, Command-A and paste in a field; the wheel in Settings; light and dark; a narrow window shows one device.
 3. "Make key", "Picture", any picture: the app says "Hiding the key in your picture", the ring turns, "Restart demo" answers meanwhile. Note the time.
 4. Copy password on an entry's page: does it say "Copied, for 60 seconds"? Paste elsewhere at once; again, stay on the page for a minute, then paste: is it gone?
-5. In the developer tools' network list, "disable cache" on: 18 requests while loading (more or fewer with the number of cores), none later, Restart demo included.
+5. In the developer tools' network list, "disable cache" on: 24 requests while loading (more or fewer with the number of cores), none later, Restart demo included.
 6. With Playwright's browsers there: `BROWSER=webkit node web-demo/test.cjs /tmp/webkit` and `BROWSER=firefox node web-demo/test.cjs /tmp/firefox` (make the folders first). Written for them, **run in Chromium alone so far**: a failure may be the test's.
 7. VoiceOver: can the laptop's vault be made by it alone?
 
@@ -193,7 +210,7 @@ node web-demo/drops.cjs                                # 383 drops, two minutes
 NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
 
 - Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
-- Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 2.4 MB (brotli) and 8.9 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
+- Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 2.8 MB (brotli) and 9.8 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
 - Read again before publishing: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
 
 ## For the site, on the owner's word
@@ -205,3 +222,236 @@ Copy `web-demo/page/` to the site as `demo/`, let the server send `.wasm` as `ap
 ```
 
 A link, so nothing of the demo loads with the landing page.
+
+## The 221 features
+
+Against `reports/handoff/mac/baseline-features.md`. "Works": the app's own code, as on the Mac, and a walk of `web-demo/test.cjs` went there, named beside it (`ONLY=<name>` runs it; KEYS and LONG as in "Build it"). "Not walked": it is in the module and nothing is known against it, but **nobody has tried it in the demo**. Made by `web-demo/rows.py`.
+
+<!-- rows.py -->
+| works: **110** | works, not walked: **48** | stand-in: **37** | stand-in, not walked: **14** | not possible: **7** | not in the app: **5** |
+|---|---|---|---|---|---|
+
+| | Feature | In the demo | The walk, or why |
+|---|---|---|---|
+| 1 | "How Vulti works" sheet on the first start | works | forms, by the (?); it does not open by itself at the first start |
+| 2 | Choose how many devices the vault gets: one, two or three (three recommended) | works | code, two, three |
+| 3 | Name the vault, typed twice, with a warning that the name can't be recovered | works | hand |
+| 4 | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | works | alone (KEYS) |
+| 5 | Make a two-device vault with an emergency key | works | hand |
+| 6 | Make a three-device vault | works | three |
+| 7 | See each step of joining, with the device names | works | three |
+| 8 | Join as a new device by scanning the code of the first | works | later |
+| 9 | Cancel a setup or any other run half way | works | forms |
+| 10 | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) | works, not walked |  |
+| 11 | Identity problem banner, "Make a new key" | not possible | nothing here can make a device's key wrong |
+| 12 | "Software key" mark when the Mac has no Secure Enclave key | works | the demo's keys are software keys: the mark is always there |
+| 13 | Unlock with another device: this Mac shows the code | works | hand, three |
+| 14 | Unlock with another device: this Mac scans the code | works | three: each of the devices scans |
+| 15 | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | works | alone (KEYS) |
+| 16 | Unlock by a co-signer (Apple Watch) near by | not in the app |  |
+| 17 | A code read from a picture or a dropped image instead of the camera | works | drops, code, two |
+| 18 | "Not a Vulti code" for any other code; a note for a passkey sign-in code | stand-in, not walked | the camera's example of a passkey code |
+| 19 | The camera opens by itself when another device shows a code to scan | works | later |
+| 20 | Allow the camera, or open its settings when it was refused | stand-in | camera: "Refuse the camera" |
+| 21 | Show this vault's code again to link one more device while unlocked | works, not walked |  |
+| 22 | Lock button | works | rows |
+| 23 | Locks after 15 idle minutes (10 more while a question waits, not during a run) | stand-in | system: "15 minutes pass". Ten more for a question: by the app's code |
+| 24 | Locks when the Mac sleeps, the screen locks or the account switches | stand-in | system: Sleep, Lock screen, Other account |
+| 25 | Locks when the window closes, and quits unless the SSH agent is on | stand-in | closes. With the SSH agent on: not walked |
+| 26 | A second copy of the app brings the first to the front and quits | not possible | a page is one copy |
+| 27 | Add device locks the open vault first, and the run goes on | works | later |
+| 28 | Get: type a site, app or file, one device check, see the login | works | hand |
+| 29 | Get finds nothing: "None found", Add, or "Try the full site" | works | gets |
+| 30 | Hold Get for half a second: searches what the decoy vault shows | works | gets: held, it shows nothing of the real vault |
+| 31 | Reveal and copy from a found card | works | hand, locked |
+| 32 | A copied secret leaves the clipboard after 60 s, and at quit | works | clipboard (LONG); at quit: not walked |
+| 33 | Get slows down after many misses or many hits | works, not walked |  |
+| 34 | Edit a login while locked | works | locked |
+| 35 | Get a card, an ID, a Wi-Fi network or a secret key | works | gets, a Wi-Fi network; the others: not walked |
+| 36 | Show a Wi-Fi network's QR code from a found card | works, not walked |  |
+| 37 | A found file: "Unlock to open"; a file shared with me: Open, Save | works, not walked |  |
+| 38 | See the one-time code of a found login, with its countdown | works | hand |
+| 39 | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | works | locked, gets: a login, a card; a note's form opens |
+| 40 | Drop files on the locked home to save them | works | drops |
+| 41 | Scan, Unlock and Add vault buttons; the version at the foot | works | all |
+| 42 | Several vaults on one Mac: each opened by its typed name, none of them listed | works, not walked |  |
+| 43 | Leave a shared vault from the locked home | works, not walked |  |
+| 44 | The list, in letter sections, with a letter grid from 40 rows | works, not walked |  |
+| 45 | Search | works | hand |
+| 46 | Passwords or Files | works | files |
+| 47 | Sort by name, newest, recently changed, label, user name, or retired | works | logins: the menu, and Retired |
+| 48 | Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets | works, not walked |  |
+| 49 | "2FA by kind" | works, not walked |  |
+| 50 | Recently used at the top | works | logins |
+| 51 | Several accounts of one site under one row | works, not walked |  |
+| 52 | Groups by label or user name that fold; Show more | works, not walked |  |
+| 53 | A row's menu: share, decoy, move | works | rows, files |
+| 54 | The pill: this vault, shared, decoy, and "with me" | works | member, rows |
+| 55 | The + menu | works | files, scans, notes, sshes |
+| 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | works, not walked |  |
+| 57 | How the devices are linked (local, direct or relay), at the foot | works | three |
+| 58 | Add a login | works | hand |
+| 59 | See a login | works | logins |
+| 60 | Edit a login | works | logins |
+| 61 | Delete a login | works | logins |
+| 62 | Retire a login, and restore it | works | logins |
+| 63 | Notes on a login | works | forms |
+| 64 | Other addresses of the same login | works | forms |
+| 65 | Label, from the list or "Your own" | works | forms; agent: set by an agent |
+| 66 | Quick access on or off for one login | works | reader |
+| 67 | Password history | works | logins |
+| 68 | When and where it was used | works | logins |
+| 69 | Open the site | stand-in, not walked | the page says which site would open |
+| 70 | Other two-factor way (text message, email, app, key) and where it goes | works | forms |
+| 71 | Two devices changed one login: Update, Keep both or Discard | works, not walked |  |
+| 72 | Generate a password | works | reader, logins |
+| 73 | Choose words (2 to 5), numbers and special characters | works, not walked |  |
+| 74 | Strength of a password | works | health; the bar itself: not looked at |
+| 75 | See and copy a login's code, with its countdown | works | hand, logins |
+| 76 | Add a code with the camera or a picture of the QR | stand-in | camera |
+| 77 | Add a code by typing the setup key | works | logins |
+| 78 | Remove a code | works | forms |
+| 79 | Keep the code split over two devices, or whole on one ("Code on one device") | works, not walked |  |
+| 80 | Get a split code: the other device sends its half | works | hand, guide |
+| 81 | See the code or the card's CVV here instead ("Show code") | works, not walked |  |
+| 82 | Ask the vault's owner for a code (as a member) | works, not walked |  |
+| 83 | Add a code from an otpauth link opened on the Mac | stand-in | camera: "Open a 2FA link" |
+| 84 | Import codes: Google Authenticator by camera or picture | stand-in | codes |
+| 85 | Import codes from an Aegis, 2FAS or otpauth file | works, not walked |  |
+| 86 | Create a passkey on a site | stand-in | autofill: made by the app's own `app.fill`, over a made-up website |
+| 87 | Sign in with a passkey | stand-in | autofill: the website checks the signature |
+| 88 | See that a login has a passkey, and remove it | works, not walked |  |
+| 89 | Add and edit a card, with its network | works | forms, scans |
+| 90 | Scan a card from a picture | stand-in | scans: only of the page's example picture. No browser reads text in a picture |
+| 91 | Add an ID, with date pickers | works | dates: the browser's field for a date |
+| 92 | Scan an ID from a picture | stand-in | scans: the same |
+| 93 | Add a Wi-Fi network, by hand or from its code | stand-in | camera |
+| 94 | Show a Wi-Fi network's QR code | works | camera |
+| 95 | Add a private key or an API key | works, not walked | its form opens (sshes) |
+| 96 | See, reveal and copy an item's fields | works, not walked |  |
+| 97 | Delete an item | works | forms |
+| 98 | Up to four photos on an item | works | scans: the picture that was read is kept |
+| 99 | Add a file | works | files, drops |
+| 100 | A file over 16 MB is refused | works, not walked |  |
+| 101 | Preview, open in Quick Look, and export a file | stand-in | files: Quick Look for pictures and texts, by the page. A PDF is given to the visitor, and has no small picture |
+| 102 | A file not on this Mac yet says so and is fetched from another device | works, not walked |  |
+| 103 | Rename, edit or delete a file | works | papers: deleted; its form opens |
+| 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | works | files, drops. The Dock and "Open With": not possible |
+| 105 | Add pictures from a file, Photos, or an iPhone's camera | stand-in | papers, alone (KEYS): Photos is a file or an example. "Photo from iPhone" is a file: not walked |
+| 106 | Look through pictures: arrows, Left and Right, Esc | works, not walked |  |
+| 107 | New note, saved as you type; an empty one goes | works | notes |
+| 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | works | notes: bold, checklist; the others not walked |
+| 109 | Tick a box and open a link in a note | works, not walked |  |
+| 110 | Pictures inside a note | stand-in | papers |
+| 111 | A note's menu: move, show in decoy, shared, delete | works | notes: the menu opens |
+| 112 | Make, rename and delete a folder | works | files, papers |
+| 113 | Go in and out of folders | works | files |
+| 114 | Move a file or folder, by menu or by dragging | works | files, both ways |
+| 115 | Import passwords from a CSV file | works | scans |
+| 116 | Import while locked: the file waits for the unlock | not in the app |  |
+| 117 | Move the CSV to the Trash afterwards | stand-in | backup: it leaves the shelf |
+| 118 | Take logins from Apple Passwords' "Export to app" | not in the app |  |
+| 119 | Export everything as CSV | works | backup |
+| 120 | Save an encrypted backup | works | backup |
+| 121 | Restore from a backup into the open vault | works | backup |
+| 122 | Automatic backup to a folder (one-device vault): change folder, include files, stop | stand-in | alone (KEYS): the folder is the page's shelf |
+| 123 | "No backup yet" banner, with Back up and "Not now" | works, not walked |  |
+| 124 | Restore on a new device from a backup and the emergency key or another device | works | two, alone (KEYS) |
+| 125 | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | works | code, picture (KEYS) |
+| 126 | Hide the key in a gallery picture or one of your own | works | picture (KEYS, LONG) |
+| 127 | Save the key image: file, drag out, or full screen | works | pulled, code |
+| 128 | Check that the saved key works | works | code, picture (KEYS) |
+| 129 | "Saved on my other device", and "not saved" banner until checked | works | hand, code |
+| 130 | A new key picture goes to the other device | works | picture (LONG) |
+| 131 | Make a new code and key (one-device vault); the old key stops working | works, not walked |  |
+| 132 | Keep the backup and key: the last pages of a one-device setup | works | alone (KEYS) |
+| 133 | Open the vault with the emergency key: scan, choose or drop, then the vault's name | works | code, picture (KEYS) |
+| 134 | "Opened with your key": what to do next | works, not walked |  |
+| 135 | Add a device after opening with the key | works, not walked |  |
+| 136 | Replace a lost device with the emergency key | works, not walked |  |
+| 137 | In the decoy, making an emergency key looks the same, but the key is for show | works, not walked |  |
+| 138 | Show an entry in the decoy | works | rows |
+| 139 | Use retired logins as decoys (on by default) | works, not walked |  |
+| 140 | Any other valid name opens the decoy vault; it looks like a real one | works | decoy |
+| 141 | What is done in the decoy goes in its own activity | works, not walked |  |
+| 142 | Delete vault from the decoy deletes everything on this Mac | works, not walked |  |
+| 143 | Choose what is shared: everything, or by kind | works | member |
+| 144 | Share or stop sharing one entry | works, not walked |  |
+| 145 | Show a share code (QR, Copy code, Send code) | works | member. "Send code": to the clipboard |
+| 146 | "Share with ‹name›?" Share or Don't | works | member |
+| 147 | Progress of a share, files after | works | member |
+| 148 | Take shared logins by scanning someone's code | works | member |
+| 149 | Share with another account on this Mac; "Use" or "Not now" there | stand-in | accounts: "Second account" |
+| 150 | What a member may see and change: one page per member | works | bots |
+| 151 | Remove a member | works, not walked |  |
+| 152 | A member's edits and new logins come back to the owner | works, not walked |  |
+| 153 | A member edits a shared note, or opens a shared file | works, not walked |  |
+| 154 | The vault's devices, with last sync | works | later |
+| 155 | Add a third device, or replace one | works | later |
+| 156 | Join an existing vault as the new device | works | later |
+| 157 | "‹name› will refresh its key" question | works, not walked |  |
+| 158 | "SSH keys for two devices will stop working" question | works, not walked |  |
+| 159 | Rename the vault | works | more |
+| 160 | "Hasn't synced in a month. Still have it?" | works, not walked |  |
+| 161 | Where the key is stored | works | settings: "Software" |
+| 162 | Delete the vault from this Mac, by typing DELETE | works | settings |
+| 163 | Devices sync by themselves when both are open on the same network | works | three |
+| 164 | Locked devices sync too: Get finds what the other just saved | works, not walked |  |
+| 165 | Sync away from home, over tailcat or iroh | not possible | the devices are in one page: no relay, no other network |
+| 166 | After an unlock the link stays open and carries each change | works | three |
+| 167 | Files follow the sync, with progress | works | files |
+| 168 | A device left behind by a key change is told so | works, not walked |  |
+| 169 | Inbox: what arrived, what waits, and the connections with their last try | works | locked: opened |
+| 170 | Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old) | stand-in, not walked | the page says that a reminder is set |
+| 171 | "Saved. Joins the vault at next unlock." and the row that waits | works | locked |
+| 172 | See the vault's co-signers in Settings | not possible | no co-signer can join: the watch is a sketch |
+| 173 | Remove a co-signer (it needs a new emergency key) | not possible | the same |
+| 174 | Add a co-signer (Apple Watch) | not in the app |  |
+| 175 | Turn the SSH agent on; the line for ~/.ssh/config, with Copy | stand-in | sshes: the switch. A Mac's socket is the page's own door |
+| 176 | Menu bar item while the agent is on; opens at login | stand-in, not walked | said by the page; no item in a menu bar |
+| 177 | Make an SSH key on this Mac (Secure Enclave, Touch ID) | stand-in | sshes: the key is the stand-in's, in memory |
+| 178 | Make an SSH key that two devices sign with | stand-in | sshes |
+| 179 | Paste an existing SSH key; copy the public key | works, not walked |  |
+| 180 | Sign in to a server with a key on this Mac | stand-in | sshes: the server checks the signature |
+| 181 | Sign with two devices: "Sign once", "Allow for 15 minutes", Decline | stand-in | sshes: "Sign once"; the others not walked |
+| 182 | Steps to add the extension, per browser | stand-in | more: the steps open; Chrome and Firefox are "there" |
+| 183 | Fill a login from the popup or with Shift-Command-L | stand-in | extension |
+| 184 | Search and copy in the popup | stand-in | extension |
+| 185 | Add or edit a login in the popup | stand-in | extension |
+| 186 | "Save?" after signing in with a new password | stand-in | extension |
+| 187 | Generate a password in the page | stand-in | extension |
+| 188 | Fill a card (vault unlocked) | stand-in, not walked |  |
+| 189 | Fill a one-time code; ask the other device or the owner for it | stand-in, not walked |  |
+| 190 | Save a 2FA code from the page's QR or setup key | stand-in | extension: by its key; from a picture on the website: not there |
+| 191 | Fill on another address adds it to the login | stand-in, not walked |  |
+| 192 | Safari extension: the same popup | stand-in, not walked | the same popup; Safari itself: not possible |
+| 193 | Only Vulti's own signed helpers may talk to the app | not possible | no other program can reach the page |
+| 194 | Turn Vulti on for Safari and apps | stand-in, not walked | the page says what would open |
+| 195 | Fill a password in Safari or an app | stand-in | autofill |
+| 196 | A warning when the site is only similar; search for another | stand-in, not walked |  |
+| 197 | Fill a one-time code (macOS 15 or newer), waiting for the other device | stand-in, not walked |  |
+| 198 | Connect Claude Code, Codex or another agent by the bundled helper | stand-in | agent: no helper to install; the same 20 tools |
+| 199 | Allow an agent: which logins, for how long | works | agent |
+| 200 | Banner while an agent has access; End | works | agent |
+| 201 | An agent changes a password: start, fill, commit or abort | stand-in | agent, with the website of the extension |
+| 202 | An agent checks that a login still works | stand-in, not walked |  |
+| 203 | An agent sorts logins: label, site, user name, second factor, note, retire | stand-in | agent: the label; the others not walked |
+| 204 | An agent moves a secret out of notes, converts an entry, adds a secret | stand-in, not walked |  |
+| 205 | An agent lists and settles pending saves | stand-in, not walked |  |
+| 206 | A bot asks for logins: allow for a day, week, month or year, or decline | stand-in | bots: Phone 2 stands for the bot's computer |
+| 207 | Each bot's logins: ask first or always available; end access | stand-in | bots |
+| 208 | Reused, weak and to-change passwords, with counts | works | health |
+| 209 | Not used in six months, with Retire | works, not walked |  |
+| 210 | Change password on the site | works, not walked |  |
+| 211 | Check passwords against known breaches | stand-in | health: a list of 20 bad passwords in the page, and nobody is asked |
+| 212 | Last 100 events of this vault | works | settings |
+| 213 | Settings page | works | settings |
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | not in the app |  |
+| 215 | Help topics, and (?) buttons that go after "Got it" | works | help |
+| 216 | Vulti Help window (Command-?) | works | help |
+| 217 | Docs, Privacy, Terms and Version | works | more: Privacy; help: Docs. From the site's own file, without its pictures; Terms: not opened |
+| 218 | Error message in one alert | works, not walked |  |
+| 219 | Eleven languages, light and dark | works | tongues: eleven; light and dark by the visitor's system |
+| 220 | Window at least 460 by 600; no "New" menu item | not possible | the devices have fixed sizes |
+| 221 | Keys: Return for the main button, Esc for Cancel, note shortcuts | works | reader: Escape, Return; a note's: not walked |
+<!-- /rows.py -->

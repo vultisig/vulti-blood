@@ -10,7 +10,7 @@ fn on_world<R>(w: u64, move none: R, f: |mut World| -> R from { f }) -> R {
 @export("vd_open")
 pub fn vd_open() -> u64 {
     provide { page.Page } {
-        match move std.hot.try_box_new<World>(World { watch: Watch.new(), canvas: Canvas.new(), air: std.sync.Shared.new_mutex<Air>(Air.new()) }) { .Ok(w) => w, .Err(x) => { World.close(move x); 0 } }
+        match move std.hot.try_box_new<World>(World { watch: Watch.new(), canvas: Canvas.new(), common: std.sync.Shared.new_mutex<Common>(Common {}), air: std.sync.Shared.new_mutex<Air>(Air.new()) }) { .Ok(w) => w, .Err(x) => { World.close(move x); 0 } }
     }
 }
 
@@ -20,9 +20,10 @@ pub fn vd_close(w: u64) { if move std.hot.try_box_take<World>(w) is .Some(x) { W
 
 /// A device more: its number, or -1.
 @export("vd_add")
-pub fn vd_add(w: u64, name: [u8], width: f32, height: f32, dark: u32, still: u32) -> i32 {
+pub fn vd_add(w: u64, name: [u8], width: f32, height: f32, dark: u32, still: u32, account: u32) -> i32 {
     let .Some(x) = move std.hot.try_box_take<World>(w) else { return -1 }
     let ok = provide { key_shares.Os, key_shares.System } { x.add(std.text.from_utf8_lossy(name), width, height, dark != 0, still != 0) }
+    if ok { let last = x.kits.len() - 1; x.kits[last].account = account }
     if ok { let i = x.devs.len() - 1; provide { app.device.Memory(x.kits[i].files) } { x.devs[i].s.load() } }
     let n = x.devs.len()
     std.hot.box_put<World>(w, move x)
@@ -39,33 +40,74 @@ pub fn vd_remove(w: u64, dev: u32) -> u32 {
     if ok { 1 } else { 0 }
 }
 
-/// 32 words of the frame: see `HEAD` in demo.js.
+/// 40 words of the frame: see `HEAD` in demo.js.
 @export("vd_step")
 pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, mut head: [u32]) -> i32 {
     let .Some(x) = move std.hot.try_box_take<World>(w) else { return -1 }
-    let ok = (dev == WATCH || dev.to_u64() < x.devs.len()) && head.len() >= 32
+    let ok = (dev == WATCH || dev.to_u64() < x.devs.len() || (dev == HELP && x.devs.len() > 0 && x.devs[0].help.is_some()) || (dev == FILL && x.fill.is_some())) && head.len() >= 40
     if ok && dev == WATCH {
         x.watch.step(x.canvas, now_ns, kind, mods, a, b)
         frame_head(x.watch.shell.core.fb, x.watch.text.len(), mut head)
         if x.watch.win.wants_frame_now() { head[7] = 1 }
         if x.watch.win.next_deadline_ns() is .Some(t) { head[7] = head[7] | 2; head[8] = t.to_u32(); head[9] = (t >> 32).to_u32() }
         head[12] = if x.watch.s.helps { 1 } else { 0 }
+    } else if ok && dev == FILL {
+        let i = 0u64
+        if std.mem.replace(mut x.fill, .None) is .Some(s0) {
+            let s = move s0
+            provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+                provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { s = step_fill(move s, x.canvas, now_ns, kind, mods, a, b) } }
+            }
+            frame_head(s.shell.core.fb, s.text.len(), mut head)
+            if s.win.wants_frame_now() { head[7] = 1 }
+            if s.f.task.is_some() { head[7] = head[7] | 16 }
+            if s.f.waits() { head[7] = head[7] | 4 }
+            if s.win.next_deadline_ns() is .Some(t) { head[7] = head[7] | 2; head[8] = t.to_u32(); head[9] = (t >> 32).to_u32() }
+            let f = s.win.focused()
+            head[16] = if !f.is_none() { 1 } else { 0 }
+            head[27] = f.bits.to_u32()
+            head[28] = (f.bits >> 32).to_u32()
+            for e in s.win.slab.v.fields { if e.id == f && !e.read_only { head[22] = 1 } }
+            // It is over: the page fetches what came of it (`vd_filled`).
+            head[12] = if s.f.end.is_some() { 1 } else { 0 }
+            head[23] = std.sync.Shared.with_mutex<Queue, u32>(x.kits[i].waiting, |mut q: Queue| -> u32 { let n = q.touched; q.touched = 0; n })
+            x.fill = .Some(move s)
+        }
+    } else if ok && dev == HELP {
+        x.devs[0].step_help(x.canvas, now_ns, kind, mods, a, b)
+        if x.devs[0].help is .Some(h) {
+            frame_head(h.shell.core.fb, h.text.len(), mut head)
+            if h.win.wants_frame_now() { head[7] = 1 }
+            if h.win.next_deadline_ns() is .Some(t) { head[7] = head[7] | 2; head[8] = t.to_u32(); head[9] = (t >> 32).to_u32() }
+            let f = h.win.focused()
+            head[16] = if !f.is_none() { 1 } else { 0 }
+            head[27] = f.bits.to_u32()
+            head[28] = (f.bits >> 32).to_u32()
+        }
     } else if ok {
         let i = dev.to_u64()
         // A job runs in a turn of its own, after the frame that says so.
-        std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| q.open = true)
-        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
-            provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) }
+        std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| { q.open = true; q.shut = 0 })
+        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()), News(x.kits[i].panel) } {
+            provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) } }
         }
         x.devs[i].head(mut head)
         if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.next().is_some() || !q.done.is_empty() }) { head[7] = head[7] | 16 }
         // A job for the other worker.
         if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.away().is_some() }) { head[26] = 1 }
         // An open panel, and what is to be handed to the visitor.
-        let q = std.sync.Shared.with_mutex<Panel, (u32, u32, u32)>(x.kits[i].panel, |mut p: Panel| -> (u32, u32, u32) { if p.asks.is_empty() { (0, 0, p.out.len().to_u32()) } else { (p.asks[0].kind, p.asks[0].ticket.to_u32(), p.out.len().to_u32()) } })
+        let q = std.sync.Shared.with_mutex<Panel, (u32, u32, u32)>(x.kits[i].panel, |mut p: Panel| -> (u32, u32, u32) { for a in p.asks { if a.kind < OF_PAGE { return (a.kind, a.ticket.to_u32(), p.out.len().to_u32()) } }; (0, 0, p.out.len().to_u32()) })
         head[29] = q.0
         head[30] = q.1
         head[31] = q.2
+        // The first job of the page's own: its number, its kind, how long its bytes are, its pixels' size, and what else it says.
+        let (n, kind_, len, wide, high, most) = std.sync.Shared.with_mutex<Panel, (u64, u32, u64, u64, u64, u64)>(x.kits[i].panel, |mut p: Panel| -> (u64, u32, u64, u64, u64, u64) { for a in p.asks { if a.kind >= OF_PAGE { return (a.ticket, a.kind, a.bytes.len(), a.w, a.h, a.most) } }; (0, 0, 0, 0, 0, 0) })
+        head[32] = n.to_u32()
+        head[33] = kind_
+        head[34] = len.to_u32()
+        head[35] = wide.to_u32()
+        head[36] = high.to_u32()
+        head[37] = std.num.min(most, 0x7fffffff).to_u32()
         head[23] = std.sync.Shared.with_mutex<Queue, u32>(x.kits[i].waiting, |mut q: Queue| -> u32 { let n = q.touched; q.touched = 0; n })
     }
     std.hot.box_put<World>(w, move x)
@@ -73,7 +115,7 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
 }
 
 fn frame_head(fb: ui.engine.FrameBuffers, text: u64, mut h: [u32]) {
-    for i in 0..32 { h[i] = 0 }
+    for i in 0..40 { h[i] = 0 }
     h[0] = fb.quads.len().to_u32()
     h[1] = fb.runs.len().to_u32()
     h[2] = fb.icons.len().to_u32()
@@ -87,7 +129,7 @@ fn frame_head(fb: ui.engine.FrameBuffers, text: u64, mut h: [u32]) {
 fn Dev.head(d: Dev, mut h: [u32]) {
     frame_head(d.shell.core.fb, d.text.len(), mut h)
     // 1: a frame now; 2: at a time; 4: something waits; 8: a code ticks; 16: work for the next turn; 32: another device may come.
-    h[7] = (if d.win.wants_frame_now() { 1u32 } else { 0 }) | (if d.waits() { 4u32 } else { 0 }) | (if d.s.ticks() { 8u32 } else { 0 }) | (if d.listens() { 32u32 } else { 0 })
+    h[7] = (if d.win.wants_frame_now() { 1u32 } else { 0 }) | (if d.waits() { 4u32 } else { 0 }) | (if d.s.ticks() || d.meets() || app.system.box_waits(d.s) { 8u32 } else { 0 }) | (if d.listens() { 32u32 } else { 0 })
     if d.win.next_deadline_ns() is .Some(t) { h[7] = h[7] | 2; h[8] = t.to_u32(); h[9] = (t >> 32).to_u32() }
     h[10] = d.fresh.len().to_u32()
     h[11] = d.clip.len().to_u32()
@@ -159,11 +201,22 @@ pub fn vd_clips(w: u64, dev: u32, mut out: [ui.engine.ClipRect]) -> u32 {
     n.to_u32()
 }
 @export("vd_text")
-pub fn vd_text(w: u64, dev: u32, mut out: [u8]) -> u32 { on_world(w, 0u32) { mut x => std.slice.copy_bytes(mut out, if dev == WATCH { x.watch.text } else { x.devs[dev.to_u64()].text }).to_u32() } }
+pub fn vd_text(w: u64, dev: u32, mut out: [u8]) -> u32 { on_world(w, 0u32) { mut x => (if dev == HELP { std.slice.copy_bytes(mut out, x.help_text()) } else if dev == FILL { std.slice.copy_bytes(mut out, x.fill_text()) } else if dev == WATCH { std.slice.copy_bytes(mut out, x.watch.text) } else { std.slice.copy_bytes(mut out, x.devs[dev.to_u64()].text) }).to_u32() } }
 
 /// Text that was typed or pasted, for the field that has the cursor.
 @export("vd_type")
-pub fn vd_type(w: u64, dev: u32, text: [u8]) { on_world(w, ()) { mut x => x.devs[dev.to_u64()].typed(std.text.from_utf8_lossy(text)) } }
+pub fn vd_type(w: u64, dev: u32, text: [u8]) { on_world(w, ()) { mut x =>
+        if dev == FILL {
+            let s = move std.mem.replace(mut x.fill, .None) ?? { return }
+            let Sheet { f, win, shell, text: was, heard, at_ns, shown } = move s
+            let t = Told { f: move f, heard: move heard }
+            win.input_with(mut t, .Commit { text: std.text.from_utf8_lossy(text) }, draw_fill, told_fill)
+            let Told { f: g, heard: all } = move t
+            x.fill = .Some(Sheet { f: move g, win: move win, shell: move shell, text: move was, heard: move all, at_ns, shown })
+            return
+        }
+        if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].typed(std.text.from_utf8_lossy(text)) }
+    } }
 
 /// What was copied, once.
 @export("vd_clip")
@@ -253,7 +306,7 @@ pub fn vd_chose(w: u64, dev: u32, ticket: u32, chosen: u32, name: [u8], bytes: [
             for n in 0..p.asks.len() {
                 if p.asks[n].ticket != ticket.to_u64() { continue }
                 let out = answer_of(p.asks[n], chosen != 0, std.text.from_utf8_lossy(name), bytes)
-                p.asks.retain { x => x.ticket != ticket.to_u64() }
+                p.drop_ask(ticket.to_u64())
                 return .Some(move out)
             }
             .None
@@ -293,7 +346,7 @@ pub fn vd_lock(w: u64, dev: u32) { on_world(w, ()) { mut x => x.devs[dev.to_u64(
 @export("vd_tree")
 pub fn vd_tree(w: u64, dev: u32, mut out: [u8]) -> u32 {
     on_world(w, 0u32) { mut x =>
-        let t = if dev == WATCH { tree_of(x.watch.win, if x.watch.s.helps { "helps" } else { "watch" }) } else { tree_of(x.devs[dev.to_u64()].win, x.devs[dev.to_u64()].s.screen.kind()) }
+        let t = if dev == WATCH { tree_of(x.watch.win, if x.watch.s.helps { "helps" } else { "watch" }) } else if dev == HELP { if x.devs[0].help is .Some(h) { tree_of(h.win, "help") } else { "gone\n" } } else if dev == FILL { if x.fill is .Some(f) { tree_of(f.win, "fill") } else { "gone\n" } } else { tree_of(x.devs[dev.to_u64()].win, x.devs[dev.to_u64()].s.screen.kind()) }
         if t.len() > out.len() { return t.len().to_u32() }
         std.slice.copy_bytes(mut out, t).to_u32()
     }
@@ -324,6 +377,21 @@ pub fn vd_act(w: u64, dev: u32, id: u64, focus: u32) {
         let i = ui.Id { bits: id }
         let d = dev.to_u64()
         if dev == WATCH { if focus != 0 { return }; x.watch.win.input_with(mut x.watch.s, .Activate { id: i }, draw_wrist, tapped); return }
+        if dev == FILL {
+            let s = move std.mem.replace(mut x.fill, .None) ?? { return }
+            let Sheet { f, win, shell, text, heard, at_ns, shown } = move s
+            let t = Told { f: move f, heard: move heard }
+            win.input_with(mut t, if focus == 2 { .Reveal { id: i } } else if focus == 1 { .Focus { id: i } } else { .Activate { id: i } }, draw_fill, told_fill)
+            let Told { f: g, heard: all } = move t
+            x.fill = .Some(Sheet { f: move g, win: move win, shell: move shell, text: move text, heard: move all, at_ns, shown })
+            return
+        }
+        if dev == HELP {
+            let h = move std.mem.replace(mut x.devs[0].help, .None) ?? { return }
+            h.win.input_with(mut x.devs[0].s, if focus == 2 { .Reveal { id: i } } else if focus == 1 { .Focus { id: i } } else { .Activate { id: i } }, app.system.draw_help_window, heard)
+            x.devs[0].help = .Some(move h)
+            return
+        }
         x.devs[d].win.input_with(mut x.devs[d].s, if focus == 2 { .Reveal { id: i } } else if focus == 1 { .Focus { id: i } } else { .Activate { id: i } }, app.draw, heard)
     }
 }
@@ -377,5 +445,198 @@ pub fn vd_hidden(w: u64, dev: u32, id: u32, width: u32, height: u32, rgba: [u8])
             if whole { q.done.push((id.to_u64(), app.Answer.Hidden { picture: app.keys.Pixels { width: width.to_u64(), height: height.to_u64(), rgba: rgba.to_vec() } })) }
             else { q.done.push((id.to_u64(), app.Answer.Refused { fault: app.call.Fault { tag: app.call.OTHER, why: mac.emergency.NO_ROOM } })) }
         })
+    }
+}
+
+// ---------------------------------------------------------------- what a system has beside a window
+
+/// What the page lays over the device's screen or under it, a line for each, parted by tabs: a row's menu and its lines, a date's field, the camera's
+/// place, what is carried, the state of the window. SECRET as the screen is.
+@export("vd_more")
+pub fn vd_more(w: u64, dev: u32, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.devs.len() { return 0 }
+        let t = x.devs[dev.to_u64()].more()
+        if t.len() > out.len() { return t.len().to_u32() }
+        std.slice.copy_bytes(mut out, t).to_u32()
+    }
+}
+fn flat(t: str) -> str { t.replace("\n", " ").replace("\t", " ") }
+fn Dev.more(d: Dev) -> str {
+    let out = ""
+    if d.s.items.rows.menu.is_some() {
+        out.push("menu\t${d.s.items.rows.x.to_i32()}\t${d.s.items.rows.y.to_i32()}\n")
+        let all = app.row_choices(d.s)
+        for i in 0..all.len() {
+            out.push("line\t$i\t-1\t${if all[i].on { "1" } else { "0" }}\t${flat(all[i].name)}\n")
+            for k in 0..all[i].more.len() { out.push("line\t$i\t$k\t${if all[i].more[k].on { "1" } else { "0" }}\t${flat(all[i].more[k].name)}\n") }
+        }
+    }
+    if app.day_open(d.s) is .Some(day) { if d.win.surface(app.DAY_SLOT) is .Some(p) { if p.visible {
+        out.push("day\t${p.rect.x.to_i32()}\t${p.rect.y.to_i32()}\t${p.rect.w.to_i32()}\t${p.rect.h.to_i32()}\t${day.year}\t${day.month}\t${day.day}\n")
+    } } }
+    if d.s.items.eye.camera.is_some() { if d.win.surface(app.host.CAMERA_SLOT) is .Some(p) { if p.visible {
+        out.push("camera\t${p.rect.x.to_i32()}\t${p.rect.y.to_i32()}\t${p.rect.w.to_i32()}\t${p.rect.h.to_i32()}\t${match d.s.items.eye.to { .Form { what } => match what { .Setup => "setup", .Transfer => "transfer", .Wifi => "wifi", _ => "form" }, _ => "way" }}\n")
+    } } }
+    if !d.s.items.rows.carry.is_empty() { out.push("carry\t${if d.s.items.rows.over.is_some() { "1" } else { "0" }}\n") }
+    if d.help.is_some() { out.push("help\n") }
+    if d.quit { out.push("quit\n") } else if !d.s.window { out.push("closed\n") }
+    if d.s.system.ssh.on { out.push("agent\n") }
+    if !d.s.sharing.key_drag.file.is_empty() && d.s.sharing.key_drag.far { out.push("key\n") }
+    out
+}
+
+/// A line of the row's menu; -1: none, it closes.
+@export("vd_pick")
+pub fn vd_pick(w: u64, dev: u32, line: i32, more: i32) {
+    on_world(w, ()) { mut x =>
+        let d = dev.to_u64()
+        if d >= x.devs.len() { return }
+        let all = app.row_choices(x.devs[d].s)
+        x.devs[d].send(.Items { msg: .Row { msg: .Gone } })
+        if line < 0 || line.to_u64() >= all.len() { return }
+        let c = all[line.to_u64()]
+        let m: Option<app.Msg> = if more < 0 { if c.on && c.more.is_empty() { c.msg.clone() } else { .None } } else if more.to_u64() < c.more.len() && c.more[more.to_u64()].on { c.more[more.to_u64()].msg.clone() } else { .None }
+        if m is .Some(go) { x.devs[d].send(go.clone()) }
+    }
+}
+
+/// What a system tells the app, by the page's buttons. `text`: a link, a language.
+@export("vd_sys")
+pub fn vd_sys(w: u64, dev: u32, what: u32, a: i32, b: i32, c: i32, text: [u8]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let i = dev.to_u64()
+    let ok = i < x.devs.len()
+    if ok {
+        let t = std.text.from_utf8_lossy(text)
+        let news: Option<ui_shell.lock_on.Event> = match what { 1u32 => .Some(.Sleep), 2u32 => .Some(.ScreenLocked), 3u32 => .Some(.OtherAccount), 4u32 => .Some(.Front), _ => .None }
+        if news is .Some(e) { std.sync.Shared.with_mutex<Panel, ()>(x.kits[i].panel, |mut p: Panel| p.news.push(e)) }
+        // The window closes: with the SSH agent on the app stays, else it ends.
+        if what == 5 { x.devs[i].quit = !app.system.stays(x.devs[i].s); x.devs[i].send(.MainClosed) }
+        if what == 6 {
+            if x.devs[i].quit {
+                provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+                    provide { Disks(x.common, x.kits[i].account) } { provide { OneByOne(x.kits[i].waiting) } { x.devs[i].again(x.kits[i].desk) } }
+                }
+            } else { x.devs[i].send(.Sys { ev: .Reopen { visible: false } }) }
+        }
+        if what == 7 { x.devs[i].quit = true; x.devs[i].send(.MainClosed) }
+        if what == 8 { x.devs[i].send(.Sys { ev: .DatePicked { slot: app.DAY_SLOT, day: ui.Day { year: a.to_u32(), month: b.to_u32(), day: c.to_u32() } } }) }
+        // Nobody touched it for `a` seconds.
+        if what == 9 { x.devs[i].s.touched_at = x.devs[i].s.touched_at - std.num.min(a.to_u64(), x.devs[i].s.touched_at); x.devs[i].s.synced_at = x.devs[i].s.synced_at - std.num.min(a.to_u64(), x.devs[i].s.synced_at); x.devs[i].looked_at = 0 }
+        if what == 10 { x.devs[i].send(.System { msg: .HelpWindow { on: a != 0 } }) }
+        if what == 11 { x.devs[i].send(.Sys { ev: .OpenLink { link: t.clone() } }) }
+        if what == 12 { x.devs[i].s.still = b != 0; x.devs[i].send(.Look { dark: a != 0 }) }
+        if what == 13 { std.sync.Shared.with_mutex<Panel, ()>(x.kits[i].panel, |mut p: Panel| p.no_camera = a != 0) }
+        // The code the camera saw.
+        if what == 14 { std.sync.Shared.with_mutex<Panel, ()>(x.kits[i].panel, |mut p: Panel| p.seen = t.clone()) }
+        // A carried row is let go of at a place, or given up.
+        if what == 15 && !x.devs[i].s.items.rows.carry.is_empty() {
+            let item = "${app.CARRIED}${x.devs[i].s.items.rows.carry}"
+            x.devs[i].win.input_with(mut x.devs[i].s, .Files { phase: if c != 0 { .Dropped } else { .Leave }, x: a.to_f32() / 16.0, y: b.to_f32() / 16.0, item }, app.draw, heard)
+        }
+        // The key's picture, dragged out of the window: it goes where a saved one does.
+        if what == 16 && x.devs[i].s.sharing.key_drag.far && !x.devs[i].s.sharing.key_drag.file.is_empty() {
+            let name = "${x.devs[i].s.sharing.key_drag.name}.png"
+            std.sync.Shared.with_mutex<Panel, ()>(x.kits[i].panel, |mut p: Panel| p.hand(name, x.devs[i].s.sharing.key_drag.file, SAVED))
+            app.key_dragged(mut x.devs[i].s, false, false)
+        }
+    }
+    std.hot.box_put<World>(w, move x)
+    if ok { 1 } else { 0 }
+}
+
+/// The app's words in a language: `json` is one of i18n/words of the released app. 1: read.
+@export("vd_words")
+pub fn vd_words(w: u64, dev: u32, language: [u8], json: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.devs.len() { return 0 }
+        let d = dev.to_u64()
+        let .Some(new) = move app.words.Words.read(std.text.from_utf8_lossy(language), json) else { return 0 }
+        let n = move new
+        n.book = x.devs[d].s.words.book
+        app.dates.forget(n.book)
+        x.devs[d].s.words = move n
+        x.devs[d].s.version += 1
+        x.devs[d].send(.Look { dark: x.devs[d].s.dark })
+        1
+    }
+}
+
+/// The job `ticket` of the page's own, or the file of Quick Look: its name into `name`, its bytes into `out`; the lengths into `size`. SECRET. 1: all is there.
+@export("vd_asked")
+pub fn vd_asked(w: u64, dev: u32, ticket: u32, mut size: [u32], mut name: [u8], mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.kits.len() || size.len() < 2 { return 0 }
+        let (n, b) = std.sync.Shared.with_mutex<Panel, (str, Vec<u8>)>(x.kits[dev.to_u64()].panel, |mut p: Panel| -> (str, Vec<u8>) { for a in p.asks { if a.ticket == ticket.to_u64() { return (a.name.clone(), a.bytes.clone()) } }; ("", []) })
+        defer b.zeroize()
+        size[0] = n.len().to_u32()
+        size[1] = b.len().to_u32()
+        if name.len() < n.len() || out.len() < b.len() { return 0 }
+        let _ = std.slice.copy_bytes(mut name, n)
+        let _ = std.slice.copy_bytes(mut out, b)
+        1
+    }
+}
+/// Its answer (`made_of`). 1: it was still wanted.
+@export("vd_made")
+pub fn vd_made(w: u64, dev: u32, ticket: u32, ok: u32, wide: u32, high: u32, bytes: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let i = dev.to_u64()
+        if i >= x.kits.len() { return 0 }
+        let a = std.sync.Shared.with_mutex<Panel, Option<ui_shell.jobs.Answer>>(x.kits[i].panel, |mut p: Panel| -> Option<ui_shell.jobs.Answer> {
+            for n in 0..p.asks.len() {
+                if p.asks[n].ticket != ticket.to_u64() { continue }
+                let got = made_of(p.asks[n], ok != 0, wide.to_u64(), high.to_u64(), bytes)
+                p.drop_ask(ticket.to_u64())
+                return .Some(move got)
+            }
+            .None
+        })
+        let .Some(got) = move a else { return 0 }
+        std.sync.Shared.with_mutex<app.host.Table, ()>(x.kits[i].table, |mut t: app.host.Table| t.came.push((ticket.to_u64(), move got)))
+        1
+    }
+}
+
+/// What a camera sees: pixels, or (`wide` 0) the text of a code that the page shows it, drawn and read by the app's own code. 1: a code was in it.
+@export("vd_seen")
+pub fn vd_seen(w: u64, dev: u32, wide: u32, high: u32, bytes: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.kits.len() { return 0 }
+        let p = if wide == 0 { (app.qr.encode(bytes) ?? { return 0 }).pixels(8) } else { app.keys.Pixels { width: wide.to_u64(), height: high.to_u64(), rgba: bytes.to_vec() } }
+        defer p.rgba.zeroize()
+        if p.rgba.len() != p.width * p.height * 4 { return 0 }
+        let got = read_code(p) ?? { return 0 }
+        defer got.zeroize()
+        let t = std.text.from_utf8_lossy(got)
+        std.sync.Shared.with_mutex<Panel, ()>(x.kits[dev.to_u64()].panel, |mut p: Panel| p.seen = t)
+        1
+    }
+}
+
+/// A photo taken with an iPhone for the window that is open (File, Import from iPhone).
+@export("vd_photo")
+pub fn vd_photo(w: u64, dev: u32, bytes: [u8]) { on_world(w, ()) { mut x => if dev.to_u64() < x.kits.len() { std.sync.Shared.with_mutex<Panel, ()>(x.kits[dev.to_u64()].panel, |mut p: Panel| p.photos.push(bytes.to_vec())) } } }
+
+/// Another program asks the app, as its helper lays it before the app's door: `from` 0 the browser's extension, 1 Safari's, 2 an agent, 3 ssh. The number to
+/// ask for the answer by.
+@export("vd_lay")
+pub fn vd_lay(w: u64, dev: u32, from: u32, program: [u8], message: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.kits.len() { return 0 }
+        let f: app.doors.From = match from { 0u32 => .Browser, 1u32 => .Safari, 2u32 => .Agent, _ => .Ssh }
+        app.doors.lay_for(x.kits[dev.to_u64()].desk, f, from == 0, std.text.from_utf8_lossy(program), std.bytes.Bytes.from_vec(message.to_vec())).to_u32()
+    }
+}
+/// The answer to it, once, and here no more: its length plus one; 0: none yet. No room: it is lost, so give enough. SECRET.
+@export("vd_reply")
+pub fn vd_reply(w: u64, dev: u32, n: u32, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.kits.len() { return 0 }
+        let b = app.doors.answer_of(x.kits[dev.to_u64()].desk, n.to_u64()) ?? { return 0 }
+        let k = std.slice.copy_bytes(mut out, b.view_of()).to_u32()
+        b.zeroize()
+        k + 1
     }
 }

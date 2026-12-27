@@ -7,7 +7,7 @@ const mid = a => a.sort((x, y) => x - y)[a.length >> 1], at = (a, q) => a.sort((
   const raw = fs.readFileSync(WASM)
   const C = zlib.constants
   console.log('demo.wasm', raw.length, 'gzip -9', zlib.gzipSync(raw, { level: 9 }).length, 'brotli 11', zlib.brotliCompressSync(raw, { params: { [C.BROTLI_PARAM_QUALITY]: 11, [C.BROTLI_PARAM_LGWIN]: 22, [C.BROTLI_PARAM_SIZE_HINT]: raw.length } }).length)
-  for (const f of ['index.html', 'demo.css', 'demo.js', 'worker.js', 'hiding.js', 'helper.js', 'machine.js', 'draw.js']) { const b = fs.readFileSync(path.join(HERE, f)); console.log(f, b.length, 'gzip', zlib.gzipSync(b, { level: 9 }).length) }
+  for (const f of ['index.html', 'demo.css', 'demo.js', 'worker.js', 'hiding.js', 'helper.js', 'machine.js', 'draw.js', 'jobs.js', 'around.js', 'programs.js', 'samples.js', 'words.pack', 'help.json']) { const b = fs.readFileSync(path.join(HERE, f)); console.log(f, b.length, 'gzip', zlib.gzipSync(b, { level: 9 }).length) }
   const s = http.createServer((q, r) => { const f = q.url.startsWith('/demo.wasm') ? WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => s.listen(0, '127.0.0.1', r))
   const b = await chromium.launch(), url = `http://127.0.0.1:${s.address().port}/index.html`, first = [], load = []
