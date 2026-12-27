@@ -1290,6 +1290,10 @@ sessions of his beyond what App Store review needs (labels and roles on controls
 and VoiceOver, no crash with VoiceOver on); entry 83 was already running and is let end; the VoiceOver hand checks
 come off his list unless review needs one.
 
+**51, the owner by hand** (27 Dec about 14:30 UTC, the bundle from `dc1a95b9` with `a350b25c`, his test vault), his words:
+"camera works". Which of entry 51's steps he tried (the light off after Cancel, Lock and closing the window; the camera
+refused; two transfer codes; the iPhone's photo) he did not say: asked.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
