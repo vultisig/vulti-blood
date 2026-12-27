@@ -930,6 +930,20 @@ The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it 
 `bindgen/runtime/VBRuntime.swift` and `bindgen/tests/swift` compile and that `trapWords` fails nothing. If the whole
 does not run, at least `swiftc -typecheck bindgen/runtime/VBRuntime.swift`. Any error whole, in the report. Small.
 
+**100. Main for the next bundle (2026-12-27, 20:00 UTC).** Use main at `ae4b75f2` or later (B's setup-key mend and
+the fork's `joined-1` with the packed log of entry 87 land next; then secure's onlooker patch and the upgrade patches).
+New since entry 97, none seen on a Mac: a crash on a site's page with several accounts (choose a letter, press the
+site; needs more entries than the short list has lines): mended; Lock on a full or silent disk (locks over the save
+after 3 s; also idle and sleep); the picture key page's gallery fills by itself; platform words (`core/os.blood`; the
+Mac's texts must be unchanged: say if one moved); Apple Passwords' "Export to app" (rows 116, 118: `Exchange.swift`
+must compile, `workspace.sh` does it; do NOT build with `--exports` until the owner says so: it puts the app into the
+person's Passwords menu). Please check on the bundle: the site page's rows (box, corners, arrow) beside the released
+app; Lock with the disk full (a small disk image). Entry 99 is done, thank you. From the second agent's `crash-1.md`:
+crash handlers must run on their own stack, and no value may go into an exception's reason or a fatalError message
+(the unified log keeps them): for the shell's list. The id takeover (`reports/handoff/ui/own-name-takeover.patch`,
+all six names) is NOT applied: say when your measuring allows it and what should become of the first app's keychain
+items and group.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
