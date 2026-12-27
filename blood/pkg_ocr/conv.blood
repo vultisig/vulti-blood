@@ -120,7 +120,7 @@ fn finish(mut o: [f32], b: f32, s: ocr.model.Step) {
 /// (or of a flat one's pixels), side by side in `aside`, and then put in
 /// place.
 fn dense(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], mut aside: Vec<f32>, mut out: [f32]) needs { std.tasks.Tasks } {
-    let flat = l.kh == 1 && l.kw == 1 && l.sh == 1 && l.sw == 1 && l.top == 0 && l.left == 0
+    let flat = l.kh == 1 && l.kw == 1 && l.sh == 1 && l.sw == 1 && l.oh == l.h && l.ow == l.w
     // A flat one has one long row.
     let line = if flat { l.oh * l.ow } else { l.ow }
     let lines = if flat { 1 } else { l.oh }
@@ -129,6 +129,17 @@ fn dense(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], mut aside:
     let threads = std.tasks.Tasks.width()
     if threads == 1 || one * rows * l.c * l.kh * l.kw < 400_000 {
         if flat { flat_part(s, rows, l, x, bias, 0, line, mut out, one) } else { lines_part(s, rows, l, x, bias, 0, lines, mut out, one) }
+        return
+    }
+    if flat && rows * 2 >= l.c * threads {
+        // More comes out than goes in: each thread makes some of the
+        // channels, whole, in their place. (Sixes, as the rows are packed.)
+        let some = (rows / threads + 5) / 6 * 6
+        std.tasks.par_for_chunks_mut(mut out, some * one, { i, mut o =>
+            let room = pads(l, one)
+            along(s, i * some, o.len() / one, l, true, x, bias, 0, 0, one, mut room, mut o, one)
+            std.mem.volatile_zero_slice(mut room)
+        })
         return
     }
     // Whole panels, or whole tiles of Winograd's.
@@ -153,13 +164,13 @@ fn dense(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], mut aside:
 
 fn flat_part(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], from: u64, many: u64, mut o: [f32], ld: u64) {
     let room = pads(l, many)
-    along(s, rows, l, true, x, bias, 0, from, many, mut room, mut o, ld)
+    along(s, 0, rows, l, true, x, bias, 0, from, many, mut room, mut o, ld)
     std.mem.volatile_zero_slice(mut room)
 }
 
 /// Output lines `from..from + many`.
 fn lines_part(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], from: u64, many: u64, mut o: [f32], ld: u64) {
-    if !s.points.is_empty() && ocr.wino.fits(l.kh, l.kw, l.sh, l.sw, l.c, many) {
+    if !s.points.is_empty() && ocr.wino.fits(l.kh, l.kw, l.sh, l.sw, l.c, l.oh) {
         let room = ocr.wino.Pads.new(rows, l.c, l.ow)
         let y: u64 = 0
         while y < many {
@@ -174,7 +185,7 @@ fn lines_part(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], from:
         return
     }
     let room = pads(l, l.ow)
-    for y in 0..many { along(s, rows, l, false, x, bias, from + y, 0, l.ow, mut room, mut o[y * l.ow..], ld) }
+    for y in 0..many { along(s, 0, rows, l, false, x, bias, from + y, 0, l.ow, mut room, mut o[y * l.ow..], ld) }
     std.mem.volatile_zero_slice(mut room)
 }
 
@@ -184,11 +195,12 @@ fn pads(l: Lay, many: u64) -> Vec<f32> {
     std.Vec.filled(std.num.min(TILE, (many + nr - 1) / nr) * std.num.min(ocr.gemm.DEPTH, l.c * l.kh * l.kw) * nr, 0.0)
 }
 
-/// Output pixels `from..from + many` of line `y`, into `c`, whose channels
-/// lie `ld` apart; `b` is [`pads`].
-fn along(s: ocr.model.Step, rows: u64, l: Lay, flat: bool, x: [f32], bias: [f32], y: u64, from: u64, many: u64, mut b: [f32], mut c: [f32], ld: u64) {
+/// Output channels `r0..r0 + rows`, pixels `from..from + many` of line `y`,
+/// into `c`, whose channels lie `ld` apart; `b` is [`pads`].
+fn along(s: ocr.model.Step, r0: u64, rows: u64, l: Lay, flat: bool, x: [f32], bias: [f32], y: u64, from: u64, many: u64, mut b: [f32], mut c: [f32], ld: u64) {
     let nr = ocr.gemm.NR
     let k = l.c * l.kh * l.kw
+    let a = s.packed[r0 * k..(r0 + rows) * k]
     let at: u64 = 0
     while at < many {
         let wide = std.num.min(TILE * nr, many - at)
@@ -203,11 +215,11 @@ fn along(s: ocr.model.Step, rows: u64, l: Lay, flat: bool, x: [f32], bias: [f32]
                 if flat { straight(x, l.h * l.w, i, depth, px, n, mut b[to..to + depth * nr]) }
                 else { under(x, l, i, depth, y, px, n, mut b[to..to + depth * nr]) }
             }
-            ocr.gemm.run(s.packed, rows, k, i, depth, b, panels, wide - (panels - 1) * nr, mut c[at..], ld)
+            ocr.gemm.run(a, rows, k, i, depth, b, panels, wide - (panels - 1) * nr, mut c[at..], ld)
             i = i + depth
         }
         if !bias.is_empty() || s.after != .Nothing {
-            for r in 0..rows { finish(mut c[at + r * ld..at + r * ld + wide], if bias.is_empty() { 0.0 } else { bias[r] }, s) }
+            for r in 0..rows { finish(mut c[at + r * ld..at + r * ld + wide], if bias.is_empty() { 0.0 } else { bias[r0 + r] }, s) }
         }
         at = at + wide
     }
@@ -347,10 +359,13 @@ pub fn wider(s: ocr.model.Step, x: [f32], dims: [u64], mut aside: Vec<f32>, mut 
     let four: Vec<f32> = std.Vec.filled(s.shape[1] * 4 * h * w, 0.0)
     let l = Lay { c: dims[1], h, w, kh: 1, kw: 1, sh: 1, sw: 1, top: 0, left: 0, oh: h, ow: w }
     dense(s, s.shape[1] * 4, l, x, [], mut aside, mut four)
-    for o in 0..s.shape[1] { for ky in 0..2 { for y in 0..h {
-        let at = (o * 4 + 2 * ky) * h * w + y * w
-        in_turn(four[at..at + w], four[at + h * w..at + h * w + w], mut out[(o * 2 * h + 2 * y + ky) * 2 * w..(o * 2 * h + 2 * y + ky + 1) * 2 * w])
-    } } }
+    let from = four.view_of()
+    std.tasks.par_for_chunks_mut(mut out, 4 * h * w, { o, mut to =>
+        for ky in 0..2 { for y in 0..h {
+            let at = (o * 4 + 2 * ky) * h * w + y * w
+            in_turn(from[at..at + w], from[at + h * w..at + h * w + w], mut to[(2 * y + ky) * 2 * w..(2 * y + ky + 1) * 2 * w])
+        } }
+    })
     std.mem.volatile_zero_slice(mut four)
 }
 

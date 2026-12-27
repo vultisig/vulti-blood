@@ -44,3 +44,68 @@ pub fn timed(model: [u8], x: [f32], dims: [u64], mut took: [u64]) -> i64 {
         } catch { _ => BAD }
     }
 }
+
+/// The lines of text in a photo (`w` x `h` pixels of four bytes), one after
+/// another with a line feed between, into `out`: how many bytes, or below
+/// zero.
+@export("vb_ocr_lines")
+pub fn lines(find: [u8], read: [u8], letters: [u8], rgba: [u8], w: u64, h: u64, mut out: [u8]) -> i64 {
+    provide { std.tasks.PoolTasks } {
+        try {
+            let r = ocr.Reader.new(find, read, letters)?
+            let all = r.lines(rgba, w, h)?
+            let n = joined(all, mut out)
+            for l in mut all { l.zeroize() }
+            n
+        } catch { _ => BAD }
+    }
+}
+
+fn joined(all: [str], mut out: [u8]) -> i64 {
+    let at: u64 = 0
+    for i in 0..all.len() {
+        let b: [u8] = all[i]
+        let gap: u64 = if i > 0 { 1 } else { 0 }
+        if out.len() - at < b.len() + gap { return NO_ROOM }
+        if i > 0 { out[at] = 10 }
+        let _ = std.slice.copy_from(mut out[at + gap..at + gap + b.len()], b)
+        at = at + gap + b.len()
+    }
+    at.to_i64()
+}
+
+/// The parts between the networks, for the checks.
+@export("vb_ocr_boxes")
+pub fn boxes(p: [f32], w: u64, h: u64, mut out: [f32]) -> i64 {
+    if w > 1 << 16 || h > 1 << 16 || p.len() != w * h { return BAD }
+    let all = ocr.boxes(p, w, h)
+    if all.len() * 4 > out.len() { return NO_ROOM }
+    for i in 0..all.len() { out[4 * i] = all[i].x1; out[4 * i + 1] = all[i].y1; out[4 * i + 2] = all[i].x2; out[4 * i + 3] = all[i].y2 }
+    all.len().to_i64()
+}
+
+/// `letters`, one a line; how sure into `sure[0]`.
+@export("vb_ocr_letters")
+pub fn letters(p: [f32], steps: u64, classes: u64, known: [u8], mut out: [u8], mut sure: [f32]) -> i64 {
+    if steps > 1 << 20 || classes > 1 << 20 || p.len() != steps * classes || sure.is_empty() { return BAD }
+    let all: Vec<str> = []
+    let from: u64 = 0
+    for i in 0..known.len() { if known[i] == 10 { all.push(std.text.from_utf8_slice(known[from..i]) ?? ""); from = i + 1 } }
+    let (text, s) = ocr.letters(p, steps, classes, all)
+    sure[0] = s
+    joined([move text], mut out)
+}
+
+/// Words (x1, y1, y2 of each; its text a line of `texts`) into lines.
+@export("vb_ocr_group")
+pub fn group(at: [f32], texts: [u8], mut out: [u8]) -> i64 {
+    let words: Vec<ocr.Word> = []
+    let from: u64 = 0
+    for i in 0..texts.len() { if texts[i] == 10 {
+        let n = 3 * words.len()
+        if n + 3 > at.len() { return BAD }
+        words.push(ocr.Word { x1: at[n], y1: at[n + 1], y2: at[n + 2], text: std.text.from_utf8_slice(texts[from..i]) ?? "" })
+        from = i + 1
+    } }
+    joined(ocr.group(words), mut out)
+}

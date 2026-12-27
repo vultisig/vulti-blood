@@ -29,6 +29,7 @@ pub fn all(mut m: ocr.model.Model) {
     for i in 0..m.steps.len() {
         if m.steps[i].op == .Mul && m.steps[i].takes.len() == 2 { swish(mut m, by, i, mut gone) }
         else if m.steps[i].op == .Div && m.steps[i].takes.len() == 2 { swish_six(mut m, by, i, mut gone) }
+        else if m.steps[i].op == .Add && m.steps[i].takes.len() == 2 { scaled(mut m, by, i, mut gone) }
         if m.steps[i].op is .HardSwish | .SwishSix { into_conv(mut m, by, i, mut gone) }
     }
     let kept: Vec<ocr.model.Step> = []
@@ -65,6 +66,32 @@ fn swish_six(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
     m.steps[i].op = .SwishSix
     m.steps[i].takes = [x]
     m.uses[x] = m.uses[x] - 1
+}
+
+/// x + x * b, where `b` is a pooled number a channel.
+fn scaled(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
+    let x = m.steps[i].takes[0]
+    let .Some(p) = maker(m, by, m.steps[i].takes[1], .Mul) else { return }
+    if m.steps[p].takes.len() != 2 || m.steps[p].takes[0] != x || x < m.fixed.len() { return }
+    let b = m.steps[p].takes[1]
+    // `b` has one number a channel if it comes from a mean of each: through
+    // convolutions of one alone.
+    let v = b
+    for _ in 0..4 {
+        if by[v] == ocr.model.NONE { return }
+        let s = m.steps[by[v]]
+        if s.op == .GlobalAveragePool {
+            if s.takes[0] != x { return }
+            gone[p] = true
+            m.steps[i].op = .AddScaled
+            m.steps[i].takes[1] = b
+            m.uses[x] = m.uses[x] - 1
+            return
+        }
+        if s.op != .Conv || s.takes.is_empty() { return }
+        v = s.takes[0]
+        if v == ocr.model.NONE { return }
+    }
 }
 
 /// What follows a convolution, done by it.

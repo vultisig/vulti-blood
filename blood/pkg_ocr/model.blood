@@ -13,7 +13,7 @@ pub enum Op {
     HardSigmoid, QuickGelu, Sqrt, Pow, Softmax, ReduceMean, GlobalAveragePool, AveragePool,
     Resize, Concat, Slice, Squeeze, Reshape, Transpose, Shape, Gather,
     /// Merged from others (merge.blood); not in a file.
-    HardSwish, SwishSix
+    HardSwish, SwishSix, AddScaled
 }
 
 /// What a merged convolution does to its sums.
@@ -47,7 +47,7 @@ pub struct Step {
 pub const NONE: u64 = 0xffff_ffff
 
 /// The most numbers one tensor may have.
-pub const MOST: u64 = 1 << 28
+pub const MOST: u64 = 1 << 26
 
 pub struct Model {
     /// The first values: numbers from the file.
@@ -84,6 +84,16 @@ fn op_of(name: [u8]) -> Op fails { ocr.file.Bad } {
     ]
     for k in known { if std.bytes.eq(k.0, name) { return k.1 } }
     fail ocr.file.Bad.Step
+}
+
+/// How many values a step cannot do without.
+fn least(op: Op) -> u64 {
+    match op {
+        .BatchNormalization => 5,
+        .Clip | .Resize | .Slice => 3,
+        .Conv | .ConvTranspose | .MatMul | .Add | .Sub | .Mul | .Div | .Pow | .Reshape | .Gather => 2,
+        _ => 1,
+    }
 }
 
 fn number(b: [u8], t: ocr.file.Table) -> Tensor fails { ocr.file.Bad } {
@@ -129,6 +139,8 @@ fn step(b: [u8], t: ocr.file.Table, mut names: std.Map<Vec<u8>, u64>) -> Step fa
     }
     let (at, many) = ocr.file.list(b, t, 8, 4)?
     for i in 0..many { s.takes.push(value(mut names, ocr.file.nth_text(b, at, i)?)) }
+    if s.takes.len() < least(s.op) { fail ocr.file.Bad.Step }
+    for i in 0..least(s.op) { if s.takes[i] == NONE { fail ocr.file.Bad.Step } }
     let (at, many) = ocr.file.list(b, t, 9, 4)?
     if many != 1 { fail ocr.file.Bad.Step }
     s.makes = value(mut names, ocr.file.nth_text(b, at, 0)?)

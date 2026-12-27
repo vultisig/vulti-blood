@@ -1,5 +1,5 @@
 Package {
     name: "ocr"
     version: "0.1.0"
-    ffi: Ffi { symbols: ["vb_ocr_network", "vb_ocr_timed"] }
+    ffi: Ffi { symbols: ["vb_ocr_network", "vb_ocr_timed", "vb_ocr_lines", "vb_ocr_boxes", "vb_ocr_letters", "vb_ocr_group"] }
 }

@@ -93,7 +93,7 @@ fn all(m: ocr.model.Model, mut s: State) needs { std.tasks.Tasks } fails { ocr.f
 
 /// The steps that make each number from the one in its place.
 fn alone(op: ocr.model.Op) -> bool {
-    op is .Add | .Sub | .Mul | .Div | .Clip | .Relu | .Sigmoid | .HardSigmoid | .QuickGelu | .Sqrt | .Pow | .HardSwish | .SwishSix
+    op is .Add | .Sub | .Mul | .Div | .Clip | .Relu | .Sigmoid | .HardSigmoid | .QuickGelu | .Sqrt | .Pow | .HardSwish | .SwishSix | .AddScaled
 }
 
 /// They are worked in the room of what they take, when nothing else takes
@@ -119,6 +119,7 @@ fn number_by_number(m: ocr.model.Model, mut s: State, t: ocr.model.Step) -> ocr.
     let each = ocr.steps.run_len(out.f.len())
     match t.op {
         .Add | .Sub | .Mul | .Div => ocr.steps.pairs(t.op, mut out, arg(m, s, t, 1 - from)?)?,
+        .AddScaled => ocr.steps.add_scaled(mut out, arg(m, s, t, 1)?)?,
         .Clip => {
             let (lo, hi) = (ocr.steps.sole(arg(m, s, t, 1)?)?, ocr.steps.sole(arg(m, s, t, 2)?)?)
             std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.clip(mut o, lo, hi) })
@@ -215,7 +216,7 @@ fn size(m: ocr.model.Model, s: State, t: ocr.model.Step) -> u64 fails { ocr.file
             ocr.model.many(d)?
         }
         .GlobalAveragePool => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; x.dims[0] * x.dims[1] }
-        .AveragePool => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; x.dims[0] * x.dims[1] * (x.dims[2] / 2) * (x.dims[3] / 2) }
+        .AveragePool => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; x.dims[0] * x.dims[1] * ocr.steps.half(x.dims[2]) * ocr.steps.half(x.dims[3]) }
         .ReduceMean => { if x.dims.is_empty() || x.dims[x.dims.len() - 1] == 0 { fail ocr.file.Bad.Size }; x.f.len() / x.dims[x.dims.len() - 1] }
         .Resize => { let (a, b) = ocr.steps.scales(x, arg(m, s, t, 2)?)?; let n = [x.f.len(), a, b]; ocr.model.many(n)? }
         .Concat => { let n: u64 = 0; for i in 0..t.takes.len() { n = n + arg(m, s, t, i)?.f.len() }; n }
