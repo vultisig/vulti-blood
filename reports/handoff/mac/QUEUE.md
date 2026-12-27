@@ -924,6 +924,12 @@ text and the patch it carries, unchanged, as `reports/fork/upstream-8869/issue.m
 branch's commit id and its licence line), with the URL and the time fetched. Read only: post nothing, comment nothing.
 The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it between other work.
 
+**99. Compile and run the trap-words test (2026-12-27).** From the library session: branch `vulti-wip/trap-words`
+(dd023d1d; it comes to main through D's gate, use main once it is there): a trap's message no longer goes into
+`VBTrap.description`. The Swift was written without a compiler. Run `bindgen/run-tests.sh`; wanted: that
+`bindgen/runtime/VBRuntime.swift` and `bindgen/tests/swift` compile and that `trapWords` fails nothing. If the whole
+does not run, at least `swiftc -typecheck bindgen/runtime/VBRuntime.swift`. Any error whole, in the report. Small.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
