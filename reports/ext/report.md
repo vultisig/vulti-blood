@@ -9,7 +9,7 @@ Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 - **It found three faults in our port,** and reading beside it found two more. All five are mended in `patches/ui_app.patch`.
 - **AutoFill** passes its 60 checks through C, and now can share one library with the app. It has not been on a Mac.
 - **The two helpers are 60 and 54 % smaller** and the native host is as fast (`vulti-mcp` was not timed).
-- **Not on main yet:** the three patches. They wait for the turn of those folders.
+- **Not on main yet:** the four patches. They wait for the turn of those folders.
 
 ## Chrome (`checks/ext/chrome`)
 | Run | Result |
@@ -19,7 +19,7 @@ Compiler: the fork's 0.0.23. Toolkit `a350b25c`. Sizes in bytes.
 | Ours, vault locked, the sites that a locked vault can serve | **122 of 122** |
 | Ours with nothing between Chromium and the native host, judged by the sites alone (54 sites; before the last rebase) | 54 of 54 |
 | Broken copies | 9 of 9 caught |
-| The app's fast tests with the patches | 533 of 533 |
+| The app's fast tests with the patches | 533 of 533; with the fourth, on main at `5bd6786`, 557 of 557 |
 
 What was changed in the released test, and nothing else: the extension and the app behind it; a real QR code where theirs is a drawing that nothing can read; the
 sites wait until the vault is there and the agent has its yes; and the **next** 2FA code counts as right too. With two seconds left the extension fills that one, which
@@ -43,6 +43,25 @@ The first, second and fourth by the browser; the other two by reading.
 `mac/ext/safari/Safari.m` is the class, `blood/ext/safari` its Blood part: the app group's socket, the app started when it does not answer, never for what a page asks
 by itself. 3 tests of 3. Its library is 95,104 on Linux. The page part is the same files as Chrome's. Not run in Safari by anyone.
 
+## The browser's own logic, and WebAssembly (decision 58)
+Everything the app decides for a browser is Blood already: which login, which site, codes, saves, the native host. What is left in the extension is its JavaScript.
+**It stays JavaScript.** The owner's condition was "if it measures no slower and no bigger", and it is much bigger:
+
+- Of `background.js` without its comments (67,534 characters) about 4 % needs neither the page nor the browser. The rest reads and fills pages, or calls the
+  browser, which WebAssembly cannot do: each step would go through JavaScript all the same.
+- The largest part that could move, the rules on hosts, was written in Blood and compared (`checks/ext/wasm`): the same answers for 200,000 pairs of hosts, a broken one noticed.
+
+| | JavaScript | Blood in WebAssembly |
+|---|--:|--:|
+| Bytes (compressed) | 582 (365) | 9,952 (4,715) |
+| "May these two be one site" | 540 ns | 210 ns |
+| "Is it a site shared by many" | 72 ns | 456 ns |
+
+It would also need `wasm-unsafe-eval` in the extension's manifest, which the released one does without.
+
+## iPhone
+AutoFill and the share sheet: `ios.md`. Written and tested on Linux, not yet compiled by Apple's compiler.
+
 ## Sizes
 | | Before | After | |
 |---|--:|--:|---|
@@ -65,8 +84,9 @@ Against the released Rust relay: 600 sessions, 14,704 messages and lines, **0 di
 relayed secret, 0 left. Not run: the comparisons with the Swift ones, which need a Mac (`mac.md`, 4). The rules for downloads: the crates of the lock files, from crates.io.
 
 ## Open
+0. `patches/fill-wipe.patch` as well: AutoFill, on the Mac too, left one unwiped copy of a short password in memory.
 1. The Mac: `mac.md`. It needs two profiles from the owner.
-2. The patches on main, by whoever has the turn. Made against `1b0a52c`.
+2. The patches on main, by whoever has the turn. All four apply to `5bd6786`.
 3. AutoFill has no icon of its own; whether System Settings shows one is for the Mac to say.
 4. Firefox: its manifest is the app's; not run in a Firefox.
 5. Passkeys in a browser are the system's, as in the released app: the extension has none.
@@ -77,6 +97,7 @@ export BLOOD_SRC=… BLOOD_STD_STORE=…                                   # wit
 mac/ext/plugins.sh --browser V/extension PLUG                          # V: vultisig/vulti at 3f6bfc16
 checks/ext/chrome/build.sh OUT && python3 checks/ext/chrome/run.py V OUT --extension PLUG/browser --jobs 5          # 3 minutes
 python3 checks/ext/chrome/run.py V OUT --locked --kind login --kind 2fa --kind change --kind reset --kind otp-setup --jobs 5
+checks/ext/wasm/run.sh V/extension NEW && ios/ext/check/test.sh NEW2 && ios/ext/check/broken.sh NEW3
 checks/ext/chrome/broken.sh V OUT                                      # 9 minutes
 mac/ext/one/build.sh ONE linux && VULTI_STAND=$(mktemp -d) ONE/fill-test && blood/ui_app/walk.sh ONE/walk-app NEW
 ```

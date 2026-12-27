@@ -1,0 +1,72 @@
+#!/bin/sh
+# lib.sh NEWFOLDER sim|device|stand|ir      the Blood library of the iPhone's two extensions: AutoFill's (mac/ui-shell/extensions/fill) and sheet.blood, behind C.
+#   BLOOD_SRC=<clone of vultisig/blood> BLOOD_STD_STORE=<its std>
+#     sim, device   NEWFOLDER/libvulti_fill.a and vulti_fill.h, for build.sh
+#     stand         for this machine over fill_stand.blood, for the tests of check/
+#     ir            anywhere: compiled for the iPhone up to Apple's linker, and which names are left for it
+# VB_PATCHES: patches onto blood/ui_app of the workspace, as ios/ui_shell/workspace.sh has them. No window, no toolkit's C, no network is in it.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); fill=$root/mac/ui-shell/extensions/fill
+out=${1:?a new folder}; for=${2:?sim, device, stand or ir}; shift 2
+[ ! -e "$out" ] || { echo "lib: $out is there already" >&2; exit 1; }
+mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
+export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+# Without it a short password stays in memory once after AutoFill has filled it: till it is in blood/ui_app.
+wipe=; grep -q 'fn Found.twin' "$root/blood/ui_app/core/quick.blood" || { wipe=$out/fill-wipe.patch; sed 's#\([ab]\)/blood/ui_app/#\1/#g' "$root/reports/ext/patches/fill-wipe.patch" > "$wipe"; }
+VB_FOR=ios "$root/blood/ui_app/workspace.sh" "$ws" ${VB_PATCHES:-} $wipe > /dev/null
+cp "$root/ios/ui_shell/this_os.blood" "$ws/app/core/"
+cp "$fill/fill_ext.blood" "$here/sheet.blood" "$here/sheet_ext.blood" "$ws/app/"
+if [ "$for" = stand ]; then cp "$fill/fill_stand.blood" "$fill/fill_stock.blood" "$ws/app/"; else cp "$fill/fill_mac.blood" "$ws/app/"; fi
+rm -rf "$ws/app/tests"
+python3 -I - "$ws" "$fill/lib.sh" "$for" <<'P'
+import re, sys
+from pathlib import Path
+ws, lib, which = Path(sys.argv[1]), Path(sys.argv[2]).read_text(), sys.argv[3]
+def change(f, was, now, n=1):
+    t = f.read_text()
+    if t.count(was) != n: sys.exit(f"lib: {was!r} is not {n} times in {f.name}")
+    f.write_text(t.replace(was, now))
+stand, apple = re.search(r'system = "(.*?)" if sys\.argv\[2\] == "stand" else """(.*?)"""', lib, re.S).groups()
+for f, n in [("fill_ext", 5), ("sheet_ext", 5)]: change(ws / f"app/{f}.blood", "provide { SYSTEM }", "provide { " + (stand if which == "stand" else apple) + " }", n)
+# The iPhone's words and order.
+change(ws / "app/fill_ext.blood", "app.fill.panel(p.flow)", "app.fill.phone_panel(p.flow)")
+own = ws / "app/core/own_name.blood"; t = own.read_text()
+if m := re.search(r'^pub const PHONE_SHARED: str = "(.*)"$', t, re.M): own.write_text(re.sub(r'(?m)^pub const SHARED: str = ".*"$', f'pub const SHARED: str = "{m[1]}"', t))
+# What Apple calls back in the shell's other parts, and those that name what iOS has not.
+for f in (ws / "shell/ui_shell").glob("*.blood"):
+    t = f.read_text(); n = re.sub(r'(?m)^@target\(os: "macos"\)\n@c_fn\(.*\)\n', "", t)
+    if n != t: f.write_text(n)
+p = ws / "app/package.blood"
+change(p, 'symbols: ["vc_*"', 'symbols: ["vc_*", "vulti_fill_*", "vulti_sheet_*"')
+change(p, 'entry: "app.main"', 'entry: "app.fill_ext"')
+if p.read_text().count('"ui_keys"') != 1: change(p, 'Dep { name: "ui_shell"', 'Dep { name: "ui_keys", allow_ffi: true }\n        Dep { name: "ui_shell"')
+for f in ws.rglob("package.blood"):
+    t = n = f.read_text()
+    while m := re.search(r"\n[ \t]*(macos|linux|windows|ios|android)\s*:\s*Link\s*\{", n):
+        depth, i = 0, m.end() - 1
+        while True:
+            depth += {"{": 1, "}": -1}.get(n[i], 0)
+            if depth == 0: break
+            i += 1
+        n = n[:m.start()] + n[i + 1:]
+    if n != t: f.write_text(n)
+P
+for p in "$@"; do sh "$p" "$ws/app"; done
+cd "$ws"
+case $for in
+    sim) t=ios-sim-arm64 ;; device) t=ios-arm64 ;; stand) t= ;;
+    ir) t=ios-arm64 ;;
+    *) echo "lib: $for is not one of the four" >&2; exit 1 ;;
+esac
+if [ "$for" != ir ]; then
+    blood build app.fill_ext --release ${OPT:+--opt "$OPT"} ${t:+--target $t} --emit staticlib --rt-prefix vulti_fill --emit-header "$out/vulti_fill.h" -o "$out/libvulti_fill.a"
+    exit 0
+fi
+# Only Apple's linker can make the library: here its parts are compiled, and looked at. It is asked where Apple's SDK is, and takes nothing out of it.
+mkdir "$out/no-sdk"; BLOOD_IOS_SDK=$out/no-sdk blood build app.fill_ext --release --target $t --emit staticlib,ir -o "$out/ir"
+n=0; for f in "$out"/ir/*.ll; do clang --target=arm64-apple-ios17.4 -w -c -x ir "$f" -o "$f.o"; n=$((n + 1)); done
+for f in "$out"/ir/*.o; do llvm-nm "$f"; done > "$out/names"
+for c in $(sed -n 's/^@export("\(.*\)").*/\1/p' "$ws/app/fill_ext.blood" "$ws/app/sheet_ext.blood"); do grep -q " T _$c\$" "$out/names" || { echo "lib: $c is not in it" >&2; exit 1; }; done
+awk '$1 == "U" { print $2 }' "$out/names" | sort -u > "$out/wanted"; awk 'NF == 3 { print $3 }' "$out/names" | sort -u > "$out/there"
+echo "$n objects for arm64 iOS, with all of the calls in them; not linked. Left for Apple's linker:"; comm -23 "$out/wanted" "$out/there" | tr '\n' ' '; echo
+if comm -23 "$out/wanted" "$out/there" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|proc_pid|NSApplication|NSWorkspace)|^_blood_mac_|^_ui_shell_|[mM]etal'; then echo "lib: that is macOS's, the toolkit's or another part of the shell" >&2; exit 1; fi

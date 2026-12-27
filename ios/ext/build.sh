@@ -1,0 +1,91 @@
+#!/bin/sh
+# build.sh sim|device OUT      the iPhone app's two extensions, without an Xcode project. On a Mac with Xcode. Nothing is installed, registered or launched.
+#   OUT/PlugIns/VultiAutoFill.appex, OUT/PlugIns/VultiShare.appex     both over OUT/Frameworks/VultiFill.framework, so that the core is there once
+#   BLOOD_SRC, BLOOD_STD_STORE   as for ios/ui_shell/build.sh       VB_PATCHES   the same patches of blood/ui_app that the app is built with
+#   VULTI     a clone of vultisig/vulti at 3f6bfc16: the reasons for Face ID in ten languages
+#   SIGN      device: the certificate; PROFILES: a folder with autofill.mobileprovision and share.mobileprovision. Without them nothing is signed.
+# ios/ui_shell/build.sh, or whoever makes the app: copy both folders into it, and sign it last. The words are the app's own (words.pack or words/).
+set -eu
+die() { echo "build: $*" >&2; exit 1; }
+kind=${1:-} out=${2:?sim or device, and the folder to make}; here=$(cd "$(dirname "$0")" && pwd)
+case "$kind" in
+    sim) sdk=iphonesimulator target=arm64-apple-ios17.4-simulator platform=iPhoneSimulator ;;
+    device) sdk=iphoneos target=arm64-apple-ios17.4 platform=iPhoneOS ;;
+    *) die "sim or device" ;;
+esac
+[ ! -e "$out" ] || die "$out is there already"
+mkdir -p "$out/PlugIns" "$out/Frameworks/VultiFill.framework"; out=$(cd "$out" && pwd); w=$out/work; mkdir "$w"
+
+# The calls iOS makes into AutoFill.m, by the SDK's own headers: a method of another name is no error for a compiler, and never called.
+kit=$(xcrun -sdk $sdk --show-sdk-path)/System/Library/Frameworks/AuthenticationServices.framework/Headers
+for m in prepareCredentialListForServiceIdentifiers: prepareOneTimeCodeCredentialListForServiceIdentifiers: requestParameters: prepareInterfaceToProvideCredentialForRequest: \
+    provideCredentialWithoutUserInteractionForRequest: performPasskeyRegistrationWithoutUserInteractionIfPossible: prepareInterfaceForPasskeyRegistration: \
+    performSavePasswordRequestWithoutUserInteractionIfPossible: prepareInterfaceForSavePasswordRequest:; do
+    grep -q "$m" "$kit/ASCredentialProviderViewController.h" || die "the SDK has no $m (it has to be iOS 26.2's or later)"
+done
+
+"$here/lib.sh" "$w/lib" "$kind"; lib=$w/lib
+own() { sed -n "s/^pub const $1: str = \"\(.*\)\"$/\1/p" "$lib/ws/app/core/own_name.blood"; }
+name=$(own NAME) id=$(own PHONE_ID); [ -n "$id" ] || id=$(own ID)
+shared=$(own SHARED) team=243DQ8379V
+case "$id" in org.vulti.blood|org.vulti.blood.*) ;; *) die "the id $id is not the experiment's" ;; esac
+cc() { xcrun -sdk $sdk clang -target $target -std=c23 -fobjc-arc -fapplication-extension -Oz -Wall -Wextra -Wno-unused-parameter "$@"; }
+head='<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>'
+common() { # program, id, kind of bundle
+    echo "$head"
+    echo "<key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>$1</string><key>CFBundlePackageType</key><string>$3</string>"
+    echo "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string><key>CFBundleShortVersionString</key><string>26.6</string><key>CFBundleVersion</key><string>1</string>"
+    echo "<key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array><key>MinimumOSVersion</key><string>17.4</string><key>UIDeviceFamily</key><array><integer>1</integer></array>"
+}
+
+# The device keys, over CryptoKit in the one Swift file that stays (decision 36).
+xcrun -sdk $sdk swiftc -swift-version 5 -O -parse-as-library -application-extension -target $target -module-name VultiKeys -emit-library -static "$here/../../mac/ui-shell/keys/DeviceKeys.swift" -o "$w/libvulti_keys.a"
+
+# Its symbols are the calls of vulti_fill.h and the panel's own. AuthenticationServices weakly: Blood's list for iOS names a class that is there from iOS 18 on
+# (blood/ui_shell/listed.blood), and on 17.4 nothing would start.
+f=$out/Frameworks/VultiFill.framework
+cc -dynamiclib -install_name @rpath/VultiFill.framework/VultiFill -I"$lib" "$here/Panel.m" "$lib/libvulti_fill.a" -Wl,-dead_strip -Wl,-x -Wl,-no_function_starts \
+    -Wl,-exported_symbol,_vulti_\* -Wl,-exported_symbol,_Vulti\* -Wl,-exported_symbol,_OBJC_CLASS_\$_VultiPanel -Wl,-exported_symbol,_OBJC_METACLASS_\$_VultiPanel \
+    -framework UIKit -framework Foundation -framework Security -framework LocalAuthentication -weak_framework AuthenticationServices -framework CoreFoundation -framework CryptoKit "$w/libvulti_keys.a" -L"$(xcrun -sdk $sdk --show-sdk-path)/usr/lib/swift" -Wl,-rpath,/usr/lib/swift -o "$f/VultiFill"
+{ common VultiFill "$id.fill" FMWK; echo "</dict></plist>"; } > "$f/Info.plist"
+
+appex() { # program, class, last part of its id, folder in $VULTI/apple, reason for Face ID, extension point, attributes, more entitlements, more frameworks
+    x=$out/PlugIns/$1.appex; mkdir "$x"
+    { common "$1" "$id.$3" 'XPC!'
+      echo "<key>CFBundleDisplayName</key><string>Vulti Blood</string><key>CFBundleDevelopmentRegion</key><string>en</string>"
+      echo "<key>CFBundleLocalizations</key><array>$(for l in en de es fr it ja ko nl pl pt-BR zh-Hans; do printf '<string>%s</string>' $l; done)</array>"
+      echo "<key>NSFaceIDUsageDescription</key><string>$5</string><key>VultiAppGroup</key><string>group.$shared</string><key>VultiSharedKeychainGroup</key><string>$team.$shared</string>"
+      echo "<key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>$6</string><key>NSExtensionPrincipalClass</key><string>$2</string><key>NSExtensionAttributes</key><dict>$7</dict></dict></dict></plist>"
+    } > "$x/Info.plist"
+    { echo "$head"; echo "<key>application-identifier</key><string>$team.$id.$3</string><key>com.apple.developer.team-identifier</key><string>$team</string>"
+      echo "<key>com.apple.security.application-groups</key><array><string>group.$shared</string></array><key>keychain-access-groups</key><array><string>$team.$shared</string></array>$8</dict></plist>"; } > "$w/$1.entitlements"
+    plutil -lint -s "$x/Info.plist" "$w/$1.entitlements"
+    [ -z "${VULTI:-}" ] || for l in "$VULTI/apple/$4"/*.lproj; do cp -R "$l" "$x/"; done
+    # In the simulator the entitlements lie in the program itself.
+    more=; [ $kind = device ] || more="-Wl,-sectcreate,__TEXT,__entitlements,$w/$1.entitlements"
+    cc -I"$lib" "$here/$4.m" "$f/VultiFill" $9 -framework UIKit -framework Foundation -e _NSExtensionMain -Wl,-rpath,@executable_path/../../Frameworks -Wl,-dead_strip $more -o "$x/$1"
+    xcrun nm -a "$x/$1" | grep -q "_OBJC_CLASS_\$_$2" || die "$1 has no class $2"
+    xcrun strip -x "$x/$1"
+}
+appex VultiAutoFill VultiAutoFill autofill AutoFill "Vulti checks it is you before filling a login." com.apple.authentication-services-credential-provider-ui \
+    '<key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesOneTimeCodes</key><true/><key>ProvidesPasskeys</key><true/><key>SupportsSavePasswordCredentials</key><true/></dict>' \
+    '<key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>' "-framework AuthenticationServices"
+appex VultiShare VultiShare share Share "Vulti checks it is you before showing a login." com.apple.share-services \
+    '<key>NSExtensionActivationRule</key><dict><key>NSExtensionActivationSupportsWebURLWithMaxCount</key><integer>1</integer></dict>' "" ""
+
+xcrun nm -m "$f/VultiFill" | grep 'OBJC_CLASS_\$_ASOneTimeCodeCredentialIdentity' | grep -q weak || die "iOS 17.4 could not start it: ASOneTimeCodeCredentialIdentity is not weak"
+# What iOS does not have, or an extension may not ask.
+xcrun nm -u "$f/VultiFill" | grep -E '_(SecCode|SecStaticCode|SecRequirement|IOPM|IOService|proc_pid|NSApplication|NSWorkspace|UIApplicationMain)' && die "that is macOS's, or the app's"
+if grep -raqE "org\.vulti\.(app|mac|shared)|5BP27CHH4Y" "$out/PlugIns" "$out/Frameworks"; then die "a name of the released app is in it"; fi
+if [ $kind = sim ]; then
+    codesign --force --sign - "$f"; for x in "$out"/PlugIns/*.appex; do codesign --force --sign - "$x"; done
+elif [ -n "${SIGN:-}" ]; then
+    codesign --force --timestamp=none --sign "$SIGN" "$f"
+    for n in AutoFill:autofill Share:share; do
+        x=$out/PlugIns/Vulti${n%:*}.appex; cp "${PROFILES:?a folder with the two profiles}/${n#*:}.mobileprovision" "$x/embedded.mobileprovision"
+        codesign --force --timestamp=none --sign "$SIGN" --entitlements "$w/Vulti${n%:*}.entitlements" "$x"
+    done
+else echo "build: not signed; it cannot be installed like that"; fi
+for x in "$f/VultiFill" "$out/PlugIns/VultiAutoFill.appex/VultiAutoFill" "$out/PlugIns/VultiShare.appex/VultiShare"; do echo "$(stat -f %z "$x") bytes: ${x#"$out"/}"; done
