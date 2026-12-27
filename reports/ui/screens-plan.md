@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 125 are built, 59 in part, 37 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 137 are built, 50 in part, 34 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -17,15 +17,16 @@ The failed check: after an unlock the window draws once a second until something
 
 **It is not for a real vault yet, whatever this table says.** The program runs on a test folder and on keys in memory. The real disk and the device's own keys
 are written (`core/places`, `core/device_keys`) and are not joined to the program, nor is the first question for the keys (`Keys.begin`).
-Backup, import, export and the emergency key's files go by a stand-in for the file panel: by the code, those buttons open nothing on a Mac.
+Backup, import, export and the emergency key's files go by the system's panels and Trash now (`app.host`); that has **not run on a Mac**.
+Group C's rows were counted again on the 27th, with the panels and with this device as a member of what another person shares.
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 43 | 27 | 19 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 44 | 27 | 18 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 31 | 8 | 9 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 18 | 16 | 8 | 42 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 29 | 7 | 6 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 33 | 8 | 1 | 42 |
-| **All** | **125** | **59** | **37** | **221** |
+| **All** | **137** | **50** | **34** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -53,7 +54,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 30 | Hold Get for half a second: searches what the decoy vault shows | A |
 | 36 | Show a Wi-Fi network's QR code from a found card | A |
 | 40 | Drop files on the locked home to save them | A |
-| 43 | Leave a shared vault from the locked home | C, with 148 |
 | 49 | "2FA by kind" | A |
 | 53 | A row's menu: share, decoy, move | A |
 | 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | A |
@@ -72,9 +72,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 137 | In the decoy, making an emergency key looks the same, but the key is for show | A |
 | 139 | Use retired logins as decoys (on by default) | A |
 | 142 | Delete vault from the decoy deletes everything on this Mac | A, being built now (decision 42) |
-| 148 | Take shared logins by scanning someone's code | C |
 | 149 | Share with another account on this Mac; "Use" or "Not now" there | C |
-| 153 | A member edits a shared note, or opens a shared file | C |
 | 157 | "‹name› will refresh its key" question | C |
 
 ## In part, and what is missing
@@ -107,14 +105,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 102 | B | A file not on this Mac yet says so and is fetched from another device | the page says so; that it is fetched is not shown |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera | no Continuity Camera |
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
-| 115 | C | Import passwords from a CSV file | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
 | 116 | C | Import while locked: the file waits for the unlock | a file opened with the app (Open With) is not taken |
-| 117 | C | Move the CSV to the Trash afterwards | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
-| 119 | C | Export everything as CSV | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
-| 120 | C | Save an encrypted backup | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
-| 121 | C | Restore from a backup into the open vault | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
-| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
-| 124 | C | Restore on a new device from a backup and the emergency key or another device | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
 | 126 | A | Hide the key in a gallery picture or one of your own | the gallery is there; a picture of one's own is not |
 | 127 | A | Save the key image: file, drag out, or full screen | the file panel or the Trash is a stand-in: `Panels`, a test folder. by the code, nothing opens on a Mac; no dragging out, no full screen |
@@ -124,8 +115,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 134 | A | "Opened with your key": what to do next | one line, not the page |
 | 138 | A | Show an entry in the decoy | the mark is there; no way to turn it on or off |
 | 144 | C | Share or stop sharing one entry | not in the row's menu (53) |
-| 145 | C | Show a share code (QR, Copy code, Send code) | "Send code…" cannot be pressed: no share menu in the shell |
-| 152 | C | A member's edits and new logins come back to the owner | at a scan alone, not by automatic sync |
 | 156 | C | Join an existing vault as the new device | no camera view: an image alone |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
 | 167 | C | Files follow the sync, with progress | files go; their progress is not shown |
@@ -180,6 +169,12 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | # | Group | Feature |
 |---|---|---|
 | 1 | A | "How Vulti works" sheet on the first start |
+| 115 | C | Import passwords from a CSV file |
+| 117 | C | Move the CSV to the Trash afterwards |
+| 119 | C | Export everything as CSV |
+| 120 | C | Save an encrypted backup |
+| 121 | C | Restore from a backup into the open vault |
+| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop |
 | 2 | A | Choose how many devices the vault gets: one, two or three (three recommended) |
 | 3 | A | Name the vault, typed twice, with a warning that the name can't be recovered |
 | 6 | A | Make a three-device vault |
@@ -197,6 +192,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 33 | A | Get slows down after many misses or many hits |
 | 41 | A | Scan, Unlock and Add vault buttons; the version at the foot |
 | 42 | A | Several vaults on one Mac: each opened by its typed name, none of them listed |
+| 43 | A | Leave a shared vault from the locked home |
 | 44 | A | The list, in letter sections, with a letter grid from 40 rows |
 | 45 | A | Search |
 | 46 | A | Passwords or Files |
@@ -245,16 +241,21 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 112 | B | Make, rename and delete a folder |
 | 113 | B | Go in and out of folders |
 | 123 | C | "No backup yet" banner, with Back up and "Not now" |
+| 124 | C | Restore on a new device from a backup and the emergency key or another device |
 | 129 | A | "Saved on my other device", and "not saved" banner until checked |
 | 135 | A | Add a device after opening with the key |
 | 136 | A | Replace a lost device with the emergency key |
 | 140 | A | Any other valid name opens the decoy vault; it looks like a real one |
 | 141 | A | What is done in the decoy goes in its own activity |
 | 143 | C | Choose what is shared: everything, or by kind |
+| 145 | C | Show a share code (QR, Copy code, Send code) |
 | 146 | C | "Share with ‹name›?" Share or Don't |
 | 147 | C | Progress of a share, files after |
+| 148 | C | Take shared logins by scanning someone's code |
 | 150 | C | What a member may see and change: one page per member |
 | 151 | C | Remove a member |
+| 152 | C | A member's edits and new logins come back to the owner |
+| 153 | C | A member edits a shared note, or opens a shared file |
 | 154 | C | The vault's devices, with last sync |
 | 155 | C | Add a third device, or replace one |
 | 158 | C | "SSH keys for two devices will stop working" question |

@@ -38,7 +38,7 @@ reads it. The app and AutoFill's extension both write some of them: each is read
 Files `main/relay.json`, `news-uses.json`, `uses.bin`, `device-name` and `activity-peers.json`, named and laid out as the Swift app's by READING; not compared with some it wrote.
 What two devices sign with an SSH key, and what became of a bot's ask, goes over every way to the vault's own devices, links and sessions (`App.pass_own`), and first over one that has just opened.
 
-Not there: the two queues, so that what a person waits for passes a long log (it goes first at the start of a session, and in its turn later); and this device as a member.
+Not there: the two queues, so that what a person waits for passes a long log (it goes first at the start of a session, and in its turn later).
 **The devices' addresses** (`core/addresses`) go with an unlock by a code and with a session's first message, are passed on, and the newest wins. A setup and Add device do not say them yet: the first
 unlock or session after them does. This device does not say since when it has its own (`tc_at`), which the Swift app reads as "now".
 A session leaves out what is not built: a Swift device reads each of these as "not said".
@@ -59,20 +59,44 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 | Sharing with another person's device, the owner's side | 3 tests (`share_host_tests`) against a stand-in for the other device, written from `ShareGuest`; every screen at the window sizes and zooms; 14 of 14 broken copies caught. The package was opened by this core alone, never by a Swift app: `reports/handoff/mac/ui/screens-c-share.md` asks the Mac for that |
 | A member in automatic sync | 3 tests (`member_tests`): at an open device, at a locked one, with a wrong key; what it says in the name of a device of the vault changes nothing, and nothing for those goes to it; 12 of 12 |
 
+| This device as a member | 3 tests (`joined_tests`) and 2 (`with_me_tests`): two apps in one program, each with its own disk and keys; 12 of 12 and 11 of 11 broken copies caught. No Swift app has shared with it: entry `screens-c-share.md`, section 2 |
+| "Send code…" | 1 test (`share_host_tests`): the code goes once to the system's menu, at the button; 3 of 3 |
+| The system's panels and Trash | the tests of backup, import, export and the key's files, by `app.host`; 4 of 4. Not run on a Mac |
+
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
+## The forms that only the Swift app sent
+
+The Mac's entry 22 laid what the Swift engines sent beside what this app sends: 27 kinds on both sides, 0 wrong, and 11 forms of six kinds that only
+Swift sent. Each traced to its line, by READING, at `3f6bfc16`:
+
+| Form | From | Here |
+|---|---|---|
+| `confirmed` with no `name` | a device with no name to say (Setup.swift 377, AddDevice.swift 395) | read; the name is looked for and may be missing |
+| `roster` with `emergency`; and with `key_id`, `one_device` (3 forms) | Add device from a vault opened with its key (EmergencyKey.swift 1035 to 1042) | read (`Adding.new_roster`), and sent by Add device with the key |
+| `done` with `key` and `partial` | the same, a one-device vault (EmergencyKey.swift 1080) | read and sent (`Adding.last`, `tell_done`) |
+| `delta` with `n` | an open link says how many changes come (Link.swift 335) | read without `n`: nothing here shows the count |
+| `dealing` with `shares`; `dealings` with `shares` | **a new emergency key** made with the other devices (EmergencyKey.swift 748, 922) | **not built**: row 130's run |
+| `done` with `key.qr` and `key{}`, with and without `all`; `done` with `picture_key` and `partial` (3 forms) | its end (EmergencyKey.swift 845 to 850) | **not built**: the same run |
+
+So nothing that this app takes part in today meets a form it does not know. A Swift device that makes a new emergency key and asks a Blood device for
+its part cannot be helped by it yet.
+
 ## Known gaps
+
 
 - The window looks every 100 ms while it waits (row 9 of `reports/net/for-the-app.md`).
 - An SSH ask does not make this device dial the others at once; it goes when there is a way. The Swift app is the same.
 - The activity record `device_added` is not written.
-- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
+- **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either.
 - **How the link goes** ("Connected (local)"): the road says it, "" until it knows; then nothing is said of it. The side that dialled tells the other with its `ping`, as there.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
 - **Still on the drawing thread:** the records of a restored backup and of other devices are put into the log beside the window or in small parts; what is written in the vault's activity (`app.shares.note`) still reads the vault again in the turn that asks, for group D's calls. This group's own go with the change they tell of.
 - **The picture of a share:** the other device's ring does not swell while it is waited for, as the Swift app's does.
-- File panels and the Trash still go by `app.device.Panels`, not `app.host`.
 - **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487). `main` reads it before the road opens, and the layer keeps a new one in the round it comes. **The program is for test vaults, so its store is a STAND-IN, a file in the test folder beside its other keys** (`net_identity.Paper`, under a service name of its own); with a real vault it is `ui_shell`'s keychain and the Swift app's service. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
+
+- The Swift app clears Get when a shared note's form is closed, Cancel too (RootView.swift 960); here Cancel leaves what was found, as it does for a login.
+- "with me" stands in a row of its own over the list: the row of pills it belongs to (All, shared, decoy) is not here yet.
 
 ## For the owner
 

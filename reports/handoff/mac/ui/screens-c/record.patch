@@ -17,7 +17,7 @@ index ed4a670..3ba1a30 100644
 +            return "{" + j.map { "\($0.key)=\(shown(key.isEmpty || key == "m" ? $0.key : key, $0.value))" }.sorted().joined(separator: " ") + "}"
 +        }
 +        if let s = v as? String {
-+            if open.contains(key), key != "devices" { return "'\(s)'" }
++            if open.contains(key), key != "devices", key != "members" { return "'\(s)'" }
 +            if let d = Data(base64Encoded: s) { return "bytes \(d.count)" }
 +            return "text \(s.utf8.count)"
 +        }

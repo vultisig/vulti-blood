@@ -35,7 +35,32 @@ text file of some lines.
 
 ## 2. The Swift app shares, the Blood app joins
 
-Not built in Blood yet (row 148). Same table with the sides changed; I add it here when it is.
+`vulti-ui` from vulti-blood main with "this device's screens: Get, Leave" in its log. Twice: once with **no vault** in the Blood app (a new
+empty folder), once with a vault of its own. The Swift app's vault has the entries of section 0.
+
+| # | Do | Must be |
+|---|---|---|
+| 1 | Swift: Settings, Sharing: Notes and Files on, `ant.example` Shared; Show share code | a code |
+| 2 | Blood: Scan, Choose image, a picture of that code; approve "Get shared logins?" | Swift asks "Share with Blood Mac?" |
+| 3 | Swift: Share | Blood: "Shared by <the Mac's name>". With no vault here the home has Get, Scan and "Add vault", and no Unlock |
+| 4 | Blood: Get `ant`, `zebra`, `made-up`; the file's name | `ant` with its password and the mark "shared"; `zebra` **not** found; the note; the file with Open and Save… |
+| 5 | Open, then Save… | Quick Look shows it; the saved file is the same (`shasum`) |
+| 6 | Blood: Edit `ant.example` (another password), Edit the note. With a vault of its own also Add `new.example`, Save to "Shared by ..." | "Saved. ... gets it at their next unlock." |
+| 7 | Leave both open, Swift unlocked | within a minute: the password as in the Swift app's rules for a member's save, the note's change **waits for approval**, `new.example` is there |
+| 8 | Swift: a new password for `ant.example`. Blood: Get `ant` | the new one, with no scan |
+| 9 | Blood with a vault, unlocked: "with me" | the check, then the names alone; "Updated <time>" |
+| 10 | Blood: Leave. Scan again (1 to 3), then Swift: the member's page, Remove | after Leave nothing is found; after Remove Blood says "No longer shared" once |
+
+## 3. An open link between the two: `sketch` and `summary`
+
+The Swift app opens a link with `sketch` and `fp`; this app knows neither and says `summary`, which the Swift app reads as from an older one
+(Link.swift). That was READ, never run. One vault on both apps (Blood joins with Add device), both unlocked by each other's code, link open:
+
+| # | Do | Must be |
+|---|---|---|
+| 1 | A new login on each, a second apart | each has both within some seconds, and the link stays |
+| 2 | Ten more on the Swift side, then lock and unlock both | all there on both, once each |
+| 3 | The record (`screens-c.md`) of 1 | `summary` and `delta` both ways; which side sent `sketch` or `fp`, and that nothing ended because of it |
 
 ## If a step fails
 
