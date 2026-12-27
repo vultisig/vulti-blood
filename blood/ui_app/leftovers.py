@@ -21,7 +21,7 @@ SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\
 # Written so that neither this file nor the search has them in one piece.
 FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
         "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
-        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
+        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
 
 def places(pid):
     out = {k: [] for k in FIND}
@@ -66,7 +66,8 @@ first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND
     + f"openentry\tamber.example\npress\tEdit\npress\tEnter setup key\ntype\t#0\t{FIND['one-time code' + chr(39) + 's secret']}\npress\tAdd\npress\tSave\nnav\tback\n"
     + f"nav\titem:card\ntype\t#0\tTest Bank\ntype\t#2\t{FIND['card number']}\npress\tSave\nnav\tback\n"
     + f"nav\titem:secret\ntype\tTitle\tServer\ntree\ntype\tPassphrase\t{FIND['key' + chr(39) + 's passphrase']}\ntype\tPrivate key or mnemonic\t{FIND['key']}\npress\tSave\nnav\tback\n"
-    + "press\tFiles\ntree\npress\tAdd\ntree\npress\tFile\ntree\npress\tSave\nwaitentries\t4\t8\ntree\nend\n")
+    + "press\tFiles\ntree\npress\tAdd\ntree\npress\tFile\ntree\npress\tSave\nwaitentries\t4\t8\n"
+    + f"nav\tback\ntree\npress\tAdd\ntree\npress\tNew Note\ntype\tText\t{FIND['a note' + chr(39) + 's text']}\nsleep\t2\npress\tBack\nwaitentries\t5\t8\ntree\nend\n")
 well("the login", subprocess.run([app, "walk", made, first], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
 
 VERBOSE = len(sys.argv) > 3
@@ -74,8 +75,10 @@ COPY = "press\tCopy password\n"
 missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
 if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
 bad = 0
-for name, what in [("locked, only opened", ""), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
-    f = run(name, OPEN + what + "press\tLock\nwait\tlocked\t5\nhold\t4\nend\n")
+# The note is written in again, and stands under a sheet when it locks.
+NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
+for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
+    f = run(name, OPEN + what + ("lock\n" if what == NOTE else "press\tLock\n") + "wait\tlocked\t5\nhold\t4\nend\n")
     for k, v in f.items() if VERBOSE else []:
         for where, at in v: print(f"    {k}: {where} {at:x}")
     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry

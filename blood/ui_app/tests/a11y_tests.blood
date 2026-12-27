@@ -124,6 +124,7 @@ pub fn bring(mut w: app.walk.Walk, name: str) -> str needs { app.device.Disk, ap
                 app.session.Pending { record: "r2", host: "amber.example", username: "ada@mail.example", matches: [login.clone()], login: at, was: .New, agent_change: true }
                 app.session.Pending { record: "r3", host: "amber.example", username: "ada@mail.example", matches: [login.clone()], login: at, retire: true }
             ]
+            w.s.lay_out()
             w.settle()
             return w.press("3 saved logins to review")
         }

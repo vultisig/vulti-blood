@@ -8,7 +8,7 @@ fn line(w: app.walk.Walk) -> u64 {
     for i in 0..w.s.lines.len() {
         if w.scene.focused() != w.s.row_id(i) { continue }
         let r = w.scene.rect_of(w.s.row_id(i)) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
-        let top = app.TOP + w.s.over_list()
+        let top = w.s.bar_high()
         assert r.h > 0.0 && r.y >= top - 0.6 && r.y + r.h <= top + w.s.list_height() + 0.6
         if w.scene.rect_of(ui.key("root").child("list").child("lines").child("rows").child("pin")) is .Some(p) { assert r.y >= p.y + p.h - 0.6 }
         return i
@@ -16,7 +16,7 @@ fn line(w: app.walk.Walk) -> u64 {
     9999
 }
 
-fn first(s: app.App) -> u64 { for i in 0..s.lines.len() { if s.row_after(i, .Up) == i && !(s.lines[i] is .Head { .. } || s.lines[i] is .Tiles || s.lines[i] is .Note { .. }) { return i } }; 9999 }
+fn first(s: app.App) -> u64 { for i in 0..s.lines.len() { if s.row_after(i, .Up) == i && (app.is_row(s.lines[i]) || s.lines[i] is .Group { .. }) { return i } }; 9999 }
 
 test "keys in the list: each row in its turn, in sight; to the ends, by pages, and Return opens" {
     let k = app.core_tests.soft()?
@@ -83,7 +83,7 @@ test "keys in the list: headings and letters are passed over; at every window an
                 for step in [ui.KeyIn.End, .Home, .Down, .Down, .PageDown, .Up, .Up, .PageUp, .End, .Up] {
                     key(mut w, step)
                     let i = line(w)
-                    assert i < 9999 && !(w.s.lines[i] is .Head { .. }) && !(w.s.lines[i] is .Tiles)
+                    assert i < 9999 && app.is_row(w.s.lines[i])
                 }
                 w.send(.Letter { letter: "S" })
             }

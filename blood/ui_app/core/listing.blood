@@ -62,6 +62,12 @@ pub fn ask(index: u64, query: str, sort: u8, kind: u8, used: std.Map<str, u64>) 
 }
 
 pub enum Line {
+    /// What the list begins with: the pills, what is to be known, Password health. It scrolls away with it.
+    Top
+    /// Ten points between two boxes; and room under the last, so that the + covers none.
+    Gap, Room
+    /// There is nothing, or nothing was found.
+    None
     Head { text: str, count: u64 }
     /// A group that folds: its key.
     Group { key: str, name: str, count: u64, folded: bool }

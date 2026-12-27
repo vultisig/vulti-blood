@@ -247,7 +247,7 @@ test "adding: nothing to save at first; a card's own fields, its network a menu"
             // Locked, all of it is gone.
             w.s.close()
             w.s.rest()
-            assert w.s.open.contents.entries.is_empty() && w.s.lines.is_empty() && w.s.fields[app.SITE].value.is_empty()
+            assert w.s.open.contents.entries.is_empty() && w.s.lines.len() <= 3 && w.s.fields[app.SITE].value.is_empty()
             assert has(seen(mut w), "AXHeading VULTI")
         }
     }

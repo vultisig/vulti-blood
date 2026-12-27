@@ -393,6 +393,7 @@ pub struct App {
     belled: bool = false
     /// What `list` was laid out for.
     list_high: f32 = 0.0
+    list_top: f32 = 0.0
     copies: u64 = 0
     /// Copied, no secret, and not on the clipboard yet: the loop has the window that puts it there.
     plain: str = ""
@@ -586,34 +587,56 @@ pub const NO_ROOM: str = "That is too long for this field. Nothing was changed."
 pub const HELD: str = "This can't be edited here. It is kept as it is."
 pub const UNFIT: str = "This can't be shown or copied here. It is stored whole."
 
-pub const ROW: f32 = 46.0
-pub const HEAD: f32 = 32.0
-/// Above the list: the bar with Lock and the menus, and the search.
-pub const TOP: f32 = 108.0
-/// Under it: how the vault was opened, and Add device.
+/// A row of two lines, and the line under it where another follows (reports/handoff/mac/ui/reference-mac.md).
+pub const ROW: f32 = 51.0
+/// A heading: 30 over it, 16, and 10 under it.
+pub const HEAD: f32 = 56.0
+/// Under the list: how the vault was opened, and Add device.
 pub const FOOT: f32 = 34.0
 pub const TILE: f32 = 60.0
+/// The column of the grouped form, and what is left beside it at the least.
+pub const COLUMN: f32 = 704.0
+const ASIDE: f32 = 20.0
+const PILLS: f32 = 44.0
+const HEALTH: f32 = 36.0
+const GAP: f32 = 10.0
+
+pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * ASIDE), 80.0) }
+pub fn App.side(s: App) -> f32 { std.num.max((s.w - s.column()) / 2.0, 0.0) }
+
+/// The bar at the top of the window; with a line of its own for the search where the window has no room for it beside the menus.
+pub fn App.bar_high(s: App) -> f32 { if s.search_apart() { 96.0 } else { 52.0 } }
+fn App.search_apart(s: App) -> bool { s.w < 640.0 }
 
 /// How many letter tiles stand beside one another.
-pub fn App.tiles_across(s: App) -> u64 { std.num.max((s.w - 32.0) / TILE, 1.0).to_u64() }
+pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
 
 fn App.height_of(s: App, l: app.listing.Line) -> f32 {
     match l {
+        .Top => s.top_high(), .Gap => GAP, .Room => 84.0, .None => 120.0
         .Head { .. } => HEAD, .Group { .. } => HEAD, .Note { .. } => 40.0
         .Tiles => ((s.shown.letters.len() + 1 + s.tiles_across() - 1) / s.tiles_across()).to_f32() * TILE + 12.0
         _ => ROW
     }
 }
+/// The same with the line between it and the next of its box.
+fn App.high_at(s: App, i: u64) -> f32 { s.height_of(s.lines[i]) + if is_row(s.lines[i]) && i + 1 < s.lines.len() && is_row(s.lines[i + 1]) { 1.0 } else { 0.0 } }
+fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } | .More { .. } => true, _ => false } }
 
-/// Between what is over the list and the foot.
-pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - s.over_list(), ROW) }
+/// Between the bar and the foot.
+pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - FOOT, ROW) }
 
-/// How high the lines over the list are together. They scroll where three rows of the list would not be left.
+/// Twenty under the bar, the pills, what is to be known, and Password health.
+fn App.top_high(s: App) -> f32 { ASIDE + PILLS + GAP + s.over_list() + HEALTH }
+/// The same over the files and over another person's logins, which have a list of their own: it scrolls where three rows would not be left.
+fn App.fixed_high(s: App) -> f32 { std.num.min(ASIDE + PILLS + GAP + s.over_list(), std.num.max(s.h - s.bar_high() - FOOT - 3.0 * ROW, ROW)) }
+
+/// How high the lines over the list are together.
 pub fn App.over_list(s: App) -> f32 {
     let h = app.sharing.over_list(s) + app.system.over_list(s)
     if s.key_unsaved() { h += s.unsaved_high() }
     if !s.open.contents.pending.is_empty() { h += HELD_HIGH }
-    std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
+    h
 }
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
 fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
@@ -675,14 +698,20 @@ fn App.used(s: App) -> std.Map<str, u64> {
 fn App.lay_out(mut s: App) {
     let at = s.list.offset()
     let ask = app.listing.Ask { sort: s.sort, searching: !s.fields[SEARCH].value.is_empty(), letter: s.letter.clone(), flat: s.flat, folded: s.folded.clone() }
-    s.lines = app.listing.lines(s.shown, ask, s.words)
+    s.lines = [.Top]
+    let all = app.listing.lines(s.shown, ask, s.words)
+    if all.is_empty() { s.lines.push(.None) } else if is_row(all[0]) { s.lines.push(.Gap) }
+    for l in move all { s.lines.push(move l) }
+    s.lines.push(.Room)
     let heights: Vec<i64> = Vec.with_capacity(s.lines.len())
     let heads: Vec<bool> = Vec.with_capacity(s.lines.len())
-    for l in s.lines {
-        heights.push(ui.engine.units(s.height_of(l)))
-        heads.push(l is .Head { .. })
+    for i in 0..s.lines.len() {
+        heights.push(ui.engine.units(s.high_at(i)))
+        // A grouped form's headings go with what is under them.
+        heads.push(false)
     }
     s.list_high = s.list_height()
+    s.list_top = s.top_high()
     s.list = ui.VList.from(std.num.max(s.lines.len(), 1), 0, heights, heads, s.list_high, 96.0)
     let _ = s.list.scroll_to(at)
     share_fit(mut s, false)
@@ -835,7 +864,7 @@ fn App.first_field(s: App) -> (u8, u64) {
 fn App.fit_list(mut s: App) {
     if !s.open.there() { return }
     let h = s.list_height()
-    if h != s.list_high { s.lay_out() }
+    if h != s.list_high || s.top_high() != s.list_top { s.lay_out() }
 }
 
 fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
@@ -1030,7 +1059,9 @@ fn App.has_edge(s: App) -> bool { app.system.has_foot(s) || s.own.software || !s
 /// What the screens lie in: one box more then (`draw` in screens/entry.blood).
 fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").child("over") } else { ui.key("root") } }
 
-pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child("bar").child("q") }
+/// The + over the list.
+pub fn App.plus_id(s: App) -> ui.Id { s.base().child("adding").child("add").child("do") }
+pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.search_apart() { "bar" } else { "top" }).child("q") }
 
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {

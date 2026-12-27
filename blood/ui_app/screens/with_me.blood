@@ -171,7 +171,7 @@ fn App.with_me_names(s: App) -> Vec<str> {
     let .Some(all) = s.sharing.with_me else { return [] }
     [n.clone() for n in all if q.is_empty() || n.lower().contains(q)]
 }
-fn App.with_me_high(s: App) -> f32 { std.num.max(s.list_height() - 90.0, 2.0 * WITH_ME_ROW) }
+fn App.with_me_high(s: App) -> f32 { std.num.max(s.list_height() - s.fixed_high() - 174.0, 2.0 * WITH_ME_ROW) }
 
 /// The list of them in the window as that is now.
 pub fn fit_with_me(mut s: App) {
@@ -186,7 +186,8 @@ pub fn fit_with_me(mut s: App) {
 
 /// In place of the list. Names alone, nothing to open.
 fn draw_with_me(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets.xy(16.0, 8.0) }) { mut v =>
+    // Under it, room for the +.
+    v.scroll("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: s.side(), top: 8.0, right: s.side(), bottom: 84.0 } }) { mut v =>
         let all = s.sharing.share_rows
         if s.sharing.with_me_gone { app.look.wrap(mut v, "gone", s.words.with("Scan {0}'s code again to see them", [s.shares_from()]), app.look.BODY, c.soft) }
         else if s.sharing.with_me.is_some() && all.is_empty() { app.look.wrap(mut v, "none", s.t(if s.fields[SEARCH].value.is_empty() { "Nothing shared yet" } else { "None found" }), app.look.BODY, c.soft) }

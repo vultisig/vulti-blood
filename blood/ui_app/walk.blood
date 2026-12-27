@@ -250,6 +250,8 @@ pub fn Walk.line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         // The program stands still so that its memory can be searched from outside (leftovers.py).
         "hold" => { let _ = app.device.Disk.write("held", []); std.sys.Clock.sleep(std.time.Duration { ns: (std.num.parse_u64(part(a, 1)) ?? 1).to_i64() * 1000000000 }); (true, "") }
         "axout" | "ax" | "waitquick" | "shot" => (true, "")
+        // As when the Mac sleeps, whatever is open.
+        "lock" => { w.send(.Lock); w.settle(); (true, "") }
         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
         "type" => {
             let why = w.type_into(part(a, 1), part(a, 2))

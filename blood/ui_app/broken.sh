@@ -294,6 +294,10 @@ the check stays after Cancel~app/work.blood~s/if std.mem.replace(mut s.let_key, 
 an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.openings << 32$/d~a vault is shown before it is written
 what was opened is not written~app/work.blood~s/^    s.change(\[\], .First { came })$//~a vault is shown before it is written
 the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
+the column is wider than the Mac's~app/state.blood~s/^pub const COLUMN: f32 = 704.0$/pub const COLUMN: f32 = 740.0/~the grouped column
+no line between two rows~app/state.blood~s/is_row(s.lines\[i + 1\]) { 1.0 } else { 0.0 } }$/is_row(s.lines[i + 1]) { 0.0 } else { 0.0 } }/~the grouped column
+a heading stands too high~app/screens/list.blood~s/left: s.side() + 10.0, top: 30.0,/left: s.side() + 10.0, top: 10.0,/~the grouped column
+what the list begins with is kept from the last frame~app/screens/list.blood~s/^    if at.first == 0 { v.col("lines"/    if false { v.col("lines"/~while an agent has access
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told

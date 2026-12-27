@@ -6,6 +6,8 @@ namespace app.look
     primary: ui.Color, on_primary: ui.Color, container: ui.Color, on_container: ui.Color
     surface: ui.Color, text: ui.Color, soft: ui.Color, line: ui.Color
     card: ui.Color, high: ui.Color, error: ui.Color, review: ui.Color, green: ui.Color
+    /// A box of the grouped form, the line between its rows, and what stands on the bar at the top, as macOS draws them (the reference pictures).
+    box: ui.Color, rule: ui.Color, raised: ui.Color
 }
 
 fn rgb(c: u32) -> ui.Color { ui.Color.from_rgb(c, 1.0) }
@@ -16,12 +18,14 @@ pub fn ink(dark: bool) -> Ink {
             primary: rgb(0xE9C088), on_primary: rgb(0x563B0F), container: rgb(0x6A4D20), on_container: rgb(0xFFDEB4)
             surface: rgb(0x120D08), text: rgb(0xF3E3D1), soft: rgb(0xB7A998), line: rgb(0x514639)
             card: rgb(0x1F1810), high: rgb(0x261E15), error: rgb(0xF97758), review: rgb(0xFFB951), green: rgb(0x6DD58C)
+            box: rgb(0x1A1510), rule: rgb(0x2A241E), raised: rgb(0x241D17)
         }
     } else {
         Ink {
             primary: rgb(0x7D581D), on_primary: rgb(0xFFF8F2), container: rgb(0xFFCC85), on_container: rgb(0x644206)
             surface: rgb(0xFFF8F4), text: rgb(0x3A3125), soft: rgb(0x695D4F), line: rgb(0xBEB09F)
             card: rgb(0xFAECDD), high: rgb(0xF5E6D6), error: rgb(0xA73B21), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
+            box: rgb(0xF7F1ED), rule: rgb(0xEBE5E1), raised: rgb(0xFFFDFB)
         }
     }
 }
@@ -148,12 +152,25 @@ fn icon_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, color: ui.C
     }
 }
 
+/// A symbol on a round of its own, on the bar of a page.
+pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {
+    v.stack(key, ui.Box.fixed(36.0, 36.0)) { mut v =>
+        let st = v.style(ui.Style { corners: .Circle, color: .Some(ui.Color.clear()), bg: .Some(c.raised), hover_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.08)), pressed_bg: .Some(ui.Color.over_srgb(c.raised, c.primary, 0.16)) })
+        v.button_box("do", name, .Fill, .Fill, st, move msg)
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            v.decorative()
+            symbol(mut v, "icon", sign, 14.0, c.text)
+        }
+    }
+}
+
 /// A box of rows, as a section of the app's grouped form.
 @inline
 pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) {
-    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
-        if !title.is_empty() { say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.text); v.describe_heading() }
-        let st = v.style(ui.Style { bg: .Some(c.high), radius: 10.0, pad: ui.Insets.xy(12.0, 2.0) })
+    // A heading has 30 over it, the page's 10 among them, and 10 under it (reports/handoff/mac/ui/reference-mac.md).
+    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { 20.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
+        if !title.is_empty() { v.row("head", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.text); v.describe_heading() } }
+        let st = v.style(ui.Style { bg: .Some(c.box), radius: 10.0, pad: ui.Insets.xy(10.0, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
     }
 }

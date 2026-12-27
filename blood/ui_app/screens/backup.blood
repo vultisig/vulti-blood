@@ -115,7 +115,7 @@ pub fn App.banners_height(s: App) -> f32 {
 /// 10 round the text and the buttons, 10 between them, and 8 under it all.
 fn App.banner_height(s: App, line: str) -> f32 {
     // About 6.6 points a character at 13: two lines on a narrow window, three on the smallest.
-    let across = std.num.max(s.w - 100.0, 120.0)
+    let across = std.num.max(s.column() - 68.0, 120.0)
     let lines = (line.len().to_f32() * 6.6 / across).to_u64() + 1
     lines.to_f32() * 19.0 + 70.0
 }

@@ -6,16 +6,16 @@ namespace app
 @inline
 fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     v.col("over", ui.Box.fill()) { mut v =>
-        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
-            app.look.icon(mut v, "back", s.t("Back"), "chevron.left", c.primary, .Up)
+        v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 10.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
+            app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up)
             let short = app.look.fit(mut v, title, app.look.font(15.0, ui.FACE_SEMIBOLD), std.num.max(s.w - 360.0, 80.0))
             app.look.say(mut v, "name", short, 15.0, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             tools(mut v)
         }
-        let side = std.num.max((s.w - 640.0) / 2.0, 20.0)
-        v.scroll("in", ui.Box { h: .Fill, gap: 16.0, pad: ui.Insets { left: side, top: 12.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
+        let side = s.side()
+        v.scroll("in", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: side, top: 20.0, right: side, bottom: 24.0 } }) { mut v => body(mut v) }
     }
 }
 
@@ -26,7 +26,7 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
         let face = if hidden { ui.FACE_MONO } else { ui.FACE_REGULAR }
-        let room = std.num.min(s.w - 40.0, 640.0) - 230.0
+        let room = s.column() - 230.0
         let text = if masked { mask.clone() } else { app.look.fit(mut v, value, app.look.font(app.look.BODY, face), room) }
         // A revealed one is drawn by the toolkit out of its store, and wiped after the frame.
         if hidden && !masked { if s.seen is .Some(cell) { v.secret_text("value", label, cell, ui.SecretTextSpec { style: v.style(ui.Style { color: .Some(c.soft) }), font: ui.Font.sized(app.look.BODY, face), per_row: std.num.max(room / 7.9, 8.0).to_u64(), spoken: true }) } }
@@ -257,7 +257,7 @@ fn draw_all(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.key(.Char { ch: 102 }, ui.Mods { cmd: true }, .Find)
         v.key(.Escape, ui.Mods {}, .Escape)
-        if s.path.is_empty() { draw_list(s, mut v, c) }
+        if s.path.is_empty() { draw_list(s, mut v, c); draw_plus(s, mut v, c) }
         else {
             match s.path[s.path.len() - 1] {
                 .Entry { id } => if s.entry(id) is .Some(i) { draw_detail(s, mut v, i, c) } else { over(s, mut v, s.t("Deleted"), c, { _v => () }) { _v => () } },

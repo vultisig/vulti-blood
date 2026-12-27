@@ -11,7 +11,7 @@ fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.In
 }
 
 /// The room a row's text has, `less` kept for what else is on it.
-fn App.room(s: App, less: f32) -> f32 { std.num.max(std.num.min(s.w - 40.0, 640.0) - 24.0 - less, 40.0) }
+fn App.room(s: App, less: f32) -> f32 { std.num.max(s.column() - 24.0 - less, 40.0) }
 
 /// A row that is pressed as a whole. What a reader says of it is `said`.
 @inline

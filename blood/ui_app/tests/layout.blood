@@ -21,7 +21,8 @@ pub fn size(mut w: app.walk.Walk, across: f32, down: f32) {
     w.draw()
 }
 
-struct Lies { text: str, r: ui.Rect }
+/// `under`: it scrolls, so that it can be had from under the + (`App.plus_id`), as in the Swift app.
+struct Lies { text: str, r: ui.Rect, under: bool }
 
 fn cut(r: ui.Rect, by: ui.Rect) -> ui.Rect {
     let (x, y) = (std.num.max(r.x, by.x), std.num.max(r.y, by.y))
@@ -64,10 +65,11 @@ pub fn wrong(w: app.walk.Walk) -> str {
         if !scrolls && (r.y < -slack || r.y + r.h > w.scene.vp().h + slack) { return "outside, ${r.y} to ${r.y + r.h} of ${w.scene.vp().h} down: $text" }
         if r.w <= slack || r.h <= slack { continue }
         for o in all {
+            if o.under && n.id == w.s.plus_id().bits { continue }
             let over = cut(r, o.r)
             if over.w > slack && over.h > slack { return "'$text' lies over '${o.text}' by ${over.w} and ${over.h}" }
         }
-        all.push(Lies { text, r })
+        all.push(Lies { text, r, under: scrolls })
     }
     if all.is_empty() { "nothing is there" } else { "" }
 }

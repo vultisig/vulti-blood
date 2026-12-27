@@ -37,7 +37,7 @@ const FILES_MOST: u64 = 500
 
 /// The Files side, in place of the list's lines.
 fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let side = std.num.max((s.w - 640.0) / 2.0, 20.0)
+    let side = s.side()
     v.scroll("files", ui.Box { h: .Fill, gap: 12.0, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
         v.row("where", ui.Box { h: .Fixed { pt: 32.0 }, gap: 8.0, align: .Center }) { mut v =>
             let name = if s.items.folder.is_empty() { s.t("Files") } else { app.b.leaf(s.items.folder) }

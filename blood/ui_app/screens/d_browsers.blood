@@ -78,7 +78,7 @@ pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [TOUCH.clone()]), c.text, c) { mut v => help_button(s, mut v, .Chrome, c) }
         // One for each browser on this Mac, as many beside one another as there is room for.
         if !s.system.browsers.here.is_empty() {
-            let room = std.num.min(s.w - 40.0, 640.0) - 48.0
+            let room = s.column() - 48.0
             let each = std.num.max((room / 92.0).to_u64(), 1)
             v.col("browsers", ui.Box { pad: ui.Insets { left: 24.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
                 let i: u64 = 0

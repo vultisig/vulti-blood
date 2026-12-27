@@ -88,8 +88,8 @@ test "the list asks for a backup; Back up saves one, and it asks no more" {
 test "Not now hides the line until the next unlock" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = stage()?
-        let short = t.w.s.list_height()
-        assert t.w.press("Not now") == "" && !seen(mut t.w).contains("No backup yet") && t.w.s.list_height() > short
+        let long = t.w.s.top_high()
+        assert t.w.press("Not now") == "" && !seen(mut t.w).contains("No backup yet") && t.w.s.top_high() < long
         // What was put off belongs to this unlock.
         t.w.s.close()
         assert !t.w.s.sharing.not_now
@@ -253,10 +253,10 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
         t.turn(100)
         t.w.s.sharing.auto_failed = true
         assert say_and(app.layout.everywhere(mut t.w))
-        // The page is as wide as its rows, in the middle, at most 640 (`over`).
+        // The page is as wide as its rows, in the middle, at most 704 (`over`).
         app.layout.size(mut t.w, 1900.0, 800.0)
         let .Some(r) = app.layout.place(t.w, "Restore from backup…") else { assert false; return }
-        assert r.x >= 630.0 && r.x < 660.0
+        assert r.x >= 598.0 && r.x < 628.0
         t.w.s.sharing.csv = .Some(("Vulti passwords 2025-12-25.csv", "x"))
         for sheet in [app.sharing.Sheet.AskCsv, app.sharing.Sheet.CsvSaved] {
             t.w.s.sheet = .Sharing { sheet: sheet.clone() }
@@ -281,7 +281,7 @@ test "the line that asks for a backup is whole, with its buttons, before anyone 
         for (x, y) in app.layout.windows() { for z in app.layout.zooms() {
             app.layout.size(mut t.w, x / z, y / z)
             let .Some(b) = app.layout.place(t.w, "Not now") else { assert false; return }
-            let foot = app.TOP + t.w.s.over_list()
+            let foot = t.w.s.bar_high() + t.w.s.top_high()
             if b.h < 10.0 || b.y + b.h > foot { std.sys.Stdio.eprintln("$x by $y at $z: the button ends at ${b.y + b.h}, the lines at $foot") }
             assert b.h >= 10.0 && b.y + b.h <= foot
         } }

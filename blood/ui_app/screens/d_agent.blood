@@ -486,7 +486,7 @@ fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, b
 /// How high it is, over the list.
 pub fn over_list(s: app.App) -> f32 {
     let g = s.system.grant ?? { return 0.0 }
-    app.lines_high(agent_line(s, g.count, g.until_ms), s.w - 130.0, app.look.BODY) + 16.0
+    app.lines_high(agent_line(s, g.count, g.until_ms), s.column() - 98.0, app.look.BODY) + 16.0
 }
 fn agent_line(s: app.App, n: u64, until_ms: u64) -> str { s.words.count(n, "An agent may change {0} passwords until {1}.", [if s.system.till_of == until_ms && !s.system.till.is_empty() { s.system.till.clone() } else { clock(until_ms / 1000) }]) }
 

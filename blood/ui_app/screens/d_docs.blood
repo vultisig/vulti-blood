@@ -230,7 +230,7 @@ fn draw_leaf(mut v: ui.View<app.Msg>, l: app.help.Leaf, room: f32, window: bool,
 
 /// In Settings, over the list.
 fn draw_help_page(s: app.App, mut v: ui.View<app.Msg>, p: Paper, c: app.look.Ink) {
-    let room = std.num.min(s.w - 40.0, 640.0)
+    let room = s.column()
     app.over(s, mut v, p.title(s), c, { _v => () }) { mut v => draw_paper(s, mut v, p, room, false, c) }
 }
 

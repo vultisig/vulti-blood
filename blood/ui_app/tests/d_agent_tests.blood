@@ -373,6 +373,7 @@ test "while an agent has access the list says so, with its end and a way to stop
         s.screen = .Unlocked
         s.now = 100
         s.system.grant = .Some(app.system.Grant { count: 12, until_ms: (20 * 3600 + 5 * 60) * 1000 })
+        s.lay_out()
         let w = app.walk.Walk.new(move s, "")
         w.resize(size.0, size.1)
         w.draw()
