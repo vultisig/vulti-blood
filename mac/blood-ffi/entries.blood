@@ -140,11 +140,10 @@ pub fn vb_mac_pending_password(saved: [u8], keeps_password: u64, saved_at: u64, 
     let first: Option<u64> = .None
     let earlier: Option<u64> = .None
     for _ in 0..n {
-        let .Some(p) = i.text() else { return NONE }
-        defer std.text.zeroize(mut p)
+        let .Some(same) = i.text_is(saved) else { return NONE }
         let .Some(at) = i.u64() else { return NONE }
         if first.is_none() { first = .Some(at) }
-        if earlier.is_none() && std.bytes.eq(std.bytes.of_str(p), saved) { earlier = .Some(at) }
+        if earlier.is_none() && same { earlier = .Some(at) }
     }
     if !i.done() { return NONE }
     let b = std.bytes.Bytes.new()

@@ -1,5 +1,5 @@
 # As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
-normalize_vault_name|mac/slots.blood|s/^    good(it, mut out)$/    good(n, mut out)/
+normalize_vault_name|mac/slots.blood|s/^    match long { .Some(n) => good(normal\[0..n\], mut out)/    match long { .Some(n) => good(normal[0..(n - 1)], mut out)/
 decoy_vault_slot|mac/slots.blood|s/3 + more % 6/3 + more % 5/
 decoy_vault_slot|mac/slots.blood|s/    let more = random_u32()?/    let more = kind/
 vault_slot_derive_begin|mac/slots.blood|s/^    slot_point(it, mut out)$/    slot_point(n, mut out)/
