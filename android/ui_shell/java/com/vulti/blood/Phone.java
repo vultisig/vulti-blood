@@ -57,14 +57,14 @@ final class Phone {
 
     // What `ask` is asked. phone.blood: `Op`.
     private static final int KEYS = 1, AGREE = 2, SIGN = 3, PERSON = 4, QUICK = 5, SITE = 7, MAIL = 8, WHEN = 9, SIZE = 10, NUMBER = 11, NAME = 12, REMIND = 13, VERSION = 14,
-            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28;
+            WAKE = 16, RING = 17, SETTINGS = 18, START = 20, ANSWER = 21, LEAVE = 22, AWAKE = 23, ASSET = 24, FRAME = 25, PLACE = 26, PASSKEY = 27, FINISH = 28, ANNOUNCE = 30, LOOK = 31, NEXT = 32, END = 33, CHANGES = 34;
     // The jobs of START. phone.blood: `start`.
     private static final int OPEN = 1, SAVE = 2, FOLDER = 3, PHOTOS = 4, SHARE = 5, PIXELS = 6, PAGE = 7, PNG = 8, JPEG = 9, PHOTO = 10, WRITE = 11, WHERE = 12, FETCH = 13, RANGE = 14, NOTIFY = 15, CODE = 16, CAMERA = 17, CAMERA_STOP = 18;
     // What an answer begins with. phone.blood: `answered`.
     static final byte NO = 2, FAILED = 4, CAMERA_IS = 13;
     private static final byte YES = 1, CANCELLED = 3, TOO_LARGE = 5, SAVED = 6, FILE = 7, FOLDER_IS = 8, TEXT = 9, BYTES = 10, PIXELS_ARE = 11, PHOTOS_ARE = 12;
     /** Events for the view (`EV_EXTERNAL`). phone.blood has them too. */
-    static final int RANG = 1, WOKE = 2, HIDDEN = 3;
+    static final int RANG = 1, WOKE = 2, HIDDEN = 3, SHOWN = 4;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static final ExecutorService beside = Executors.newCachedThreadPool();
@@ -120,6 +120,17 @@ final class Phone {
                 }
                 // To whoever makes passkeys here, as the camera app does; with nobody for it, the camera app itself (QrScanner.kt).
                 case PASSKEY: return yes(go(new Intent(Intent.ACTION_VIEW, Uri.parse(text(a)))) || go(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
+                case ANNOUNCE: {
+                    ByteBuffer r = read(a);
+                    int port = r.getShort() & 0xffff;
+                    byte[] name = new byte[r.getShort()], kind = new byte[r.remaining() - name.length];
+                    r.get(name).get(kind);
+                    return ByteBuffer.allocate(8).putLong(Nearby.announce(app, text(name), text(kind), port, b)).array();
+                }
+                case LOOK: return ByteBuffer.allocate(8).putLong(Nearby.look(app, text(a))).array();
+                case NEXT: return Nearby.next(read(a).getLong());
+                case END: Nearby.end(read(a).getLong()); return yes(true);
+                case CHANGES: return ByteBuffer.allocate(4).putInt(Nearby.changes(app)).array();
                 case START: return start(a[0], Arrays.copyOfRange(a, 1, a.length), b.clone());
                 case ANSWER: return answer(read(a).getLong());
                 case LEAVE: leave(read(a).getLong()); return yes(true);

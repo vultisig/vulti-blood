@@ -41,7 +41,7 @@ public final class Main extends Activity {
         Phone.shows(view);
     }
 
-    @Override protected void onStart() { super.onStart(); shown = true; }
+    @Override protected void onStart() { super.onStart(); shown = true; Phone.tell(Phone.SHOWN); }
 
     /** Leaving the app locks the vault, as the app does; Blood knows what it is in the middle of. */
     @Override protected void onStop() {

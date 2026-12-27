@@ -16,7 +16,7 @@ open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", s
 P
 # The look of a phone: Material's sizes, bars and rows, as the Kotlin app has them. It fails here when the screens it changes are others.
 patch -d "$to/app" -p1 -s < "$here/phone.patch"
-cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/phone.blood" "$to/app/core/phone.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
+cp "$here/entry.blood" "$to/app/main.blood"; cp "$here/phone.blood" "$here/this_os.blood" "$to/app/core/"; rm -f "$to/app/core/real_app.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 # The reader of QR codes and PDF417 (reports/packages/zxing.md), without its door for C and its tests.
 mkdir -p "$to/app/zxing"; for f in "$root"/blood/pkg_zxing/*.blood; do case $f in */package.blood|*/seam.blood|*_tests.blood) ;; *) cp "$f" "$to/app/zxing/" ;; esac; done
 # The shell's name for a running camera holds what macOS gives. A phone has one camera at a time, and it needs no name.
