@@ -646,6 +646,14 @@ anywhere.
     one row that could turn from slower into broken), and the 25 kB
     and 250 kB times again from `dc278344` or later. Blood and Go
     each, test keys only, no load on public relays.
+**ONE TOOLKIT HASH FOR EVERYTHING WAITING (08:47 UTC)**: `vulti/ui-system`
+`dff9371b` holds render's motion (5bdff386), the system's work (48500343,
+c2c29570), secure's 7de2d60d; ui-all is `4b4cde86` (a11y) and merges into it
+without conflict by its author's word, not tried here. With vulti-blood main
+`3aff5fdb` or later: sysprobe check 70, resize 10, the `start` table; render.md
+5d and 5f; secure.md parts 6 to 10. One build serves entries 50, 52, 62, 65, 66,
+67. A run under way at an older hash need not be repeated.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
