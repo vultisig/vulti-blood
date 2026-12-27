@@ -45,7 +45,8 @@ pub fn keys_in(entries: [vault.entry.Entry], me: u8) -> Vec<Listed> {
     let out: Vec<Listed> = []
     for e in entries {
         if e.deleted { continue }
-        let it = e.item ?? continue
+        // Lent: `e.item ?? continue` would copy every item, a card's number too.
+        let .Some(it) = e.item else { continue }
         if it.kind != item.SSH { continue }
         let signer = it.fields.get_cloned(sshroot.ssh.SIGNER) ?? continue
         let two = signer == sshroot.ssh.SIGNER_TWO

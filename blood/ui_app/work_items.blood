@@ -82,7 +82,8 @@ fn App.item_can_save(s: App) -> bool {
 fn blank(s: App, at: u64) -> bool {
     let t = s.typed[at].text()
     defer std.text.zeroize(mut t)
-    t.trim().is_empty()
+    // `t.trim()` would be a copy.
+    vault.text.trim(t).is_empty()
 }
 
 /// `Items.new` and `Items.edited`: an edit keeps the id, the dates, the kind and the

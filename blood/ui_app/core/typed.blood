@@ -48,10 +48,10 @@ pub fn Typed.wipe(mut t: Typed) {
 }
 
 /// A copy, in a block of its own however short: a short text would stay behind at
-/// each move. The caller wipes it.
+/// each move. The caller wipes it. (`from_utf8_slice` would leave another.)
 pub fn Typed.text(t: Typed) -> str {
-    if t.live() is .Some(c) { return c.with_bytes(|b: [u8]| -> str { vault.text.own(std.text.from_utf8_slice(b) ?? "") }) ?? "" }
-    vault.text.own(std.text.from_utf8_slice(t.b) ?? "")
+    if t.live() is .Some(c) { return c.with_bytes(|b: [u8]| -> str { vault.text.of_bytes(b) ?? "" }) ?? "" }
+    vault.text.of_bytes(t.b) ?? ""
 }
 
 /// Puts `text` at the end, or in the place of all. False: it does not fit, and nothing changed.
