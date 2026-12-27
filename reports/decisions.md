@@ -541,3 +541,26 @@ of that report (a company's proxy, a changed network told by the
 system, a direct path by IPv6, reading the relay map) are being
 closed: "when we switch, I don't want any regression".
 
+
+## 52. Six open points: "Yes to all" (2026-12-27)
+
+Asked as a list at 12:11 UTC; the owner: "Yes to all".
+
+1. An old commit of a branch that was replaced held a sentence that
+   should not be public. The owner asks GitHub to remove it; no session
+   can. No branch is replaced again: commits are only added.
+2. The web demo gets a public link (GitHub Pages of this repository,
+   from a branch `gh-pages` that holds only `web-demo/page`). It stays
+   labelled a demo and makes no security claim. The site's button is a
+   separate word of the owner's.
+3. The page slide: the question was "quarter or full width"; "yes"
+   chooses neither, so the quarter width with a fade stays (difference
+   20) until the owner names the other.
+4. The networking library carries a built-in copy of the relay list,
+   used when no newer one can be read.
+5. A commit's `Co-Authored-By` trailer names the model the session
+   really runs on. The 14 commits whose committer reads "Claude" stay;
+   no history is rewritten.
+6. The finding about the decoy that also holds for the released app
+   goes on the owner's list for the security review. Its details are
+   kept out of this repository.
