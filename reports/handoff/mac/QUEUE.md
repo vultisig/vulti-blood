@@ -349,6 +349,14 @@ anywhere.
     drew, the last frame's times split (nextDrawable, encoding, commit,
     kernel, GPU). The probe's new lines were not compiled with Apple's
     SDK: a compile error there is a result; write it with its text.
+36. **Render, third run: the four mends** (toolkit branch
+    `vulti/ui-render` at `0c65b09f`, which holds `vulti/ui-all`
+    `d494b014`; `reports/handoff/mac/ui/render.md` section 5c). None of
+    it has been compiled on a Mac. What decides: it compiles as written;
+    60 first launches with 0 double arcs; late frames in `push` 0 or 1;
+    `ring` at about 120 pictures a second. This run decides whether the
+    branch goes into `vulti/ui-all`, so it comes BEFORE 29 to 32 if you
+    have not begun them. Step 7 (a cap of 60 Hz for `spin`) last.
 
 ## Done
 
