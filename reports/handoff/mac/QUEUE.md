@@ -770,6 +770,14 @@ NSSecureTextField alone; (b) into our probe with NO field focused, so no code of
 a test vault. Say for each: copies on that thread's stack after Lock, of how many runs. Also `motion.sh broken` again:
 8 of 8 should be noticed now.
 
+**79. Drag and drop with the mended toolkit (2026-12-27, to 77).** Four toolkit faults that make a drag work off and
+on were mended on Linux only: `vultisig/blood` `vulti/ui-system` at `a350b25c` (holds d07d9792); page
+`reports/ui/system-drags.md`. Build the app with `UI_REV=a350b25c` and do 77 with it; before that `sysprobe check`
+(72 ok expected), `check ask=1` once (it may crash; the page says so), and system.md step 5, points 2 and 3 by hand,
+10 times each. Try each of the four as the page tells: a QUICK pull inside the list; a drag out begun at once after a
+click; files let go at once over the list; a drop while a sheet or a banner is up. The key's picture or a code dragged
+OUT (127) is not in the app yet.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
