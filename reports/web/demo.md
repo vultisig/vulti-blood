@@ -4,7 +4,7 @@
 
 Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`.
 
-**Built from** `e97f3a1` and the toolkit at `e63e3896`, not from today's main: there the app does not build since `b254c9b` (`Open.read` in `core/session.blood` lacks `std.tasks.Tasks`, which `vb_mac_unlocked_vault_reconcile` now needs). `blood check app` says so without the demo's files too.
+**Built from** main at `b194b8d` and the toolkit at `e63e3896`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -33,7 +33,7 @@ The phone shows the **Mac** app's screens at 390 by 760 points, not the iPhone a
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 51 checks, 0 bad, twice in a row. Three visits:
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 51 checks, 0 bad. Three visits:
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **By "Show me"**, all nine steps, wide and dark; and on a phone's screen (390 by 844, touch).
@@ -47,15 +47,15 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,090,840 bytes; gzip 3,146,786; **brotli 2,188,485** |
-| the other five files | 54,698 bytes, 20,525 with gzip |
-| page start to first picture of all three | 135 to 154 ms, 5 visits (no network in it) |
-| all three made and drawn anew | median 1.7 ms, 95 % 2.4, worst 5.8 |
+| `demo.wasm` | 8,134,298 bytes; gzip 3,162,542; **brotli 2,194,316** |
+| the other five files | 54,769 bytes, 20,555 with gzip |
+| page start to first picture of all three | 136 to 156 ms, 5 visits (no network in it) |
+| all three made and drawn anew | median 1.7 ms, 95 % 2.3, worst 5.3 |
 | that at each refresh, 3 s | 60 frames a second |
 | at rest | 0 frames; 2 % of one core, from looking for the other device 5 times a second |
 | memory of the module | 69 MiB after five steps; 357 MiB after a picture key |
 
-`--opt 2` is 11.8 MB raw and stands still about 15 % shorter: not taken.
+`--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **Where it stands still** (one thread):
 - about 0.95 s on each device after the first login, about 0.5 s after an unlock. I take it for the build of the store that Get uses, by when it comes; not profiled.
@@ -63,13 +63,16 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 ## Faults of the app seen here
 
-In the app's files, not changed; not looked at on a Mac.
-1. Locked home: the Get field is 34 points high with 18 of padding above and below, so neither its hint nor what is typed is seen (`way_in.blood:62`).
-2. The same page: Get, while disabled, has no capsule.
-3. The list's round Add button: its plus lies under it (`list.blood:79`: the button is `overlay`, the sign is not).
-4. An entry's page: "Shared" is written twice, over itself.
+Not changed here, and in main's source at the time of the build. **No picture of the Blood app on a Mac was found in this repository** (those under `reference/` are the Swift app's), so they are judged by the source and by the toolkit's frame records, which are made before anything is drawn and are the same for a Mac.
 
-The demo shows all four. Mended in the app, they go with the next build.
+| | Why it is not the demo's drawing |
+|---|---|
+| 1. Locked home: neither the Get field's hint nor what is typed is seen | `way_in.blood:62`, `get_field`: no `h`, so the toolkit's 34 points, less 18 above and 18 below. The text's box in the record is 0 high and its clip empty. The Swift's text there is 20 high, its Get button 60 (`frames/home-locked.tsv`) |
+| 2. The same page: Get, disabled, has no capsule | `look.button` makes it with `text_box`; the toolkit paints no ground for a text (`gpu/encode.blood`, `has_surface`) |
+| 3. The list's round Add button has no plus | `list.blood:79`: the button is `overlay`, the sign is not. The Metal host draws all that is not overlay first, as the demo does |
+| 4. An entry's page: "Shared" twice, over itself | `sharing.blood:81`, `share_switch`: a clear colour is set round the switch, but the toolkit's switch writes its name in its own colour |
+
+Sent to the sessions whose files they are. Mended there, they go with the next build.
 
 ## Not checked
 
