@@ -193,10 +193,11 @@ fn recent(o: app.setup_screens_tests.One, site: str) -> u64 { for e in o.w.s.ope
 
 test "what was done on a locked device reaches an open one by way of another locked one: its activity, once, and Recent" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let t = app.auto_tests.Three.new(3, false)?
+        let t = app.auto_tests.Three.made()?
         app.auto_tests.change(mut t.a, "elm.example", T0 + 10)
         t.rounds(2)
         app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
         // On C, locked: a login saved, and one used.
         let when = t.c.now + 30
         provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } {
@@ -212,6 +213,19 @@ test "what was done on a locked device reaches an open one by way of another loc
         t.pass(9)
         assert shows(t.a, "add", "oak.example") && recent(t.a, "elm.example") == when && !shows(t.a, app.lockbox.USED, "elm.example")
         assert boxes(t.a).len() >= 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a box that changed: its number is higher, only what is new is added" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.made()?
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        let when = t.c.now + 30
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.lockbox.record("add", "oak.example", "", [], when) }
+        for x in [("Phone B", "Phone C"), ("Mac A", "Phone B")] { t.meet(x.0, x.1); t.pass(9) }
+        let seq = boxes(t.b)[0].seq
         let lines = t.a.w.s.open.contents.activity.len()
         // The box changed: its number is higher, and only what is new is added.
         provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.lockbox.record("add", "yew.example", "", [], when + 1) }
@@ -225,6 +239,19 @@ test "what was done on a locked device reaches an open one by way of another loc
         let newer: u64 = 0
         for b in boxes(t.b) { if b.id == 3 { newer = b.seq } }
         assert newer > seq && shows(t.a, "add", "yew.example") && t.a.w.s.open.contents.activity.len() == lines + 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@tag("slow")
+test "a box that an open device has read already: its own device, once open, adds nothing twice" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.made()?
+        app.adding_tests.lock(mut t.b, t.wire)
+        app.adding_tests.lock(mut t.c, t.wire)
+        let when = t.c.now + 30
+        provide { app.device.Memory(t.c.f), app.device.Guarded(t.c.k) } { assert app.lockbox.record("add", "oak.example", "", [], when) }
+        for x in [("Phone B", "Phone C"), ("Mac A", "Phone B")] { t.meet(x.0, x.1); t.pass(9) }
         // C opens with B: it reads its own, and nothing is there twice.
         app.adding_tests.lock(mut t.a, t.wire)
         assert app.adding_tests.unlock(mut t.a, mut t.c, t.wire) == "unlocked unlocked"
@@ -301,33 +328,6 @@ test "what still waits goes first over a way that has just opened, and with no w
         t.meet("Mac A", "Phone B")
         t.pass(9)
         assert ended(t.b, "one") && t.a.w.s.system.ssh.out.is_empty()
-        t.end()
-    } catch { e => why(e) } }
-}
-
-test "with two links, what is for the vault's devices alone passes over one that is to no device of it" {
-    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let foreign = app.core_tests.soft_of(4)?.identity.clone()
-        let t = app.auto_tests.Three.new(3, false)?
-        // A and B are open; B locks and lets C in; then A meets both.
-        app.adding_tests.lock(mut t.b, t.wire)
-        t.rounds(2)
-        assert app.adding_tests.unlock(mut t.c, mut t.b, t.wire) == "unlocked unlocked"
-        t.rounds(3)
-        t.meet("Phone C", "Mac A")
-        t.pass(6)
-        t.meet("Phone B", "Mac A")
-        t.pass(6)
-        assert t.a.w.s.sharing.links.len() == 1
-        // The second link's other end is in no roster, as a member's would be.
-        let there = t.a.w.s.flow.peer
-        t.a.w.s.sharing.links[0].pin = foreign
-        t.a.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: end_message("one", t.a.now + 600) })
-        let sent = t.a.w.s.sharing.links[0].ch.sent
-        t.a.turn(t.wire)
-        assert t.a.w.s.sharing.links[0].ch.sent == sent
-        t.rounds(2)
-        assert if there == 2 { ended(t.b, "one") } else { ended(t.c, "one") }
         t.end()
     } catch { e => why(e) } }
 }

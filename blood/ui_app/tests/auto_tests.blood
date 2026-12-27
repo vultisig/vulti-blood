@@ -21,6 +21,15 @@ fn Three.new(n: u64, locked: bool) -> Three needs { key_shares.Vc, std.sys.Rando
     if !locked { t.open() }
     t
 }
+/// The vault just made on three devices: all are open still, which takes no unlock, and no two are linked.
+fn Three.made() -> Three needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let t = Three { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, c: app.setup_screens_tests.one(3, "Phone C")?, wire: app.setup_screens_tests.files() }
+    app.adding_tests.vault_of(mut t.a, mut t.b, mut t.c, 3, t.wire)
+    t.rounds(3)
+    for o in [t.a.w.s.open.there(), t.b.w.s.open.there(), t.c.w.s.open.there()] { assert o }
+    assert !t.a.w.s.flow.on() && !t.b.w.s.flow.on() && !t.c.w.s.flow.on()
+    t
+}
 fn Three.end(move t: Three) {
     let Three { a, b, c, wire, .. } = move t
     a.end()
@@ -73,7 +82,7 @@ fn get(mut o: app.setup_screens_tests.One, site: str, wire: std.sync.Shared<std.
 }
 fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
 
-test "an open device and a locked one: its saves join the vault, Get there finds what is new, and the log catches up at its unlock" {
+test "an open device and a locked one: its saves join the vault, and Get there finds what is new" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = Three.new(2, false)?
         // B locks, and A goes on alone.
@@ -88,6 +97,18 @@ test "an open device and a locked one: its saves join the vault, Get there finds
         assert get(mut t.b, "elm.example", t.wire) == "x Test-1!amber" && get(mut t.b, "fir.example", t.wire) == "ada $SECRET"
         // It hears what it has not seen: the one login of A's, not its own save.
         assert news(t.b) == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "an open device and a locked one that stay connected: what is saved and changed meanwhile goes too, and the lock ends it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = Three.new(2, false)?
+        app.adding_tests.lock(mut t.b, t.wire)
+        change(mut t.a, "elm.example", T0 + 10)
+        save(mut t.b, "fir.example", t.wire)
+        t.meet("Mac A", "Phone B")
+        t.pass(9)
         // While they are connected: a save made there, and a change made here.
         save(mut t.b, "oak.example", t.wire)
         t.pass(12)
@@ -141,9 +162,9 @@ test "two locked devices carry each other's saves and records; the one that unlo
     } catch { e => why(e) } }
 }
 
-test "two open devices are linked, once, by whoever comes first; a third gets a link of its own; a change reaches all" {
+test "two open devices are linked, once, by whoever comes first, and a change reaches the other" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
-        let t = Three.new(3, false)?
+        let t = Three.new(2, false)?
         change(mut t.a, "elm.example", T0 + 10)
         change(mut t.b, "fir.example", T0 + 11)
         assert !there(t.b, "elm.example")
@@ -154,18 +175,28 @@ test "two open devices are linked, once, by whoever comes first; a third gets a 
         t.meet("Mac A", "Phone B")
         t.pass(9)
         assert t.a.w.s.sharing.links.is_empty() && t.b.w.s.sharing.links.is_empty() && steps(t.b) == "" && t.a.w.s.flow.on()
-        // B locks, and lets C in: they are linked by that. A finds C.
-        app.adding_tests.lock(mut t.b, t.wire)
-        t.rounds(2)
-        assert app.adding_tests.unlock(mut t.c, mut t.b, t.wire) == "unlocked unlocked"
-        t.rounds(3)
-        assert t.c.w.s.linked_to(2)
-        t.meet("Phone C", "Mac A")
-        t.pass(6)
-        assert t.c.w.s.linked_to(1) && t.c.w.s.linked_to(2) && t.c.w.s.sharing.links.len() == 1 && t.a.w.s.linked_to(3)
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a third open device gets a link of its own: a change reaches all, and one that goes leaves the other" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let foreign = app.core_tests.soft_of(4)?.identity.clone()
+        let t = Three.made()?
+        for x in [("Phone B", "Mac A"), ("Phone C", "Phone B"), ("Phone C", "Mac A")] { t.meet(x.0, x.1); t.pass(6) }
+        assert t.c.w.s.linked_to(1) && t.c.w.s.linked_to(2) && t.c.w.s.sharing.links.len() == 1 && t.a.w.s.linked_to(3) && t.a.w.s.linked_to(2)
         change(mut t.a, "yew.example", T0 + 60)
         t.pass(4)
         assert there(t.c, "yew.example") && there(t.b, "yew.example")
+        // What is for the vault's devices alone passes over a link whose other end is in no roster, as a member's would be.
+        t.c.w.s.sharing.links[0].pin = foreign
+        let other = t.c.w.s.sharing.links[0].peer
+        t.c.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: app.relay_tests.end_message("one", t.c.now + 600) })
+        let sent = t.c.w.s.sharing.links[0].ch.sent
+        t.c.turn(t.wire)
+        assert t.c.w.s.sharing.links[0].ch.sent == sent
+        t.rounds(2)
+        assert if other == 1 { app.relay_tests.ended(t.b, "one") } else { app.relay_tests.ended(t.a, "one") }
         // One goes: the other stays, in its place.
         t.b.w.send(.Lock)
         t.rounds(3)

@@ -807,8 +807,10 @@ fn answer_came(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
         if !names.is_empty() { app.inbox.drop(names); app.inbox.done(hashes); s.todo.push(.Sharing { work: .Unsynced }) }
     }
     if m.t() == "device_package" && !app.brought.store(m.bytes("package")?) { fail app.stored.unwritten() }
-    if app.beside.kept() is .Some(k) {
-        for f in ["members", "codeLogins"] { if m.raw(f) is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw(f) != .Some(v.clone()) { k.set(f, v); app.beside.put(k) } } }
+    app.beside.change() { mut k =>
+        let new = false
+        for f in ["members", "codeLogins"] { if m.raw(f) is .Some(v) { if v.len() > 1 && v[0] == '[' && k.raw(f) != .Some(v.clone()) { k.set(f, v); new = true } } }
+        new
     }
     if m.has("news") {
         let notes: Option<Vec<str>> = if m.has("changes") { .Some(m.texts("changes")) } else { .None }

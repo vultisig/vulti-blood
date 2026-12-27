@@ -83,11 +83,12 @@ fn into_vault(mut s: app.stored.Stored, b: Book) {
 /// Beside the main vault, for a locked device.
 pub fn beside() -> Book needs { app.device.Disk } { if app.beside.kept() is .Some(m) { read(m) } else { Book {} } }
 fn put_beside(b: Book) needs { app.device.Disk } {
-    let .Some(m) = app.beside.kept() else { return }
     let (tcs, at) = b.fields(0)
-    if b.tcs.is_empty() { m.drop("tcs") } else { m.set("tcs", std.bytes.of_str(tcs)) }
-    if at is .Some(t) { m.set("tcs_at", std.bytes.of_str(t)) } else { m.drop("tcs_at") }
-    app.beside.put(m)
+    app.beside.change() { mut m =>
+        if b.tcs.is_empty() { m.drop("tcs") } else { m.set("tcs", std.bytes.of_str(tcs)) }
+        if at is .Some(t) { m.set("tcs_at", std.bytes.of_str(t)) } else { m.drop("tcs_at") }
+        true
+    }
 }
 
 /// The first message of device `id`: its address, and those it knows. Kept in the open vault, or beside the locked one.

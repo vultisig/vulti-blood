@@ -191,6 +191,9 @@ fn seen_of(asks: [Ask], to: str) -> u64 { for a in asks { if app.inbox.key_id(a.
 /// later one does, or one that says more. A list for a later time than its device now says is not for it.
 pub fn remember(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
     if new.is_empty() || !app.stored.has_main() { return }
+    app.device.Disk.alone(FILE) { remember_(new, direct, own) }
+}
+fn remember_(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
     let h = held(own)
     for a in new {
         if std.bytes.eq(a.key, own) { continue }
@@ -213,6 +216,11 @@ pub fn remember(new: [Ask], direct: bool, own: [u8]) needs { app.device.Disk } {
 /// its notes: true. The others are carried, the newest of each device.
 pub fn take_lists(new: [List], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     if new.is_empty() || !app.stored.has_main() { return false }
+    let took = false
+    app.device.Disk.alone(FILE) { took = take_lists_(new, own, now) }
+    took
+}
+fn take_lists_(new: [List], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     let me = app.inbox.key_id(own)
     let h = held(own)
     let took = false
@@ -316,6 +324,12 @@ pub fn note_name(name: str) needs { app.device.Disk } {
 /// The others are held for the device they are for. None from far ahead, and none older than 30 days.
 pub fn take_uses(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     if new.is_empty() || !app.stored.has_main() { return false }
+    let took = false
+    // AutoFill's extension tells a use too: both files are changed under the one lock.
+    app.device.Disk.alone(FILE) { took = take_uses_(new, own, now) }
+    took
+}
+fn take_uses_(new: [Use], own: [u8], now: u64) -> bool needs { app.device.Disk } {
     let me = app.inbox.key_id(own)
     let seen = if app.beside.kept() is .Some(k) { app.beside.number(k, "seen") } else { 0 }
     let h = held(own)

@@ -67,7 +67,7 @@ inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(t.hashes)
 inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
 inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
 inbox: the unlock forgets it~app/groups/sharing.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~by the app: saved
-link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~with two links, what is for
+link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~a third open device gets
 link: whoever has the number counts~app/flow.blood~s/^    id != 0 \&\& id == s.flow.peer$/    id == id/~what two devices of the vault
 link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })$/()/~what two devices of the vault
 identity: an unread one is written over~app/core/net_identity.blood~s/.Unavailable { .. } => Held { may_keep: false }/.Unavailable { .. } => Held {}/~the relay's identity
@@ -104,8 +104,8 @@ auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? 
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
 auto: it comes in beside a code~app/core/auto.blood~s/let there = !busy(s) \&\& /let there = /~nobody else
 auto: a second session with one device~app/core/auto.blood~s/^    if has_session(s, r.peer) { over(mut r); return }$//; s/if r.peer == 0 || has_session(s, r.peer) {/if r.peer == 0 {/; s/if s.linked_to(id) { over(mut r); return }//~two open devices are linked
-auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~two open devices are linked
-auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~two open devices are linked
+auto: the third device's link takes the first's place~app/flow.blood~s/if new.on() { s.sharing.links.push(move new) }/new.end()/~a third open device gets
+auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~a third open device gets
 auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) }/()/~an open device and a locked one
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
 auto: Get does not read the package~app/jobs.blood~s/^            let _ = app.brought.refresh()$//~an open device and a locked one
@@ -162,6 +162,8 @@ share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: mov
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
 saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/.Taken { taken } => { if good { taken.gone() }/.Taken { taken } => { taken.gone()/~a refused save at an unlock
 saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
+roster: changed without the lock~app/core/beside.blood~s/^    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }$/    if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } }/~the app's other writers
+relay: uses are taken without the lock~app/core/relay.blood~s/^    app.device.Disk.alone(FILE) { took = take_uses_(new, own, now) }$/    took = take_uses_(new, own, now)/~the app's other writers
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

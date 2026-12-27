@@ -37,6 +37,12 @@ pub fn kept() -> Option<app.link.In> needs { app.device.Disk } {
 
 fn put(m: app.link.In) needs { app.device.Disk } { let _ = app.device.Disk.write(ROSTER, m.whole()) }
 
+/// The kept roster read, changed and written with nobody else between: AutoFill's extension writes it too. `f` says whether
+/// it changed anything; nothing slow in it, and no other `change`.
+pub fn change(f: |mut app.link.In| -> bool) needs { app.device.Disk } {
+    app.device.Disk.alone(ROSTER) { if kept() is .Some(m) { let x = m; if f(mut x) { put(x) } } }
+}
+
 /// This is the vault `main/vault.bin` names.
 pub fn is_main(s: app.stored.Stored) -> bool needs { app.device.Disk } {
     if s.decoy { return false }
@@ -62,13 +68,15 @@ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.D
     // The vault's addresses. (Those learned while it was locked are in it since the unlock.)
     for k in ["tcs", "tcs_at"] { for o in s.others { if o.0 == k && o.1 != "{}" { m.set(k, std.bytes.of_str(o.1)) } } }
     m.set_num("seen", now)
-    if kept() is .Some(old) {
-        for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
+    app.device.Disk.alone(ROSTER) {
+        if kept() is .Some(old) {
+            for k in ["have", "from", "members", "codeLogins", "cosigners", "cosign_parts", "cosign_codes", "cosign_used"] { if old.raw(k) is .Some(v) { m.set(k, v) } }
+        }
+        put(m)
     }
-    put(m)
     app.device.Disk.remove(NEWS)
     // Its own uses are in the vault by its box; what is told from now on is later than this.
-    app.device.Disk.remove(app.relay.OWN_USES)
+    app.device.Disk.alone(app.relay.OWN_USES) { app.device.Disk.remove(app.relay.OWN_USES) }
     let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
     if !same { let _ = app.device.Disk.write(LOG, log) }
 }
@@ -113,14 +121,13 @@ pub fn tag_of_record(record: str) -> str { tag("p:$record") }
 /// What the open main vault holds now, as tags (`NewsTag.have`, `noteHave`): what changed in the last thirty days, the
 /// newest 512, and since when all of it has a tag. Without the kept roster nothing is noted.
 pub fn note_have(c: app.session.Contents, now: u64) needs { app.device.Disk } {
-    let .Some(m) = kept() else { return }
-    if !m.has("seen") { return }
+    // Reckoned before the file is held.
     let (tags, from) = have(c, now)
     let j = app.link.texts_json(tags)
-    if m.raw("have") == .Some(j.clone()) && number(m, "from") == from { return }
-    m.set("have", j)
-    m.set_num("from", from)
-    put(m)
+    change() { mut m =>
+        if !m.has("seen") || (m.raw("have") == .Some(j.clone()) && number(m, "from") == from) { false }
+        else { m.set("have", j); m.set_num("from", from); true }
+    }
 }
 
 pub fn have(c: app.session.Contents, now: u64) -> (Vec<str>, u64) {
@@ -145,16 +152,18 @@ pub fn news() -> u64 needs { app.device.Disk } { if kept() is .Some(m) { std.num
 /// A count and its notes for this device's `seen`, made at `at` by an unlocked device's clock (`takeNews`). `direct`: that
 /// device said it itself; one passed on counts only when it is newer. False: not for this `seen`, or older.
 pub fn take_news(count: u64, notes: Option<Vec<str>>, seen: u64, at: u64, direct: bool) -> bool needs { app.device.Disk } {
-    let .Some(m) = kept() else { return false }
-    if number(m, "seen") != seen || seen == 0 { return false }
-    let had = number(m, "newsAt")
-    if !direct && at <= had { return false }
     let n = std.num.min(count, 1000000)
-    if !m.has("news") || number(m, "news") != n || at > had {
+    let for_it = false
+    change() { mut m =>
+        let had = number(m, "newsAt")
+        if number(m, "seen") != seen || seen == 0 || (!direct && at <= had) { return false }
+        for_it = true
+        if m.has("news") && number(m, "news") == n && at <= had { return false }
         m.set_num("news", n)
         m.set_num("newsAt", std.num.max(at, had))
-        put(m)
+        true
     }
+    if !for_it { return false }
     if notes is .Some(all) {
         if all.is_empty() { app.device.Disk.remove(NEWS); return true }
         let j = app.link.In {}

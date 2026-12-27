@@ -31,7 +31,8 @@ A session is a state machine of its own (`app.auto.Run`), one step for each mess
 
 **For a device that is not there** (`core/relay`, `core/boxes`): a locked device says what it last saw (`asks`); an open one answers each ask with a list sealed to that device, and keeps such lists
 ready for when it locks; any device carries them. A login copied, shown or filled on a locked device is told to the others (`uses`), and its activity box goes from one to the next until an open one
-reads it. Files `main/relay.json`, `news-uses.json`, `uses.bin`, `device-name` and `activity-peers.json`, named and laid out as the Swift app's by READING; not compared with some it wrote.
+reads it. The app and AutoFill's extension both write some of them: each is read and written under one lock (`app.beside.change`, `app.relay`).
+Files `main/relay.json`, `news-uses.json`, `uses.bin`, `device-name` and `activity-peers.json`, named and laid out as the Swift app's by READING; not compared with some it wrote.
 What two devices sign with an SSH key, and what became of a bot's ask, goes over every way to the vault's own devices, links and sessions (`App.pass_own`), and first over one that has just opened.
 
 Not there: the two queues, so that what a person waits for passes a long log (it goes first at the start of a session, and in its turn later); members (with Sharing). A member's save that a locked Swift device brings is carried on, not taken in and not lost.
@@ -63,7 +64,8 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 - **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
 - **How the link goes** ("Connected (local)"): the road says it, "" until it knows; then nothing is said of it. The side that dialled tells the other with its `ping`, as there.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
-- **Still on the drawing thread:** the CSV import's save, the merge of a restored backup, what waited in the inbox at an unlock, and records that come from another device. They go to `App.change` next (saves.blood).
+- **Still on the drawing thread:** the merge of a restored backup; the saves that a locked device brings in a session, since the answer that lets it drop them must come after they are on the disk;
+  what is written in the vault's activity. The import, what waited in the inbox and what other devices send are saved beside the window (`App.change`). The adding of records to the log itself is not.
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
 - **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487). `main` reads it before the road opens, and the layer keeps a new one in the round it comes. **The program is for test vaults, so its store is a STAND-IN, a file in the test folder beside its other keys** (`net_identity.Paper`, under a service name of its own); with a real vault it is `ui_shell`'s keychain and the Swift app's service. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 

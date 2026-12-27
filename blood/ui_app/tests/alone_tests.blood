@@ -132,3 +132,34 @@ test "two that record what a locked device did lose none, and neither does the o
         o.end()
     }
 }
+
+test "the app's other writers of the roster beside the vault, and of what is held for the other devices, lose nothing of AutoFill's" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("others")?
+        defer dir.close_quiet()
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
+            assert app.device.Disk.write(app.stored.MAIN, [1, 2, 3])
+            let to = "0011223344556677"
+            for round in 0..20 {
+                assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str("{\"v\":1,\"device\":1,\"seen\":$T0}"))
+                app.device.Disk.remove(app.relay.FILE)
+                scope {
+                    let one = fork { for i in 0..10 { app.beside.note_mine(["a$i"]); let _ = app.relay.take_uses([app.relay.Use { to: "0011223344556677", at: T0 + i, note: "AAA=" }], [], T0) } }
+                    let two = fork { for i in 0..10 {
+                        assert app.beside.take_news(i + 1, .None, T0, T0 + i + 1, true)
+                        app.beside.change() { mut m => m.set_num("w$i", round); true }
+                        let _ = app.relay.take_uses([app.relay.Use { to: "0011223344556677", at: T0 + 100 + i, note: "BBBB" }], [], T0 + 100)
+                    } }
+                    std.tasks.Task.join_ok(move one)
+                    std.tasks.Task.join_ok(move two)
+                }
+                let .Some(m) = app.beside.kept() else { assert false; return }
+                assert m.texts("mine").len() == 10 && app.beside.number(m, "news") == 10 && app.beside.number(m, "newsAt") == T0 + 10
+                for i in 0..10 { assert m.has("w$i") }
+                let n: u64 = 0
+                for u in app.relay.held([]).uses { if u.to == to { n += 1 } }
+                assert n == 20
+            }
+        }
+    }
+}
