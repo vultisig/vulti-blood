@@ -424,6 +424,14 @@ anywhere.
     address and a second device joins through the relay. (c)
     `partner-mac.md`: the `rm` is mended; what to do if the sandbox
     refuses the dial is written there.
+44. **The notes editor** (toolkit `vulti/ui-all` at `5ae75d24`;
+    `reports/handoff/mac/ui/secure.md` part 6): one script,
+    `blood/ui_secure/notes_window.sh`, opens a sample note, asks it what
+    a screen reader asks and takes a picture; then four things by hand
+    (one: the space above a heading on the first line). Entries 41 and
+    42 can run at 5ae75d24 as well; note that
+    `mac/ui-probes/a11y/build.sh` may not compile at this hash until the
+    a11y session mends its stand-in (a compile error there is known).
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with
