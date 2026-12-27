@@ -1,0 +1,22 @@
+--- a/watch/drop-in-local.sh	2026-12-27 23:00:45
++++ b/watch/drop-in-local.sh	2026-12-27 23:00:45
+@@ -12,6 +12,9 @@
+ #       mac/swift/Sources/CVbMac/vb_mac.h as the module vulti_ffiFFI
+ #   <checkout>/bindings/blood/vulti_ffi.swift               mac/swift/DropIn's, unchanged
+ #   the watch target of the project, its names: watch/project-local.py (read its head)
++#   <checkout>/bindings/blood/words/*.json, words-watch.json   the word lists with only the text the watch's own Swift
++#       can show, and where each is needed; the watch target ALONE takes them in the place of i18n/words:
++#       watch/words-watch-local.py (read its head). It stops the drop-in if a text is missing from a language.
+ # Needs: Blood first in PATH (the fork's 0.0.23), BLOOD_STD_STORE, Python 3.11, Xcode.
+ # It writes nothing into this repository when WATCH_OUT is set (else target/watch).
+ set -eu
+@@ -38,5 +41,9 @@
+ xcodebuild -create-xcframework $libs -output "$to/bindings/blood/VultiBloodWatch.xcframework"
+ cp "$root/mac/swift/DropIn/vulti_ffi.swift" "$to/bindings/blood/vulti_ffi.swift"
+ python3 "$here/project-local.py" "$to"
++# The watch ships the text it can show, not all 1,665 entries of every language (reports/handoff/ios/watch-4.md). WATCH_WORDS_WHOLE=1: as it was.
++[ -n "${WATCH_WORDS_WHOLE:-}" ] || python3 "$here/words-watch-local.py" "$to" --apply
+ echo "drop-in: done. To build (simulator, no signature):"
+ echo "  cd '$to/apple' && nice -n 15 xcodebuild -project Vulti.xcodeproj -target VultiWatch -configuration Release -sdk watchsimulator SYMROOT=<scratch> OBJROOT=<scratch> ARCHS=arm64 VULTI_RUST=YES CODE_SIGN_IDENTITY=- LD_GENERATE_MAP_FILE=YES build"
++echo "then, each time the watch's Swift has changed since this drop-in (else a new text shows in English):"
++echo "  python3 '$here/words-watch-local.py' '$to' --check <SYMROOT>/Release-watchsimulator/VultiWatch.app"

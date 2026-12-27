@@ -1,0 +1,420 @@
+{
+ "written_by": "watch/words-watch-local.py",
+ "swift_files": [
+  "apple/PhoneWatch/DeviceRadio.swift",
+  "apple/PhoneWatch/SystemLink.swift",
+  "apple/Shared/Core/Async.swift",
+  "apple/Shared/Core/Connection.swift",
+  "apple/Shared/Core/CosignLink.swift",
+  "apple/Shared/Core/CosignWatch.swift",
+  "apple/Shared/Core/Cosigner.swift",
+  "apple/Shared/Core/Identity.swift",
+  "apple/Shared/Core/TotpWire.swift",
+  "apple/Shared/Core/Wire.swift",
+  "apple/Shared/Core/Words.swift",
+  "apple/Watch/VultiWatchApp.swift",
+  "apple/Watch/WatchHome.swift",
+  "apple/Watch/WatchModel.swift",
+  "bindings/blood/vulti_ffi.swift"
+ ],
+ "kept_keys": 49,
+ "ready_family_kept": false,
+ "languages": {
+  "de": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3314,
+   "of_bytes": 127854,
+   "sha256": "374946fd9cef5185"
+  },
+  "en": {
+   "entries": 0,
+   "of": 63,
+   "bytes": 3,
+   "of_bytes": 7504,
+   "sha256": "ca3d163bab055381"
+  },
+  "es": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3171,
+   "of_bytes": 125560,
+   "sha256": "8430f0ed06d83fbb"
+  },
+  "fr": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3137,
+   "of_bytes": 129014,
+   "sha256": "0ecb4b02a1b5fec8"
+  },
+  "it": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3225,
+   "of_bytes": 124408,
+   "sha256": "3b4c065b5436772f"
+  },
+  "ja": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3876,
+   "of_bytes": 143921,
+   "sha256": "121cb220d3e884d1"
+  },
+  "ko": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3416,
+   "of_bytes": 131108,
+   "sha256": "fe5720b4a4190c59"
+  },
+  "nl": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3154,
+   "of_bytes": 123441,
+   "sha256": "0b19d4ee3cd7e518"
+  },
+  "pl": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3218,
+   "of_bytes": 125343,
+   "sha256": "cdbcc22cf4f6fe69"
+  },
+  "pt-BR": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 3189,
+   "of_bytes": 123799,
+   "sha256": "d4db3e54da888c2f"
+  },
+  "zh-Hans": {
+   "entries": 49,
+   "of": 1665,
+   "bytes": 2980,
+   "of_bytes": 115887,
+   "sha256": "ad181831e07dce53"
+  }
+ },
+ "unresolved": [],
+ "ready_family_needed_by": [],
+ "own": [
+  "apple/Watch/WatchModel.swift:180: `say(...)` is this file's own func say, not the lookup",
+  "apple/Watch/WatchModel.swift:181: `say(...)` is this file's own func say, not the lookup",
+  "apple/Watch/WatchModel.swift:182: `say(...)` is this file's own func say, not the lookup"
+ ],
+ "notes": [
+  "apple/Watch/WatchModel.swift:161: declares a value named `shown`",
+  "apple/Watch/WatchModel.swift:168: `shown` here is the value this file declares",
+  "apple/Watch/WatchModel.swift:199: declares its own `func say`",
+  "bindings/blood/vulti_ffi.swift:2406: declares a value named `shown`",
+  "bindings/blood/vulti_ffi.swift:2414: `shown` here is the value this file declares",
+  "bindings/blood/vulti_ffi.swift:3105: declares a value named `shown`",
+  "bindings/blood/vulti_ffi.swift:3110: `shown` here is the value this file declares",
+  "bindings/blood/vulti_ffi.swift:3135: declares a value named `shown`",
+  "bindings/blood/vulti_ffi.swift:3140: `shown` here is the value this file declares",
+  "bindings/blood/vulti_ffi.swift:3326: declares a value named `shown`",
+  "bindings/blood/vulti_ffi.swift:3331: `shown` here is the value this file declares",
+  "bindings/blood/vulti_ffi.swift:8580: `shown` here is the value this file declares"
+ ],
+ "keys": {
+  "Add again on {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:181: tr(...)"
+   ]
+  },
+  "Add on your iPhone": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:114: tr(...)"
+   ]
+  },
+  "Added": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:20: tr(...)"
+   ]
+  },
+  "Apple Watch": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:139: a literal that is a key of the lists (no lookup seen; kept by caution)"
+   ]
+  },
+  "Be a co-signer": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:15: tr(...)"
+   ]
+  },
+  "Cancel": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:103: tr(...)"
+   ]
+  },
+  "Cancelled": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:213: tr(...)"
+   ]
+  },
+  "Code sent": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:177: tr(...)"
+   ]
+  },
+  "Connection closed": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:211: tr(...)"
+   ]
+  },
+  "Couldn't save": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:144: tr(...)"
+   ]
+  },
+  "Denied": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:214: tr(...)"
+   ]
+  },
+  "Frame too large ({0} bytes)": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:208: tr(...)"
+   ]
+  },
+  "Help {0} unlock?": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:15: tr(...)"
+   ]
+  },
+  "Malformed message: {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:207: tr(...)"
+   ]
+  },
+  "Mismatch: {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:216: tr(...)"
+   ]
+  },
+  "No answer": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Async.swift:224: tr(...)"
+   ]
+  },
+  "No other device found": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:215: tr(...)"
+   ]
+  },
+  "Not added": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:144: tr(...)"
+   ]
+  },
+  "Open Vulti on {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:107: tr(...)"
+   ]
+  },
+  "Other device": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:496: shown(...)",
+    "apple/Shared/Core/Identity.swift:498: tr(...)"
+   ]
+  },
+  "Other device: {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:210: tr(...)"
+   ]
+  },
+  "Ready": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:115: tr(...)"
+   ]
+  },
+  "Secure Enclave": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:169: a raw value marked // shown"
+   ]
+  },
+  "Set a passcode": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:113: tr(...)"
+   ]
+  },
+  "Software": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:170: a raw value marked // shown"
+   ]
+  },
+  "Stop": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:27: tr(...)"
+   ]
+  },
+  "Stop being a co-signer": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:72: tr(...)"
+   ]
+  },
+  "Stop helping {0}?": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:27: tr(...)"
+   ]
+  },
+  "This device's key changed on {0}, so your other devices no longer recognise it. Add it again with Add device.": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:407: tr(...)"
+   ]
+  },
+  "This device's key changed on {0}, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:404: tr(...)"
+   ]
+  },
+  "This device's key changed, so your other devices no longer recognise it. Add it again with Add device.": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:408: tr(...)"
+   ]
+  },
+  "This device's key changed, so your other devices no longer recognise it. Unlock here and scan the code with another device to refresh it.": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:405: tr(...)"
+   ]
+  },
+  "This device's key is missing, so your other devices can't reach it. Make a new key, then add this device again with Add device.": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:412: tr(...)"
+   ]
+  },
+  "Timed out": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:212: tr(...)"
+   ]
+  },
+  "Too far from {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:180: tr(...)"
+   ]
+  },
+  "Try again on {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:144: tr(...)"
+   ]
+  },
+  "Unexpected: {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Wire.swift:209: tr(...)"
+   ]
+  },
+  "Unlocked": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:176: tr(...)"
+   ]
+  },
+  "Vault": {
+   "kind": "text",
+   "needed_by": [
+    "bindings/blood/vulti_ffi.swift:1142: a literal that is a key of the lists (no lookup seen; kept by caution)"
+   ]
+  },
+  "Version {0}": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchHome.swift:44: tr(...)"
+   ]
+  },
+  "Watch locked": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:182: tr(...)"
+   ]
+  },
+  "Wi-Fi": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Connection.swift:40: a literal that is a key of the lists (no lookup seen; kept by caution)"
+   ]
+  },
+  "direct": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Connection.swift:44: shown(...)"
+   ]
+  },
+  "local": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Connection.swift:44: shown(...)"
+   ]
+  },
+  "name": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Cosigner.swift:273: a literal that is a key of the lists (no lookup seen; kept by caution)"
+   ]
+  },
+  "relay": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Connection.swift:44: shown(...)"
+   ]
+  },
+  "unknown": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Identity.swift:429: a literal that is a key of the lists (no lookup seen; kept by caution)"
+   ]
+  },
+  "your iPhone": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Watch/WatchModel.swift:107: tr(...)",
+    "apple/Watch/WatchModel.swift:109: tr(...)"
+   ]
+  },
+  "{0} did not confirm the key change. Bring it back with Add device": {
+   "kind": "text",
+   "needed_by": [
+    "apple/Shared/Core/Async.swift:219: tr(...)"
+   ]
+  }
+ }
+}
