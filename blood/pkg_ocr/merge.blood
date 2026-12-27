@@ -1,0 +1,106 @@
+// Steps that follow one another made into one, so that numbers are walked
+// through once. The sums are the same ones in the same order: nothing about
+// the answer changes.
+namespace ocr.merge
+
+/// Which step makes each value; NONE for the rest.
+fn makers(m: ocr.model.Model) -> Vec<u64> {
+    let by: Vec<u64> = std.Vec.filled(m.values, ocr.model.NONE)
+    for i in 0..m.steps.len() { by[m.steps[i].makes] = i }
+    by
+}
+
+/// The one number `v` stands for, if it is one of the file's.
+fn known(m: ocr.model.Model, v: u64) -> Option<f32> {
+    if v < m.fixed.len() && !m.fixed[v].whole && m.fixed[v].f.len() == 1 { .Some(m.fixed[v].f[0]) } else { .None }
+}
+
+fn is_number(m: ocr.model.Model, v: u64, want: f32) -> bool { if known(m, v) is .Some(x) { x == want } else { false } }
+
+/// The step that makes `v`, when it is an `op` whose answer only one other
+/// step takes.
+fn maker(m: ocr.model.Model, by: [u64], v: u64, op: ocr.model.Op) -> Option<u64> {
+    if v == ocr.model.NONE || m.uses[v] != 1 || by[v] == ocr.model.NONE || m.steps[by[v]].op != op { .None } else { .Some(by[v]) }
+}
+
+pub fn all(mut m: ocr.model.Model) {
+    let gone: Vec<bool> = std.Vec.filled(m.steps.len(), false)
+    let by = makers(m)
+    for i in 0..m.steps.len() {
+        if m.steps[i].op == .Mul && m.steps[i].takes.len() == 2 { swish(mut m, by, i, mut gone) }
+        else if m.steps[i].op == .Div && m.steps[i].takes.len() == 2 { swish_six(mut m, by, i, mut gone) }
+        else if m.steps[i].op == .Add && m.steps[i].takes.len() == 2 { scaled(mut m, by, i, mut gone) }
+        if m.steps[i].op is .HardSwish | .SwishSix { into_conv(mut m, by, i, mut gone) }
+    }
+    let kept: Vec<ocr.model.Step> = []
+    let steps = std.mem.replace(mut m.steps, [])
+    let i: u64 = 0
+    for s in move steps { if !gone[i] { kept.push(move s) }; i = i + 1 }
+    m.steps = move kept
+}
+
+/// x * hard_sigmoid(x).
+fn swish(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
+    let (x, y) = (m.steps[i].takes[0], m.steps[i].takes[1])
+    let .Some(h) = maker(m, by, y, .HardSigmoid) else { return }
+    if m.steps[h].takes[0] != x { return }
+    gone[h] = true
+    m.steps[i].op = .HardSwish
+    m.steps[i].alpha = m.steps[h].alpha
+    m.steps[i].beta = m.steps[h].beta
+    m.steps[i].takes = [x]
+    m.uses[x] = m.uses[x] - 1
+}
+
+/// x * min(max(x + 3, 0), 6) / 6.
+fn swish_six(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
+    if !is_number(m, m.steps[i].takes[1], 6.0) { return }
+    let .Some(p) = maker(m, by, m.steps[i].takes[0], .Mul) else { return }
+    if m.steps[p].takes.len() != 2 { return }
+    let x = m.steps[p].takes[0]
+    let .Some(q) = maker(m, by, m.steps[p].takes[1], .Clip) else { return }
+    if m.steps[q].takes.len() != 3 || !is_number(m, m.steps[q].takes[1], 0.0) || !is_number(m, m.steps[q].takes[2], 6.0) { return }
+    let .Some(r) = maker(m, by, m.steps[q].takes[0], .Add) else { return }
+    if m.steps[r].takes.len() != 2 || m.steps[r].takes[0] != x || !is_number(m, m.steps[r].takes[1], 3.0) { return }
+    for g in [p, q, r] { gone[g] = true }
+    m.steps[i].op = .SwishSix
+    m.steps[i].takes = [x]
+    m.uses[x] = m.uses[x] - 1
+}
+
+/// x + x * b, where `b` is a pooled number a channel.
+fn scaled(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
+    let x = m.steps[i].takes[0]
+    let .Some(p) = maker(m, by, m.steps[i].takes[1], .Mul) else { return }
+    if m.steps[p].takes.len() != 2 || m.steps[p].takes[0] != x || x < m.fixed.len() { return }
+    let b = m.steps[p].takes[1]
+    // `b` has one number a channel if it comes from a mean of each: through
+    // convolutions of one alone.
+    let v = b
+    for _ in 0..4 {
+        if by[v] == ocr.model.NONE { return }
+        let s = m.steps[by[v]]
+        if s.op == .GlobalAveragePool {
+            if s.takes[0] != x { return }
+            gone[p] = true
+            m.steps[i].op = .AddScaled
+            m.steps[i].takes[1] = b
+            m.uses[x] = m.uses[x] - 1
+            return
+        }
+        if s.op != .Conv || s.takes.is_empty() { return }
+        v = s.takes[0]
+        if v == ocr.model.NONE { return }
+    }
+}
+
+/// What follows a convolution, done by it.
+fn into_conv(mut m: ocr.model.Model, by: [u64], i: u64, mut gone: [bool]) {
+    let .Some(c) = maker(m, by, m.steps[i].takes[0], .Conv) else { return }
+    if m.steps[c].after != .Nothing { return }
+    m.steps[c].after = if m.steps[i].op == .HardSwish { .HardSwish } else { .SwishSix }
+    m.steps[c].alpha = m.steps[i].alpha
+    m.steps[c].beta = m.steps[i].beta
+    m.steps[c].makes = m.steps[i].makes
+    gone[i] = true
+}

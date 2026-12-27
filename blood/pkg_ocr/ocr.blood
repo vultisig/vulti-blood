@@ -1,0 +1,240 @@
+// Scan card's and Scan ID's text reader, after the Android app's
+// PaddleOcr.kt: one network finds the words, another reads each, and the
+// words are put back into lines top to bottom, left to right. Nothing is
+// logged, and every copy of the photo and of what was read is wiped, but for
+// the lines the caller gets.
+namespace ocr
+
+/// The longest side text is looked for at, each side a multiple of 32.
+const FIND_SIDE: u64 = 960
+const READ_HEIGHT: u64 = 48
+const READ_WIDEST: u64 = 1600
+
+/// The largest photo taken, either side.
+pub const LARGEST: u64 = 8192
+
+/// The two networks and the letters the second one knows; kept for the app's
+/// life.
+pub struct Reader { find: ocr.model.Model, read: ocr.model.Model, letters: Vec<str> }
+
+/// `find` and `read` are the app's det.ort and rec.ort, `letters` its
+/// en_dict.txt.
+pub fn Reader.new(find: [u8], read: [u8], letters: [u8]) -> Reader fails { ocr.file.Bad } {
+    // The first class is "no letter", the last a space.
+    let all: Vec<str> = ["blank"]
+    let from: u64 = 0
+    while from < letters.len() {
+        let to = from
+        while to < letters.len() && letters[to] != 10 { to = to + 1 }
+        let end = if to > from && letters[to - 1] == 13 { to - 1 } else { to }
+        all.push(try { std.text.from_utf8_slice(letters[from..end])? } catch { _ => { fail ocr.file.Bad.File } })
+        from = to + 1
+    }
+    all.push(" ")
+    Reader { find: ocr.model.read(find)?, read: ocr.model.read(read)?, letters: move all }
+}
+
+/// A box around a word, in pixels.
+@derive(Copy)
+pub struct Box { x1: f32, y1: f32, x2: f32, y2: f32 }
+
+pub struct Word { x1: f32, y1: f32, y2: f32, text: str }
+
+/// The lines of text in an upright photo: `w` x `h` pixels of four bytes,
+/// red, green, blue and one that is not looked at.
+pub fn Reader.lines(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    if w == 0 || h == 0 || w > LARGEST || h > LARGEST || rgba.len() != 4 * w * h { fail ocr.file.Bad.Size }
+    let photo = ocr.image.Image.from_rgba(rgba, w, h)
+    defer photo.wipe()
+    let boxes = find(r, photo)?
+    let cuts: Vec<Cut> = []
+    for b in boxes {
+        let (x1, y1) = (std.f32.max(0.0, b.x1).to_u64(), std.f32.max(0.0, b.y1).to_u64())
+        let (x2, y2) = (std.f32.min(w.to_f32(), b.x2).to_u64(), std.f32.min(h.to_f32(), b.y2).to_u64())
+        if x2 >= x1 + 4 && y2 >= y1 + 4 { cuts.push(Cut { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }) }
+    }
+    // Several words at a time, each thread with room of its own.
+    let turns: Vec<u64> = []
+    let threads = std.num.max(std.num.min(std.tasks.Tasks.width(), cuts.len()), 1)
+    for t in 0..threads { turns.push(t) }
+    let found: Vec<Vec<(u64, str, f32)>> = std.tasks.par_map_dynamic(turns, 1, { t => some_words(r, photo, cuts, t, threads) })
+    let words: Vec<Word> = Vec.with_capacity(cuts.len())
+    let at: Vec<u64> = std.Vec.filled(threads, 0)
+    let bad = false
+    for i in 0..cuts.len() {
+        let t = i % threads
+        if at[t] >= found[t].len() || found[t][at[t]].0 != i { bad = true; break }
+        // Taken out, not cloned: a short text's clone lies in its owner, and
+        // stays behind wherever that is moved from.
+        let sure = found[t][at[t]].2
+        let text = std.mem.replace(mut found[t][at[t]].1, "")
+        at[t] = at[t] + 1
+        if blank(text) || sure <= 0.5 { text.zeroize(); continue }
+        words.push(Word { x1: cuts[i].x.to_f32(), y1: cuts[i].y.to_f32(), y2: (cuts[i].y + cuts[i].h).to_f32(), text: move text })
+    }
+    for v in mut found { for f in mut v { f.1.zeroize() } }
+    let out = if bad { [] } else { group(words) }
+    for v in mut words { v.text.zeroize() }
+    if bad { fail ocr.file.Bad.Size }
+    out
+}
+
+@derive(Copy)
+struct Cut { x: u64, y: u64, w: u64, h: u64 }
+
+fn blank(s: str) -> bool { for c in s.chars() { if c != 32 { return false } }; true }
+
+/// Words `t`, `t + step`, ... with their number and how sure the reading is;
+/// fewer when one could not be read.
+fn some_words(r: Reader, photo: ocr.image.Image, cuts: [Cut], t: u64, step: u64) -> Vec<(u64, str, f32)> needs { std.tasks.Tasks } {
+    let out: Vec<(u64, str, f32)> = Vec.with_capacity(cuts.len() / step + 1)
+    let room = ocr.run.Room.new()
+    let i = t
+    while i < cuts.len() {
+        let c = cuts[i]
+        let ok = try {
+            let (text, sure) = word(r, photo, c, mut room)?
+            out.push((i, move text, sure))
+            true
+        } catch { _ => false }
+        if !ok { break }
+        i = i + step
+    }
+    room.wipe()
+    out
+}
+
+/// The word boxes, in the photo's pixels.
+fn find(r: Reader, photo: ocr.image.Image) -> Vec<Box> needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let (w, h) = (photo.w, photo.h)
+    let s = FIND_SIDE.to_f32() / std.num.max(w, h).to_f32()
+    let nw = std.num.max(32, (w.to_f32() * s).to_u64() / 32 * 32)
+    let nh = std.num.max(32, (h.to_f32() * s).to_u64() / 32 * 32)
+    let small = photo.scaled(nw, nh)
+    let x = small.planes([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+    small.wipe()
+    let room = ocr.run.Room.new()
+    defer room.wipe()
+    let t = ocr.run.run(r.find, move ocr.model.Tensor { dims: [1, 3, nh, nw], f: move x, n: [], whole: false }, mut room)?
+    if t.f.len() != nw * nh { std.mem.volatile_zero_slice(mut t.f); fail ocr.file.Bad.Size }
+    let (sx, sy) = (w.to_f32() / nw.to_f32(), h.to_f32() / nh.to_f32())
+    let out: Vec<Box> = []
+    for b in boxes(t.f, nw, nh) { out.push(Box { x1: b.x1 * sx, y1: b.y1 * sy, x2: b.x2 * sx, y2: b.y2 * sy }) }
+    std.mem.volatile_zero_slice(mut t.f)
+    out
+}
+
+/// The text in one word's part of the photo, and how sure it is.
+fn word(r: Reader, photo: ocr.image.Image, c: Cut, mut room: ocr.run.Room) -> (str, f32) needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let part = photo.part(c.x, c.y, c.w, c.h)
+    let wide = std.num.clamp(c.w * READ_HEIGHT / c.h, 1, READ_WIDEST)
+    let small = part.scaled(wide, READ_HEIGHT)
+    part.wipe()
+    let x = small.planes([0.5, 0.5, 0.5], [0.5, 0.5, 0.5])
+    small.wipe()
+    let t = ocr.run.run(r.read, move ocr.model.Tensor { dims: [1, 3, READ_HEIGHT, wide], f: move x, n: [], whole: false }, mut room)?
+    if t.dims.len() != 3 { fail ocr.file.Bad.Size }
+    let out = letters(t.f, t.dims[1], t.dims[2], r.letters)
+    std.mem.volatile_zero_slice(mut t.f)
+    out
+}
+
+/// The boxes in a map of how likely each pixel is text (`w` x `h`): each
+/// region of at least 10 neighbouring pixels over 0.3 whose mean is at least
+/// 0.5, grown on every side by 0.6 of its height, for the network marks words
+/// smaller than they are.
+pub fn boxes(p: [f32], w: u64, h: u64) -> Vec<Box> {
+    let seen: Vec<bool> = std.Vec.filled(w * h, false)
+    let stack: Vec<u64> = []
+    let out: Vec<Box> = []
+    for seed in 0..w * h {
+        if seen[seed] || !(p[seed] > 0.3) { continue }
+        stack.push(seed)
+        seen[seed] = true
+        let (n, sum) = (0u64, 0.0f64)
+        let (x1, y1, x2, y2) = (w, h, 0u64, 0u64)
+        while !stack.is_empty() {
+            let i = stack[stack.len() - 1]
+            stack.truncate(stack.len() - 1)
+            let (x, y) = (i % w, i / w)
+            n = n + 1
+            sum = sum + p[i].to_f64()
+            x1 = std.num.min(x1, x)
+            x2 = std.num.max(x2, x)
+            y1 = std.num.min(y1, y)
+            y2 = std.num.max(y2, y)
+            if x > 0 { visit(p, i - 1, mut seen, mut stack) }
+            if x + 1 < w { visit(p, i + 1, mut seen, mut stack) }
+            if y > 0 { visit(p, i - w, mut seen, mut stack) }
+            if y + 1 < h { visit(p, i + w, mut seen, mut stack) }
+        }
+        if n < 10 || sum / n.to_f64() < 0.5 { continue }
+        let e = (y2 - y1 + 1).to_f32() * 0.6
+        out.push(Box { x1: x1.to_f32() - e, y1: y1.to_f32() - e, x2: x2.to_f32() + e, y2: y2.to_f32() + e })
+    }
+    out
+}
+
+@inline
+fn visit(p: [f32], i: u64, mut seen: Vec<bool>, mut stack: Vec<u64>) {
+    if !seen[i] && p[i] > 0.3 { seen[i] = true; stack.push(i) }
+}
+
+/// The letters in `steps` lines of `classes` shares: the largest of each
+/// line, a repeated one once, class 0 none. And the mean share of the
+/// letters kept, 0 for none.
+pub fn letters(p: [f32], steps: u64, classes: u64, all: [str]) -> (str, f32) {
+    // Room for all of it from the start, and enough that the letters never lie
+    // in the text's owner: growing and moving leave no part behind.
+    let text = std.text.with_capacity(steps * 4 + 24)
+    if classes == 0 || p.len() != steps * classes { return (move text, 0.0) }
+    let (sum, kept, before) = (0.0f64, 0u64, 0u64)
+    for t in 0..steps {
+        let line = p[t * classes..(t + 1) * classes]
+        let (best, share) = (0u64, line[0])
+        for c in 1..classes { if line[c] > share { best = c; share = line[c] } }
+        if best != before && best != 0 {
+            if best < all.len() { text.push(all[best]) }
+            sum = sum + share.to_f64()
+            kept = kept + 1
+        }
+        before = best
+    }
+    (move text, if kept == 0 { 0.0 } else { (sum / kept.to_f64()).to_f32() })
+}
+
+/// Words into lines: top to bottom by their middles; a word joins the line
+/// above when its middle is within 0.4 of its height of that line's first
+/// word's. Each line left to right, with spaces between.
+pub fn group(words: [Word]) -> Vec<str> {
+    let order: Vec<u64> = []
+    for i in 0..words.len() { order.push(i) }
+    order.sort_by({ (a: u64, b: u64) -> Ordering => upto(middle(words[a]), middle(words[b]), a, b) })
+    let lines: Vec<(f32, Vec<u64>)> = []
+    for i in order {
+        let m = middle(words[i])
+        let n = lines.len()
+        if n > 0 && std.f32.abs(lines[n - 1].0 - m) < (words[i].y2 - words[i].y1) * 0.4 { lines[n - 1].1.push(i) }
+        else { lines.push((m, [i])) }
+    }
+    let out: Vec<str> = Vec.with_capacity(lines.len())
+    for l in lines {
+        // `order`'s place decides between equals, as the sort before did.
+        let turn: Vec<(f32, u64)> = []
+        for i in l.1 { turn.push((words[i].x1, turn.len())) }
+        turn.sort_by({ (a: (f32, u64), b: (f32, u64)) -> Ordering => upto(a.0, b.0, a.1, b.1) })
+        let size: u64 = 24
+        for i in l.1 { size = size + words[i].text.len() + 1 }
+        let s = std.text.with_capacity(size)
+        for k in 0..turn.len() {
+            if k > 0 { s.push(" ") }
+            s.push(words[l.1[turn[k].1]].text)
+        }
+        out.push(move s)
+    }
+    out
+}
+
+fn middle(w: Word) -> f32 { (w.y1 + w.y2) / 2.0 }
+
+fn upto(a: f32, b: f32, i: u64, j: u64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { i.cmp(j) } }

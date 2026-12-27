@@ -1,0 +1,212 @@
+// Matrix products, the work inside every convolution: rows of weights
+// against packed panels of pixels, sixteen at a time.
+namespace ocr.gemm
+
+/// Columns of a packed panel.
+pub const NR: u64 = 16
+
+/// Six rows of `a` (packed: six values a step) against one panel of `b`
+/// (sixteen a step), added to six rows of `c` that lie `ld` apart from `at`,
+/// or put there when `first`.
+@inline(never)
+fn six(a: [f32], b: [f32], k: u64, mut c: [f32], at: u64, ld: u64, first: bool) {
+    let z = std.simd.f32x8.splat(0.0)
+    let (a0, a1, b0, b1, c0, c1, d0, d1, e0, e1, f0, f1) = (z, z, z, z, z, z, z, z, z, z, z, z)
+    let a = a[0..6 * k]
+    let b = b[0..16 * k]
+    for i in 0..k {
+        let x = std.simd.f32x8.load_slice(b, 16 * i)
+        let y = std.simd.f32x8.load_slice(b, 16 * i + 8)
+        let w = std.simd.f32x8.splat(a[6 * i])
+        a0 = std.simd.f32x8.fma(w, x, a0)
+        a1 = std.simd.f32x8.fma(w, y, a1)
+        w = std.simd.f32x8.splat(a[6 * i + 1])
+        b0 = std.simd.f32x8.fma(w, x, b0)
+        b1 = std.simd.f32x8.fma(w, y, b1)
+        w = std.simd.f32x8.splat(a[6 * i + 2])
+        c0 = std.simd.f32x8.fma(w, x, c0)
+        c1 = std.simd.f32x8.fma(w, y, c1)
+        w = std.simd.f32x8.splat(a[6 * i + 3])
+        d0 = std.simd.f32x8.fma(w, x, d0)
+        d1 = std.simd.f32x8.fma(w, y, d1)
+        w = std.simd.f32x8.splat(a[6 * i + 4])
+        e0 = std.simd.f32x8.fma(w, x, e0)
+        e1 = std.simd.f32x8.fma(w, y, e1)
+        w = std.simd.f32x8.splat(a[6 * i + 5])
+        f0 = std.simd.f32x8.fma(w, x, f0)
+        f1 = std.simd.f32x8.fma(w, y, f1)
+    }
+    put(mut c, at, a0, a1, first)
+    put(mut c, at + ld, b0, b1, first)
+    put(mut c, at + 2 * ld, c0, c1, first)
+    put(mut c, at + 3 * ld, d0, d1, first)
+    put(mut c, at + 4 * ld, e0, e1, first)
+    put(mut c, at + 5 * ld, f0, f1, first)
+}
+
+@inline(always)
+fn put(mut c: [f32], at: u64, x: simd<f32, 8>, y: simd<f32, 8>, first: bool) {
+    if first {
+        std.simd.f32x8.store_slice(x, mut c, at)
+        std.simd.f32x8.store_slice(y, mut c, at + 8)
+    } else {
+        std.simd.f32x8.store_slice(std.simd.f32x8.add(x, std.simd.f32x8.load_slice(c, at)), mut c, at)
+        std.simd.f32x8.store_slice(std.simd.f32x8.add(y, std.simd.f32x8.load_slice(c, at + 8)), mut c, at + 8)
+    }
+}
+
+/// As [`six`], for the rows that are left: four, two, one.
+@inline(never)
+fn four(a: [f32], b: [f32], k: u64, mut c: [f32], at: u64, ld: u64, first: bool) {
+    let z = std.simd.f32x8.splat(0.0)
+    let (a0, a1, b0, b1, c0, c1, d0, d1) = (z, z, z, z, z, z, z, z)
+    let a = a[0..4 * k]
+    let b = b[0..16 * k]
+    for i in 0..k {
+        let x = std.simd.f32x8.load_slice(b, 16 * i)
+        let y = std.simd.f32x8.load_slice(b, 16 * i + 8)
+        let w = std.simd.f32x8.splat(a[4 * i])
+        a0 = std.simd.f32x8.fma(w, x, a0)
+        a1 = std.simd.f32x8.fma(w, y, a1)
+        w = std.simd.f32x8.splat(a[4 * i + 1])
+        b0 = std.simd.f32x8.fma(w, x, b0)
+        b1 = std.simd.f32x8.fma(w, y, b1)
+        w = std.simd.f32x8.splat(a[4 * i + 2])
+        c0 = std.simd.f32x8.fma(w, x, c0)
+        c1 = std.simd.f32x8.fma(w, y, c1)
+        w = std.simd.f32x8.splat(a[4 * i + 3])
+        d0 = std.simd.f32x8.fma(w, x, d0)
+        d1 = std.simd.f32x8.fma(w, y, d1)
+    }
+    put(mut c, at, a0, a1, first)
+    put(mut c, at + ld, b0, b1, first)
+    put(mut c, at + 2 * ld, c0, c1, first)
+    put(mut c, at + 3 * ld, d0, d1, first)
+}
+
+@inline(never)
+fn two(a: [f32], b: [f32], k: u64, mut c: [f32], at: u64, ld: u64, first: bool) {
+    let z = std.simd.f32x8.splat(0.0)
+    let (a0, a1, b0, b1) = (z, z, z, z)
+    let a = a[0..2 * k]
+    let b = b[0..16 * k]
+    for i in 0..k {
+        let x = std.simd.f32x8.load_slice(b, 16 * i)
+        let y = std.simd.f32x8.load_slice(b, 16 * i + 8)
+        let w = std.simd.f32x8.splat(a[2 * i])
+        a0 = std.simd.f32x8.fma(w, x, a0)
+        a1 = std.simd.f32x8.fma(w, y, a1)
+        w = std.simd.f32x8.splat(a[2 * i + 1])
+        b0 = std.simd.f32x8.fma(w, x, b0)
+        b1 = std.simd.f32x8.fma(w, y, b1)
+    }
+    put(mut c, at, a0, a1, first)
+    put(mut c, at + ld, b0, b1, first)
+}
+
+@inline(never)
+fn one(a: [f32], b: [f32], k: u64, mut c: [f32], at: u64, ld: u64, first: bool) {
+    let z = std.simd.f32x8.splat(0.0)
+    let (a0, a1) = (z, z)
+    let a = a[0..1 * k]
+    let b = b[0..16 * k]
+    for i in 0..k {
+        let x = std.simd.f32x8.load_slice(b, 16 * i)
+        let y = std.simd.f32x8.load_slice(b, 16 * i + 8)
+        let w = std.simd.f32x8.splat(a[i])
+        a0 = std.simd.f32x8.fma(w, x, a0)
+        a1 = std.simd.f32x8.fma(w, y, a1)
+    }
+    put(mut c, at, a0, a1, first)
+}
+
+/// How many rows the next kernel takes of the `left` ones.
+pub fn take(left: u64) -> u64 { if left >= 6 { 6 } else if left >= 4 { 4 } else if left >= 2 { 2 } else { 1 } }
+
+/// The most steps worked through at once: a panel of them stays in the
+/// nearest cache.
+pub const DEPTH: u64 = 256
+
+/// `rows` x `k` numbers (`at(r, i)` is `a[r * k + i]`) in the order [`run`]
+/// reads them: rows in groups as [`take`] says, a group's values side by side.
+pub fn pack_rows(a: [f32], rows: u64, k: u64) -> Vec<f32> {
+    let out: Vec<f32> = std.Vec.filled(rows * k, 0.0)
+    let r: u64 = 0
+    while r < rows {
+        let g = take(rows - r)
+        for j in 0..g { for i in 0..k { out[r * k + i * g + j] = a[(r + j) * k + i] } }
+        r = r + g
+    }
+    out
+}
+
+/// All `rows` rows of packed `a` (`k` steps, of which `from..from + depth`
+/// are worked now) against `panels` panels of `b` (`depth` steps each), into
+/// or onto `c`, whose rows lie `ld` apart. The last panel has `last` columns
+/// that count.
+pub fn run(a: [f32], rows: u64, k: u64, from: u64, depth: u64, b: [f32], panels: u64, last: u64, mut c: [f32], ld: u64) {
+    let first = from == 0
+    let spare: [f32; 96] = [0.0; 96]
+    let r: u64 = 0
+    while r < rows {
+        let g = take(rows - r)
+        let w = a[r * k + from * g..r * k + (from + depth) * g]
+        for p in 0..panels {
+            let v = b[p * depth * NR..(p + 1) * depth * NR]
+            if p + 1 < panels || last == NR { kernel(g, w, v, depth, mut c, r * ld + p * NR, ld, first) }
+            else {
+                kernel(g, w, v, depth, mut spare, 0, NR, true)
+                for j in 0..g {
+                    let at = (r + j) * ld + p * NR
+                    for i in 0..last { c[at + i] = if first { spare[j * NR + i] } else { c[at + i] + spare[j * NR + i] } }
+                }
+            }
+        }
+        r = r + g
+    }
+}
+
+@inline
+fn kernel(g: u64, a: [f32], b: [f32], k: u64, mut c: [f32], at: u64, ld: u64, first: bool) {
+    match g {
+        6 => six(a, b, k, mut c, at, ld, first),
+        4 => four(a, b, k, mut c, at, ld, first),
+        2 => two(a, b, k, mut c, at, ld, first),
+        _ => one(a, b, k, mut c, at, ld, first),
+    }
+}
+
+/// `c` = `a` (`n` x `k`) times `b` (`k` x `m`), in rows.
+pub fn product(a: [f32], b: [f32], n: u64, k: u64, m: u64, mut c: [f32]) {
+    if n == 0 || m == 0 { return }
+    if k == 0 { for i in 0..n * m { c[i] = 0.0 }; return }
+    let pa = pack_rows(a, n, k)
+    let panels = (m + NR - 1) / NR
+    let last = m - (panels - 1) * NR
+    let from: u64 = 0
+    while from < k {
+        let depth = std.num.min(DEPTH, k - from)
+        let pb: Vec<f32> = std.Vec.filled(panels * depth * NR, 0.0)
+        for p in 0..panels {
+            let w = if p + 1 == panels { last } else { NR }
+            for i in 0..depth {
+                let at = (p * depth + i) * NR
+                let s = (from + i) * m + p * NR
+                for j in 0..w { pb[at + j] = b[s + j] }
+            }
+        }
+        run(pa, n, k, from, depth, pb, panels, last, mut c, m)
+        std.mem.volatile_zero_slice(mut pb)
+        from = from + depth
+    }
+    std.mem.volatile_zero_slice(mut pa)
+}
+
+pub fn bench_six(mut b: std.perf.Bencher) -> u64 {
+    let k: u64 = 256
+    let x: Vec<f32> = std.Vec.filled(6 * k, 0.5)
+    let y: Vec<f32> = std.Vec.filled(16 * k, 0.25)
+    let c: Vec<f32> = std.Vec.filled(96, 0.0)
+    while b.step() { six(x, y, k, mut c, 0, 16, true) }
+    c[5].to_bits().to_u64()
+}
