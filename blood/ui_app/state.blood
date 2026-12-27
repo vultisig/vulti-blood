@@ -200,6 +200,7 @@ pub enum Msg {
     /// Show in decoy, by the switch or a row's menu.
     Decoy { id: str, on: bool }
     DecoyRetired { on: bool }
+    Pill { which: u8 }
     AskDelete
     Delete
     OpenSite
@@ -347,6 +348,8 @@ pub struct App {
 
     // The list.
     sort: u8 = list_model.NAME
+    /// The segment over the list: this vault, what others get, or what the decoy shows (app.listing.ALL and the next).
+    pill: u8 = 0
     kind: u8 = list_model.ALL
     letter: str = ""
     flat: u64 = app.listing.FLAT_FIRST
@@ -536,6 +539,7 @@ pub fn App.close(mut s: App) {
     s.menu = 0
     s.letter = ""
     s.sort = list_model.NAME
+    s.pill = app.listing.ALL
     s.kind = list_model.ALL
     s.flat = app.listing.FLAT_FIRST
     s.hide()
@@ -613,12 +617,12 @@ fn App.height_of(s: App, l: app.listing.Line) -> f32 {
 /// Between what is over the list and the foot.
 pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - TOP - FOOT - s.over_list(), ROW) }
 
-/// How high the lines over the list are together. They scroll where three rows of the list would not be left.
+/// How high the lines over the list are together. They scroll, but for the pills, where three rows of the list would not be left.
 pub fn App.over_list(s: App) -> f32 {
-    let h = app.sharing.over_list(s) + app.system.over_list(s)
+    let h = s.under_pills() + app.sharing.over_list(s) + app.system.over_list(s)
     if s.key_unsaved() { h += s.unsaved_high() }
     if !s.open.contents.pending.is_empty() { h += HELD_HIGH }
-    std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
+    s.pills_high() + std.num.min(h, std.num.max(s.h - TOP - FOOT - 3.0 * ROW, ROW))
 }
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
 fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
@@ -633,7 +637,7 @@ pub fn App.fill(mut s: App) {
     // Nothing left to review: back to the list.
     if s.open.contents.pending.is_empty() && !s.path.is_empty() && s.path[0] == .Held { s.path = [] }
     let query = s.fields[SEARCH].value.clone()
-    s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used())? } catch { _ => app.listing.Shown {} }
+    s.shown = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.used(), s.pill, s.pill_ids())? } catch { _ => app.listing.Shown {} }
     s.lay_out()
     std.text.zeroize(mut query)
     s.count_uses()
@@ -985,6 +989,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .CopiedOver { n } => if n == s.copies { s.copied = "" },
         .Decoy { id, on } => { s.menu = 0; s.todo.push(.Decoy { id, on }) }
+        .Pill { which } => if s.open.there() && which <= app.listing.DECOY && (which != s.pill || s.sharing.with_me_on) { s.pill = which; s.sharing.with_me_on = false; s.anew() }
         .DecoyRetired { on } => s.todo.push(.DecoyRetired { on }),
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
         .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }

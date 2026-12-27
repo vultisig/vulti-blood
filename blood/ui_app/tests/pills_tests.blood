@@ -1,0 +1,87 @@
+/// The segments over the list: this vault, what others get, what the decoy shows.
+namespace app.pills_tests
+
+const T0: u64 = 1766700000
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+/// The rows of the list by their entries' sites and titles, in order.
+fn rows(s: app.App) -> str {
+    let out: Vec<str> = []
+    for l in s.lines { if l is .Entry { row, .. } { let e = s.open.contents.entries[row]; out.push(if e.item is .Some(it) { it.title.clone() } else { e.host.clone() }) } }
+    out.sort()
+    std.text.join(out, " ")
+}
+
+test "the pill: the whole vault, what is shared, what the decoy shows; each its own list, line and help" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        let all = w.s.lines.len()
+        let t = seen(mut w)
+        assert t.contains("AXRadioButton blood test one") && t.contains("AXRadioButton shared") && t.contains("AXRadioButton decoy")
+        assert !t.contains("Hold Get while locked") && !t.contains("Show share code") && t.contains("AXButton Help: ${app.system.Topic.Vault.title(w.s.words)}")
+
+        // The decoy: nothing yet, then what is put in it, and out again.
+        let (alone, weak) = (app.items_tests.id_of(w.s, "alone.example"), app.items_tests.id_of(w.s, "weak.example"))
+        assert w.press("decoy") == ""
+        w.settle()
+        assert w.s.pill == app.listing.DECOY && rows(w.s) == ""
+        let t = seen(mut w)
+        assert t.contains("AXStaticText Hold Get while locked to find only what the decoy shows.") && t.contains("AXStaticText None found") && t.contains("AXButton Help: ${app.system.Topic.Decoy.title(w.s.words)}")
+        w.send(.Decoy { id: alone.clone(), on: true })
+        w.settle()
+        assert rows(w.s) == "alone.example"
+        // The search is in the segment.
+        assert w.type_into("Search", "weak") == "" && rows(w.s) == ""
+        w.send(.Items { msg: .Files { on: false } })
+
+        // What others get.
+        w.send(.Items { msg: .Row { msg: .Share { id: weak.clone(), on: true } } })
+        w.settle()
+        assert w.press("shared") == ""
+        w.settle()
+        assert w.s.pill == app.listing.SHARED && rows(w.s) == "weak.example"
+        let t = seen(mut w)
+        assert t.contains("AXButton Show share code") && t.contains("AXHeading Shared with") && t.contains("Not shared with anyone yet") && t.contains("AXButton Help: ${app.system.Topic.Sharing.title(w.s.words)}")
+        // One more, while the segment is on: it comes into the list.
+        w.send(.Items { msg: .Row { msg: .Share { id: alone.clone(), on: true } } })
+        w.settle()
+        assert rows(w.s) == "alone.example weak.example"
+
+        // At every size, on each: what is over the list has its height, and the list its room.
+        for which in [app.listing.ALL, app.listing.SHARED, app.listing.DECOY] {
+            w.send(.Pill { which })
+            for size in app.walk.SIZES {
+                w.resize(size.0, size.1)
+                assert w.outside().is_empty() && app.layout.wrong(w) == ""
+                assert w.s.list_height() >= app.ROW && app.TOP + w.s.over_list() + w.s.list_height() <= size.1
+            }
+        }
+        // What stands under the pills is whole, over the list, in a window with room.
+        for (which, last) in [(app.listing.SHARED, "Not shared with anyone yet"), (app.listing.DECOY, "Hold Get while locked to find only what the decoy shows.")] {
+            w.send(.Pill { which })
+            w.resize(1000.0, 1000.0)
+            w.draw()
+            let r = app.layout.place(w, last) ?? ui.Rect { x: 0.0, y: 9999.0, w: 0.0, h: 0.0 }
+            let high = app.TOP + w.s.pills_high() + w.s.under_pills()
+            assert r.h > 0.0 && r.y + r.h <= high && app.TOP + w.s.over_list() >= high
+        }
+        w.send(.Pill { which: app.listing.ALL })
+        let over = w.s.over_list()
+        w.send(.Pill { which: app.listing.DECOY })
+        // None of it on the Files side; a number that is no segment does nothing; and the whole vault again.
+        w.send(.Items { msg: .Files { on: true } })
+        w.settle()
+        assert !seen(mut w).contains("AXRadioButton shared") && (over - w.s.over_list() - app.PILL_ROW).abs() < 0.5
+        w.send(.Items { msg: .Files { on: false } })
+        w.send(.Pill { which: 9 })
+        assert w.s.pill == app.listing.DECOY && w.press("blood test one") == ""
+        w.settle()
+        assert w.s.pill == app.listing.ALL && w.s.lines.len() == all
+        // Lock forgets it.
+        w.send(.Pill { which: app.listing.DECOY })
+        w.s.close()
+        assert w.s.pill == app.listing.ALL
+    }
+}

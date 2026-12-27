@@ -32,6 +32,8 @@ pub fn with_me_msg(mut s: App, m: app.sharing.Msg) -> bool {
         .WithMe => if s.open.there() && s.sharing.ship.is_some() {
             s.sharing.with_me_on = !s.sharing.with_me_on
             if s.sharing.with_me_on && s.sharing.with_me.is_none() && !s.sharing.with_me_opening { s.sharing.with_me_opening = true; s.todo.push(.Sharing { work: .WithMe }) }
+            // Off, it is this vault's list again, whichever segment was on before.
+            if s.pill != app.listing.ALL { s.pill = app.listing.ALL; s.anew() }
             fit_with_me(mut s)
         }
         _ => return false
@@ -151,18 +153,13 @@ fn save_to(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 // ---------------------------------------------------------------- with me
 
 const WITH_ME_ROW: f32 = 34.0
-/// The pill's row over the list: only with something shared.
-pub const PILL_ROW: f32 = 38.0
-
-fn draw_with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+/// "with me": its own capsule at the right end of the pills (`WithMePill`).
+fn with_me_pill(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.sharing.ship.is_none() { return }
     let on = s.sharing.with_me_on
-    v.row("pill", ui.Box { h: .Fixed { pt: PILL_ROW }, gap: 8.0, align: .Center, justify: .End, pad: ui.Insets.xy(16.0, 4.0) }) { mut v =>
-        if on { app.system.help_button(s, mut v, .Sharing, c) }
-        let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
-        v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
-        v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
-    }
+    let st = v.style(ui.Style { corners: .Capsule, border_w: 1.0, border: .Some(c.primary), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.primary }), font: app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM), pad: ui.Insets.xy(12.0, 5.0) })
+    v.button_box("do", s.t("with me"), .Hug, .Hug, st, .Sharing { msg: .WithMe })
+    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, s.t("with me"))
 }
 
 /// The names that the search leaves.
@@ -171,7 +168,7 @@ fn App.with_me_names(s: App) -> Vec<str> {
     let .Some(all) = s.sharing.with_me else { return [] }
     [n.clone() for n in all if q.is_empty() || n.lower().contains(q)]
 }
-fn App.with_me_high(s: App) -> f32 { std.num.max(s.list_height() - 90.0, 2.0 * WITH_ME_ROW) }
+fn App.with_me_high(s: App) -> f32 { std.num.max(s.list_height() - 90.0, WITH_ME_ROW) }
 
 /// The list of them in the window as that is now.
 pub fn fit_with_me(mut s: App) {

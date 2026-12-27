@@ -214,6 +214,13 @@ fn wrong(mut w: app.walk.Walk, name: str) -> Vec<str> {
     let secrets: Vec<str> = if name.ends_with("lines, revealed") { [NAME, OLD, "9317", "test key line"] } else if name.ends_with("revealed") { [NAME, OLD, "9317"] } else { [PASS, OLD, NAME, CARD, "4111 1111", "9317", "other pass 99", "test key line", "test phrase"] }
     // Settings names the vault, as the Swift does.
     if name == "Settings" || name == "Delete vault" || name == "Rename vault" { secrets.retain { x => x != NAME } }
+    // On the open list one segment is called by the vault's name, as in the Swift (VaultViews.swift:218), and nothing else is.
+    if w.s.screen == .Unlocked && w.s.path.is_empty() && secrets.contains(NAME) {
+        secrets.retain { x => x != NAME }
+        for n in app.a11y.read(mut w) {
+            for t in [n.label, n.value, n.help, n.tag] { if t.contains(NAME) && !(app.a11y.role(n.role) == "radio button" && t == NAME) { out.push("secret: a ${app.a11y.role(n.role)} says the vault's name") } }
+        }
+    }
     for f in app.a11y.faults(mut w, secrets) { if !out.contains(f) { out.push(f.clone()) } }
     for f in app.a11y.sheet_keys(mut w, name) { out.push(f.clone()) }
     out

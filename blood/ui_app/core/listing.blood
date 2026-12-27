@@ -43,20 +43,30 @@ fn read(b: [u8]) -> Option<Shown> {
     .Some(s)
 }
 
-/// What the list shows for a search, a sort and a kind. `used`: when entries were opened here.
-pub fn ask(index: u64, query: str, sort: u8, kind: u8, used: std.Map<str, u64>) -> Shown fails { app.call.Fault } {
+/// The segments over the list (`ListPill`), by the core's numbers.
+pub const ALL: u8 = 0
+pub const SHARED: u8 = 1
+pub const DECOY: u8 = 2
+
+/// What the list shows for a search, a sort and a kind. `used`: when entries were opened here. `only`: the entries of
+/// the segment `pill`; none for the whole vault.
+pub fn ask(index: u64, query: str, sort: u8, kind: u8, used: std.Map<str, u64>, pill: u8 = ALL, only: Vec<str> = []) -> Shown fails { app.call.Fault } {
+    let ids = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut ids, only)
+    let pick = if pill == ALL { 0u64 } else { app.call.made(|mut out| mac.list.vb_mac_entry_index_pick(index, ids, mut out))? }
+    defer app.call.end(pick)
     let q = std.bytes.Bytes.with_capacity(64 + query.len() + 80 * used.len())
     defer q.zeroize()
     mac.wire.put_text(mut q, query)
     q.push_byte(sort)
     q.push_byte(kind)
     q.push_byte(0)
-    // The Passwords side with its first segment.
+    // The Passwords side.
     q.push_byte(1)
-    q.push_byte(0)
+    q.push_byte(pill)
     q.push_u32_le(used.len().to_u32())
     used.for_each { (id: str, at: u64) -> () => mac.wire.put_text(mut q, id); q.push_u64_le(at) }
-    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, 0, mut out))?
+    let b = app.call.answer(65536, |mut out| mac.list.vb_mac_entry_index_view(index, q, pick, mut out))?
     defer b.zeroize()
     read(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "list" } }
 }
