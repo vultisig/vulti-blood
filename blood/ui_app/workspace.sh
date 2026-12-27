@@ -45,6 +45,9 @@ if [ "$(uname -s)" = Darwin ]; then
     # One module, one object: the exports' class is found by its name alone, and an archive gives only the objects that something asks for.
     xcrun swiftc -swift-version 5 -O -wmo -parse-as-library -target arm64-apple-macos15.0 -sdk "$(xcrun --show-sdk-path)" -module-name VultiKeys \
         -emit-library -static "$root/mac/ui-shell/keys/DeviceKeys.swift" "$root/mac/ui-shell/keys/Exchange.swift" -o "$to/shell/ui_keys/vendor/lib/libvulti_keys.a"
+    # The tests' driver, for every program that does not say it wants none (on_mac/by_words.blood).
+    xcrun clang -Oz -target arm64-apple-macos15.0 -c "$root/mac/ui-shell/keys/driver.c" -o "$to/driver.o"
+    xcrun ar rs "$to/shell/ui_keys/vendor/lib/libvulti_keys.a" "$to/driver.o" 2> /dev/null; rm "$to/driver.o"
 fi
 python3 - "$to/shell/ui_shell" <<'P'
 import re, sys

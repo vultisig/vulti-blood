@@ -1,0 +1,26 @@
+// In the place of core/by_words.blood in a Mac's workspace. The walks, the window over a test folder and all else that is the tests' own is behind one C name,
+// `vulti_app_words`. Whoever links the program says what that is:
+//   nothing said    mac/ui-shell/keys/driver.c, from the archive of the device keys: it calls `vulti_app_driver` here, and the driver is in the program
+//   app.sh          mac/ui-shell/keys/no_driver.c goes before it: nobody calls the driver, and the linker leaves it out
+// Both are linked from the same objects: what is tested is, function for function, what ships.
+namespace app
+
+const ALONE: str = "Vulti Blood Screens: it starts in its bundle, with nothing said to it"
+
+@target(os: "macos")
+extern service Words { priv fn said() -> i32 = "vulti_app_words" }
+
+/// Below 0: this program has no driver.
+fn by_words(_a: [str]) -> u8 needs { std.sys.Stdio, std.os.Libc, std.Unsafe } {
+    let code = provide { Words } { Words.said() }
+    if code < 0 { say(ALONE); return 2 }
+    code.to_u8()
+}
+
+@target(os: "macos")
+@c_fn("vulti_app_driver")
+pub fn driver() -> i32 {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        provide { std.Unsafe } { driven(std.os.args()).to_i32() }
+    }
+}

@@ -1,0 +1,4 @@
+// The program with something said to it: the tests' driver. In a Mac's workspace on_mac/by_words.blood stands here.
+namespace app
+
+fn by_words(a: [str]) -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } { driven(a) }
