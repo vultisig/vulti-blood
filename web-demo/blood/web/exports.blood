@@ -82,6 +82,8 @@ fn Dev.head(d: Dev, mut h: [u32]) {
     h[15] = if d.s.has_main { 1 } else { 0 }
     let f = d.win.focused()
     h[16] = if !f.is_none() { 1 } else { 0 }
+    h[27] = f.bits.to_u32()
+    h[28] = (f.bits >> 32).to_u32()
     if d.win.rect_of(f) is .Some(r) { h[17] = r.x.to_bits(); h[18] = r.y.to_bits(); h[19] = r.w.to_bits(); h[20] = r.h.to_bits() }
     // A key is being hidden in a picture: the page stands still for it.
     h[24] = if d.s.hiding { 1 } else { 0 }
@@ -214,7 +216,7 @@ pub fn vd_drop(w: u64, dev: u32, name: [u8]) -> u32 {
 @export("vd_lock")
 pub fn vd_lock(w: u64, dev: u32) { on_world(w, ()) { mut x => x.devs[dev.to_u64()].send(.Lock) } }
 
-/// The screen's name, then what a screen reader is told, a line for each: role, flags, x, y, w, h, text. SECRET as the screen is.
+/// The screen's name, then what a screen reader is told, a line for each: role, flags, x, y, w, h, number, name, value. SECRET as the screen is.
 @export("vd_tree")
 pub fn vd_tree(w: u64, dev: u32, mut out: [u8]) -> u32 {
     on_world(w, 0u32) { mut x =>
@@ -234,11 +236,10 @@ fn tree_of<M>(win: ui.Scene<M>, screen: str) -> str {
         let a = std.text.from_utf8_lossy(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()])
         let v = std.text.from_utf8_lossy(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()])
         let r = win.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: n.x, y: n.y, w: n.w, h: n.h }
-        let text = (if a.is_empty() || a == v { v } else if v.is_empty() { a } else { "$a / $v" }).replace("\n", " ")
-        out.push("${n.role}\t${n.flags}\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t${n.id}\t$text\n")
+        out.push("${n.role}\t${n.flags}\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t${n.id}\t${a.replace("\n", " ").replace("\t", " ")}\t${v.replace("\n", " ").replace("\t", " ")}\n")
     }
     // Where a finger brings up a keyboard.
-    for f in win.slab.v.fields { if !f.read_only { if win.rect_of(f.id) is .Some(r) { out.push("200\t0\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t0\t\n") } } }
+    for f in win.slab.v.fields { if !f.read_only { if win.rect_of(f.id) is .Some(r) { out.push("200\t0\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t${f.id.bits}\t\n") } } }
     out
 }
 

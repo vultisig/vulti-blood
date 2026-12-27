@@ -4,7 +4,7 @@
 
 Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`.
 
-**Built from** main at `deccb83` and the toolkit at `e63e3896`. No patch of the app is in it.
+**Built from** main at `6f09a73` and the toolkit at `e63e3896`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -35,11 +35,12 @@ The phone shows the **Mac** app's screens at 390 by 760 points, not the iPhone a
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 65 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Six visits:
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 81 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Seven visits:
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **By "Show me"**, all nine steps, wide and dark; and on a phone's screen (390 by 844, touch).
 - **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
+- **By what a screen reader has alone:** the page's real buttons and the keyboard, from Add vault to a login that arrives on the phone. The place is never lost, a field says its name and text, a secret holds dots, a switch says its state, what happens is told, Escape and Tab lead out.
 - **A key hidden in a picture**, and it is on the phone too. **Copy password:** on the clipboard for its minute, then gone.
 - In each: 10 requests while loading, all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
 
@@ -51,8 +52,8 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,141,601 bytes; gzip 3,165,352; **brotli 2,196,422** |
-| the seven files of the page | 63,739 bytes, 24,192 with gzip |
+| `demo.wasm` | 8,169,910 bytes; gzip 3,176,946; **brotli 2,205,586** |
+| the seven files of the page | 67,233 bytes, 25,361 with gzip |
 | page start to first picture of all three | 146 to 167 ms, 5 visits (no network in it) |
 | all three made and drawn anew | median 1.7 ms, 95 % 2.2, worst 3.1 |
 | that at each refresh, 3 s | 60 frames a second |
@@ -62,7 +63,7 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 54 s here, beside another visit. The app shows its progress, 20 frames a second. The Mac needed 5 s (`screens-mac.md`).
+- A key in a picture: 41 and 54 s here, beside another visit. The app shows its progress, 20 frames a second. The Mac needed 5 s (`screens-mac.md`).
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -78,13 +79,13 @@ Not changed here, and in main's source at the time of the build. **No picture of
 | 1. Locked home: neither the Get field's hint nor what is typed is seen | `way_in.blood:62`, `get_field`: no `h`, so the toolkit's 34 points, less 18 above and 18 below. The text's box in the record is 0 high and its clip empty, and the Metal host leaves out a text whose box is not over 1 high (`metal_mac.m:3736`). The Swift's text there is 20 high, its Get button 60 (`frames/home-locked.tsv`) |
 | 2. The same page: Get, disabled, has no capsule | `look.button` makes it with `text_box`; the toolkit paints no ground for a text (`gpu/encode.blood`, `has_surface`) |
 | 3. The list's round Add button has no plus | `list.blood:79`: the button is `overlay`, the sign is not. The Metal host draws all that is not overlay in a pass before it (`encode_frame_passes`), as the demo does |
-| 4. An entry's page: "Shared" twice, over itself | `sharing.blood:81`, `share_switch`: a clear colour is set round the switch, but the toolkit's switch writes its name in its own colour |
+| 4. An entry's page: "Shared" twice, over itself | MENDED in main by `786e740`, and in this build |
 
 Sent to the sessions whose files they are. Mended there, they go with the next build.
 
 ## Not checked
 
-A screen reader (each device has its controls as real buttons beside the canvas, not tried with one), input methods, slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
+A real screen reader (the seven faults of `a11y.md` are mended, and looked at by the page's tree alone), input methods, slow networks, languages but English, a 3-device vault, files and notes beyond opening their pages.
 
 ## Needs a Mac
 

@@ -79,7 +79,7 @@ export async function start(module, copy) {
       const w = new Uint32Array(e.memory.buffer, h, 32).slice(), r = new Float32Array(w.buffer)
       d.flags = w[7]; d.due = d.flags & 2 ? (w[8] + w[9] * 4294967296) / 1e6 : 0
       d.open = !!w[12]; d.entries = w[13]; d.code = !!w[14]; d.vault = !!w[15]
-      d.focus = w[16] ? { x: r[17], y: r[18], w: r[19], h: r[20], field: !!w[22] } : null
+      d.focus = w[16] ? { x: r[17], y: r[18], w: r[19], h: r[20], field: !!w[22], id: BigInt(w[28]) << 32n | BigInt(w[27]) } : null
       if (w[23]) d.ontouch?.()
       d.hiding = !!w[24]
       if (w[26] && !d.away) { d.away = true; setTimeout(() => d.onaway?.(e.memory.buffer.slice(0), world), 0) }
@@ -155,7 +155,7 @@ export async function start(module, copy) {
         let n = e.vd_tree(world, id, block('tree', 1 << 16), 1 << 16)
         if (n > 1 << 16) { const m = n; n = Math.min(m, e.vd_tree(world, id, block('tree', m), m)) }
         const [screen, ...rest] = dec.decode(new Uint8Array(e.memory.buffer, block('tree', 1), n)).split('\n')
-        return { screen, nodes: lines(rest).map(l => { const p = l.split('\t'); return { role: +p[0], flags: +p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]), text: p.slice(7).join('\t') } }), fields: rest.filter(l => l.startsWith('200\t')).map(l => l.split('\t').slice(2, 6).map(Number)) }
+        return { screen, nodes: lines(rest).map(l => { const p = l.split('\t'); return { role: +p[0], flags: +p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]), name: p[7], value: p[8], text: !p[7] || p[7] === p[8] ? p[8] : p[8] ? p[7] + ' / ' + p[8] : p[7] } }), fields: rest.filter(l => l.startsWith('200\t')).map(l => l.split('\t')).map(p => ({ x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]) })) }
       },
       stop() { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
     })

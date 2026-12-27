@@ -102,10 +102,23 @@ const NAMED = { undo: 'z', cut: 'x', copy: 'c', selectAll: 'a' }
 
 function hands(d) {
   const { screen } = d
-  // What a visitor types goes into a field nobody sees: so a phone shows its keyboard, and an input method works.
-  const pen = screen.querySelector('textarea') || screen.appendChild(document.createElement('textarea'))
-  pen.setAttribute('aria-label', d.key + ' keyboard'); pen.autocapitalize = 'off'; pen.autocomplete = 'off'; pen.spellcheck = false; pen.setAttribute('autocorrect', 'off')
+  // What a visitor types goes into a box nobody sees: so a phone shows its keyboard, and an input method works. For who listens it is
+  // the field that has the cursor: its name, what is in it, and whether it is a secret (`match`).
+  const pen = screen.querySelector('input') || screen.appendChild(document.createElement('input'))
+  pen.autocapitalize = 'off'; pen.autocomplete = 'off'; pen.spellcheck = false; pen.setAttribute('autocorrect', 'off')
+  pen.type = 'text'; pen.value = ''
   pen.tabIndex = d.key === 'watch' ? -1 : 0
+  // Nothing is typed on the watch.
+  if (d.key === 'watch') pen.setAttribute('aria-hidden', 'true'); else pen.setAttribute('aria-describedby', 'wayout')
+  d.pen = pen
+  d.match = () => {
+    if (composing || d.key === 'watch') return
+    const n = d.focus?.field && d.said.nodes.find(n => n.id === d.focus.id), type = n?.role === 72 ? 'password' : 'text'
+    const label = n ? `${n.name || n.value}, ${d.key}` : `Keys for the ${d.key}`, value = n && n.name ? n.value : ''
+    if (pen.type !== type) pen.type = type
+    if (pen.getAttribute('aria-label') !== label) pen.setAttribute('aria-label', label)
+    if (pen.value !== value) { pen.value = value; if (document.activeElement === pen) pen.setSelectionRange(value.length, value.length) }
+  }
   const at = e => { const r = screen.getBoundingClientRect(); return [(e.clientX - r.left) * d.width / r.width, (e.clientY - r.top) * d.height / r.height] }
   let down = null, scrolling = false, composing = false
   const place = () => {
@@ -140,8 +153,10 @@ function hands(d) {
     down = null
     if (scrolling) return
     // On a touch screen the keyboard comes only for a field, and only at once: before the worker has answered.
-    const mouse = e.pointerType === 'mouse', field = d.said.fields.some(([x, y, w, h]) => p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h)
-    if (mouse || field) pen.focus({ preventScroll: true }); else pen.blur()
+    const mouse = e.pointerType === 'mouse', field = d.said.fields.find(f => p[0] >= f.x && p[0] <= f.x + f.w && p[1] >= f.y && p[1] <= f.y + f.h)
+    if (field) pen.type = d.said.nodes.some(n => n.id === field.id && n.role === 72) ? 'password' : 'text'
+    if (d.key === 'watch') document.activeElement?.blur()
+    else if (mouse || field) pen.focus({ preventScroll: true }); else pen.blur()
     d.point(EV.up, ...p).then(place)
     if (!mouse) d.step(EV.move, 0, -160, -160)
   }
@@ -167,16 +182,15 @@ function hands(d) {
     if (cmd && !e.altKey && ['a', 'c', 'x', 'z', 'f', 'n', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); send(e.key.toLowerCase().charCodeAt(0), mods) }
   }
   pen.oncompositionstart = () => { composing = true }
-  pen.oncompositionend = e => { composing = false; if (e.data) d.type(e.data); pen.value = ''; look() }
+  pen.oncompositionend = e => { composing = false; if (e.data) d.type(e.data); d.match() }
   pen.oninput = e => {
-    if (composing) return
+    if (composing || e.isComposing) return
     // A phone's keyboard says "delete" without a key.
     if (e.inputType === 'deleteContentBackward') send(127, 0)
     else if (e.inputType === 'insertLineBreak') send(13, 0)
-    else for (const c of pen.value) c === ' ' ? d.step(EV.key, 0, 32) : d.type(c)
-    pen.value = ' '; pen.setSelectionRange(1, 1)
-    if (e.inputType !== 'deleteContentBackward') pen.value = ''
-    look()
+    else for (const c of e.data || '') c === ' ' ? d.step(EV.key, 0, 32) : d.type(c)
+    // Of a secret not even the last character stays here.
+    if (pen.type === 'password') pen.value = pen.value.replace(/[^•]/gu, '•')
   }
   pen.onpaste = e => { e.preventDefault(); const t = e.clipboardData.getData('text/plain'); if (t) d.type(t); look() }
 }
@@ -197,12 +211,20 @@ async function copied(d, text, ms) {
   try { await navigator.clipboard.writeText(''); note(d, 'Taken off the clipboard', 1600) } catch {}
 }
 
+/// What happened, for who listens: one place that is always there, and only its words change.
+let news = [], newsAt = 0
+function tell(text) {
+  news.push(text)
+  newsAt ||= setTimeout(() => { $('news').textContent = news.join('. '); news = []; newsAt = 0 }, 120)
+}
+
 /// The page's own words and buttons stand under a device, never on its screen.
 const under = d => d.box.querySelector('.under')
 function note(d, text, ms, picture) {
   d.box.querySelector('span.note')?.remove()
   const n = document.createElement('span')
-  n.className = 'note'; n.setAttribute('role', 'status')
+  n.className = 'note'
+  tell(`${d.key[0].toUpperCase() + d.key.slice(1)}: ${text}`)
   if (picture) n.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${picture}</svg>`
   n.append(text)
   under(d).append(n)
@@ -333,6 +355,7 @@ function learn() {
   // The vault is open on both, and its list is what they show.
   if (l.at === 'unlocked' && p.at === 'unlocked') seen.opened = true
   if (w.open) seen.watch = true
+  for (const d of [l, p]) { if (d.entries > (d.heard || 0)) tell(`${d.key === 'phone' ? 'Phone' : 'Laptop'}: ${d.entries} ${d.entries === 1 ? 'entry' : 'entries'}`); d.heard = d.entries }
   seen.logins = Math.max(seen.logins || 0, l.entries, p.entries)
   if (/Search \/ ./.test(ls + '\n' + ps)) seen.searched = true
   if (seen.logins && !l.open && /Copy password/.test(ls) && lt.screen === 'locked') seen.got = true
@@ -355,9 +378,10 @@ function look() {
   if (key !== drawn) {
     drawn = key
     $('count').textContent = i < STEPS.length ? `Step ${i + 1} of ${STEPS.length}` : 'Done'
-    $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; return l }))
+    $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; l.append(Object.assign(document.createElement('span'), { className: 'heard', textContent: x.title + (n < i ? ', done' : '') })); if (n === i) l.setAttribute('aria-current', 'step'); return l }))
     $('title').textContent = s.title
     $('say').innerHTML = s.say
+    if (guiding && !busy) tell(`${$('count').textContent}: ${s.title}. ${$('say').textContent}`)
     $('show').hidden = !s.show
     $('show').disabled = busy
     $('show').textContent = busy ? 'Showing…' : 'Show me'
@@ -372,26 +396,42 @@ function front(id) {
   for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.to === id); b.setAttribute('aria-pressed', b.dataset.to === id) }
   for (const x of ['laptop', 'phone', 'watch']) $(x).classList.toggle('front', x === id)
 }
-/// What the screens say, for who cannot see them: each device's controls as real buttons, beside its picture.
+/// What the screens say, for who cannot see them: each device's controls as real ones, beside its picture, with their states.
 function read() {
   for (const id in all) {
-    const d = all[id], box = d.box.querySelector('.reader') || d.box.appendChild(Object.assign(document.createElement('div'), { className: 'reader' }))
-    const { nodes } = d.tree(), key = nodes.map(n => n.id + n.text).join()
-    if (box.dataset.key === key) continue
-    box.dataset.key = key
-    const held = document.activeElement?.dataset?.node
+    const d = all[id], box = d.box.querySelector('.reader') || d.box.appendChild(Object.assign(document.createElement('div'), { className: 'reader', tabIndex: -1 }))
+    d.match?.()
+    const nodes = d.tree().nodes.filter(n => n.text), key = nodes.map(n => [n.id, n.role, n.flags, n.text]).join('\n')
+    if (d.read === key && box.childNodes.length) continue
+    d.read = key
+    const held = box.contains(document.activeElement) && document.activeElement !== box ? document.activeElement.dataset.node : null, had = box.contains(document.activeElement)
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', id + ' screen')
-    box.replaceChildren(...nodes.filter(n => n.text).map(n => {
-      const e = document.createElement(PRESS.has(n.role) || FIELD.has(n.role) ? 'button' : n.role === 5 ? 'h3' : 'p')
-      e.textContent = n.text
-      if (e.tagName === 'BUTTON') {
-        e.type = 'button'; e.tabIndex = -1; e.disabled = !!(n.flags & 8); e.dataset.node = id + n.id
-        e.onclick = () => { d.act(n.id, FIELD.has(n.role)); if (FIELD.has(n.role)) d.screen.querySelector('textarea').focus({ preventScroll: true }); look() }
-      }
-      return e
-    }))
-    if (held) box.querySelector(`[data-node="${held}"]`)?.focus({ preventScroll: true })
+    box.replaceChildren(...nodes.map(n => part(d, n)))
+    if (!had) continue
+    // What was pressed is still there; or its screen has gone, and the place is where the app has its cursor, or the new screen's name.
+    const same = held && box.querySelector(`[data-node="${held}"]:not(:disabled)`)
+    ;(same || (d.focus?.field && d.pen) || box.querySelector('h3') || box).focus({ preventScroll: true })
   }
+}
+function part(d, n) {
+  const field = FIELD.has(n.role), e = document.createElement(PRESS.has(n.role) || field ? 'button' : n.role === 5 ? 'h3' : 'p')
+  e.textContent = field ? n.name || n.value : n.text
+  e.dataset.node = d.key + n.id
+  e.tabIndex = -1
+  if (e.tagName !== 'BUTTON') { if (n.role !== 5) e.removeAttribute('tabindex'); return e }
+  const on = String(!!(n.flags & 5))
+  e.type = 'button'; e.disabled = !!(n.flags & 8)
+  if (n.role === 9 || n.role === 65) { e.setAttribute('role', n.role === 9 ? 'switch' : 'checkbox'); e.setAttribute('aria-checked', String(!!(n.flags & 1))) }
+  else if (n.role === 12) { e.setAttribute('role', 'radio'); e.setAttribute('aria-checked', on) }
+  else if (n.role === 66 || n.flags & 16) e.setAttribute('aria-pressed', on)
+  if (n.role === 73) { e.setAttribute('aria-haspopup', 'menu'); e.setAttribute('aria-expanded', String(!!(n.flags & 2))) }
+  if (field) e.setAttribute('aria-description', n.name && n.value ? 'field, ' + (n.role === 72 ? 'filled in' : n.value) : 'field, empty')
+  e.onclick = () => {
+    const done = d.act(n.id, field)
+    if (field) { d.pen.type = n.role === 72 ? 'password' : 'text'; d.pen.focus({ preventScroll: true }) }
+    done.then(look)
+  }
+  return e
 }
 
 $('show').onclick = async () => {

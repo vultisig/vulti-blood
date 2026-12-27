@@ -115,7 +115,7 @@ async function byHand(t) {
 async function byFinger(t) {
   const { p, click, type, until, dev, shot } = t
   const to = d => p.tap(`#tabs [data-to=${d}]`)
-  const focused = () => p.evaluate(() => document.activeElement?.tagName === 'TEXTAREA')
+  const focused = () => p.evaluate(() => document.activeElement?.tagName === 'INPUT')
   await click('laptop', 'Add vault'); check('no keyboard for a button', !await focused())
   await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); check('the keyboard for a field', await focused())
   await type('Tap'); await click('laptop', 'Vault name again'); await type('Tap'); await click('laptop', 'Create vault')
@@ -125,7 +125,7 @@ async function byFinger(t) {
   await to('phone'); await click('phone', 'Settings'); await until('phone', 'SSH agent')
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
-  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = 600, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
+  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 60, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
   const was = await top()
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
@@ -133,6 +133,30 @@ async function byFinger(t) {
   await p.waitForTimeout(500)
   check('a swipe moves the page on the phone', await top() < was - 100, `${was} to ${await top()}`)
   await shot('settings')
+}
+
+/// By what a screen reader has alone: the page's own buttons and the keyboard, no point on a canvas. Asked for by reports/web/a11y.md.
+async function byReader(t) {
+  const { p, until } = t, where = () => p.evaluate(() => { const a = document.activeElement; return { body: a === document.body, tag: a.tagName, type: a.type, name: a.getAttribute('aria-label') || a.textContent, value: a.value } })
+  const lost = [], find = (d, text) => p.locator(`#${d} .reader`).locator('button:not([disabled])', { hasText: text }).first()
+  const press = async (d, text) => { const b = find(d, text); await b.waitFor({ state: 'attached', timeout: 15000 }); await b.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(500); if ((await where()).body) lost.push(text) }
+  await press('laptop', 'Add vault'); await press('laptop', 'This computer, a phone')
+  await press('laptop', 'Vault name'); let at = await where()
+  check('the box has the field\'s name', at.tag === 'INPUT' && at.name === 'Vault name, laptop', at.name); check('and is one for a secret', at.type === 'password')
+  await p.keyboard.type('Read'); await p.waitForTimeout(400); at = await where(); check('which holds dots alone', /^•*$/.test(at.value), at.value)
+  await press('laptop', 'Vault name again'); await p.keyboard.type('Read'); await p.waitForTimeout(300)
+  await press('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code)
+  await p.locator('#phone .under button').focus(); await p.keyboard.press('Enter'); await until('phone', 'emergency key')
+  for (const d of ['phone', 'laptop']) { await press(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
+  await press('laptop', /^Add$/); await press('laptop', 'Login'); await press('laptop', 'Site'); await p.keyboard.type('reader.example'); await p.waitForTimeout(400)
+  at = await where(); check('a plain field says its name and its text', at.name.startsWith('Site') && at.value === 'reader.example' && at.type === 'text', JSON.stringify(at))
+  const quick = p.locator('#laptop .reader [role=switch]', { hasText: 'Quick access' }), was = await quick.getAttribute('aria-checked')
+  await press('laptop', 'Quick access'); check('a switch says its state, and that it changed', ['true', 'false'].includes(was) && await quick.getAttribute('aria-checked') !== was, `${was} to ${await quick.getAttribute('aria-checked')}`)
+  await press('laptop', 'Username'); await p.keyboard.type('ada'); await press('laptop', 'Generate password'); await press('laptop', /^Save$/); await until('phone', 'reader.example'); await p.waitForTimeout(500)
+  check('what arrives is told', /Phone: 1 entry/.test(await p.textContent('#news')), await p.textContent('#news'))
+  check('the place was never lost', !lost.length, lost.join(', '))
+  await press('laptop', 'Search'); await p.keyboard.press('Escape'); await p.keyboard.press('Tab'); at = await where(); check('Escape, then Tab, leaves the laptop', !/laptop/.test(at.name) && !at.body, at.name)
+  check('the steps say which are done', await p.locator('#dots li[aria-current=step]').count() === 1 && /, done/.test(await p.textContent('#dots')))
 }
 
 /// The long one: a key hidden in a picture. The page and the app go on meanwhile.
@@ -188,6 +212,7 @@ async function guided(t) {
   const all = [
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
+    () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
