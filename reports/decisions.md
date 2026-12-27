@@ -714,3 +714,13 @@ armeabi-v7a through the fork, following upstream's work on that
 target). Its Kotlin screens may stay, as the Apple Watch's Swift ones
 (decision 58). Decision 54's bar holds: faster than the Rust for the
 same target.
+
+## 66. iroh back in every app (2026-12-27)
+
+The owner: "make sure iroh option is put back in all apps". So decision
+58's "remove iroh" holds only until the Blood port (decision 64) is
+proven: then iroh returns as the second way beside tailcat in every
+app that had it (Mac, iOS, Android, Linux, Windows), with what the
+released app shows of it (the joined address, Settings' switch). No
+Rust iroh comes back: the Blood port or nothing. Lost meanwhile: as
+`reports/net/without-iroh.md` says.
