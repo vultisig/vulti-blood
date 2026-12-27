@@ -41,7 +41,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 
 - Seven kinds: no name; no role; read twice; never reached by Tab; Tab out of order; a secret's text or a run of dots that is not one of the Swift's fixed ones; the start, Return and Escape. And 90 lines
   of the Swift's.
-- 34 wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
+- 39 wrong copies of the screens, each caught (`tests/a11y_broken.sh`).
 - **Order:** Tab follows the order of reading on all screens.
 - **Not looked at:** photos, a file's page, the note editor, the scanner, Inbox, asks for a code: not on main. English alone. What macOS makes of the tree is for the Mac.
 - A secret revealed on purpose is spoken, as in the Swift.

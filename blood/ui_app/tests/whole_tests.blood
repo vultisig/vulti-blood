@@ -148,6 +148,8 @@ fn items_whole(all: Vec<(str, str, bool)>) needs { app.device.Disk, app.device.K
                 w.s.items.report_due = false
                 w.s.quick_of = w.s.open.version
                 app.work(mut w.s)
+                // What this device used goes into the vault after it, as a save of its own.
+                w.s.settle()
                 assert !w.s.saving()
                 assert w.s.sheet == .None && w.s.error == ""
             } else { w.send(.Cancel) }

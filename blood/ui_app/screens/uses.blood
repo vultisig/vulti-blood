@@ -15,7 +15,7 @@ fn use_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look.In
             }
             app.look.rule(mut v, "r", c)
         } }
-        plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c)
+        app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.soft)
     }
 }
 

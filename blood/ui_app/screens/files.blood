@@ -37,7 +37,7 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
         }
         if !e.notes.is_empty() { app.look.section(mut v, "notes", "", c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
         shared_section(s, mut v, e.id, c)
-        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => app.look.wrap(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), app.look.BODY, c.soft) } }
+        if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.soft) } }
         app.look.section(mut v, "where", "", c) { mut v =>
             if here { plain_row(mut v, "here", s.t("On this device"), "", c) }
             else {

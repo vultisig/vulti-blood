@@ -269,6 +269,11 @@ pub struct App {
     big: bool = false
     /// The uses of the entry whose page is up, by its id.
     uses: Option<(str, app.uses.Uses)> = .None
+    /// This device's own uses, as they were last written into the open vault.
+    own_uses: app.uses.Mine = app.uses.Mine {}
+    /// When each entry was last used before it was opened now, 0 for never; and that in words, for the page that is up.
+    used_before: std.Map<str, u64> = std.Map.new()
+    used_said: Option<(str, str)> = .None
     has_main: bool = false
     main_one: bool = false
     open: app.session.Open
@@ -493,6 +498,9 @@ pub fn App.close(mut s: App) {
     s.let_go(s.memo)
     s.memo = 0
     s.quick_of = 0
+    s.own_uses = app.uses.Mine {}
+    s.used_before = std.Map.new()
+    s.used_said = .None
     s.by_key = false
     s.let_go(s.key_share)
     s.key_share = 0
@@ -604,6 +612,25 @@ pub fn App.fill(mut s: App) {
     app.items.filled(mut s)
     app.sharing.filled(mut s)
     app.system.filled(mut s)
+}
+
+/// An entry opened, added or changed here (`AppModel.noteUsed`, AppModel.swift:2060 to 2076). Coming back to its page a
+/// minute later keeps the use that is shown.
+fn App.use_now(mut s: App, id: str) {
+    let before = s.open.stored.recent.lookup(id) ?? 0
+    for u in s.open.contents.last_used { if u.0 == id { before = std.num.max(before, u.1) } }
+    if s.used_before.lookup(id).is_none() || before + 60 < s.now { s.used_before.insert(id.clone(), before); s.used_said = .None }
+    s.open.note_used(id, s.now)
+}
+
+/// "Added 2 Dec 2026 · Last used today 14:05" (`Dates.addedAndUsed`, EntryList.swift:516).
+fn App.added_and_used(s: App, e: vault.entry.Entry) -> str {
+    let out = if e.created_at > 0 { s.words.with("Added {0}", [s.words.day(e.created_at)]) } else { "" }
+    if s.used_said is .Some(u) { if u.0 == e.id && !u.1.is_empty() {
+        if !out.is_empty() { out.push(" · ") }
+        out.push(s.words.with("Last used {0}", [u.1.clone()]))
+    } }
+    out
 }
 
 /// The uses of the login whose page is up: read once for a page, not for each frame.
@@ -856,7 +883,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {
             if s.entry(id).is_none() { return }
-            s.open.note_used(id, s.now)
+            s.use_now(id)
             s.hide()
             s.path.push(.Entry { id })
             s.fill()

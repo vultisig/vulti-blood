@@ -68,7 +68,9 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
         s.flow = was
     }
     if !s.saving() {
-        s.keep_quick()
+        s.say_used()
+    s.share_uses()
+    s.keep_quick()
         app.sharing.tend(mut s)
         s.tell()
     }
@@ -89,14 +91,44 @@ fn App.trouble(mut s: App, e: app.call.Fault) {
 }
 
 /// Whether something may come that rings no bell, or the next turn has work: the loop looks often then. Jobs ring (`serve`).
-pub fn App.polls(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.polls(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.flow.on() || !s.left.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
 
 /// Whether a tick is a turn of `work`: something may come, or the locked device's activity is to be read some seconds after an
 /// unlock (`app.system.box_waits`, whose timer ticks once a second until it is).
 pub fn App.looks(s: App) -> bool { s.waits() || app.system.box_waits(s) }
 
 /// Whether something may come without a key pressed.
-pub fn App.waits(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+pub fn App.waits(s: App) -> bool { (s.own.wait && s.own.again_at != 0) || !s.todo.is_empty() || s.heeding || s.items.report_due || s.quick_due() || s.uses_due() || s.flow.on() || !s.left.is_empty() || !s.running.is_empty() || !s.jobs.is_empty() || !s.asks.is_empty() || app.sharing.waits(s) || app.system.waits(s) }
+
+fn App.uses_due(s: App) -> bool { s.open.there() && !s.saving() && (s.own_uses.of != s.open.unlocked || s.own_uses.seen != s.open.version) }
+
+/// This device's own uses into the vault, for its other devices (`shareRecent`): after an entry was opened or saved here,
+/// and after each change of what the vault holds. Beside the window; one that cannot be written is nobody's trouble.
+fn App.share_uses(mut s: App) {
+    if !s.uses_due() { return }
+    if s.own_uses.of != s.open.unlocked { s.own_uses = app.uses.Mine { of: s.open.unlocked } }
+    s.own_uses.seen = s.open.version
+    let m = std.mem.replace(mut s.own_uses, app.uses.Mine {})
+    let all = app.uses.plan(mut m, s.open.contents, s.open.stored.recent, s.open.stored.device, s.now)
+    s.own_uses = m
+    if !all.is_empty() { s.change(all, .Told { n: 0 }) }
+}
+
+/// "today 14:05", "yesterday 09:30", or the day and time, as the system says them (`Dates.lastUsed`, EntryList.swift:524).
+fn App.say_used(mut s: App) needs { app.host.Host } {
+    let id = if s.uses is .Some(u) { u.0.clone() } else { return }
+    if s.used_said is .Some(u) { if u.0 == id { return } }
+    let at = s.used_before.lookup(id) ?? 0
+    let said = ""
+    if at > 0 {
+        let time = app.host.Host.now(.Time { at: at.to_i64() }).text()
+        let d = day_of(at)
+        said = if d == day_of(s.now) { s.words.with("today {0}", [time]) } else if s.now > 86400 && d == day_of(s.now - 86400) { s.words.with("yesterday {0}", [time]) }
+            else { app.host.Host.now(.DayAndTime { at: at.to_i64() }).text() }
+    }
+    s.used_said = .Some((id, said))
+}
+fn day_of(at: u64) -> str needs { app.host.Host } { app.host.Host.now(.Day { at: at.to_i64() }).text() }
 
 fn App.quick_due(s: App) -> bool { s.open.there() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
 

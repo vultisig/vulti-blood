@@ -33,3 +33,8 @@ the page's uses are those of before~app/state.blood~s/^    s.count_uses()$//~app
 the full screen code stays with another screen~app/state.blood~s/^    if s.screen != .EmergencyKey { s.big = false }$//~app.uses_tests
 Escape leaves the key screen under its code~app/screens/way_in.blood~/^            v.key(.Escape, ui.Mods {}, .Big/d~app.uses_tests
 How to import leaves the menu open~app/groups/system.blood~s/{ s.menu = 0; s.system.help.open/{ s.system.help.open/~app.uses_tests
+own uses: written at every opening~app/core/uses.blood~s/&& newer\[0\].1 < top.1 + AGAIN_AFTER {/\&\& false {/~own uses
+own uses: the other devices' are forgotten~app/core/uses.blood~s/^    for u in c.last_used { if (known.lookup.*$//~own uses
+own uses: written again until the save is back~app/core/uses.blood~s/^        m.history = .Some(e.notes.clone())$//~own uses
+own uses: never written~app/work.blood~s/^    s.share_uses()$//~a login opened is counted
+the page says the use that opened it~app/state.blood~s/{ s.used_before.insert(id.clone(), before); s.used_said = .None }/{ s.used_before.insert(id.clone(), s.now); s.used_said = .None }/~when a login was used before
