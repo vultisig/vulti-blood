@@ -4,5 +4,9 @@ parse_code_transfer|mac/codes.blood|s/b.push_u32_le(c.batch_index)/b.push_u32_le
 parse_code_export|mac/codes.blood|s/.Counter => 0, .OtherKind => 1/.Counter => 0, .OtherKind => 0/
 plan_code_import|mac/codes.blood|s/sites.rules.site_of_login(all\[k\].host)/.Some(all[k].host.clone())/
 plan_code_import|mac/codes.blood|s/sites.rules.normalize_host(c.issuer)?/sites.rules.normalize_host("")?/
-logins_csv|mac/codes.blood|s/passkey: all\[k\].passkey.is_some(), item/passkey: false, item/
+logins_csv|mac/codes.blood|s/passkey: x.passkey.is_some(), item: x.item.is_some()/passkey: x.passkey.is_some(), item: false/
 logins_csv|mac/codes.blood|s/piece: t.piece, fixed: t.fixed/piece: 0, fixed: t.fixed/
+# The rows of the CSV are made some at a time: the names of the columns before each, a row lost between two, a frame with more behind it.
+logins_csv|mac/codes.blood|s/        let from: u64 = if k == 0 { 0 } else { head }/        let from: u64 = 0/;s/long = long + t.len() - head/long = long + t.len()/
+logins_csv|mac/codes.blood|s/        left = left - some$/        left = left - std.num.min(left, some + 1)/
+logins_csv|mac/codes.blood|s/if left == 0 { return i.done() }/if left == 0 { return true }/

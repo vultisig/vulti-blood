@@ -47,6 +47,17 @@ fn csv(all: Vec<Entry>) {
     case("logins_csv", &[&f], &[], Some(F::default().s(&logins_csv(all)).0));
 }
 
+/// More logins than the library takes at a time (32), and frames that go wrong after the first of them.
+fn long_csv(r: &mut Rng) {
+    for n in [0u64, 1, 31, 32, 33, 63, 64, 65, 66, 97, 200] {
+        let all: Vec<Entry> = (0..n).map(|_| entry(r)).collect();
+        let f = F::default().entries(&all).0;
+        csv(all);
+        case("logins_csv", &[&[&f[..], &[0]].concat()], &[], None);
+        if n > 0 { case("logins_csv", &[&f[..f.len() - 1]], &[], None); }
+    }
+}
+
 pub fn cases(r: &mut Rng, scale: u64) {
     let kept = kept();
     assert!(kept.len() > 1000, "{} vectors", kept.len());
@@ -82,4 +93,5 @@ pub fn cases(r: &mut Rng, scale: u64) {
         for e in &mut all { if r.chance(2) { e.item = None; e.file = None; e.deleted = false; } if r.chance(5) { e.notes = some_text(r).repeat(3); } }
         csv(all);
     }
+    long_csv(r);
 }

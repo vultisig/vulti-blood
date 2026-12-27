@@ -5,6 +5,7 @@
 namespace mac.codes
 
 const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
 const OTHER: u8 = 3
 
 fn text(b: [u8]) -> Option<str> {
@@ -152,32 +153,72 @@ pub fn vb_mac_plan_code_import(entries_in: [u8], codes_in: [u8], mut out: [u8]) 
 /// SECRET: every password is readable in it.
 @export("vb_mac_logins_csv")
 pub fn vb_mac_logins_csv(entries_in: [u8], mut out: [u8]) -> i32 {
-    let .Some(all) = entries(entries_in) else { return NONE }
-    defer mac.wire.wipe_all(mut all)
-    let list: Vec<csv.entry.Entry> = Vec.with_capacity(all.len())
-    for k in 0..all.len() {
-        // Taken, not copied: `list` is wiped below.
+    // Each text begins with the names of the columns; all but the first go without.
+    let head = csv.logins_csv([]).len()
+    let texts: Vec<std.bytes.Bytes> = []
+    let n = if csvs(entries_in, mut texts) { put_together(texts, head, mut out) } else { NONE }
+    for t in mut texts { t.zeroize() }
+    n
+}
+
+/// The CSV of all entries, some at a time, so that the blocks of the last ones are used again.
+fn csvs(frame: [u8], mut texts: Vec<std.bytes.Bytes>) -> bool {
+    let i = mac.wire.In.new(frame)
+    let .Some(left) = i.count(71) else { return false }
+    loop {
+        let some = std.num.min(left, TOGETHER)
+        let .Some(t) = csv_of(mut i, some) else { return false }
+        texts.push(move t)
+        left = left - some
+        if left == 0 { return i.done() }
+    }
+}
+
+fn put_together(texts: [std.bytes.Bytes], head: u64, mut out: [u8]) -> i32 {
+    let long: u64 = head
+    for t in texts { long = long + t.len() - head }
+    if out.len() < 4 + long { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, long.to_u32())
+    let at: u64 = 4
+    for k in 0..texts.len() {
+        let from: u64 = if k == 0 { 0 } else { head }
+        let t = texts[k].view_of()
+        let _ = std.slice.copy_bytes(mut out[at..], t[from..])
+        at = at + t.len() - from
+    }
+    at.to_i32()
+}
+
+const TOGETHER: u64 = 32
+
+/// The CSV of the next `n` entries; `.None` when the frame is no good.
+fn csv_of(mut i: mac.wire.In, n: u64) -> Option<std.bytes.Bytes> {
+    let list: Vec<csv.entry.Entry> = Vec.with_capacity(n)
+    let t = if rows_of(mut i, n, mut list) { .Some(csv.logins_csv(list)) } else { .None }
+    for e in mut list { e.zeroize() }
+    t
+}
+
+fn rows_of(mut i: mac.wire.In, n: u64, mut list: Vec<csv.entry.Entry>) -> bool {
+    for _ in 0..n {
+        let .Some(x) = i.entry() else { return false }
+        defer mac.wire.wipe(mut x)
+        // Taken, not copied: `list` is wiped by the caller.
         let e = csv.entry.Entry {
-            host: all[k].host.clone(), username: all[k].username.clone(), password: std.mem.take(mut all[k].password), notes: std.mem.take(mut all[k].notes)
-            deleted: all[k].deleted, file: all[k].file.is_some(), totp: .None, passkey: all[k].passkey.is_some(), item: all[k].item.is_some()
-            login_url: all[k].login_url.clone()
+            host: std.mem.take(mut x.host), username: std.mem.take(mut x.username), password: std.mem.take(mut x.password), notes: std.mem.take(mut x.notes)
+            deleted: x.deleted, file: x.file.is_some(), totp: .None, passkey: x.passkey.is_some(), item: x.item.is_some()
+            login_url: std.mem.replace(mut x.login_url, .None)
         }
-        if all[k].totp is .Some(t) {
+        let code = std.mem.replace(mut x.totp, .None)
+        if move code is .Some(c) {
+            let t = move c
             e.totp = .Some(csv.entry.Totp {
-                secret: vault.text.own(t.secret), issuer: t.issuer.clone(), account: t.account.clone(), digits: t.digits, period: t.period
+                secret: std.mem.take(mut t.secret), issuer: std.mem.take(mut t.issuer), account: std.mem.take(mut t.account), digits: t.digits, period: t.period
                 algorithm: match t.algorithm { .Sha1 => .Sha1, .Sha256 => .Sha256, .Sha512 => .Sha512 }
                 piece: t.piece, fixed: t.fixed
             })
         }
         list.push(move e)
     }
-    let t = csv.logins_csv(list)
-    for e in mut list { e.zeroize() }
-    let b = std.bytes.Bytes.with_capacity(4 + t.len())
-    b.push_u32_le(t.len().to_u32())
-    b.push_bytes(t)
-    t.zeroize()
-    let n = mac.wire.put(b, mut out)
-    b.zeroize()
-    n
+    true
 }
