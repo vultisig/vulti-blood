@@ -911,6 +911,13 @@ app with its road in a fresh folder. No `build-vulti-net.sh`, no CVultiNet. Then
 pair and trio 5 times each; the bundle's size. If the Swift app over the Blood core is still built: `drop-in.sh`
 without `--keep-iroh`. Not before the owner's hand tests and the look work.
 
+**97. Main 9585768a: a new bundle when you next build (2026-12-27).** On main now: the toolkit pin at 93b6799b (your
+good one), the translations in one pack (1.28 MB to 221 kB: `mac/ui-shell/bundle.sh` was only checked for syntax on
+Linux, so yours is its first real run: `reports/i18n/size.md`, "For the Mac": the bundle's size, the words on screen in
+two languages besides English, the time to load one), and "Secret key" in an open vault's + menu (through to "New key
+on this Mac" and "two devices"). Merge main into `vulti-wip/mac-parity` when it suits you. One more look point from
+screens B: the Files + menu's order (Swift: New Note, File, Choose from Photos, New Folder; ours begins with File).
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
