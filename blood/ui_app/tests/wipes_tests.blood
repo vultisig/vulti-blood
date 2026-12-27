@@ -84,10 +84,10 @@ fn file(n: u8) -> vault.entry.FileRef needs { std.sys.Random } { vault.entry.Fil
 
 /// The names of the cases, in the order of their marks. The first two are of the test itself: one that is never wiped has
 /// to be found, and one that is made and wiped in place must not be.
-const CASES: [str; 35] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
+const CASES: [str; 36] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
     "the vault for an agent", "a login's code for an agent", "a panel's fields", "a dropped event", "a landed event", "an entry", "the open vault", "a waiting save", "Want.Save", "Want.Edit",
     "Want.AddCode", "Fill", "a file that was sealed", "a member's code", "a joined code", "a code told", "what sign-in found", "a passkey's key", "a locked save", "a row of the Inbox",
-    "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device"]
+    "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device", "an older note, opened"]
 
 @inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     match k {
@@ -135,6 +135,20 @@ const CASES: [str; 35] = ["found when it is there", "made here", "Put.Add", "Put
         31 => { let p = app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }; p.wipe() }
         32 => { let s = secret(k); let m = app.link.In { fields: [("a", std.bytes.of_str(s))] }; std.text.zeroize(mut s); m.wipe() }
         34 => { let f = found(k); if f.totp is .Some(t) { let half = t.clone(); half.piece = 1; if std.mem.replace(mut f.totp, .Some(move half)) is .Some(o) { let x = o; std.text.zeroize(mut x.secret) } }; let _ = provide { app.screens_tests.Full(files) } { app.fill.leave_piece(f, false, T0) }; f.wipe() }
+        35 => {
+            // Its first line is its title, which the list shows; what is under it is searched for.
+            let s = secret(k)
+            let notes = std.bytes.Bytes.with_capacity(8 + LONG)
+            notes.push_str("a line
+")
+            notes.push_str(s)
+            std.text.zeroize(mut s)
+            let old = notes.into_str_lossy()
+            let t = app.note_text.opening("a title that is longer than what lies in a text itself", old)
+            std.text.zeroize(mut old)
+            assert t.len() > LONG
+            std.text.zeroize(mut t)
+        }
         33 => { let e: Vec<vault.entry.Entry> = [entry(k), entry(k)]; let all = app.fill.code_logins(e); assert all.len() == 1; app.session.wipe_entries(mut e) }
         _ => ()
     }

@@ -385,6 +385,7 @@ wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) =
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
 wipe: an agent's code is copied~app/core/agent_host.blood~s/let .Some(t) = e.totp else { return good() }/let t = e.totp ?? { return good() }/~a wipe leaves nothing
 wipe: an agent's notes go through a list~app/core/agent_host.blood~s/^        word(mut b, e.notes)$/        for t in [e.notes] { word(mut b, t) }/~a wipe leaves nothing
+wipe: an older note is put together as it grows~app/core/note_text.blood~s/^    let b = std.bytes.Bytes.with_capacity(4 + t.len() + notes.len())$/    let b = std.bytes.Bytes.new(); b.push_str(notes); b.clear()/~a wipe leaves nothing
 wipe: a word for an agent goes by a copy~app/core/agent_host.blood~s/fn word(mut b: std.bytes.Bytes, s: str) { room(mut b, s.len()); b.push_str(s) }/fn word(mut b: std.bytes.Bytes, s: str) { field(mut b, std.bytes.of_str(s)) }/~a wipe leaves nothing
 wipe: an agent's address is copied~app/core/agent_host.blood~s/if e.login_url is .Some(u) { word(mut b, u) } else { word(mut b, "") }/word(mut b, if e.login_url is .Some(u) { u } else { "" })/~a wipe leaves nothing
 wipe: an agent's login keeps its file's name~app/core/agent_host.blood~s/defer app.session.wipe_entry(mut e)/defer e.wipe()/~a wipe leaves nothing
