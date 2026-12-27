@@ -1493,6 +1493,9 @@ nowhere, and some pulls inside Files were lost (files moved of 30 a run: 18, 26,
 `a350b25c` 29, 25, 30): not new, cause unknown (the stand-in, or the owner at the Mac). THE OWNER'S BUNDLE: main
 `183e155f` + `93b6799b`, 17,620,896 bytes, signed as before, verifies; handed to the owner.
 
+**The owner by hand on the new bundle (main `183e155f` + `93b6799b`), 27 Dec about 17:00 UTC, his words: "drag works
+thanks".** So the key or a code dragged OUT works for him now (row 127).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
