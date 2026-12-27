@@ -27,7 +27,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.menu_icon(mut v, "add", s.t("Add"), "plus.circle.fill", c.primary, .Menu { which: MENU_ADD })
         }
         v.row("bar", ui.Box { h: .Fixed { pt: TOP - 52.0 }, gap: 10.0, align: .Center, pad: ui.Insets.xy(16.0, 8.0) }) { mut v =>
-            let st = v.style(ui.Style { pad: ui.Insets.xy(12.0, 7.0), radius: 8.0, focus_for: search_id(), bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)) })
+            let st = v.style(ui.Style { pad: ui.Insets.xy(12.0, 7.0), radius: 8.0, focus_for: s.search_id(), bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line.with_alpha(0.5)) })
             v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st }) { move change => .Edit { at: SEARCH, change: move change } }
             say_button(s, mut v, "health", "Password health", .Link, true, c, .Health)
             mode_switch(s, mut v, c)
@@ -83,25 +83,70 @@ fn draw_lines(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.no_tab_stop()
 }
 
+/// Where a key goes in the list from the row that has the focus.
+@derive(Copy, Eq) pub enum Hop { Up, Down, PageUp, PageDown, First, Last }
+const KEYS: [(ui.KeyIn, Hop); 6] = [(.Up, .Up), (.Down, .Down), (.PageUp, .PageUp), (.PageDown, .PageDown), (.Home, .First), (.End, .Last)]
+
+/// Where line `i` of the list is pressed.
+fn App.row_id(s: App, i: u64) -> ui.Id { s.base().child("list").child("lines").child("rows").index(i).child("do") }
+
+/// The line a key goes to: headings, notes and the letters are passed over. Where there is none, `from` itself.
+fn App.row_after(s: App, from: u64, to: Hop) -> u64 {
+    let last = from
+    let gone: f32 = 0.0
+    let down = to == .Down || to == .PageDown || to == .Last
+    let page = std.num.max(s.list_height() - ROW, ROW)
+    let i = from
+    loop {
+        if down { if i + 1 >= s.lines.len() { return last }; i += 1 } else { if i == 0 { return last }; i -= 1 }
+        gone += s.height_of(s.lines[i])
+        if (to == .PageUp || to == .PageDown) && gone > page && last != from { return last }
+        if s.lines[i] is .Head { .. } || s.lines[i] is .Note { .. } || s.lines[i] is .Tiles { continue }
+        last = i
+        if to == .Up || to == .Down { return last }
+    }
+}
+
+/// Scrolls line `i` into sight, clear of the heading that stays at the top; the first one with what is over it.
+fn App.show_line(mut s: App, i: u64) {
+    if i >= s.lines.len() { return }
+    if s.row_after(i, .Up) == i { let _ = s.list.scroll_to(0) }
+    let _ = s.list.reveal(i)
+    let top: f32 = 0.0
+    for k in 0..i { top += s.height_of(s.lines[k]) }
+    let over = s.list.offset() + ui.engine.units(HEAD) - ui.engine.units(top)
+    if over > 0 && s.list.sticky().is_some() && !(s.lines[i] is .Head { .. }) { let _ = s.list.scroll_to(s.list.offset() - over) }
+}
+
 /// A row that can be pressed: what a reader says of it, and what it does. The
 /// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
 @inline
-fn pressed_row(mut v: ui.View<Msg>, i: u64, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
+fn pressed_row(mut v: ui.View<Msg>, i: u64, of_list: bool, said: str, help: str, h: f32, c: app.look.Ink, move msg: Msg, body: |mut ui.View<Msg>| -> ()) {
     v.stack_ix(i, ui.Box { h: .Fixed { pt: h } }) { mut v =>
         let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) })
         v.button_box("do", said, .Fill, .Fill, st, move msg)
         v.describe_help(help)
+        if of_list { for (key, to) in KEYS { v.on_key(key, ui.Mods {}, .Row { from: i, to }) } }
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(20.0, 0.0) }) { mut v => body(mut v) }
     }
     v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Wheel { dy }), _ => ui.Reply.Pass } }
     v.no_tab_stop()
 }
 
-fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink) {
+/// `recent`: the clock beside the first line (`RecentMark.after`, VaultViews.swift:723).
+fn two_lines(mut v: ui.View<Msg>, one: str, two: str, room: f32, c: app.look.Ink, recent: bool = false) {
     v.col("text", ui.Box { gap: 2.0 }) { mut v =>
         let a = app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room)
-        app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
-        v.decorative()
+        if recent {
+            v.row("first", ui.Box { w: .Hug, gap: 6.0, align: .Center }) { mut v =>
+                app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
+                v.decorative()
+                app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 11.0, c.primary)
+            }
+        } else {
+            app.look.say(mut v, "one", a, app.look.BODY, ui.FACE_REGULAR, c.text)
+            v.decorative()
+        }
         let b = app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room)
         app.look.say(mut v, "two", b, app.look.SMALL, ui.FACE_REGULAR, c.soft)
         v.decorative()
@@ -114,20 +159,20 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             app.look.say(mut v, "t", if count > 0 { "$text  $count" } else { text.clone() }, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
             v.describe_heading()
         },
-        .Group { key, name, count, folded } => pressed_row(mut v, i, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }) { mut v =>
+        .Group { key, name, count, folded } => pressed_row(mut v, i, true, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }) { mut v =>
             app.look.symbol(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, c.soft)
             app.look.say(mut v, "t", "$name  $count", app.look.CALLOUT, ui.FACE_SEMIBOLD, c.soft)
             v.decorative()
         },
         .Tiles => draw_tiles(s, mut v, i, c),
-        .Entry { row, recent } => draw_entry_row(s, mut v, i, row, recent, c),
+        .Entry { row, recent } => draw_entry_row(s, mut v, i, true, row, recent, c),
         .Site { name, logins } => {
             let n = s.words.count(logins.len(), "{0} accounts", [])
-            pressed_row(mut v, i, "$name, $n", "", ROW, c, .Site { name: name.clone() }) { mut v => two_lines(mut v, name, n, s.w - 80.0, c) }
+            pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }) { mut v => two_lines(mut v, name, n, s.w - 80.0, c) }
         },
         .More { left } => {
             let t = if left > app.listing.FLAT_MORE { s.words.with("Show {0} more of {1}", ["${app.listing.FLAT_MORE}", "$left"]) } else { s.words.with("Show {0} more", ["$left"]) }
-            pressed_row(mut v, i, t, "", ROW, c, .More) { mut v => app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }
+            pressed_row(mut v, i, true, t, "", ROW, c, .More) { mut v => app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }
         },
         .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(20.0, 6.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.soft) },
     }
@@ -166,21 +211,19 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
 
 fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
 
-fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, row: u64, recent: bool, c: app.look.Ink) {
+fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink) {
     if row >= s.open.contents.entries.len() { return }
     let e = s.open.contents.entries[row]
     let (one, two) = if e.item is .Some(it) { app.listing.item_title(it, s.words) } else if e.file is .Some(f) { (f.label.clone(), f.name.clone()) } else { (app.listing.site_name(e.host), e.username.clone()) }
-    let said = "$one, $two"
-    if recent { said.push(", ${s.t("Recent")}") }
-    // In the order of the signs: VaultViews.swift:436 to 443, 693.
+    // In the order of the signs: VaultViews.swift:410, 421, 431 to 443 and 723 (the clock is the first line's), 693.
+    let said = if recent { "$one, ${s.t("Recent")}, $two" } else { "$one, $two" }
     if e.retired_at != 0 { said.push(", ${s.words.with("Retired {0}", [s.words.day(e.retired_at)])}") }
     if s.has_passkey(row) { said.push(", ${s.t("Passkey")}") }
     if s.is_shared(e.id) { said.push(", ${s.t("Shared")}") }
     if s.is_decoy(e.id) { said.push(", ${s.t("In decoy")}") }
-    pressed_row(mut v, i, said, "", ROW, c, .Open { id: e.id.clone() }) { mut v =>
+    pressed_row(mut v, i, of_list, said, "", ROW, c, .Open { id: e.id.clone() }) { mut v =>
         if e.item is .Some(it) { app.look.symbol(mut v, "sign", item_symbol(it.kind), 14.0, c.soft) } else if e.file.is_some() { app.look.symbol(mut v, "sign", "doc", 14.0, c.soft) }
-        two_lines(mut v, one, two, s.w - 240.0, c)
-        if recent { app.look.symbol(mut v, "recent", "clock.arrow.circlepath", 11.0, c.primary) }
+        two_lines(mut v, one, two, s.w - 240.0, c, recent)
         if s.has_passkey(row) { app.look.symbol(mut v, "passkey", "person.badge.key.fill", 12.0, c.soft) }
         if s.is_shared(e.id) { app.look.say(mut v, "shared", s.t("shared"), app.look.SMALL, ui.FACE_REGULAR, c.green); v.decorative() }
         if s.is_decoy(e.id) { app.look.say(mut v, "decoy", s.t("decoy"), app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }

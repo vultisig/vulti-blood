@@ -21,3 +21,10 @@ a group does not say that it folds~app/screens/list.blood~s/^        v.describe_
 Return in a secure field does nothing~app/screens/fields.blood~/^                v.on_key(.Enter, ui.Mods {}, .Next/d~the cursor is put
 the card's number is told~app/screens/way_in.blood~s/"•••• ${last_four(p.1)}"/"•••• ${p.1}"/~part 1 of 7
 Tab stops at a secure field's box too~app/screens/fields.blood~/^    if secure { v.no_tab_stop() }$/d~part 1 of 7
+a row says Recent after the username~app/screens/list.blood~s/"$one, ${s.t("Recent")}, $two"/"$one, $two, ${s.t("Recent")}"/~a row says its signs
+the clock stands at the row's end~app/screens/list.blood~s/two_lines(mut v, one, two, s.w - 240.0, c, recent)/two_lines(mut v, one, two, s.w - 240.0, c); if recent { app.look.symbol(mut v, "recent", "clock", 11.0, c.primary) }/~a row says its signs
+an arrow key does not scroll~app/state.blood~s/s.show_line(i); c.focus(s.row_id(i))/c.focus(s.row_id(i))/~keys in the list
+a row lies under the heading~app/screens/list.blood~s/^    if over > 0 \&\& s.list.sticky/    if false \&\& s.list.sticky/~keys in the list
+an arrow key stops at a heading~app/screens/list.blood~s/^        if s.lines\[i\] is .Head { .. } || .*{ continue }$//~keys in the list
+no key reaches the rows out of sight~app/screens/list.blood~/^        if of_list { for (key, to)/d~part 3 of 7
+Cmd-F misses while the foot is there~app/state.blood~s/^fn App.base(s: App).*/fn App.base(_s: App) -> ui.Id { ui.key("root") }/~the search has the cursor

@@ -1,0 +1,132 @@
+/// The keys in the vault's list, and what a row says (screens/list.blood).
+namespace app.list_keys_tests
+
+fn key(mut w: app.walk.Walk, k: ui.KeyIn) { w.scene.input_with(mut w.s, .Key { key: k }, app.draw, app.walk.on); w.draw() }
+
+/// The line with the focus; it must lie in the list wholly, and under the heading that stays.
+fn line(w: app.walk.Walk) -> u64 {
+    for i in 0..w.s.lines.len() {
+        if w.scene.focused() != w.s.row_id(i) { continue }
+        let r = w.scene.rect_of(w.s.row_id(i)) ?? ui.Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        let top = app.TOP + w.s.over_list()
+        assert r.h > 0.0 && r.y >= top - 0.6 && r.y + r.h <= top + w.s.list_height() + 0.6
+        if w.scene.rect_of(ui.key("root").child("list").child("lines").child("rows").child("pin")) is .Some(p) { assert r.y >= p.y + p.h - 0.6 }
+        return i
+    }
+    9999
+}
+
+fn first(s: app.App) -> u64 { for i in 0..s.lines.len() { if s.row_after(i, .Up) == i && !(s.lines[i] is .Head { .. } || s.lines[i] is .Tiles || s.lines[i] is .Note { .. }) { return i } }; 9999 }
+
+test "keys in the list: each row in its turn, in sight; to the ends, by pages, and Return opens" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(200) { mut w =>
+            assert w.type_into("Search", "site") == ""
+            w.draw()
+            let from = first(w.s)
+            w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(from) }, app.draw, app.walk.on)
+            w.draw()
+            assert line(w) == from
+            key(mut w, .Up)
+            assert line(w) == from && w.s.list.offset() == 0
+            let (at, seen) = (from, 1u64)
+            loop {
+                key(mut w, .Down)
+                let now = line(w)
+                if now == at { break }
+                assert now > at && now < 9999
+                at = now
+                seen += 1
+            }
+            // The fifty that are shown, and "Show more".
+            assert seen == 51 && (w.s.lines[at] is .More { .. })
+            key(mut w, .Home)
+            assert line(w) == from
+            key(mut w, .PageDown)
+            let page = line(w)
+            assert page > from + 2 && page < at
+            key(mut w, .PageUp)
+            assert line(w) == from
+            key(mut w, .End)
+            assert line(w) == at
+            key(mut w, .Up)
+            assert line(w) == at - 1
+            key(mut w, .Enter)
+            assert w.s.path.len() == 1 && (w.s.path[0] is .Entry { .. })
+        }
+    }
+}
+
+test "keys in the list: headings and letters are passed over; at every window and zoom the row is in sight" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(60) { mut w =>
+            for size in app.walk.SIZES {
+                w.resize(size.0, size.1)
+                assert w.press("S, 60") == "" || w.s.letter == "S"
+                w.draw()
+                let from = first(w.s)
+                w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(from) }, app.draw, app.walk.on)
+                for step in [ui.KeyIn.End, .Home, .Down, .Down, .PageDown, .Up, .Up, .PageUp, .End, .Up] {
+                    key(mut w, step)
+                    let i = line(w)
+                    assert i < 9999 && !(w.s.lines[i] is .Head { .. }) && !(w.s.lines[i] is .Tiles)
+                }
+                w.send(.Letter { letter: "S" })
+            }
+        }
+    }
+}
+
+test "a row says its signs in the Swift's order: the site, Recent, the username" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            let id = ""
+            for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone() } }
+            w.send(.Open { id })
+            w.send(.Up)
+            // By name the group says it; the clock is on a row where the list is in another order.
+            w.send(.Sort { by: list_model.CHANGED })
+            w.draw()
+            let t = app.screens_tests.seen(mut w)
+            assert t.contains("AXButton amber.example, Recent, ada@mail.example")
+            // The clock stands in the first line, right of the site.
+            let clocks: u64 = 0
+            for i in 0..w.s.lines.len() {
+                if !(w.s.lines[i] is .Entry { recent: true, .. }) { continue }
+                let text = w.s.base().child("list").child("lines").child("rows").index(i).child("face").child("text").child("first")
+                let (one, clock) = (w.scene.rect_of(text.child("one")), w.scene.rect_of(text.child("recent")))
+                assert one is .Some(a) && clock is .Some(b) && b.x >= a.x + a.w && b.y < a.y + a.h
+                clocks += 1
+            }
+            assert clocks > 0
+        }
+    }
+}
+
+test "the search has the cursor on Cmd-F also while the foot says who may sign" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        app.screens_tests.with_vault(0) { mut w =>
+            for foot in [false, true] {
+                if foot { w.s.system.ssh.allowed.push(app.system.Allowed { key_id: [1], from: 1, key_name: "a key", device: "Mac A", until: w.s.now + 600, till: "later", share: 0 }) }
+                w.draw()
+                w.scene.input_with(mut w.s, .Key { key: .Char { ch: 102 }, mods: ui.Mods { cmd: true } }, app.draw, app.walk.on)
+                w.draw()
+                assert !w.scene.focused().is_none() && w.scene.focused() == w.s.search_id()
+                w.resize(w.width, w.height)
+            }
+            w.s.system.ssh.allowed = []
+        }
+    }
+}
