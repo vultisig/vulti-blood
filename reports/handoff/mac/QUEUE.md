@@ -966,6 +966,15 @@ When D1 has started and passed, bring `vulti-wip/mac-size` up to main (a merge, 
 here, and screens A takes it through push.sh and slow.sh on Linux in its turn. After it lands, repeat the function
 comparison on the new main once, so the record says what ships.
 
+**103. The toolkit's text, for exactness (2026-12-27).** `vulti/ui-text` `21d224eb` on `vulti/ui-all` `e83a66ea`;
+never on a Mac; the CoreText part of metal_mac.m has not been compiled. Steps in `ui/render.md` section 5k (about 20
+minutes): first `sh pkg/ui/mac/build-metallib.sh` and commit the shader library. The render session measured your own
+pictures: Blood's words already blend as AppKit does; Swift's carry 1.18 times the ink in light and 1.35 in dark:
+macOS' font smoothing, now switched on in four weights by ink colour; signs were blended in linear light (mended in
+the shader); later lines stand at the run's own pitch. Say: the strict measure before and after (light and dark, 900
+and 460), frame times and the first frame of a page with coloured text (it stays out if slower: decision 40), lost
+pulls and clicks. After 101 and 102.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
