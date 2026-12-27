@@ -416,7 +416,8 @@ fn marks_at(t: [u16], at: u64) -> Marks {
 }
 
 /// Where the cursor may stand when it lands on `p`, coming from `old`: never inside a hidden mark, and on a line with a mark of its own after
-/// it. Back over that mark goes to the line above.
+/// it. Back over that mark goes to the line above. The toolkit's editor has this rule in its own words, and is held against this one
+/// (`blood/ui_secure/notes_cost/caret.blood`): the app does not call it.
 pub fn caret(t: [u16], p: u64, old: u64) -> u64 {
     if p >= t.len { return std.num.min(p, t.len) }
     let m = marks_at(t, p)
@@ -627,6 +628,22 @@ pub fn title(s: str) -> str {
         for c in line.chars() { if !(c == 45 || c == 58 || c == 42 || c == 95 || c == 32) { only = false } }
         if only { continue }
         return first(line, 100)
+    }
+    ""
+}
+/// The same of a text in UTF-8, reading no further than the line it is in.
+pub fn title_of(b: [u8]) -> str {
+    let at: u64 = 0
+    while at < b.len {
+        let end = at
+        while end < b.len && b[end] != 10 { end += 1 }
+        if end > at {
+            let l = std.text.from_utf8_lossy(b[at..end])
+            let x = title(l)
+            std.text.zeroize(mut l)
+            if !x.is_empty() { return x }
+        }
+        at = end + 1
     }
     ""
 }

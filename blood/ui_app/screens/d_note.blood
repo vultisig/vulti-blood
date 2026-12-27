@@ -1,40 +1,41 @@
 // A note on a page of its own (`NotePage` and `NoteFormatBar`, apple/Shared/UI/NoteEditor.swift 1134 to 1397): the text, saved as it is typed, a
 // second and a half after the last key and when it is left; one that is left empty goes. Its rules are `app.note_text`.
 //
-// STAND-IN for the text itself, in place of the Mac's own text view: it is typed at a cursor that the arrows move, and drawn line by line with its
-// marks hidden. What a key, a button or a click does is the same `app.note_text` in both.
+// The text itself is the toolkit's `View.rich_editor`: its keys, clicks, selection and undo are there. Here is what a line looks like in this app's
+// colours, and what Return, Backspace, a button or a click does.
 namespace app
 
 /// Of the note that is open. SECRET.
 pub struct Note {
-    on: bool = false
     /// Its entry; "" until a new one is first saved. `there`: the vault has shown it.
     id: str = ""
     there: bool = false
     folder: str = ""
-    text: Vec<u16> = []
+    /// None: no note is open.
+    text: Option<ui.RichText> = .None
     saved: str = ""
-    sel: u64 = 0
-    sel_len: u64 = 0
+    /// What the looks were made of beside the text: light or dark, how many pictures were there, and the vault's version.
+    seen: Seen = Seen {}
     /// Each change's number: what waits to save is for the last one alone.
     stamp: u64 = 0
     /// The pictures' entries that were added on this page.
     added: Vec<str> = []
     picking: bool = false
+    /// A menu, a sheet or an error lies over it. When it goes the cursor is in the text again, as AppKit has it.
+    under: bool = false
 }
-pub fn Note.wipe(mut n: Note) { for i in 0..n.text.len() { n.text[i] = 0 }; std.text.zeroize(mut n.saved); n = Note {} }
+@derive(Copy, Eq) struct Seen { dark: bool = false, pictures: u64 = 0, version: u64 = 0 }
+fn App.note_sees(s: App) -> Seen { Seen { dark: s.dark, pictures: s.items.pictures.have.len(), version: s.open.version } }
+pub fn Note.on(n: Note) -> bool { n.text.is_some() }
+fn Note.with_text(n: Note) -> str { if n.text is .Some(t) { t.with_text(|x| x.clone()) ?? "" } else { "" } }
+pub fn Note.wipe(mut n: Note) { if n.text is .Some(t) { t.close() }; std.text.zeroize(mut n.saved); n = Note {} }
 
 pub enum NoteMsg {
     New
-    Typed { text: str }
-    Return
-    Backspace
-    Step { back: bool }
-    All
+    /// What the editor sends: typed, pressed or clicked.
+    Change { change: ui.FieldChange }
     /// A button of the bar.
     Tool { tool: Tool }
-    Tick { box: u64 }
-    Link { at: u64, len: u64 }
     /// Typing has stopped, since the change of that number.
     Still { stamp: u64 }
     More
@@ -71,7 +72,7 @@ fn is_note(e: vault.entry.Entry) -> bool { if e.item is .Some(it) { it.kind == i
 /// After each message: a note's page that has come on is opened, and one that has gone is saved.
 fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
     let page = s.note_page()
-    if s.items.note.on {
+    if s.items.note.on() {
         let same = match page {
             .None => false
             .New => s.items.note.id.is_empty() || !s.items.note.there
@@ -79,31 +80,37 @@ fn tend_note(mut s: App, mut c: ui.Cmds<Msg>) {
         }
         if !same { leave_note(mut s) }
         else {
-            // The vault holds one that was added since.
-            if !s.items.note.added.is_empty() { want_note_pictures(mut s) }
             if !s.items.note.id.is_empty() && !s.items.note.there && s.entry(s.items.note.id).is_some() { s.items.note.there = true }
             // Saved for the first time: from here on it is its entry's page.
             if page is .New && s.items.note.there { let id = s.items.note.id.clone(); let last = s.path.len() - 1; s.path[last] = .Entry { id } }
         }
     }
-    if s.items.note.on || page is .None { return }
-    let n = Note { on: true, folder: if s.items.files { s.items.folder.clone() } else { "" } }
+    if s.items.note.on() {
+        note_looks_again(mut s)
+        let under = s.menu != 0 || !s.error.is_empty() || s.sheet != .None
+        if s.items.note.under && !under { c.focus(note_field()) }
+        s.items.note.under = under
+    }
+    if s.items.note.on() || page is .None { return }
+    let begins = ""
+    let n = Note { folder: if s.items.files { s.items.folder.clone() } else { "" } }
     if page is .Of { at } {
         let e = s.open.contents.entries[at]
         let name = if e.item is .Some(it) { it.title.clone() } else { "" }
-        let t = app.note_text.opening(name, e.notes)
+        begins = app.note_text.opening(name, e.notes)
         n.id = e.id.clone()
         n.there = true
-        n.text = app.note_text.units(t)
         n.saved = e.notes.clone()
-        n.sel = app.note_text.caret(n.text, n.text.len(), 0)
-        std.text.zeroize(mut t)
     }
+    let want: Vec<str> = []
+    n.text = .Some(ui.RichText.new(begins, |t, mut f, mut out| note_looks(s, t, mut f, mut out, mut want)))
+    std.text.zeroize(mut begins)
+    n.seen = s.note_sees()
     s.items.note = n
-    want_note_pictures(mut s)
+    want_note_pictures(mut s, want)
     c.focus(note_field())
 }
-fn note_field() -> ui.Id { ui.key("root").child("note").child("text") }
+fn note_field() -> ui.Id { ui.key("root").child("note").child("text").child("in") }
 
 /// `NotePage.leave`: what is left unsaved is saved by the work after this turn, with the note taken off the page.
 fn leave_note(mut s: App) {
@@ -113,7 +120,7 @@ fn leave_note(mut s: App) {
 
 /// Lock, however it comes: what is typed goes into the vault first.
 fn note_locks(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
-    if s.items.note.on { leave_note(mut s) }
+    if s.items.note.on() { leave_note(mut s) }
     let rest: Vec<Do> = []
     for d in move std.mem.replace(mut s.todo, []) {
         match move d {
@@ -129,58 +136,67 @@ fn on_note(mut s: App, move msg: NoteMsg, mut c: ui.Cmds<Msg>) {
         .New => { s.menu = 0; if s.open.there() { s.path.push(.Items { page: .NewNote }) }; return }
         .More => { s.menu = if s.menu == MENU_NOTE { 0 } else { MENU_NOTE }; return }
         .Delete => { s.menu = 0; if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } }; return }
-        .Still { stamp } => { if s.items.note.on && stamp == s.items.note.stamp { s.todo.push(.Items { work: .KeepNote }) }; return }
+        .Still { stamp } => { if s.items.note.on() && stamp == s.items.note.stamp { s.todo.push(.Items { work: .KeepNote }) }; return }
         m => note_does(mut s, move m, mut c)
     }
 }
 
-/// What is typed, pressed or clicked in the text.
+/// What is typed, pressed or clicked in the text, and the bar's buttons.
 fn note_does(mut s: App, move msg: NoteMsg, mut c: ui.Cmds<Msg>) {
-    let n = s.items.note
-    if !n.on { return }
-    let (at, len) = (std.num.min(n.sel, n.text.len()), std.num.min(n.sel_len, n.text.len() - std.num.min(n.sel, n.text.len())))
-    let e: Option<app.note_text.Edit> = match move msg {
-        .Typed { text } => { let w = app.note_text.units(text.replace("\r", "")); let k = w.len(); .Some(app.note_text.Edit { at, len, with: w, sel: at + k }) }
-        .Return => if len == 0 { .Some(app.note_text.newline(n.text, at) ?? app.note_text.Edit { at, len, with: [10], sel: at + 1 }) } else { .Some(app.note_text.Edit { at, len, with: [10], sel: at + 1 }) }
-        .Backspace => if len > 0 { .Some(app.note_text.Edit { at, len, with: [], sel: at }) } else if at == 0 { return } else { .Some(app.note_text.backspace(n.text, at) ?? app.note_text.Edit { at: before(n.text, at), len: at - before(n.text, at), with: [], sel: before(n.text, at) }) }
-        .Step { back } => {
-            let to = if len > 0 { if back { at } else { at + len } } else if back { before(n.text, at) } else { after(n.text, at) }
-            s.items.note.sel = app.note_text.caret(n.text, to, at)
-            s.items.note.sel_len = 0
-            return
+    let .Some(t) = s.items.note.text else { return }
+    match move msg {
+        .Change { change } => {
+            let want: Vec<str> = []
+            let did = t.apply_change(move change, |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want), |x, at| rich(app.note_text.newline(x, at)), |x, at| rich(app.note_text.backspace(x, at)))
+            want_note_pictures(mut s, want)
+            if did.text { note_changed(mut s, mut c) }
+            if did.tapped is .Some(x) { note_tapped(mut s, x, mut c) }
         }
-        .All => { let all = n.text.len(); s.items.note.sel = 0; s.items.note.sel_len = all; return }
-        .Tick { box } => app.note_text.tick(n.text, box, at, len)
-        .Link { at: from, len: most } => {
-            if from + most <= n.text.len() && app.note_text.openable(n.text[from..from + most]) { s.todo.push(.Items { work: .NoteLink { url: app.note_text.text(n.text[from..from + most]) } }) }
-            return
-        }
-        .Tool { tool } => match tool {
-            .Heading => .Some(app.note_text.line(n.text, at, len, .Heading)), .Check => .Some(app.note_text.line(n.text, at, len, .Check)), .Bullet => .Some(app.note_text.line(n.text, at, len, .Bullet))
-            .Number => .Some(app.note_text.line(n.text, at, len, .Number)), .Quote => .Some(app.note_text.line(n.text, at, len, .Quote))
-            .Bold => .Some(app.note_text.wrap(n.text, at, len, "**")), .Italic => .Some(app.note_text.wrap(n.text, at, len, "*")), .Strike => .Some(app.note_text.wrap(n.text, at, len, "~~"))
-            .Code => .Some(app.note_text.code(n.text, at, len)), .Link => .Some(app.note_text.link(n.text, at, len)), .Table => .Some(app.note_text.table(n.text, at, len))
-            .Picture => { pick_note_picture(mut s); return }
-        }
-        _ => return
+        .Tool { tool } => note_tool(mut s, tool, mut c)
+        _ => ()
     }
-    if e is .Some(x) { note_edit(mut s, x, mut c) }
 }
-fn before(t: [u16], at: u64) -> u64 { if at >= 2 && std.utf16.is_low_surrogate(t[at - 1]) && std.utf16.is_high_surrogate(t[at - 2]) { at - 2 } else if at > 0 { at - 1 } else { 0 } }
-fn after(t: [u16], at: u64) -> u64 { if at + 1 < t.len && std.utf16.is_high_surrogate(t[at]) && std.utf16.is_low_surrogate(t[at + 1]) { at + 2 } else { std.num.min(at + 1, t.len) } }
+fn note_tool(mut s: App, tool: Tool, mut c: ui.Cmds<Msg>) {
+    let .Some(t) = s.items.note.text else { return }
+    if tool == .Picture { pick_note_picture(mut s); return }
+    let (at, len) = t.selection()
+    let e = t.with_units(|x| match tool {
+        .Heading => app.note_text.line(x, at, len, .Heading), .Check => app.note_text.line(x, at, len, .Check), .Bullet => app.note_text.line(x, at, len, .Bullet)
+        .Number => app.note_text.line(x, at, len, .Number), .Quote => app.note_text.line(x, at, len, .Quote)
+        .Bold => app.note_text.wrap(x, at, len, "**"), .Italic => app.note_text.wrap(x, at, len, "*"), .Strike => app.note_text.wrap(x, at, len, "~~")
+        .Code => app.note_text.code(x, at, len), .Link => app.note_text.link(x, at, len), _ => app.note_text.table(x, at, len)
+    })
+    if note_edit(mut s, rich(e)) { note_changed(mut s, mut c) }
+    c.focus(note_field())
+}
+fn rich(e: Option<app.note_text.Edit>) -> Option<ui.RichEdit> { let x = e?; .Some(ui.RichEdit { at: x.at, len: x.len, with: x.with.clone(), sel: x.sel, sel_len: x.sel_len }) }
 
-fn note_edit(mut s: App, e: app.note_text.Edit, mut c: ui.Cmds<Msg>) {
-    let old = std.mem.replace(mut s.items.note.text, [])
-    s.items.note.text = e.on(old)
-    for i in 0..old.len() { old[i] = 0 }
-    s.items.note.sel = e.sel
-    s.items.note.sel_len = e.sel_len
-    note_changed(mut s, mut c)
+/// A click on a checklist's box or on a link.
+fn note_tapped(mut s: App, tap: ui.RichTap, mut c: ui.Cmds<Msg>) {
+    let .Some(t) = s.items.note.text else { return }
+    let (at, len) = t.selection()
+    if tap.tag == TAP_BOX {
+        let e = t.with_units(|x| -> Option<app.note_text.Edit> { for l in app.note_text.looks_at(x, tap.at) { if l.what == .Box { return app.note_text.tick(x, l.a.to_u64(), at, len) } }; .None })
+        if note_edit(mut s, rich(e ?? .None)) { note_changed(mut s, mut c) }
+    }
+    if tap.tag == TAP_LINK {
+        let url = t.with_units(|x| -> str { for l in app.note_text.looks_at(x, tap.at) { if l.what == .Link && l.at.to_u64() == tap.at { return app.note_text.text(x[l.a.to_u64()..(l.a + l.b).to_u64()]) } }; "" }) ?? ""
+        if !url.is_empty() { s.todo.push(.Items { work: .NoteLink { url } }) }
+    }
+}
+
+/// An edit of the page's own. Whether the text is another one now.
+fn note_edit(mut s: App, move e: Option<ui.RichEdit>) -> bool {
+    let .Some(x) = move e else { return false }
+    let .Some(t) = s.items.note.text else { return false }
+    let want: Vec<str> = []
+    let did = t.edit(move x, |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want))
+    want_note_pictures(mut s, want)
+    did
 }
 fn note_changed(mut s: App, mut c: ui.Cmds<Msg>) {
     s.items.note.stamp += 1
     c.after(std.time.Duration { ns: STILL }, .Items { msg: .Note { msg: .Still { stamp: s.items.note.stamp } } })
-    want_note_pictures(mut s)
 }
 
 // ---------------------------------------------------------------- saving
@@ -190,7 +206,7 @@ fn no_words(t: str) -> bool { t.trim().is_empty() }
 /// Typing has stopped (`commit`).
 fn keep_note(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let n = std.mem.replace(mut s.items.note, Note {})
-    if !n.on { return }
+    if !n.on() { return }
     let went: Result<(), app.call.Fault> = try save_note(mut s, mut n)
     s.items.note = n
     if went is .Err(e) { fail e }
@@ -201,7 +217,7 @@ fn left_note(mut s: App, move note: Note) needs { app.device.Disk, key_shares.Vc
     let n = note
     defer n.wipe()
     if !s.open.there() { return }
-    let t = app.note_text.text(n.text)
+    let t = n.with_text()
     defer std.text.zeroize(mut t)
     if no_words(t) {
         let ids = n.added.clone()
@@ -223,7 +239,7 @@ fn save_note(mut s: App, mut n: Note) needs { key_shares.Vc } fails { app.call.F
 
 /// The entry as it is to be now; none when nothing changed, or when another device deleted it. A new one has its id from here on.
 fn note_entry(mut s: App, mut n: Note) -> Option<vault.entry.Entry> needs { key_shares.Vc } fails { app.call.Fault } {
-    let t = app.note_text.text(n.text)
+    let t = n.with_text()
     if t == n.saved { std.text.zeroize(mut t); return .None }
     let title = app.note_text.title(t)
     if s.entry(n.id) is .Some(i) {
@@ -282,14 +298,14 @@ fn gone_with_note(s: App, i: u64) -> Vec<vault.entry.Entry> {
 
 /// One at a time, from Photos.
 fn pick_note_picture(mut s: App) {
-    if s.items.note.picking || !s.items.note.on { return }
+    if s.items.note.picking || !s.items.note.on() { return }
     s.items.note.picking = true
     s.ask(.Vault, .Photos { most: 1 }, .Items { wanted: .NotePicture { step: 0 } })
 }
 
 /// The photo, then its pixels at 2048 at most, then those as a JPEG that says nothing else (`addPicture`).
 fn note_picture_came(mut s: App, step: u8, move a: ui_shell.jobs.Answer) needs { app.host.Host } fails { app.call.Fault } {
-    if !s.items.note.on { app.host.wipe(move a); return }
+    if !s.items.note.on() { app.host.wipe(move a); return }
     match move a {
         .Cancelled => { s.items.note.picking = false; return }
         .Photos { photos } => {
@@ -314,37 +330,115 @@ fn note_picture_sealed(mut s: App, move files: Vec<vault.entry.FileRef>, fault: 
     let f = move files
     s.items.note.picking = false
     if fault is .Some(e) { fail e.clone() }
-    if !s.items.note.on || !s.open.there() || f.is_empty() { forget_sealed(mut f); return }
+    if !s.items.note.on() || !s.open.there() || f.is_empty() { forget_sealed(mut f); return }
     let id = try { new_id()? } catch { e => { forget_sealed(mut f); fail e } }
     let g = f[0].clone()
     g.folder = NOTE_PICTURES.clone()
     for x in mut f { app.session.wipe_file(mut x) }
     s.change_one(vault.entry.Entry { id: id.clone(), created_at: s.now, file: .Some(move g) }, .Nothing)
     s.items.note.added.push(id.clone())
-    let n = s.items.note
-    let e = app.note_text.picture(n.text, std.num.min(n.sel, n.text.len()), std.num.min(n.sel_len, n.text.len() - std.num.min(n.sel, n.text.len())), id)
+    let .Some(t) = s.items.note.text else { return }
+    let (at, len) = t.selection()
+    let _ = note_edit(mut s, rich(t.with_units(|x| app.note_text.picture(x, at, len, id))))
     // No message is at hand here: the next turn saves it, as typing would.
-    let old = std.mem.replace(mut s.items.note.text, [])
-    s.items.note.text = e.on(old)
-    for i in 0..old.len() { old[i] = 0 }
-    s.items.note.sel = e.sel
-    s.items.note.sel_len = 0
     s.todo.push(.Items { work: .KeepNote })
 }
 
-/// Those that the note shows and that are here.
-fn want_note_pictures(mut s: App) {
-    let t = app.note_text.text(s.items.note.text)
-    let ids = app.note_text.pictures(t)
-    std.text.zeroize(mut t)
+/// Of the pictures whose lines have none to draw, those that are here.
+fn want_note_pictures(mut s: App, ids: Vec<str>) {
     for id in ids { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { let g = f.clone(); want_picture(mut s, .Note, g) } } }
+}
+
+// ---------------------------------------------------------------- its looks
+
+/// What a click can be on, and what is asked about again when a picture has come.
+const TAP_BOX: u32 = 1
+const TAP_LINK: u32 = 2
+const TAP_PICTURE: u32 = 3
+
+/// NoteEditor.swift 97 to 283 and 500 to 575: a line as `app.note_text` reads it, in this app's colours and points. `carry`: within a block of code.
+/// `want`: pictures that are not there to draw.
+fn note_looks(s: App, t: [u16], mut carry: u32, mut out: Vec<ui.Look>, mut want: Vec<str>) {
+    let c = app.look.ink(s.dark)
+    let (n, faint) = (t.len.to_u32(), c.soft.with_alpha(0.45))
+    out.push(ui.Look { at: 0, len: n, what: .Leading { pt: 2.0 } })
+    out.push(ui.Look { at: 0, len: n, what: .Space { above: 0.0, below: 4.2 } })
+    let all: Vec<app.note_text.Look> = []
+    let fence = carry != 0
+    app.note_text.line_look(t, app.note_text.Line { from: 0, to: t.len, next: t.len }, mut fence, mut all)
+    carry = if fence { 1 } else { 0 }
+    let (indent, own) = (0.0f32, 0u32)
+    for x in all {
+        match x.what {
+            .Mono => { out.push(put(x, .Mono)); out.push(put(x, .Size { pt: 12.6 })) }
+            .Faint => out.push(put(x, .Ink { color: faint }))
+            .Back => out.push(put(x, .Ground { color: c.high }))
+            .Hidden => out.push(put(x, .Hidden))
+            .Clear => { out.push(put(x, .Clear)); out.push(put(x, .EndAtIndent)) }
+            .Heading => {
+                out.push(put(x, .Size { pt: match x.a { 1 => 22.0, 2 => 19.0, 3 => 16.0, 4 => 15.0, _ => 14.0 } }))
+                out.push(put(x, .Weight { face: if x.a <= 2 { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD } }))
+                out.push(put(x, .Space { above: 5.6, below: 4.2 }))
+            }
+            .In => { indent = x.a.to_f32(); out.push(put(x, .Indent { first: indent, rest: indent })) }
+            .Number => { out.push(ui.Look { at: 0, len: n, what: .Indent { first: x.a.to_f32(), rest: x.a.to_f32() } }); out.push(put(x, .HangBehind)) }
+            .Box => own = TAP_BOX
+            .Drawn => out.push(put(x, .Lead { lead: lead(x.a, indent, own, c) }))
+            .Struck => out.push(put(x, .Strike))
+            .Muted => out.push(put(x, .Ink { color: c.soft }))
+            .Gold => out.push(put(x, .Ink { color: c.primary }))
+            .Link => { out.push(put(x, .Ink { color: c.primary })); out.push(put(x, .Under)); out.push(put(x, .Tap { tag: TAP_LINK })) }
+            .Bold => out.push(put(x, .Weight { face: ui.FACE_BOLD }))
+            .Italic => out.push(put(x, .Italic))
+            .Picture => {
+                let id = app.note_text.text(t[x.a.to_u64()..(x.a + x.b).to_u64()])
+                if note_picture(s, id) is .Some(p) {
+                    out.push(put(x, .Size { pt: 2.0 }))
+                    out.push(put(x, .Hidden))
+                    out.push(put(x, .Leading { pt: 0.0 }))
+                    out.push(put(x, .Space { above: 0.0, below: 0.0 }))
+                    out.push(put(x, .Room { room: ui.LineRoom { image: p.id, w: p.w, h: p.h, most_w: 640.0, most_h: 420.0, radius: 10.0, above: 6.0, below: 4.0, tag: TAP_PICTURE } }))
+                } else {
+                    out.push(put(x, .Size { pt: 9.8 }))
+                    out.push(put(x, .Ink { color: faint }))
+                    out.push(put(x, .Room { room: ui.LineRoom { tag: TAP_PICTURE } }))
+                    want.push(id)
+                }
+            }
+        }
+    }
+}
+fn put(x: app.note_text.Look, what: ui.LookIs) -> ui.Look { ui.Look { at: x.at, len: x.len, what } }
+fn note_picture(s: App, id: str) -> Option<Shown> { let k = s.entry(id)?; if s.open.contents.entries[k].file is .Some(f) { s.picture(.Note, f.blob) } else { .None } }
+
+/// What is drawn for a line's own mark, `indent` points into the text.
+fn lead(drawn: u32, indent: f32, tag: u32, c: app.look.Ink) -> ui.Lead {
+    if drawn == app.note_text.Drawn.Bullet.number() { return ui.Lead { shape: .Dot, x: indent - 13.55, size: 4.0, ink: c.primary } }
+    if drawn == app.note_text.Drawn.Check.number() { return ui.Lead { shape: .Box { on: false }, x: indent - 24.0, size: 16.0, ink: c.soft.with_alpha(0.7), tag } }
+    if drawn == app.note_text.Drawn.Checked.number() { return ui.Lead { shape: .Box { on: true }, x: indent - 24.0, size: 16.0, ink: c.primary, tag } }
+    if drawn == app.note_text.Drawn.Quote.number() { return ui.Lead { shape: .Bar, x: indent - 12.0, size: 3.0, ink: c.primary.with_alpha(0.55) } }
+    if drawn == app.note_text.Drawn.Rule.number() { return ui.Lead { shape: .Rule, ink: c.soft.with_alpha(0.45) } }
+    ui.Lead {}
+}
+
+/// Light or dark, a picture that came, or a file's entry: the lines that speak of it look otherwise now.
+fn note_looks_again(mut s: App) {
+    let now = s.note_sees()
+    let was = s.items.note.seen
+    if now == was { return }
+    let .Some(t) = s.items.note.text else { return }
+    s.items.note.seen = now
+    let want: Vec<str> = []
+    let tag: Option<u32> = if now.dark != was.dark { .None } else { .Some(TAP_PICTURE) }
+    t.relook(tag, |x, mut f, mut out| note_looks(s, x, mut f, mut out, mut want))
+    want_note_pictures(mut s, want)
 }
 
 // ---------------------------------------------------------------- drawn
 
 fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let n = s.items.note
-    let name = { let t = app.note_text.text(n.text); let x = app.note_text.title(t); std.text.zeroize(mut t); if x.is_empty() { s.t("Note") } else { x } }
+    let .Some(t) = s.items.note.text else { return }
+    let name = { let x = t.with_bytes(|b| app.note_text.title_of(b)) ?? ""; if x.is_empty() { s.t("Note") } else { x } }
     v.col("note", ui.Box.fill()) { mut v =>
         for t in TOOLS { if t.3 != 0 { v.key(.Char { ch: t.3 }, ui.Mods { cmd: true, shift: t.4 }, .Items { msg: .Note { msg: .Tool { tool: t.0 } } }) } }
         v.row("top", ui.Box { h: .Fixed { pt: 52.0 }, gap: 8.0, align: .Center, pad: ui.Insets { left: 84.0, top: 8.0, right: 16.0, bottom: 0.0 } }) { mut v =>
@@ -355,7 +449,11 @@ fn draw_note(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if s.page_entry().is_some() { app.look.menu_icon(mut v, "more", s.t("More"), "ellipsis.circle", c.primary, .Items { msg: .Note { msg: .More } }) }
         }
         draw_tools(s, mut v, c)
-        note_box(s, mut v, c)
+        v.scroll("text", ui.Box.fill()) { mut v =>
+            // The text begins 28 and 20 points in, and 5 more that AppKit leaves beside each line.
+            let st = v.style(ui.Style { pad: ui.Insets.xy(33.0, 20.0) })
+            v.rich_editor("in", s.t("Text"), t, ui.RichSpec { width: s.w, min_h: std.num.max(s.h - 98.0, 0.0), base: ui.RichBase { size: 14.0, ink: c.text }, style: st, caret: .Some(c.primary) }, |move change| .Items { msg: .Note { msg: .Change { change: move change } } })
+        }
     }
 }
 
@@ -368,103 +466,6 @@ fn draw_tools(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 let st = v.style(ui.Style { radius: 6.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
                 v.button_box("do", s.t(t.1), .Fill, .Fill, st, .Items { msg: .Note { msg: .Tool { tool: t.0 } } })
                 v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", t.2, app.look.BODY, c.primary) }
-            }
-        }
-    }
-}
-
-/// STAND-IN for the Mac's text view.
-fn note_box(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let n = s.items.note
-    v.stack("text", ui.Box.fill()) { mut v =>
-        v.scroll("in", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets.xy(28.0, 20.0) }) { mut v =>
-            let (at, i) = (0u64, 0u64)
-            while at < n.text.len() || i == 0 {
-                let l = app.note_text.line_at(n.text, at)
-                note_line(s, mut v, i, l, c)
-                i += 1
-                if l.next == at || l.next >= n.text.len() && l.next == l.to { break }
-                at = l.next
-                // A line feed at the end begins a line more.
-                if at == n.text.len() { note_line(s, mut v, i, app.note_text.line_at(n.text, at), c); break }
-            }
-        }
-    }
-    v.on_input { move e =>
-        match move e.kind {
-            .Text { text } => ui.Reply.Send(.Items { msg: .Note { msg: .Typed { text: text.clone() } } })
-            .Key { key, .. } => if e.mods.cmd || e.mods.ctrl { if key == (ui.KeyIn.Char { ch: 97 }) { ui.Reply.Send(.Items { msg: .Note { msg: .All } }) } else { ui.Reply.Pass } } else { match key {
-                .Space => ui.Reply.Send(.Items { msg: .Note { msg: .Typed { text: " " } } })
-                .Enter => ui.Reply.Send(.Items { msg: .Note { msg: .Return } })
-                .Backspace => ui.Reply.Send(.Items { msg: .Note { msg: .Backspace } })
-                .Left => ui.Reply.Send(.Items { msg: .Note { msg: .Step { back: true } } })
-                .Right => ui.Reply.Send(.Items { msg: .Note { msg: .Step { back: false } } })
-                _ => ui.Reply.Pass
-            } }
-            .Down { button: .Left, .. } => ui.Reply.Take
-            _ => ui.Reply.Pass
-        }
-    }
-    // A group, for it holds boxes, links and pictures of its own.
-    v.describe_role(.Group)
-    v.describe_name(s.t("Text"))
-}
-
-/// A line as it is meant: its marks hidden, what stands for its own mark before it, a picture in place of its line.
-fn note_line(s: App, mut v: ui.View<Msg>, i: u64, l: app.note_text.Line, c: app.look.Ink) {
-    let n = s.items.note
-    let off: Vec<bool> = []
-    for _ in l.from..l.to { off.push(false) }
-    let (drawn, heading, inset, box, mono, soft, struck) = (0u32, 0u32, 0u32, 0u32, false, false, false)
-    let links: Vec<(u64, u64, u64, u64)> = []
-    let picture: Option<str> = .None
-    for x in app.note_text.looks_at(n.text, l.from) {
-        let whole = x.at.to_u64() == l.from && x.len.to_u64() == l.to - l.from
-        match x.what {
-            .Hidden | .Clear => for k in x.at.to_u64()..(x.at + x.len).to_u64() { off[k - l.from] = true }
-            .Drawn => drawn = x.a
-            .Heading => heading = x.a
-            .In => inset = x.a
-            .Box => box = x.a
-            .Mono => if whole { mono = true }
-            .Muted => soft = true
-            .Struck => if soft || box > 0 { struck = true }
-            .Link => links.push((x.at.to_u64(), x.len.to_u64(), x.a.to_u64(), x.b.to_u64()))
-            .Picture => picture = .Some(app.note_text.text(n.text[x.a.to_u64()..(x.a + x.b).to_u64()]))
-            _ => ()
-        }
-    }
-    let here = s.items.note.sel >= l.from && s.items.note.sel <= l.to
-    v.row_ix(i, ui.Box { gap: 8.0, pad: ui.Insets { left: if drawn == 0 || drawn == 1 { 0.0 } else { std.num.max(inset.to_f32() - 24.0, 0.0) }, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-        if picture is .Some(id) { if s.entry(id) is .Some(k) { if s.open.contents.entries[k].file is .Some(f) { if s.picture(.Note, f.blob) is .Some(p) {
-            // NoteEditor.swift 450 to 457: the page's width at most, and never higher than 420.
-            v.image_styled("picture", fitted(p, std.num.min(p.w, std.num.min(s.w - 66.0, 640.0)), 420.0), p.id, v.style(ui.Style { radius: 10.0 }))
-            v.describe_image(s.t("Picture"))
-            return
-        } } } }
-        if drawn == app.note_text.Drawn.Rule.number() { v.rect("rule", ui.Box { style: v.style(ui.Style { bg: .Some(c.soft.with_alpha(0.45)) }), h: .Fixed { pt: 1.0 } }); v.decorative(); return }
-        if drawn == app.note_text.Drawn.Check.number() || drawn == app.note_text.Drawn.Checked.number() {
-            let on = drawn == app.note_text.Drawn.Checked.number()
-            v.stack("box", ui.Box { w: .Fixed { pt: 20.0 }, h: .Fixed { pt: 20.0 } }) { mut v =>
-                v.button_box("do", s.t("Checklist"), .Fill, .Fill, v.style(ui.Style { radius: 10.0, color: .Some(ui.Color.clear()), bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)) }), .Items { msg: .Note { msg: .Tick { box: box.to_u64() } } })
-                v.describe_checkbox(on)
-                v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", if on { "checkmark.circle.fill" } else { "circle" }, app.look.BODY, if on { c.primary } else { c.soft }) }
-            }
-        }
-        if drawn == app.note_text.Drawn.Bullet.number() { app.look.say(mut v, "dot", "•", 14.0, ui.FACE_REGULAR, c.primary); v.decorative() }
-        if drawn == app.note_text.Drawn.Quote.number() { v.rect("bar", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary.with_alpha(0.55)) }), w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 18.0 } }); v.decorative() }
-        let shown: Vec<u16> = []
-        for k in l.from..l.to { if here && k == s.items.note.sel { shown.push(0x2502) }; if !off[k - l.from] { shown.push(n.text[k]) } }
-        if here && s.items.note.sel == l.to { shown.push(0x2502) }
-        // NoteEditor.swift 187: the six sizes.
-        let pt: f32 = match heading { 1 => 22.0, 2 => 19.0, 3 => 16.0, 4 => 15.0, _ => 14.0 }
-        let face = if heading > 0 { ui.FACE_SEMIBOLD } else if mono { ui.FACE_MONO } else { ui.FACE_REGULAR }
-        v.col("words", ui.Box { gap: 2.0 }) { mut v =>
-            v.text_box("t", app.note_text.text(shown), .Fill, .Hug, v.style(ui.Style { font: app.look.font(pt, face), color: .Some(if soft { c.soft } else { c.text }), opacity: if struck { 0.7 } else { 1.0 } }))
-            for k in 0..links.len() {
-                let (a, len, url, most) = links[k]
-                v.button_box("link$k", app.note_text.text(n.text[a..a + len]), .Hug, .Hug, v.style(ui.Style { font: app.look.font(12.0, ui.FACE_REGULAR), color: .Some(c.primary), bg: .Some(ui.Color.clear()), radius: 3.0, hover_bg: .Some(c.primary.with_alpha(0.12)) }), .Items { msg: .Note { msg: .Link { at: url, len: most } } })
-                v.describe_role(.Link)
             }
         }
     }

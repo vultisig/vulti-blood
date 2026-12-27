@@ -9,7 +9,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 # The toolkit's commit. Session A moves it; the std store must be built from the same one.
-PIN=1d917b63df7482dd33fb619905bbdf7c56a413a2
+PIN=5ae75d247792df963815c6d3a3a93dfabe311ba0
 : "${BLOOD_SRC:?a clone of vultisig/blood at vulti/ui-all}"
 : "${BLOOD_STD_STORE:?the store of its own std: blood build --std-store <folder>, in BLOOD_SRC}"
 to=${1:?the folder to make}; shift

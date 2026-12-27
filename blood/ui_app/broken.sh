@@ -203,13 +203,18 @@ bots: an end that was refused is tried at once and for ever~app/screens/d_bots.b
 agent: Esc in the times closes the sheet~app/screens/d_agent.blood~s/^                v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })$//~the agent's two sheets
 notes: an empty note is kept~app/screens/d_note.blood~s/if n.there || no_words(t) {/if n.there {/~a new note: typed
 notes: a note left is not saved~app/screens/d_note.blood~s/if note_entry(mut s, mut n)? is .Some(e) { all.push(e) }/()/~a new note: typed
-notes: an early pause saves too~app/screens/d_note.blood~s/if s.items.note.on \&\& stamp == s.items.note.stamp/if s.items.note.on/~a new note: typed
+notes: an early pause saves too~app/screens/d_note.blood~s/if s.items.note.on() \&\& stamp == s.items.note.stamp/if s.items.note.on()/~a new note: typed
 notes: Lock forgets what was typed~app/work.blood~s/^    note_locks(mut s)$//~Lock keeps what
 notes: one deleted elsewhere comes back~app/screens/d_note.blood~s/if n.there || no_words(t) {/if no_words(t) {/~Lock keeps what
 notes: any address opens~app/core/note_text.blood~/^pub fn openable/,/^}/s/^    false$/    true/~a note's title
 notes: a picture another note shows goes~app/screens/d_note.blood~s/if used.contains(id) { continue }//~a note's pictures
 notes: pictures outlive their note~app/screens/d_note.blood~/^fn gone_with_note/,/^}/s/if !is_note(e) { return \[\] }/return []/~a note's pictures
-notes: a list does not go on~app/screens/d_note.blood~s/app.note_text.newline(n.text, at) ?? //~a new note: typed
+notes: a picture that came is not drawn~app/screens/d_note.blood~s/if now == was { return }/if now.dark == was.dark { return }/~a note's pictures
+notes: the cursor is gone after an error~app/screens/d_note.blood~s/if s.items.note.under \&\& !under {/if false {/~Lock keeps what
+notes: a box in the text does nothing~app/screens/d_note.blood~s/if tap.tag == TAP_BOX/if tap.tag == 99/~the bar, its keys
+notes: a bar's button forgets the selection~app/screens/d_note.blood~s/let (at, len) = t.selection()/let (at, len) = (t.selection().0, 0u64)/~the bar, its keys
+notes: code ends with its first line~app/screens/d_note.blood~s/    carry = if fence { 1 } else { 0 }/    carry = 0/~each kind of line
+notes: a list does not go on~app/screens/d_note.blood~s/|x, at| rich(app.note_text.newline(x, at))/|_x, _at| .None/~a new note: typed
 help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || path.contains(":\/\/") || path.starts_with("\/\/")/path.is_empty()/~a screenshot's address
 help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
 help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot

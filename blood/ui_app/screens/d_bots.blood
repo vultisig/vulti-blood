@@ -381,7 +381,7 @@ fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
             v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
             v.describe_heading()
             // The bot's own words, never Vulti's.
-            if !a.reason.is_empty() { app.look.wrap(mut v, "reason", "“${a.reason}”", app.look.CALLOUT, c.soft) }
+            if !a.reason.is_empty() { v.text_box("reason", "“${a.reason}”", .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.CALLOUT, ui.FACE_ITALIC), color: .Some(c.soft) })) }
         }
         let most = std.num.max(std.num.min(MOST_LIST, s.h - 24.0 - 330.0), 60.0)
         v.scroll("logins", ui.Box { h: .Hug, max_h: most }) { mut v =>
