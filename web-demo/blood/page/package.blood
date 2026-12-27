@@ -1,0 +1,9 @@
+/// What the demo asks of the page it runs in. A package of its own: only here may a symbol be left for the page to give.
+Package {
+    name: "page"
+    caps: []
+    ffi: Ffi {
+        symbols: ["pg_*"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

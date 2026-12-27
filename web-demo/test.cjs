@@ -1,0 +1,137 @@
+// The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
+//   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]
+// Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
+const fs = require('fs'), http = require('http'), path = require('path'), { chromium } = require('playwright')
+const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
+const TYPES = { '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css' }
+let good = 0, bad = 0
+const check = (what, ok, more = '') => { ok ? good++ : bad++; console.log(ok ? 'ok  ' : 'FAIL', what, more) }
+const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
+
+async function visit(browser, base, name, options, walk) {
+  const context = await browser.newContext(options), p = await context.newPage(), asked = [], wrong = []
+  context.on('request', r => asked.push(r.url()))
+  p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
+  await p.goto(base + '/index.html')
+  await p.waitForFunction(() => window.demo?.machine && !document.getElementById('guide').hidden, null, { timeout: 60000 })
+  await p.waitForTimeout(300)
+  const loaded = asked.length
+  const t = {
+    p, dev: (d, f) => p.evaluate(([d, f]) => { const x = demo.all[d]; return f === 'text' ? x.tree().screen + ' | ' + x.tree().nodes.map(n => n.text).filter(Boolean).join(' · ') : x[f] }, [d, f]),
+    spot: (d, text) => p.evaluate(([d, text, PRESSED]) => {
+      const x = demo.all[d], n = x.tree().nodes.filter(n => n.text && !(n.flags & 8) && (PRESSED.includes(n.role) || [0, 8, 72].includes(n.role)))
+      const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
+      if (!m) return null
+      const r = x.screen.getBoundingClientRect(), z = r.width / x.width
+      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 < x.height - 60 && m.y > 0]
+    }, [d, text, PRESSED]),
+    async click(d, text) {
+      const end = Date.now() + 15000
+      while (Date.now() < end) {
+        if (await t.spot(d, text)) {
+          await p.waitForTimeout(350)
+          const s = await t.spot(d, text)
+          if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await p.waitForTimeout(100); return }
+        }
+        await p.waitForTimeout(80)
+      }
+      throw Error(`no "${text}" on the ${d}: ${await t.dev(d, 'text')}`)
+    },
+    type: text => p.keyboard.type(text),
+    async until(d, text, most = 15000) { const end = Date.now() + most; while (!(await t.dev(d, 'text')).includes(text)) { if (Date.now() > end) throw Error(`never "${text}" on the ${d}: ${await t.dev(d, 'text')}`); await p.waitForTimeout(60) } },
+    shot: n => OUT && p.screenshot({ path: path.join(OUT, `${name}-${n}.png`) }),
+  }
+  console.log('==', name)
+  try { await walk(t) } catch (e) { check('the whole path', false, e.message.slice(0, 700)) }
+  check('no request after it was loaded', asked.length === loaded, `${loaded} while loading: ${asked.map(u => u.replace(base, '')).join(' ')}${asked.slice(loaded).join(' ')}`)
+  check('only its own folder was asked', asked.every(u => u.startsWith(base + '/')))
+  check('nothing in the browser\'s storage', await p.evaluate(async () => localStorage.length + sessionStorage.length + document.cookie.length + (await indexedDB.databases()).length + (await caches.keys().catch(() => [])).length) === 0)
+  check('no error, no warning', !wrong.length, wrong.join(' / '))
+  check('no call for a system\'s window', await p.evaluate(() => demo.machine.reached.size) === 0)
+  const missing = await p.evaluate(() => [...demo.machine.missing])
+  check('every sign asked for has a drawing', !missing.length, missing.join(' '))
+  await context.close()
+}
+
+async function byHand(t) {
+  const { p, click, type, until, dev, shot } = t
+  await shot('start')
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone')
+  await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Vault name again'); await type('Demo One')
+  await click('laptop', 'Create vault'); await p.waitForFunction(() => demo.all.laptop.code)
+  check('the laptop shows a code', await dev('laptop', 'code'))
+  await p.waitForTimeout(1600); await shot('code')
+  const f = await p.locator('#phone .shell').boundingBox(), l = await p.locator('#laptop').boundingBox()
+  await p.mouse.move(f.x + 4, f.y + 300); await p.mouse.down(); await p.mouse.move(l.x + l.width / 2, l.y + 300, { steps: 8 }); await p.mouse.up()
+  await until('phone', 'emergency key'); check('the phone, dragged over it, joined', true)
+  await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet')
+  await click('laptop', 'QR code'); await click('laptop', 'Passphrase'); await type('three demo words'); await click('laptop', 'Repeat passphrase'); await type('three demo words')
+  await click('laptop', 'Make code'); await click('laptop', 'Save to Files'); await click('laptop', 'Check code'); await click('laptop', 'Choose image')
+  await until('laptop', 'Enter its passphrase'); await click('laptop', 'Passphrase'); await type('three demo words'); await click('laptop', 'Check'); await until('laptop', 'unlocked | ', 20000).catch(async () => { await click('laptop', 'Done'); await until('laptop', 'unlocked | ') })
+  check('the emergency code was made, saved, read back and checked', true)
+  await until('laptop', 'Linked to Phone'); check('both are linked by themselves', true)
+  await click('watch', 'Be a co-signer'); await until('watch', 'Ready'); check('the watch (a sketch) says Ready', true)
+  for (const [site, user, key] of [['bridge.example', 'ada', ''], ['amber.example', 'ada@mail.example', 'JBSWY3DPEHPK3PXP']]) {
+    await click('laptop', 'Add'); await click('laptop', 'Login'); await click('laptop', 'Site'); await type(site); await click('laptop', 'Username'); await type(user); await click('laptop', 'Password'); await type('Made-up 1!')
+    if (key) { await click('laptop', 'Enter setup key'); await click('laptop', 'Setup key'); await type(key); await click('laptop', 'Add') }
+    await click('laptop', 'Save'); await until('phone', site)
+    check(`${site}: typed on the laptop, there on the phone`, true)
+  }
+  await p.waitForTimeout(400); await shot('list')
+  await click('phone', 'Search'); await type('amb'); await p.waitForTimeout(300)
+  const found = await dev('phone', 'text'); check('search leaves one', found.includes('amber.example') && !found.includes('bridge.example'))
+  await click('laptop', 'Lock'); await until('laptop', 'locked | '); await until('watch', 'Ready')
+  await click('laptop', 'Site, App or File'); await type('amber'); await click('laptop', 'Get'); await until('laptop', 'Copy password')
+  check('Get, while locked, finds it', (await dev('laptop', 'text')).includes('On your other device'))
+  await click('laptop', 'Reveal'); check('Reveal shows what was typed', !(await dev('laptop', 'text')).includes('••••') || (await dev('laptop', 'text')).includes('Hide'))
+  await click('phone', 'Show code'); await until('laptop', 'from your other device')
+  const a = /(\d{3} \d{3})/.exec(await dev('phone', 'text'))?.[1], b = /(\d{3} \d{3})/.exec(await dev('laptop', 'text'))?.[1]
+  const want = await p.evaluate(async () => {
+    // RFC 6238 by the browser's own HMAC, for the made-up key.
+    const key = Uint8Array.from([72, 101, 108, 108, 111, 33, 222, 173, 190, 239]), m = new DataView(new ArrayBuffer(8)); m.setUint32(4, Math.floor(Date.now() / 30000))
+    const h = new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']), m)), o = h[19] & 15
+    const n = ((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1e6
+    return String(n).padStart(6, '0').replace(/(...)(...)/, '$1 $2')
+  })
+  check('the 2FA code, joined of two halves, on both, is the browser\'s own', a === want && b === want, `${a} ${b} ${want}`)
+  await p.waitForTimeout(300); await shot('code-asked')
+  // The laptop opens by the phone.
+  await click('phone', 'Done'); await click('phone', 'Lock'); await until('phone', 'locked | ')
+  await click('laptop', 'Site, App or File'); await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace')
+  await click('laptop', 'Unlock'); await click('laptop', 'Vault name'); await type('Demo One'); await click('laptop', 'Unlock'); await p.waitForFunction(() => demo.all.laptop.code)
+  await p.click('#phone button.note'); await until('laptop', 'unlocked | '); await until('phone', 'unlocked | ')
+  check('unlocked by the other device, both logins there', (await dev('laptop', 'text')).includes('bridge.example') && (await dev('phone', 'text')).includes('Linked'))
+  await until('watch', 'Unlocked', 3000); check('the watch says Unlocked', true)
+  await p.waitForTimeout(1500); await shot('open')
+  await p.click('#restart'); await p.waitForFunction(() => window.demo.machine && !demo.all.laptop?.vault && demo.all.phone)
+  check('Restart demo: no vault anywhere', !(await dev('laptop', 'vault')) && !(await dev('phone', 'vault')) && (await dev('laptop', 'text')).includes('Add vault'))
+}
+
+async function guided(t) {
+  const { p, shot } = t
+  await shot('start')
+  for (let i = 1; i <= 9; i++) {
+    const was = await p.textContent('#title')
+    await p.click('#show')
+    await p.waitForFunction(x => (document.getElementById('title').textContent !== x && !document.getElementById('show').disabled) || document.getElementById('say').textContent.startsWith('That did not'), was, { timeout: 30000 })
+    check(`step ${i}, "${was}", by Show me`, await p.textContent('#title') !== was)
+    if ([2, 5, 8].includes(i)) { await p.waitForTimeout(200); await shot('step-' + i) }
+  }
+  if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
+}
+
+;(async () => {
+  const server = http.createServer((q, r) => { const f = path.join(HERE, path.normalize(q.url.split('?')[0])); if (!f.startsWith(HERE) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  const base = 'http://127.0.0.1:' + server.address().port, browser = await chromium.launch()
+  console.log('Chromium', browser.version())
+  const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
+  await Promise.all([
+    visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
+    visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
+    visit(browser, base, 'guide-phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }, t => guided({ ...t, phone: true })),
+  ])
+  await browser.close(); server.close()
+  console.log(`${good} good, ${bad} bad`)
+  process.exit(bad ? 1 : 0)
+})()

@@ -1,0 +1,104 @@
+// DEMO (web-demo): how wide a text is on the page's canvas. The page draws with kerning off, so a line is as wide as
+// its characters together, and a caret stands where the toolkit puts it.
+namespace app.web
+
+// The widths are asked of the page once for each face, at a thousand points, for the characters below `KNOWN`; at other sizes
+// they are taken in proportion, and the page fits what it draws into them (`paintRun` in demo.js).
+
+pub const FACES: u64 = 7
+pub const KNOWN: u64 = 0x180
+
+/// How wide each character is, for each face, of a text one point high.
+pub struct Canvas { at: [f32; 2688] }
+
+pub fn Canvas.new() -> Canvas needs { page.Page } {
+    let c = Canvas { at: [0.0; 2688] }
+    for f in 0..FACES { for x in 0..KNOWN { c.at[f * KNOWN + x] = page.Page.advance(f.to_u32(), x.to_u32()) } }
+    c
+}
+
+/// A character that was not asked for: as wide as the font is high where it is written so (from Hangul on), else as an "n".
+fn Canvas.wide(c: Canvas, font: ui.Font, scalar: u32) -> f32 {
+    let f = if font.face.to_u64() < FACES { font.face.to_u64() } else { 0 }
+    let one = if scalar.to_u64() < KNOWN { c.at[f * KNOWN + scalar.to_u64()] }
+        else if scalar == 0x2019 || scalar == 0x2018 { c.at[f * KNOWN + 39] }
+        else if scalar == 0x2026 || (scalar >= 0x1100 && scalar < 0x1200) || scalar >= 0x2E80 || scalar == 0x2014 { 1.0 }
+        else { c.at[f * KNOWN + 110] }
+    one * font.effective_scale() * 13.0 + font.letter_spacing
+}
+
+fn line_width(m: Canvas, font: ui.Font, bytes: [u8]) -> f32 {
+    let w: f32 = 0.0
+    let i: u64 = 0
+    while i < bytes.len() {
+        let (c, n) = scalar_at(bytes, i)
+        w += m.wide(font, c)
+        i += n
+    }
+    w
+}
+
+/// The character at `i`, and how many bytes it has. Bytes that are no text count one by one.
+fn scalar_at(b: [u8], i: u64) -> (u32, u64) {
+    let c = b[i].to_u32()
+    if c < 0x80 { return (c, 1) }
+    let n: u64 = if c >= 0xF0 { 4 } else if c >= 0xE0 { 3 } else if c >= 0xC0 { 2 } else { return (0xFFFD, 1) }
+    if i + n > b.len() { return (0xFFFD, 1) }
+    let v = if n == 4 { c & 0x07 } else if n == 3 { c & 0x0F } else { c & 0x1F }
+    for k in 1..n { v = (v << 6) | (b[i + k].to_u32() & 0x3F) }
+    (v, n)
+}
+
+fn cut(bytes: Vec<u8>, at: u32, len: u32) -> [u8] {
+    let from = std.num.min(at.to_u64(), bytes.len())
+    bytes[from..std.num.min(from + len.to_u64(), bytes.len())]
+}
+
+fn metrics(font: ui.Font, w: f32, lines: u64) -> ui.engine.GlyphMetrics {
+    let z = font.effective_scale()
+    font.set_lines(ui.engine.GlyphMetrics { w, h: 16.0 * z * lines.to_f32(), base: 12.0 * z, cap: 9.0 * z }, lines)
+}
+
+impl ui.engine.TextSystem for Canvas {
+    fn line(t: Canvas, font: ui.Font, bytes: Vec<u8>, at: u32, len: u32) -> ui.engine.GlyphMetrics { metrics(font, line_width(t, font, cut(bytes, at, len)), 1) }
+    fn wrap(t: Canvas, font: ui.Font, bytes: Vec<u8>, at: u32, len: u32, width: f32) -> ui.engine.GlyphMetrics {
+        let (widest, lines) = wrapped(t, font, cut(bytes, at, len), width)
+        metrics(font, widest, lines)
+    }
+    fn empty(_t: Canvas, font: ui.Font) -> ui.engine.GlyphMetrics { metrics(font, 0.0, 1) }
+}
+
+/// Lines broken at spaces, a word longer than a line inside itself: as `wrapLines` in demo.js draws them.
+fn wrapped(m: Canvas, font: ui.Font, b: [u8], width: f32) -> (f32, u64) {
+    let (widest, lines) = (0.0f32, 1u64)
+    // The line so far, the spaces after it, and the word that is being read.
+    let (cur, gap, word) = (0.0f32, 0.0f32, 0.0f32)
+    let i: u64 = 0
+    while i <= b.len() {
+        let end = i == b.len()
+        let (c, n) = if end { (10u32, 1u64) } else { scalar_at(b, i) }
+        i += n
+        if c == 10 || c == 32 {
+            if word > 0.0 {
+                if cur > 0.0 && cur + gap + word > width + 0.01 { widest = std.num.max(widest, cur); lines += 1; cur = word }
+                else { cur = cur + (if cur > 0.0 { gap } else { 0.0 }) + word }
+                gap = 0.0
+                word = 0.0
+            }
+            if c == 32 { gap += m.wide(font, 32) }
+            else if !end { widest = std.num.max(widest, cur); lines += 1; cur = 0.0; gap = 0.0 }
+            continue
+        }
+        let w = m.wide(font, c)
+        if word > 0.0 && word + w > width + 0.01 {
+            if cur > 0.0 { widest = std.num.max(widest, cur); lines += 1 }
+            widest = std.num.max(widest, word)
+            lines += 1
+            cur = 0.0
+            gap = 0.0
+            word = 0.0
+        }
+        word += w
+    }
+    (std.num.max(widest, cur), lines)
+}

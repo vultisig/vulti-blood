@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<!-- Nothing but this folder's own files is ever asked for. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Vulti: a demo in your browser</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="demo.css">
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<header>
+  <h1>Vulti demo</h1>
+  <p id="plain">A demo with made-up data. It keeps nothing: reload and it is gone. Do not type real passwords.</p>
+  <button id="restart" type="button">Restart demo</button>
+</header>
+<main>
+  <section id="guide" aria-label="Guide" hidden>
+    <div id="where"><span id="count"></span><ol id="dots"></ol></div>
+    <div id="step"><h2 id="title"></h2><p id="say"></p></div>
+    <div id="acts"><button id="show" type="button">Show me</button><button id="skip" type="button" class="quiet">Hide guide</button></div>
+  </section>
+  <nav id="tabs" aria-label="Device">
+    <button type="button" data-to="laptop">Laptop</button><button type="button" data-to="phone">Phone</button><button type="button" data-to="watch">Watch</button>
+  </nav>
+  <section id="stage" aria-label="Devices">
+    <p id="loading" role="status">Loading the demo…</p>
+    <figure id="laptop" class="device" hidden><div class="lid"><div class="screen"><canvas></canvas><i class="lights" aria-hidden="true"></i></div></div><div class="base" aria-hidden="true"></div><figcaption>Laptop</figcaption></figure>
+    <figure id="phone" class="device" hidden><div class="shell"><div class="screen"><canvas></canvas></div></div><figcaption>Phone</figcaption></figure>
+    <figure id="watch" class="device" hidden><div class="strap" aria-hidden="true"></div><div class="case"><div class="screen"><canvas></canvas></div></div><div class="strap" aria-hidden="true"></div><figcaption>Watch <em>a sketch</em></figcaption></figure>
+  </section>
+</main>
+<footer>
+  <p>The Vulti Mac app's own screens, an experiment, built to WebAssembly. The phone runs the same Mac screens in a phone's size. The three talk only inside this page. The fingerprint check always says yes, and the watch is a picture of what one does. Not the product, and not reviewed: do not judge or trust its security by this page.</p>
+</footer>
+</body>
+</html>

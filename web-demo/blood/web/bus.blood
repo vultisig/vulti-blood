@@ -1,0 +1,102 @@
+// DEMO (web-demo), STAND-IN for the network: how the devices of the page reach one another. It does for them what `blood/net/road`
+// does on a local network (Road.auto, met, done, keep), in memory: who hosts, who looks, and frames in their order. The frames are the
+// app's own, sealed by its session as on a network.
+namespace app.web
+
+/// What a device said of automatic sync last (`Link.auto`).
+/// `since`: when it last changed, in milliseconds; a device is found a second after that, as it is on a network. Sooner, the other one
+/// would still have the session that has just ended.
+struct Offer { host: bool = false, guest: bool = false, round: u64 = 0, since: u64 = 0 }
+const FOUND_AFTER: u64 = 1000
+/// A connection of automatic sync between two devices, made when the host appeared under `round`; `told`: which side has been given it; `over`: a side hung up.
+struct Tie { sid: str, host: u64, guest: u64, round: u64, host_told: bool = false, guest_told: bool = false, over: bool = false }
+/// The guest is done with that host until then; 0: until the host appears under another round.
+struct Rest { host: u64, guest: u64, until: u64, round: u64 }
+
+pub struct Air { frames: Vec<(str, Vec<u8>)> = [], offers: Vec<Offer> = [], ties: Vec<Tie> = [], rests: Vec<Rest> = [], last: u64 = 0 }
+pub fn Air.new() -> Air { Air {} }
+
+fn Air.offer(a: Air, i: u64) -> Offer { if i < a.offers.len() { a.offers[i].clone() } else { Offer {} } }
+
+fn Air.look(mut a: Air, me: u64, host: bool, guest: bool, round: u64, now: u64) {
+    while a.offers.len() <= me { a.offers.push(Offer {}) }
+    let was = a.offers[me].since
+    let same = a.offers[me].host == host && a.offers[me].guest == guest && a.offers[me].round == round
+    a.offers[me] = Offer { host, guest, round, since: if same { was } else { now } }
+    a.rests.retain { r => (r.until == 0 || now < r.until) && (r.host != me || r.round == round) }
+    if !guest || now < a.offers[me].since + FOUND_AFTER { return }
+    for h in 0..a.offers.len() {
+        if h == me || !a.offers[h].host || now < a.offers[h].since + FOUND_AFTER || a.ties.any({ t => !t.over && t.host == h && t.guest == me }) || a.rests.any({ r => r.host == h && r.guest == me }) { continue }
+        a.last += 1
+        a.ties.push(Tie { sid: "near${a.last}", host: h, guest: me, round: a.offers[h].round })
+    }
+}
+
+fn Air.hang_up(mut a: Air, sid: str, now: u64, again: Option<u64>) {
+    for t in mut a.ties {
+        if t.sid != sid || t.over { continue }
+        t.over = true
+        a.rests.push(Rest { host: t.host, guest: t.guest, until: if again is .Some(n) { now + n * 1000 } else { 0 }, round: t.round })
+    }
+}
+
+fn Air.waits(a: Air, start: str) -> bool { a.frames.any({ f => f.0.starts_with(start) }) }
+fn Air.take(mut a: Air, name: str) -> Option<Vec<u8>> {
+    for i in 0..a.frames.len() { if a.frames[i].0 == name { return try { let (_, b) = a.frames.remove(i)?; .Some(move b) } catch { _ => .None } } }
+    .None
+}
+
+fn frame(sid: str, host: bool, n: u64) -> str { "$sid.${if host { "host" } else { "guest" }}.$n" }
+
+pub layer Bus(air: std.sync.Shared<std.sync.Mutex<Air>>, me: u64, move called: str): app.link.Link needs { page.Page } {
+    fn name() -> str { called.clone() }
+    fn send(sid: str, host: bool, n: u64, bytes: [u8]) -> bool {
+        std.sync.Shared.with_mutex<Air, bool>(air, |mut a: Air| -> bool { if a.ties.any({ t => t.sid == sid && t.over }) { return false }; a.frames.push((frame(sid, host, n), bytes.to_vec())); true })
+    }
+    fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> { std.sync.Shared.with_mutex<Air, Option<Vec<u8>>>(air, |mut a: Air| -> Option<Vec<u8>> { a.take(frame(sid, !host, n)) }) }
+    // There is no relay: a code goes out without an address.
+    fn address() -> Option<str> { .Some("") }
+    fn dial(_sid: str, _address: str) { }
+    fn over(sid: str) -> bool {
+        std.sync.Shared.with_mutex<Air, bool>(air, |mut a: Air| -> bool {
+            let gone = false
+            let host = false
+            for t in a.ties { if t.sid == sid && t.over { gone = true; host = t.host == me } }
+            // What was sent before still comes.
+            gone && !a.waits("$sid.${if host { "guest" } else { "host" }}.")
+        })
+    }
+    fn way(_sid: str) -> str { "local" }
+    fn auto(host: bool, guest: bool, round: u64, _hurry: bool, _dial: [(u8, str)]) {
+        let now = (page.Page.seconds() * 1000.0).to_u64()
+        std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| a.look(me, host, guest, round, now))
+    }
+    fn met() -> Option<(str, bool, u8)> {
+        std.sync.Shared.with_mutex<Air, Option<(str, bool, u8)>>(air, |mut a: Air| -> Option<(str, bool, u8)> {
+            for t in mut a.ties {
+                if t.host == me && !t.host_told { t.host_told = true; return .Some((t.sid.clone(), true, 0)) }
+                if t.guest == me && !t.guest_told { t.guest_told = true; return .Some((t.sid.clone(), false, 0)) }
+            }
+            .None
+        })
+    }
+    fn done(sid: str, again: Option<u64>) {
+        let now = (page.Page.seconds() * 1000.0).to_u64()
+        std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| {
+            // Only the guest says when to look again.
+            let mine = a.ties.any({ t => t.sid == sid && t.guest == me })
+            if mine { a.hang_up(sid, now, again) }
+        })
+    }
+    fn tried(_id: u8) -> str { "" }
+    fn map_wanted() -> Option<str> { .None }
+    fn map_read(_text: str) { }
+    fn keep(all: [(str, bool)]) {
+        let now = (page.Page.seconds() * 1000.0).to_u64()
+        std.sync.Shared.with_mutex<Air, ()>(air, |mut a: Air| {
+            let gone: Vec<str> = []
+            for t in a.ties { if !t.over && ((t.host == me && t.host_told) || (t.guest == me && t.guest_told)) && !all.any({ x => x.0 == t.sid }) { gone.push(t.sid.clone()) } }
+            for sid in gone { a.hang_up(sid, now, .Some(5)) }
+        })
+    }
+}

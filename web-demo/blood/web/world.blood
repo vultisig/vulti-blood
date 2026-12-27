@@ -1,0 +1,158 @@
+// DEMO (web-demo): the three devices of the page, each a whole app (`app.App`) with a window of the toolkit that is drawn by
+// the page. Laptop, phone and watch are in one wasm module; what they say to one another goes through `air`, sealed as on a network.
+namespace app.web
+
+/// What a device has beside its app: its files, its keys, its clipboard, what it asked of the system, its jobs.
+pub struct Kit {
+    files: std.sync.Shared<std.sync.Mutex<app.device.Files>>
+    keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
+    paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
+    table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
+    waiting: std.sync.Shared<std.sync.Mutex<Queue>>
+    name: str
+}
+
+pub struct Dev {
+    s: app.App
+    win: ui.Scene<app.Msg>
+    shell: ui.Window
+    /// What was copied and the page has not taken yet.
+    clip: str = ""
+    /// The frame's text, with revealed secrets in their places.
+    text: Vec<u8> = []
+    /// Pictures that wait for the page, and the last number given to one.
+    fresh: Vec<(u32, app.Fresh)> = []
+    last_image: u32 = 0
+    at_ns: u64 = 0
+}
+
+/// What a turn of the app needs, as `app.work` has it.
+pub bundle Given = { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf }
+
+pub struct World { devs: Vec<Dev> = [], kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, air: std.sync.Shared<std.sync.Mutex<Air>> }
+
+/// Keys made of the page's random bytes (crypto.getRandomValues), in memory.
+fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault } {
+    let d: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero(mut d)
+    try { key_shares.fill_bytes(mut d)? } catch { _ => { fail app.call.Fault { tag: app.call.BROKEN, why: "no random bytes" } } }
+    // Below the group's order, as main.soft does it.
+    d[0] = d[0] & 0x7F
+    d[32] = d[32] & 0x7F
+    let q: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut q)
+    for i in 0..32 { q[i] = d[i] }
+    app.device.Soft.of(q, d[32..64], d[64..96])?
+}
+
+pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, still: bool) -> bool needs { key_shares.Vc } {
+    let k = try { new_keys()? } catch { _ => return false }
+    k.strict = true
+    let s = app.App.new(app.words.Words.english())
+    s.dark = dark
+    s.still = still
+    app.system.seen_help(mut s)
+    let d = Dev {
+        s: move s
+        win: ui.Scene.open<app.Msg>(1024, width, height)
+        shell: ui.Window.headless(app.look.theme(dark))
+    }
+    w.kits.push(Kit {
+        files: std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+        keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
+        paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+        table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        waiting: std.sync.Shared.new_mutex<Queue>(Queue {})
+        name: name.clone()
+    })
+    if still { d.win.prefer(.Reduced) }
+    d.send(.Size { info: ui.WindowInfo { w: width, h: height } })
+    w.devs.push(move d)
+    true
+}
+
+/// The app's own `on`; a secret that is copied is kept for the page, which has no guarded clipboard.
+fn heard(mut s: app.App, move m: app.Msg, move c: ui.Cmds<app.Msg>) -> ui.Cmds<app.Msg> {
+    app.on(mut s, move m, mut c)
+    c
+}
+
+pub fn Dev.send(mut d: Dev, move m: app.Msg) { ui.dispatch_with(mut d.win, mut d.s, move m, app.draw, heard) }
+
+/// Whether the next turn has something to do without anybody touching anything.
+pub fn Dev.waits(d: Dev) -> bool { d.s.waits() || !d.s.todo.is_empty() }
+/// Another device may come by itself: on a Mac the network rings the app's bell for it (`main.window`); here the page looks now and then.
+pub fn Dev.listens(d: Dev) -> bool { d.s.sharing.auto.on }
+
+/// What `main.window` does after each event: the work, and a message with the time.
+fn Dev.turn(mut d: Dev) needs { Given } {
+    if !d.s.todo.is_empty() || d.s.looks() || d.listens() {
+        app.work(mut d.s)
+        d.send(.Now { at: d.s.now })
+    } else {
+        let now = app.device.Now.seconds()
+        if now != d.s.now && d.s.ticks() { d.send(.Now { at: now }) }
+    }
+    if d.s.forget_drawn && !d.s.open.there() { d.s.forget_drawn = false; d.win.forget_drawn() }
+    for _id in app.pictures_gone(mut d.s) { }
+    loop {
+        let .Some(f) = move app.next_picture(mut d.s) else { break }
+        d.last_image += 1
+        app.picture_in(mut d.s, f.key, f.w, f.h, ui.ImageId { raw: d.last_image })
+        d.fresh.push((d.last_image, move f))
+    }
+    if !d.s.plain.is_empty() { d.clip = d.s.plain.clone(); d.s.plain = "" }
+    if move std.mem.replace(mut d.win.secret_out, .None) is .Some(o) {
+        if o is .Copy { text, .. } { d.clip = text.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b) }) ?? "" }
+    }
+}
+
+/// One event of the page (0: none), the work it left, and the frame.
+pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given } {
+    let t_ns = std.num.max(now_ns, d.at_ns)
+    d.at_ns = t_ns
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
+    if ui.engine.route_event_tick_with(ev, mut d.win, mut d.s, app.draw, heard) { let _ = ui.engine.dispatch_host_event_with(ev, mut d.win, mut d.s, app.draw, heard) }
+    if kind == ui.engine.EV_RESIZE { d.send(.Size { info: ui.WindowInfo { w: a.to_f32() / 16.0, h: b.to_f32() / 16.0 } }) }
+    d.turn()
+    let _ = d.win.step_with(d.s, mut d.shell, canvas, app.draw)
+    d.gather()
+}
+
+pub fn Dev.typed(mut d: Dev, text: str) { d.win.input_with(mut d.s, .Commit { text: text.clone() }, app.draw, heard) }
+
+/// The frame's text. A revealed secret has blanks there (`View.secret_text`): here they become its characters, for the page to draw.
+fn Dev.gather(mut d: Dev) {
+    let fb = d.shell.core.fb
+    d.text.zeroize()
+    d.text = if fb.text.is_empty() { d.win.slab.v.decl.bytes.clone() } else { fb.text.clone() }
+    for r in d.win.slab.v.decl.secrets {
+        let (at, from, len) = (r.at.to_u64(), r.from.to_u64(), r.len.to_u64())
+        if at + len > d.text.len() { continue }
+        let part = r.text.with_bytes(|x: [u8]| -> Vec<u8> { if from + len <= x.len() { x[from..from + len].to_vec() } else { [] } }) ?? []
+        for i in 0..part.len() { d.text[at + i] = part[i] }
+        part.zeroize()
+    }
+}
+
+/// Each thing a device held is let go of: its files, its keys, its clipboard.
+fn Kit.close(move d: Kit) {
+    let Kit { files, keys, paper, table, waiting, .. } = move d
+    std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
+    std.sync.Shared.release_mutex<app.device.Files>(move files)
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    std.sync.Shared.release_mutex<app.host.Table>(move table)
+    std.sync.Shared.release_mutex<Queue>(move waiting)
+}
+pub fn World.close(move w: World) {
+    let World { kits, air, .. } = move w
+    for k in move kits { Kit.close(move k) }
+    std.sync.Shared.release_mutex<Air>(move air)
+}
+
+/// The number the page has for the watch.
+pub const WATCH: u32 = 100
+
+/// Tells the page what a device's frame is made of. An unknown number is the watch.
+fn World.frame(w: World, dev: u32) -> view ui.engine.FrameBuffers from { w } { if dev.to_u64() < w.devs.len() { w.devs[dev.to_u64()].shell.core.fb } else { w.watch.shell.core.fb } }

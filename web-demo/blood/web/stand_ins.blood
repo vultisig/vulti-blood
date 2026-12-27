@@ -1,0 +1,155 @@
+// DEMO (web-demo), STAND-INS: what the app asks of its system, given by a page that keeps nothing.
+// The files, the keys and the clipboard are the app's own stand-ins for its tests
+// (app.device.Memory, Guarded, Scrap). Here is what those lack: a clock, jobs that let a frame through first,
+// and a system whose panels answer from memory. NOTHING here protects anything: the keys lie in the page's memory.
+namespace app.web
+
+/// The page's clock.
+pub layer Clock: app.device.Now needs { page.Page } { fn seconds() -> u64 { page.Page.seconds().to_u64() } }
+
+/// Jobs, one in a turn, and only in a turn that `open` says: the screen that says "Working" is drawn before the page stands
+/// still for one. A browser gives wasm one thread.
+/// `touched`: how often the person's check was asked for since the page looked.
+pub struct Queue { jobs: Vec<(u64, app.Job)> = [], open: bool = false, touched: u32 = 0 }
+
+pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) { std.sync.Shared.with_mutex<Queue, ()>(waiting, |mut w: Queue| w.jobs.push((id, move job))) }
+    fn take() -> Option<(u64, app.Answer)> {
+        let next = std.sync.Shared.with_mutex<Queue, Option<(u64, app.Job)>>(waiting, |mut w: Queue| -> Option<(u64, app.Job)> {
+            if !w.open || w.jobs.is_empty() { return .None }
+            w.open = false
+            try { .Some(w.jobs.remove(0)?) } catch { _ => .None }
+        })
+        let .Some(n) = move next else { return .None }
+        let (id, job) = move n
+        .Some((id, app.run(move job)))
+    }
+}
+
+/// The system: panels, settings, the Trash. What is saved lies in `files` under "saved/", and the page may give it back.
+pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let a = answered(files, move job)
+        std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.came.push((t.last, move a)); t.last })
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
+        std.sync.Shared.with_mutex<app.host.Table, Option<ui_shell.jobs.Answer>>(table, |mut t: app.host.Table| -> Option<ui_shell.jobs.Answer> {
+            for i in 0..t.came.len() {
+                if t.came[i].0 != ticket { continue }
+                return try { let (_, a) = t.came.remove(i)?; .Some(move a) } catch { _ => .None }
+            }
+            .None
+        })
+    }
+    fn leave(ticket: u64) { std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.came.retain { x => x.0 != ticket }) }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            // No page is opened, no mail written: the demo reaches nothing outside itself.
+            .Site { .. } | .Mail { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } | .OpenAtLogin { .. } | .LookGone => .Yes
+            .Ago { at, now } => { let m = std.num.max(now - at, 0) / 60; .Text { text: if m < 1 { "just now" } else { "$m min ago" } } }
+            .Day { at } => .Text { text: day(at) }
+            .DayAndTime { at } => .Text { text: "${day(at)}, ${clock(at)}" }
+            .When { at, now } => if at / 86400 == now / 86400 { .Text { text: "today" } } else if at / 86400 + 1 == now / 86400 { .Text { text: "yesterday" } } else { .No }
+            .Time { at } => .Text { text: clock(at) }
+            .Size { bytes } => .Text { text: if bytes < 1000 { "$bytes bytes" } else { "${bytes / 1000} KB" } }
+            .Number { n, .. } => .Text { text: "$n" }
+            .Version => .Text { text: "demo" }
+            .Device => .Text { text: "This device" }
+            .Person => .Text { text: "Demo" }
+            .Flag { key } => if kept(files, "set/$key") == "1" { .Yes } else { .No }
+            .SetFlag { key, on } => { keep(files, "set/$key", if on { "1" } else { "0" }); .Yes }
+            .Kept { key } => said(kept(files, "num/$key"))
+            .Keep { key, value } => { keep(files, "num/$key", "$value"); .Yes }
+            .Item { account } => said(kept(files, "item/$account"))
+            .SetItem { account, text } => { keep(files, "item/$account", text); .Yes }
+            .Boot => .Text { text: "${(page.Page.seconds() * 1000000000.0).to_u64()}" }
+            _ => .No
+        }
+    }
+}
+
+fn said(t: str) -> app.host.Said { if t.is_empty() { .No } else { .Text { text: t.clone() } } }
+fn kept(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> str {
+    std.sync.Shared.with_mutex<app.device.Files, str>(files, |mut f: app.device.Files| -> str { std.text.from_utf8_lossy(f.get(name) ?? []) })
+}
+fn keep(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, text: str) {
+    std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(name, std.bytes.of_str(text)))
+}
+
+fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
+fn clock(at: i64) -> str { "${two(at / 3600 % 24)}:${two(at / 60 % 60)} UTC" }
+/// The day of a time, by the civil calendar.
+fn day(at: i64) -> str {
+    let z = at / 86400 + 719468
+    let era = z / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    "${doy - (153 * mp + 2) / 5 + 1} ${names[(m - 1).to_u64()]} $y"
+}
+
+fn last_saved(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> ui_shell.jobs.Answer {
+    let name = kept(files, "last")
+    let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("saved/$name") })
+    if move b is .Some(bytes) { .File { path: name, bytes: move bytes } } else { .Cancelled }
+}
+
+fn answered(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
+    match move job {
+        .Save { name, bytes } => {
+            let b = move bytes
+            std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("saved/$name", b))
+            b.zeroize()
+            keep(files, "last", name)
+            .Saved { path: name.clone() }
+        }
+        .Code { image } => {
+            let b = move image
+            defer b.zeroize()
+            if (provide { app.device.Png } { app.device.Pictures.code_in(b) }) is .Some(t) { .Bytes { bytes: std.bytes.of_str(t) } } else { .No }
+        }
+        .Pixels { image, .. } => {
+            let b = move image
+            defer b.zeroize()
+            match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
+        }
+        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } | .Trash { .. } => .Yes
+        .SafariOn { .. } => .Unknown
+        // The person's choice of a picture: what this device saved last. Nothing else is there to choose from.
+        .Open { ask, .. } => if ask.kind == .Image { last_saved(files) } else { .Cancelled }
+        .Folder { .. } => .Cancelled
+        // No camera, no network, no Photos, no share menu: the app shows what it shows where these are not there.
+        x => { app.host.spent(move x); .Failed }
+    }
+}
+
+/// `app.device.Guarded`, and each time the person would touch the sensor the page is told, which shows a small picture. It always says yes.
+pub layer Touched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.device.Keys {
+    fn person(_reason: str) -> bool {
+        std.sync.Shared.with_mutex<Queue, ()>(waiting, |mut q: Queue| q.touched += 1)
+        std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.mine = s.yes; s.yes })
+    }
+    fn done() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.mine = false }) }
+    fn keep() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { if s.mine { s.kept = true; s.mine = false } }) }
+    fn let_go() { std.sync.Shared.with_mutex<app.device.Soft, ()>(soft, |mut s: app.device.Soft| { s.kept = false }) }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        let x = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may() { s.shared_with(peer) } else { [] } })
+        defer x.zeroize()
+        if x.len() != 32 || out.len() < 32 { return false }
+        std.slice.copy_bytes(mut out, x) == 32
+    }
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.identity.clone() }) }
+    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.public.clone() }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { try { app.device.point_of(s.ec)? } catch { _ => [] } }) }
+    fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.signed(message) }) }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.seed.clone() }) }
+    fn enclave() -> bool { false }
+    fn ssh_make() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.new_ssh() }) }
+    fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may() { s.sign_ssh(blob, message) } else { [] } }) }
+    fn ssh_drop(blob: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.drop_ssh(blob) }) }
+}

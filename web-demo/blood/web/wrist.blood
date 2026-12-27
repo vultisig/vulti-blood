@@ -1,0 +1,92 @@
+// DEMO (web-demo), A SKETCH: the watch's one screen and the question over it, after the Swift watch app's WatchHome.swift and
+// WatchModel.swift (vultisig/vulti at 3f6bfc16). The Blood app has no watch. This is the picture alone: it holds no key, signs nothing
+// and no device waits for it; the page tells it what the phone did. The Swift watch never shows a code, so neither does this.
+namespace app.web
+
+@derive(Copy, Eq) pub enum Joining { None, Ask, Adding, Done, Stop }
+@derive(Copy, Eq) pub enum Tap { Yes, No, Added, Clear, More, Stop, Fade { n: u64 } }
+
+pub struct Wrist {
+    joining: Joining = .None
+    helps: bool = false
+    /// "Unlocked" or "Code sent", for ten seconds (`WatchModel.help`).
+    helped: str = ""
+    turns: u64 = 0
+}
+
+pub struct Watch { s: Wrist = Wrist {}, win: ui.Scene<Tap>, shell: ui.Window, text: Vec<u8> = [], at_ns: u64 = 0 }
+pub fn Watch.new() -> Watch { Watch { win: ui.Scene.open<Tap>(256, 198.0, 242.0), shell: ui.Window.headless(.Dark) } }
+
+fn gold() -> ui.Color { ui.Color.from_rgb(0xE9C088, 1.0) }
+fn white() -> ui.Color { ui.Color.from_rgb(0xFFFFFF, 1.0) }
+
+pub fn tapped(mut s: Wrist, move t: Tap, move c: ui.Cmds<Tap>) -> ui.Cmds<Tap> {
+    match t {
+        .Yes => if s.joining == .Ask { s.joining = .Adding; c.after(std.time.Duration { ns: 1200000000 }, .Added) }
+        .No => s.joining = .None
+        .Added => { s.joining = .Done; s.helps = true; c.after(std.time.Duration { ns: 2000000000 }, .Clear) }
+        .Clear => if s.joining == .Done { s.joining = .None }
+        .More => s.joining = .Stop
+        .Stop => { s.joining = .None; s.helps = false; s.helped = "" }
+        .Fade { n } => if n == s.turns { s.helped = "" }
+    }
+    c
+}
+
+/// What the page tells it: 1 the phone asks it to help, 2 the phone unlocked, 3 the phone showed a code.
+pub fn Watch.told(mut w: Watch, what: u32) {
+    if what == 1 { if !w.s.helps { w.s.joining = .Ask } }
+    else if w.s.helps {
+        w.s.helped = if what == 2 { "Unlocked" } else { "Code sent" }
+        w.s.turns += 1
+        let n = w.s.turns
+        ui.dispatch_with(mut w.win, mut w.s, .Clear, draw_wrist, |mut s: Wrist, move t: Tap, move c: ui.Cmds<Tap>| -> ui.Cmds<Tap> { let d = tapped(mut s, move t, move c); d.after(std.time.Duration { ns: 10000000000 }, .Fade { n }); d })
+    }
+    w.win.invalidate()
+}
+
+fn sign(mut v: ui.View<Tap>, name: str, color: ui.Color) { v.system_symbol("sign", name, 52.0, 44.0, 0u8, ui.IconTint.Color { color }); v.decorative() }
+fn words(mut v: ui.View<Tap>, text: str) { v.text("line", text, v.style(ui.Style { font: ui.Font.aligned(17.0, ui.FACE_SEMIBOLD, .Center), color: .Some(white()) })) }
+fn round(mut v: ui.View<Tap>, key: str, name: str, sign: str, back: ui.Color, front: ui.Color, tap: Tap) {
+    v.stack(key, ui.Box.fixed(56.0, 56.0)) { mut v =>
+        v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { corners: .Circle, bg: .Some(back), color: .Some(ui.Color.clear()) }), tap)
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => v.system_symbol("s", sign, 26.0, 20.0, 0u8, ui.IconTint.Color { color: front }); v.decorative() }
+    }
+}
+fn question(mut v: ui.View<Tap>, line: str, yes: str, sign: str, color: ui.Color, tap: Tap) {
+    words(mut v, line)
+    v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
+    v.row("two", ui.Box { w: .Hug, gap: 20.0 }) { mut v =>
+        round(mut v, "no", "Cancel", "xmark", ui.Color.from_rgb(0x333333, 1.0), white(), .No)
+        round(mut v, "yes", yes, sign, color, ui.Color.from_rgb(0x000000, 1.0), tap)
+    }
+}
+
+pub fn draw_wrist(s: Wrist, mut v: ui.View<Tap>) {
+    v.col("all", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 8.0, pad: ui.Insets.xy(12.0, 24.0), style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x000000, 1.0)) }) }) { mut v =>
+        match s.joining {
+            .Ask => question(mut v, "Help Phone unlock?", "Be a co-signer", "checkmark", gold(), .Yes)
+            .Adding => words(mut v, "Adding")
+            .Done => { sign(mut v, "checkmark.circle.fill", gold()); words(mut v, "Added") }
+            .Stop => question(mut v, "Stop helping Phone?", "Stop", "stop.fill", ui.Color.from_rgb(0xFF453A, 1.0), .Stop)
+            .None => {
+                sign(mut v, if s.helps { "checkmark.shield.fill" } else { "key.fill" }, gold())
+                words(mut v, if !s.helps { "Add on your phone" } else if s.helped.is_empty() { "Ready" } else { s.helped })
+                if s.helps { v.stack("more", ui.Box.fixed(60.0, 30.0)) { mut v =>
+                    v.button_box("do", "Stop being a co-signer", .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()) }), .More)
+                    v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => v.system_symbol("s", "ellipsis", 24.0, 18.0, 0u8, ui.IconTint.Color { color: ui.Color.from_rgb(0x8E8E93, 1.0) }); v.decorative() }
+                } }
+            }
+        }
+    }
+}
+
+pub fn Watch.step(mut w: Watch, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) {
+    let t_ns = std.num.max(now_ns, w.at_ns)
+    w.at_ns = t_ns
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
+    if ui.engine.route_event_tick_with(ev, mut w.win, mut w.s, draw_wrist, tapped) { let _ = ui.engine.dispatch_host_event_with(ev, mut w.win, mut w.s, draw_wrist, tapped) }
+    let _ = w.win.step_with(w.s, mut w.shell, canvas, draw_wrist)
+    let fb = w.shell.core.fb
+    w.text = if fb.text.is_empty() { w.win.slab.v.decl.bytes.clone() } else { fb.text.clone() }
+}

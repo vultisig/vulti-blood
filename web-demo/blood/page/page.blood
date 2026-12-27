@@ -1,0 +1,9 @@
+// What the demo asks of the page (web-demo/page/demo.js).
+namespace page
+
+pub shareable extern service Page {
+    /// Unix seconds.
+    fn seconds() -> f64 = "pg_seconds";
+    /// How wide a character is on the canvas, of a text one point high: `face` is one of `ui.FACE_*`.
+    fn advance(face: u32, scalar: u32) -> f32 = "pg_advance";
+}

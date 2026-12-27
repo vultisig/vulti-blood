@@ -1,0 +1,253 @@
+// DEMO (web-demo): what the page calls. `w` is the world that `vd_open` made; a page has one, and "Restart demo" makes another.
+namespace app.web
+
+fn on_world<R>(w: u64, move none: R, f: |mut World| -> R from { f }) -> R {
+    let .Some(x) = move std.hot.try_with_box_mut<World, R>(w, f) else { return none }
+    x
+}
+
+/// 0: it could not be made.
+@export("vd_open")
+pub fn vd_open() -> u64 {
+    provide { page.Page } {
+        match move std.hot.try_box_new<World>(World { watch: Watch.new(), canvas: Canvas.new(), air: std.sync.Shared.new_mutex<Air>(Air.new()) }) { .Ok(w) => w, .Err(x) => { World.close(move x); 0 } }
+    }
+}
+
+/// Everything that world held: its vaults, its keys, its messages.
+@export("vd_close")
+pub fn vd_close(w: u64) { if move std.hot.try_box_take<World>(w) is .Some(x) { World.close(move x) } }
+
+/// A device more: its number, or -1.
+@export("vd_add")
+pub fn vd_add(w: u64, name: [u8], width: f32, height: f32, dark: u32, still: u32) -> i32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return -1 }
+    let ok = provide { key_shares.Os, key_shares.System } { x.add(std.text.from_utf8_lossy(name), width, height, dark != 0, still != 0) }
+    if ok { let i = x.devs.len() - 1; provide { app.device.Memory(x.kits[i].files) } { x.devs[i].s.load() } }
+    let n = x.devs.len()
+    std.hot.box_put<World>(w, move x)
+    if ok { (n - 1).to_i32() } else { -1 }
+}
+
+/// 32 words of the frame: see `HEAD` in demo.js.
+@export("vd_step")
+pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, mut head: [u32]) -> i32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return -1 }
+    let ok = (dev == WATCH || dev.to_u64() < x.devs.len()) && head.len() >= 32
+    if ok && dev == WATCH {
+        x.watch.step(x.canvas, now_ns, kind, mods, a, b)
+        frame_head(x.watch.shell.core.fb, x.watch.text.len(), mut head)
+        if x.watch.win.wants_frame_now() { head[7] = 1 }
+        if x.watch.win.next_deadline_ns() is .Some(t) { head[7] = head[7] | 2; head[8] = t.to_u32(); head[9] = (t >> 32).to_u32() }
+        head[12] = if x.watch.s.helps { 1 } else { 0 }
+    } else if ok {
+        let i = dev.to_u64()
+        // A job runs in a turn of its own, after the frame that says so.
+        std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| q.open = true)
+        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+            provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) }
+        }
+        x.devs[i].head(mut head)
+        head[23] = std.sync.Shared.with_mutex<Queue, u32>(x.kits[i].waiting, |mut q: Queue| -> u32 { let n = q.touched; q.touched = 0; n })
+    }
+    std.hot.box_put<World>(w, move x)
+    if ok { 0 } else { -1 }
+}
+
+fn frame_head(fb: ui.engine.FrameBuffers, text: u64, mut h: [u32]) {
+    for i in 0..32 { h[i] = 0 }
+    h[0] = fb.quads.len().to_u32()
+    h[1] = fb.runs.len().to_u32()
+    h[2] = fb.icons.len().to_u32()
+    h[3] = fb.strokes.len().to_u32()
+    h[4] = fb.images.len().to_u32()
+    h[5] = fb.clips.len().to_u32()
+    h[6] = text.to_u32()
+    h[21] = fb.tris.len().to_u32()
+}
+
+fn Dev.head(d: Dev, mut h: [u32]) {
+    frame_head(d.shell.core.fb, d.text.len(), mut h)
+    // 1: a frame now; 2: at a time; 4: something waits; 8: a code ticks; 16: work for the next turn; 32: another device may come.
+    h[7] = (if d.win.wants_frame_now() { 1u32 } else { 0 }) | (if d.waits() { 4u32 } else { 0 }) | (if d.s.ticks() { 8u32 } else { 0 }) | (if d.listens() { 32u32 } else { 0 })
+    if d.win.next_deadline_ns() is .Some(t) { h[7] = h[7] | 2; h[8] = t.to_u32(); h[9] = (t >> 32).to_u32() }
+    h[10] = d.fresh.len().to_u32()
+    h[11] = d.clip.len().to_u32()
+    h[12] = if d.s.open.there() { 1 } else { 0 }
+    h[13] = d.s.open.contents.entries.len().to_u32()
+    h[14] = if app.App.any_code(d.s).is_empty() { 0 } else { 1 }
+    h[15] = if d.s.has_main { 1 } else { 0 }
+    let f = d.win.focused()
+    h[16] = if !f.is_none() { 1 } else { 0 }
+    if d.win.rect_of(f) is .Some(r) { h[17] = r.x.to_bits(); h[18] = r.y.to_bits(); h[19] = r.w.to_bits(); h[20] = r.h.to_bits() }
+    // A key is being hidden in a picture: the page stands still for it.
+    h[24] = if d.s.hiding { 1 } else { 0 }
+    // The cursor stands in a field: a phone shows its keyboard.
+    for x in d.win.slab.v.fields { if x.id == f && !x.read_only { h[22] = 1 } }
+    if !d.s.running.is_empty() || !d.s.jobs.is_empty() || !d.s.todo.is_empty() { h[7] = h[7] | 16 }
+}
+
+// The planes of the frame, each as many as there is room for.
+
+@export("vd_quads")
+pub fn vd_quads(w: u64, dev: u32, mut out: [ui.engine.QuadInst]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).quads.len())
+    for i in 0..n { out[i] = x.frame(dev).quads[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_runs")
+pub fn vd_runs(w: u64, dev: u32, mut out: [ui.engine.TextRun]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).runs.len())
+    for i in 0..n { out[i] = x.frame(dev).runs[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_icons")
+pub fn vd_icons(w: u64, dev: u32, mut out: [ui.engine.IconRun]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).icons.len())
+    for i in 0..n { out[i] = x.frame(dev).icons[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_strokes")
+pub fn vd_strokes(w: u64, dev: u32, mut out: [ui.engine.StrokeInst]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).strokes.len())
+    for i in 0..n { out[i] = x.frame(dev).strokes[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_images")
+pub fn vd_images(w: u64, dev: u32, mut out: [ui.engine.ImageInst]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).images.len())
+    for i in 0..n { out[i] = x.frame(dev).images[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_clips")
+pub fn vd_clips(w: u64, dev: u32, mut out: [ui.engine.ClipRect]) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let n = std.num.min(out.len(), x.frame(dev).clips.len())
+    for i in 0..n { out[i] = x.frame(dev).clips[i] }
+    std.hot.box_put<World>(w, move x)
+    n.to_u32()
+}
+@export("vd_text")
+pub fn vd_text(w: u64, dev: u32, mut out: [u8]) -> u32 { on_world(w, 0u32) { mut x => std.slice.copy_bytes(mut out, if dev == WATCH { x.watch.text } else { x.devs[dev.to_u64()].text }).to_u32() } }
+
+/// Text that was typed or pasted, for the field that has the cursor.
+@export("vd_type")
+pub fn vd_type(w: u64, dev: u32, text: [u8]) { on_world(w, ()) { mut x => x.devs[dev.to_u64()].typed(std.text.from_utf8_lossy(text)) } }
+
+/// What was copied, once.
+@export("vd_clip")
+pub fn vd_clip(w: u64, dev: u32, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let n = std.slice.copy_bytes(mut out, x.devs[dev.to_u64()].clip)
+        std.text.zeroize(mut x.devs[dev.to_u64()].clip)
+        x.devs[dev.to_u64()].clip = ""
+        n.to_u32()
+    }
+}
+
+/// The next picture the frame shows: `size` gets its number, width and height, `out` its pixels. The bytes it has; `out` too
+/// small: nothing is taken.
+@export("vd_picture")
+pub fn vd_picture(w: u64, dev: u32, mut size: [u32], mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let d = dev.to_u64()
+        if x.devs[d].fresh.is_empty() || size.len() < 3 { return 0 }
+        size[0] = x.devs[d].fresh[0].0
+        size[1] = x.devs[d].fresh[0].1.w.to_u32()
+        size[2] = x.devs[d].fresh[0].1.h.to_u32()
+        let n = x.devs[d].fresh[0].1.rgba.len()
+        if out.len() < n { return n.to_u32() }
+        let _ = std.slice.copy_bytes(mut out, x.devs[d].fresh[0].1.rgba)
+        x.devs[d].fresh[0].1.rgba.zeroize()
+        let _ = try x.devs[d].fresh.remove(0)
+        n.to_u32()
+    }
+}
+
+/// The code a device shows, whichever it is.
+fn app.App.any_code(s: app.App) -> str {
+    let c = s.shown_code()
+    if !c.is_empty() { return c }
+    if s.screen == .EmergencyKey { s.code.clone() } else { "" }
+}
+
+/// STAND-IN for a camera: the device `dev` sees the code that `other` shows. It is drawn as the app draws it, and read out of the
+/// pixels by the app's own reader. 1: held up; 0: no code there.
+@export("vd_scan")
+pub fn vd_scan(w: u64, dev: u32, other: u32) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let code = app.App.any_code(x.devs[other.to_u64()].s)
+        if code.is_empty() { return 0 }
+        let .Some(png) = app.device.code_png(code) else { return 0 }
+        x.devs[dev.to_u64()].send(.Image { bytes: move png })
+        1
+    }
+}
+
+/// A file that the device saved is dropped on its window.
+@export("vd_drop")
+pub fn vd_drop(w: u64, dev: u32, name: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let n = std.text.from_utf8_lossy(name)
+        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(x.kits[dev.to_u64()].files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("saved/$n") })
+        let .Some(bytes) = move b else { return 0 }
+        x.devs[dev.to_u64()].send(.Image { bytes: move bytes })
+        1
+    }
+}
+
+/// The device locks, as when it is put away.
+@export("vd_lock")
+pub fn vd_lock(w: u64, dev: u32) { on_world(w, ()) { mut x => x.devs[dev.to_u64()].send(.Lock) } }
+
+/// The screen's name, then what a screen reader is told, a line for each: role, flags, x, y, w, h, text. SECRET as the screen is.
+@export("vd_tree")
+pub fn vd_tree(w: u64, dev: u32, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let t = if dev == WATCH { tree_of(x.watch.win, if x.watch.s.helps { "helps" } else { "watch" }) } else { tree_of(x.devs[dev.to_u64()].win, x.devs[dev.to_u64()].s.screen.kind()) }
+        if t.len() > out.len() { return t.len().to_u32() }
+        std.slice.copy_bytes(mut out, t).to_u32()
+    }
+}
+
+fn tree_of<M>(win: ui.Scene<M>, screen: str) -> str {
+    let nodes: Vec<ui.engine.A11yNode> = []
+    let gone: Vec<u64> = []
+    let bytes: Vec<u8> = []
+    let _ = win.a11y.pack_full(mut nodes, mut gone, mut bytes)
+    let out = "$screen\n"
+    for n in nodes {
+        let a = std.text.from_utf8_lossy(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()])
+        let v = std.text.from_utf8_lossy(bytes[n.value_at.to_u64()..(n.value_at + n.value_len).to_u64()])
+        let r = win.rect_of(ui.Id { bits: n.id }) ?? ui.Rect { x: n.x, y: n.y, w: n.w, h: n.h }
+        let text = (if a.is_empty() || a == v { v } else if v.is_empty() { a } else { "$a / $v" }).replace("\n", " ")
+        out.push("${n.role}\t${n.flags}\t${r.x.to_i32()}\t${r.y.to_i32()}\t${r.w.to_i32()}\t${r.h.to_i32()}\t${n.id}\t$text\n")
+    }
+    out
+}
+
+/// What a screen reader names by its number is pressed (0), focused (1) or brought into view (2); after 2 the page draws first: what a
+/// scroll area hides takes no press.
+@export("vd_act")
+pub fn vd_act(w: u64, dev: u32, id: u64, focus: u32) {
+    on_world(w, ()) { mut x =>
+        let i = ui.Id { bits: id }
+        let d = dev.to_u64()
+        if dev == WATCH { if focus != 0 { return }; x.watch.win.input_with(mut x.watch.s, .Activate { id: i }, draw_wrist, tapped); return }
+        x.devs[d].win.input_with(mut x.devs[d].s, if focus == 2 { .Reveal { id: i } } else if focus == 1 { .Focus { id: i } } else { .Activate { id: i } }, app.draw, heard)
+    }
+}
+
+/// The sketch of a watch is told what its phone did (`Watch.told`).
+@export("vd_watch")
+pub fn vd_watch(w: u64, what: u32) { on_world(w, ()) { mut x => x.watch.told(what) } }
