@@ -4,7 +4,7 @@ Labels: enhancement
 **Problem**
 `--target arm64_32-apple-watchos` is refused: "arm64_32 (ILP32 watchOS) is not supported: Apple app slices are arm64 LP64 only". I take it that this is on purpose, so this is a question first.
 
-Apple Watch Series 4 to 8, SE and SE 2 and the first Ultra run `arm64_32` only; `arm64` came with Series 9 and Ultra 2. An app that supports watchOS 10 needs both slices, so its core cannot be written in Blood for now, or has to be written twice. Read on 0.0.25 (427981f4) and dev (fa9bf527).
+Apple Watch Series 4 to 8, SE and SE 2 and the first Ultra run `arm64_32` only; `arm64` came with Series 9 and Ultra 2. An app that supports watchOS 10 needs both slices, so its core cannot be written in Blood for now, or has to be written twice. Read on 0.0.25 (427981f4) and dev (57d70678).
 
 **Proposed behavior**
 `blood build PKG --release --emit staticlib --target watchos-arm64_32 -o libfoo.a`, for libraries alone, as for the other Apple app targets. The instruction set is arm64's; pointers, `size_t` and `long` have 32 bits. `PtrWidth.B32` is there for WebAssembly already, so what I see as new is:
