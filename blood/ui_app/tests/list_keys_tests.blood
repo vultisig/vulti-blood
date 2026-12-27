@@ -54,8 +54,16 @@ test "keys in the list: each row in its turn, in sight; to the ends, by pages, a
             assert line(w) == at
             key(mut w, .Up)
             assert line(w) == at - 1
-            key(mut w, .Enter)
-            assert w.s.path.len() == 1 && (w.s.path[0] is .Entry { .. })
+            // Return, and Space as in the Swift (reports/handoff/mac/ui/reference-mac.md, entry 28).
+            for opens in [ui.KeyIn.Enter, .Space] {
+                w.scene.input_with(mut w.s, .Focus { id: w.s.row_id(at - 1) }, app.draw, app.walk.on)
+                w.draw()
+                key(mut w, opens)
+                assert w.s.path.len() == 1 && (w.s.path[0] is .Entry { .. })
+                w.send(.Up)
+                w.draw()
+                assert w.s.path.is_empty()
+            }
         }
     }
 }

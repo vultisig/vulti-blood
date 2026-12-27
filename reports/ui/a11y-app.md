@@ -32,7 +32,7 @@ and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec
 |---|---|---|
 | A | a site's page: no sign and no word for a login's 2FA code. The list itself has none in the Swift either | VaultViews 2563 |
 | A | the link's line at the foot is text and no button | VaultViews 616 |
-| done | the list by keys: up, down, page up and down, Home, End; the row is scrolled into sight and Return opens it. **Not compared with the Swift:** its list is a plain `List` (VaultViews 492) with no key of its own in the source, so what macOS does there is for the Mac agent to say | `App.row_after`, `show_line` in `list.blood` |
+| done | the list by keys: up, down, page up and down, Home, End; the row is scrolled into sight; Return and Space open it. **Kept on purpose, difference 14:** on the Mac the Swift's list is a grouped `Form` (VaultViews 485 to 489), where none of these keys but Space does anything (measured: `reports/handoff/mac/ui/reference-mac.md`, entry 28) | `App.row_after`, `show_line` in `list.blood` |
 | A | not there yet: another picture, the link's line at the foot | in the table |
 | B | the icons Rename, Delete, Move to beside a row do not say of what; stand-ins for the context menu: `v.on_action(ui.ACT_SHOW_MENU, ..)` | VaultViews 450, 816 |
 | D | the agent's three times are buttons with "✓" in the name: `v.describe_radio(on)` | AgentViews 80 |
