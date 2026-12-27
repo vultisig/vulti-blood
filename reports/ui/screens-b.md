@@ -170,7 +170,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 The reference is `reports/handoff/mac/ui/reference/frames`: 21 states of ours, each in the window 900 by 652 and the smallest. `tests/frames_b_tests.blood` writes the same states here with values made up alike, `frames.py` puts them beside one another.
 Measured on group A's grouped column (54b1e39c). All in points. Text widths are not compared, for they are estimates here.
 
-**The same now:** the column (704 from 98, 420 from 20), the inset of a box's text (10), a file's and a folder's row (51), headings (from 10, 16 high).
+**The same now:** the column (704 from 98, 420 from 20), the inset of a box's text (10), a file's and a folder's row (51), headings (from 10, 16 high), Delete in a box of its own, rows that do something (36), footers 10 under their box.
 
 | What still differs | Swift app | Here | Whose |
 |---|---|---|---|
@@ -182,8 +182,6 @@ Measured on group A's grouped column (54b1e39c). All in points. Text widths are 
 | Import codes | 470 by 545 | 460 by 269 | ours, the same |
 | One-time code (setup key) | 470 by 265 | 400 wide | ours, the same |
 | "Delete folder" | the system's alert: 260 by 138, two buttons of 112 by 30 | 380 by 122 | all alerts |
-| Delete on a page | a box of its own, 36 high, the word at the left | a button under the boxes, at 0 | ours |
-| Item page, first box to the values | the title 10 under the box's edge, 43 to the first label | 2, 44 | ours |
 | Copy and Reveal | drawn 13 and 17.5 wide, Copy 24.5 from the box's edge | 28 by 28, 38 from it | shared row |
 | Rows of values | 37, with a copy button 38.5 | 38 | shared row |
 | Tabs of a secret key | about 86 wide each, from the left | a third of the width each | ours |

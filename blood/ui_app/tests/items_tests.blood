@@ -303,7 +303,8 @@ test "at every size of the window: nothing over the edge, the column at most 704
             let want = std.num.min(ww - 40.0, 704.0)
             assert std.f32.abs(sum.w - want) < 0.6 && std.f32.abs(sum.x - (ww - want) / 2.0) < 0.6
             let row = frame(w, ["over", "in", "sum", "s", "rows", "reused"])
-            assert row.h == 38.0 && row.x >= sum.x && row.x + row.w <= sum.x + sum.w + 0.1
+            // The Mac's (reference-mac.md, "Measures").
+            assert row.h == 36.0 && row.x >= sum.x && row.x + row.w <= sum.x + sum.w + 0.1
             w.s.path = []
             w.send(.Items { msg: .Files { on: true } })
             let _ = seen(mut w)

@@ -52,7 +52,7 @@ fn draw_file(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, f: vault.entry.F
             v.row("export", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Export", .Link, here && !s.items.busy, c, .Items { msg: .Export }) }
             if s.items.no_preview { plain_row(mut v, "none", s.t("No preview. Use Export"), "", c) }
         }
-        app.look.section(mut v, "end", "", c) { mut v => v.row("delete", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) } }
+        delete_row(s, mut v, c)
     }
 }
 

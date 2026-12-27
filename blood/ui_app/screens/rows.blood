@@ -4,9 +4,9 @@ namespace app
 /// `Section(header) { rows } footer: { .. }`.
 @inline
 fn titled(mut v: ui.View<Msg>, key: str, title: str, footer: str, c: app.look.Ink, body: |mut ui.View<Msg>| -> ()) {
-    v.col(key, ui.Box { gap: 6.0 }) { mut v =>
+    v.col(key, ui.Box { gap: 10.0 }) { mut v =>
         app.look.section(mut v, "s", title, c) { mut v => body(mut v) }
-        if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(12.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SMALL, c.soft) } }
+        if !footer.is_empty() { v.row("foot", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", footer, app.look.SMALL, c.soft) } }
     }
 }
 
@@ -25,7 +25,7 @@ fn press_row(mut v: ui.View<Msg>, key: str, said: str, h: f32, c: app.look.Ink, 
 
 /// `NavigationLink`: a label, a value at the end and a chevron.
 fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg) {
-    press_row(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 38.0, c, move msg) { mut v =>
+    press_row(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 36.0, c, move msg) { mut v =>
         let short = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(if value.is_empty() { 24.0 } else { 220.0 }))
         app.look.say(mut v, "label", short, app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
@@ -50,12 +50,17 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink) {
 
 /// A word or two in gold that does something, with a symbol before it (`Label`, `.vultiLink`).
 fn do_row(s: App, mut v: ui.View<Msg>, key: str, sign: str, label: str, size: f32, c: app.look.Ink, move msg: Msg) {
-    press_row(mut v, key, label, if size < app.look.BODY { 24.0 } else { 34.0 }, c, move msg) { mut v =>
+    press_row(mut v, key, label, if size < app.look.BODY { 24.0 } else { 36.0 }, c, move msg) { mut v =>
         if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, size, c.primary) }
         let short = app.look.fit(mut v, label, app.look.font(size, ui.FACE_REGULAR), s.room(30.0))
         app.look.say(mut v, "t", short, size, ui.FACE_REGULAR, c.primary)
         v.decorative()
     }
+}
+
+/// Delete at the end of a page: a box of its own, the word at its left.
+fn delete_row(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "end", "", c) { mut v => v.row("delete", ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }) { mut v => say_button(s, mut v, "b", "Delete", .Danger, true, c, .AskDelete) } }
 }
 
 /// What the Delete question says goes and what stays (ItemViews.swift 827-830, FileViews.swift
