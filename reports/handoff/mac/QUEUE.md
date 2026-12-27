@@ -674,6 +674,12 @@ the system session is asked to take it in; I give that hash when it is there. Wi
     again while the other's vault is OPEN (it is locked first, as in
     the Swift). Also for a rename and an exported emergency key. The
     dialling was tested against a stand-in alone. Test vaults.
+71. **Row 149, sharing between this Mac's accounts (needs the
+    owner's second account; main `786e740d` or later)**: two accounts
+    of the test Mac, each with this app and a test vault: Sharing >
+    Share in one, Use in the other; a Get, a change, a file, Remove.
+    Say what the folder's permissions are and whether a third
+    account can read anything.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
