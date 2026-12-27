@@ -500,7 +500,7 @@ anywhere.
     title in German. (5) Mark one login "Show in decoy" (when that
     switch is there), lock, hold Get for half a second: only that one is
     found; a short press finds the vault's own.
-52. **(06:26 UTC: run `b1618a5b` in place of 8f3ae518, with main `c4008b51` or later: expected 62 ok; it adds the SYSTEM'S CARET: half a second after the last change macOS shows its own, which should blink: look whether it has the width and colour of ours or jumps after each pause; plain, secret and note fields, in a sheet too; hidden in a window without the keys. If a run at 8f3ae518 is under way let it end: 59 ok with main ac4c623a.)**
+52. **(06:36 UTC: `a925b2d4` in place of b1618a5b: one commit more, no caret beside a selection; still 62 ok.)** **(06:26 UTC: run `b1618a5b` in place of 8f3ae518, with main `c4008b51` or later: expected 62 ok; it adds the SYSTEM'S CARET: half a second after the last change macOS shows its own, which should blink: look whether it has the width and colour of ours or jumps after each pause; plain, secret and note fields, in a sheet too; hidden in a window without the keys. If a run at 8f3ae518 is under way let it end: 59 ok with main ac4c623a.)**
     **The countdown run by macOS** (toolkit BRANCH `vulti/ui-system` at
     `8f3ae518`, which holds render's 6b9e8120; main `b0de38bb` or later;
     after entry 50): `mac_smoke_tests`, then `sysprobe check`: expected
@@ -539,6 +539,11 @@ anywhere.
     its own line; pages have no lines between rows; Settings is not yet
     a sheet. (3) the note after a sheet: role and length without typing
     (should be AXTextArea with its text). Before 39, 48, 31, 32.
+56. **One picture of the whole screen of the SWIFT app** (test vault,
+    the test build): with one sheet open, one alert, and the open +
+    menu (three pictures): dimming, shadow and menus are in no picture
+    yet. Into `ui/reference/`. (`reports/ui/system-native-differences.md`
+    says what they are for.)
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
