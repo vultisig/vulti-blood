@@ -178,4 +178,16 @@ On B and C the login is opened, revealed, its password copied, Edit opened and l
 | the password | 0 places | 0 | 0 |
 | control: the login's site, which is no secret | 76 | 144 | 131 |
 
-So a save, a new device's copy of the vault, a sync and a page on the other side give back no copy of it. NOT looked at here: the stack, what lies in memory after Lock, a backup, an import, another person's share.
+So a save, a new device's copy of the vault, a sync and a page on the other side give back no copy of it.
+
+The same with files and another person, main cefe68c6. A and B make a vault. A imports a CSV with the password and moves it to the Trash, saves a backup, exports everything as CSV, restores the backup, shares everything with C, which is no device of the vault, and locks.
+C finds the login with Get. Looked for: 8 characters in a row of the password in freed blocks, and the whole password in all of A's writable memory.
+
+| Looked for | A | C |
+|---|---|---|
+| the password in freed blocks | 0 places | 0 |
+| control: the login's site | 122 | 18 |
+| the password in A's memory: before the import, vault open, after Lock | 0, 3, 0 | |
+
+A first control found nothing: it asked for 12 characters of a word of 11. With 11 it finds the above.
+NOT looked at: the stack by itself, C's memory after its Get, a backup's restore on a new device, files and notes, an optimised build.
