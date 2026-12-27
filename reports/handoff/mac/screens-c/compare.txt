@@ -1,0 +1,39 @@
+add_request: host: other lengths, [('text', 'Kc Mac'), ('text', 'Kc New'), ('text', 'Root Mac'), ('text', 'Root Old')] in Swift, [('text', 'Mac A')] in Blood
+assigned: names.N: other lengths, [('text', 'Guest Mac'), ('text', 'Host Phone'), ('text', 'PQ Mac'), ('text', 'PQ Phone')] in Swift, [('text', 'Mac A'), ('text', 'Phone B')] in Blood
+assigned: names.N: other lengths, [('text', 'Guest Mac 2'), ('text', 'Guest Phone'), ('text', 'Host Android'), ('text', 'Kc Android')] in Swift, [('text', 'Mac A'), ('text', 'Phone B'), ('text', 'Phone C')] in Blood
+changed: only Swift sent it in these runs
+confirmed: Swift alone also sent it with ['t']
+confirmed: name: other lengths, [('text', 'Guest Mac 2'), ('text', 'Guest Mac'), ('text', 'Guest Phone'), ('text', 'Kc Android')] in Swift, [('text', 'Phone B'), ('text', 'Phone C')] in Blood
+dealing: Swift alone also sent it with ['dealing', 'shares.N', 'shares{}', 't']
+dealings: Swift alone also sent it with ['dealings.N', 'dealings{}', 'shares.N', 'shares{}', 't']
+delta: Swift alone also sent it with ['delta', 'n', 't']
+delta: delta: other lengths, [('bytes', 15776), ('bytes', 15778), ('bytes', 15780), ('bytes', 17268)] in Swift, [('bytes', 27), ('bytes', 30391)] in Blood
+done: Swift alone also sent it with ['all', 'key.qr', 'key{}', 'partial', 't']
+done: Swift alone also sent it with ['key', 'partial', 't']
+done: Swift alone also sent it with ['key.qr', 'key{}', 'partial', 't']
+done: Swift alone also sent it with ['partial', 'picture_key', 't']
+done: key: other lengths, [('bytes', 1739), ('bytes', 1745), ('bytes', 1747)] in Swift, [('bytes', 1754)] in Blood
+emergency_commit: only Swift sent it in these runs
+emergency_deal: only Swift sent it in these runs
+emergency_ready: only Swift sent it in these runs
+emergency_request: only Swift sent it in these runs
+fp: only Swift sent it in these runs
+key_checked: only Swift sent it in these runs
+log: delta: other lengths, [('bytes', 181227), ('bytes', 193172), ('bytes', 195465), ('bytes', 223943)] in Swift, [('bytes', 30391)] in Blood
+partial: name: other lengths, [('text', 'Guest Mac 2'), ('text', 'Host Phone'), ('text', 'Kc Android'), ('text', 'Kc Mac')] in Swift, [('text', 'Phone C')] in Blood
+picture: only Swift sent it in these runs
+picture_everywhere: only Swift sent it in these runs
+picture_got: only Swift sent it in these runs
+picture_made: only Swift sent it in these runs
+rename_request: host: other lengths, [('text', 'Test Mac')] in Swift, [('text', 'Mac A')] in Blood
+rename_request: name: other lengths, [('text', 'half'), ('text', 'main'), ('text', 'new name'), ('text', 'other')] in Swift, [('text', 'blood test renamed')] in Blood
+roster: Swift alone also sent it with ['devices.N', 'devices{}', 'emergency', 'key_id', 'one_device', 'public_shares', 't']
+roster: Swift alone also sent it with ['devices.N', 'devices{}', 'emergency', 'public_shares', 't']
+roster: Swift alone also sent it with ['devices.N', 'devices{}', 'public_shares', 't']
+roster: names.N: other lengths, [('text', 'Guest Mac'), ('text', 'Host Phone'), ('text', 'PQ Mac'), ('text', 'PQ Phone')] in Swift, [('text', 'Mac A'), ('text', 'Phone B')] in Blood
+roster: names.N: other lengths, [('text', 'Kc Android'), ('text', 'Kc Fifth'), ('text', 'Kc Fourth'), ('text', 'Kc Mac')] in Swift, [('text', 'Mac A'), ('text', 'Phone B'), ('text', 'Phone C')] in Blood
+roster: names.N: other lengths, [('text', 'Guest Mac 2'), ('text', 'Guest Phone'), ('text', 'Host Android'), ('text', 'Kc Android')] in Swift, [('text', 'Mac A'), ('text', 'Phone B'), ('text', 'Phone C')] in Blood
+sketch: only Swift sent it in these runs
+summary: only Blood sent it in these runs
+unlock_request: name: other lengths, [('text', 'Guest Mac'), ('text', 'Guest Phone'), ('text', 'Kc Android'), ('text', 'Kc Mac')] in Swift, [('text', 'Phone B')] in Blood
+27 kinds of message on both sides, 0 wrong

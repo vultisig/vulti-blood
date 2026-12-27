@@ -1,0 +1,7 @@
+SCRATCH/r/target/ui-shell/app/Vulti Blood Probe.app: replacing existing signature
+the signature is whole: yes
+the identifier is org.vulti.blood.probe: yes
+hardened runtime: yes
+the team is 243DQ8379V: yes
+no name of the real app: yes
+app: SCRATCH/r/target/ui-shell/app/Vulti Blood Probe.app

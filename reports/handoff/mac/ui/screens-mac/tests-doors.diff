@@ -1,0 +1,11 @@
+--- ../app/app/tests/d_doors_tests.blood	2026-12-27 04:35:10
++++ app/tests/d_doors_tests.blood	2026-12-27 04:41:59
+@@ -72,7 +72,7 @@
+ /// `body` with a door at a path, and the thread that serves it.
+ @inline
+ fn served(lets: Vec<bool>, body: |str, std.sync.Shared<std.sync.Mutex<app.doors.Table>>| -> ()) needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Poll, std.os.Libc, std.tasks.Tasks } fails { std.sys.IoError, std.os.Errno } {
+-    let dir = std.r#test.TempDir.with_prefix("doors")?
++    let dir = std.r#test.TempDir.new_in("/tmp", "d")?
+     let path = "${dir.path()}/own/b.sock"
+     defer dir.close_quiet()
+     let seen = std.sync.Shared.new_mutex<Seen>(Seen { lets: lets.clone(), asked: 0 })

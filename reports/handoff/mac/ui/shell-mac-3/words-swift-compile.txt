@@ -1,0 +1,7 @@
+mac/ui-shell/words-swift.swift:6:37: error: cannot convert value of type 'Any' to expected argument type 'Double'
+ 4 | let now = Date(timeIntervalSince1970: 1_798_286_700)
+ 5 | for back in [0.0, 7 * 3600, 200 * 86400] {
+ 6 |     let d = now.addingTimeInterval(-back)
+   |                                     `- error: cannot convert value of type 'Any' to expected argument type 'Double'
+ 7 |     print(d.formatted(date: .abbreviated, time: .omitted))
+ 8 |     print(d.formatted(date: .omitted, time: .shortened))

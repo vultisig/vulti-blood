@@ -1,0 +1,17 @@
+Without the patch (harness-plain, under baseline-time/isolate.sb), 2026-12-27:
+two-device    exit 0  128 checks ok, 0 FAIL  65 s
+add-device    exit 0    5 checks ok, 0 FAIL   1 s
+key-change    exit 0   64 checks ok, 0 FAIL  33 s
+rename        exit 0   20 checks ok, 0 FAIL   2 s
+signing-root  exit 0   17 checks ok, 0 FAIL   1 s
+one-device    exit 0   51 checks ok, 0 FAIL  20 s
+With the patch and members-mend.diff (harness-wire-mended), the same sandbox; checks as above, 0 FAIL in each:
+two-device    exit 0   806 lines
+add-device    exit 0   168 lines
+key-change    exit 0  1910 lines
+rename        exit 0   197 lines
+signing-root  exit 0   515 lines
+one-device    exit 0    52 lines
+                      3648 lines
+compare.py    exit 0
+The patch without the mend: never run.

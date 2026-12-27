@@ -1,0 +1,118 @@
+no second place: caught
+second place after any refusal: caught
+a locked keychain read as empty: caught
+a co-signer's refused read as empty: caught
+a co-signer's item in the login keychain: caught
+set does not delete: caught
+a co-signer's item without the passcode rule: caught
+the login keychain not told: caught
+the access group dropped: caught
+a refused delete told as done: caught
+a refused delete told as missing: caught
+not allowed taken for not there: caught
+a delete refused in one place forgotten: caught
+a replacement silent about the old value: caught
+a replacement refused for the wrong reason: caught
+a co-signer's delete taken for done: caught
+no words for a refused delete: caught
+the caller's place not looked at: caught
+an unsigned caller let in: caught
+the identifier not asked for: caught
+the team not asked for: caught
+another anchor: caught
+another word of the token: caught
+launchd taken for a browser: caught
+a browser's team left out: caught
+any one signer for a browser: caught
+a stranger let in at the door: caught
+a dead app's socket left there: caught
+a socket that others may use: caught
+another account's program let in: caught
+root let in: caught
+nobody known let in: caught
+the caller without its name: caught
+a file of any size read: caught
+a cancelled panel taken for a failure: caught
+a failed write told as saved: caught
+any file taken for a password file: caught
+a way out of the kept folder: caught
+the folder itself as a name: caught
+a save told at once: caught
+a reminder in the past: caught
+ten o clock in Greenwich: caught
+ten o clock missed by a second: caught
+a leap year forgotten: caught
+old reminders left: caught
+what is shown stays when nothing waits: caught
+the place of a photo kept: caught
+comments kept: caught
+colours lost: caught
+a cut JPEG taken: caught
+text in a PNG kept: caught
+what follows a PNG kept: caught
+a photo over the limit: caught
+a photo larger than any: caught
+a page by its short side: caught
+a page without a size: caught
+a file opened as a site: caught
+two addresses in one: caught
+a browser that is not there: caught
+a page in another browser: caught
+one login's name for a site of two: caught
+a login that is gone still offered: caught
+two suggestions taken for a choice: caught
+a site that had none gets one: caught
+the old suggestion stays: caught
+a time to come: caught
+today in Greenwich: caught
+a Mac without a name: caught
+lines of its own in a program's name: caught
+the same name twice: caught
+launchd named as the one that asks: caught
+a word beside the name: caught
+the menu upside down: caught
+a bell that rings on for ever: caught
+a bell that says something: caught
+a bell that nobody hears: caught
+the Mac let go before the app has locked: caught
+the Mac never let go: caught
+the Mac held after the end: caught
+said twice: caught
+another account does not lock: caught
+a page asked without https: caught
+a password in an address: caught
+http taken for https: caught
+more of the hash than five digits: caught
+a prefix that is none: caught
+the breach check without its padding: caught
+the breach check sent on elsewhere: caught
+another status taken: caught
+a reply that says it is too long: caught
+a reply that is too long and did not say so: caught
+a stand-in without the limit: caught
+a file that stayed told as gone: caught
+a write that failed told as done: caught
+a file that was not shown told as seen: caught
+a camera started unasked: caught
+a camera left running: caught
+Safari's silence taken for off: caught
+a locked Enclave item taken for none: caught
+a locked seed taken for none: caught
+a new seed on a device with a vault: caught
+a new key on a device with a vault: caught
+a seed of any length: caught
+a key that was not kept is used: caught
+a quick key made beside a locked keychain: caught
+a quick key made unasked: caught
+the SSH places mixed up: caught
+another SSH account: caught
+the quick key signs: caught
+the old key gone although the new one is not there: caught
+the old key left behind: caught
+an old key that stays not told: caught
+a copy left on the way not told: caught
+a key at the new place written over: caught
+the login keychain taken for the shared group: caught
+the new key not read back: caught
+a file written over: caught
+the inbox left behind: caught

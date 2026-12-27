@@ -1,0 +1,28 @@
+Browsing for _vbprobe._tcp.local.
+DATE: ---Sun 27 Dec 2026---
+ 1:55:24.731  ...STARTING...
+Timestamp     A/R    Flags  if Domain               Service Type         Instance Name
+ 1:55:25.738  Add        3   1 local.               _vbprobe._tcp.       Apple two
+ 1:55:25.738  Add        3  15 local.               _vbprobe._tcp.       Apple two
+ 1:55:25.738  Add        3  27 local.               _vbprobe._tcp.       Apple two
+ 1:55:25.738  Add        2  26 local.               _vbprobe._tcp.       Apple two
+ 1:55:29.924  Add        3   1 local.               _vbprobe._tcp.       Blood. é one
+ 1:55:29.924  Add        3  15 local.               _vbprobe._tcp.       Blood. é one
+ 1:55:29.924  Add        3  27 local.               _vbprobe._tcp.       Blood. é one
+ 1:55:29.924  Add        2  26 local.               _vbprobe._tcp.       Blood. é one
+ 1:55:31.418  Add        2  15 local.               _vbprobe._tcp.       Blood own
+ 1:55:31.496  Add        2  27 local.               _vbprobe._tcp.       Blood own
+ 1:55:32.012  Add        3   1 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:32.012  Add        3  15 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:32.012  Add        3  27 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:32.012  Add        2  26 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:37.631  Rmv        1   1 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:37.631  Rmv        1  15 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:37.631  Rmv        1  27 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:37.631  Rmv        0  26 local.               _vbprobe._tcp.       Apple two (2)
+ 1:55:37.983  Rmv        1  15 local.               _vbprobe._tcp.       Blood own
+ 1:55:37.983  Rmv        0  27 local.               _vbprobe._tcp.       Blood own
+ 1:55:39.964  Rmv        1  26 local.               _vbprobe._tcp.       Apple two
+ 1:55:39.964  Rmv        1   1 local.               _vbprobe._tcp.       Apple two
+ 1:55:39.964  Rmv        1  15 local.               _vbprobe._tcp.       Apple two
+ 1:55:39.964  Rmv        0  27 local.               _vbprobe._tcp.       Apple two

@@ -438,6 +438,10 @@ WITHOUT the real Vulti extension: both would act on the same pages.
 
 Next: 13, 15, 11 with 16, 17, 12. Was running: 19 and 14.
 
+**Entries 13, 15, 21, 25, 19 again, 23, 11, 16, 24, 26, 27, 22, 17 and the `otpauth` note** (Mac, 27 Dec, 01:16 to
+06:15 +04): results and what needs the owner are in `QUEUE-mac-night-27.md` beside this file; the reports it names
+are pushed with it. Running now: 12 with 28. Then 29 to 32.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

@@ -1,0 +1,550 @@
+en	0	submenuAction:	8:	shown	Vulti
+en	1	orderFrontStandardAboutPanel:	0:	shown	About Vulti
+en	1	---	8:	shown	
+en	1	submenuAction:	8:	shown	Services
+en	1	---	8:	shown	
+en	1	hide:	8:h	shown	Hide Vulti
+en	1	hideOtherApplications:	12:h	shown	Hide Others
+en	1	unhideAllApplications:	0:	shown	Show All
+en	1	---	8:	shown	
+en	1	terminate:	8:q	shown	Quit Vulti
+en	0	submenuAction:	8:	shown	File
+en	1	---	8:	shown	
+en	1	performClose:	8:w	shown	Close
+en	1	closeAll:	12:w	shown	Close All
+en	1	---	8:	shown	
+en	1	---	8:	shown	
+en	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+en	2	_importFromDeviceText:	8:	shown	Take Photo
+en	2	_importFromDeviceText:	8:	shown	Scan Documents
+en	2	_importFromDeviceText:	8:	shown	Add Sketch
+en	2	---	8:	shown	
+en	1	---	8:	shown	
+en	0	submenuAction:	8:	shown	Edit
+en	1	undo:	8:z	shown	Undo
+en	1	redo:	9:z	shown	Redo
+en	1	---	8:	shown	
+en	1	cut:	8:x	shown	Cut
+en	1	copy:	8:c	shown	Copy
+en	1	paste:	8:v	shown	Paste
+en	1	delete:	0:	shown	Delete
+en	1	selectAll:	8:a	shown	Select All
+en	1	---	8:	shown	
+en	1	submenuAction:	8:	shown	AutoFill
+en	2	_handleInsertFromContactsCommand:	8:	shown	Contact…
+en	2	_handleInsertFromPasswordsCommand:	8:	shown	Passwords…
+en	2	_handleInsertFromCreditCardsCommand:	8:	shown	Credit Card…
+en	1	startDictation:	0:🎤	shown	Start Dictation…
+en	1	startDictation:	64:d	hidden	Start Dictation…
+en	1	orderFrontCharacterPalette:	8: 	shown	Emoji & Symbols
+en	1	orderFrontCharacterPalette:	10: 	hidden	Emoji & Symbols
+en	1	orderFrontCharacterPalette:	64:e	hidden	Emoji & Symbols
+en	0	submenuAction:	8:	shown	View
+en	0	submenuAction:	8:	shown	Window
+en	1	performMiniaturize:	8:m	shown	Minimize
+en	1	performZoom:	0:	shown	Zoom
+en	1	---	8:	shown	
+en	1	---	8:	shown	
+en	1	arrangeInFront:	0:	shown	Bring All to Front
+en	0	submenuAction:	8:	shown	Help
+en	1	menuAction:	8:?	shown	Vulti Help
+de	0	submenuAction:	8:	shown	Vulti
+de	1	orderFrontStandardAboutPanel:	0:	shown	Über „Vulti“
+de	1	---	8:	shown	
+de	1	submenuAction:	8:	shown	Dienste
+de	1	---	8:	shown	
+de	1	hide:	8:h	shown	„Vulti“ ausblenden
+de	1	hideOtherApplications:	12:h	shown	Andere ausblenden
+de	1	unhideAllApplications:	0:	shown	Alle einblenden
+de	1	---	8:	shown	
+de	1	terminate:	8:q	shown	„Vulti“ beenden
+de	0	submenuAction:	8:	shown	Ablage
+de	1	---	8:	shown	
+de	1	performClose:	8:w	shown	Schließen
+de	1	closeAll:	12:w	shown	Alle schließen
+de	1	---	8:	shown	
+de	1	---	8:	shown	
+de	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+de	2	_importFromDeviceText:	8:	shown	Foto aufnehmen
+de	2	_importFromDeviceText:	8:	shown	Dokumente scannen
+de	2	_importFromDeviceText:	8:	shown	Zeichnung hinzufügen
+de	2	---	8:	shown	
+de	1	---	8:	shown	
+de	0	submenuAction:	8:	shown	Bearbeiten
+de	1	undo:	8:z	shown	Widerrufen
+de	1	redo:	9:z	shown	Wiederholen
+de	1	---	8:	shown	
+de	1	cut:	8:x	shown	Ausschneiden
+de	1	copy:	8:c	shown	Kopieren
+de	1	paste:	8:v	shown	Einsetzen
+de	1	delete:	0:	shown	Löschen
+de	1	selectAll:	8:a	shown	Alles auswählen
+de	1	---	8:	shown	
+de	1	submenuAction:	8:	shown	Automatisch ausfüllen
+de	2	_handleInsertFromContactsCommand:	8:	shown	Kontakt …
+de	2	_handleInsertFromPasswordsCommand:	8:	shown	Passwörter …
+de	2	_handleInsertFromCreditCardsCommand:	8:	shown	Kreditkarte …
+de	1	startDictation:	0:🎤	shown	Diktat starten …
+de	1	startDictation:	64:d	hidden	Diktat starten …
+de	1	orderFrontCharacterPalette:	8: 	shown	Emoji & Symbole
+de	1	orderFrontCharacterPalette:	10: 	hidden	Emoji & Symbole
+de	1	orderFrontCharacterPalette:	64:e	hidden	Emoji & Symbole
+de	0	submenuAction:	8:	shown	Darstellung
+de	0	submenuAction:	8:	shown	Fenster
+de	1	performMiniaturize:	8:m	shown	Im Dock ablegen
+de	1	performZoom:	0:	shown	Zoomen
+de	1	---	8:	shown	
+de	1	---	8:	shown	
+de	1	arrangeInFront:	0:	shown	Alle nach vorne bringen
+de	0	submenuAction:	8:	shown	Hilfe
+de	1	menuAction:	8:?	shown	Vulti Help
+es	0	submenuAction:	8:	shown	Vulti
+es	1	orderFrontStandardAboutPanel:	0:	shown	Acerca de Vulti
+es	1	---	8:	shown	
+es	1	submenuAction:	8:	shown	Servicios
+es	1	---	8:	shown	
+es	1	hide:	8:h	shown	Ocultar Vulti
+es	1	hideOtherApplications:	12:h	shown	Ocultar otras apps
+es	1	unhideAllApplications:	0:	shown	Mostrar todo
+es	1	---	8:	shown	
+es	1	terminate:	8:q	shown	Salir de Vulti
+es	0	submenuAction:	8:	shown	Archivo
+es	1	---	8:	shown	
+es	1	performClose:	8:w	shown	Cerrar
+es	1	closeAll:	12:w	shown	Cerrar todo
+es	1	---	8:	shown	
+es	1	---	8:	shown	
+es	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+es	2	_importFromDeviceText:	8:	shown	Hacer foto
+es	2	_importFromDeviceText:	8:	shown	Escanear documentos
+es	2	_importFromDeviceText:	8:	shown	Añadir dibujo
+es	2	---	8:	shown	
+es	1	---	8:	shown	
+es	0	submenuAction:	8:	shown	Edición
+es	1	undo:	8:z	shown	Deshacer
+es	1	redo:	9:z	shown	Rehacer
+es	1	---	8:	shown	
+es	1	cut:	8:x	shown	Cortar
+es	1	copy:	8:c	shown	Copiar
+es	1	paste:	8:v	shown	Pegar
+es	1	delete:	0:	shown	Eliminar
+es	1	selectAll:	8:a	shown	Seleccionar todo
+es	1	---	8:	shown	
+es	1	submenuAction:	8:	shown	Autorrelleno
+es	2	_handleInsertFromContactsCommand:	8:	shown	Contactos…
+es	2	_handleInsertFromPasswordsCommand:	8:	shown	Contraseñas…
+es	2	_handleInsertFromCreditCardsCommand:	8:	shown	Tarjeta de crédito…
+es	1	startDictation:	0:🎤	shown	Iniciar dictado…
+es	1	startDictation:	64:d	hidden	Iniciar dictado…
+es	1	orderFrontCharacterPalette:	8: 	shown	Emojis y símbolos
+es	1	orderFrontCharacterPalette:	10: 	hidden	Emojis y símbolos
+es	1	orderFrontCharacterPalette:	64:e	hidden	Emojis y símbolos
+es	0	submenuAction:	8:	shown	Visualización
+es	0	submenuAction:	8:	shown	Ventana
+es	1	performMiniaturize:	8:m	shown	Minimizar
+es	1	performZoom:	0:	shown	Zoom
+es	1	---	8:	shown	
+es	1	---	8:	shown	
+es	1	arrangeInFront:	0:	shown	Traer todo al frente
+es	0	submenuAction:	8:	shown	Ayuda
+es	1	menuAction:	8:?	shown	Vulti Help
+fr	0	submenuAction:	8:	shown	Vulti
+fr	1	orderFrontStandardAboutPanel:	0:	shown	À propos de Vulti
+fr	1	---	8:	shown	
+fr	1	submenuAction:	8:	shown	Services
+fr	1	---	8:	shown	
+fr	1	hide:	8:h	shown	Masquer Vulti
+fr	1	hideOtherApplications:	12:h	shown	Masquer les autres
+fr	1	unhideAllApplications:	0:	shown	Tout afficher
+fr	1	---	8:	shown	
+fr	1	terminate:	8:q	shown	Quitter Vulti
+fr	0	submenuAction:	8:	shown	Fichier
+fr	1	---	8:	shown	
+fr	1	performClose:	8:w	shown	Fermer
+fr	1	closeAll:	12:w	shown	Tout fermer
+fr	1	---	8:	shown	
+fr	1	---	8:	shown	
+fr	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+fr	2	_importFromDeviceText:	8:	shown	Prendre une photo
+fr	2	_importFromDeviceText:	8:	shown	Scanner des documents
+fr	2	_importFromDeviceText:	8:	shown	Ajouter une esquisse
+fr	2	---	8:	shown	
+fr	1	---	8:	shown	
+fr	0	submenuAction:	8:	shown	Édition
+fr	1	undo:	8:z	shown	Annuler
+fr	1	redo:	9:z	shown	Rétablir
+fr	1	---	8:	shown	
+fr	1	cut:	8:x	shown	Couper
+fr	1	copy:	8:c	shown	Copier
+fr	1	paste:	8:v	shown	Coller
+fr	1	delete:	0:	shown	Supprimer
+fr	1	selectAll:	8:a	shown	Tout sélectionner
+fr	1	---	8:	shown	
+fr	1	submenuAction:	8:	shown	Remplir
+fr	2	_handleInsertFromContactsCommand:	8:	shown	Contact…
+fr	2	_handleInsertFromPasswordsCommand:	8:	shown	Mots de passe…
+fr	2	_handleInsertFromCreditCardsCommand:	8:	shown	Carte bancaire…
+fr	1	startDictation:	0:🎤	shown	Démarrer Dictée…
+fr	1	startDictation:	64:d	hidden	Démarrer Dictée…
+fr	1	orderFrontCharacterPalette:	8: 	shown	Emoji et symboles
+fr	1	orderFrontCharacterPalette:	10: 	hidden	Emoji et symboles
+fr	1	orderFrontCharacterPalette:	64:e	hidden	Emoji et symboles
+fr	0	submenuAction:	8:	shown	Présentation
+fr	0	submenuAction:	8:	shown	Fenêtre
+fr	1	performMiniaturize:	8:m	shown	Minimiser
+fr	1	performZoom:	0:	shown	Réduire/agrandir
+fr	1	---	8:	shown	
+fr	1	---	8:	shown	
+fr	1	arrangeInFront:	0:	shown	Tout ramener au premier plan
+fr	0	submenuAction:	8:	shown	Aide
+fr	1	menuAction:	8:?	shown	Vulti Help
+it	0	submenuAction:	8:	shown	Vulti
+it	1	orderFrontStandardAboutPanel:	0:	shown	Informazioni su Vulti
+it	1	---	8:	shown	
+it	1	submenuAction:	8:	shown	Servizi
+it	1	---	8:	shown	
+it	1	hide:	8:h	shown	Nascondi Vulti
+it	1	hideOtherApplications:	12:h	shown	Nascondi altre
+it	1	unhideAllApplications:	0:	shown	Mostra tutte
+it	1	---	8:	shown	
+it	1	terminate:	8:q	shown	Esci da Vulti
+it	0	submenuAction:	8:	shown	File
+it	1	---	8:	shown	
+it	1	performClose:	8:w	shown	Chiudi
+it	1	closeAll:	12:w	shown	Chiudi tutto
+it	1	---	8:	shown	
+it	1	---	8:	shown	
+it	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+it	2	_importFromDeviceText:	8:	shown	Scatta foto
+it	2	_importFromDeviceText:	8:	shown	Scansiona documenti
+it	2	_importFromDeviceText:	8:	shown	Aggiungi disegno
+it	2	---	8:	shown	
+it	1	---	8:	shown	
+it	0	submenuAction:	8:	shown	Modifica
+it	1	undo:	8:z	shown	Annulla
+it	1	redo:	9:z	shown	Ripristina
+it	1	---	8:	shown	
+it	1	cut:	8:x	shown	Taglia
+it	1	copy:	8:c	shown	Copia
+it	1	paste:	8:v	shown	Incolla
+it	1	delete:	0:	shown	Elimina
+it	1	selectAll:	8:a	shown	Seleziona tutto
+it	1	---	8:	shown	
+it	1	submenuAction:	8:	shown	Inserimento automatico
+it	2	_handleInsertFromContactsCommand:	8:	shown	Contatti…
+it	2	_handleInsertFromPasswordsCommand:	8:	shown	Password…
+it	2	_handleInsertFromCreditCardsCommand:	8:	shown	Carta di credito…
+it	1	startDictation:	0:🎤	shown	Avvia Dettatura…
+it	1	startDictation:	64:d	hidden	Avvia Dettatura…
+it	1	orderFrontCharacterPalette:	8: 	shown	Emoji e simboli
+it	1	orderFrontCharacterPalette:	10: 	hidden	Emoji e simboli
+it	1	orderFrontCharacterPalette:	64:e	hidden	Emoji e simboli
+it	0	submenuAction:	8:	shown	Vista
+it	0	submenuAction:	8:	shown	Finestra
+it	1	performMiniaturize:	8:m	shown	Contrai
+it	1	performZoom:	0:	shown	Ridimensiona
+it	1	---	8:	shown	
+it	1	---	8:	shown	
+it	1	arrangeInFront:	0:	shown	Porta tutto in primo piano
+it	0	submenuAction:	8:	shown	Aiuto
+it	1	menuAction:	8:?	shown	Vulti Help
+ja	0	submenuAction:	8:	shown	Vulti
+ja	1	orderFrontStandardAboutPanel:	0:	shown	Vultiについて
+ja	1	---	8:	shown	
+ja	1	submenuAction:	8:	shown	サービス
+ja	1	---	8:	shown	
+ja	1	hide:	8:h	shown	Vultiを非表示
+ja	1	hideOtherApplications:	12:h	shown	ほかを非表示
+ja	1	unhideAllApplications:	0:	shown	すべてを表示
+ja	1	---	8:	shown	
+ja	1	terminate:	8:q	shown	Vultiを終了
+ja	0	submenuAction:	8:	shown	ファイル
+ja	1	---	8:	shown	
+ja	1	performClose:	8:w	shown	閉じる
+ja	1	closeAll:	12:w	shown	すべてを閉じる
+ja	1	---	8:	shown	
+ja	1	---	8:	shown	
+ja	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+ja	2	_importFromDeviceText:	8:	shown	写真を撮る
+ja	2	_importFromDeviceText:	8:	shown	書類をスキャン
+ja	2	_importFromDeviceText:	8:	shown	スケッチを追加
+ja	2	---	8:	shown	
+ja	1	---	8:	shown	
+ja	0	submenuAction:	8:	shown	編集
+ja	1	undo:	8:z	shown	取り消す
+ja	1	redo:	9:z	shown	やり直す
+ja	1	---	8:	shown	
+ja	1	cut:	8:x	shown	カット
+ja	1	copy:	8:c	shown	コピー
+ja	1	paste:	8:v	shown	ペースト
+ja	1	delete:	0:	shown	削除
+ja	1	selectAll:	8:a	shown	すべてを選択
+ja	1	---	8:	shown	
+ja	1	submenuAction:	8:	shown	自動入力
+ja	2	_handleInsertFromContactsCommand:	8:	shown	連絡先…
+ja	2	_handleInsertFromPasswordsCommand:	8:	shown	パスワード…
+ja	2	_handleInsertFromCreditCardsCommand:	8:	shown	クレジットカード…
+ja	1	startDictation:	0:🎤	shown	音声入力を開始…
+ja	1	startDictation:	64:d	hidden	音声入力を開始…
+ja	1	orderFrontCharacterPalette:	8: 	shown	絵文字と記号
+ja	1	orderFrontCharacterPalette:	10: 	hidden	絵文字と記号
+ja	1	orderFrontCharacterPalette:	64:e	hidden	絵文字と記号
+ja	0	submenuAction:	8:	shown	表示
+ja	0	submenuAction:	8:	shown	ウインドウ
+ja	1	performMiniaturize:	8:m	shown	しまう
+ja	1	performZoom:	0:	shown	拡大/縮小
+ja	1	---	8:	shown	
+ja	1	---	8:	shown	
+ja	1	arrangeInFront:	0:	shown	すべてを手前に移動
+ja	0	submenuAction:	8:	shown	ヘルプ
+ja	1	menuAction:	8:?	shown	Vulti Help
+ko	0	submenuAction:	8:	shown	Vulti
+ko	1	orderFrontStandardAboutPanel:	0:	shown	Vulti에 관하여
+ko	1	---	8:	shown	
+ko	1	submenuAction:	8:	shown	서비스
+ko	1	---	8:	shown	
+ko	1	hide:	8:h	shown	Vulti 가리기
+ko	1	hideOtherApplications:	12:h	shown	기타 가리기
+ko	1	unhideAllApplications:	0:	shown	모두 보기
+ko	1	---	8:	shown	
+ko	1	terminate:	8:q	shown	Vulti 종료
+ko	0	submenuAction:	8:	shown	파일
+ko	1	---	8:	shown	
+ko	1	performClose:	8:w	shown	닫기
+ko	1	closeAll:	12:w	shown	모두 닫기
+ko	1	---	8:	shown	
+ko	1	---	8:	shown	
+ko	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+ko	2	_importFromDeviceText:	8:	shown	사진 찍기
+ko	2	_importFromDeviceText:	8:	shown	문서 스캔
+ko	2	_importFromDeviceText:	8:	shown	스케치 추가
+ko	2	---	8:	shown	
+ko	1	---	8:	shown	
+ko	0	submenuAction:	8:	shown	편집
+ko	1	undo:	8:z	shown	실행 취소
+ko	1	redo:	9:z	shown	실행 복귀
+ko	1	---	8:	shown	
+ko	1	cut:	8:x	shown	오려두기
+ko	1	copy:	8:c	shown	복사
+ko	1	paste:	8:v	shown	붙여넣기
+ko	1	delete:	0:	shown	삭제
+ko	1	selectAll:	8:a	shown	전체 선택
+ko	1	---	8:	shown	
+ko	1	submenuAction:	8:	shown	자동 완성
+ko	2	_handleInsertFromContactsCommand:	8:	shown	연락처…
+ko	2	_handleInsertFromPasswordsCommand:	8:	shown	암호…
+ko	2	_handleInsertFromCreditCardsCommand:	8:	shown	신용 카드…
+ko	1	startDictation:	0:🎤	shown	받아쓰기 시작…
+ko	1	startDictation:	64:d	hidden	받아쓰기 시작…
+ko	1	orderFrontCharacterPalette:	8: 	shown	이모지 및 기호
+ko	1	orderFrontCharacterPalette:	10: 	hidden	이모지 및 기호
+ko	1	orderFrontCharacterPalette:	64:e	hidden	이모지 및 기호
+ko	0	submenuAction:	8:	shown	보기
+ko	0	submenuAction:	8:	shown	윈도우
+ko	1	performMiniaturize:	8:m	shown	최소화
+ko	1	performZoom:	0:	shown	확대/축소
+ko	1	---	8:	shown	
+ko	1	---	8:	shown	
+ko	1	arrangeInFront:	0:	shown	모두 앞으로 가져오기
+ko	0	submenuAction:	8:	shown	도움말
+ko	1	menuAction:	8:?	shown	Vulti Help
+nl	0	submenuAction:	8:	shown	Vulti
+nl	1	orderFrontStandardAboutPanel:	0:	shown	Over Vulti
+nl	1	---	8:	shown	
+nl	1	submenuAction:	8:	shown	Voorzieningen
+nl	1	---	8:	shown	
+nl	1	hide:	8:h	shown	Verberg Vulti
+nl	1	hideOtherApplications:	12:h	shown	Verberg andere
+nl	1	unhideAllApplications:	0:	shown	Toon alles
+nl	1	---	8:	shown	
+nl	1	terminate:	8:q	shown	Stop Vulti
+nl	0	submenuAction:	8:	shown	Archief
+nl	1	---	8:	shown	
+nl	1	performClose:	8:w	shown	Sluit
+nl	1	closeAll:	12:w	shown	Sluit alles
+nl	1	---	8:	shown	
+nl	1	---	8:	shown	
+nl	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+nl	2	_importFromDeviceText:	8:	shown	Maak foto
+nl	2	_importFromDeviceText:	8:	shown	Scan documenten
+nl	2	_importFromDeviceText:	8:	shown	Voeg schets toe
+nl	2	---	8:	shown	
+nl	1	---	8:	shown	
+nl	0	submenuAction:	8:	shown	Wijzig
+nl	1	undo:	8:z	shown	Herstel
+nl	1	redo:	9:z	shown	Opnieuw
+nl	1	---	8:	shown	
+nl	1	cut:	8:x	shown	Knip
+nl	1	copy:	8:c	shown	Kopieer
+nl	1	paste:	8:v	shown	Plak
+nl	1	delete:	0:	shown	Verwijder
+nl	1	selectAll:	8:a	shown	Selecteer alle
+nl	1	---	8:	shown	
+nl	1	submenuAction:	8:	shown	Vul automatisch in
+nl	2	_handleInsertFromContactsCommand:	8:	shown	Contact…
+nl	2	_handleInsertFromPasswordsCommand:	8:	shown	Wachtwoorden…
+nl	2	_handleInsertFromCreditCardsCommand:	8:	shown	Creditcard…
+nl	1	startDictation:	0:🎤	shown	Start dicteerfunctie…
+nl	1	startDictation:	64:d	hidden	Start dicteerfunctie…
+nl	1	orderFrontCharacterPalette:	8: 	shown	Emoji's en symbolen
+nl	1	orderFrontCharacterPalette:	10: 	hidden	Emoji's en symbolen
+nl	1	orderFrontCharacterPalette:	64:e	hidden	Emoji's en symbolen
+nl	0	submenuAction:	8:	shown	Weergave
+nl	0	submenuAction:	8:	shown	Venster
+nl	1	performMiniaturize:	8:m	shown	Minimaliseer
+nl	1	performZoom:	0:	shown	Vergroot/verklein
+nl	1	---	8:	shown	
+nl	1	---	8:	shown	
+nl	1	arrangeInFront:	0:	shown	Alles op voorgrond
+nl	0	submenuAction:	8:	shown	Help
+nl	1	menuAction:	8:?	shown	Vulti Help
+pl	0	submenuAction:	8:	shown	Vulti
+pl	1	orderFrontStandardAboutPanel:	0:	shown	Vulti…
+pl	1	---	8:	shown	
+pl	1	submenuAction:	8:	shown	Usługi
+pl	1	---	8:	shown	
+pl	1	hide:	8:h	shown	Ukryj Vulti
+pl	1	hideOtherApplications:	12:h	shown	Ukryj pozostałe
+pl	1	unhideAllApplications:	0:	shown	Pokaż wszystkie
+pl	1	---	8:	shown	
+pl	1	terminate:	8:q	shown	Zakończ Vulti
+pl	0	submenuAction:	8:	shown	Plik
+pl	1	---	8:	shown	
+pl	1	performClose:	8:w	shown	Zamknij
+pl	1	closeAll:	12:w	shown	Zamknij wszystkie
+pl	1	---	8:	shown	
+pl	1	---	8:	shown	
+pl	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+pl	2	_importFromDeviceText:	8:	shown	Zrób zdjęcie
+pl	2	_importFromDeviceText:	8:	shown	Skanuj dokumenty
+pl	2	_importFromDeviceText:	8:	shown	Dodaj szkic
+pl	2	---	8:	shown	
+pl	1	---	8:	shown	
+pl	0	submenuAction:	8:	shown	Edycja
+pl	1	undo:	8:z	shown	Cofnij
+pl	1	redo:	9:z	shown	Przywróć
+pl	1	---	8:	shown	
+pl	1	cut:	8:x	shown	Wytnij
+pl	1	copy:	8:c	shown	Kopiuj
+pl	1	paste:	8:v	shown	Wklej
+pl	1	delete:	0:	shown	Usuń
+pl	1	selectAll:	8:a	shown	Zaznacz wszystko
+pl	1	---	8:	shown	
+pl	1	submenuAction:	8:	shown	Wypełnianie
+pl	2	_handleInsertFromContactsCommand:	8:	shown	Kontakty…
+pl	2	_handleInsertFromPasswordsCommand:	8:	shown	Hasła…
+pl	2	_handleInsertFromCreditCardsCommand:	8:	shown	Karta kredytowa…
+pl	1	startDictation:	0:🎤	shown	Uruchom Dyktowanie…
+pl	1	startDictation:	64:d	hidden	Uruchom Dyktowanie…
+pl	1	orderFrontCharacterPalette:	8: 	shown	Emoji i symbole
+pl	1	orderFrontCharacterPalette:	10: 	hidden	Emoji i symbole
+pl	1	orderFrontCharacterPalette:	64:e	hidden	Emoji i symbole
+pl	0	submenuAction:	8:	shown	Widok
+pl	0	submenuAction:	8:	shown	Okno
+pl	1	performMiniaturize:	8:m	shown	Minimalizuj okno
+pl	1	performZoom:	0:	shown	Zoom
+pl	1	---	8:	shown	
+pl	1	---	8:	shown	
+pl	1	arrangeInFront:	0:	shown	Umieść wszystko na wierzchu
+pl	0	submenuAction:	8:	shown	Pomoc
+pl	1	menuAction:	8:?	shown	Vulti Help
+pt-BR	0	submenuAction:	8:	shown	Vulti
+pt-BR	1	orderFrontStandardAboutPanel:	0:	shown	Sobre o App Vulti
+pt-BR	1	---	8:	shown	
+pt-BR	1	submenuAction:	8:	shown	Serviços
+pt-BR	1	---	8:	shown	
+pt-BR	1	hide:	8:h	shown	Ocultar Vulti
+pt-BR	1	hideOtherApplications:	12:h	shown	Ocultar Outros
+pt-BR	1	unhideAllApplications:	0:	shown	Mostrar Tudo
+pt-BR	1	---	8:	shown	
+pt-BR	1	terminate:	8:q	shown	Encerrar Vulti
+pt-BR	0	submenuAction:	8:	shown	Arquivo
+pt-BR	1	---	8:	shown	
+pt-BR	1	performClose:	8:w	shown	Fechar
+pt-BR	1	closeAll:	12:w	shown	Fechar Todas
+pt-BR	1	---	8:	shown	
+pt-BR	1	---	8:	shown	
+pt-BR	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+pt-BR	2	_importFromDeviceText:	8:	shown	Tirar Foto
+pt-BR	2	_importFromDeviceText:	8:	shown	Escanear Documentos
+pt-BR	2	_importFromDeviceText:	8:	shown	Adicionar Desenho
+pt-BR	2	---	8:	shown	
+pt-BR	1	---	8:	shown	
+pt-BR	0	submenuAction:	8:	shown	Editar
+pt-BR	1	undo:	8:z	shown	Desfazer
+pt-BR	1	redo:	9:z	shown	Refazer
+pt-BR	1	---	8:	shown	
+pt-BR	1	cut:	8:x	shown	Cortar
+pt-BR	1	copy:	8:c	shown	Copiar
+pt-BR	1	paste:	8:v	shown	Colar
+pt-BR	1	delete:	0:	shown	Apagar
+pt-BR	1	selectAll:	8:a	shown	Selecionar Tudo
+pt-BR	1	---	8:	shown	
+pt-BR	1	submenuAction:	8:	shown	Preenchimento Automático
+pt-BR	2	_handleInsertFromContactsCommand:	8:	shown	Contato…
+pt-BR	2	_handleInsertFromPasswordsCommand:	8:	shown	Senhas…
+pt-BR	2	_handleInsertFromCreditCardsCommand:	8:	shown	Cartão de Crédito…
+pt-BR	1	startDictation:	0:🎤	shown	Iniciar Ditado…
+pt-BR	1	startDictation:	64:d	hidden	Iniciar Ditado…
+pt-BR	1	orderFrontCharacterPalette:	8: 	shown	Emoji e Símbolos
+pt-BR	1	orderFrontCharacterPalette:	10: 	hidden	Emoji e Símbolos
+pt-BR	1	orderFrontCharacterPalette:	64:e	hidden	Emoji e Símbolos
+pt-BR	0	submenuAction:	8:	shown	Visualizar
+pt-BR	0	submenuAction:	8:	shown	Janela
+pt-BR	1	performMiniaturize:	8:m	shown	Minimizar
+pt-BR	1	performZoom:	0:	shown	Zoom
+pt-BR	1	---	8:	shown	
+pt-BR	1	---	8:	shown	
+pt-BR	1	arrangeInFront:	0:	shown	Trazer Todas para a Frente
+pt-BR	0	submenuAction:	8:	shown	Ajuda
+pt-BR	1	menuAction:	8:?	shown	Vulti Help
+zh-Hans	0	submenuAction:	8:	shown	Vulti
+zh-Hans	1	orderFrontStandardAboutPanel:	0:	shown	关于Vulti
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	submenuAction:	8:	shown	服务
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	hide:	8:h	shown	隐藏Vulti
+zh-Hans	1	hideOtherApplications:	12:h	shown	隐藏其他
+zh-Hans	1	unhideAllApplications:	0:	shown	全部显示
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	terminate:	8:q	shown	退出Vulti
+zh-Hans	0	submenuAction:	8:	shown	文件
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	performClose:	8:w	shown	关闭
+zh-Hans	1	closeAll:	12:w	shown	全部关闭
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	submenuAction:	0:	shown	<<Import From Device - unlocalized>>
+zh-Hans	2	_importFromDeviceText:	8:	shown	拍照
+zh-Hans	2	_importFromDeviceText:	8:	shown	扫描文稿
+zh-Hans	2	_importFromDeviceText:	8:	shown	添加速绘
+zh-Hans	2	---	8:	shown	
+zh-Hans	1	---	8:	shown	
+zh-Hans	0	submenuAction:	8:	shown	编辑
+zh-Hans	1	undo:	8:z	shown	撤销
+zh-Hans	1	redo:	9:z	shown	重做
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	cut:	8:x	shown	剪切
+zh-Hans	1	copy:	8:c	shown	拷贝
+zh-Hans	1	paste:	8:v	shown	粘贴
+zh-Hans	1	delete:	0:	shown	删除
+zh-Hans	1	selectAll:	8:a	shown	全选
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	submenuAction:	8:	shown	自动填充
+zh-Hans	2	_handleInsertFromContactsCommand:	8:	shown	通讯录…
+zh-Hans	2	_handleInsertFromPasswordsCommand:	8:	shown	密码…
+zh-Hans	2	_handleInsertFromCreditCardsCommand:	8:	shown	信用卡…
+zh-Hans	1	startDictation:	0:🎤	shown	开始听写…
+zh-Hans	1	startDictation:	64:d	hidden	开始听写…
+zh-Hans	1	orderFrontCharacterPalette:	8: 	shown	表情与符号
+zh-Hans	1	orderFrontCharacterPalette:	10: 	hidden	表情与符号
+zh-Hans	1	orderFrontCharacterPalette:	64:e	hidden	表情与符号
+zh-Hans	0	submenuAction:	8:	shown	显示
+zh-Hans	0	submenuAction:	8:	shown	窗口
+zh-Hans	1	performMiniaturize:	8:m	shown	最小化
+zh-Hans	1	performZoom:	0:	shown	缩放
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	---	8:	shown	
+zh-Hans	1	arrangeInFront:	0:	shown	前置全部窗口
+zh-Hans	0	submenuAction:	8:	shown	帮助
+zh-Hans	1	menuAction:	8:?	shown	Vulti Help

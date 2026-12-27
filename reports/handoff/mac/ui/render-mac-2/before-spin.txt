@@ -1,0 +1,42 @@
+== spin
+frames 660 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.852 24.936 24.940
+work 0.065 0.200 0.234
+update 0.002 0.013 0.016
+draw 0.000 0.000 0.021
+layout 0.006 0.022 0.055
+encode 0.003 0.013 0.015
+submit 0.053 0.162 0.185
+gpu 0.344 0.400 0.407
+allocations: most in a frame 1, frames with any 1
+== spin
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.722 24.940 24.946
+work 0.129 0.225 0.272
+update 0.003 0.015 0.016
+draw 0.000 0.000 0.036
+layout 0.009 0.026 0.046
+encode 0.004 0.015 0.020
+submit 0.112 0.188 0.222
+gpu 0.345 0.350 0.351
+allocations: most in a frame 1, frames with any 1
+== spin
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.334
+judder 0.000 0.000 0.000
+latency 24.781 24.831 24.838
+work 0.097 0.123 0.146
+update 0.004 0.007 0.013
+draw 0.000 0.000 0.008
+layout 0.009 0.017 0.022
+encode 0.004 0.005 0.020
+submit 0.080 0.105 0.125
+gpu 0.343 0.348 0.349
+allocations: most in a frame 1, frames with any 1

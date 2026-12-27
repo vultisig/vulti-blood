@@ -1,0 +1,61 @@
+== L1-nothing-kept (rnl)  01:31:58
+before: no identity yet
+map asked for
+[vulti] 21:32:01.133 tailcat: relay chosen (kept: not measured, nearest: not measured)
+[vulti] 21:32:01.134 tailcat: server started
+[vulti] 21:32:01.134 probe: address 256df781
+    3194  DONE
+after:  kept: region 1 1 | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+== L2-again (rnl)  01:32:04
+before: kept: region 1 1 | relay ['this Mac'] | map the test's
+[vulti] 21:32:05.097 tailcat: relay kept (kept: not measured, nearest: not measured)
+[vulti] 21:32:05.097 tailcat: server started
+[vulti] 21:32:05.097 probe: address 256df781
+    3175  DONE
+after:  kept: region 1 1 | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+kept: region 77 dead | relay ['this Mac'] | map the test's
+== L3-dead-relay-kept (rnl)  01:32:08
+before: kept: region 77 dead | relay ['this Mac'] | map the test's
+[vulti] 21:32:08.997 tailcat: relay kept (kept: not measured, nearest: not measured)
+[vulti] 21:32:08.998 tailcat: server started
+[vulti] 21:32:08.998 probe: address dbe990d5
+    3252  DONE
+after:  kept: region 77 dead | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+kept: region 88 broken | relay [] | map the test's
+== L4-kept-cannot-start (rnl)  01:32:12
+before: kept: region 88 broken | relay [] | map the test's
+[vulti] 21:32:12.934 tailcat: relay kept (kept: not measured, nearest: not measured)
+[vulti] 21:32:12.934 tailcat: server started
+[vulti] 21:32:12.935 probe: address 0f435285
+    3138  DONE
+after:  kept: region 88 broken | relay [] | map the test's
+connections that left this Mac: 0
+kept: region 1 local | relay ['this Mac'] | map the test's
+== L5-kept-of-another-map (rnl)  01:32:16
+before: kept: region 1 local | relay ['this Mac'] | map the test's
+map asked for
+[vulti] 21:32:16.827 tailcat: relay chosen (kept: not measured, nearest: not measured)
+[vulti] 21:32:16.829 tailcat: server started
+[vulti] 21:32:16.829 probe: address 256df781
+    3201  DONE
+after:  kept: region 1 1 | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+== G1-go-nothing-kept (rg)  01:32:20
+before: no identity yet
+map asked for
+[vulti] 21:32:22.228 tailcat: nearest relay takes 1 ms
+[vulti] 21:32:22.233 tailcat: server started
+[vulti] 21:32:22.233 probe: address 9985abda
+    3275  DONE
+after:  kept: region 1 local | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+== G2-go-again (rg)  01:32:25
+before: kept: region 1 local | relay ['this Mac'] | map the test's
+[vulti] 21:32:26.200 tailcat: server started
+[vulti] 21:32:26.200 probe: address 9985abda
+    3174  DONE
+after:  kept: region 1 local | relay ['this Mac'] | map the test's
+connections that left this Mac: 0

@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| EntryIndex.view, "a" typed, 1000 logins | 33.04 | 33.67 | 1.02 |
+| EntryIndex.view, "mail" typed, 1000 logins | 18.96 | 27.54 | 1.45 |
+| EntryIndex.view, "amber" typed, 1000 logins | 11.88 | 5.62 | 0.47 |
+| EntryIndex.view, "a" typed, 10000 logins | 482.62 | 503.42 | 1.04 |
+| EntryIndex.view, "mail" typed, 10000 logins | 305.54 | 331.42 | 1.08 |
+| EntryIndex.view, "amber" typed, 10000 logins | 152.12 | 42.38 | 0.28 |
+over 1: ["EntryIndex.view, \"a\" typed, 1000 logins 1.02", "EntryIndex.view, \"mail\" typed, 1000 logins 1.45", "EntryIndex.view, \"a\" typed, 10000 logins 1.04", "EntryIndex.view, \"mail\" typed, 10000 logins 1.08"]

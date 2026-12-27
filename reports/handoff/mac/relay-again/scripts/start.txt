@@ -1,0 +1,4 @@
+wait	locked	8
+waitaddress	40
+sleep	3
+end

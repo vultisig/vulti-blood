@@ -1,0 +1,12 @@
+--- isomend/app/main.blood	2026-12-27 05:02:52
++++ owner/app/main.blood	2026-12-27 05:17:10
+@@ -182,7 +182,9 @@
+         if app.device.Panels.dropped() is .Some(b) { let _ = r.send(mut s, .Main, .Image { bytes: b }, on) }
+         // First of all: what comes after this rings again.
+         if bell is .Some(b) { b.quiet() }
++        let was_open = s.open.there()
+         s.heed()
++        if was_open && !s.open.there() { say("locked, for macOS told so, at ${std.sys.Clock.wall().ns / 1000000} ms since 1970") }
+         if s.look_idle {
+             // Where the system cannot say, from the last message a person's doing sent.
+             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)

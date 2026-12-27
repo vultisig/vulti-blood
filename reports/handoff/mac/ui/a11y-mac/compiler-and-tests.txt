@@ -1,0 +1,15 @@
+== clang
+== shell_mac
+exit 0
+== a11y_mac
+exit 0
+== metal_mac
+exit 0
+== t11-smoke
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+== t11-shell
+ok listed=0 picked=28 executed=28 passed=28 failed=0 skipped=0 refused=0
+== t11-a11y
+ok listed=0 picked=38 executed=38 passed=38 failed=0 skipped=0 refused=0
+== mended-tests
+ok listed=0 picked=11 executed=11 passed=11 failed=0 skipped=0 refused=0

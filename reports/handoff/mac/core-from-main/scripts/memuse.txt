@@ -1,0 +1,37 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	MAC3/e13/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	30
+waitquick	10
+sleep	1
+nav	add
+sleep	0.7
+type	#0	typed.example
+type	#1	tess
+typesecret	#2	MAC3/e13/xfer/short.masked
+press	Save
+sleep	1.5
+comparesecret	typed.example	MAC3/e13/xfer/short.masked
+openentry	short7.example
+sleep	0.8
+nav	back
+nav	query:short
+sleep	0.5
+nav	query:
+sleep	1
+waitquick	10
+memsearch	used-open	MAC3/e13/xfer/short.masked	some
+press	Lock
+wait	locked	5
+sleep	1
+memsearch	used-locked-1s	MAC3/e13/xfer/short.masked
+sleep	10
+memsearch	used-locked-11s	MAC3/e13/xfer/short.masked
+end

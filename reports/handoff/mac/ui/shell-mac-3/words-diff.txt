@@ -1,0 +1,23 @@
+== system locale
+19c19
+< last month
+---
+> 2 months ago
+== de_DE
+6,7c6,7
+< 09:05
+< 26. Dez. 2026, 09:05
+---
+> 9:05
+> 26. Dez. 2026, 9:05
+19c19
+< letzten Monat
+---
+> vor 2 Monaten
+== ja_JP
+19c19
+< 先月
+---
+> 2 か月前
+== ar_SA
+same ar_SA

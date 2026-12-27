@@ -1,0 +1,61 @@
+on1 1 load { 2.18 2.55 2.87 }
+  rebuildRanked 982 ms of samples from 4699 to 5681, keepActivity 521 ms of samples from 4847 to 5408
+   Vec.insert 65 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 64 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 34 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+old 1 load { 2.05 2.50 2.84 }
+  rebuildRanked 1064 ms of samples from 5020 to 6083, keepActivity 497 ms of samples from 5168 to 5698
+   Vec.insert 60 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 60 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 32 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust 1 load { 2.22 2.51 2.84 }
+  rebuildRanked 849 ms of samples from 8471 to 9319, keepActivity 1069 ms of samples from 8582 to 9708
+on1 2 load { 2.17 2.47 2.81 }
+  rebuildRanked 984 ms of samples from 4984 to 5967, keepActivity 502 ms of samples from 5128 to 5666
+   Vec.insert 69 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 67 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 35 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+old 2 load { 2.12 2.44 2.79 }
+  rebuildRanked 1069 ms of samples from 5000 to 6072, keepActivity 532 ms of samples from 5143 to 5714
+   Vec.insert 69 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 65 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 28 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust 2 load { 2.02 2.40 2.77 }
+  rebuildRanked 844 ms of samples from 8498 to 9342, keepActivity 1031 ms of samples from 8613 to 9700
+on1 3 load { 2.25 2.43 2.77 }
+  rebuildRanked 985 ms of samples from 5027 to 6011, keepActivity 521 ms of samples from 5174 to 5734
+   Vec.insert 70 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 63 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 32 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+old 3 load { 2.28 2.43 2.76 }
+  rebuildRanked 1062 ms of samples from 4979 to 6043, keepActivity 505 ms of samples from 5123 to 5665
+   Vec.insert 69 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 63 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 37 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust 3 load { 2.28 2.42 2.75 }
+  rebuildRanked 841 ms of samples from 8462 to 9302, keepActivity 1072 ms of samples from 8574 to 9707
+on1 4 load { 2.20 2.39 2.73 }
+  rebuildRanked 1004 ms of samples from 4969 to 5972, keepActivity 522 ms of samples from 5117 to 5677
+   Vec.insert 74 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 72 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 34 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+old 4 load { 2.93 2.54 2.78 }
+  rebuildRanked 1076 ms of samples from 4944 to 6023, keepActivity 525 ms of samples from 5091 to 5656
+   Vec.insert 72 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 68 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 38 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust 4 load { 2.83 2.54 2.77 }
+  rebuildRanked 839 ms of samples from 8517 to 9355, keepActivity 1051 ms of samples from 8627 to 9737
+on1 5 load { 2.84 2.57 2.77 }
+  rebuildRanked 982 ms of samples from 5047 to 6028, keepActivity 508 ms of samples from 5193 to 5737
+   Vec.insert 76 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 60 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 33 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+old 5 load { 2.46 2.50 2.74 }
+  rebuildRanked 1066 ms of samples from 5048 to 6116, keepActivity 522 ms of samples from 5195 to 5757
+   Vec.insert 67 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_named < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 60 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_finish__47b4b6a52fc2d0e9489e5450de45
+   Vec.insert 40 vulti_mac_quick.Store.insert < vulti_mac_quick.Store.seal_slot < vulti_mac_quick.Store.write_creds < vulti_mac_mac.quick.rebuild_begin_a03fc074097df3aec02e81e3c87ae2
+rust 5 load { 2.24 2.45 2.72 }
+  rebuildRanked 843 ms of samples from 8518 to 9360, keepActivity 1055 ms of samples from 8624 to 9756
+PROFQ-DONE

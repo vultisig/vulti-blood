@@ -1,0 +1,289 @@
+       1  at 171149959 started, com.vulti.baselineprobe6, Test Mac A, limit 130.0 s
+2026-12-27 01:10:30.357 Vulti Probe6[31075:70446953] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe6.savedState
+     183  BUDGET iroh start 1
+RESULT	0	launch: window on the screen (window server)	205.45
+[vulti] 21:10:30.472 auto browser ready
+     227  ok   wait locked  44 ms    [locked]
+     763  ok   axout AXEnhancedUserInterface  536 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+[vulti] 21:10:31.347 auto: not one of this USERice's hosts
+[vulti] 21:10:31.347 auto: locked: connection dropped: closed
+[vulti] 21:10:34.738 iroh: started
+    4471  ok   waitaddress 25  3708 ms  102 characters  [locked]
+    4647  ok   press Unlock  176 ms  AXButton Unlock  [namefalse]
+    4647  ok   wait namefalse  0 ms    [namefalse]
+    5054  ok   sleep 0.4  407 ms    [namefalse]
+    5159  ok   type Vault name  104 ms  13 characters, the field holds 13  [namefalse]
+[vulti] 21:10:35.438 host: code with a tailcat address
+[vulti] 21:10:35.456 scan dial: closed
+    5322  ok   press Unlock  163 ms  AXButton Unlock  [hosting]
+    5322  ok   wait hosting  0 ms    [hosting]
+    5335  ok   savekey unlockm.png  13 ms  25072 bytes  [hosting]
+[vulti] 21:10:36.192 advertising Test\032Mac\032A._vbtesta._tcp.local.
+[vulti] 21:10:39.065 -> unlock_request, 313 bytes
+[vulti] 21:10:39.067 <- partial, 1438 bytes
+[vulti] 21:10:39.069 -> partial, 1308 bytes
+[vulti] 21:10:39.076 scan dial: closed
+[vulti] 21:10:39.080 unlock: files levelled, 8 ms
+[vulti] 21:10:39.080 unlock: inbox taken in, 0 ms
+[vulti] 21:10:39.082 unlock start: vault opened, 1 ms
+[vulti] 21:10:39.082 unlock start: quick memo loaded, 0 ms
+[vulti] 21:10:39.099 <- sketch, 98 bytes
+[vulti] 21:10:39.099 unlock start: link attached, 17 ms
+[vulti] 21:10:39.099 -> sketch, 97 bytes
+[vulti] 21:10:39.099 -> delta, 51 bytes
+[vulti] 21:10:39.100 -> fp, 58 bytes
+[vulti] 21:10:39.100 <- delta, 51 bytes
+[vulti] 21:10:39.100 <- fp, 58 bytes
+[vulti] 21:10:39.110 auto browser cancelled
+[vulti] 21:10:39.122 unlock: USERice started, 41 ms
+[vulti] 21:10:39.122 auto browser ready
+    9019  ok   wait unlocked  3684 ms    [unlocked]
+[vulti] 21:10:39.328 <- delta, 13225 bytes
+[vulti] 21:10:39.339 -> delta, 13224 bytes
+[vulti] 21:10:40.099 <- fp, 58 bytes
+[vulti] 21:10:40.133 -> fp, 58 bytes
+   10026  ok   sleep 1  1007 ms    [unlocked]
+   10026  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 0, linked Test Mac B (direct), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 21:10:40.437 auto: not one of this USERice's hosts
+[vulti] 21:10:40.437 auto: connection dropped: closed
+   10455  ok   nav add  429 ms    [unlocked]
+   11176  ok   sleep 0.7  721 ms    [unlocked]
+   11284  ok   type #0  109 ms  13 characters, the field holds 13  [unlocked]
+   11396  ok   type #1  111 ms  4 characters, the field holds 4  [unlocked]
+   11504  ok   type #2  108 ms  14 characters, the field holds 14  [unlocked]
+   11807  ok   press Enter setup key  303 ms  AXButton Enter setup key  [unlocked]
+   12308  ok   sleep 0.5  501 ms    [unlocked]
+   12415  ok   type #0  107 ms  16 characters, the field holds 16  [unlocked]
+   12700  ok   press Add  284 ms  AXButton Add  [unlocked]
+   13201  ok   sleep 0.5  501 ms    [unlocked]
+[vulti] 21:10:43.550 -> delta, 1657 bytes
+[vulti] 21:10:43.638 -> delta, 1571 bytes
+   13590  ok   press Save  389 ms  AXButton Save  [unlocked]
+[vulti] 21:10:44.108 <- fp, 58 bytes
+[vulti] 21:10:44.222 -> fp, 58 bytes
+   14644  ok   sleep 1  1054 ms    [unlocked]
+   14998  ok   nav back  354 ms    [unlocked]
+   15808  ok   files ten.bin  810 ms    [unlocked]
+[vulti] 21:10:46.175 -> delta, 7192 bytes
+[vulti] 21:10:46.245 -> fp, 58 bytes
+[vulti] 21:10:46.249 <- blob_want, 96 bytes
+[vulti] 21:10:46.250 -> blob, 262267 bytes
+[vulti] 21:10:46.251 -> blob, 262267 bytes
+[vulti] 21:10:46.251 -> blob, 262267 bytes
+[vulti] 21:10:46.251 -> blob, 262267 bytes
+[vulti] 21:10:46.251 -> blob, 262267 bytes
+[vulti] 21:10:46.258 -> blob, 262267 bytes
+[vulti] 21:10:46.269 -> blob, 262267 bytes
+[vulti] 21:10:46.277 -> blob, 262267 bytes
+[vulti] 21:10:46.281 -> blob, 262267 bytes
+[vulti] 21:10:46.285 -> blob, 262267 bytes
+[vulti] 21:10:46.289 -> blob, 262268 bytes
+[vulti] 21:10:46.290 -> blob, 262268 bytes
+[vulti] 21:10:46.291 -> blob, 262268 bytes
+[vulti] 21:10:46.295 -> blob, 262268 bytes
+[vulti] 21:10:46.297 -> blob, 262268 bytes
+[vulti] 21:10:46.300 -> blob, 262268 bytes
+[vulti] 21:10:46.307 -> blob, 262268 bytes
+[vulti] 21:10:46.310 -> blob, 262268 bytes
+[vulti] 21:10:46.313 -> blob, 262268 bytes
+[vulti] 21:10:46.315 -> blob, 262268 bytes
+[vulti] 21:10:46.317 -> blob, 262268 bytes
+[vulti] 21:10:46.317 -> blob, 262268 bytes
+[vulti] 21:10:46.319 -> blob, 262268 bytes
+[vulti] 21:10:46.327 -> blob, 262268 bytes
+[vulti] 21:10:46.330 -> blob, 262268 bytes
+[vulti] 21:10:46.332 -> blob, 262268 bytes
+[vulti] 21:10:46.335 -> blob, 262268 bytes
+[vulti] 21:10:46.338 -> blob, 262268 bytes
+[vulti] 21:10:46.341 -> blob, 262268 bytes
+[vulti] 21:10:46.343 -> blob, 262268 bytes
+[vulti] 21:10:46.346 -> blob, 262268 bytes
+[vulti] 21:10:46.348 -> blob, 262268 bytes
+[vulti] 21:10:46.352 -> blob, 262268 bytes
+[vulti] 21:10:46.355 -> blob, 262268 bytes
+[vulti] 21:10:46.355 -> blob, 262268 bytes
+[vulti] 21:10:46.356 -> blob, 262268 bytes
+[vulti] 21:10:46.357 -> blob, 262268 bytes
+[vulti] 21:10:46.358 -> blob, 262268 bytes
+[vulti] 21:10:46.362 -> blob, 262268 bytes
+[vulti] 21:10:46.365 -> blob, 262268 bytes
+[vulti] 21:10:46.369 -> blob, 163 bytes
+   16248  ok   press Save  440 ms  AXButton Save  [unlocked]
+[vulti] 21:10:47.122 <- fp, 58 bytes
+   25773  ok   sleep 9  9525 ms    [unlocked]
+   26138  ok   nav back  365 ms    [unlocked]
+   26583  ok   nav item:ssh  445 ms    [unlocked]
+   27393  ok   sleep 0.8  810 ms    [unlocked]
+   27602  ok   press New key for two USERices  209 ms  AXButton New key for two USERices  [unlocked]
+   29730  ok   sleep 2  2128 ms    [unlocked]
+[vulti] 21:11:00.111 -> delta, 7212 bytes
+[vulti] 21:11:00.183 <- fp, 58 bytes
+   30164  ok   press Save  434 ms  AXButton Save  [unlocked]
+[vulti] 21:11:00.464 -> fp, 58 bytes
+   32179  ok   sleep 2  2014 ms    [unlocked]
+[vulti] 21:11:02.450 ssh agent: listening
+   32180  ok   sshagent   1 ms  socket of 93 characters  [unlocked]
+   34282  ok   sleep 2  2102 ms    [unlocked]
+   34283  ok   touch sshready  1 ms    [unlocked]
+[vulti] 21:11:04.754 -> ssh_ask, 404 bytes
+[vulti] 21:11:05.462 <- ssh_signed, 377 bytes
+[vulti] 21:11:05.462 -> ssh_done, 64 bytes
+[vulti] 21:11:06.992 -> ssh_ask, 404 bytes
+[vulti] 21:11:08.022 <- ssh_declined, 79 bytes
+[vulti] 21:11:08.022 -> ssh_done, 64 bytes
+[vulti] 21:11:09.553 -> ssh_ask, 404 bytes
+[vulti] 21:11:10.285 <- ssh_signed, 377 bytes
+[vulti] 21:11:10.285 -> ssh_done, 64 bytes
+[vulti] 21:11:11.829 -> ssh_ask, 404 bytes
+[vulti] 21:11:11.830 <- ssh_signed, 377 bytes
+[vulti] 21:11:11.830 -> ssh_done, 64 bytes
+   43092  ok   waitfile sshdone  8810 ms    [unlocked]
+   44125  ok   sleep 1  1032 ms    [unlocked]
+   44497  ok   nav back  372 ms    [unlocked]
+   44497  ok   rename two test two  0 ms    [working]
+[vulti] 21:11:14.816 host: code with a tailcat address
+[vulti] 21:11:14.838 -> scan_ask, 108 bytes
+   44568  BUDGET iroh dial refused port 47824
+[vulti] 21:11:14.849 scan dial: closed
+   45237  ok   sleep 0.7  740 ms    [setup2]
+   45241  AXWindow Vulti Blood
+   45241    AXStaticText software key
+   45241    AXStaticText Step 2 of 2
+   45241    AXProgressIndicator 0.5
+   45241    AXUnknown Step 1 of 2, Test Mac A, Joined
+   45241    AXUnknown Step 2 of 2, Test Mac B, Waiting to join
+   45241    AXStaticText Scan with your second USERice
+   45241    AXUnknown Vulti code
+   45241    AXButton Cancel
+   45241  ok   tree   4 ms    [setup2]
+   45268  ok   savekey u2.png  27 ms  25095 bytes  [setup2]
+[vulti] 21:11:16.589 <- bye, 15 bytes
+[vulti] 21:11:16.589 mailbox failed: closed
+[vulti] 21:11:17.039 advertising Test\032Mac\032A\032(2)._vbtesta._tcp.local.
+[vulti] 21:11:17.600 reader stopped: closed
+[vulti] 21:11:17.600 mailbox failed: closed
+[vulti] 21:11:18.412 -> rename_request, 215 bytes
+[vulti] 21:11:18.413 <- rename_ready, 24 bytes
+[vulti] 21:11:18.413 -> rename_commit, 25 bytes
+   48143  BUDGET iroh dial refused port 47824
+[vulti] 21:11:18.422 <- renamed, 1308 bytes
+[vulti] 21:11:18.424 scan dial: closed
+[vulti] 21:11:18.431 -> rename_done, 1312 bytes
+[vulti] 21:11:18.438 reader stopped: closed
+[vulti] 21:11:18.438 mailbox failed: closed
+[vulti] 21:11:18.441 auto browser cancelled
+[vulti] 21:11:18.449 auto browser ready
+[vulti] 21:11:18.470 unlock: files levelled, 20 ms
+[vulti] 21:11:18.478 unlock: inbox taken in, 7 ms
+[vulti] 21:11:18.488 unlock start: vault opened, 10 ms
+[vulti] 21:11:18.488 unlock start: quick memo loaded, 0 ms
+[vulti] 21:11:18.541 auto browser cancelled
+[vulti] 21:11:18.546 unlock: USERice started, 68 ms
+[vulti] 21:11:18.546 auto browser ready
+   48399  ok   wait unlocked,finished,failed  3131 ms    [unlocked]
+[vulti] 21:11:19.618 auto: not one of this USERice's hosts
+[vulti] 21:11:19.618 auto: connection dropped: closed
+   49402  ok   sleep 1  1003 ms    [unlocked]
+   49402  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 3, linked -, error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+   49408  AXWindow Vulti Blood
+   49409    AXStaticText software key
+   49409    AXMenuButton Add
+   49409    AXButton Not linked
+   49409      AXRadioGroup Show / <NSAccessibilitySegment: 0x754000a80>
+   49409       AXRadioButton two test two / 1
+   49409       AXRadioButton shared / 0
+   49409       AXRadioButton decoy / 0
+   49409      AXButton Help: Your vault
+   49409      AXRadioGroup Show / <NSAccessibilitySegment: 0x753848ae0>
+   49409       AXRadioButton Passwords / 1
+   49409       AXRadioButton Files / 0
+   49409      AXStaticText Your emergency key is not saved. With two USERices it is the only way back if one is lost.
+   49409      AXButton Export emergency key
+   49409      AXButton Password health
+   49409     AXStaticText Recent
+   49409      AXButton vulti, SSH key
+   49409      AXButton codes.example, cody
+   49409     AXHeading C
+   49409      AXButton codes.example, cody
+   49409     AXHeading V
+   49409      AXButton vulti, SSH key
+   49409     AXScrollBar 0.005555555555555556
+   49409      AXValueIndicator 0.005555555555555556
+   49409    AXButton Lock
+   49409     AXMenuButton Sort
+   49409     AXMenuButton Show / Filter
+   49409    AXButton Inbox
+   49409    AXButton Settings
+   49409     AXTextField Search
+   49409  ok   tree   7 ms    [unlocked]
+   51426  ok   sleep 2  2017 ms    [unlocked]
+   51426  ok   waitquick 10  0 ms    [unlocked]
+[vulti] 21:11:21.702 auto browser cancelled
+[vulti] 21:11:21.707 auto browser ready
+   51592  ok   press Lock  165 ms  AXButton Lock  [locked]
+   51592  ok   wait locked  0 ms    [locked]
+[vulti] 21:11:22.877 auto: not one of this USERice's hosts
+[vulti] 21:11:22.878 auto: locked: connection dropped: closed
+[vulti] 21:11:25.672 <- sync_hello, 217 bytes
+[vulti] 21:11:25.672 <- USERice_hello, 2038 bytes
+[vulti] 21:11:25.672 <- log_summary, 570 bytes
+[vulti] 21:11:25.673 <- activity_have, 65 bytes
+[vulti] 21:11:25.684 -> inbox, 2077 bytes
+[vulti] 21:11:25.684 -> records, 47 bytes
+[vulti] 21:11:25.684 -> log_summary, 570 bytes
+[vulti] 21:11:25.686 -> activity_have, 65 bytes
+[vulti] 21:11:25.689 <- records, 47 bytes
+   60002  ok   sleep 8  8410 ms    [locked]
+   60317  ok   press Inbox  314 ms  AXButton Inbox  [locked]
+[vulti] 21:11:30.687 <- inbox, 1948 bytes
+   61149  ok   sleep 0.8  832 ms    [locked]
+   61158     AXStaticText Inbox
+   61158     AXStaticText Recent Activity
+   61158     AXStaticText No recent activity on your other USERices.
+   61158     AXStaticText Pending Items
+   61158     AXStaticText Nothing pending.
+   61158     AXStaticText Connection
+   61158     AXStaticText Test Mac B, Connected (direct)
+   61158    AXButton Done
+   61158  ok   tree   9 ms    [locked]
+   61442  ok   press Done  284 ms  AXButton Done  [locked]
+   61952  ok   sleep 0.5  510 ms    [locked]
+   62072  ok   type #0  120 ms  13 characters, the field holds 13  [locked]
+[vulti] 21:11:32.377 -> code_piece, 250 bytes
+[vulti] 21:11:32.410 auto: not one of this USERice's hosts
+[vulti] 21:11:32.410 auto: locked: connection dropped: closed
+   62230  ok   press Get  158 ms  AXButton Get  [locked]
+[vulti] 21:11:33.219 <- code_piece_code, 134 bytes
+[vulti] 21:11:33.219 <- code_piece_ack, 81 bytes
+   63764  ok   sleep 1.5  1534 ms    [locked]
+[vulti] 21:11:35.819 -> activity_have, 65 bytes
+[vulti] 21:11:35.820 <- activity_have, 65 bytes
+[vulti] 21:11:35.823 -> activity, 485741 bytes
+[vulti] 21:11:35.842 <- activity, 485741 bytes
+[vulti] 21:11:40.823 -> activity_have, 65 bytes
+   75977  ok   sleep 12  12213 ms    [locked]
+   75985  AXWindow Vulti Blood
+   75985    AXStaticText software key
+   75986    AXImage Search
+   75986    AXTextField Site, App or File / codes.example
+   75986    AXButton Clear
+   75986    AXButton Get
+   75986     AXStaticText codes.example
+   75986     AXImage Recent
+   75986     AXButton Edit
+   75986     AXStaticText Username
+   75986     AXStaticText cody
+   75986     AXButton Copy username
+   75986     AXStaticText Password
+   75986     AXStaticText ••••••••••
+   75986     AXButton Reveal
+   75986     AXButton Copy password
+   75986     AXStaticText One-time code
+   75986     AXStaticText 399 804
+   75986     AXStaticText 15 seconds left
+   75986     AXButton Copy code
+   75986     AXStaticText from your other USERice
+   75986  ok   tree   9 ms    [locked]
+   80051  ok   sleep 4  4065 ms    [locked]
+   80051  DONE
+exit 0

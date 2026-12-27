@@ -1,0 +1,33 @@
+  before anything                          nothing
+  control: the entries are there           [password,start: 1 off, 0 on] [password,end: 1 off, 0 on] [short,start: 2 off, 0 on] [notes,start: 1 off, 0 on] [notes,end: 1 off, 0 on] [past,start: 1 off, 0 on] [past,end: 1 off, 0 on] [code,start: 1 off, 0 on] [code,end: 1 off, 0 on] [cvv,start: 1 off, 0 on] [cvv,end: 1 off, 0 on] [number,start: 1 off, 0 on] [pin,start: 1 off, 0 on] [secret,start: 1 off, 0 on] [secret,end: 1 off, 0 on] [passphrase,start: 1 off, 0 on] [passphrase,end: 1 off, 0 on] [sshkey,start: 1 off, 0 on] [sshkey,end: 1 off, 0 on] [wifi,start: 1 off, 0 on] [wifi,end: 1 off, 0 on] [file,start: 1 off, 0 on] [file,end: 1 off, 0 on] [note,start: 1 off, 0 on] [note,end: 1 off, 0 on] [passkey,start: 1 off, 0 on] [passkey,end: 1 off, 0 on]
+  shareableKinds                           nothing
+  sharedLogins                             nothing
+  sharedLogins, no room                    nothing
+  sharedLogins, the frame cut short        nothing
+  sharedLogins, a state that is none       nothing
+  sharedBlobs                              nothing
+  sharedIds                                nothing
+  sharedDigest                             nothing
+  memberLogins, a person                   nothing
+  memberLogins, a bot on Ask first         nothing
+  runningGrants                            nothing
+  grantItem, a login                       nothing
+  grantItem, a secret key                  nothing
+  acceptedSaveId                           nothing
+  sealLoginGrant                           nothing
+  sealLoginGrant refused (no key)          nothing
+  sealLoginGrant, no room                  nothing
+  a vault made                             nothing
+  sealSharePackage                         nothing
+  sealSharePackage refused (no key)        nothing
+  sealSharePackage, the frame cut short    nothing
+  openSharePackageBegin                    nothing
+  openSharePackageFinish                   nothing
+  openSharePackageFinish, no room          nothing
+  openSharePackageFinish refused (damaged) nothing
+  a member's save sealed (vaultSealEntry)  nothing
+  acceptedIdOf                             nothing
+  memberSaveAllowed                        nothing
+  memberSaveAllowed, a save that does not open nothing
+  all ended                                nothing
+0 copies in all

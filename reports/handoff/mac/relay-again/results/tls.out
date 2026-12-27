@@ -1,0 +1,12 @@
+== tls1_3
+== tls1_2
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.2
+Ciphersuite: ECDHE-RSA-AES128-GCM-SHA256
+Peer certificate: CN=tailcat.dev
+Hash used: SHA256
+Signature type: rsa_pkcs1_sha256
+Verification: OK
+Supported Elliptic Curve Point Formats: uncompressed
+Peer Temp Key: ECDH, prime256v1, 256 bits
+DONE

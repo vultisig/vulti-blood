@@ -1,0 +1,30 @@
+kept: region 0 broken | relay [] | map the test's
+== L6-kept-cannot-start-no-number (rnl)  01:32:42
+before: kept: region 0 broken | relay [] | map the test's
+map asked for
+[vulti] 21:32:42.570 tailcat: relay fell back (kept: not measured, nearest: not measured)
+[vulti] 21:32:42.571 tailcat: server started
+[vulti] 21:32:42.571 probe: address dea5a53d
+    3235  DONE
+after:  kept: region 1 1 | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+kept: region 77 dead | relay ['this Mac'] | map the test's
+== G3-go-dead-relay-kept (rg)  01:32:46
+before: kept: region 77 dead | relay ['this Mac'] | map the test's
+[vulti] 21:32:46.644 tailcat: server started
+[vulti] 21:32:46.644 probe: address dd30dde5
+    3271  DONE
+after:  kept: region 77 dead | relay ['this Mac'] | map the test's
+connections that left this Mac: 0
+kept: region 0 broken | relay [] | map the test's
+== G4-go-kept-cannot-start (rg)  01:32:50
+before: kept: region 0 broken | relay [] | map the test's
+map asked for
+[vulti] 21:32:50.633 tailcat: server did not start (tailcat status 5: missing RegionID in {"RegionID":0,"RegionCode":"broken","RegionName":"no relay in it","Nodes":[]})
+[vulti] 21:32:50.633 tailcat: kept region failed; choosing again
+[vulti] 21:32:50.642 tailcat: nearest relay takes 1 ms
+[vulti] 21:32:50.644 tailcat: server started
+[vulti] 21:32:50.644 probe: address fc6b2292
+    3236  DONE
+after:  kept: region 1 local | relay ['this Mac'] | map the test's
+connections that left this Mac: 0

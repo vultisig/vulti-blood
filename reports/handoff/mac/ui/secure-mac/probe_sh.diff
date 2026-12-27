@@ -1,0 +1,11 @@
+--- a/blood/ui_secure/probe.sh
++++ b/blood/ui_secure/probe.sh
+@@ -93,7 +93,7 @@
+ 
+     # One key is taken for each turn of the loop: what a program's fast typing costs.
+     "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ flood; sleep 3; echo "     $(last)"; want "300 letters at once arrive, and the Tab behind them" 'flood: 300 letters in' "$(last)"
+-    want "all 300 are there" 'x{300}([^x]|$)' "$(tree)"
++    want "all 300 are there" '(^|[^x])x{150}x{150}([^x]|$)' "$(tree)"
+ 
+     # A Tab and the text in one go, as a password manager types them: all in the queue before the first is handled.
+     "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ cmd a; do_ delete; do_ burst; holds "typed right behind a Tab" 16 16

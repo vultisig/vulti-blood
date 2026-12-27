@@ -1,0 +1,11 @@
+--- a/pkg/ui/mac/shell_mac.m
++++ b/pkg/ui/mac/shell_mac.m
+@@ -26,6 +26,8 @@
+ #import <QuartzCore/CAMetalLayer.h>
+ #import <QuartzCore/CADisplayLink.h>
+ #import <QuartzCore/CATransaction.h>
++#import <QuartzCore/CAAnimation.h>
++#import <QuartzCore/CAShapeLayer.h>
+ #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+ #include <crt_externs.h>
+ #include <dispatch/dispatch.h>

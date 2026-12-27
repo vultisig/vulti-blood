@@ -1,0 +1,131 @@
+/// Scratch probe for render.md 5b, step 4: a step every 1.2 s, its number on standard output.
+/// A picture of the window after each step is compared with that of a build that holds no frame back.
+namespace ui.flip2
+
+const W: f32 = 480.0
+const H: f32 = 520.0
+
+@derive(Eq)
+enum Msg { Step, Name { change: ui.FieldChange }, Row { i: u64 }, Close, Pick { i: u32 } }
+
+struct St {
+    step: u64 = 0u64
+    name: ui.TextField = ui.TextField {}
+    light: bool = false
+    menu: bool = false
+    icons: bool = false
+    pic: ui.ImageId
+    spin: bool = false
+    cover: bool = false
+    open: bool = false
+    page: bool = false
+    note: str = "one"
+}
+
+fn ink(s: St, a: f32) -> ui.Color { ui.Color.from_rgb(if s.light { 0x1c1c1eu32 } else { 0xf2f2f7u32 }, a) }
+fn accent() -> ui.Color { ui.Color.from_rgb(0xe8a23au32, 1.0) }
+
+fn draw(s: St, mut v: ui.View<Msg>) {
+    let theme = if s.light { ui.tokens.Theme.Light } else { ui.tokens.Theme.Dark }
+    let back = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(if s.light { 0xf5f5f7u32 } else { 0x1c1c1eu32 }, 1.0)), pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
+    let text = v.style(ui.Style { color: .Some(ink(s, 1.0)), font: ui.Font.sized(14.0, ui.FACE_REGULAR) })
+    v.stack("root", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+        v.col("page", ui.Box { gap: 8.0 }) { mut v =>
+            v.text_field("name", "Name", s.name, ui.FieldSpec {}, |move c| Msg.Name { change: move c })
+            for i in 0u64..4u64 {
+                let st = v.style(ui.Style { radius: 8.0, hover_bg: .Some(accent()), pad: ui.Insets.xy(12.0, 6.0) })
+                v.row_ix(i, ui.Box { style: st, h: .Fixed { pt: 32.0 }, align: .Center }) { mut v =>
+                    v.text_box("t", "Row number ${i} ${s.note}", .Fill, .Fixed { pt: 18.0 }, text)
+                }
+                v.on_click(Msg.Row { i })
+            }
+            v.row("media", ui.Box { h: .Fixed { pt: 64.0 }, gap: 12.0, align: .Center }) { mut v =>
+                if s.icons {
+                    for p in ["/System/Applications/Calculator.app", "/System/Applications/Chess.app", "/System/Applications/Notes.app"] {
+                        v.icon(p, p, ui.Size { w: 48.0, h: 48.0 }, ui.IconSpec { kind: ui.IconKind.File, tint: ui.IconTint.Native { alpha: 1.0 } })
+                    }
+                    v.icon("fire", "🔥", ui.Size { w: 32.0, h: 32.0 }, ui.IconSpec { kind: ui.IconKind.Emoji, tint: ui.IconTint.Native { alpha: 1.0 } })
+                }
+                if !s.pic.is_none() { v.image("pic", ui.Size { w: 64.0, h: 64.0 }, s.pic) }
+            }
+            v.stack("wait", ui.Box { w: .Fixed { pt: 200.0 }, h: .Fixed { pt: 60.0 } }) { mut v =>
+                if s.spin { ui.kit.spinner(mut v, "busy", 32.0, accent()) }
+                if s.cover {
+                    let c = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x3060c0u32, 1.0)) })
+                    v.rect("cover", ui.Box { style: c, w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 60.0 } })
+                }
+            }
+        }
+        if s.menu {
+            let m = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x3a3a3cu32, 1.0)), radius: 8.0, overlay: true, pad: ui.Insets.all(12.0) })
+            v.col("menu", ui.Box { style: m, w: .Fixed { pt: 180.0 }, h: .Fixed { pt: 380.0 }, gap: 6.0 }) { mut v =>
+                let mt = v.style(ui.Style { color: .Some(ui.Color.from_rgb(0xffffffu32, 1.0)), font: ui.Font.sized(13.0, ui.FACE_REGULAR) })
+                for w in ["Open", "Copy", "Delete"] { v.text_box(w, w, .Fill, .Fixed { pt: 18.0 }, mt) }
+            }
+        }
+        if s.page {
+            let at = v.spring("push", if s.open { 1.0 } else { 0.0 }, ui.motion.REFLOW)
+            let st = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x2c2c2eu32, 1.0)), pad: ui.Insets.all(30.0) })
+            v.row("over", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+                v.spacer("in", .Fixed { pt: (1.0 - at) * 420.0 }, .Fill)
+                v.col("detail", ui.Box { style: st, w: .Fixed { pt: 440.0 }, h: .Fill }) { mut v =>
+                    ui.kit.spinner(mut v, "busy2", 32.0, accent())
+                }
+            }
+        }
+    }
+    let _ = theme
+}
+
+fn on(mut s: St, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    let _ = cmds
+    match move msg {
+        .Name { change } => { let _ = s.name.apply_change(change) }
+        .Step => s.step += 1u64
+        .Row { i } => { s.note = "clicked ${i}" }
+        .Close => s.menu = false
+        .Pick { i } => { let _ = i }
+    }
+}
+
+fn shell_of(s: St, mut sh: ui.app.Shell<ui.app.Main, Msg>) {
+    sh.window_with(ui.app.MAIN, "still probe", ui.app.WindowSpec { theme: if s.light { ui.tokens.Theme.Light } else { ui.tokens.Theme.Dark }, ..ui.app.WindowSpec.standard(W, H) })
+    sh.every("step", std.time.millis(600i64), .Step)
+}
+
+fn texels(a: u8, b: u8) -> Vec<u8> {
+    let px: Vec<u8> = []
+    for y in 0u64..64u64 { for x in 0u64..64u64 {
+        let k = ((x / 8u64) + (y / 8u64)) % 2u64 == 0u64
+        px.push(if k { a } else { 20u8 }); px.push(90u8); px.push(if k { b } else { 60u8 }); px.push(255u8)
+    } }
+    px
+}
+
+fn move_to(host: u64, x: i64, y: i64) needs { ui.WindowHost } { let _ = ui.WindowHost.post_event(host, ui.engine.EV_MOVE.to_u64(), 0u64, x * 16i64, y * 16i64) }
+fn typed(host: u64, text: Vec<i64>) needs { ui.WindowHost } { for b in text { let _ = ui.WindowHost.post_event(host, ui.engine.EV_TEXT.to_u64(), 0u64, 0i64, b) } }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost } {
+        let s = St { pic: ui.ImageId.none() }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        let did: u64 = 0u64
+        while r.next(mut s, shell_of, |_, s, mut v| { draw(s, mut v) }, on) {
+            if s.step == did { continue }
+            did = s.step
+            let host = r.window_handle(ui.app.MAIN)
+            // Window hidden, shown, spinner on, spinner off, 20 times: as steps 21 to 23 of the still probe.
+            if did > 80u64 { r.request_quit(); continue }
+            let k = did % 4u64
+            let name = if k == 1u64 { "hide" } else if k == 2u64 { "show" } else if k == 3u64 { "on" } else { "off" }
+            if k == 1u64 { let _ = ui.WindowHost.set_visible(host, 0u64) }
+            if k == 2u64 { let _ = ui.WindowHost.set_visible(host, 1u64) }
+            s.icons = true
+            s.spin = k == 3u64
+            r.invalidate(ui.app.MAIN)
+            std.sys.Stdio.write_out("${did} ${name}\n") ?? ()
+        }
+        0u8
+    }
+}

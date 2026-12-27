@@ -1,0 +1,62 @@
+== MAC3/e13/dd-un/Build/Intermediates.noindex/Vulti.build/Release/Vulti.build/Vulti Blood-LinkMap-normal-arm64.txt
+unattributed __TEXT __text 18093120 54796
+unattributed __TEXT __const 1382464 26541
+unattributed __TEXT __cstring 522373 14701
+no section {}
+Swift: app code                                   8377208  35.7%  text    6970728  zerofill 105800
+libvulti_net (iroh)                               6969211  29.7%  text    4531516  zerofill 537
+libvulti_blood (Blood core)                       4407458  18.8%  text    3548744  zerofill 6241
+libtailcat (Go)                                   1692150   7.2%  text    1437908  zerofill 3197
+Swift: UniFFI bindings (vulti_ffi.swift)          1666272   7.1%  text    1549428  zerofill 26912
+linker synthesized                                 315761   1.3%  text          0  zerofill 0
+other: SwiftUICore.tbd                               7312   0.0%  text          0  zerofill 0
+other: SwiftUI.tbd                                   7036   0.0%  text          0  zerofill 0
+other: libswiftCore.tbd                              6060   0.0%  text          0  zerofill 0
+other: Foundation.tbd                                6020   0.0%  text          0  zerofill 0
+other: Network.tbd                                   1444   0.0%  text          0  zerofill 0
+other: libswift_Concurrency.tbd                      1268   0.0%  text          0  zerofill 0
+other: libsystem_kernel.tbd                          1020   0.0%  text          0  zerofill 0
+other: CryptoKit.tbd                                  876   0.0%  text          0  zerofill 0
+other: CoreGraphics.tbd                               768   0.0%  text          0  zerofill 0
+other: libsystem_c.tbd                                764   0.0%  text          0  zerofill 0
+other: AuthenticationServices.tbd                     712   0.0%  text          0  zerofill 0
+other: libsystem_pthread.tbd                          680   0.0%  text          0  zerofill 0
+other: Security.tbd                                   620   0.0%  text          0  zerofill 0
+other: CoreFoundation.tbd                             572   0.0%  text          0  zerofill 0
+other: libswiftDispatch.tbd                           468   0.0%  text          0  zerofill 0
+other: libswiftUniformTypeIdentifiers.tbd             328   0.0%  text          0  zerofill 0
+other: Combine.tbd                                    256   0.0%  text          0  zerofill 0
+other: libunwind.tbd                                  240   0.0%  text          0  zerofill 0
+other: libsystem_m.tbd                                240   0.0%  text          0  zerofill 0
+other: ImageIO.tbd                                    204   0.0%  text          0  zerofill 0
+== MAC3/e13/dd/Build/Intermediates.noindex/Vulti.build/Release/Vulti.build/Vulti Blood-LinkMap-normal-arm64.txt
+unattributed __TEXT __text 18093120 54796
+unattributed __TEXT __const 1382464 26541
+unattributed __TEXT __cstring 522373 14701
+no section {}
+Swift: app code                                   8377208  35.7%  text    6970728  zerofill 105800
+libvulti_net (iroh)                               6969211  29.7%  text    4531516  zerofill 537
+libvulti_blood (Blood core)                       4407458  18.8%  text    3548744  zerofill 6241
+libtailcat (Go)                                   1692150   7.2%  text    1437908  zerofill 3197
+Swift: UniFFI bindings (vulti_ffi.swift)          1666272   7.1%  text    1549428  zerofill 26912
+linker synthesized                                 315761   1.3%  text          0  zerofill 0
+other: SwiftUICore.tbd                               7312   0.0%  text          0  zerofill 0
+other: SwiftUI.tbd                                   7036   0.0%  text          0  zerofill 0
+other: libswiftCore.tbd                              6060   0.0%  text          0  zerofill 0
+other: Foundation.tbd                                6020   0.0%  text          0  zerofill 0
+other: Network.tbd                                   1444   0.0%  text          0  zerofill 0
+other: libswift_Concurrency.tbd                      1268   0.0%  text          0  zerofill 0
+other: libsystem_kernel.tbd                          1020   0.0%  text          0  zerofill 0
+other: CryptoKit.tbd                                  876   0.0%  text          0  zerofill 0
+other: CoreGraphics.tbd                               768   0.0%  text          0  zerofill 0
+other: libsystem_c.tbd                                764   0.0%  text          0  zerofill 0
+other: AuthenticationServices.tbd                     712   0.0%  text          0  zerofill 0
+other: libsystem_pthread.tbd                          680   0.0%  text          0  zerofill 0
+other: Security.tbd                                   620   0.0%  text          0  zerofill 0
+other: CoreFoundation.tbd                             572   0.0%  text          0  zerofill 0
+other: libswiftDispatch.tbd                           468   0.0%  text          0  zerofill 0
+other: libswiftUniformTypeIdentifiers.tbd             328   0.0%  text          0  zerofill 0
+other: Combine.tbd                                    256   0.0%  text          0  zerofill 0
+other: libunwind.tbd                                  240   0.0%  text          0  zerofill 0
+other: libsystem_m.tbd                                240   0.0%  text          0  zerofill 0
+other: ImageIO.tbd                                    204   0.0%  text          0  zerofill 0

@@ -1,0 +1,23 @@
+ok: check
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+ok: built nearby_apple.probe.main -> SCRATCH/nearby/run3/nearby-probe
+built SCRATCH/nearby/run3/nearby-probe
+ok: built here.tool.main -> SCRATCH/nearby/run3/here
+ok      the name is up
+ok      Apple finds it
+ok      Apple reads its port
+ok      and its TXT record
+ok      a name that is taken becomes another
+ok      Apple's is found, with this Mac's address and its TXT record
+ok      an IPv6 address with its network
+ok      Blood's own Bonjour is found
+ok      and finds this one
+ok      Apple's is lost when it goes
+ok      Blood's own too
+ok      and the other program's
+ok      Apple hears the goodbye
+ok      nothing failed (one)
+ok      nothing failed (taken)
+ok      no call waits: the longest call: 6 ms
+all as expected
+exit 0

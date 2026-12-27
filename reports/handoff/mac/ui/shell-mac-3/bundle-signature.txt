@@ -1,0 +1,19 @@
+Executable=SCRATCH/r/target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood
+Identifier=org.vulti.blood.probe
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=2017 flags=0x10000(runtime) hashes=52+7 location=embedded
+Signature size=4771
+Signed Time=27 Dec 2026 at 06:04:40
+Info.plist entries=19
+TeamIdentifier=243DQ8379V
+Runtime Version=27.2.0
+Sealed Resources version=2 rules=13 files=0
+Internal requirements count=1 size=180
+[Dict]
+	[Key] com.apple.security.application-groups
+	[Value]
+		[Array]
+			[String] 243DQ8379V.org.vulti.blood.shared
+	[Key] com.apple.security.device.camera
+	[Value]
+		[Bool] true

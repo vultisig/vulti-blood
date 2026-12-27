@@ -1,0 +1,162 @@
+##### before e6f492892
+== macOS shell_mac
+== macOS metal_mac
+== iOS sim ios/BloodViewController.m 17.4
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iPhone ios/BloodViewController.m 17.4
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iOS sim mac/metal_mac.m 17.4
+pkg/ui/mac/metal_mac.m:6765:39: error: property 'presentedTime' not found on object of type 'id<MTLDrawable>  _Nonnull __strong'
+ 6765 |                 CFTimeInterval at = d.presentedTime;
+      |                                       ^
+pkg/ui/mac/metal_mac.m:6764:23: error: no known instance method for selector 'addPresentedHandler:'
+ 6764 |             [drawable addPresentedHandler:^(id<MTLDrawable> _Nonnull d) {
+      |                       ^~~~~~~~~~~~~~~~~~~
+2 errors generated.
+== iPhone mac/metal_mac.m 17.4
+== iOS sim ios/BloodViewController.m 18.0
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iPhone ios/BloodViewController.m 18.0
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iOS sim mac/metal_mac.m 18.0
+pkg/ui/mac/metal_mac.m:6765:39: error: property 'presentedTime' not found on object of type 'id<MTLDrawable>  _Nonnull __strong'
+ 6765 |                 CFTimeInterval at = d.presentedTime;
+      |                                       ^
+pkg/ui/mac/metal_mac.m:6764:23: error: no known instance method for selector 'addPresentedHandler:'
+ 6764 |             [drawable addPresentedHandler:^(id<MTLDrawable> _Nonnull d) {
+      |                       ^~~~~~~~~~~~~~~~~~~
+2 errors generated.
+== iPhone mac/metal_mac.m 18.0
+##### after 5f311d57a
+== macOS shell_mac
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:819:5: error: use of undeclared identifier 'CAShapeLayer'
+  819 |     CAShapeLayer *arc = [CAShapeLayer layer];
+      |     ^~~~~~~~~~~~
+pkg/ui/mac/system_mac.inc:819:19: error: use of undeclared identifier 'arc'
+  819 |     CAShapeLayer *arc = [CAShapeLayer layer];
+      |                   ^~~
+pkg/ui/mac/system_mac.inc:819:26: error: use of undeclared identifier 'CAShapeLayer'
+  819 |     CAShapeLayer *arc = [CAShapeLayer layer];
+      |                          ^~~~~~~~~~~~
+pkg/ui/mac/system_mac.inc:820:5: error: use of undeclared identifier 'arc'
+  820 |     arc.frame = NSMakeRect(0.0, 0.0, half * 2.0, half * 2.0);
+      |     ^~~
+pkg/ui/mac/system_mac.inc:821:5: error: use of undeclared identifier 'arc'
+  821 |     arc.contentsScale = s->window.backingScaleFactor;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:826:5: error: use of undeclared identifier 'arc'
+  826 |     arc.path = path;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:828:5: error: use of undeclared identifier 'arc'
+  828 |     arc.fillColor = NULL;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:829:5: error: use of undeclared identifier 'arc'
+  829 |     arc.lineWidth = (CGFloat)sp->half_w * 2.0 * k;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:830:5: error: use of undeclared identifier 'arc'
+  830 |     arc.lineCap = kCALineCapRound;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:830:19: error: use of undeclared identifier 'kCALineCapRound'; did you mean 'kCGLineCapRound'?
+  830 |     arc.lineCap = kCALineCapRound;
+      |                   ^~~~~~~~~~~~~~~
+      |                   kCGLineCapRound
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreGraphics.framework/Headers/CGPath.h:36:5: note: 'kCGLineCapRound' declared here
+   36 |     kCGLineCapRound,
+      |     ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:834:5: error: use of undeclared identifier 'arc'
+  834 |     arc.strokeColor = ink;
+      |     ^~~
+pkg/ui/mac/system_mac.inc:838:5: error: unknown type name 'CABasicAnimation'; did you mean 'CAAnimation'?
+  838 |     CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+      |     ^~~~~~~~~~~~~~~~
+      |     CAAnimation
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: 'CAAnimation' declared here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:838:31: error: unknown receiver 'CABasicAnimation'; did you mean 'CAAnimation'?
+  838 |     CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+      |                               ^~~~~~~~~~~~~~~~
+      |                               CAAnimation
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: 'CAAnimation' declared here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:838:31: error: receiver 'CAAnimation' for class message is a forward declaration
+  838 |     CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+      |                               ^~~~~~~~~~~~~~~~
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: forward declaration of class here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:838:48: error: no known class method for selector 'animationWithKeyPath:'
+  838 |     CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+      |                                                ^~~~~~~~~~~~~~~~~~~~
+pkg/ui/mac/system_mac.inc:840:10: error: property 'fromValue' cannot be found in forward class object 'CAAnimation'
+  840 |     turn.fromValue = @0.0;
+      |     ~~~~ ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: forward declaration of class here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:841:10: error: property 'toValue' cannot be found in forward class object 'CAAnimation'
+  841 |     turn.toValue = @((sp->rad_per_s < 0.0f ? -2.0 : 2.0) * M_PI * (double)way);
+      |     ~~~~ ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: forward declaration of class here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:842:10: error: property 'duration' cannot be found in forward class object 'CAAnimation'
+  842 |     turn.duration = whole;
+      |     ~~~~ ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: forward declaration of class here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+In file included from pkg/ui/mac/shell_mac.m:5464:
+pkg/ui/mac/system_mac.inc:843:10: error: property 'repeatCount' cannot be found in forward class object 'CAAnimation'
+  843 |     turn.repeatCount = HUGE_VALF;
+      |     ~~~~ ^
+/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CALayer.h:15:22: note: forward declaration of class here
+   15 | @class NSEnumerator, CAAnimation, CALayerArray;
+      |                      ^
+fatal error: too many errors emitted, stopping now [-ferror-limit=]
+20 errors generated.
+== macOS metal_mac
+== iOS sim ios/BloodViewController.m 17.4
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iPhone ios/BloodViewController.m 17.4
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iOS sim mac/metal_mac.m 17.4
+== iPhone mac/metal_mac.m 17.4
+== iOS sim ios/BloodViewController.m 18.0
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iPhone ios/BloodViewController.m 18.0
+pkg/ui/ios/BloodViewController.m:2:9: fatal error: 'BloodApp.h' file not found
+    2 | #import "BloodApp.h"
+      |         ^~~~~~~~~~~~
+1 error generated.
+== iOS sim mac/metal_mac.m 18.0
+== iPhone mac/metal_mac.m 18.0

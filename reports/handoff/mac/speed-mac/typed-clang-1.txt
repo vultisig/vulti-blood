@@ -1,0 +1,11 @@
+   Compiling vb-mac-cases v0.0.0 (SCRATCH/e27/main/mac/differential)
+    Finished `release` profile [optimized] target(s) in 43.03s
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| EntryIndex.view, "a" typed, 1000 logins | 25.08 | 35.50 | 1.42 |
+| EntryIndex.view, "mail" typed, 1000 logins | 19.17 | 27.92 | 1.46 |
+| EntryIndex.view, "amber" typed, 1000 logins | 11.42 | 5.29 | 0.46 |
+| EntryIndex.view, "a" typed, 10000 logins | 464.17 | 506.38 | 1.09 |
+| EntryIndex.view, "mail" typed, 10000 logins | 290.42 | 317.67 | 1.09 |
+| EntryIndex.view, "amber" typed, 10000 logins | 149.88 | 40.21 | 0.27 |
+over 1: ["EntryIndex.view, \"a\" typed, 1000 logins 1.42", "EntryIndex.view, \"mail\" typed, 1000 logins 1.46", "EntryIndex.view, \"a\" typed, 10000 logins 1.09", "EntryIndex.view, \"mail\" typed, 10000 logins 1.09"]

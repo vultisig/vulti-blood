@@ -1,0 +1,34 @@
+1-click-field.png same
+2-type-abc.png same
+3-type-one-more.png same
+4-hover-row1.png same
+5-hover-row2.png same
+6-hover-none.png same
+7-menu-open.png same
+8-menu-closed.png same
+9-light.png same
+10-dark.png same
+11-wide.png same
+12-narrow.png same
+13-zoom-125.png same
+14-zoom-100.png same
+15-file-icons-late.png same
+16-picture-late.png same
+17-picture-replaced-same-id.png same
+18-icons-evicted.png same
+20-shown.png same
+22-shown-with-new-text.png same
+23-spinner-on.png 472 px differ in x 20-51 y 318-349 pt
+24-spinner-covered.png 334 px differ in x 40-51 y 319-347 pt
+25-spinner-uncovered.png 432 px differ in x 20-51 y 318-349 pt
+26-spinner-menu-over.png same
+27-spinner-menu-gone.png 451 px differ in x 20-51 y 318-349 pt
+29-spinner-shown.png 491 px differ in x 20-51 y 318-349 pt
+30-spinner-zoom-150.png 891 px differ in x 30-77 y 476-519 pt
+31-spinner-zoom-100.png 479 px differ in x 20-51 y 318-349 pt
+32-spinner-off.png same
+33-page-closed.png 304 px differ in x 470-479 y 75-104 pt
+34-page-slides-in.png 459 px differ in x 51-81 y 74-105 pt
+35-page-slides-out.png 308 px differ in x 470-479 y 75-104 pt
+36-page-gone.png same
+37-end.png same

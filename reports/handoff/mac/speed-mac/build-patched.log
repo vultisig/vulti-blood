@@ -1,0 +1,8 @@
+build: SCRATCH/e27/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+build: from the working tree, NOT as committed
+gathered 181 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> SCRATCH/e27/lib-patched/libvulti_blood.a
+SCRATCH/e27/lib-patched/vb_mac.h: the same 330 functions
+built 330 functions, 9129904 bytes, sha256 d19a561eda383574
+$W/patched/mac/blood-ffi/build.sh --dirty -o $W/lib-patched  31.62s user 2.51s system 400% cpu 8.526 total

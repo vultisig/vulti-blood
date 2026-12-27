@@ -1,0 +1,14 @@
+library main, filter 'typed', run 1
+before:  5:30  up 2 days, 22:57, 2 users, load averages: 2.75 2.70 2.57
+    Finished `release` profile [optimized] target(s) in 0.06s
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| EntryIndex.view, "a" typed, 1000 logins | 23.71 | 35.42 | 1.49 |
+| EntryIndex.view, "mail" typed, 1000 logins | 18.92 | 28.00 | 1.48 |
+| EntryIndex.view, "amber" typed, 1000 logins | 11.29 | 5.33 | 0.47 |
+| EntryIndex.view, "a" typed, 10000 logins | 331.25 | 476.38 | 1.44 |
+| EntryIndex.view, "mail" typed, 10000 logins | 286.92 | 325.12 | 1.13 |
+| EntryIndex.view, "amber" typed, 10000 logins | 149.83 | 39.33 | 0.26 |
+over 1: ["EntryIndex.view, \"a\" typed, 1000 logins 1.49", "EntryIndex.view, \"mail\" typed, 1000 logins 1.48", "EntryIndex.view, \"a\" typed, 10000 logins 1.44", "EntryIndex.view, \"mail\" typed, 10000 logins 1.13"]
+exit 0
+after:  5:30  up 2 days, 22:57, 2 users, load averages: 2.48 2.64 2.56

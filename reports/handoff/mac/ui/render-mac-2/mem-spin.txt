@@ -1,0 +1,60 @@
+== before spin round 1, 10 s in
+Physical footprint:         225.5M
+Physical footprint (peak):  225.6M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         21.6M    21.5M    21.5M       0K       0K    21.5M       0K       12 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== after spin round 1, 10 s in
+Physical footprint:         218.5M
+Physical footprint (peak):  218.5M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         14.5M    14.3M    14.3M       0K       0K    14.3M       0K       11 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== swift spin round 1, 10 s in
+Physical footprint:         17.6M
+Physical footprint (peak):  17.7M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)            64K      16K      16K       0K       0K      16K       0K        1 
+IOSurface                          640K     512K     512K       0K       0K     512K       0K       10 
+== before spin round 2, 10 s in
+Physical footprint:         225.7M
+Physical footprint (peak):  225.8M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         21.6M    21.5M    21.5M       0K       0K    21.5M       0K       12 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== after spin round 2, 10 s in
+Physical footprint:         218.5M
+Physical footprint (peak):  218.5M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         14.5M    14.3M    14.3M       0K       0K    14.3M       0K       11 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== swift spin round 2, 10 s in
+Physical footprint:         18.0M
+Physical footprint (peak):  18.2M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)            64K      16K      16K       0K       0K      16K       0K        1 
+IOSurface                          640K     512K     512K       0K       0K     512K       0K       10 
+== before spin round 3, 10 s in
+Physical footprint:         225.9M
+Physical footprint (peak):  225.9M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         21.6M    21.5M    21.5M       0K       0K    21.5M       0K       12 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== after spin round 3, 10 s in
+Physical footprint:         218.4M
+Physical footprint (peak):  218.4M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)          3760K    3760K    3760K       0K       0K    3760K       0K       32 
+IOSurface                         14.5M    14.3M    14.3M       0K       0K    14.3M       0K       11 
+owned unmapped (graphics)        179.4M   177.4M   177.4M       0K       0K       0K       0K       33 
+== swift spin round 3, 10 s in
+Physical footprint:         17.6M
+Physical footprint (peak):  17.8M
+IOAccelerator                       64K      64K      64K       0K       0K       0K       0K        2 
+IOAccelerator (graphics)            64K      16K      16K       0K       0K      16K       0K        1 
+IOSurface                          640K     512K     512K       0K       0K     512K       0K       10 

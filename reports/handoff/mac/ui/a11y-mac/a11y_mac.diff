@@ -1,0 +1,31 @@
+--- a/pkg/ui/mac/a11y_mac.m
++++ b/pkg/ui/mac/a11y_mac.m
+@@ -412,8 +412,14 @@
+ #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+ #pragma clang diagnostic ignored "-Wdeprecated-implementations"
+ - (NSArray<NSAccessibilityActionName> *)accessibilityActionNames {
+-    NSArray<NSAccessibilityActionName> *names = [super accessibilityActionNames] ?: @[];
+-    return [names containsObject:kScrollToVisible] ? names : [names arrayByAddingObject:kScrollToVisible];
++    // NSAccessibilityElement does not implement the older interface: no call to super here.
++    NSMutableArray<NSAccessibilityActionName> *names = [NSMutableArray array];
++    if ([self isAccessibilitySelectorAllowed:@selector(accessibilityPerformPress)]) [names addObject:NSAccessibilityPressAction];
++    if ([self isAccessibilitySelectorAllowed:@selector(accessibilityPerformIncrement)]) [names addObject:NSAccessibilityIncrementAction];
++    if ([self isAccessibilitySelectorAllowed:@selector(accessibilityPerformDecrement)]) [names addObject:NSAccessibilityDecrementAction];
++    if ([self isAccessibilitySelectorAllowed:@selector(accessibilityPerformShowMenu)]) [names addObject:NSAccessibilityShowMenuAction];
++    [names addObject:kScrollToVisible];
++    return names;
+ }
+ 
+ - (NSString *)accessibilityActionDescription:(NSAccessibilityActionName)action {
+@@ -422,7 +428,10 @@
+ 
+ - (void)accessibilityPerformAction:(NSAccessibilityActionName)action {
+     if ([action isEqualToString:kScrollToVisible]) [self scrollToVisible];
+-    else [super accessibilityPerformAction:action];
++    else if ([action isEqualToString:NSAccessibilityPressAction]) [self accessibilityPerformPress];
++    else if ([action isEqualToString:NSAccessibilityIncrementAction]) [self accessibilityPerformIncrement];
++    else if ([action isEqualToString:NSAccessibilityDecrementAction]) [self accessibilityPerformDecrement];
++    else if ([action isEqualToString:NSAccessibilityShowMenuAction]) [self accessibilityPerformShowMenu];
+ }
+ #pragma clang diagnostic pop
+ 

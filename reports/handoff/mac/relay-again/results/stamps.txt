@@ -1,0 +1,8 @@
+TB pair picture->code read 28 | a code read->client_new 0 | client_new 0 | b dial 2608 | c hello->finish 1088 | d hold 0 actual 0
+TB unlock picture->code read 25 | a code read->client_new 0 | client_new 0 | b dial 2769 | c hello->finish 1049 | d hold 0 actual 0
+TG pair picture->code read 27 | a code read->client_new 0 | client_new 0 | b dial 2884 | c hello->finish 1181 | d hold 0 actual 0
+TG unlock picture->code read 24 | a code read->client_new 0 | client_new 0 | b dial 2812 | c hello->finish 1180 | d hold 0 actual 1
+T-nbl-1 pair picture->code read 29 | a code read->client_new 0 | client_new 0 | b dial 1414 | c hello->finish 609 | d hold 0 actual 0
+T-nbl-1 unlock picture->code read 27 | a code read->client_new 0 | client_new 0 | b dial 1459 | c hello->finish 523 | d hold 0 actual 1
+T-ng-1 pair picture->code read 30 | a code read->client_new 0 | client_new 0 | b dial 1410 | c hello->finish 457 | d hold 0 actual 1
+T-ng-1 unlock picture->code read 25 | a code read->client_new 0 | client_new 0 | b dial 1557 | c hello->finish 615 | d hold 0 actual 1

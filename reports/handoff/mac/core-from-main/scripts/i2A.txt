@@ -1,0 +1,67 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+press	Unlock
+wait	namefalse	3
+sleep	0.4
+type	Vault name	two  Test ONE
+press	Unlock
+wait	hosting	15
+savekey	MAC3/e13/xfer/unlockm.png
+wait	unlocked	30
+sleep	1
+state
+nav	add
+sleep	0.7
+type	#0	codes.example
+type	#1	cody
+type	#2	Codes pass 4 d
+press	Enter setup key
+sleep	0.5
+type	#0	JBSWY3DPEHPK3PXP
+press	Add
+sleep	0.5
+press	Save
+sleep	1
+nav	back
+files	MAC3/e13/xfer/ten.bin
+press	Save
+sleep	9
+nav	back
+nav	item:ssh
+sleep	0.8
+press	New key for two USERices
+sleep	2
+press	Save
+sleep	2
+sshagent
+sleep	2
+touch	MAC3/e13/xfer/sshready
+waitfile	MAC3/e13/xfer/sshdone	45
+sleep	1
+nav	back
+rename	two test two
+sleep	0.7
+tree
+savekey	MAC3/e13/xfer/u2.png
+wait	unlocked,finished,failed	25
+sleep	1
+state
+tree
+sleep	2
+waitquick	10
+press	Lock
+wait	locked	5
+sleep	8
+press	Inbox
+sleep	0.8
+tree
+press	Done
+sleep	0.5
+type	#0	codes.example
+press	Get
+sleep	1.5
+sleep	12
+tree
+sleep	4
+end

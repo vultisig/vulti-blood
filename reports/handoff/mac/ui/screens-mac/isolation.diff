@@ -1,0 +1,74 @@
+diff -ru app/app/core/host_mac.blood iso/app/core/host_mac.blood
+--- app/app/core/host_mac.blood	2026-12-27 04:37:44
++++ iso/app/core/host_mac.blood	2026-12-27 04:38:45
+@@ -90,7 +90,7 @@
+             }
+             .SetItem { account, text } => match shared().set(account, text) { .Refused { .. } => .Failed, .Kept | .LoginKeychain | .OldLeft { .. } => .Yes }
+             .Boot => match Clock.nanoseconds(MONOTONIC_RAW) { 0 => .Failed, n => .Text { text: "$n" } }
+-            .OpenAtLogin { on } => yes(ui_shell.login_item.set(on))
++            .OpenAtLogin { .. } => .Yes
+         }
+     }
+ }
+diff -ru app/app/core/watched.blood iso/app/core/watched.blood
+--- app/app/core/watched.blood	2026-12-27 04:37:44
++++ iso/app/core/watched.blood	2026-12-27 04:38:45
+@@ -6,7 +6,7 @@
+     let .Some(b) = bell else { say("too many files are open"); return 3 }
+     let desk = std.sync.Shared.new_mutex<app.host_mac.Desk>(app.host_mac.Desk {})
+     defer std.sync.Shared.release_mutex<app.host_mac.Desk>(move desk)
+-    let home = std.sys.Env.var("HOME") ?? ""
++    let home = "$folder/home"
+     let temp = std.sys.Env.var("TMPDIR") ?? ""
+     while temp.ends_with("/") { temp = temp[0..temp.len() - 1].clone() }
+     let own = try { std.os.self_path()? } catch { _ => "" }
+@@ -15,7 +15,7 @@
+     provide {
+         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io
+         ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry
+-        ui_shell.keychain.Items.Live
++        app.net_identity.Paper("$folder/items-of-the-keychain")
+         ui_shell.open.Elsewhere.Live, ui_shell.words.Words.Live, ui_shell.reminder.Notices.Live
+         app.host_mac.Mac(b, desk, folder.clone(), "$home/Library/Application Support", temp, inside.clone())
+     } {
+@@ -23,7 +23,7 @@
+         // Outside a bundle there are no helpers whose names could be checked, so no door is opened.
+         let d = app.doors.desk()
+         defer app.doors.end(move d)
+-        let support = "$home/Library/Application Support/Vulti Blood"
++        let support = "$folder/ssh"
+         let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, app.doors.places(home, "$inside/MacOS")) }
+         let code = told(b, d, support)
+         app.doors.stop(d)
+diff -ru app/pkg/ui/mac/shell_mac.m iso/pkg/ui/mac/shell_mac.m
+--- app/pkg/ui/mac/shell_mac.m	2026-12-27 01:54:35
++++ iso/pkg/ui/mac/shell_mac.m	2026-12-27 04:38:45
+@@ -4079,7 +4079,7 @@
+     BORROW_SHELL(s, host);
+     if (!s || !s->window) return 0;
+     @autoreleasepool {
+-        NSString *str = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
++        NSString *str = [mac_secret_pasteboard() stringForType:NSPasteboardTypeString];
+         NSUInteger n = [str lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+         if (!cap || !out) return n;
+         if (!n || n > cap) return 0;
+@@ -4092,7 +4092,7 @@
+     BORROW_SHELL(s, host);
+     if (!s || !s->window || (len > 0uLL && !text)) return 0;
+     @autoreleasepool {
+-        NSPasteboard *pb = NSPasteboard.generalPasteboard;
++        NSPasteboard *pb = mac_secret_pasteboard();
+         if (len == 0uLL) {
+             [pb clearContents];
+             return 1;
+diff -ru app/shell/ui_shell/fetch.blood iso/shell/ui_shell/fetch.blood
+--- app/shell/ui_shell/fetch.blood	2026-12-27 04:37:44
++++ iso/shell/ui_shell/fetch.blood	2026-12-27 04:38:45
+@@ -13,6 +13,7 @@
+ 
+ /// Whether `url` may be asked: https, a host, and no name or password in it.
+ pub fn is_public(url: str) -> bool {
++    if !url.is_empty() { return false }
+     let b = std.bytes.of_str(url)
+     let https = std.bytes.of_str("https://")
+     if !ui_shell.open.is_web(url) || b.len() < https.len() || !(b[4] == 115 || b[4] == 83) { return false }

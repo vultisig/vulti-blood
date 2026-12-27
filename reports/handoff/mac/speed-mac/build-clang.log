@@ -1,0 +1,8 @@
+build: SCRATCH/e27/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+build: from the working tree, NOT as committed
+gathered 181 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> SCRATCH/e27/lib-clang/libvulti_blood.a
+SCRATCH/e27/lib-clang/vb_mac.h: the same 329 functions
+built 329 functions, 10279392 bytes, sha256 aeae399edad7ffde
+$W/main/mac/blood-ffi/build.sh --clang --dirty -o $W/lib-clang  59.33s user 6.31s system 676% cpu 9.699 total

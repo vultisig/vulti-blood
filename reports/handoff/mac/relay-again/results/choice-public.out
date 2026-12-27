@@ -1,0 +1,14 @@
+./choice.sh:5: no matches found: MAC3/e15/runs/*.conns.pub
+== P1-nothing-kept (rn)  01:46:50
+before: no identity yet
+[vulti] 21:46:53.182 tailcat: server did not start (tailcat status 5: no relay region was given, and there is no relay map to choose from)
+   40165  FAIL waitaddress 40  40011 ms  none  [locked]
+after:  kept: region None None | relay [] | map None
+connections that left this Mac: 2
+./choice.sh:5: no matches found: MAC3/e15/runs/*.conns.pub
+== P2-again (rn)  01:47:32
+before: kept: region None None | relay [] | map None
+[vulti] 21:47:34.078 tailcat: server did not start (tailcat status 5: no relay region was given, and there is no relay map to choose from)
+   40161  FAIL waitaddress 40  40001 ms  none  [locked]
+after:  kept: region None None | relay [] | map None
+connections that left this Mac: 2

@@ -1,0 +1,50 @@
+namespace typep
+
+enum Msg { Name { change: ui.FieldChange }, Pw { change: ui.FieldChange }, Last { change: ui.FieldChange } }
+struct App { store: ui.Secrets, pw: ui.SecretText, name: ui.TextField = ui.TextField {}, last: ui.TextField = ui.TextField {} }
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    let pad = v.style(ui.Style { pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
+    v.col("page", ui.Box { style: pad, gap: 10.0, h: .Fill }) { mut v =>
+        v.text_field("name", "Name", s.name, ui.FieldSpec {}, |move c| Msg.Name { change: move c })
+        v.secret_field("pw", "Password", s.pw, false, ui.FieldSpec {}, |move c| Msg.Pw { change: move c })
+        v.text_field("last", "Last", s.last, ui.FieldSpec {}, |move c| Msg.Last { change: move c })
+    }
+}
+
+fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
+    let _ = c
+    match move msg {
+        .Name { change } => { let _ = s.name.apply_change(change) }
+        .Pw { change } => { let _ = s.pw.apply_change(change) }
+        .Last { change } => { let _ = s.last.apply_change(change) }
+    }
+}
+
+extern service Hooks { fn start(tab_first: u32) = "typep_start" }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost, Hooks } {
+        let store = ui.Secrets.new()
+        let s = App { store, pw: store.text() }
+        let r = ui.app.Runner.open<ui.app.Main, Msg>()
+        defer r.close()
+        let args = std.os.args()
+        if args.contains("--at-once") { r.set_paced(false) }
+        Hooks.start(1u32)
+        let (n, p) = (0u64, 0u64)
+        let begun = false
+        while r.next(mut s, |_, mut sh| { sh.window(ui.app.MAIN, "typing probe", 420.0, 220.0) }, |_, s, mut v| { draw(s, mut v) }, on) {
+            if !begun { begun = true; let _ = r.with_window(ui.app.MAIN) { mut sh => sh.record_frames() } }
+            let (n1, p1) = (s.name.value.len(), s.pw.count())
+            if n1 != n && (n == 0u64 || n1 == 300u64) || p1 != p && (p == 0u64 || p1 == 300u64) {
+                let f: u64 = 0u64
+                let _ = r.with_window(ui.app.MAIN) { mut sh => f = sh.frames.len() }
+                std.sys.Stdio.write_out("held: plain ${n1} secret ${p1}, frames so far ${f}\n") ?? ()
+            }
+            n = n1
+            p = p1
+        }
+        0u8
+    }
+}

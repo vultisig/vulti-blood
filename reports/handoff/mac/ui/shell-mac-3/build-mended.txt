@@ -1,0 +1,11 @@
+ok: check
+ok listed=0 picked=67 executed=67 passed=67 failed=0 skipped=0 refused=0
+ok: built ui_shell.main -> SCRATCH/e17/out2/ui-shell-probe
+built SCRATCH/e17/out2/ui-shell-probe
+names: runs
+enclave: runs
+extension: runs
+login: runs
+lock: runs
+app: runs
+settings: runs

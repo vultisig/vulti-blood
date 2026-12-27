@@ -1,0 +1,11 @@
+== fetch, bare
+the help pages: 112893 bytes
+they came: yes
+with less room than they need (must be no): no
+a page that is not there (must be no): no
+without https (must be no): no
+a certificate that macOS does not trust (must be no): no
+a redirect to another https address is followed: yes
+the breach check answers: yes
+one that nobody wants is left: yes
+exit 0

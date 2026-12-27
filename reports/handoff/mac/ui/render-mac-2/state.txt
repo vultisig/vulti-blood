@@ -1,0 +1,43 @@
+02:34:30 before before.txt run 1 | load: 2.08 4.10 4.92 | locked=0 | AC Power 80% | idle=1660s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:35:31 after  before.txt run 1 | load: 3.59 4.16 4.88 | locked=0 | AC Power 80% | idle=1721s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:35:36 before before-spin.txt run 1 | load: 3.78 4.19 4.89 | locked=0 | AC Power 80% | idle=1726s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 7s
+02:35:43 after  before-spin.txt run 1 | load: 3.60 4.14 4.86 | locked=0 | AC Power 80% | idle=1733s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:35:48 before after.txt run 1 | load: 3.63 4.13 4.85 | locked=0 | AC Power 80% | idle=1738s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 66s
+02:36:55 after  after.txt run 1 | load: 3.66 4.01 4.75 | locked=0 | AC Power 80% | idle=1805s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:37:00 before swift.txt run 1 | load: 3.52 3.97 4.73 | locked=0 | AC Power 80% | idle=1810s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 61s
+02:38:02 after  swift.txt run 1 | load: 3.53 3.90 4.65 | locked=0 | AC Power 80% | idle=1872s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:38:07 before before.txt run 2 | load: 3.48 3.88 4.64 | locked=0 | AC Power 80% | idle=1877s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:39:07 after  before.txt run 2 | load: 3.24 3.76 4.54 | locked=0 | AC Power 80% | idle=1938s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:39:13 before before-spin.txt run 2 | load: 3.13 3.72 4.52 | locked=0 | AC Power 80% | idle=1943s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 7s
+02:39:20 after  before-spin.txt run 2 | load: 3.20 3.72 4.52 | locked=0 | AC Power 80% | idle=1950s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:39:25 before after.txt run 2 | load: 3.10 3.69 4.50 | locked=0 | AC Power 80% | idle=1955s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 66s
+02:40:32 after  after.txt run 2 | load: 3.33 3.64 4.42 | locked=0 | AC Power 80% | idle=2022s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:40:37 before swift.txt run 2 | load: 3.14 3.60 4.40 | locked=0 | AC Power 80% | idle=2027s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:41:37 after  swift.txt run 2 | load: 2.98 3.47 4.30 | locked=0 | AC Power 80% | idle=2088s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:41:43 before before.txt run 3 | load: 2.74 3.41 4.27 | locked=0 | AC Power 80% | idle=2093s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:42:43 after  before.txt run 3 | load: 3.46 3.47 4.23 | locked=0 | AC Power 80% | idle=2154s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:42:49 before before-spin.txt run 3 | load: 3.83 3.55 4.25 | locked=0 | AC Power 80% | idle=2159s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 7s
+02:42:56 after  before-spin.txt run 3 | load: 4.96 3.79 4.33 | locked=0 | AC Power 80% | idle=2166s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:43:26 before after.txt run 3 | load: 3.94 3.67 4.27 | locked=0 | AC Power 80% | idle=2196s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 66s
+02:44:33 after  after.txt run 3 | load: 6.33 4.31 4.45 | locked=0 | AC Power 80% | idle=2263s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:45:53 before swift.txt run 3 | load: 3.93 4.15 4.39 | locked=0 | AC Power 80% | idle=2344s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:46:54 after  swift.txt run 3 | load: 4.01 4.07 4.33 | locked=0 | AC Power 80% | idle=2404s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+done
+02:55:34 before before-1again.txt run 1 | load: 2.40 4.04 4.49 | locked=0 | AC Power 80% | idle=2925s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 60s
+02:56:35 after  before-1again.txt run 1 | load: 3.73 4.16 4.50 | locked=0 | AC Power 80% | idle=2985s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+02:56:40 before before-spin-1again.txt run 1 | load: 3.59 4.12 4.49 | locked=0 | AC Power 80% | idle=2991s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 
+   rc 0 after 7s
+02:56:47 after  before-spin-1again.txt run 1 | load: 3.46 4.08 4.47 | locked=0 | AC Power 80% | idle=2998s | Note: No thermal warning level has been recorded Note: No performance warning level has been recorded 

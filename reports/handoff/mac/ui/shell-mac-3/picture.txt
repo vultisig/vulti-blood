@@ -1,0 +1,66 @@
+== picture turned.jpg LIGHTHOUSE
+its longest side: 1200
+at most 512: 384 x 512
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 48665 bytes
+which is plain already: yes
+the word is read in it: yes
+text is an image (must be no): no
+exit 0
+== picture turned.heic LIGHTHOUSE
+its longest side: 1200
+at most 512: 384 x 512
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 47796 bytes
+which is plain already: yes
+the word is read in it: yes
+text is an image (must be no): no
+exit 0
+== picture turned.jpg NOTTHERE
+its longest side: 1200
+at most 512: 384 x 512
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 48665 bytes
+which is plain already: yes
+the word is read in it: no
+text is an image (must be no): no
+exit 0
+== picture card.png 4111
+its longest side: 1000
+at most 512: 512 x 323
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 47988 bytes
+which is plain already: yes
+the word is read in it: yes
+text is an image (must be no): no
+exit 0
+== picture id.png ERIKSSON
+its longest side: 1000
+at most 512: 512 x 323
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 76882 bytes
+which is plain already: yes
+the word is read in it: yes
+text is an image (must be no): no
+exit 0
+== picture qr.png none
+its longest side: 324
+at most 512: 324 x 324
+every pixel is opaque: yes
+it is written as a PNG and read again, the same pixels: yes
+and as a JPEG: yes
+as a photo to keep: 13340 bytes
+which is plain already: yes
+the word is read in it: no
+text is an image (must be no): no
+exit 0

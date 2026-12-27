@@ -1,0 +1,88 @@
+ok: check
+ok listed=0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+ok: built nearby_apple.probe.main -> SCRATCH/nearby/run1/nearby-probe
+built SCRATCH/nearby/run1/nearby-probe
+ok: built here.tool.main -> SCRATCH/nearby/run1/here
+ok      the name is up
+ok      Apple finds it
+ok      Apple reads its port
+ok      and its TXT record
+ok      a name that is taken becomes another
+ok      Apple's is found, with this Mac's address and its TXT record
+ok      an IPv6 address with its network
+ok      Blood's own Bonjour is found
+ok      and finds this one
+ok      Apple's is lost when it goes
+ok      Blood's own too
+ok      and the other program's
+FAILED  Apple hears the goodbye (no "Rmv.*Blood. é one$" in apple-browse)
+ok      nothing failed (one)
+ok      nothing failed (taken)
+ok      no call waits: the longest call: 6 ms
+what each said is in SCRATCH/nearby/run1:
+==> one <==
+found Apple two txt 7 at [fe80::X%26]:48022 [::1]:48022 [fe80::X%1]:48022 127.0.0.1:48022 [fe80::X%15]:48022 ADDRESS:48022 [fe80::X%27]:48022 LINK-LOCAL:48022
+up Blood. é one
+found Blood. é one txt 7 at [::1]:48021 [fe80::X%1]:48021 127.0.0.1:48021 [fe80::X%15]:48021 ADDRESS:48021 [fe80::X%27]:48021 LINK-LOCAL:48021 [fe80::X%26]:48021
+found Blood own txt 1 at ADDRESS:48023 ADDRESS-B:48023 LINK-LOCAL:48023
+found Apple two (2) txt 7 at [::1]:48024 [fe80::X%1]:48024 127.0.0.1:48024 [fe80::X%15]:48024 ADDRESS:48024 [fe80::X%27]:48024 LINK-LOCAL:48024 [fe80::X%26]:48024
+lost Apple two (2)
+lost Blood own
+lost Apple two
+the longest call: 6 ms
+
+==> taken <==
+found Apple two txt 7 at [fe80::X%26]:48022 [::1]:48022 [fe80::X%1]:48022 127.0.0.1:48022 [fe80::X%15]:48022 ADDRESS:48022 [fe80::X%27]:48022 LINK-LOCAL:48022
+found Blood. é one txt 7 at [::1]:48021 [fe80::X%1]:48021 127.0.0.1:48021 [fe80::X%15]:48021 ADDRESS:48021 [fe80::X%27]:48021 LINK-LOCAL:48021 [fe80::X%26]:48021
+up Apple two (2)
+found Blood own txt 1 at ADDRESS:48023 ADDRESS-B:48023 LINK-LOCAL:48023
+found Apple two (2) txt 7 at [::1]:48024 [fe80::X%1]:48024 127.0.0.1:48024 [fe80::X%15]:48024 ADDRESS:48024 [fe80::X%27]:48024 LINK-LOCAL:48024
+found Apple two (2) txt 7 at [::1]:48024 [fe80::X%1]:48024 127.0.0.1:48024 [fe80::X%15]:48024 ADDRESS:48024 [fe80::X%27]:48024 LINK-LOCAL:48024 [fe80::X%26]:48024
+the longest call: 6 ms
+
+==> own <==
+found Blood. é one 1 ADDRESS:48021
+found Blood. é one 1 LINK-LOCAL:48021
+found Apple two 1 ADDRESS:48022
+found Apple two 1 LINK-LOCAL:48022
+found Blood own 3 ADDRESS-B:48023
+found Blood own 3 ADDRESS-B:48023
+found Blood own 3 ADDRESS-B:48023
+found Apple two (2) 1 ADDRESS:48024
+found Apple two (2) 1 LINK-LOCAL:48024
+up Blood own
+
+==> apple-browse <==
+ 1:54:48.419  Add        2  27 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:48.427  Add        2  26 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:54.061  Rmv        1   1 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:54.061  Rmv        1  15 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:54.061  Rmv        1  27 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:54.061  Rmv        0  26 local.               _vbprobe._tcp.       Apple two (2)
+ 1:54:54.590  Rmv        1  15 local.               _vbprobe._tcp.       Blood own
+ 1:54:54.590  Rmv        0  27 local.               _vbprobe._tcp.       Blood own
+ 1:54:56.344  Rmv        1   1 local.               _vbprobe._tcp.       Apple two
+ 1:54:56.344  Rmv        1  15 local.               _vbprobe._tcp.       Apple two
+ 1:54:56.344  Rmv        1  27 local.               _vbprobe._tcp.       Apple two
+ 1:54:56.344  Rmv        0  26 local.               _vbprobe._tcp.       Apple two
+
+==> apple-look <==
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 1) Flags: 1
+ auto=1
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 15) Flags: 1
+ auto=1
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 15) Flags: 1
+ auto=1
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 27) Flags: 1
+ auto=1
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 27) Flags: 1
+ auto=1
+ 1:54:46.542  Blood\.\032é\032one._vbprobe._tcp.local. can be reached at HOST.local.:48021 (interface 26)
+ auto=1
+
+==> apple-two <==
+Registering Service Apple two._vbprobe._tcp.local. port 48022 TXT auto=1
+DATE: ---Sun 27 Dec 2026---
+ 1:54:41.100  ...STARTING...
+ 1:54:41.850  Got a reply for service Apple two._vbprobe._tcp.local.: Name now registered and active
+exit 1

@@ -1,0 +1,25 @@
+scan: UTF-8 0, UTF-16 0
+state: secure input off, key window yes
+state: secure input ON, key window yes
+scan: UTF-8 9, UTF-16 0
+state: secure input off, key window no
+state: secure input ON, key window yes
+state: secure input off, key window yes
+scan: UTF-8 0, UTF-16 0
+scan: UTF-8 9, UTF-16 0
+scan: UTF-8 9, UTF-16 0
+state: secure input ON, key window yes
+scan: UTF-8 9, UTF-16 0
+scan: UTF-8 9, UTF-16 0
+state: secure input ON, key window yes
+scan: UTF-8 9, UTF-16 0
+flood: 300 letters in 2501 ms
+scan: UTF-8 9, UTF-16 0
+state: secure input ON, key window yes
+blood trap: bounds_check in uisec:uisec.on at uisec/main.blood:91: index 8 out of bounds for len 0
+backtrace:
+  #0 0x104ef1e20
+  #1 0x104f2eb90
+  #2 0x104ef442c
+  #3 main (0x104f3a950)
+  #4 0x187be84e0

@@ -1,0 +1,8 @@
+/// Scratch: 300 letters posted at once into a plain and a secret field, timed until the Tab behind them has worked.
+Package {
+    name: "typep"
+    entry: "typep.main"
+    caps: [.Env, .Stdio]
+    deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.app", allow_ffi: true }, Dep { name: "ui.tokens" }]
+    ffi: Ffi { symbols: ["typep_*"], macos: Link { c_sources: ["mac/flood.m"], include_dirs: ["mac"], c_flags: ["-std=c23", "-fobjc-arc", "-Wall", "-Wextra"], frameworks: ["AppKit", "Carbon"] } }
+}

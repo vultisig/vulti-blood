@@ -1,0 +1,6 @@
+the door is open: yes
+srw------- TMP/tmp.NwwjLGgLa5/s
+drwx------ TMP/tmp.NwwjLGgLa5
+a program of this account came in: ssh-add (zsh)
+ssh-add exit 141
+       0

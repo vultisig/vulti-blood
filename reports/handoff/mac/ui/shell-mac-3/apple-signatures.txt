@@ -1,0 +1,53 @@
+same NSOpenPanel -beginSheetModalForWindow:completionHandler: v32@0:8@16@?24 panel.blood ['p', 'p'] v
+same NSOpenPanel -beginWithCompletionHandler: v24@0:8@?16 panel.blood ['p'] v
+same NSOpenPanel -setAllowedContentTypes: v24@0:8@16 panel.blood ['p'] v
+same NSSavePanel -setNameFieldStringValue: v24@0:8@16 panel.blood ['p'] v
+same UTType +typeWithIdentifier: @24@0:8@16 panel.blood ['p'] p
+same NSURL -bookmarkDataWithOptions:includingResourceValuesForKeys:relativeToURL:error: @48@0:8Q16@24@32^@40 kept.blood ['Q', 'p', 'p', 'p'] p
+same NSURL +URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error: @56@0:8@16Q24@32^B40^@48 kept.blood ['p', 'Q', 'p', 'p', 'p'] p
+same NSFileCoordinator -coordinateWritingItemAtURL:options:error:byAccessor: v48@0:8@16Q24^@32@?40 kept.blood ['p', 'Q', 'p', 'p'] v
+same NSFileManager -trashItemAtURL:resultingItemURL:error: B40@0:8@16^@24^@32 kept.blood ['p', 'p', 'p'] B
+same UNUserNotificationCenter -requestAuthorizationWithOptions:completionHandler: v32@0:8Q16@?24 reminder.blood ['Q', 'p'] v
+same UNUserNotificationCenter -addNotificationRequest:withCompletionHandler: v32@0:8@16@?24 reminder.blood ['p', 'p'] v
+same UNUserNotificationCenter -removePendingNotificationRequestsWithIdentifiers: v24@0:8@16 reminder.blood ['p'] v
+same UNUserNotificationCenter -removeDeliveredNotificationsWithIdentifiers: v24@0:8@16 reminder.blood ['p'] v
+same UNCalendarNotificationTrigger +triggerWithDateMatchingComponents:repeats: @28@0:8@16B24 reminder.blood ['p', 'B'] p
+same UNNotificationRequest +requestWithIdentifier:content:trigger: @40@0:8@16@24@32 reminder.blood ['p', 'p', 'p'] p
+same VNRecognizeTextRequest -setRecognitionLevel: v24@0:8q16 picture.blood ['q'] v
+same VNRecognizeTextRequest -setUsesLanguageCorrection: v20@0:8B16 picture.blood ['B'] v
+same VNRecognizedTextObservation -topCandidates: @24@0:8Q16 picture.blood ['Q'] p
+same VNImageRequestHandler -initWithCGImage:options: @32@0:8^{CGImage=}16@24 picture.blood ['p', 'p'] p
+same NSWorkspace -URLForApplicationWithBundleIdentifier: @24@0:8@16 open.blood ['p'] p
+same NSWorkspace -openURLs:withApplicationAtURL:configuration:completionHandler: v48@0:8@16@24@32@?40 open.blood ['p', 'p', 'p', 'p'] v
+same NSWorkspace -activateFileViewerSelectingURLs: v24@0:8@16 open.blood ['p'] v
+same SFSafariApplication +showPreferencesForExtensionWithIdentifier:completionHandler: v32@0:8@16@?24 open.blood ['p', 'p'] v
+same SFSafariExtensionManager +getStateOfSafariExtensionWithIdentifier:completionHandler: v32@0:8@16@?24 open.blood ['p', 'p'] v
+same SFSafariExtensionState -isEnabled B16@0:8 open.blood [] B
+same ASSettingsHelper +openCredentialProviderAppSettingsWithCompletionHandler: v24@0:8@?16 open.blood ['p'] v
+same ASCredentialIdentityStore +sharedStore @16@0:8 listed.blood [] p
+same ASCredentialIdentityStore -replaceCredentialIdentityEntries:completion: v32@0:8@16@?24 listed.blood ['p', 'p'] v
+same ASCredentialIdentityStore -saveCredentialIdentityEntries:completion: v32@0:8@16@?24 listed.blood ['p', 'p'] v
+same ASCredentialIdentityStore -removeCredentialIdentityEntries:completion: v32@0:8@16@?24 listed.blood ['p', 'p'] v
+same ASCredentialIdentityStore -removeAllCredentialIdentitiesWithCompletion: v24@0:8@?16 listed.blood ['p'] v
+same ASCredentialIdentityStore -getCredentialIdentitiesForService:credentialIdentityTypes:completionHandler: v40@0:8@16Q24@?32 listed.blood ['p', 'Q', 'p'] v
+same ASPasskeyCredentialIdentity -initWithRelyingPartyIdentifier:userName:credentialID:userHandle:recordIdentifier: @56@0:8@16@24@32@40@48 listed.blood ['p', 'p', 'p', 'p', 'p'] p
+same ASOneTimeCodeCredentialIdentity -initWithServiceIdentifier:label:recordIdentifier: @40@0:8@16@24@32 listed.blood ['p', 'p', 'p'] p
+same ASCredentialServiceIdentifier -initWithIdentifier:type: @32@0:8@16q24 listed.blood ['p', 'q'] p
+same NSRelativeDateTimeFormatter -localizedStringForDate:relativeToDate: @32@0:8@16@24 words.blood ['p', 'p'] p
+same NSRelativeDateTimeFormatter -setDateTimeStyle: v24@0:8q16 words.blood ['q'] v
+same NSByteCountFormatter +stringFromByteCount:countStyle: @32@0:8q16q24 words.blood ['q', 'q'] p
+same NSHost -localizedName @16@0:8 words.blood [] p
+same NSSharingServicePicker -showRelativeToRect:ofView:preferredEdge: v64@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48Q56 show.blood ['R', 'p', 'Q'] v
+same NSItemProvider -initWithItem:typeIdentifier: @32@0:8@16@24 show.blood ['p', 'p'] p
+same QLPreviewPanel +sharedPreviewPanel @16@0:8 show.blood [] p
+same PHPickerConfiguration -setPreferredAssetRepresentationMode: v24@0:8q16 show.blood ['q'] v
+same PHPickerFilter +imagesFilter @16@0:8 show.blood [] p
+same PHPickerViewController -initWithConfiguration: @24@0:8@16 show.blood ['p'] p
+same NSWindow +windowWithContentViewController: @24@0:8@16 show.blood ['p'] p
+same NSItemProvider -loadDataRepresentationForTypeIdentifier:completionHandler: @32@0:8@16@?24 show.blood ['p', 'p'] p
+same PDFDocument -initWithData: @24@0:8@16 picture.blood ['p'] p
+same PDFPage -thumbnailOfSize:forBox: @40@0:8{CGSize=dd}16q32 picture.blood ['S', 'q'] p
+same NSImage -CGImageForProposedRect:context:hints: ^{CGImage=}40@0:8^{CGRect={CGPoint=dd}{CGSize=dd}}16@24@32 picture.blood ['p', 'p', 'p'] p
+same NSMenu -popUpMenuPositioningItem:atLocation:inView: B48@0:8@16{CGPoint=dd}24@40 iphone.blood ['p', 'P', 'p'] B
+same NSResponder -validRequestorForSendType:returnType: @32@0:8@16@24 iphone.blood ['p', 'p'] p
+52 declarations, 0 differ

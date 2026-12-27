@@ -1,0 +1,65 @@
+ok: built a11y_desk.main -> SCRATCH/a11y/desk
+6,8c6,8
+< AXLink title="vulti.dev" help="Opens the site" AXPress
+< AXCheckBox title="Remember" value=1 AXPress
+< AXCheckBox/AXSwitch title="Bonjour" value=0 AXPress
+---
+> AXLink title="vulti.dev" help="Opens the site"
+> AXCheckBox title="Remember" value=1
+> AXCheckBox/AXSwitch title="Bonjour" value=0
+10,12c10,12
+< AXRadioButton/AXTabButton title="Passwords" value=1 selected AXPress
+< AXRadioButton/AXTabButton title="Files" value=0 AXPress
+< AXSlider label="Level" value=5 min=0 max=10 id="level" AXIncrement AXDecrement
+---
+> AXRadioButton/AXTabButton title="Passwords" value=1 selected
+> AXRadioButton/AXTabButton title="Files" value=0
+> AXSlider label="Level" value=5 min=0 max=10 id="level"
+14,18c14,18
+< AXButton title="Choice 0" AXPress
+< AXButton title="Choice 1" AXPress
+< AXButton title="Choice 2" AXPress
+< AXButton title="Choice 3" AXPress
+< AXButton title="Choice 4" AXPress
+---
+> AXButton title="Choice 0"
+> AXButton title="Choice 1"
+> AXButton title="Choice 2"
+> AXButton title="Choice 3"
+> AXButton title="Choice 4"
+20,22c20,22
+< AXRow/AXTableRow label="Login 0" index=0 AXPress AXShowMenu
+< AXRow/AXTableRow label="Login 1" index=1 AXPress AXShowMenu
+< AXRow/AXTableRow label="Login 2" index=2 AXPress AXShowMenu
+---
+> AXRow/AXTableRow label="Login 0" index=0
+> AXRow/AXTableRow label="Login 1" index=1
+> AXRow/AXTableRow label="Login 2" index=2
+NO : the tree differs, above
+yes: AXIncrement moves the slider
+yes: AXDecrement moves it back
+yes: AXPress on the link
+yes: AXPress on the second tab
+yes: a heading says its level
+yes: the slider offers no press
+yes: the secure field has a name
+yes: and no value, no length, no selected text
+yes: no attribute of any element holds the secret
+yes: the list has all 5,000 rows
+yes: its children are the rows as well
+     reading both took 8 ms
+yes: the first row opens its menu
+yes: row 4,001 has no name yet
+NO : it offers AXScrollToVisible
+yes: AXScrollToVisible is taken
+yes: the same element is that row now
+yes: it is in the window
+yes: AXPress on it
+yes: twenty rows from top to bottom, each reached
+yes: a button below the edge of its box is scrolled into view
+yes: and pressed there
+yes: Tab goes in order
+yes: what has the focus is in sight
+======================================================================
+desk [71879]: 64-bit    Footprint: 232 MB (16384 bytes per page)
+======================================================================

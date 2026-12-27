@@ -1,0 +1,14 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+waitfile	MAC3/e13/xfer/two.png	45
+dials	1
+drop	MAC3/e13/xfer/two.png
+wait	emergencyformtrue,unlocked,finished,failed	45
+sleep	1
+state
+waitpicture	60
+sleep	1
+state
+tree
+end

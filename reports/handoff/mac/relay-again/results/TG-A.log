@@ -1,0 +1,137 @@
+       1  at 173287435 started, test.vulti-relayprobe.a, Test Mac A, limit 90.0 s
+2026-12-27 01:46:07.822 Vulti Blood[50361:70683907] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/test.vulti-relayprobe.a.savedState
+RESULT	0	launch: window on the screen (window server)	196.47
+[vulti] 21:46:07.919 auto browser ready
+     185  ok   wait locked  0 ms    [locked]
+     760  ok   axout AXEnhancedUserInterface  574 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     970  ok   press Unlock  210 ms  AXButton Unlock  [keyopen]
+     970  ok   wait keyopen  0 ms    [keyopen]
+[vulti] 21:46:08.824 auto: not one of this device's hosts
+[vulti] 21:46:08.824 auto: locked: connection dropped: closed
+    1272  ok   sleep 0.3  302 ms    [keyopen]
+[vulti] 21:46:09.006 stamp: picture given
+    1339  ok   drop picture.png  67 ms    [working]
+    1523  ok   wait emergencyopen  184 ms    [emergencyopen]
+    1925  ok   sleep 0.4  402 ms    [emergencyopen]
+    2032  ok   type Vault name  107 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 21:46:09.805 unlock: files levelled, 5 ms
+[vulti] 21:46:09.805 unlock: inbox taken in, 0 ms
+[vulti] 21:46:09.812 unlock start: vault opened, 7 ms
+[vulti] 21:46:09.812 unlock start: quick memo loaded, 0 ms
+[vulti] 21:46:09.870 auto browser cancelled
+[vulti] 21:46:09.882 unlock: device started, 77 ms
+[vulti] 21:46:09.882 auto browser ready
+[vulti] 21:46:09.937 tailcat: nearest relay takes 302 ms
+[vulti] 21:46:09.940 tailcat: server started
+    2336  ok   press Open  303 ms  AXButton Open  [unlocked]
+    2336  ok   wait unlocked  0 ms    [unlocked]
+    2336  ok   waitquick 10  0 ms    [unlocked]
+    2945  ok   sleep 0.6  609 ms    [unlocked]
+[vulti] 21:46:11.263 auto: not one of this device's hosts
+[vulti] 21:46:11.263 auto: connection dropped: closed
+    9119  ok   sleep 6  6174 ms    [unlocked]
+[vulti] 21:46:16.924 host: code with a tailcat address
+    9319  ok   press Add device  200 ms  AXButton Add device  [showqr]
+    9319  ok   wait showqr  0 ms    [showqr]
+    9333  ok   savekey pair.png  14 ms  32759 bytes  [showqr]
+[vulti] 21:46:17.664 advertising Test\032Mac\032A._vbtestc._tcp.local.
+[vulti] 21:46:21.564 <- confirmed, 278 bytes
+[vulti] 21:46:21.564 -> assigned, 34 bytes
+[vulti] 21:46:21.565 -> roster, 7369 bytes
+[vulti] 21:46:21.566 -> dealings, 1959 bytes
+[vulti] 21:46:21.566 -> share, 429 bytes
+[vulti] 21:46:21.566 -> share, 425 bytes
+[vulti] 21:46:22.537 <- ready, 164 bytes
+[vulti] 21:46:22.539 -> log, 25295 bytes
+[vulti] 21:46:22.539 -> vault, 18343 bytes
+[vulti] 21:46:24.399 <- saved, 1306 bytes
+[vulti] 21:46:24.416 -> done, 3646 bytes
+[vulti] 21:46:24.426 auto browser cancelled
+[vulti] 21:46:24.440 auto browser ready
+[vulti] 21:46:24.466 unlock: files levelled, 24 ms
+[vulti] 21:46:24.470 unlock: inbox taken in, 3 ms
+[vulti] 21:46:24.476 unlock start: vault opened, 6 ms
+[vulti] 21:46:24.476 unlock start: quick memo loaded, 0 ms
+[vulti] 21:46:24.529 auto browser cancelled
+[vulti] 21:46:24.535 unlock: device started, 65 ms
+[vulti] 21:46:24.535 auto browser ready
+   16817  ok   wait emergencyformtrue  7484 ms    [emergencyformtrue]
+   17419  ok   sleep 0.6  601 ms    [emergencyformtrue]
+   17419  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 2, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+[vulti] 21:46:25.238 reader stopped: closed
+[vulti] 21:46:25.238 mailbox failed: closed
+   17623  ok   press Saved on my other device  204 ms  AXButton Saved on my other device  [unlocked]
+   17623  ok   wait unlocked  0 ms    [unlocked]
+[vulti] 21:46:25.659 auto: not one of this device's hosts
+[vulti] 21:46:25.659 auto: connection dropped: closed
+   18626  ok   sleep 1  1003 ms    [unlocked]
+   18626  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+[vulti] 21:46:26.367 auto browser cancelled
+[vulti] 21:46:26.379 auto browser ready
+   18800  ok   press Lock  173 ms  AXButton Lock  [locked]
+   18800  ok   wait locked  0 ms    [locked]
+[vulti] 21:46:27.582 auto: not one of this device's hosts
+[vulti] 21:46:27.583 auto: locked: connection dropped: closed
+   26802  ok   sleep 8  8002 ms    [locked]
+   27419  ok   sleep 0.6  617 ms    [locked]
+   27591  ok   press Unlock  172 ms  AXButton Unlock  [namefalse]
+   27591  ok   wait namefalse  0 ms    [namefalse]
+   28000  ok   sleep 0.4  409 ms    [namefalse]
+   28110  ok   type Vault name  110 ms  15 characters, the field holds 15  [namefalse]
+[vulti] 21:46:35.862 host: code with a tailcat address
+[vulti] 21:46:35.892 scan dial: closed
+   28274  ok   press Unlock  163 ms  AXButton Unlock  [hosting]
+   28274  ok   wait hosting  0 ms    [hosting]
+   28293  ok   savekey unlockm.png  20 ms  32571 bytes  [hosting]
+[vulti] 21:46:36.633 advertising Test\032Mac\032A._vbtestc._tcp.local.
+[vulti] 21:46:39.523 -> unlock_request, 440 bytes
+[vulti] 21:46:39.531 scan dial: closed
+[vulti] 21:46:40.439 <- partial, 1565 bytes
+[vulti] 21:46:40.443 -> partial, 1308 bytes
+[vulti] 21:46:40.452 unlock: files levelled, 6 ms
+[vulti] 21:46:40.452 unlock: inbox taken in, 0 ms
+[vulti] 21:46:40.455 unlock start: vault opened, 2 ms
+[vulti] 21:46:40.455 unlock start: quick memo loaded, 0 ms
+[vulti] 21:46:40.467 unlock start: link attached, 11 ms
+[vulti] 21:46:40.467 -> sketch, 97 bytes
+[vulti] 21:46:40.470 auto browser cancelled
+[vulti] 21:46:40.482 unlock: device started, 29 ms
+[vulti] 21:46:40.482 auto browser ready
+   32849  ok   wait unlocked  4556 ms    [unlocked]
+   33351  ok   sleep 0.5  502 ms    [unlocked]
+   33351  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob  | query ""  [unlocked]
+   33351  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac B (relay), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 21:46:41.403 <- delta, 51 bytes
+[vulti] 21:46:41.403 <- fp, 58 bytes
+[vulti] 21:46:41.403 <- sketch, 97 bytes
+[vulti] 21:46:41.540 -> changed, 19 bytes
+[vulti] 21:46:41.595 -> changed, 19 bytes
+[vulti] 21:46:41.595 -> delta, 5817 bytes
+[vulti] 21:46:41.595 -> fp, 58 bytes
+[vulti] 21:46:41.810 auto: not one of this device's hosts
+[vulti] 21:46:41.810 auto: connection dropped: closed
+[vulti] 21:46:42.211 <- ping, 31 bytes
+[vulti] 21:46:42.307 <- sketch, 97 bytes
+[vulti] 21:46:42.307 <- sketch, 97 bytes
+[vulti] 21:46:42.307 -> delta, 5817 bytes
+[vulti] 21:46:42.307 -> fp, 58 bytes
+[vulti] 21:46:42.308 -> delta, 5817 bytes
+[vulti] 21:46:42.308 -> fp, 58 bytes
+[vulti] 21:46:42.669 <- delta, 5811 bytes
+[vulti] 21:46:43.452 <- fp, 58 bytes
+[vulti] 21:46:43.539 -> fp, 58 bytes
+   36354  ok   sleep 3  3003 ms    [unlocked]
+   36354  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 2, linked Test Mac B (relay), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 21:46:44.100 auto browser cancelled
+[vulti] 21:46:44.113 auto browser ready
+[vulti] 21:46:44.113 -> bye, 15 bytes
+[vulti] 21:46:44.114 mailbox failed: closed
+   36529  ok   press Lock  175 ms  AXButton Lock  [locked]
+   36530  ok   wait locked  0 ms    [locked]
+[vulti] 21:46:45.112 stamp: client_new
+[vulti] 21:46:45.112 stamp: client_new back
+[vulti] 21:46:45.120 reader stopped: closed
+[vulti] 21:46:45.120 mailbox failed: closed
+   37539  ok   sleep 1  1009 ms    [locked]
+   37539  DONE
+exit 0

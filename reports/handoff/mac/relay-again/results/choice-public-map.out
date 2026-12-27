@@ -1,0 +1,18 @@
+kept: region 301 nyc | relay ['tc301a.ipn.dev'] | map the test's
+== P3-far-relay-kept (rnl)  01:50:02
+before: kept: region 301 nyc | relay ['tc301a.ipn.dev'] | map the test's
+map asked for
+[vulti] 21:50:06.623 tailcat: relay switched (kept: 306 ms, nearest: 151 ms)
+[vulti] 21:50:06.627 tailcat: server started
+[vulti] 21:50:06.627 probe: address a463d48d
+    6486  DONE
+after:  kept: region 304 tok | relay ['tc304a.ipn.dev'] | map the test's
+connections that left this Mac: 6
+== P4-again (rnl)  01:50:10
+before: kept: region 304 tok | relay ['tc304a.ipn.dev'] | map the test's
+[vulti] 21:50:11.548 tailcat: relay kept (kept: 151 ms, nearest: not measured)
+[vulti] 21:50:11.548 tailcat: server started
+[vulti] 21:50:11.548 probe: address a463d48d
+    4137  DONE
+after:  kept: region 304 tok | relay ['tc304a.ipn.dev'] | map the test's
+connections that left this Mac: 2

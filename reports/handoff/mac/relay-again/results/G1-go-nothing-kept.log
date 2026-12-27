@@ -1,0 +1,11 @@
+       3  at 172461764 started, com.vulti.baselineprobe15, Test Mac A, limit 60.0 s
+2026-12-27 01:32:22.121 Vulti Probe15[37475:70555957] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe15.savedState
+RESULT	0	launch: window on the screen (window server)	1234.55
+[vulti] 21:32:22.228 tailcat: nearest relay takes 1 ms
+[vulti] 21:32:22.233 tailcat: server started
+[vulti] 21:32:22.233 probe: address 9985abda
+     182  ok   wait locked  32 ms    [locked]
+     182  ok   waitaddress 40  0 ms  217 characters  [locked]
+    3275  ok   sleep 3  3092 ms    [locked]
+    3275  DONE
+exit 0

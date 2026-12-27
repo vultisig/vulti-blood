@@ -1,0 +1,25 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+press	Add vault
+wait	nametrue	3
+sleep	0.3
+press	This computer, a phone and an emergency key
+sleep	0.4
+type	Vault name	two test one
+type	Vault name again	two test one
+press	Create vault
+wait	showqr	15
+savekey	MAC3/e13/xfer/two.png
+wait	emergencyformtrue	45
+sleep	6
+state
+press	Make key
+wait	emergencypicture	20
+sleep	1
+press	Dunes picture 3
+sleep	8
+state
+tree
+sleep	4
+end

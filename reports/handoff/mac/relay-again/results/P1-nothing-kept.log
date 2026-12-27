@@ -1,0 +1,8 @@
+       2  at 173331263 started, com.vulti.baselineprobe15, Test Mac A, limit 60.0 s
+2026-12-27 01:46:51.634 Vulti Probe15[50851:70690648] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe15.savedState
+     155  ok   wait locked  0 ms    [locked]
+RESULT	0	launch: window on the screen (window server)	990.47
+[vulti] 21:46:53.182 tailcat: server did not start (tailcat status 5: no relay region was given, and there is no relay map to choose from)
+   40165  FAIL waitaddress 40  40011 ms  none  [locked]
+   40213      AXWindow Vulti Blood
+exit 1536

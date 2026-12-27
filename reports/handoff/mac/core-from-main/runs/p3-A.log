@@ -1,0 +1,265 @@
+       1  at 171256482 started, com.vulti.baselineprobe6, Test Mac A, limit 125.0 s
+2026-12-27 01:12:16.876 Vulti Probe6[31591:70482485] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe6.savedState
+     168  BUDGET iroh start 1
+RESULT	0	launch: window on the screen (window server)	183.95
+[vulti] 21:12:16.972 auto browser ready
+     227  ok   wait locked  59 ms    [locked]
+     769  ok   axout AXEnhancedUserInterface  542 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+[vulti] 21:12:17.850 auto: not one of this USERice's hosts
+[vulti] 21:12:17.851 auto: locked: connection dropped: closed
+[vulti] 21:12:21.254 iroh: started
+    4464  ok   waitaddress 25  3695 ms  102 characters  [locked]
+    4663  ok   press Unlock  200 ms  AXButton Unlock  [keyopen]
+    4663  ok   wait keyopen  0 ms    [keyopen]
+    4980  ok   sleep 0.3  316 ms    [keyopen]
+    5038  ok   drop picture.png  58 ms    [working]
+    5225  ok   wait emergencyopen  188 ms    [emergencyopen]
+    5636  ok   sleep 0.4  410 ms    [emergencyopen]
+    5745  ok   type Vault name  110 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 21:12:22.563 unlock: files levelled, 3 ms
+[vulti] 21:12:22.563 unlock: inbox taken in, 0 ms
+[vulti] 21:12:22.568 unlock start: vault opened, 5 ms
+[vulti] 21:12:22.568 unlock start: quick memo loaded, 0 ms
+[vulti] 21:12:22.622 auto browser cancelled
+[vulti] 21:12:22.632 unlock: USERice started, 68 ms
+[vulti] 21:12:22.632 auto browser ready
+    6057  ok   press Open  312 ms  AXButton Open  [unlocked]
+    6057  ok   wait unlocked  0 ms    [unlocked]
+    6682  ok   sleep 0.6  625 ms    [unlocked]
+    7124  ok   nav add  441 ms    [unlocked]
+[vulti] 21:12:23.962 auto: not one of this USERice's hosts
+[vulti] 21:12:23.962 auto: connection dropped: closed
+    7757  ok   sleep 0.6  633 ms    [unlocked]
+    7870  ok   type #0  113 ms  13 characters, the field holds 13  [unlocked]
+    7982  ok   type #1  113 ms  4 characters, the field holds 4  [unlocked]
+    8089  ok   type #2  107 ms  14 characters, the field holds 14  [unlocked]
+    8397  ok   press Enter setup key  307 ms  AXButton Enter setup key  [unlocked]
+    8898  ok   sleep 0.5  501 ms    [unlocked]
+    9004  ok   type #0  106 ms  16 characters, the field holds 16  [unlocked]
+    9289  ok   press Add  285 ms  AXButton Add  [unlocked]
+    9795  ok   sleep 0.5  507 ms    [unlocked]
+   10188  ok   press Save  392 ms  AXButton Save  [unlocked]
+   11214  ok   sleep 1  1027 ms    [unlocked]
+   11578  ok   nav back  364 ms    [unlocked]
+   12040  ok   nav settings  461 ms    [unlocked]
+   12653  ok   sleep 0.6  614 ms    [unlocked]
+   12879  ok   press Sharing  225 ms  AXButton Sharing, Off  [unlocked]
+   13483  ok   sleep 0.6  604 ms    [unlocked]
+   14101  ok   toggle Everything  619 ms  was 0  [unlocked]
+   14507  ok   sleep 0.4  406 ms    [unlocked]
+   14848  ok   press Show share code  341 ms  AXButton Show share code  [working]
+   14910  ok   wait sharing  62 ms    [sharing]
+   14918  ok   savekey share.png  8 ms  22626 bytes  [sharing]
+[vulti] 21:12:32.388 advertising Test\032Mac\032A._vbtesta._tcp.local.
+[vulti] 21:12:33.576 <- share_hello, 203 bytes
+   16798  ok   wait shareask  1880 ms    [shareask]
+   17202  ok   sleep 0.4  404 ms    [shareask]
+   17203  AXWindow Vulti Blood
+   17203    AXStaticText software key
+   17203    AXStaticText Share with Test Mac B?
+   17203    AXButton Share
+   17203    AXButton Don't
+   17203  ok   tree   1 ms    [shareask]
+[vulti] 21:12:34.107 -> share_package, 24850 bytes
+[vulti] 21:12:34.109 <- share_progress, 45 bytes
+[vulti] 21:12:34.166 <- share_progress, 45 bytes
+   17375  ok   press Share  171 ms  AXButton Share  [working]
+[vulti] 21:12:34.169 <- share_done, 22 bytes
+[vulti] 21:12:35.235 reader stopped: closed
+[vulti] 21:12:35.235 mailbox failed: closed
+   23520  ok   sleep 6  6145 ms    [finished]
+   23520  ok   state   0 ms  screen finished, hasMain true, noVault false, entries 3, linked -, error -, checkError -, identity ok, oneDevice true, two false  [finished]
+   23521  AXWindow Vulti Blood
+   23521    AXStaticText software key
+   23521    AXUnknown Sending, 3 of 3
+   23521    AXStaticText Shared with Test Mac B
+   23521    AXButton Done
+   23521  ok   tree   1 ms    [finished]
+   23732  ok   press Done  211 ms  AXButton Done  [unlocked]
+   23732  ok   wait unlocked  0 ms    [unlocked]
+[vulti] 21:12:50.136 <- sync_hello, 120 bytes
+[vulti] 21:12:50.136 <- share_hello, 2718 bytes
+[vulti] 21:12:50.245 auto: not one of this USERice's hosts
+[vulti] 21:12:50.245 auto: connection dropped: closed
+[vulti] 21:12:50.275 -> share_package, 24880 bytes
+[vulti] 21:12:50.278 <- share_done, 22 bytes
+   49755  ok   sleep 26  26023 ms    [unlocked]
+   49756    AXStaticText Test Mac B asks for the 2FA code
+   49756    AXStaticText codes.example · cody
+   49756    AXButton Share
+   49756  ok   tree   2 ms    [unlocked]
+[vulti] 21:13:06.578 -> code_give, 128 bytes
+   50090  ok   press Share  334 ms  AXButton Share  [unlocked]
+[vulti] 21:13:10.623 <- ping, 16 bytes
+   62803  ok   sleep 12  12713 ms    [unlocked]
+   62818  AXWindow Vulti Blood
+   62818    AXStaticText software key
+   62818    AXMenuButton Add
+   62818    AXStaticText Opened with your key
+   62818    AXButton Add USERice
+   62818      AXRadioGroup Show / <NSAccessibilitySegment: 0x87eef8ae0>
+   62818       AXRadioButton blood test one / 1
+   62818       AXRadioButton shared / 0
+   62818       AXRadioButton decoy / 0
+   62818      AXButton Help: Your vault
+   62818      AXRadioGroup Show / <NSAccessibilitySegment: 0x87c83f4b0>
+   62818       AXRadioButton Passwords / 1
+   62818       AXRadioButton Files / 0
+   62818      AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.
+   62818      AXButton Back up
+   62818      AXButton Not now
+   62818      AXButton 1 saved login to review
+   62818      AXButton Password health
+   62818     AXStaticText Recent
+   62818      AXButton codes.example, cody, Shared
+   62818      AXButton bridge.example, bob, Shared
+   62818      AXButton amber.example, ada@mail.example, Shared
+   62818     AXHeading A
+   62818      AXButton amber.example, ada@mail.example, Shared
+   62818     AXHeading B
+   62818      AXButton bridge.example, bob, Shared
+   62818     AXHeading C
+   62818      AXButton codes.example, cody, Shared
+   62818     AXScrollBar 0.001594896331738437
+   62818      AXValueIndicator 0.001594896331738437
+   62818    AXButton Lock
+   62818     AXMenuButton Sort
+   62818     AXMenuButton Show / Filter
+   62818    AXButton Inbox
+   62818    AXButton Settings
+   62818     AXTextField Search
+   62818  ok   tree   15 ms    [unlocked]
+   63025  ok   press saved login  206 ms  AXButton 1 saved login to review  [unlocked]
+   63658  ok   sleep 0.6  633 ms    [unlocked]
+   63663  AXWindow 1 saved login to review
+   63663    AXStaticText software key
+   63663      AXStaticText bridge.example
+   63663      AXStaticText bob
+   63663      AXStaticText New password
+   63663      AXButton Update
+   63663      AXButton Keep both
+   63663      AXButton Discard
+   63663    AXButton Back
+   63663  ok   tree   5 ms    [unlocked]
+[vulti] 21:13:20.532 -> share_package, 24880 bytes
+[vulti] 21:13:20.535 <- share_done, 22 bytes
+   63837  ok   press Update  174 ms  AXButton Update  [unlocked]
+   64683  ok   sleep 0.8  846 ms    [unlocked]
+   64686  ok   waitentry login.bridge.example  4 ms    [unlocked]
+   64687  ok   rows   0 ms  amber.example|ada@mail.example, login.bridge.example|bob, codes.example|cody  | query ""  [unlocked]
+   65130  ok   nav settings  444 ms    [unlocked]
+   65754  ok   sleep 0.6  623 ms    [unlocked]
+   66000  ok   press Sharing  246 ms  AXButton Sharing, 1 person · 3 shared  [unlocked]
+   66805  ok   sleep 0.8  804 ms    [unlocked]
+   66814    AXButton Back
+   66814    AXStaticText Sharing
+   66814      AXButton Show share code
+   66814     AXHeading Shared with
+   66814      AXButton Test Mac B, Device · Up to date · Last connected 3 seconds ago
+   66814     AXHeading Other accounts on this computer
+   66814      AXStaticText No other account on this USERice has opened Vulti
+   66814     AXHeading What they get
+   66814      AXStaticText Everything
+   66814      AXCheckBox 1
+   66814      AXButton Logins, 3 of 3 shared
+   66814      AXCheckBox Logins / 1
+   66814      AXButton Notes, None yet
+   66814      AXCheckBox Notes / 1
+   66814      AXButton Cards, None yet
+   66814      AXCheckBox Cards / 1
+   66814      AXButton IDs, None yet
+   66814      AXCheckBox IDs / 1
+   66814      AXButton Wi-Fi, None yet
+   66814      AXCheckBox Wi-Fi / 1
+   66814      AXButton Secret keys, None yet
+   66814      AXCheckBox Secret keys / 1
+   66814      AXButton SSH keys, None yet
+   66814      AXCheckBox SSH keys / 1
+   66814      AXButton Files, None yet
+   66814      AXCheckBox Files / 1
+   66814     AXStaticText Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared.
+   66814     AXStaticText They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else.
+   66814     AXScrollBar 0
+   66814      AXValueIndicator 0
+   66814  ok   tree   10 ms    [unlocked]
+   67029  ok   press Test Mac B  214 ms  AXButton Test Mac B, Device · Up to date · Last connected 3 seconds a  [unlocked]
+   67833  ok   sleep 0.8  804 ms    [unlocked]
+   67840    AXButton Back
+   67840    AXStaticText Test Mac B
+   67840      AXStaticText Same as everyone else
+   67840      AXStaticText Test Mac B gets what Sharing chooses by default
+   67840      AXCheckBox 1
+   67840     AXStaticText Device · Up to date · Last connected 4 seconds ago
+   67840     AXHeading What Test Mac B gets
+   67840      AXStaticText Everything
+   67840      AXCheckBox 1
+   67840      AXButton Logins, 3 of 3 shared
+   67840      AXCheckBox Logins / 1
+   67840      AXButton Notes, None yet
+   67840      AXCheckBox Notes / 1
+   67840      AXButton Cards, None yet
+   67840      AXCheckBox Cards / 1
+   67840      AXButton IDs, None yet
+   67840      AXCheckBox IDs / 1
+   67840      AXButton Wi-Fi, None yet
+   67840      AXCheckBox Wi-Fi / 1
+   67840      AXButton Secret keys, None yet
+   67840      AXCheckBox Secret keys / 1
+   67840      AXButton SSH keys, None yet
+   67840      AXCheckBox SSH keys / 1
+   67840      AXButton Files, None yet
+   67840      AXCheckBox Files / 1
+   67840     AXStaticText Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared.
+   67840     AXStaticText They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else.
+   67840      AXButton Remove
+   67840     AXScrollBar 0
+   67840      AXValueIndicator 0
+   67840  ok   tree   7 ms    [unlocked]
+   68234  ok   press Remove  394 ms  AXButton Remove  [unlocked]
+   69055  ok   sleep 0.8  821 ms    [unlocked]
+   69059  AXSheet alert
+   69059   AXStaticText Stop sharing with Test Mac B?
+   69059   AXStaticText Their USERice deletes what you shared next time it connects to an unlocked USERice of yours. Anything they copied or saved stays, files too, so change those passw
+   69059   AXButton Cancel
+   69059   AXButton Remove
+   69059  ok   tree   4 ms    [unlocked]
+[vulti] 21:13:26.171 -> share_removed, 25 bytes
+[vulti] 21:13:26.171 -> bye, 15 bytes
+   69504  ok   press Remove  445 ms  AXButton Remove  [unlocked]
+[vulti] 21:13:27.235 reader stopped: closed
+[vulti] 21:13:27.236 mailbox failed: closed
+   72605  ok   sleep 3  3101 ms    [unlocked]
+   72608    AXButton Back
+   72608    AXStaticText Sharing
+   72608      AXButton Show share code
+   72608     AXHeading Shared with
+   72608      AXStaticText Not shared with anyone yet
+   72608     AXHeading Other accounts on this computer
+   72608      AXStaticText No other account on this USERice has opened Vulti
+   72608     AXHeading What they get
+   72608      AXStaticText Everything
+   72608      AXCheckBox 1
+   72608      AXButton Logins, 3 of 3 shared
+   72608      AXCheckBox Logins / 1
+   72608      AXButton Notes, None yet
+   72608      AXCheckBox Notes / 1
+   72608      AXButton Cards, None yet
+   72608      AXCheckBox Cards / 1
+   72608      AXButton IDs, None yet
+   72608      AXCheckBox IDs / 1
+   72608      AXButton Wi-Fi, None yet
+   72608      AXCheckBox Wi-Fi / 1
+   72608      AXButton Secret keys, None yet
+   72608      AXCheckBox Secret keys / 1
+   72608      AXButton SSH keys, None yet
+   72608      AXCheckBox SSH keys / 1
+   72608      AXButton Files, None yet
+   72608      AXCheckBox Files / 1
+   72608     AXStaticText Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared.
+   72608     AXStaticText They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else.
+   72608     AXScrollBar 0
+   72608      AXValueIndicator 0
+   72608  ok   tree   3 ms    [unlocked]
+   84653  ok   sleep 12  12045 ms    [unlocked]
+   84653  DONE
+exit 0

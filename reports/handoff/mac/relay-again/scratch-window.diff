@@ -1,0 +1,11 @@
+--- var/input.before	2026-12-27 01:40:34
++++ var/src/blood/net/tcp6/input.blood	2026-12-27 01:40:34
+@@ -230,7 +230,7 @@
+             // the 8 segments of RFC 9406 section 4.2 the window grows by 8 a round trip. After a timeout for one, as in RFC
+             // 5681: it may jump over what was kept.
+             let most = if before(c.recover, ack) { n } else { c.mss }
+-            let used = if c.cwnd < c.ssthresh { c.flown * 2 >= c.cwnd } else { c.flown + c.mss > c.wide }
++            let used = if c.cwnd < c.ssthresh { c.flown * 3 >= c.cwnd } else { c.flown + c.mss > c.wide }
+             grow(mut c, n, most, used, now)
+         }
+     }

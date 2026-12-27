@@ -1,0 +1,7 @@
+== page plain.pdf
+the first page: 395 x 560
+something is written on it: yes
+exit 0
+== page locked.pdf
+the first page is drawn: no
+exit 0

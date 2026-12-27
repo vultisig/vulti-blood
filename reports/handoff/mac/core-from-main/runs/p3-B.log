@@ -1,0 +1,140 @@
+       1  at 171256482 started, com.vulti.baselineprobe6.second, Test Mac B, limit 125.0 s
+2026-12-27 01:12:16.876 Vulti Probe6[31590:70482486] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe6.second.savedState
+RESULT	0	launch: window on the screen (window server)	181.31
+     168  BUDGET iroh start 1
+     200  ok   wait locked  32 ms    [locked]
+     725  ok   axout AXEnhancedUserInterface  525 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]
+[vulti] 21:12:21.168 iroh: started
+    4382  ok   waitaddress 25  3658 ms  102 characters  [locked]
+    4384  AXWindow Vulti Blood
+    4384    AXStaticText software key
+    4384    AXStaticText VULTI
+    4384    AXStaticText A private vault for passwords, files and 2FA codes
+    4384    AXButton Help: How Vulti works
+    4384    AXButton Scan
+    4384    AXButton Add vault
+    4384    AXButton Help: Unlocking
+    4384    AXStaticText Version 1.0 (1)
+    4384  ok   tree   1 ms    [locked]
+   14924  ok   waitfile share.png  10540 ms    [locked]
+   14924  ok   dials 1  0 ms    [locked]
+   14941  ok   drop share.png  17 ms    [working]
+   14951  BUDGET iroh dial 1 port 47823
+[vulti] 21:12:31.753 browser ready
+[vulti] 21:12:33.576 connected over iroh, 1831 ms
+[vulti] 21:12:33.576 browser cancelled
+[vulti] 21:12:33.576 -> share_hello, 203 bytes
+[vulti] 21:12:34.108 <- share_package, 24850 bytes
+[vulti] 21:12:34.109 -> share_progress, 45 bytes
+[vulti] 21:12:34.166 -> share_progress, 45 bytes
+[vulti] 21:12:34.169 -> share_done, 22 bytes
+[vulti] 21:12:34.179 auto browser ready
+[vulti] 21:12:35.173 reader stopped: closed
+[vulti] 21:12:35.173 mailbox failed: closed
+   25003  ok   sleep 10  10062 ms    [finished]
+   25003  ok   state   0 ms  screen finished, hasMain false, noVault true, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [finished]
+   25008  AXWindow Vulti Blood
+   25008    AXStaticText software key
+   25008    AXImage Selected
+   25008    AXStaticText Shared by Test Mac A
+   25008    AXButton Done
+   25008  ok   tree   5 ms    [finished]
+   25190  ok   press Done  182 ms  AXButton Done  [locked]
+   25190  ok   wait locked  0 ms    [locked]
+   26205  ok   sleep 1  1014 ms    [locked]
+   26328  ok   type #0  123 ms  14 characters, the field holds 14  [locked]
+   26482  ok   press Get  155 ms  AXButton Get  [locked]
+   28025  ok   sleep 1.5  1542 ms    [locked]
+   28032  AXWindow Vulti Blood
+   28032    AXStaticText software key
+   28032    AXImage Search
+   28032    AXTextField Site, App or File / bridge.example
+   28032    AXButton Clear
+   28032    AXButton Get
+   28032     AXStaticText bridge.example
+   28032     AXStaticText Shared
+   28032     AXButton Edit
+   28032     AXStaticText Username
+   28032     AXStaticText bob
+   28032     AXButton Copy username
+   28032     AXStaticText Password
+   28032     AXStaticText ••••••••••
+   28032     AXButton Reveal
+   28032     AXButton Copy password
+   28032     AXStaticText Shared by Test Mac A
+   28032     AXButton Leave
+   28032  ok   tree   7 ms    [locked]
+   28388  ok   press Edit  356 ms  AXButton Edit  [locked]
+   29214  ok   sleep 0.8  827 ms    [locked]
+   29221    AXStaticText Edit
+   29221      AXStaticText Site
+   29221      AXStaticText bridge.example
+   29221      AXStaticText Username
+   29221      AXTextField bob
+   29221      AXStaticText Password
+   29221      AXTextField 
+   29221      AXButton Reveal
+   29221      AXButton Generate password
+   29221      AXStaticText Notes
+   29221     AXStaticText Approve at next unlock.
+   29221    AXButton Cancel
+   29221    AXButton Save
+   29221  ok   tree   7 ms    [locked]
+   29329  ok   type #1  107 ms  17 characters, the field holds 17  [locked]
+   29644  ok   press Save  315 ms  AXButton Save  [locked]
+   30655  ok   sleep 1  1011 ms    [locked]
+   30958  ok   errorsaid   303 ms  error -, notice Saved. Test Mac A gets it at their next unlock.  [locked]
+   30958  ok   dials 1  0 ms    [locked]
+   30958  ok   autodial on  0 ms    [locked]
+   31067  ok   type #0  110 ms  13 characters, the field holds 13  [locked]
+   31228  ok   press Get  161 ms  AXButton Get  [locked]
+   33330  ok   sleep 2  2102 ms    [locked]
+   33337  BUDGET iroh dial 2 port 47824
+[vulti] 21:12:50.136 -> sync_hello, 120 bytes
+[vulti] 21:12:50.136 -> share_hello, 2718 bytes
+[vulti] 21:12:50.276 <- share_package, 24880 bytes
+[vulti] 21:12:50.278 -> share_done, 22 bytes
+   33492  ok   press Ask for code  162 ms  AXButton Ask for code  [locked]
+[vulti] 21:13:06.579 <- code_give, 128 bytes
+[vulti] 21:13:10.622 -> ping, 16 bytes
+[vulti] 21:13:20.533 <- share_package, 24880 bytes
+[vulti] 21:13:20.535 -> share_done, 22 bytes
+   63748  ok   sleep 30  30256 ms    [locked]
+   63750  AXWindow Vulti Blood
+   63750    AXStaticText software key
+   63750    AXImage Search
+   63750    AXTextField Site, App or File / codes.example
+   63750    AXButton Clear
+   63750    AXButton Get
+   63750     AXStaticText codes.example
+   63750     AXStaticText Shared
+   63750     AXButton Edit
+   63750     AXStaticText Username
+   63750     AXStaticText cody
+   63750     AXButton Copy username
+   63750     AXStaticText Password
+   63750     AXStaticText ••••••••••
+   63751     AXButton Reveal
+   63751     AXButton Copy password
+   63751     AXStaticText One-time code
+   63751     AXStaticText 021792
+   63751     AXStaticText 10 s left
+   63751     AXButton Copy
+   63751     AXStaticText Next: 605278
+   63751     AXStaticText Shared by Test Mac A
+   63751     AXButton Leave
+   63751     AXStaticText Updated 01:13
+   63751  ok   tree   3 ms    [locked]
+[vulti] 21:13:26.171 <- share_removed, 25 bytes
+[vulti] 21:13:26.172 <- bye, 15 bytes
+[vulti] 21:13:26.172 auto browser cancelled
+[vulti] 21:13:27.235 reader stopped: closed
+[vulti] 21:13:27.235 mailbox failed: closed
+   94687  ok   sleep 30  30936 ms    [locked]
+   94687  ok   state   0 ms  screen locked, hasMain false, noVault true, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [locked]
+   94718  ok   shot removed  31 ms    [locked]
+   94719  AXWindow Vulti Blood
+   94719    AXStaticText software key
+   94719  ok   tree   1 ms    [locked]
+   94719  DONE
+exit 0

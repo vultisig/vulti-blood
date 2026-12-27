@@ -1,0 +1,73 @@
+       1  at 171112171 started, com.vulti.baselineprobe6, Test Mac A, limit 75.0 s
+2026-12-27 01:09:52.568 Vulti Probe6[30916:70406420] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe6.savedState
+     102  BUDGET iroh start 1
+RESULT	0	launch: window on the screen (window server)	199.64
+     183  ok   wait locked  0 ms    [locked]
+     724  ok   axout AXEnhancedUserInterface  541 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]
+[vulti] 21:09:56.700 iroh: started
+    4222  ok   waitaddress 25  3498 ms  102 characters  [locked]
+    4387  ok   press Add vault  165 ms  AXButton Add vault  [nametrue]
+    4390  ok   wait nametrue  3 ms    [nametrue]
+    4697  ok   sleep 0.3  306 ms    [nametrue]
+    4868  ok   press This computer, a phone and an emergency key  171 ms  AXButton This computer, a phone and an emergency key. Plus an emergen  [nametrue]
+    5285  ok   sleep 0.4  417 ms    [nametrue]
+    5399  ok   type Vault name  114 ms  12 characters, the field holds 12  [nametrue]
+    5503  ok   type Vault name again  105 ms  12 characters, the field holds 12  [nametrue]
+[vulti] 21:09:58.005 host: code with a tailcat address
+    5666  ok   press Create vault  162 ms  AXButton Create vault  [showqr]
+    5666  ok   wait showqr  0 ms    [showqr]
+    5678  ok   savekey two.png  12 ms  24930 bytes  [showqr]
+[vulti] 21:09:58.725 advertising Test\032Mac\032A._vbtesta._tcp.local.
+[vulti] 21:09:59.873 <- confirmed, 151 bytes
+[vulti] 21:09:59.873 -> assigned, 354 bytes
+[vulti] 21:09:59.874 -> roster, 5716 bytes
+[vulti] 21:09:59.875 <- dealing, 1704 bytes
+[vulti] 21:09:59.876 -> dealings, 5062 bytes
+[vulti] 21:09:59.876 -> share, 425 bytes
+[vulti] 21:09:59.876 -> share, 345 bytes
+[vulti] 21:09:59.877 <- share, 341 bytes
+[vulti] 21:09:59.877 <- share, 344 bytes
+[vulti] 21:09:59.879 <- ready, 164 bytes
+[vulti] 21:09:59.886 -> vault, 18343 bytes
+[vulti] 21:09:59.886 -> done, 2390 bytes
+[vulti] 21:09:59.993 auto browser ready
+[vulti] 21:09:59.998 unlock: files levelled, 4 ms
+[vulti] 21:09:59.998 unlock: inbox taken in, 0 ms
+[vulti] 21:10:00.005 unlock start: vault opened, 6 ms
+[vulti] 21:10:00.005 unlock start: quick memo loaded, 0 ms
+[vulti] 21:10:00.059 auto browser cancelled
+[vulti] 21:10:00.065 unlock: USERice started, 66 ms
+[vulti] 21:10:00.065 auto browser ready
+    7603  ok   wait emergencyformtrue  1925 ms    [emergencyformtrue]
+[vulti] 21:10:01.182 auto: not one of this USERice's hosts
+[vulti] 21:10:01.182 auto: connection dropped: closed
+   13611  ok   sleep 6  6008 ms    [emergencyformtrue]
+   13611  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+   13835  ok   press Make key  224 ms  AXButton Make key  [emergencypicture]
+   13835  ok   wait emergencypicture  0 ms    [emergencypicture]
+   14843  ok   sleep 1  1008 ms    [emergencypicture]
+   15099  ok   press Dunes picture 3  257 ms  AXButton Dunes picture 3  [emergencypicture]
+[vulti] 21:10:10.657 -> picture_made, 42 bytes
+[vulti] 21:10:10.659 -> picture, 349602 bytes
+[vulti] 21:10:10.660 -> picture, 349602 bytes
+[vulti] 21:10:10.660 -> picture, 349602 bytes
+[vulti] 21:10:10.661 -> picture, 349602 bytes
+[vulti] 21:10:10.672 -> picture, 349602 bytes
+[vulti] 21:10:10.682 -> picture, 91229 bytes
+[vulti] 21:10:10.829 <- picture_got, 47 bytes
+[vulti] 21:10:10.829 -> picture_everywhere, 54 bytes
+   23114  ok   sleep 8  8014 ms    [emergencypicture]
+   23114  ok   state   0 ms  screen emergencypicture, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencypicture]
+   23115  AXWindow Vulti Blood
+   23116    AXStaticText software key
+   23116     AXStaticText Your emergency key
+   23116     AXButton Choose another picture
+   23116     AXStaticText With one of your USERices, this picture opens the vault. Keep it off your USERices.
+   23116     AXStaticText Do not proceed unless all USERices have the same key displayed here
+   23116     AXButton Save image
+   23116     AXButton Save to Files
+   23116     AXButton Check key
+   23116  ok   tree   2 ms    [emergencypicture]
+   27118  ok   sleep 4  4002 ms    [emergencypicture]
+   27118  DONE
+exit 0

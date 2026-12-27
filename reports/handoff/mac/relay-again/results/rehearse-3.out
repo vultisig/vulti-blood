@@ -1,0 +1,6 @@
+== O1-map-by-tls12 (rnl)  01:48:48
+before: no identity yet
+[vulti] 21:48:48.924 tailcat: server did not start (tailcat status 5: no relay region was given, and there is no relay map to choose from)
+   40142  FAIL waitaddress 40  40003 ms  none  [locked]
+after:  kept: region None None | relay [] | map None
+connections that left this Mac: 0

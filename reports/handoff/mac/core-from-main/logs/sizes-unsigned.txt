@@ -1,0 +1,24 @@
+== raw.d sum 57855766 du 56688
+43657720 arm64 Contents/MacOS/Vulti Blood
+114120 arm64 Contents/MacOS/vulti-mcp
+87664 arm64 Contents/MacOS/vulti-native-host
+9894224 arm64 Contents/PlugIns/VultiMacAutoFill.appex/Contents/MacOS/VultiMacAutoFill
+93000 arm64 Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari
+11798593 VultiMacAutoFill.appex
+355376 VultiSafari.appex
+== x.d sum 40993622 du 40224
+29112184 arm64 Contents/MacOS/Vulti Blood
+96040 arm64 Contents/MacOS/vulti-mcp
+76400 arm64 Contents/MacOS/vulti-native-host
+7621168 arm64 Contents/PlugIns/VultiMacAutoFill.appex/Contents/MacOS/VultiMacAutoFill
+78792 arm64 Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari
+9525537 VultiMacAutoFill.appex
+341168 VultiSafari.appex
+== s.d sum 37466598 du 36780
+25887384 arm64 Contents/MacOS/Vulti Blood
+96008 arm64 Contents/MacOS/vulti-mcp
+76368 arm64 Contents/MacOS/vulti-native-host
+7319008 arm64 Contents/PlugIns/VultiMacAutoFill.appex/Contents/MacOS/VultiMacAutoFill
+78792 arm64 Contents/PlugIns/VultiSafari.appex/Contents/MacOS/VultiSafari
+9223377 VultiMacAutoFill.appex
+341168 VultiSafari.appex

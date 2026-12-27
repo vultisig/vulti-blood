@@ -1,0 +1,14 @@
+1 pictures 131, whole ring in 0, mean 976, load 5.58 5.79 5.11
+2 pictures 132, whole ring in 0, mean 975, load 5.22 5.71 5.09
+3 pictures 133, whole ring in 0, mean 975, load 5.12 5.68 5.08
+4 pictures 132, whole ring in 0, mean 970, load 4.71 5.58 5.05
+5 pictures 134, whole ring in 0, mean 963, load 4.57 5.54 5.04
+6 pictures 133, whole ring in 0, mean 968, load 4.45 5.50 5.03
+7 pictures 134, whole ring in 0, mean 962, load 4.09 5.41 5.00
+8 pictures 134, whole ring in 0, mean 961, load 4.00 5.37 4.98
+9 pictures 133, whole ring in 0, mean 968, load 3.92 5.33 4.97
+10 pictures 133, whole ring in 0, mean 953, load 3.85 5.29 4.96
+11 pictures 135, whole ring in 93, mean 1220, load 3.86 5.27 4.95
+12 pictures 132, whole ring in 0, mean 967, load 3.55 5.18 4.93
+13 pictures 134, whole ring in 0, mean 968, load 3.35 5.11 4.90
+14 pictures 134, whole ring in 95, mean 1227, load 3.32 5.07 4.89

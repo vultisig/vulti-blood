@@ -1,0 +1,14 @@
+6c6
+< assert "/mac3/e13/" in os.getcwd() and os.path.basename(os.path.dirname(os.getcwd())).startswith("work-")
+---
+> assert "/mac3/e15/" in os.getcwd() and os.path.basename(os.path.dirname(os.getcwd())).startswith("work-")
+37c37
+< patch('Shared/Core/Wire.swift', [('static let serviceType = "_vultiblood._tcp"', 'static let serviceType = Probe.env["VULTI_PROBE_TYPE"] ?? "_vbprobe6._tcp"')])
+---
+> patch('Shared/Core/Wire.swift', [('static let serviceType = "_vultiblood._tcp"', 'static let serviceType = Probe.env["VULTI_PROBE_TYPE"] ?? "_vbprobe15._tcp"')])
+113a114,118
+> 
+> # entry 15: which address a start gave, as a short hash, so that two starts can be compared
+> s = open('Shared/Core/Tailcat.swift').read(); a = '        Log.net("tailcat: server started")\n'; assert s.count(a) == 1
+> open('Shared/Core/Tailcat.swift', 'w').write(s.replace(a, a + '        Log.net("probe: address \\(Probe.short(address))")\n'))
+> print("address hash patched")

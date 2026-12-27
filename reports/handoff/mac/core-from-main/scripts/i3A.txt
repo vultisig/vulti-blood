@@ -1,0 +1,72 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	MAC3/e13/xfer/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	blood test one
+press	Open
+wait	unlocked	10
+sleep	0.6
+nav	add
+sleep	0.6
+type	#0	codes.example
+type	#1	cody
+type	#2	Codes pass 4 d
+press	Enter setup key
+sleep	0.5
+type	#0	JBSWY3DPEHPK3PXP
+press	Add
+sleep	0.5
+press	Save
+sleep	1
+nav	back
+nav	settings
+sleep	0.6
+press	Sharing
+sleep	0.6
+toggle	Everything
+sleep	0.4
+press	Show share code
+wait	sharing	10
+savekey	MAC3/e13/xfer/share.png
+wait	shareask	40
+sleep	0.4
+tree
+press	Share
+sleep	6
+state
+tree
+press	Done
+wait	unlocked	5
+sleep	26
+tree
+press	Share
+sleep	12
+tree
+press	saved login
+sleep	0.6
+tree
+press	Update
+sleep	0.8
+waitentry	login.bridge.example	Changed by member	10
+rows
+nav	settings
+sleep	0.6
+press	Sharing
+sleep	0.8
+tree
+press	Test Mac B
+sleep	0.8
+tree
+press	Remove
+sleep	0.8
+tree
+press	Remove
+sleep	3
+tree
+sleep	12
+end

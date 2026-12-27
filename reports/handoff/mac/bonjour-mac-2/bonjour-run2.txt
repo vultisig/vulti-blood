@@ -1,0 +1,13 @@
+ok: built bonjour.tool.main -> SCRATCH/bonjour2/run2/bonjour
+ok      Blood's name is up beside Apple's responder
+ok      Apple finds Blood's
+ok      Apple reads its host and port
+ok      Apple finds the host's address
+ok      Apple hears Blood's goodbye
+ok      Blood finds Apple's
+ok      Blood hears Apple's goodbye
+ok      a name Apple has is not taken: Blood calls itself another
+ok      a name Blood has is not taken: Apple calls itself another
+ok      Apple keeps its name
+all as expected
+exit 0

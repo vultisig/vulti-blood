@@ -1,0 +1,6 @@
+p1-B 01:10:11 1 start, 1 dials, load { 3.70 3.74 3.72 }
+p1-A 01:10:19 1 start, 0 dials, load { 4.63 3.93 3.79 }
+p2-B 01:11:38 1 start, 3 dials, load { 4.07 3.94 3.80 }
+p2-A 01:11:50 1 start, 0 dials, load { 3.47 3.81 3.76 }
+p3-A 01:13:41 1 start, 0 dials, load { 3.81 3.96 3.83 }
+p3-B 01:13:51 1 start, 2 dials, load { 3.46 3.88 3.80 }

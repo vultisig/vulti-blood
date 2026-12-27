@@ -1,0 +1,37 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+tree
+waitfile	MAC3/e13/xfer/share.png	60
+dials	1
+drop	MAC3/e13/xfer/share.png
+sleep	10
+state
+tree
+press	Done
+wait	locked	5
+sleep	1
+type	#0	bridge.example
+press	Get
+sleep	1.5
+tree
+press	Edit
+sleep	0.8
+tree
+type	#1	Changed by member
+press	Save
+sleep	1
+errorsaid
+dials	1
+autodial	on
+type	#0	codes.example
+press	Get
+sleep	2
+press	Ask for code
+sleep	30
+tree
+sleep	30
+state
+shot	removed
+tree
+end

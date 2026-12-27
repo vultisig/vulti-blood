@@ -1,0 +1,14 @@
+flip-after-1: 40 handovers, 0 with a double arc, 0 with a broken arc
+flip-nohold-1: 40 handovers, 0 with a double arc, 0 with a broken arc
+flip2-after-1: 20 handovers, 0 with a double arc, 0 with a broken arc
+arc-after: pictures with a whole ring / pictures:  step 23 118/129  step 25 0/133  step 27 0/133  step 29 0/130
+arc-after-1: pictures with a whole ring / pictures:  step 23 0/130  step 25 0/130  step 27 0/131  step 29 0/129
+arc-after-2: pictures with a whole ring / pictures:  step 23 0/131  step 25 0/133  step 27 0/132  step 29 0/128
+arc-after-3: pictures with a whole ring / pictures:  step 23 0/129  step 25 0/132  step 27 0/132  step 29 0/129
+arc-nohold-1: pictures with a whole ring / pictures:  step 23 120/130  step 25 0/133  step 27 0/132  step 29 0/132
+arc-nohold-2: pictures with a whole ring / pictures:  step 23 0/130  step 25 0/133  step 27 0/133  step 29 0/130
+arc-nohold-3: pictures with a whole ring / pictures:  step 23 120/130  step 25 0/132  step 27 0/131  step 29 0/131
+arc-before: pictures with a whole ring / pictures:  step 23 0/130  step 25 0/132  step 27 0/132  step 29 0/130
+arc-before-1: pictures with a whole ring / pictures:  step 23 0/128  step 25 0/131  step 27 0/131  step 29 0/128
+arc-before-2: pictures with a whole ring / pictures:  step 23 0/129  step 25 0/132  step 27 0/131  step 29 0/130
+arc-before-3: pictures with a whole ring / pictures:  step 23 0/130  step 25 0/134  step 27 0/131  step 29 0/129

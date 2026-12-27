@@ -1,0 +1,11 @@
+  fail cases=1: blood failure: assert failed in vulti_app:app.doors_tests.a stranger is closed unread, and the helper after it is heard (app/tests/d_doors_tests.blood:132)
+  fail cases=1: blood failure: assert failed in vulti_app:app.doors_tests.an ask and its reply, twice on one connection; the second is read only after the first is answered (app/tests/d_doors_tests.blood:103)
+  fail cases=1: blood failure: assert failed in vulti_app:app.doors_tests.the SSH agent's socket comes and goes; any program of this account is let in there, with the name it gives itself (app/tests/d_doors_tests.blood:208)
+  fail cases=1: blood failure: assert failed in vulti_app:app.doors_tests.what is no frame ends its connection alone; a reply of any size arrives whole; two wait at once (app/tests/d_doors_tests.blood:155)
+listed=0 picked=283 executed=283 passed=279 failed=4 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0

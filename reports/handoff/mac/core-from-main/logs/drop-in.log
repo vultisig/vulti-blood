@@ -1,0 +1,38 @@
+build: MAC3/e13/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+gathered 181 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> MAC3/e13/vb/target/mac-arm64/libvulti_blood.a
+MAC3/e13/vb/target/mac-arm64/vb_mac.h: the same 329 functions
+built 329 functions, 8985464 bytes, sha256 74c31167fad5dfef
+xcframework successfully written out to: HOME/Dev/Vulti/worktrees/mac/first-mac-build-13/bindings/ios/VultiFFI.xcframework
+drop-in: done. To build: xcodebuild -project 'HOME/Dev/Vulti/worktrees/mac/first-mac-build-13/apple/Vulti.xcodeproj' -scheme Vulti -configuration Release -derivedDataPath <a scratch folder> ARCHS=arm64 VULTI_RUST=YES build
+drop-in: DO NOT LAUNCH what is built of this. 27 lines name the real app's identity or folders (APP-IDENTITY.md):
+Shared/Core/SharedContainer.swift:18:    static let appGroup = "group.org.vulti.app.shared"
+Shared/Core/SharedContainer.swift:20:    static let keychainService = "org.vulti.app.shared"
+Shared/Core/SharedContainer.swift:22:    static let appService = "org.vulti.app"
+Mac/BrowserService.swift:98:        ("Google/Chrome", "Google/Chrome/NativeMessagingHosts", true, false),
+Mac/BrowserService.swift:99:        ("BraveSoftware/Brave-Browser", "BraveSoftware/Brave-Browser/NativeMessagingHosts", false, false),
+Mac/BrowserService.swift:100:        ("Microsoft Edge", "Microsoft Edge/NativeMessagingHosts", false, false),
+Mac/BrowserService.swift:101:        ("Chromium", "Chromium/NativeMessagingHosts", false, false),
+Mac/BrowserService.swift:102:        ("Vivaldi", "Vivaldi/NativeMessagingHosts", false, false),
+Mac/BrowserService.swift:103:        ("Arc/User Data", "Arc/User Data/NativeMessagingHosts", false, false),
+Mac/BrowserService.swift:104:        ("Firefox", "Mozilla/NativeMessagingHosts", false, true),
+project.yml:198:        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
+project.yml:228:          - CFBundleURLName: org.vulti.otpauth
+project.yml:233:        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app
+project.yml:290:        WKCompanionAppBundleIdentifier: org.vulti.app
+project.yml:295:        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.watch
+project.yml:346:        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
+project.yml:363:        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.autofill
+project.yml:414:        VultiSharedKeychainGroup: $(AppIdentifierPrefix)org.vulti.app.shared
+project.yml:424:        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.share
+Vulti.xcodeproj/project.pbxproj:2711:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.share;
+Vulti.xcodeproj/project.pbxproj:2763:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
+Vulti.xcodeproj/project.pbxproj:2880:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.autofill;
+Vulti.xcodeproj/project.pbxproj:2952:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
+Vulti.xcodeproj/project.pbxproj:2996:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
+Vulti.xcodeproj/project.pbxproj:3083:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.share;
+Vulti.xcodeproj/project.pbxproj:3131:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
+Vulti.xcodeproj/project.pbxproj:3227:				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app;
+$E/vb/mac/swift/drop-in.sh --keep-iroh $T  36.80s user 2.81s system 404% cpu 9.797 total
+exit 0

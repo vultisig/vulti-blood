@@ -1,0 +1,11 @@
+--- iso/app/main.blood	2026-12-27 04:38:44
++++ isomend/app/main.blood	2026-12-27 05:02:52
+@@ -188,7 +188,7 @@
+             s.check_idle(ui.idle_ms() ?? (s.now - std.num.min(s.touched_at, s.now)) * 1000)
+         }
+         if !s.todo.is_empty() || std.mem.replace(mut s.rang, false) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+-        else if s.waits() { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
++        else if s.waits() || app.system.box_waits(s) { work(mut s); let _ = r.send(mut s, .Main, .Now { at: s.now }, on) }
+         else if s.ticks() && app.device.Now.seconds() != s.now { let _ = r.send(mut s, .Main, .Now { at: app.device.Now.seconds() }, on) }
+         let _ = r.with_window(.Main) { mut w => app.items.window(mut s, mut w); app.sharing.window(mut s, mut w); app.system.window(mut s, mut w) }
+         // Pictures that wait in the toolkit are the vault's.

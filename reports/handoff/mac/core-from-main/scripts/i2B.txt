@@ -1,0 +1,48 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+waitaddress	25
+waitfile	MAC3/e13/xfer/unlockm.png	45
+dials	1
+drop	MAC3/e13/xfer/unlockm.png
+wait	unlocked	30
+sleep	0.5
+state
+waitlogin	codes.example	yes	20
+waitfilehere	ten.bin	40
+filecheck	ten.bin	MAC3/e13/xfer/ten.bin
+waitssh	40
+sleep	0.4
+press	Sign once
+waitssh	15
+sleep	0.4
+press	Decline
+waitssh	15
+sleep	0.4
+press	Allow for 15 minutes
+sleep	1
+allowances	1
+waitfile	MAC3/e13/xfer/u2.png	40
+sleep	1
+press	Lock
+wait	scanning	15
+sleep	0.5
+tree
+dials	1
+drop	MAC3/e13/xfer/u2.png
+wait	unlocked,finished,failed	30
+sleep	1
+state
+tree
+sleep	2
+dials	1
+autodial	on
+press	Lock
+wait	locked	5
+waitcodeask	45
+sleep	0.5
+tree
+press	Show code
+sleep	1
+tree
+sleep	4
+end

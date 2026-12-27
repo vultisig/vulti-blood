@@ -1,0 +1,13 @@
+256 SHA256:Plo+unteVBZA8krw0282IjsStWq3gzo6TGnBoCSDnlA vulti (ED25519)
+list exit 0
+sign once: sign exit 0, 1 s, Write signature to MAC3/e13/xfer/ssh.310
+Good "file" signature for probe with ED25519 key SHA256:Plo+unteVBZA8krw0282IjsStWq3gzo6TGnBoCSDnlA
+sign once: verify exit 0
+declined: sign exit 255, 2 s, Signing MAC3/e13/xfer/ssh.31068/m failed
+allowed for 15 minutes: sign exit 0, 1 s, Write signature to MAC3/e13/xfer/ssh.310
+Good "file" signature for probe with ED25519 key SHA256:Plo+unteVBZA8krw0282IjsStWq3gzo6TGnBoCSDnlA
+allowed for 15 minutes: verify exit 0
+again, no question: sign exit 0, 0 s, Write signature to MAC3/e13/xfer/ssh.310
+Good "file" signature for probe with ED25519 key SHA256:Plo+unteVBZA8krw0282IjsStWq3gzo6TGnBoCSDnlA
+again, no question: verify exit 0
+another message with that signature: verify exit 255

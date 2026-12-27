@@ -1,0 +1,17 @@
+== s-clang
+== shell_mac
+exit 0
+== a11y_mac
+exit 0
+== metal_mac
+exit 0
+== s-tests-1
+ok listed=0 picked=37 executed=37 passed=37 failed=0 skipped=0 refused=0
+== s-tests-2
+ok listed=0 picked=73 executed=73 passed=73 failed=0 skipped=0 refused=0
+== s-std
+std-store: 384 source files sealed in a K2 sysroot at SCRATCH/std-fork
+== s-build
+ok: check
+ok: built uisec.main -> SCRATCH/vb/target/ui-secure/uisec
+-rwxr-xr-x@ 1 dev  wheel  1594834 Dec 27 02:08 SCRATCH/vb/target/ui-secure/uisec

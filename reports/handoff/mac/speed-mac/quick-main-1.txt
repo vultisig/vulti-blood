@@ -1,0 +1,18 @@
+library main, filter 'QuickStore', run 1
+before:  5:31  up 2 days, 22:58, 2 users, load averages: 2.02 2.51 2.51
+    Finished `release` profile [optimized] target(s) in 0.05s
+| Call | Rust µs | Blood µs | Blood / Rust |
+|---|--:|--:|--:|
+| QuickStore.rebuildWith, no memo yet, 1000 logins | 25531.96 | 22493.79 | 0.88 |
+| QuickStore.rebuildWith, a memo of all, 1000 logins | 25385.75 | 16257.21 | 0.64 |
+| QuickStore.get, 1000 logins | 119.91 | 16.21 | 0.14 |
+| QuickStore.find, 1000 logins | 117.65 | 14.65 | 0.12 |
+| QuickStore.toBytes, 1000 logins | 639.06 | 87.28 | 0.14 |
+| QuickStore.rebuildWith, no memo yet, 10000 logins | 264080.33 | 655605.54 | 2.48 |
+| QuickStore.rebuildWith, a memo of all, 10000 logins | 262670.83 | 465738.17 | 1.77 |
+| QuickStore.get, 10000 logins | 1189.65 | 18.48 | 0.02 |
+| QuickStore.find, 10000 logins | 1167.76 | 15.72 | 0.01 |
+| QuickStore.toBytes, 10000 logins | 7374.42 | 2559.96 | 0.35 |
+over 1: ["QuickStore.rebuildWith, no memo yet, 10000 logins 2.48", "QuickStore.rebuildWith, a memo of all, 10000 logins 1.77"]
+exit 0
+after:  5:31  up 2 days, 22:58, 2 users, load averages: 2.09 2.49 2.50

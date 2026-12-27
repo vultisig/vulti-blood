@@ -1,0 +1,420 @@
+== list1000
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.473 24.650 24.815
+work 0.333 0.537 0.592
+update 0.011 0.022 0.026
+draw 0.032 0.049 0.060
+layout 0.108 0.299 0.336
+encode 0.023 0.031 0.038
+submit 0.147 0.338 0.401
+gpu 0.383 0.448 0.454
+allocations: most in a frame 0, frames with any 0
+== list10000
+frames 660 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.477 24.708 24.733
+work 0.335 0.584 0.782
+update 0.010 0.021 0.041
+draw 0.033 0.055 0.066
+layout 0.109 0.308 0.407
+encode 0.023 0.036 0.046
+submit 0.148 0.340 0.444
+gpu 0.385 0.454 0.589
+allocations: most in a frame 0, frames with any 0
+== wheel1000
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 1 over-16.7ms 0
+interval 8.333 8.333 16.667
+judder 0.000 0.000 8.333
+latency 24.517 32.320 32.757
+work 0.454 2.689 3.784
+update 0.022 0.035 0.068
+draw 0.077 0.116 0.132
+layout 0.126 0.375 0.406
+encode 0.025 0.039 0.062
+submit 0.170 2.406 3.538
+gpu 0.411 0.627 0.642
+allocations: most in a frame 0, frames with any 0
+== push
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.338
+judder 0.000 0.000 0.004
+latency 24.847 24.899 24.905
+work 0.103 0.489 1.318
+update 0.001 0.013 0.019
+draw 0.015 0.058 0.067
+layout 0.031 0.153 0.375
+encode 0.010 0.046 0.050
+submit 0.045 0.234 0.841
+gpu 0.585 0.749 0.765
+allocations: most in a frame 6, frames with any 2
+== ring
+frames 660 lost 0 intervals 655 (display)
+over-8.3ms 2 over-16.7ms 0
+interval 8.333 8.333 16.667
+judder 0.000 0.000 8.333
+latency 32.156 32.595 40.509
+work 8.293 9.442 15.431
+update 0.001 0.004 0.006
+draw 0.000 0.000 0.008
+layout 0.002 0.011 0.061
+encode 0.001 0.006 0.007
+submit 8.290 9.436 15.418
+gpu 0.346 0.532 0.590
+allocations: most in a frame 1, frames with any 1
+== type
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.338
+judder 0.000 0.000 0.004
+latency 24.844 24.900 24.902
+work 0.095 0.236 0.255
+update 0.002 0.007 0.009
+draw 0.010 0.022 0.030
+layout 0.020 0.078 0.086
+encode 0.007 0.016 0.022
+submit 0.053 0.135 0.152
+gpu 0.397 0.456 0.462
+allocations: most in a frame 1, frames with any 4
+== resize
+frames 660 lost 659 intervals 0 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 0.000 0.000 0.000
+judder 0.000 0.000 0.000
+latency 0.000 0.000 0.000
+work 0.934 1.982 2.170
+update 0.004 0.009 0.022
+draw 0.011 0.015 0.027
+layout 0.024 0.036 0.043
+encode 0.008 0.011 0.015
+submit 0.888 1.930 2.121
+gpu 0.383 0.704 0.713
+allocations: most in a frame 0, frames with any 0
+== busy
+frames 635 lost 0 intervals 634 (display)
+over-8.3ms 6 over-16.7ms 5
+interval 8.333 8.337 58.333
+judder 0.000 41.983 50.000
+latency 30.962 32.406 41.107
+work 0.998 9.401 50.278
+update 0.002 0.011 50.009
+draw 0.000 0.000 0.009
+layout 0.006 0.021 0.080
+encode 0.004 0.008 0.021
+submit 0.960 9.125 9.452
+gpu 0.346 0.465 0.660
+allocations: most in a frame 1, frames with any 1
+== solid
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.334
+judder 0.000 0.000 0.000
+latency 32.040 32.405 32.470
+work 1.198 2.993 3.904
+update 0.005 0.021 0.024
+draw 0.013 0.059 0.065
+layout 0.044 0.258 0.316
+encode 0.009 0.038 0.045
+submit 1.124 2.922 3.703
+gpu 0.553 0.890 0.940
+allocations: most in a frame 0, frames with any 0
+== glass
+frames 660 lost 0 intervals 655 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.071 32.379 32.495
+work 1.180 2.795 3.199
+update 0.004 0.017 0.021
+draw 0.012 0.047 0.065
+layout 0.042 0.243 0.354
+encode 0.008 0.037 0.043
+submit 1.112 2.720 3.132
+gpu 0.746 1.086 1.202
+allocations: most in a frame 0, frames with any 0
+== list1000
+frames 660 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.857 24.892 24.895
+work 0.092 0.605 0.694
+update 0.001 0.017 0.020
+draw 0.010 0.053 0.057
+layout 0.029 0.262 0.390
+encode 0.006 0.035 0.050
+submit 0.041 0.330 0.437
+gpu 0.381 0.389 0.494
+allocations: most in a frame 0, frames with any 0
+== list10000
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.334
+judder 0.000 0.000 0.000
+latency 32.179 32.377 32.489
+work 0.983 1.164 1.256
+update 0.009 0.021 0.023
+draw 0.045 0.056 0.059
+layout 0.133 0.335 0.381
+encode 0.031 0.039 0.058
+submit 0.752 0.946 1.018
+gpu 0.381 0.495 0.595
+allocations: most in a frame 0, frames with any 0
+== wheel1000
+frames 660 lost 0 intervals 655 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.204 32.407 32.503
+work 1.074 1.430 1.662
+update 0.019 0.045 0.053
+draw 0.094 0.123 0.136
+layout 0.134 0.392 0.441
+encode 0.030 0.043 0.048
+submit 0.873 1.108 1.341
+gpu 0.409 0.532 0.631
+allocations: most in a frame 0, frames with any 0
+== push
+frames 660 lost 0 intervals 655 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.338
+judder 0.000 0.000 0.004
+latency 32.287 32.394 32.512
+work 0.993 1.184 1.303
+update 0.001 0.006 0.015
+draw 0.015 0.020 0.037
+layout 0.031 0.083 0.132
+encode 0.011 0.022 0.025
+submit 0.931 1.123 1.237
+gpu 0.570 0.689 0.799
+allocations: most in a frame 6, frames with any 2
+== ring
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.250 32.472 32.571
+work 0.966 1.215 1.292
+update 0.003 0.015 0.016
+draw 0.000 0.000 0.027
+layout 0.008 0.027 0.222
+encode 0.005 0.018 0.019
+submit 0.948 1.183 1.288
+gpu 0.347 0.469 0.562
+allocations: most in a frame 1, frames with any 1
+== type
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.163 32.344 32.439
+work 0.993 1.289 1.422
+update 0.008 0.020 0.026
+draw 0.040 0.052 0.054
+layout 0.082 0.256 0.341
+encode 0.030 0.041 0.058
+submit 0.822 1.090 1.181
+gpu 0.398 0.522 0.616
+allocations: most in a frame 1, frames with any 4
+== resize
+frames 661 lost 660 intervals 0 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 0.000 0.000 0.000
+judder 0.000 0.000 0.000
+latency 0.000 0.000 0.000
+work 0.804 2.300 2.392
+update 0.001 0.007 0.013
+draw 0.009 0.027 0.032
+layout 0.016 0.031 0.058
+encode 0.006 0.009 0.021
+submit 0.772 2.242 2.309
+gpu 0.381 0.583 0.699
+allocations: most in a frame 0, frames with any 0
+== busy
+frames 636 lost 0 intervals 635 (display)
+over-8.3ms 6 over-16.7ms 5
+interval 8.333 8.333 58.333
+judder 0.000 41.667 50.000
+latency 32.218 32.444 41.120
+work 0.995 8.504 50.593
+update 0.002 0.016 50.018
+draw 0.000 0.000 0.017
+layout 0.005 0.024 0.150
+encode 0.003 0.018 0.021
+submit 0.980 8.421 9.257
+gpu 0.347 0.560 0.667
+allocations: most in a frame 1, frames with any 1
+== solid
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.334
+judder 0.000 0.000 0.000
+latency 32.106 32.410 32.523
+work 1.076 1.405 1.490
+update 0.007 0.022 0.025
+draw 0.038 0.059 0.060
+layout 0.120 0.339 0.482
+encode 0.027 0.041 0.050
+submit 0.912 1.237 1.371
+gpu 0.555 0.864 0.908
+allocations: most in a frame 0, frames with any 0
+== glass
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.070 32.370 32.467
+work 1.088 1.464 1.543
+update 0.008 0.022 0.025
+draw 0.045 0.059 0.061
+layout 0.136 0.458 0.492
+encode 0.033 0.043 0.049
+submit 0.886 1.185 1.251
+gpu 0.772 1.053 1.108
+allocations: most in a frame 0, frames with any 0
+== list1000
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 1 over-16.7ms 0
+interval 8.333 8.333 16.667
+judder 0.000 0.000 8.333
+latency 32.053 32.395 33.071
+work 0.902 1.166 1.349
+update 0.005 0.018 0.021
+draw 0.025 0.055 0.067
+layout 0.083 0.371 0.445
+encode 0.017 0.039 0.045
+submit 0.691 1.064 1.275
+gpu 0.381 0.503 0.600
+allocations: most in a frame 0, frames with any 0
+== list10000
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.145 32.374 32.450
+work 1.002 1.253 1.313
+update 0.010 0.021 0.028
+draw 0.045 0.056 0.060
+layout 0.136 0.352 0.372
+encode 0.032 0.039 0.041
+submit 0.768 1.027 1.090
+gpu 0.382 0.512 0.597
+allocations: most in a frame 0, frames with any 0
+== wheel1000
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.178 32.398 32.569
+work 1.091 1.364 1.441
+update 0.022 0.044 0.053
+draw 0.098 0.121 0.137
+layout 0.142 0.369 0.428
+encode 0.032 0.043 0.067
+submit 0.838 1.111 1.238
+gpu 0.411 0.536 0.630
+allocations: most in a frame 0, frames with any 0
+== push
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 32.193 32.405 32.443
+work 0.971 1.157 1.257
+update 0.007 0.020 0.023
+draw 0.064 0.077 0.081
+layout 0.144 0.223 0.453
+encode 0.050 0.063 0.068
+submit 0.709 1.041 1.190
+gpu 0.594 0.837 0.920
+allocations: most in a frame 6, frames with any 2
+== ring
+frames 661 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.672 24.849 24.868
+work 0.156 0.312 0.747
+update 0.004 0.015 0.016
+draw 0.000 0.000 0.036
+layout 0.013 0.026 0.209
+encode 0.008 0.018 0.019
+submit 0.129 0.276 0.482
+gpu 0.348 0.354 0.382
+allocations: most in a frame 1, frames with any 1
+== type
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 1 over-16.7ms 0
+interval 8.333 8.333 16.667
+judder 0.000 0.000 8.333
+latency 32.126 32.459 32.797
+work 0.901 1.143 1.250
+update 0.007 0.020 0.023
+draw 0.038 0.051 0.053
+layout 0.077 0.247 0.264
+encode 0.028 0.036 0.041
+submit 0.757 1.067 1.213
+gpu 0.398 0.527 0.610
+allocations: most in a frame 1, frames with any 4
+== resize
+frames 659 lost 658 intervals 0 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 0.000 0.000 0.000
+judder 0.000 0.000 0.000
+latency 0.000 0.000 0.000
+work 2.336 4.664 7.432
+update 0.006 0.025 0.035
+draw 0.022 0.045 0.057
+layout 0.046 0.096 0.111
+encode 0.015 0.035 0.060
+submit 2.234 4.516 7.362
+gpu 0.674 0.725 0.765
+allocations: most in a frame 0, frames with any 0
+== busy
+frames 635 lost 0 intervals 634 (display)
+over-8.3ms 7 over-16.7ms 5
+interval 8.333 16.667 58.333
+judder 0.000 41.667 50.000
+latency 32.204 32.444 48.598
+work 0.978 9.367 50.584
+update 0.003 0.017 50.015
+draw 0.000 0.000 0.016
+layout 0.010 0.026 0.155
+encode 0.007 0.018 0.020
+submit 0.953 8.413 17.002
+gpu 0.348 0.558 0.668
+allocations: most in a frame 1, frames with any 1
+== solid
+frames 661 lost 0 intervals 656 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 31.999 32.230 32.287
+work 1.141 1.457 1.625
+update 0.010 0.022 0.024
+draw 0.051 0.061 0.068
+layout 0.153 0.470 0.489
+encode 0.035 0.041 0.049
+submit 0.882 1.178 1.341
+gpu 0.558 0.856 0.941
+allocations: most in a frame 0, frames with any 0
+== glass
+frames 660 lost 0 intervals 657 (display)
+over-8.3ms 0 over-16.7ms 0
+interval 8.333 8.333 8.333
+judder 0.000 0.000 0.000
+latency 24.716 24.835 24.853
+work 0.187 0.733 0.912
+update 0.005 0.020 0.023
+draw 0.013 0.054 0.060
+layout 0.046 0.308 0.337
+encode 0.009 0.042 0.044
+submit 0.108 0.416 0.455
+gpu 0.743 0.800 0.935
+allocations: most in a frame 0, frames with any 0

@@ -1,0 +1,6 @@
+       1  at 189280379 started, org.vulti.blood.second, Test Partner, limit 900.0 s
+2026-12-27 06:12:40.691 Vulti Blood[16391:72205577] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMP
+RESULT	0	launch: window on the screen (window server)	331.15
+[vulti] 02:12:40.790 tailcat: server did not start (tailcat status 5: no relay region was given, and choosing one is not done here)
+     188  ok   wait locked  32 ms    [locked]
+     740  ok   axout AXEnhancedUserInterface  551 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]

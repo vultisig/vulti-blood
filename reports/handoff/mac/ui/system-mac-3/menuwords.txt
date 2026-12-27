@@ -1,0 +1,28 @@
+SCRATCH/sys3/out/menuwords/Vulti.app: replacing existing signature
+  50 de
+  50 en
+  50 es
+  50 fr
+  50 it
+  50 ja
+  50 ko
+  50 nl
+  50 pl
+  50 pt-BR
+  50 zh-Hans
+written: SCRATCH/sys3/out/menu-words.tsv
+Alle einblenden: AppKit.framework/Resources/Common.loctable
+Alle einblenden: SwiftUI.framework/Resources/MainMenu.loctable
+Alle nach vorne bringen: AppKit.framework/Resources/MenuCommands.loctable
+Alle nach vorne bringen: SwiftUI.framework/Resources/MainMenu.loctable
+Alles auswählen: AppKit.framework/Resources/MenuCommands.loctable
+Alles auswählen: SwiftUI.framework/Resources/MainMenu.loctable
+Ausschneiden: AppKit.framework/Resources/MenuCommands.loctable
+Ausschneiden: AppKit.framework/Resources/NSTextViewContextMenu.loctable
+Ausschneiden: AppKit.framework/Resources/Undo.loctable
+Ausschneiden: SwiftUI.framework/Resources/MainMenu.loctable
+Im Dock ablegen: SwiftUI.framework/Resources/MainMenu.loctable
+Widerrufen: AppKit.framework/Resources/FunctionKeyNames.loctable
+Widerrufen: SwiftUI.framework/Resources/MainMenu.loctable
+Wiederholen: AppKit.framework/Resources/FunctionKeyNames.loctable
+Wiederholen: SwiftUI.framework/Resources/MainMenu.loctable

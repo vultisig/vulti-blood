@@ -1,0 +1,190 @@
+== after/typep, run 1 03:14:06 load: 2.38 2.52 3.07
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 45 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 27
+secret: 300 letters in 172 ms
+rc 0
+== after/typep --at-once, run 1 03:14:12 load: 2.48 2.54 3.07
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2521 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2517 ms
+rc 0
+== before/typep, run 1 03:14:23 load: 2.32 2.50 3.05
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 47 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 261
+secret: 300 letters in 2142 ms
+rc 0
+== before/typep --at-once, run 1 03:14:31 load: 2.27 2.48 3.04
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2522 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2512 ms
+rc 0
+== after/typep-swift, run 1 03:14:42 load: 2.08 2.44 3.01
+held: plain 300 secret 0
+plain: 300 letters in 218 ms
+held: plain 300 secret 300
+secret: 300 letters in 161 ms
+rc 0
+== after/typep, run 2 03:14:49 load: 2.07 2.43 3.01
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 6
+plain: 300 letters in 50 ms
+held: plain 300 secret 1, frames so far 7
+held: plain 300 secret 300, frames so far 28
+secret: 300 letters in 179 ms
+rc 0
+== after/typep --at-once, run 2 03:14:55 load: 1.99 2.40 2.99
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2521 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2509 ms
+rc 0
+== before/typep, run 2 03:15:06 load: 2.16 2.42 2.99
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 43 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 185
+secret: 300 letters in 1500 ms
+rc 0
+== before/typep --at-once, run 2 03:15:13 load: 2.61 2.51 3.02
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2517 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2507 ms
+rc 0
+== after/typep-swift, run 2 03:15:24 load: 2.44 2.48 3.00
+held: plain 300 secret 0
+plain: 300 letters in 219 ms
+held: plain 300 secret 300
+secret: 300 letters in 157 ms
+rc 0
+== after/typep, run 3 03:15:30 load: 2.32 2.45 2.99
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 16
+plain: 300 letters in 138 ms
+held: plain 300 secret 1, frames so far 17
+held: plain 300 secret 300, frames so far 25
+secret: 300 letters in 53 ms
+rc 0
+== after/typep --at-once, run 3 03:15:36 load: 2.12 2.40 2.96
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2529 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2516 ms
+rc 0
+== before/typep, run 3 03:15:47 load: 2.09 2.39 2.95
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 49 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 243
+secret: 300 letters in 1988 ms
+rc 0
+== before/typep --at-once, run 3 03:15:55 load: 2.00 2.36 2.94
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2538 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2508 ms
+rc 0
+== after/typep-swift, run 3 03:16:06 load: 1.92 2.34 2.92
+held: plain 300 secret 0
+plain: 300 letters in 221 ms
+held: plain 300 secret 300
+secret: 300 letters in 157 ms
+rc 0
+== after/typep, run 4 04:31:15 load: 2.18 2.87 4.22
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 48 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 29
+secret: 300 letters in 188 ms
+rc 0
+== after/typep --at-once, run 4 04:31:21 load: 2.17 2.86 4.21
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2517 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2510 ms
+rc 0
+== before/typep, run 4 04:31:32 load: 2.14 2.83 4.18
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 131
+plain: 300 letters in 1108 ms
+held: plain 300 secret 1, frames so far 133
+held: plain 300 secret 300, frames so far 359
+secret: 300 letters in 1890 ms
+rc 0
+== before/typep --at-once, run 4 04:31:40 load: 2.37 2.85 4.17
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2515 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2509 ms
+rc 0
+== after/typep-swift, run 4 04:31:51 load: 2.16 2.79 4.13
+held: plain 300 secret 0
+plain: 300 letters in 212 ms
+held: plain 300 secret 300
+secret: 300 letters in 157 ms
+rc 0
+== after/typep, run 5 04:31:58 load: 1.98 2.74 4.11
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 47 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 29
+secret: 300 letters in 197 ms
+rc 0
+== after/typep --at-once, run 5 04:32:04 load: 1.82 2.68 4.07
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2515 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2515 ms
+rc 0
+== before/typep, run 5 04:32:15 load: 1.62 2.61 4.03
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 5
+plain: 300 letters in 44 ms
+held: plain 300 secret 1, frames so far 6
+held: plain 300 secret 300, frames so far 263
+secret: 300 letters in 2151 ms
+rc 0
+== before/typep --at-once, run 5 04:32:23 load: 1.97 2.67 4.04
+held: plain 1 secret 0, frames so far 1
+held: plain 300 secret 0, frames so far 300
+plain: 300 letters in 2523 ms
+held: plain 300 secret 1, frames so far 302
+held: plain 300 secret 300, frames so far 601
+secret: 300 letters in 2511 ms
+rc 0
+== after/typep-swift, run 5 04:32:33 load: 1.76 2.59 3.99
+held: plain 300 secret 0
+plain: 300 letters in 218 ms
+held: plain 300 secret 300
+secret: 300 letters in 145 ms
+rc 0

@@ -1,0 +1,5 @@
+a notice came before any was sent (must be no): no
+its pipe has a number: yes
+one is sent: yes
+it came: yes
+it came again (must be no): no

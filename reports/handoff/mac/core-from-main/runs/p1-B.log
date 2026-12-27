@@ -1,0 +1,64 @@
+       1  at 171113597 started, com.vulti.baselineprobe6.second, Test Mac B, limit 75.0 s
+2026-12-27 01:09:53.969 Vulti Probe6[30915:70406419] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR/com.vulti.baselineprobe6.second.savedState
+     153  BUDGET iroh start 1
+RESULT	0	launch: window on the screen (window server)	1598.43
+     188  ok   wait locked  36 ms    [locked]
+     713  ok   axout AXEnhancedUserInterface  525 ms  trusted true, set -25208, windows 0 1, 15 elements  [locked]
+[vulti] 21:09:58.172 iroh: started
+    4275  ok   waitaddress 25  3562 ms  102 characters  [locked]
+    4275  ok   waitfile two.png  0 ms    [locked]
+    4275  ok   dials 1  0 ms    [locked]
+    4292  ok   drop two.png  17 ms    [working]
+    4303  BUDGET iroh dial 1 port 47823
+[vulti] 21:09:58.221 browser ready
+[vulti] 21:09:59.872 connected over iroh, 1661 ms
+[vulti] 21:09:59.873 browser cancelled
+[vulti] 21:09:59.873 -> confirmed, 151 bytes
+[vulti] 21:09:59.873 <- assigned, 354 bytes
+[vulti] 21:09:59.874 <- roster, 5716 bytes
+[vulti] 21:09:59.875 -> dealing, 1704 bytes
+[vulti] 21:09:59.876 <- dealings, 5062 bytes
+[vulti] 21:09:59.876 <- share, 425 bytes
+[vulti] 21:09:59.876 -> share, 341 bytes
+[vulti] 21:09:59.876 -> share, 344 bytes
+[vulti] 21:09:59.877 <- share, 345 bytes
+[vulti] 21:09:59.879 -> ready, 164 bytes
+[vulti] 21:09:59.886 <- vault, 18343 bytes
+[vulti] 21:09:59.886 <- done, 2390 bytes
+[vulti] 21:09:59.983 auto browser ready
+[vulti] 21:09:59.991 unlock: files levelled, 5 ms
+[vulti] 21:09:59.992 unlock: inbox taken in, 0 ms
+[vulti] 21:09:59.998 unlock start: vault opened, 6 ms
+[vulti] 21:09:59.998 unlock start: quick memo loaded, 0 ms
+[vulti] 21:10:00.051 auto browser cancelled
+[vulti] 21:10:00.057 unlock: USERice started, 65 ms
+[vulti] 21:10:00.057 auto browser ready
+    6163  ok   wait emergencyformtrue,unlocked,finished,failed  1870 ms    [emergencyformtrue]
+    7164  ok   sleep 1  1002 ms    [emergencyformtrue]
+    7165  ok   state   0 ms  screen emergencyformtrue, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencyformtrue]
+[vulti] 21:10:01.133 auto: not one of this USERice's hosts
+[vulti] 21:10:01.133 auto: connection dropped: closed
+[vulti] 21:10:10.658 <- picture_made, 42 bytes
+[vulti] 21:10:10.678 <- picture, 349602 bytes
+[vulti] 21:10:10.680 <- picture, 349602 bytes
+[vulti] 21:10:10.690 <- picture, 349602 bytes
+[vulti] 21:10:10.693 <- picture, 349602 bytes
+[vulti] 21:10:10.694 <- picture, 349602 bytes
+[vulti] 21:10:10.694 <- picture, 91229 bytes
+[vulti] 21:10:10.828 -> picture_got, 47 bytes
+[vulti] 21:10:10.829 <- picture_everywhere, 54 bytes
+   16936  ok   waitpicture 60  9771 ms    [emergencypicture]
+   17972  ok   sleep 1  1036 ms    [emergencypicture]
+   17972  ok   state   0 ms  screen emergencypicture, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two true  [emergencypicture]
+   17974  AXWindow Vulti Blood
+   17974    AXStaticText software key
+   17974     AXStaticText Your emergency key
+   17974     AXStaticText Made on Test Mac A
+   17974     AXStaticText With one of your USERices, this picture opens the vault. Keep it off your USERices.
+   17974     AXStaticText Do not proceed unless all USERices have the same key displayed here
+   17974     AXButton Save image
+   17974     AXButton Save to Files
+   17974     AXButton Check key
+   17974  ok   tree   2 ms    [emergencypicture]
+   17974  DONE
+exit 0

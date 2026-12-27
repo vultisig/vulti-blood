@@ -1,0 +1,23 @@
+--- a/mac/ui-shell/words-swift.swift
++++ b/mac/ui-shell/words-swift.swift
+@@ -2,7 +2,7 @@
+ import Foundation
+ 
+ let now = Date(timeIntervalSince1970: 1_798_286_700)
+-for back in [0.0, 7 * 3600, 200 * 86400] {
++for back in [0.0, 7 * 3600, 200 * 86400] as [Double] {
+     let d = now.addingTimeInterval(-back)
+     print(d.formatted(date: .abbreviated, time: .omitted))
+     print(d.formatted(date: .omitted, time: .shortened))
+--- a/blood/ui_shell/probe2.blood
++++ b/blood/ui_shell/probe2.blood
+@@ -209,6 +209,9 @@
+             say("a notice came before any was sent (must be no)", w.came())
+             say("its pipe has a number", w.fd() > 2)
+             say("one is sent", ui_shell.notice.post(c"org.vulti.blood.probe.codes"))
++            // macOS writes into the pipe a moment after the call.
++            let p = std.os.poll_batch(w.fd(), std.os.POLLIN)
++            let _ = std.os.Libc.poll(mut p, std.ffi.CNfds.from_u64(1), 5000) ?? 0
+             say("it came", w.came())
+             say("it came again (must be no)", w.came())
+             w.end()

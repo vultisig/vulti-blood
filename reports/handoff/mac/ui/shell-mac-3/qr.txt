@@ -1,0 +1,4 @@
+Vision finds a QR code in the picture: yes
+it says what it should: yes
+Vision finds a QR code in the picture: yes
+it says what it should: no

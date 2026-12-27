@@ -1,0 +1,19 @@
+at 0.704 s: gap on the display 708.3 ms, frames held back between 82, hand-over to display 23.0 ms
+at 0.712 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 31.6 ms
+at 1.402 s: gap on the display 83.3 ms, frames held back between 9, hand-over to display 24.4 ms
+at 1.411 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 32.7 ms
+at 2.202 s: gap on the display 50.0 ms, frames held back between 5, hand-over to display 24.4 ms
+at 2.903 s: gap on the display 200.0 ms, frames held back between 23, hand-over to display 24.3 ms
+at 2.911 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 32.9 ms
+at 3.703 s: gap on the display 175.0 ms, frames held back between 20, hand-over to display 24.2 ms
+at 3.711 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 32.8 ms
+at 4.403 s: gap on the display 83.3 ms, frames held back between 9, hand-over to display 24.3 ms
+at 4.411 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 32.4 ms
+at 5.202 s: gap on the display 50.0 ms, frames held back between 5, hand-over to display 24.4 ms
+at 5.902 s: gap on the display 200.0 ms, frames held back between 23, hand-over to display 24.3 ms
+at 5.911 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 32.6 ms
+at 5.928 s: gap on the display 16.7 ms, frames held back between 0, hand-over to display 40.1 ms
+no time 711 0
+no time 712 0
+no time 713 0
+no time 714 0

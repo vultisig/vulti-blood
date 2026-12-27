@@ -1,0 +1,14 @@
+== windows look /etc/hosts
+-- windows of pid 13314 after 6 s
+on 13314 Vulti Blood Probe |  | layer 3 575 328
+on 13314 Vulti Blood Probe |  | layer 0 600 432
+still waiting after 30 s: ended by pid
+exit 143
+== windows look-lock /etc/hosts
+-- its windows after 1.5 s
+on 13389 Vulti Blood Probe |  | layer 3 575 328
+on 13389 Vulti Blood Probe |  | layer 0 600 432
+-- after 4.5 s
+on 13389 Vulti Blood Probe |  | layer 0 600 432
+Quick Look went by itself after three seconds: look at the screen: yes
+exit 0
