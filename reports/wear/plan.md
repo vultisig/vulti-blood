@@ -1,0 +1,96 @@
+# The Wear OS app on the Blood core: the plan
+
+2026-12-27, for decisions 54, 58 and 65. An experiment: nothing ships, no cryptographer has read the ports. App: `vultisig/vulti` 3f6bfc16, `android/watch`. **No watch has run any of it.** Results: `linux.md`, once there are some.
+
+**In short:** the watch keeps no vault. Its Kotlin, screens included, stays byte for byte. Only `libvulti_ffi.so` is exchanged, for one with UniFFI's 773 symbols over the Blood core (`android/bindings`, made for the phone). arm64-v8a needs nothing new in the compiler. **armeabi-v7a waits for a target in our fork** (`vulti/android-armv7`, begun after 0.0.25 is whole; `../fork/armv7.md`).
+
+## What the app is
+
+One screen (`WatchActivity`, `WatchModel`) over the phone app's own engine files (`CosignWatch`, `Cosigner`, `WatchLink`, `Link`, `Wire`), compiled in place. The Apple Watch's twin (`../watch/plan.md`): it holds one key share, id 6 to 15, that opens nothing alone. It
+
+- joins when the phone offers it and a person says yes;
+- helps the phone unlock, and sends its piece of a one-time code. Only in front, on the wrist (the off-body sensor), unlocked, with a screen lock set, and near;
+- takes new parts after a key change with nothing asked;
+- stops when a person says so: the share is deleted and the phone told.
+
+## How it talks to its phone
+
+**Not the Wearable Data Layer: no Google Play services at all.** A Bluetooth RFCOMM socket to the paired phone (`BluetoothLink`), the watch listening while its app is in front. `WatchLink` makes byte streams of its messages, and in them runs the ordinary paired session, sealed and pinned. Nearness is Bluetooth LE: the phone advertises a one-time token, the watch measures its strength. No network: the build leaves out tailcat and iroh.
+
+## What it stores
+
+| Where | What | Sealed by |
+|---|---|---|
+| `noBackupFilesDir/cosigner/cosigner.<hash>` | JSON: the share, the part key (P-256), the owners' pins and names, the unlock challenges, the code pieces | an AES-256-GCM key of the Keystore that works only while the watch is unlocked, bound to the file's name |
+| Keystore `vulti-identity` | the P-256 identity key | StrongBox, else the TEE |
+| `noBackupFilesDir/vulti/identity-pq.bin` | the 32-byte ML-DSA seed | an AES-256-GCM key of the Keystore |
+| `SharedPreferences` `phones` | the phones' names | nothing |
+
+All of that is Kotlin and Android. **The core sees bytes and gives bytes, so nothing stored changes**; the share's bytes are checked to be the Rust's.
+
+## The calls
+
+The app's own Kotlin compiles the whole phone engine in; R8 then throws out what the watch cannot reach. `checks/wear/reach.sh` builds the app with the one rule changed that keeps all the bindings, and reads what R8 left: **22 calls of 337** (`wear/calls.txt`).
+
+| Call | When |
+|---|---|
+| `splitQr`, `readOffer` | each offer of the phone |
+| `SessionResponder()`, `.response`, `.complete` | each session; the app's identity key (`publicKey`, `sign`, `pqSeed`) is called back |
+| `SecureSession.seal`, `.open`, `.peerIdentity` | each message |
+| `cosignerFirstId`, `cosignerLastId` | joining |
+| `openEnrollPart` (the part key's `ecdh` is called back), `enrollCosigner` | joining, after a key change |
+| `KeyShare.fromBytes`, `.toBytes`, `.deviceId`, `.epoch`, `.vaultPublicKey` | each read and write of what is stored |
+| **`cosignUnlock`** | **each unlock of the phone** |
+| `newPqIdentitySeed` | the first launch |
+| `packSummary`, `packDelta`, `unpackSync` | in the channel's code; no message to or from a watch has them |
+
+The Apple Watch's 23 without `ownIdentity`, which R8 leaves out here. The Blood core has all 22.
+
+JNA looks up all 773 symbols when the app starts, so all stay exported. `wear/lib.sh` puts the 22 over Blood and gives the other 315 calls an answer of a line each: an `InternalException` that names the call. The linker then leaves out what only they need.
+
+## The two ABIs
+
+`build.gradle.kts` has `arm64-v8a` and `armeabi-v7a`, minSdk 33 (Wear OS 4), and says "Many watches run 32-bit apps only". The build stops when either library is missing.
+
+- **What decides is the watch's Android, not its processor:** a watch with a 64-bit processor and a 32-bit Wear OS takes `armeabi-v7a` alone. Google says that "many" watches are such.
+- Since 15 September 2026 Google Play wants a 64-bit library beside the 32-bit one in every new upload, and still delivers to 32-bit watches ([Android's blog](https://android-developers.googleblog.com/2026/04/get-your-wear-os-apps-ready-for-64-bit-requirement.html)). So both are needed.
+- **I found no maker's or Google's list of which model is which**, and give none. On a watch: `adb shell getprop ro.product.cpu.abilist`.
+- Google's arm64 emulator images of Wear OS 3 and 4 are 64-bit only (`ro.product.cpu.abilist32` is empty; read).
+
+## Size today
+
+The released app, built here with its own Gradle files, unsigned: APK 15,436,495 bytes, bundle 15,911,143. By part (`checks/wear/parts.py`; "deflated" is near what a download costs, and a watch gets one ABI):
+
+| Part | In the APK | Deflated |
+|---|--:|--:|
+| **`arm64-v8a/libvulti_ffi.so`, the Rust core** | **7,211,384** | **3,096,847** |
+| **`armeabi-v7a/libvulti_ffi.so`, the Rust core** | **5,249,064** | **2,891,699** |
+| the program (dex) | 2,106,216 | 921,414 |
+| words of the languages | 353,646 | 352,719 |
+| JNA, arm64-v8a / armeabi-v7a | 165,992 / 116,344 | 40,044 / 42,002 |
+| resources, profiles, a graphics library, other | 155,650 | 78,483 |
+
+**With Blood, arm64-v8a: 1,513,072 bytes, deflated 770,156** (79 % and 75 % less than the Rust). With all 337 calls it is 4,956,848 and 2,614,926. Not quite like for like: the Rust library is the one released, with every call in it.
+
+## What is run, and where
+
+| | arm64-v8a | armeabi-v7a |
+|---|---|---|
+| Android's own linker and C library | Android 13, out of Google's Wear OS 4 image | Android 13, out of Google's generic system image, which has both widths |
+| run by | qemu-user | qemu-user, processor `max` for that C library, which is built for ARMv8; `cortex-a7` for a static program, so that no newer instruction hides |
+| the Rust library, loaded so | loads, one call answers | loads, one call answers |
+| the Blood core | loads; 377,174 of the library's cases so far, 0 wrong | after the fork |
+
+Tools and their hashes: `linux.md`.
+
+## The order
+
+1. The released app, built and measured; the calls it reaches, by R8's own account.
+2. arm64-v8a: the library; the released engine's co-signer and watch tests on it (Linux); the watch's calls against the Rust, both on arm64 under qemu; broken copies; a watch and a phone across the two cores.
+3. The app itself with the Blood library, and an emulator of Wear OS if one starts here without `/dev/kvm`.
+4. armeabi-v7a, when the fork has the target: the same, and then
+   - **lengths at the C boundary**: `size_t` is 32 bits there. The Apple Watch's fault (a length in half of a 64-bit register) cannot come in that form, since ARMv7 has no such register; what can is an export that expects 64 bits and takes the next argument for its upper half, which goes wrong at every call and not now and then;
+   - **constant time**: the machine code read again for the watch's secret paths. 64-bit arithmetic is made of pairs of 32 there, 64-bit division is a library call whose time depends on its numbers.
+5. Speed and size for each ABI against the Rust for the same ABI, and an entry for the owner with what a real watch has to run.
+
+**Speed cannot be measured here.** Times under qemu say nothing about a watch. Instructions counted there are a hint, and will be called that.
