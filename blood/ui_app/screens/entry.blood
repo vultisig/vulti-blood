@@ -218,7 +218,7 @@ fn login_rows(s: App, mut v: ui.View<Msg>, editing: bool, c: app.look.Ink) {
 pub fn draw(s: App, mut v: ui.View<Msg>) {
     let c = app.look.ink(s.dark)
     v.stack("root", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), color: .Some(c.text) }), w: .Fill, h: .Fill }) { mut v =>
-        if app.system.has_foot(s) || s.own.software || !s.own.trouble.is_empty() {
+        if s.has_edge() {
             v.col("foot", ui.Box.fill()) { mut v =>
                 if s.own.software { draw_software(s, mut v, c) }
                 if !s.own.trouble.is_empty() { draw_trouble(s, mut v, c) }
