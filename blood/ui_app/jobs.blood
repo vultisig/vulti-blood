@@ -361,11 +361,7 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
         .Quick { work } => {
             let w = move work
             defer w.wipe()
-            // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
-            app.stored.agent_again()
-            let had = w.had.clone()
             let of = app.quick.rebuild(w)?
-            if of == had { app.stored.stores_again() }
             app.places.even()
             // And the system's list of passkeys and codes (UnlockedDevice.swift:793), for the window's thread to ask.
             let all: Vec<vault.entry.Entry> = []

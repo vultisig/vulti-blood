@@ -96,7 +96,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
 
 /// It is done, or refused. Then what was typed stays in its form; and where the vault has it though the disk has not,
 /// the form goes on as an edit of it, or another try would make a second one.
-fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
     s.open.keep_kept(move kept)

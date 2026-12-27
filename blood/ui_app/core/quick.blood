@@ -138,7 +138,7 @@ pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key
     let b = made(halves.view_of()[1..], w.recent, w.memo, w.unlocked)?
     still(w.unlocked)?
     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
-    if !(app.places.put(STORE, b) && app.places.put(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
     // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
     // Then it is not known what the two were made of, and the next change makes both.
     try { decoy_store(w, kept)?; now } catch { _ => [] }
@@ -154,7 +154,7 @@ fn decoy_store(w: Work, kept: [u8]) needs { app.device.Disk, app.device.Keys, ke
     // No marks of Recent: that follows the real vault.
     let none = std.bytes.Bytes.new()
     none.push_u32_le(0)
-    if !app.places.put(DECOY, made(halves.view_of()[1..], none, memo, w.unlocked)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    if !app.device.Disk.write(DECOY, made(halves.view_of()[1..], none, memo, w.unlocked)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 }
 
 /// The store out of what another device brought while this one is locked (app.brought). The memo of the open vault stays.
@@ -163,7 +163,7 @@ pub fn from_entries(entries: [u8], recent: [u8]) needs { app.device.Disk, app.de
 pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
     defer app.call.end(memo)
-    if !app.places.put(file, made(entries, recent, memo, 0)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    if !app.device.Disk.write(file, made(entries, recent, memo, 0)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 }
 
 /// Locked meanwhile: it ends here, and what it held of the logins is wiped sooner. The Swift goes on to the end
