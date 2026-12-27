@@ -80,6 +80,7 @@ fn App.add_device(mut s: App) needs { app.device.Disk, app.device.Keys, app.link
     defer std.text.zeroize(mut name)
     let decoy: Vec<u8> = if s.open.contents.decoy is .Some(d) { d.vault.clone() } else { [] }
     s.open.stored.save()?
+    s.ask_to_scan("add")
     s.stop()
     s.close()
     s.check_person(s.t("Add a device"), "", .AddDevice { name: name.clone(), decoy })

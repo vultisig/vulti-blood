@@ -4,6 +4,8 @@ namespace app
 
 /// What this device's own code on the screen is for, if another of its vault has to scan it; "": there is none.
 fn App.shows_for(s: App) -> str {
+    // The person is still asked for the check.
+    if !s.items.scans.ahead.is_empty() && s.screen is .Working { .. } && s.is_running("sharing") { return s.items.scans.ahead.clone() }
     if s.flow.turn == .Hello && s.screen == .Hosting { return "unlock" }
     // The first code alone: the second is the new device's to scan. Not with the emergency key.
     if s.sharing.adding.role == .Host && s.sharing.adding.step == .First { return "add" }
@@ -20,9 +22,23 @@ fn App.at_rest(s: App) -> bool {
     s.screen == .Locked && s.fields[GET].value.is_empty() && s.got.is_none() && !s.is_running("get")
 }
 
+/// Before the vault locks for a run whose first code the others scan ("add", "export"): what closes with it could not carry the ask any more
+/// (EmergencyModel.swift:65, AppModel.swift:3331). It ends with the run, or with the check that the person does not pass.
+pub fn App.ask_to_scan(mut s: App, what: str) needs { app.link.Link, key_shares.Vc } {
+    for _ in 0..2 {
+        if !s.items.scans.shows(what, app.link.Link.name(), s.now) { break }
+        let .Some(m) = s.items.scans.message(s.now) else { continue }
+        s.send_own([m.clone()])
+        s.each_link() { mut s => s.send_own([m.clone()]) }
+        app.auto.send_to(mut s, 0, m)
+    }
+    s.items.scans.ahead = what.clone()
+}
+
 /// In every round: this device's own ask begins or ends with its code, and another's opens the Scan page.
 fn App.pass_scans(mut s: App) needs { app.link.Link, key_shares.Vc } {
     let what = s.shows_for()
+    if what != s.items.scans.ahead || !(s.screen is .Working { .. }) { s.items.scans.ahead = "" }
     // One that ended and another that begins in one round are two messages.
     for _ in 0..2 {
         if !s.items.scans.shows(what, app.link.Link.name(), s.now) { break }

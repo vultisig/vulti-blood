@@ -161,3 +161,36 @@ test "an open vault is locked before Scan opens; no other vault's device and no 
         t.end()
     } catch { e => app.auto_tests.why(e) } }
 }
+
+test "Export and Add device say it before they lock: the open vault of the other one is locked and its Scan page comes, though every way closes; a check that is refused ends it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        for what in ["export", "add"] {
+            // A vault on two, both open for a while and linked.
+            let t = app.auto_tests.Three.new(2, true)?
+            assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+            t.pass(10)
+            assert t.a.w.s.flow.on() && t.b.w.s.flow.on() && t.b.w.s.screen == .Unlocked
+            if what == "export" { app.d_export_tests.begin(mut t.a, true, t.wire) } else { t.a.w.send(.Settings); assert t.a.w.press("Add device") == "" }
+            t.a.turn(t.wire)
+            assert !t.a.w.s.open.there() && says(t.a.w.s.items.scans, t.a.now).contains("\"for\":\"$what\"")
+            // No new way between them: what comes has come by the link that closed.
+            t.pass(4)
+            assert !t.b.w.s.open.there() && t.b.w.s.screen == .Scanning && t.b.w.s.items.scans.opened != ""
+            t.a.w.send(.Done)
+            t.pass(1)
+            assert says(t.a.w.s.items.scans, t.a.now).contains("scan_ask_end") && t.a.w.s.items.scans.ahead == ""
+            // The person says no: nothing is shown, and it is over.
+            if what == "add" {
+                std.sync.Shared.with_mutex<app.device.Soft, ()>(t.a.k, |mut k: app.device.Soft| k.yes = false)
+                t.a.w.s.items.scans = app.scan_asks.Model {}
+                provide { app.link.Wire(t.wire, "Mac A") } { t.a.w.s.ask_to_scan("add") }
+                t.a.w.s.check_person("Add a device", "", .AddDevice { name: "blood test three", decoy: [] })
+                assert says(t.a.w.s.items.scans, t.a.now).contains("\"for\":\"add\"")
+                // The answer, and the next look a second later.
+                t.pass(2)
+                assert t.a.w.s.screen == .Locked && says(t.a.w.s.items.scans, t.a.now).contains("scan_ask_end")
+            }
+            t.end()
+        }
+    } catch { e => app.auto_tests.why(e) } }
+}
