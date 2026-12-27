@@ -62,6 +62,24 @@ index d19118fe..8169ce51 100644
              defer e.wipe()
              e.edit_of = .Some(all[k].username.clone())
              e.keeps_password = true
+diff --git a/blood/ui_app/core/code_asks.blood b/blood/ui_app/core/code_asks.blood
+index 902b3239..03f1f73c 100644
+--- a/blood/ui_app/core/code_asks.blood
++++ b/blood/ui_app/core/code_asks.blood
+@@ -229,11 +229,11 @@ pub fn Model.half_came(mut m: Model, p: app.pieces.Piece, ask: str, member: str,
+         if x.id != ask { continue }
+         if x.host != p.host || x.username != p.username { return false }
+         x.wipe()
+-        x.theirs = .Some(p.totp.clone())
++        x.theirs = .Some(p.totp.twin())
+         x.piece = p.id.clone()
+         return true
+     }
+-    m.pending.push(Pending { id: ask.clone(), member_id: "", member: member.clone(), agent: agent.clone(), host: p.host.clone(), username: p.username.clone(), at: now, theirs: .Some(p.totp.clone()), piece: p.id.clone() })
++    m.pending.push(Pending { id: ask.clone(), member_id: "", member: member.clone(), agent: agent.clone(), host: p.host.clone(), username: p.username.clone(), at: now, theirs: .Some(p.totp.twin()), piece: p.id.clone() })
+     true
+ }
+ 
 diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
 index 72f1eb60..de5e28f1 100644
 --- a/blood/ui_app/core/fill.blood
@@ -200,7 +218,7 @@ index 0cef5d03..d04fc915 100644
  }
  /// The answer of a job that is still wanted.
 diff --git a/blood/ui_app/screens/add_code.blood b/blood/ui_app/screens/add_code.blood
-index 7afadee4..403d24b5 100644
+index 30487298..a1aa73bc 100644
 --- a/blood/ui_app/screens/add_code.blood
 +++ b/blood/ui_app/screens/add_code.blood
 @@ -42,13 +42,13 @@ fn drop_code(mut c: Option<vault.entry.Totp>) { if move std.mem.replace(mut c, .
@@ -321,7 +339,7 @@ index d6260380..092aef6c 100644
          if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; j.title = title; x.item = .Some(j) }
          std.text.zeroize(mut x.notes)
 diff --git a/blood/ui_app/screens/d_ssh.blood b/blood/ui_app/screens/d_ssh.blood
-index f2a85b5d..c1a4b51b 100644
+index 9bb349b3..b63dab43 100644
 --- a/blood/ui_app/screens/d_ssh.blood
 +++ b/blood/ui_app/screens/d_ssh.blood
 @@ -419,7 +419,7 @@ fn form_signer(s: app.App) -> str {
@@ -333,6 +351,15 @@ index f2a85b5d..c1a4b51b 100644
      it.fields.get_cloned(sshroot.ssh.SIGNER) ?? ""
  }
  pub fn ssh_signs(s: app.App) -> bool { !form_signer(s).is_empty() }
+@@ -486,7 +486,7 @@ fn new_key(mut s: app.App, two: bool) needs { app.device.Keys, app.link.Link, ke
+ /// The key of an item that is in this device's hardware: it goes with the item. Asked before the item is deleted.
+ pub fn ssh_here(s: app.App, id: str) -> Option<Vec<u8>> {
+     let i = s.entry(id)?
+-    let it = s.open.contents.entries[i].item?
++    let .Some(it) = s.open.contents.entries[i].item else { return .None }
+     if it.kind != item.SSH || !signs_here(s, it) { return .None }
+     app.ssh.blob_of(it.fields.get_cloned("public_key")?)
+ }
 diff --git a/blood/ui_app/screens/d_work.blood b/blood/ui_app/screens/d_work.blood
 index 4679a357..47b3e88e 100644
 --- a/blood/ui_app/screens/d_work.blood
@@ -405,10 +432,10 @@ index 4679a357..47b3e88e 100644
              with.push(p.clone())
              let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(e.host, with) }
 diff --git a/blood/ui_app/screens/files.blood b/blood/ui_app/screens/files.blood
-index b1ed71fa..8160742d 100644
+index 52b216f7..362221a7 100644
 --- a/blood/ui_app/screens/files.blood
 +++ b/blood/ui_app/screens/files.blood
-@@ -138,7 +138,7 @@ fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" }
+@@ -140,7 +140,7 @@ fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" }
  
  fn edit_file(mut s: App) {
      let .Some(i) = s.file_page() else { return }
@@ -417,7 +444,7 @@ index b1ed71fa..8160742d 100644
      defer app.session.wipe_entry(mut e)
      let .Some(f) = e.file else { return }
      s.close_form()
-@@ -159,7 +159,7 @@ fn save_file(mut s: App, id: str) {
+@@ -161,7 +161,7 @@ fn save_file(mut s: App, id: str) {
  /// `VaultFiles.edited`: the label and the notes, nothing else.
  fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
      let .Some(i) = s.entry(id) else { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
@@ -426,7 +453,7 @@ index b1ed71fa..8160742d 100644
      defer app.session.wipe_entry(mut e)
      let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
      let g = f
-@@ -171,7 +171,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
+@@ -173,7 +173,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
      e.file = .Some(g)
      std.text.zeroize(mut e.notes)
      e.notes = s.typed[NOTES].text()
@@ -435,7 +462,7 @@ index b1ed71fa..8160742d 100644
  }
  
  /// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
-@@ -184,7 +184,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
+@@ -186,7 +186,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
          // Closed meanwhile: it is as if nothing was picked.
          if !s.waits_for_file() { let d = move data; d.zeroize(); app.blobs.remove(blob_id); return }
          s.items.draft = move data
@@ -444,7 +471,7 @@ index b1ed71fa..8160742d 100644
          return
      }
      try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
-@@ -193,7 +193,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
+@@ -195,7 +195,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
      let here = s.waits_for_file()
      file_back(mut s, move data)
      let id = e.id.clone()
@@ -467,7 +494,7 @@ index bdd6d906..0e361517 100644
      }
      if p.retire { return [p.username.clone(), s.t("Asked to retire: no longer used")] }
 diff --git a/blood/ui_app/screens/import_codes.blood b/blood/ui_app/screens/import_codes.blood
-index 61badc5a..bfdd2470 100644
+index 23e4e20e..d5d7d5ad 100644
 --- a/blood/ui_app/screens/import_codes.blood
 +++ b/blood/ui_app/screens/import_codes.blood
 @@ -155,7 +155,7 @@ fn save_codes(mut s: App, turn: u64, save: bool, move plan: Vec<Place>, fault: O
@@ -480,7 +507,7 @@ index 61badc5a..bfdd2470 100644
                  e.totp = .Some(code.clone())
                  all.push(move e)
 diff --git a/blood/ui_app/screens/items.blood b/blood/ui_app/screens/items.blood
-index 5d5d66a1..51f4dab5 100644
+index fed83aa4..1e18e1b2 100644
 --- a/blood/ui_app/screens/items.blood
 +++ b/blood/ui_app/screens/items.blood
 @@ -39,7 +39,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
@@ -491,9 +518,25 @@ index 5d5d66a1..51f4dab5 100644
 +            for f in k.fields { if it.fields.contains(f.key) { some = true } }
              if some {
                  titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
-                     for f in k.fields {
+                     let first = true
+@@ -254,12 +254,12 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
+ /// The network the sheet is for: an entry's, or "" the one that Get found (`FoundItemView.wifi`, RootView.swift:1450). SECRET.
+ /// The caller wipes it (`wipe_item`): the password is in it.
+ fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
+-    if !id.is_empty() { let i = s.entry(id)?; return s.open.contents.entries[i].item.clone() }
++    if !id.is_empty() { let i = s.entry(id)?; if s.open.contents.entries[i].item is .Some(it) { return .Some(it.twin()) }; return .None }
+     let n = s.found()?
+-    let all = s.got?
++    let .Some(all) = s.got else { return .None }
+     if all[n].kind != item.WIFI { return .None }
+     let it = vault.entry.Item { kind: item.WIFI, title: all[n].site.clone(), fields: std.BTreeMap.new(), folder: "" }
+-    for p in all[n].fields { let _ = it.fields.insert(p.0.clone(), p.1.clone()) }
++    for p in all[n].fields { let _ = it.fields.insert(p.0.clone(), vault.text.own(p.1)) }
+     .Some(move it)
+ }
+ 
 diff --git a/blood/ui_app/state.blood b/blood/ui_app/state.blood
-index 62cfd953..33173354 100644
+index 3f750a40..5b19122f 100644
 --- a/blood/ui_app/state.blood
 +++ b/blood/ui_app/state.blood
 @@ -836,7 +836,7 @@ pub fn App.can_save(s: App) -> bool {
@@ -536,8 +579,16 @@ index 62cfd953..33173354 100644
          }
          s.fields[SITE].set(it.title)
          s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
+@@ -1267,6 +1271,6 @@ fn edit(mut s: App) {
+     s.quick = e.quick
+     s.label = e.label.clone()
+     if e.second_factor is .Some(f) { s.factor = f.method.clone(); s.fields[FACTOR].set(f.detail) }
+-    s.totp = e.totp.clone()
++    s.totp = if e.totp is .Some(t) { .Some(t.twin()) } else { .None }
+     s.sheet = .Login { id: e.id.clone() }
+ }
 diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
-index a1ff7d69..a1f3821d 100644
+index a1ff7d69..c107e895 100644
 --- a/blood/ui_app/work.blood
 +++ b/blood/ui_app/work.blood
 @@ -272,10 +272,10 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
@@ -576,7 +627,7 @@ index a1ff7d69..a1f3821d 100644
 +        e.notes = vault.text.own(notes)
          e.quick = s.quick
 -        e.totp = s.totp.clone()
-+        if std.mem.replace(mut e.totp, s.totp.clone()) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
++        if std.mem.replace(mut e.totp, if s.totp is .Some(t) { .Some(t.twin()) } else { .None }) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
          if e.host != before.host || !s.untouched(ALTERNATE, std.text.join(before.alt_hosts, ", ")) { e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host) }
          let (a, b) = (app.session.frame(before), app.session.frame(e))
          defer a.zeroize()
@@ -590,10 +641,10 @@ index a1ff7d69..a1f3821d 100644
  
  /// The full login address when there is one: Site is where the login is.
 diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
-index 16c77b7d..ce607894 100644
+index d5724be9..1a04ed93 100644
 --- a/blood/ui_app/work_items.blood
 +++ b/blood/ui_app/work_items.blood
-@@ -102,7 +102,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
+@@ -104,7 +104,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
      }
      let e = vault.entry.Entry {}
      defer app.session.wipe_entry(mut e)
@@ -602,24 +653,7 @@ index 16c77b7d..ce607894 100644
      else {
          if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
          e.id = new_id()?
-@@ -114,21 +114,25 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
-     for f in 0..k.fields.len() {
-         if ITEM + f >= TYPED { break }
-         let v = s.typed[ITEM + f].text()
--        if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
-+        let old = it.fields.remove(k.fields[f].key)
-+        if move old is .Some(o) { let x = o; std.text.zeroize(mut x) }
-+        if !v.is_empty() { it.fields.insert(k.fields[f].key.clone(), v) }
-     }
-     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
-     // The network of a card is told by its number, unless it was chosen.
-     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
--        if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
-+        let number = it.fields.get_cloned("number") ?? ""
-+        defer std.text.zeroize(mut number)
-+        if item.card_network(number) is .Some(n) { it.fields.insert("network", n) }
-     }
-     app.system.ssh_saves(mut s, mut it)
+@@ -131,10 +131,10 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
      e.item = .Some(it)
      std.text.zeroize(mut e.notes)
      e.notes = s.typed[NOTES].text()
@@ -632,7 +666,7 @@ index 16c77b7d..ce607894 100644
  }
  
  /// The Edit of a note that somebody shared (`editSharedNoteLocked`): the note as edited goes to them, by its id, with what changed.
-@@ -143,7 +147,7 @@ fn send_note(mut s: App) needs { key_shares.Vc } fails { app.call.Fault } {
+@@ -149,7 +149,7 @@ fn send_note(mut s: App) needs { key_shares.Vc } fails { app.call.Fault } {
      // Nothing changed: the form is done with.
      if changes.is_empty() { s.close_form(); return }
      let it = vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: "" }
@@ -641,7 +675,7 @@ index 16c77b7d..ce607894 100644
      s.keep_locked(move e, [])
  }
  
-@@ -280,7 +284,7 @@ fn folder_of(e: vault.entry.Entry) -> Option<str> {
+@@ -286,7 +286,7 @@ fn folder_of(e: vault.entry.Entry) -> Option<str> {
  
  /// `FileTree.placed`, as a change made now. The caller wipes it.
  fn placed(e: vault.entry.Entry, folder: str, now: u64) -> vault.entry.Entry {
@@ -650,7 +684,7 @@ index 16c77b7d..ce607894 100644
      x.updated_at = std.num.max(now, e.updated_at + 1)
      if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = folder.clone(); x.file = .Some(g) }
      else if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; if j.kind == item.NOTE { j.folder = folder.clone() }; x.item = .Some(j) }
-@@ -305,10 +309,10 @@ fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str>
+@@ -311,10 +311,10 @@ fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str>
  
  fn retire(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
      let .Some(i) = s.entry(id) else { return }
@@ -663,34 +697,3 @@ index 16c77b7d..ce607894 100644
  }
  
  /// Where Open site and Change password on site go (`openSiteUrl`); none for a login with no site.
-diff --git a/mac/blood-ffi/entries.blood b/mac/blood-ffi/entries.blood
-index f565d0a8..3850a984 100644
---- a/mac/blood-ffi/entries.blood
-+++ b/mac/blood-ffi/entries.blood
-@@ -140,11 +140,11 @@ pub fn vb_mac_pending_password(saved: [u8], keeps_password: u64, saved_at: u64,
-     let first: Option<u64> = .None
-     let earlier: Option<u64> = .None
-     for _ in 0..n {
--        let .Some(p) = i.text() else { return NONE }
-+        let .Some(p) = i.secret() else { return NONE }
-         defer std.text.zeroize(mut p)
-         let .Some(at) = i.u64() else { return NONE }
-         if first.is_none() { first = .Some(at) }
--        if earlier.is_none() && std.bytes.eq(std.bytes.of_str(p), saved) { earlier = .Some(at) }
-+        if earlier.is_none() && std.bytes.eq(p, saved) { earlier = .Some(at) }
-     }
-     if !i.done() { return NONE }
-     let b = std.bytes.Bytes.new()
-diff --git a/mac/blood-ffi/imports.blood b/mac/blood-ffi/imports.blood
-index 2a9a7bdd..b91b12c0 100644
---- a/mac/blood-ffi/imports.blood
-+++ b/mac/blood-ffi/imports.blood
-@@ -370,7 +370,7 @@ pub fn vb_mac_import_not_in(existing: [u8], fresh: [u8], mut out: [u8]) -> i32 {
- /// `new_login`: the code is a frame, as `Entry.totp`.
- @export("vb_mac_new_login")
- pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 {
--    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), text(password), text(notes), text(page)) else { return NONE }
-+    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), vault.text.of_bytes(password), vault.text.of_bytes(notes), text(page)) else { return NONE }
-     let e = vault.entry.Entry {}
-     e.password = p
-     e.notes = m
