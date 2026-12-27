@@ -11,7 +11,7 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 5, 6 A vault made on two or three devices | built, host and guest. Missing: "The picture on every device" after two; the key is offered as a code there |
 | 154-162 Devices | built: the list, Add device in a vault of one, two and three, by the other device or the emergency key; Replace device; a device left behind comes back; "SSH keys for two devices will stop working"; rename on one, two and three. Missing: "<host> will refresh its key" (`Repin`), the watch |
 | 163-168 Sync | the link after an unlock, to one device or two. **Automatic sync** (`core/auto`, `core/beside`, `core/brought`): built for a vault's own devices: two open ones are linked; an open one brings a locked one what Get finds, counts and lists what it has not seen, and takes in its saves; two locked ones carry each other's saves, files and records, and what a third has not seen, used or done. Missing: see "Automatic sync" |
-| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Also what a locked device tells of a login used on it. Missing: the devices tried in vain with their last try |
+| 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Also what a locked device tells of a login used on it. And the devices dialled in vain, each with what became of the last try, and what to do about it |
 | 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
 | 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
 | 143, 144, 150, 151 Sharing, the owner's pages | built: Settings' row, the pane with Everything and each kind, a kind's list, a member's page with its own choice, Remove; "Shared" on an entry's page and row. Missing: other accounts on this Mac (149), the row's menu and the "shared" pill over the list |
@@ -49,7 +49,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 |---|---|
 | App tests, all groups | 282 of 282 fast on `e8a8b71f`, and the 6 slow ones, each alone in a release build: 25 to 97 s with the compiling. Restoring a vault takes less than before: its pictures are 256 wide now, not 512 |
 | Three devices as three programs (`trio.sh`): made on three, two and a third, renamed; an unlock after each | 169 lines, 0 wrong |
-| `walk.sh`, `pair.sh`, `trio.sh` | on `e8a8b71f`: 488 good and the 2 known; 185 of 185; 169 of 169. Pair and trio over the local network too (loopback alone) |
+| `walk.sh`, `pair.sh`, `trio.sh` | on `e8a8b71f`: 488 good and the 2 known; 185 of 185; 169 of 169; and on `6515c2f6` 489 of 489, 185, 169. The 7 slow tests on `1d0d6df2`: all good. Pair and trio over the local network too (loopback alone) |
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 | Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
@@ -60,6 +60,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 | A member in automatic sync | 3 tests (`member_tests`): at an open device, at a locked one, with a wrong key; what it says in the name of a device of the vault changes nothing, and nothing for those goes to it; 12 of 12 |
 
 | This device as a member | 3 tests (`joined_tests`) and 2 (`with_me_tests`): two apps in one program, each with its own disk and keys; 12 of 12 and 11 of 11 broken copies caught. No Swift app has shared with it: entry `screens-c-share.md`, section 2 |
+| The devices dialled in vain | 3 tests (`tries_tests`): three devices, each end of a try; 7 of 7 broken copies |
 | "Send code…" | 1 test (`share_host_tests`): the code goes once to the system's menu, at the button; 3 of 3 |
 | The system's panels and Trash | the tests of backup, import, export and the key's files, by `app.host`; 4 of 4. Not run on a Mac |
 
