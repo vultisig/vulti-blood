@@ -467,6 +467,11 @@ anywhere.
     (3) Rows: right-click a file, a folder and a note (Move to, Rename,
     Delete); drag a file onto a folder and back up.
     (4) Dates: an ID's date by the system's field, keyboard and mouse.
+49. **Where the 173 MB go** (main `7de12f54` or later; `ui/system.md`
+    section 4): `parts <metallib> floor`. It asks what is still open: a
+    64x64 picture, a smaller queue, frames without a render pass, the
+    queue dropped after each frame (average and cost), CPU-drawn layers.
+    Type-checked only in the cloud: a compile error is a result. Short.
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with
