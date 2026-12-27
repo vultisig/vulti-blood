@@ -445,3 +445,24 @@ worth it" (read as: if it cannot beat it, the port is not worth it).
 - What is known to lose today: memory while drawing (about 173 MB and
   more against about 18).
 
+## 46. Motion: make the app come alive (27 Dec, about 07:10 UTC)
+
+The owner: "if it's a permanent cost, we should make the most of it with
+a tonne of nice screen-to-screen animations and more, make the app come
+alive".
+
+- Yes to motion between screens and on a person's action (push, sheet,
+  a row opening into its page, reveal, copy, lock and unlock, the list
+  re-ordering): the driver's memory is held during such a burst anyway,
+  so it costs nothing more.
+- The coordinator's limit, told to the owner: the cost is NOT permanent,
+  it is held only while frames are sent. So nothing moves while the app
+  is at rest (no ambient or looping motion through Metal), or the memory
+  and the processor's time of decision 45 are lost. What must tick at
+  rest is macOS's own (Core Animation).
+- Reduce Motion is obeyed; every motion keeps the late-frame bar of
+  decision 40; a difference from the Swift's motion is listed in
+  visual-differences.md as wanted.
+- Order: the toolkit's part now (render is waiting for the Mac); the
+  app's part after the 221 rows.
+
