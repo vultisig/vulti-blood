@@ -27,15 +27,16 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 131 A new code and key, on one device | built: Settings, Backup and export. The keys are made with the one the vault was opened with (`core/renew`), shown and checked on the setup's own screens, and saved only then; the vault opens again by the new code |
 | Export emergency key, two and three devices (part of 125 and 173) | built (`core/export`, `screens/d_export`): the form (a picture, or a code with a passphrase), a code for each other device, the key on every one that took part, the check on a vault of two, the name of one that did not confirm. A picture is made on the host alone until 130 is here: the others say so, in the Swift's words |
 | 137 New keys in the decoy | built for both: the same steps and screens, nothing saved, a key that opens nothing |
+| 149 Other accounts on this Mac | built, over the shell's `ui_shell.shared.Folder` (`core/accounts`, `screens/d_accounts`): this account's card, the others in Sharing with Share, the package and the shared files for each, what an account says that it took, its saves into the vault, the offer on the other account's home with Use and Not now, a changed package opened under the next Get's check, and leaving when it was removed. A file counts by the account that owns it, its size and that it is no link, as in SharedFolder.swift. The folder is this app's own, `/Users/Shared/Vulti Blood Screens`. Run between two played accounts over real files on Linux; no two real accounts have met, and no Swift app was on the other side |
 | 16, 174 A watch | not on a Mac: the Swift's `platform.watch` is nil there (CosignerModel.swift 28, 95), so none is asked at an unlock and none is offered. A test holds it |
 
 ## The count
 
-56 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 91, 104, 107-111, 114, 131, 172, 173, 175-207, 211, 213-221; and 16 and 174, which a Mac does not have. "Built" is: the code is there and its tests pass on Linux.
+57 rows of the 221 (`reports/handoff/mac/baseline-features.md`): 91, 104, 107-111, 114, 131, 149, 172, 173, 175-207, 211, 213-221; and 16 and 174, which a Mac does not have. "Built" is: the code is there and its tests pass on Linux.
 
 | | Rows | Number |
 |---|---|---|
-| Built | 91, 104, 114, 131, 172, 173, 175-207, 211, 213, 215-218, 220, 221 | 47 |
+| Built | 91, 104, 114, 131, 149, 172, 173, 175-207, 211, 213, 215-218, 220, 221 | 48 |
 | Not offered on a Mac | 16, 174 | 2 |
 | In part | 107-111, 219 | 6 |
 | Not begun | 214 | 1 |

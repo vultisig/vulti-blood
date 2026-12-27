@@ -97,14 +97,14 @@ it starts in any bundle~app/core/own_name.blood~s/{ i == ID }/{ true }/~no name 
 a stranger at the door~shell/ui_shell/door.blood~s/if d.check.allows(raw) {/if true {/~a stranger is closed unread
 a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes { fail_with("Cancelled") }/else if false { fail_with("Cancelled") }/~a check that is refused
 no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check
-two checks at once~app/screens/d_work.blood~s/if s.system.looking != 0 || s.system.held.is_empty()/if s.system.held.is_empty()/~one check at a time
+two checks at once~app/screens/d_work.blood~s/^    if s.system.looking != 0 { return }$//~one check at a time
 a save after the lock~app/screens/d_work.blood~s/if !open { return fail_with("Not saved") }//~a lock while the person
 a card's PIN is told~app/screens/d_browser.blood~s/cvv: it.fields.get_cloned("cvv")/cvv: it.fields.get_cloned("pin")/~each after one check
 a passkey, item or retired login is edited~app/screens/d_browser.blood~s/if e.deleted || e.retired_at != 0 || e.file.is_some() || e.item.is_some() || e.passkey.is_some() { continue }//~which logins a page changes
 a page of a look-alike host~app/screens/d_browser.blood~s/if (sites.rules.site_of_login(at) ?? "") != key { continue }/if !at.contains(key) { continue }/~which logins a page changes
 the code's secret goes out~app/screens/d_browser.blood~s/o.text("code", c.text)/o.text("code", t.secret)/~a login for the page
 a second frame before the answer~app/screens/d_sockets.blood~s/let rests = lines\[i\].ask != 0 \&\& lines\[i\].out.is_empty()/let rests = false/; s/if l.ask != 0 { return .Open }//~the second is read only after
-a frame of any length~app/screens/d_sockets.blood~s/if all > 4 + MOST { return .Gone }//~what is no frame
+a frame of any length~app/screens/d_sockets.blood~s/else { n <= MOST } }/else { true } }/~what is no frame
 a page's text as a reason~app/screens/d_browser.blood~s/if why == k { r.reason/if !why.is_empty() { r.reason/~each request
 the sheet comes up without end~app/screens/d_agent.blood~s/^const MOST_CLOSED: u64 = 3/const MOST_CLOSED: u64 = 300/~after three sheets
 a forward window for a question counts as the person's~app/screens/d_agent.blood~s/if s.system.asking.is_none() { s.system.closed.times = 0 }/s.system.closed.times = 0/~after three sheets
@@ -125,7 +125,7 @@ an SSH signature with nobody asked~app/screens/d_ssh.blood~s/if !app.device.Keys
 another device's signature with nobody asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Cosigned/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together
 the asker's person is not asked~app/screens/d_ssh.blood~/let no: SshAnswer = .Begun/,+1s/if !app.device.Keys.person(reason) { return no }//~two devices sign together
 Sign once allows 15 minutes~app/screens/d_ssh.blood~s/keep: how == .Allow/keep: true/~two devices sign together
-an allowance outlives the lock~app/groups/system.blood~s/; end_all_allowed(mut s) }/ }/~allowed for 15 minutes
+an allowance outlives the lock~app/groups/system.blood~s/ end_all_allowed(mut s); close_bots/ close_bots/~allowed for 15 minutes
 an allowance has no end~app/screens/d_ssh.blood~s/a.until <= now/false/~allowed for 15 minutes
 an allowance for one device is for all~app/screens/d_ssh.blood~s/a.from != ask.from ||//~allowed for 15 minutes
 an ask is answered too late~app/screens/d_ssh.blood~s/ || s.now >= ask.at + ASK_FOR//~two devices sign together
@@ -203,7 +203,7 @@ helpers: a refused save is told as saved~app/screens/d_work.blood~/^pub fn saved
 helpers: a second ask does not wait for the first one's change~app/screens/d_work.blood~s/^    while !s.saving() {$/    while true {/; s/^    if s.saving() { return }$//~a helper's change is saved beside
 helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe()/x.wipe()/~a helper's change is saved beside
 helpers: no turn comes for what waited~app/screens/d_work.blood~s/s.system.turned != s.open.version || //~a helper's change is saved beside
-helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
+helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. } || then is .TakenIn { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
 bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
 bots: an end that was refused is tried at once and for ever~app/screens/d_bots.blood~s/!late.is_empty() \&\& s.now >= s.system.bots.late_at/!late.is_empty()/~the person ticks and allows
 agent: Esc in the times closes the sheet~app/screens/d_agent.blood~s/^                v.key(.Escape, ui.Mods {}, .System { msg: .PickMinutes { open: false } })$//~the agent's two sheets
@@ -264,7 +264,7 @@ activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^ 
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
 listed: the system's list is never made~app/jobs.blood~s/=> s.ask(.App, move list, .System { wanted: .Nothing }),/=> app.host.spent(move list),/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
-listed: a site's logins are one already~app/core/fill.blood~s/    for l in code_logins(entries) { logins.push/    for l in listed_codes(entries, []) { logins.push/~the system's list is made
+listed: a site's logins are one already~app/core/fill.blood~s/for l in move code_logins(entries) {/for l in move listed_codes(entries, []) {/~the system's list is made
 help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$//~the help's file
 help: it is fetched again and again~app/screens/d_docs.blood~s/^    if s.system.about.loading { return }$//~the help's file
 help: a reply that does not read is told over the copy~app/screens/d_docs.blood~s/else if s.system.about.doc.is_none() {/else {/~the help's file
@@ -332,7 +332,7 @@ an empty page of waiting saves stays~app/state.blood~/s.path\[0\] == .Held { s.p
 a settled save tells the password's age wrong~app/core/session.blood~s/3 => .New, _ => .Same/_ => .Same/~saves that wait are told
 an edit tells what it does not set~app/screens/held.blood~s/if p.changes.contains("note_line")/if true/~what a save that waits says
 a long note is shown whole~app/screens/held.blood~s/if n == HELD_CHARS ||/if/~what a save that waits says
-a change: what touches the vault does not wait~app/work.blood~s/^        if s.saving() .*continue }$//~a save beside the window
+a change: what touches the vault does not wait~app/work.blood~s/^        if s.own.wait || (s.saving() .*continue }$//~a save beside the window
 a change: other answers do not wait~app/jobs.blood~s/^        if s.saving() \&\& !answer.beside() .*$//~a save and a form
 a change: an item's key goes though the item stayed~app/saves.blood~s/if fault.is_none() { app.system.ssh_gone/if true { app.system.ssh_gone/~a save and a form
 a change: Lock writes no Recent~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/()/~Lock writes last
@@ -346,6 +346,27 @@ times: Get's store tells that the vault was opened~app/jobs.blood~s/^           
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
 sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
 at rest: the locked device's activity is never read~app/work.blood~s/{ s.waits() || app.system.box_waits(s) }/{ s.waits() }/~a window at rest after an unlock
+accounts: a file of anybody counts~app/core/accounts.blood~s/if owner == from { return .Some(move bytes) }/if from != 0 { return .Some(move bytes) }/~a card of an account
+accounts: a card of another account's number is listed~app/core/accounts.blood~s/ || m.num("uid")? != id.to_u64()//~a card of an account
+accounts: a key that is none is shared with~app/core/accounts.blood~s/ || !app.share.is_key(key) { return .None }/ { return .None }/~a card of an account
+accounts: any account's save is taken in~app/core/accounts.blood~s/if ours \&\& !bytes.is_empty()/if !bytes.is_empty()/~what the account saves goes
+accounts: a save of any size is taken in~app/core/accounts.blood~s/ \&\& bytes.len() <= app.share.SAVE_MOST//~what the account saves goes
+accounts: a hidden file in the inbox is read~app/core/accounts.blood~s/ || n.starts_with(".") { continue }/ { continue }/~what the account saves goes
+accounts: what was taken in stays in the inbox~app/saves.blood~s/if fault.is_none() { app.accounts.taken_in(paths) }/()/~what the account saves goes
+accounts: the notes stay in the inbox~app/core/accounts.blood~s/if p.ends_with(".bin") { remove(.*$/ } }/~what the account saves goes
+accounts: a package under another vault's mark is taken~app/core/accounts.blood~s/if app.auto.mark_of(p.vault) != o.mark { fail .*$//~a package counts from its owner
+accounts: the owner of the file is not kept~app/core/accounts.blood~s/own, .Some(o.owner.to_u64()))/own, .None)/~an account of this Mac
+accounts: Use asks nobody~app/screens/d_accounts.blood~s/if !app.device.Keys.person(reason) { return .Used.*$//~an account of this Mac
+accounts: this account's own vault is offered~app/core/accounts.blood~s/!is_mark(mark) || mark == own/!is_mark(mark)/~a package counts from its owner
+accounts: the owner is not told what was taken~app/core/accounts.blood~s/if took is .Ok(true) { write_seen(s.mark, seq, now) }//~an account of this Mac
+accounts: one that was removed keeps its package~app/core/accounts.blood~s/if !there.contains(id) { remove_member(id, k.mark, mine) }//~an account of this Mac
+accounts: one that was removed goes on~app/work.blood~s/if app.system.left_if_removed(mut s) { return }//~an account of this Mac
+accounts: sharing again leaves the word that it ended~app/core/accounts.blood~s/^fn clear_removed(.*$/fn clear_removed(_id: u32, _mark: str, _mine: u32) needs { app.device.Disk } { }/~an account of this Mac
+accounts: a package is written at every look~app/core/accounts.blood~s/if has_package(id, k.mark, mine) \&\& sent == digest/if false/~an account of this Mac
+accounts: a time to come is believed~app/screens/d_accounts.blood~s/let at = std.num.min(x.1, now)/let at = x.1/~an account of this Mac
+accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/if !want.contains(n) { remove("$folder\/$n") }//~a shared file is read where
+accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
+accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

@@ -306,13 +306,19 @@ pub struct Packed { n: u64, seq: u64, sealed: Vec<u8>, digest: str, blobs: Vec<s
 
 /// `after`: the number of the package it holds; this one's is above it.
 pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    let p = pack_from(mut s, n, m, after, app.link.Link.name())?
+    p.entries = app.shares.entries_frame(s.open.contents.entries)
+    p
+}
+/// The same without the entries; `from`: who shares it.
+pub fn pack_from(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64, from: str) -> Pack needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
     let seq = std.num.max(s.now, std.num.max(s.sharing.share_seq, after) + 1)
     s.sharing.share_seq = seq
     let head = std.bytes.Bytes.new()
     mac.wire.put_bytes(mut head, app.stored.blob_of_vault(s.open.stored.vault)?)
     head.push_u32_le(s.open.stored.roster.len().to_u32())
     for r in s.open.stored.roster { head.push_byte(r.0); mac.wire.put_bytes(mut head, r.1) }
-    mac.wire.put_text(mut head, app.link.Link.name())
+    mac.wire.put_text(mut head, from)
     mac.wire.put_text(mut head, m.id)
     head.push_u64_le(seq)
     let version = s.log_version()
@@ -323,7 +329,7 @@ pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack n
     for k in app.inbox.peers() { if keys.len() < 8 && !keys.contains(k) { keys.push(k.clone()) } }
     tail.push_u32_le(keys.len().to_u32())
     for k in keys { mac.wire.put_bytes(mut tail, k) }
-    Pack { n, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries), member: m.id.clone(), key: m.key.clone(), now: s.now, ranges: s.system.breach.ranges.clone(), head, tail, version, seq }
+    Pack { n, state: app.shares.state(s.open), entries: std.bytes.Bytes.new(), member: m.id.clone(), key: m.key.clone(), now: s.now, ranges: s.system.breach.ranges.clone(), head, tail, version, seq }
 }
 
 /// On a job's thread.

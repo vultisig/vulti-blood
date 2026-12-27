@@ -75,7 +75,7 @@ pub fn tend_shared_file(mut s: App) needs { app.device.Disk } {
         if !s.items.here.is_empty() { leave_file(mut s) }
         return
     }
-    let here = if app.member.has_blob(f.blob) { f.blob.clone() } else { "" }
+    let here = if app.member.has_file(s.sharing.ship, f.blob) { f.blob.clone() } else { "" }
     if here != s.items.here { s.items.here = here; s.version += 1 }
 }
 

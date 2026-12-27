@@ -13,7 +13,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     if home.is_empty() { say("no home folder"); return 3 }
     provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.auth.Ends, ui_shell.app.Mac, ui_shell.words.Cf
-        ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Swift, ui_keys.Keys.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, app.keys_mac.Touch
+        ui_shell.keychain.Sec, ui_shell.keychain.Items.Live, ui_shell.words.Words.Live, ui_keys.Swift, ui_keys.Keys.Live, ui_shell.times.Sys, ui_shell.times.Times.Live, app.keys_mac.Touch, ui_shell.shared.Accounts, std.sys.FsSys
     } {
         // As `watched` asks, but before a key or a file is touched.
         if !app.own_name.may_start(ui_shell.app.identifier()) { say("this program is for a bundle of the identifier ${app.own_name.ID}: it does not start"); return 3 }
@@ -25,7 +25,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
         defer std.sync.Shared.with_mutex<app.device_keys.All, ()>(all, |mut a: app.device_keys.All| a.wipe())
         let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         defer std.sync.Shared.release_mutex<app.host.Table>(move table)
-        provide { app.places.Two(own.clone(), group), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System } {
+        provide { app.places.Two(own.clone(), group), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, ui_shell.shared.Folder.Live(app.own_name.ACCOUNTS.clone()) } { provide { app.accounts.Beside } {
             let called = ui_shell.words.Words.computer() ?? "Mac"
             let store = app.keys_mac.own()
             let held = app.net_identity.read(store)
@@ -40,7 +40,7 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
                 // It opens all the same, with no other device in reach.
                 .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(own, bell, all) } }
             }
-        }
+        } }
     }
 }
 

@@ -62,7 +62,7 @@ pub fn work(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     s.catch_up()
     if s.own.wait && s.own.again_at != 0 && s.now >= s.own.again_at { s.look_for_keys(false) }
     if !s.saving() && !s.own.wait { s.poll() }
-    if !s.saving() && !s.own.wait { app.system.turn(mut s); app.system.cosign_turn(mut s) }
+    if !s.saving() && !s.own.wait { app.system.turn(mut s); app.system.cosign_turn(mut s); app.system.accounts_turn(mut s) }
     // Before a job may ask for the next one.
     s.drop_check()
     s.hand_out()
@@ -155,6 +155,7 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
 /// `decoy`: Get was held.
 fn App.look_up(mut s: App, decoy: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     if s.is_running("get") { return }
+    if app.system.left_if_removed(mut s) { return }
     let site = s.fields[GET].value.trim().clone()
     let q = app.quick.query(site)
     s.drop_found()

@@ -51,7 +51,7 @@ pub fn Closed.may_show(mut c: Closed, now: u64) -> bool {
 pub fn Closed.answered(mut c: Closed, yes: bool, now: u64) { c.times = if yes { 0 } else { c.times + 1 }; c.at = now }
 
 /// The app came to the front. The person's own doing counts; a window that came forward for a question does not.
-pub fn came_to_front(mut s: app.App) { if s.system.asking.is_none() { s.system.closed.times = 0 } }
+pub fn came_to_front(mut s: app.App) { accounts_in_front(mut s); if s.system.asking.is_none() { s.system.closed.times = 0 } }
 
 // ----------------------------------------------------------------- the steps
 

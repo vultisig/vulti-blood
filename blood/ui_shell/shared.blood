@@ -129,7 +129,8 @@ fn remove_folder_at(root: str, path: str) -> bool needs { std.sys.Fs, std.sys.Fs
     try { let _ = std.sys.FsSys.rmdir(at)?; true } catch { _ => false }
 }
 
-extern service Accounts {
+/// `shareable`: jobs ask it on their own threads, and none of the three keeps anything between two calls (`getpwuid_r` writes where it is told).
+shareable extern service Accounts {
     priv fn mine() -> u32 = "getuid"
     priv fn account(id: u32, @ptr mut record: [u64], @ptr mut texts: [u8], room: u64, mut found: u64) -> i32 = "getpwuid_r"
     priv fn text(@ptr mut into: [u8], from_: u64, n: u64) -> u64 = "strncpy"

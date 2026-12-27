@@ -2,7 +2,7 @@
 // <name>?" (VaultViews.swift 1840-1852 and 2159-2380, SharingModel.swift 238-340); the "Shared" switch on an entry's page
 // and "shared" on its row. The same in the decoy vault, on what it holds.
 //
-// Not here yet: the other accounts on this Mac, and what this device does as a member. The screens of a share with another
+// The other accounts on this Mac are in screens/d_accounts.blood, what this device does as a member in screens/with_me.blood. The screens of a share with another
 // person's device are in screens/share.blood.
 namespace app
 
@@ -151,6 +151,7 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 v.col_ix(i, ui.Box {}) { mut v => opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
             }
         }
+        app.system.accounts_section(s, mut v, state, c)
         share_choice(s, mut v, "", s.t(if own { "What they get by default" } else { "What they get" }), true, c)
     }
 }

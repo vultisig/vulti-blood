@@ -414,6 +414,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             // From Settings: that page stays under this one.
             s.path.push(.Sharing { page: page.clone() })
             if page is .ShareKind { .. } { app.share_rows(mut s, true) }
+            if page is .Share { app.system.list_accounts(mut s) }
             if page is .Member { id } { app.system.bot_page(mut s, id) }
             if page == .Backup { s.sharing.said = ""; begin(mut s, .Count) }
             if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() }; c.focus(s.field_id(app.NAME)) }

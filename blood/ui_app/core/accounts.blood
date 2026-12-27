@@ -1,0 +1,341 @@
+// The other accounts on this Mac: what the files in the folder they share mean (`SharedFolder` and `MacMember`, apple/Shared/Core/SharedFolder.swift;
+// docs/APP-PROTOCOL.md "Mac accounts: the shared folder"). Any account can write there, so who owns a file is the only thing trusted about it: each
+// is used only as coming from the account it must come from.
+//
+//   people/<uid>.json             card, owned by <uid>
+//   shares/<uid>/<mark>.bin       package for account <uid>, owned by the vault's owner
+//   shares/<uid>/<mark>.removed   empty: <uid> was removed, owned by the vault's owner
+//   shares/<uid>/<mark>.seen      {"v":1,"seq","at"}: what <uid> took, owned by <uid>
+//   shares/<uid>/<mark>.blobs/<blob id>   a shared file's blob, owned by the vault's owner
+//   inbox/<mark>/<random>.bin     one save, owned by a member's account; .notes beside it: its notes for the owner's devices
+//
+// The folder itself is `ui_shell.shared.Folder`, which a `Disk` that has one hands on (`Disk.others`). Without one there are no other accounts.
+// All but `me` and `is_removed` is for a job.
+namespace app.accounts
+
+/// `SharedFolder.maxFile`: everything but a blob.
+pub const MOST: u64 = 1 << 20
+
+// -------------------------------------------------------------- the folder
+
+pub enum Ask { Me, Name { account: u32 }, Read { path: str, most: u64 }, Owner { path: str, most: u64 }, Names { path: str }, Write { path: str, bytes: Vec<u8> }, Remove { path: str }, RemoveFolder { path: str } }
+pub enum Told { Nothing, Done, Account { id: u32 }, Name { name: str }, File { owner: u32, bytes: Vec<u8> }, Names { all: Vec<str> } }
+
+/// For a `Disk` with such a folder.
+pub fn ask(a: Ask) -> Told needs { ui_shell.shared.Folder } {
+    match a {
+        .Me => .Account { id: ui_shell.shared.Folder.me() }
+        .Name { account } => if ui_shell.shared.Folder.name_of(account) is .Some(n) { .Name { name: n } } else { .Nothing }
+        .Read { path, most } => if move ui_shell.shared.Folder.read(path, most) is .Some(f) { let x = move f; .File { owner: x.owner, bytes: std.mem.replace(mut x.bytes, []) } } else { .Nothing }
+        .Owner { path, most } => if ui_shell.shared.Folder.owner(path, most) is .Some(id) { .Account { id } } else { .Nothing }
+        .Names { path } => .Names { all: ui_shell.shared.Folder.names(path) }
+        .Write { path, bytes } => if ui_shell.shared.Folder.write(path, bytes) { .Done } else { .Nothing }
+        .Remove { path } => if ui_shell.shared.Folder.remove(path) { .Done } else { .Nothing }
+        .RemoveFolder { path } => if ui_shell.shared.Folder.remove_folder(path) { .Done } else { .Nothing }
+    }
+}
+
+/// The disk that is there, with that folder.
+pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folder } {
+    fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
+    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
+    fn remove(name: str) { app.device.Disk.remove(name) }
+    fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
+    fn alone(name: str, f: || -> ()) { app.device.Disk.alone(name, f) }
+    fn one_time(names: [str]) { app.device.Disk.one_time(names) }
+    fn given(path: str) -> app.device.Given { app.device.Disk.given(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.Disk.given_bytes(path, most) }
+    fn package(path: str) -> Option<bool> { app.device.Disk.package(path) }
+    fn others(asked: Ask) -> Told { ask(asked) }
+}
+
+/// This account. None: there is no such folder here.
+pub fn me() -> Option<u32> needs { app.device.Disk } { if app.device.Disk.others(.Me) is .Account { id } { .Some(id) } else { .None } }
+/// This account's full name, as the packages and its card have it.
+pub fn own_name() -> str needs { app.device.Disk } { if me() is .Some(id) { name_of(id) ?? "" } else { "" } }
+fn name_of(account: u32) -> Option<str> needs { app.device.Disk } { if app.device.Disk.others(.Name { account }) is .Name { name } { .Some(name) } else { .None } }
+/// The bytes of a file if it may be used as coming from `from`.
+fn read(path: str, from: u32, most: u64 = MOST) -> Option<Vec<u8>> needs { app.device.Disk } {
+    if move app.device.Disk.others(.Read { path: path.clone(), most }) is .File { owner, bytes } { if owner == from { return .Some(move bytes) } }
+    .None
+}
+fn is_from(path: str, from: u32, most: u64) -> bool needs { app.device.Disk } { if app.device.Disk.others(.Owner { path: path.clone(), most }) is .Account { id } { id == from } else { false } }
+fn names(path: str) -> Vec<str> needs { app.device.Disk } { if move app.device.Disk.others(.Names { path: path.clone() }) is .Names { all } { move all } else { [] } }
+fn write(path: str, bytes: [u8]) -> bool needs { app.device.Disk } { app.device.Disk.others(.Write { path: path.clone(), bytes: bytes.to_vec() }) is .Done }
+fn remove(path: str) needs { app.device.Disk } { let _ = app.device.Disk.others(.Remove { path: path.clone() }) }
+
+fn card_of(id: u32) -> str { "people/$id.json" }
+fn at(id: u32, mark: str, end: str) -> str { "shares/$id/$mark.$end" }
+fn is_mark(m: str) -> bool { if m.len() != 16 { return false }; for b in std.bytes.of_str(m) { if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')) { return false } }; true }
+/// A user id as it is written, or none.
+fn number(t: str) -> Option<u32> { let n = std.num.parse_u64(t) ?? { return .None }; if n < 4294967296 && "$n" == t { .Some(n.to_u32()) } else { .None } }
+
+// --------------------------------------------------------------- the cards
+
+@derive(Eq) pub struct Card { id: u32, name: str, key: Vec<u8> }
+
+/// This account's, so that the others can share with it. Written again only when it changed.
+fn write_card(id: u32, name: str, key: [u8]) needs { app.device.Disk } {
+    let new = card_json(id, name, key)
+    if read(card_of(id), id) is .Some(old) { if read_card(old, id) is .Some(c) { if c.name == name && c.key == key { return } } }
+    let _ = write(card_of(id), new)
+}
+fn card_json(id: u32, name: str, key: [u8]) -> Vec<u8> {
+    let m = app.link.In {}
+    m.set_num("v", 1)
+    m.set_num("uid", id.to_u64())
+    m.set("name", app.member.quoted(name))
+    m.set("key", app.member.quoted(std.enc.base64_str(key, .Standard)))
+    m.whole()
+}
+fn read_card(b: [u8], id: u32) -> Option<Card> {
+    try {
+        let m = app.link.read(b)?
+        let name = app.link.clean(m.maybe("name") ?? "")
+        let key = m.bytes("key")?
+        if m.num("v")? != 1 || m.num("uid")? != id.to_u64() || name.is_empty() || !app.share.is_key(key) { return .None }
+        .Some(Card { id, name, key })
+    } catch { app.call.Fault { .. } => .None }
+}
+/// Every other account's that is good, by name.
+pub fn cards() -> Vec<Card> needs { app.device.Disk } {
+    let out: Vec<Card> = []
+    let mine = me() ?? { return out }
+    for f in names("people") {
+        if !f.ends_with(".json") { continue }
+        let id = number(f[0..f.len() - 5]) ?? { continue }
+        if id == mine { continue }
+        let b = read(card_of(id), id) ?? { continue }
+        if read_card(b, id) is .Some(c) { out.push(c) }
+    }
+    std.slice.sort_by(mut out, |a, b| list_model.text.key(a.name).cmp(list_model.text.key(b.name)))
+    out
+}
+
+// ---------------------------------------------------------------- the owner
+
+/// `.removed` says that somebody was removed; sharing again takes it away.
+fn clear_removed(id: u32, mark: str, mine: u32) needs { app.device.Disk } { let r = at(id, mark, "removed"); if read(r, mine).is_some() { remove(r) } }
+fn has_package(id: u32, mark: str, mine: u32) -> bool needs { app.device.Disk } { read(at(id, mark, "bin"), mine).is_some() }
+
+/// `<mark>.blobs` in line with `ids`, before the package is written: each that this device holds and that is not there is written, all else there goes.
+fn keep_blobs(ids: [str], id: u32, mark: str, mine: u32) needs { app.device.Disk } {
+    let folder = at(id, mark, "blobs")
+    let want: Vec<str> = []
+    for b in ids { if app.blobs.is_id(b) && !want.contains(b) { want.push(b.clone()) } }
+    want.sort()
+    for n in names(folder) { if !want.contains(n) { remove("$folder/$n") } }
+    if want.is_empty() { let _ = app.device.Disk.others(.RemoveFolder { path: folder }); return }
+    for b in want {
+        // This account's own under that name is the blob: it is named by its hash.
+        if is_from("$folder/$b", mine, blob.MAX_BLOB) { continue }
+        let data = app.blobs.read(b) ?? { continue }
+        if !data.is_empty() && data.len() <= blob.MAX_BLOB { let _ = write("$folder/$b", data) }
+    }
+}
+
+/// The package goes, its files too, and `.removed` says so.
+fn remove_member(id: u32, mark: str, mine: u32) needs { app.device.Disk } {
+    if has_package(id, mark, mine) { remove(at(id, mark, "bin")) }
+    keep_blobs([], id, mark, mine)
+    let _ = write(at(id, mark, "removed"), [])
+}
+
+/// What an account says that it took: the package's number, and when.
+fn seen(id: u32, mark: str) -> Option<(u64, u64)> needs { app.device.Disk } {
+    let b = read(at(id, mark, "seen"), id)?
+    try { let m = app.link.read(b)?; if m.num("v")? == 1 { .Some((m.num("seq")?, m.num("at")?)) } else { .None } } catch { app.call.Fault { .. } => .None }
+}
+
+/// The accounts that this one has a package of the vault for.
+fn packaged(mark: str, mine: u32) -> Vec<u32> needs { app.device.Disk } {
+    let out: Vec<u32> = []
+    for n in names("shares") { if number(n) is .Some(id) { if has_package(id, mark, mine) { out.push(id) } } }
+    out
+}
+
+/// What `keep` needs, beside the window. SECRET: the entries.
+pub struct Keep {
+    mark: str
+    /// Only what the accounts say that they hold is read (`cameToFront`).
+    look: bool
+    state: mac.sharing.State
+    entries: std.bytes.Bytes
+    /// The members with an account here, and the digest that this device wrote for each last.
+    members: Vec<(app.share.Pack, u32, str)>
+}
+pub fn Keep.end(mut k: Keep) { k.entries.zeroize() }
+/// What became of a member: the digest and the number of the package that was written, and what it says that it took.
+pub struct Kept { member: str, wrote: Option<(str, u64)> = .None, seen: Option<(u64, u64)> = .None }
+
+/// After every change, and once at an unlock (`keepShares`): a package is written when it is missing, or when what is shared changed since this device
+/// wrote it. An account that is no member any more gets its `.removed`.
+pub fn keep(move given: Keep) -> Vec<Kept> needs { app.device.Disk, key_shares.Vc } {
+    let k = move given
+    defer k.end()
+    let out: Vec<Kept> = []
+    let mine = me() ?? { return out }
+    let there: Vec<u32> = []
+    for m in k.members { there.push(m.1) }
+    for m in move std.mem.replace(mut k.members, []) {
+        let (p, id, sent) = move m
+        let done = Kept { member: p.member.clone() }
+        // One that cannot be written holds up the others till the next change, as in the Swift.
+        let went: Result<(), app.call.Fault> = try { if !k.look { done.wrote = package_for(move p, id, sent, k, mine)? } }
+        if went is .Err(_) { return out }
+        done.seen = seen(id, k.mark)
+        out.push(done)
+    }
+    if !k.look { for id in packaged(k.mark, mine) { if !there.contains(id) { remove_member(id, k.mark, mine) } } }
+    out
+}
+fn package_for(move given: app.share.Pack, id: u32, sent: str, k: Keep, mine: u32) -> Option<(str, u64)> needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let p = move given
+    // Each member's own: what it gets may differ from the default.
+    let s = k.state.clone()
+    s.for_member(p.member)
+    let f = app.shares.state_frame(s)
+    let digest = app.shares.digest_of(f, k.entries)?
+    keep_blobs(app.shares.blobs_of(f, k.entries)?, id, k.mark, mine)
+    if has_package(id, k.mark, mine) && sent == digest { clear_removed(id, k.mark, mine); return .None }
+    p.entries = k.entries.clone()
+    let made = app.share.packed(move p)?
+    if !write(at(id, k.mark, "bin"), made.sealed) { fail app.stored.unwritten() }
+    clear_removed(id, k.mark, mine)
+    .Some((made.digest.clone(), made.seq))
+}
+
+/// One save in the vault's inbox.
+pub struct Item { path: str, owner: u32, save: Vec<u8> }
+/// Those that an account of `members` owns.
+pub fn inbox(mark: str, members: [u32]) -> Vec<Item> needs { app.device.Disk } {
+    let out: Vec<Item> = []
+    for n in names("inbox/$mark") {
+        if !n.ends_with(".bin") || n.starts_with(".") { continue }
+        let path = "inbox/$mark/$n"
+        if move app.device.Disk.others(.Read { path: path.clone(), most: MOST }) is .File { owner, bytes } {
+            let ours = false
+            for m in members { if m == owner { ours = true } }
+            if ours && !bytes.is_empty() && bytes.len() <= app.share.SAVE_MOST { out.push(Item { path, owner, save: move bytes }) }
+        }
+    }
+    out
+}
+/// They are in the vault: each goes, with its notes.
+pub fn taken_in(paths: [str]) needs { app.device.Disk } { for p in paths { remove(p); if p.ends_with(".bin") { remove("${p[0..p.len() - 4]}.notes") } } }
+
+// --------------------------------------------------------------- the member
+
+/// A package for this account, and whose it is, by the system's name of the account that owns the file.
+@derive(Eq) pub struct Offer { owner: u32, name: str, mark: str }
+
+/// The owner's package, if there is one that counts.
+fn package(mark: str, owner: u32) -> Option<Vec<u8>> needs { app.device.Disk } { let mine = me()?; if is_mark(mark) { read(at(mine, mark, "bin"), owner) } else { .None } }
+
+/// Only while it is no member, and never this account's own vault.
+fn offers() -> Vec<Offer> needs { app.device.Disk } {
+    let out: Vec<Offer> = []
+    let mine = me() ?? { return out }
+    if app.member.ship().is_some() { return out }
+    let own = if app.device.Disk.read(app.stored.MAIN) is .Some(b) { app.auto.mark_of(b) } else { "" }
+    for n in names("shares/$mine") {
+        if !n.ends_with(".bin") { continue }
+        let mark = n[0..n.len() - 4].clone()
+        if !is_mark(mark) || mark == own { continue }
+        if move app.device.Disk.others(.Read { path: at(mine, mark, "bin"), most: MOST }) is .File { owner, bytes } {
+            if owner != mine && !bytes.is_empty() { out.push(Offer { owner, name: name_of(owner) ?? "Another account", mark }) }
+        }
+    }
+    out
+}
+
+/// The owner removed this account (`leaveIfRemoved`).
+pub fn is_removed() -> bool needs { app.device.Disk } {
+    let mine = me() ?? { return false }
+    let s = app.member.ship() ?? { return false }
+    let o = owner_of(s) ?? { return false }
+    is_mark(s.mark) && read(at(mine, s.mark, "removed"), o).is_some()
+}
+fn owner_of(s: app.member.Ship) -> Option<u32> { let o = s.owner?; if o < 4294967296 { .Some(o.to_u32()) } else { .None } }
+
+/// Which package this account took, and when: the owner reads it.
+fn write_seen(mark: str, seq: u64, now: u64) needs { app.device.Disk } {
+    let mine = me() ?? { return }
+    if is_mark(mark) { let _ = write(at(mine, mark, "seen"), std.bytes.of_str("{\"at\":$now,\"seq\":$seq,\"v\":1}")) }
+}
+
+/// Use, after the person's yes: the package is opened and taken, and the account that owns its file is the only one that counts from now on.
+pub fn use_offer(o: Offer, now: u64) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    if app.member.ship().is_some() { fail no(app.share.REMOVED) }
+    let sealed = package(o.mark, o.owner) ?? { fail no(app.share.REMOVED) }
+    let own = app.device.Keys.public()
+    let p = app.member.open(sealed, own)?
+    defer p.end()
+    if app.auto.mark_of(p.vault) != o.mark { fail no("Mismatch: share package") }
+    if app.device.Disk.read(app.stored.MAIN) == .Some(p.vault.clone()) { fail no(app.share.OWN) }
+    let _ = app.member.accept_from(p, sealed, .None, own, .Some(o.owner.to_u64()))?
+    write_seen(o.mark, p.seq, now)
+}
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+
+/// For a Get, under its check and before its lookup: the owner's package if it is another one than was taken last. A missing one changes nothing.
+pub fn refresh(now: u64) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+    let s = app.member.ship() ?? { return false }
+    let o = owner_of(s) ?? { return false }
+    let sealed = package(s.mark, o) ?? { return false }
+    if app.device.Disk.read(app.member.PACKAGE) == .Some(sealed.clone()) { return false }
+    let went: Result<bool, app.call.Fault> = try {
+        let p = app.member.open(sealed, s.key)?
+        let took: Result<bool, app.call.Fault> = try { if app.auto.mark_of(p.vault) == s.mark { app.member.accept(p, sealed, .Some(s.clone()), s.key)? } else { false } }
+        let seq = p.seq
+        p.end()
+        if took is .Ok(true) { write_seen(s.mark, seq, now) }
+        took?
+    }
+    went is .Ok(true)
+}
+
+/// What was saved here for the owner goes to the vault's inbox; once there it leaves this account's own. How many.
+pub fn deliver() -> u64 needs { app.device.Disk, std.sys.Random } {
+    let n: u64 = 0
+    let s = app.member.ship() ?? { return n }
+    if me().is_none() || owner_of(s).is_none() || !is_mark(s.mark) { return n }
+    loop {
+        let all = app.member.queued()
+        let gone: Vec<str> = []
+        for q in all {
+            let name = try { std.enc.hex_str(std.sys.Random.bytes(16)?) } catch { _ => break }
+            // First, so that whoever sees the save finds them.
+            if q.notes != "{}" && !write("inbox/${s.mark}/$name.notes", std.bytes.of_str(q.notes)) { break }
+            if !write("inbox/${s.mark}/$name.bin", q.save) { break }
+            gone.push(q.name.clone())
+        }
+        app.member.delivered(gone)
+        n += gone.len()
+        if gone.is_empty() || gone.len() < all.len() { return n }
+    }
+}
+
+/// A shared file's blob, read in place. `app.blobs.open_bytes` holds it to its name.
+pub fn blob_of(id: str, mark: str, owner: u64) -> Option<Vec<u8>> needs { app.device.Disk } {
+    let mine = me()?
+    if !app.blobs.is_id(id) || !is_mark(mark) || owner >= 4294967296 { return .None }
+    read("${at(mine, mark, "blobs")}/$id", owner.to_u32(), blob.MAX_BLOB)
+}
+/// There is a file that may be it: nothing is read.
+pub fn has_blob(id: str, mark: str, owner: u64) -> bool needs { app.device.Disk } {
+    let mine = me() ?? { return false }
+    app.blobs.is_id(id) && is_mark(mark) && owner < 4294967296 && is_from("${at(mine, mark, "blobs")}/$id", owner.to_u32(), blob.MAX_BLOB)
+}
+
+/// What the folder says now, at launch and whenever the app comes to the front while locked (`refreshSharing`).
+pub struct Look { removed: bool = false, delivered: u64 = 0, offers: Vec<Offer> = [] }
+pub fn look() -> Look needs { app.device.Disk, app.device.Keys, std.sys.Random } {
+    let mine = me() ?? { return Look {} }
+    let key = app.device.Keys.public()
+    if app.share.is_key(key) && name_of(mine) is .Some(n) { write_card(mine, n, key) }
+    // It leaves on the window's thread; then it is looked at again.
+    if is_removed() { return Look { removed: true } }
+    Look { delivered: deliver(), offers: offers() }
+}

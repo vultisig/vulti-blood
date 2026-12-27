@@ -23,6 +23,8 @@ pub service Disk {
     fn given_bytes(_path: str, _most: u64) -> Option<Vec<u8>> { .None }
     /// Whether the system shows the folder there as one file (`isPackageKey`). None: it does not say; then by its name (`app.drops.package`).
     fn package(_path: str) -> Option<bool> { .None }
+    /// The folder that the accounts of this Mac share (`app.accounts`). Without one there are no other accounts.
+    fn others(_ask: app.accounts.Ask) -> app.accounts.Told { .Nothing }
 }
 
 /// What is at a path the person gave (`Disk.given`). A link in a folder is none of these.

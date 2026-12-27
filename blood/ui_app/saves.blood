@@ -31,6 +31,8 @@ pub enum Then {
     Held { record: str, how: app.session.Settled }
     /// A helper asked for it, and is told what became of it (`app.system.saved`); the person is not. 0: nobody is.
     Told { n: u64 }
+    /// Saves of another account on this Mac: the files they came in go.
+    TakenIn { paths: Vec<str> }
     Sharing { then: app.sharing.After }
 }
 
@@ -116,12 +118,13 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             s.items.codes.done = .Some(n)
         }
         .Told { n } => app.system.saved(mut s, n, fault)
+        .TakenIn { paths } => if fault.is_none() { app.accounts.taken_in(paths) }
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
     s.fill()
     // The copies for the health report and for Get are the next turns'.
     s.copied_all = true
-    if fault is .Some(f) { if !(then is .Told { .. }) { fail f.clone() } }
+    if fault is .Some(f) { if !(then is .Told { .. } || then is .TakenIn { .. }) { fail f.clone() } }
 }
 
 /// What the last reading did not show is read again, once a second at most.

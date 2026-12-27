@@ -240,21 +240,28 @@ pub fn blobs_for(o: app.session.Open, member: str) -> Vec<str> fails { app.call.
 
 /// What `change` makes of the member, in this device's own record of it, and never in the sharing record: so it cannot undo
 /// a change made on another device (`trackMember`). None: nothing of it is new, or the member is gone.
-pub fn tracked(o: app.session.Open, id: str, change: |mut mac.sharing.Member| -> (), now: u64) -> Option<vault.entry.Entry> {
+pub fn tracked(o: app.session.Open, id: str, change: |mut mac.sharing.Member| -> (), now: u64) -> Option<vault.entry.Entry> { tracked_all(o, [id.clone()], |_id: str, mut m: mac.sharing.Member| change(mut m), now) }
+/// The same for several, in one entry.
+pub fn tracked_all(o: app.session.Open, ids: [str], change: |str, mut mac.sharing.Member| -> (), now: u64) -> Option<vault.entry.Entry> {
     let s = state(o)
-    let old = s.members[s.place(id)?].clone()
-    let new = old.clone()
-    change(mut new)
-    let wrote = new.sent != old.sent || new.sent_seq != old.sent_seq
-    if !wrote && new.last_seen == old.last_seen && new.synced == old.synced && new.synced_version == old.synced_version { return .None }
     let mine = mac.sharing.Status { device: o.stored.device, members: [], created_at: now, updated_at: 0 }
     for x in o.contents.share_status { if x.device == o.stored.device { mine = x.clone() } }
-    // What it wrote for a Mac account is its own to say, never another device's.
-    let own: (str, u64) = ("", 0)
-    for x in mine.members { if x.member == id { own = (x.sent.clone(), x.sent_seq) } }
-    if wrote { own = (new.sent.clone(), new.sent_seq) }
-    mine.members.retain { x => x.member != id }
-    mine.members.push(mac.sharing.Seen { member: id.clone(), last_seen: new.last_seen, synced: new.synced.clone(), sent: own.0, sent_seq: own.1, synced_version: new.synced_version })
+    let any = false
+    for id in ids {
+        let old = s.members[s.place(id) ?? { continue }].clone()
+        let new = old.clone()
+        change(id, mut new)
+        let wrote = new.sent != old.sent || new.sent_seq != old.sent_seq
+        if !wrote && new.last_seen == old.last_seen && new.synced == old.synced && new.synced_version == old.synced_version { continue }
+        any = true
+        // What it wrote for a Mac account is its own to say, never another device's.
+        let own: (str, u64) = ("", 0)
+        for x in mine.members { if x.member == id { own = (x.sent.clone(), x.sent_seq) } }
+        if wrote { own = (new.sent.clone(), new.sent_seq) }
+        mine.members.retain { x => x.member != id }
+        mine.members.push(mac.sharing.Seen { member: id.clone(), last_seen: new.last_seen, synced: new.synced.clone(), sent: own.0, sent_seq: own.1, synced_version: new.synced_version })
+    }
+    if !any { return .None }
     std.slice.sort_by(mut mine.members, |a, b| a.member.cmp(b.member))
     let f = std.bytes.Bytes.new()
     mac.sharing.put_status(mut f, mine)

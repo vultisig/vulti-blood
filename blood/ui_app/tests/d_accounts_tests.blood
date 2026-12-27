@@ -1,0 +1,390 @@
+/// Two accounts of one Mac share through its folder (row 149), as apple/Harness/ShareTest.swift 658 to 879 has it: the owner's app and the other
+/// account's, each by its screens, over one real folder in which each file has the account that wrote it (`ui_shell.shared.Folder.As`). Never the
+/// app's own folder in /Users/Shared.
+namespace app.d_accounts_tests
+
+const T0: u64 = 1766700000
+const ADA: u32 = 501
+const BOB: u32 = 502
+const EVE: u32 = 503
+
+
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+
+/// The Mac: Ada's vault, open, and Bob's account, which has none.
+struct Two { dir: std.r#test.TempDir, root: str, mac: std.sync.Shared<std.sync.Mutex<ui_shell.shared.Played>>, a: app.backup_tests.Stage, b: app.setup_screens_tests.One }
+
+fn two() -> Two needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random, std.sys.Fs, std.sys.Env, std.sys.Clock } fails { app.call.Fault } {
+    let dir = try { std.r#test.TempDir.with_prefix("accounts")? } catch { _ => { fail app.call.Fault { tag: 0, why: "no folder" } } }
+    errdefer dir.close_quiet()
+    let root = "${dir.path()}/Users Shared/Made-up"
+    let a = app.backup_tests.stage()?
+    errdefer a.end()
+    let b = app.setup_screens_tests.one(2, "Mac B")?
+    Two { dir: move dir, root, mac: std.sync.Shared.new_mutex<ui_shell.shared.Played>(ui_shell.shared.Played.new([(ADA, "Ada Lamp"), (BOB, "Bob Lamp")])), a: move a, b: move b }
+}
+fn Two.end(move t: Two) needs { std.sys.Fs } {
+    let Two { dir, mac, a, b, .. } = move t
+    a.end()
+    b.end()
+    std.sync.Shared.release_mutex<ui_shell.shared.Played>(move mac)
+    dir.close_quiet()
+}
+
+/// One account's app does all that is left to do.
+fn round(mut w: app.walk.Walk, f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, id: u32, root: str, mac: std.sync.Shared<std.sync.Mutex<ui_shell.shared.Played>>, now: u64) needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.device.Memory(f), ui_shell.shared.Folder.As(root.clone(), id, mac) } { provide { app.accounts.Beside } {
+        provide { app.filer.Clerk(f), app.Inline(waiting), app.device.Guarded(k), app.device.Scrap(paper), app.link.Wire(f, "Mac"), app.device.Png, app.device.Tray("none"), app.device.Fixed(now) } {
+            for _ in 0..40 {
+                app.work(mut w.s)
+                if w.s.todo.is_empty() && w.s.jobs.is_empty() && w.s.running.is_empty() && !app.system.accounts_wait(w.s) && w.s.system.accounts.on == .Some(true) { return }
+            }
+            assert false
+        }
+    } }
+}
+fn Two.ada(mut t: Two, at: u64) needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { round(mut t.a.w, t.a.f, t.a.k, ADA, t.root, t.mac, T0 + at) }
+fn Two.bob(mut t: Two, at: u64) needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { round(mut t.b.w, t.b.f, t.b.k, BOB, t.root, t.mac, T0 + at) }
+fn Two.front(mut t: Two, at: u64) needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { app.system.came_to_front(mut t.a.w.s); t.ada(at) }
+
+/// What Bob finds.
+fn Two.get(mut t: Two, site: str, at: u64) -> str needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    t.b.w.s.fields[app.GET].set("")
+    t.b.w.s.drop_found()
+    if t.b.w.type_into("Site, App or File", site) != "" { return "no field" }
+    t.b.w.send(.Get)
+    t.bob(at)
+    let out = ""
+    if t.b.w.s.got is .Some(all) { for f in all { out.push("${f.username}${if f.shared { "*" } else { "" }};") } }
+    out
+}
+
+fn put(root: str, mac: std.sync.Shared<std.sync.Mutex<ui_shell.shared.Played>>, id: u32, path: str, bytes: [u8]) -> bool needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } { provide { ui_shell.shared.Folder.As(root.clone(), id, mac) } { ui_shell.shared.Folder.write(path, bytes) } }
+fn Two.put(t: Two, id: u32, path: str, bytes: [u8]) -> bool needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } { put(t.root, t.mac, id, path, bytes) }
+fn Two.file(t: Two, path: str) -> Option<Vec<u8>> needs { std.sys.Fs } { try { .Some(std.sys.Fs.read("${t.root}/$path")?) } catch { _ => .None } }
+fn Two.there(t: Two, path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists("${t.root}/$path") ?? false }
+fn Two.list(t: Two, path: str) -> Vec<str> needs { std.sys.Fs, std.sys.FsSys, std.os.Libc, std.sys.Random } { provide { ui_shell.shared.Folder.As(t.root.clone(), ADA, t.mac) } { ui_shell.shared.Folder.names(path) } }
+fn Two.mode(t: Two, path: str) -> u32 needs { std.sys.Fs } { try { std.sys.Fs.stat(if path.is_empty() { t.root.clone() } else { "${t.root}/$path" })?.mode.to_u32() & 0o777 } catch { _ => 0u32 } }
+
+fn Two.member(t: Two) -> mac.sharing.Member { for m in app.shares.state(t.a.w.s.open).members { if m.kind == "mac" { return m.clone() } }; mac.sharing.Member {} }
+fn Two.mark(t: Two) -> str { app.auto.mark_of(app.stored.blob_of_vault(t.a.w.s.open.stored.vault) ?? []) }
+fn Two.host(t: Two, i: u64) -> str { t.a.w.s.open.contents.entries[i].host.clone() }
+fn Two.id_of(t: Two, host: str) -> str { app.share_tests.id_of(t.a, host) }
+/// Shares that entry with everybody, or not.
+fn Two.give(mut t: Two, id: str, on: bool, at: u64) needs { key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { t.a.w.send(.Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on } } }); t.ada(at) }
+
+fn login(site: str, name: str) -> vault.entry.Entry needs { std.sys.Random } { try { app.core_tests.login(site, name, "Test-1!$name", "", T0)? } catch { app.call.Fault { .. } => { assert false; vault.entry.Entry {} } } }
+fn Two.add(mut t: Two, e: vault.entry.Entry, at: u64) needs { std.tasks.Tasks, key_shares.Vc, std.sys.Random } {
+    let went: Result<(), app.call.Fault> = provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { try { t.a.w.s.open.save_all([e.clone()], T0 + at)? } }
+    assert went is .Ok(_)
+    t.a.w.s.fill()
+}
+
+/// Bob's app has started, and Ada shares with him from the Sharing page.
+fn shared() -> Two needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock } fails { app.call.Fault } {
+    let t = two()?
+    t.bob(0)
+    t.ada(0)
+    t.add(login("elm.example", "ann"), 1)
+    t.add(login("fir.example", "ben"), 1)
+    t.a.w.send(.Settings)
+    assert t.a.w.press("Sharing, Off") == ""
+    let elm = t.id_of("elm.example")
+    t.give(elm, true, 2)
+    t.ada(3)
+    t
+}
+
+test "a card of an account's own is listed for the others; any other is passed over" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, key_shares.Os, key_shares.System } { try {
+        let dir = try { std.r#test.TempDir.with_prefix("accounts")? } catch { _ => { fail app.call.Fault { tag: 0, why: "no folder" } } }
+        let root = "${dir.path()}/Made-up"
+        let mac = std.sync.Shared.new_mutex<ui_shell.shared.Played>(ui_shell.shared.Played.new([(ADA, "Ada Lamp"), (BOB, "Bob Lamp")]))
+        let f = app.backup_tests.files()
+        let key = app.core_tests.soft_of(2)?.public.clone()
+        let k64 = std.enc.base64_str(key, .Standard)
+        let good = "{\"v\":1,\"uid\":503,\"name\":\" Eve \",\"key\":\"$k64\"}"
+        provide { app.device.Memory(f), ui_shell.shared.Folder.As(root.clone(), BOB, mac) } { provide { app.accounts.Beside } {
+            app.accounts.write_card(BOB, "Bob Lamp", key)
+            assert app.accounts.cards().is_empty()
+        } }
+        provide { app.device.Memory(f), ui_shell.shared.Folder.As(root.clone(), ADA, mac) } { provide { app.accounts.Beside } {
+            assert app.accounts.cards() == [app.accounts.Card { id: BOB, name: "Bob Lamp", key: key.clone() }]
+            assert put(root, mac, EVE, "people/503.json", std.bytes.of_str(good)) && app.accounts.cards().len() == 2 && app.accounts.cards()[1].name == "Eve"
+            // Another account's file under that name; a name that is not a number as it is written; what is no card.
+            assert put(root, mac, BOB, "people/503.json", std.bytes.of_str(good)) && app.accounts.cards().len() == 1
+            for name in ["people/0503.json", "people/+503.json", "people/503.txt", "people/4294967799.json", "people/x.json", "people/.json"] { assert put(root, mac, EVE, name, std.bytes.of_str(good)) && app.accounts.cards().len() == 1 }
+            for (a, b) in [("\"v\":1", "\"v\":2"), ("503", "502"), (" Eve ", "  "), (k64.clone(), "AAAA"), (k64.clone(), "*"), ("\"name\"", "\"was\""), ("{", "[")] {
+                assert good.contains(a) && put(root, mac, EVE, "people/503.json", std.bytes.of_str(good.replace(a, b))) && app.accounts.cards().len() == 1
+            }
+            let long = "$good${std.text.repeat(" ", app.accounts.MOST)}"
+            assert put(root, mac, EVE, "people/503.json", std.bytes.of_str(long)) && app.accounts.cards().len() == 1
+            for (m, yes) in [("0123456789abcdef", true), ("0123456789abcde", false), ("0123456789abcdeF", false), ("0123456789abcdef0", false), ("../../../../../..", false), ("", false)] { assert app.accounts.is_mark(m) == yes }
+        } }
+        // Without such a folder there is nobody.
+        provide { app.device.Memory(f) } { assert app.accounts.me().is_none() && app.accounts.cards().is_empty() && app.accounts.offers().is_empty() && !app.accounts.is_removed() }
+        std.sync.Shared.release_mutex<ui_shell.shared.Played>(move mac)
+        std.sync.Shared.release_mutex<app.device.Files>(move f)
+        dir.close_quiet()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "an account of this Mac: listed, shared with, offered, taken with one check; a change reaches its next Get; removed, it leaves" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = shared()?
+        let p = seen(mut t.a.w)
+        assert has(p, "AXHeading Other accounts on this computer") && has(p, "AXGroup Bob Lamp, Account here") && !p.contains("No other account") && say(app.layout.everywhere(mut t.a.w))
+        assert t.mode("") == 0o777 && t.mode("people") == 0o777 && t.mode("people/502.json") == 0o644 && !t.there("people/501.json") && t.list("shares").is_empty()
+        let mark = t.mark()
+        let bin = "shares/502/$mark.bin"
+        t.a.w.send(.System { msg: .Account { msg: .Share { id: EVE } } })
+        t.ada(4)
+        assert t.member().id.is_empty()
+        t.a.w.send(.System { msg: .Account { msg: .Share { id: BOB } } })
+        t.ada(5)
+        let m = t.member()
+        assert m.uid == BOB && m.name == "Bob Lamp" && m.identity.is_empty() && t.there(bin) && t.mode(bin) == 0o644 && t.mode("shares/502") == 0o777
+        assert !m.sent.is_empty() && m.sent_seq > 0 && m.synced.is_empty() && m.last_seen == 0
+        let q = seen(mut t.a.w)
+        assert q.contains("Account here · Nothing received yet · Never connected") && q.contains("No other account on this device has opened Vulti") && say(app.layout.everywhere(mut t.a.w))
+        // Nothing changed: nothing is written.
+        let first = t.file(bin)
+        t.front(6)
+        assert t.file(bin) == first && t.member() == m
+
+        // Bob's home offers it, by the name the system has for the account.
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(7)
+        let h = seen(mut t.b.w)
+        assert has(h, "AXHeading Ada Lamp shared logins with you") && has(h, "AXButton Use") && has(h, "AXButton Not now") && !h.contains("Site, App or File") && say(app.layout.everywhere(mut t.b.w))
+        t.b.w.send(.System { msg: .Account { msg: .Use { owner: EVE, mark: mark.clone() } } })
+        t.b.w.send(.System { msg: .Account { msg: .Use { owner: ADA, mark: "0000000000000000" } } })
+        t.bob(8)
+        assert t.b.w.s.sharing.ship.is_none()
+        // No to the check: all is as it was, and nothing is said.
+        app.with_me_tests.yes(t.b.k, false)
+        assert t.b.w.press("Use") == ""
+        t.bob(9)
+        assert t.b.w.s.sharing.ship.is_none() && t.b.w.s.error.is_empty() && seen(mut t.b.w).contains("shared logins with you")
+        app.with_me_tests.yes(t.b.k, true)
+        assert t.b.w.press("Use") == ""
+        t.bob(10)
+        let ship = t.b.w.s.sharing.ship ?? app.member.none()
+        assert t.b.w.s.error.is_empty() && ship.owner == .Some(ADA.to_u64()) && ship.member == m.id && ship.from == "Ada Lamp" && ship.seq == m.sent_seq && ship.mark == mark
+        let g = seen(mut t.b.w)
+        assert !g.contains("shared logins with you") && g.contains("Site, App or File") && t.mode("shares/502/$mark.seen") == 0o644
+        assert t.get("elm.example", 11) == "ann*;" && t.get("fir.example", 12) == ""
+
+        // What Bob says that he took counts from Bob alone.
+        let took = t.file("shares/502/$mark.seen") ?? []
+        assert t.put(EVE, "shares/502/$mark.seen", took)
+        t.front(13)
+        assert t.member().synced.is_empty()
+        assert t.put(BOB, "shares/502/$mark.seen", took)
+        t.front(14)
+        let n = t.member()
+        assert n.synced == m.sent && n.last_seen > 0 && n.last_seen <= T0 + 14 && seen(mut t.a.w).contains("Account here · Up to date")
+        t.front(15)
+        assert t.member() == n
+        // A time to come is now; one that is no number is nothing.
+        assert t.put(BOB, "shares/502/$mark.seen", std.bytes.of_str("{\"v\":1,\"seq\":${m.sent_seq},\"at\":99999999999}"))
+        t.front(16)
+        assert t.member().last_seen == T0 + 16
+        assert t.put(BOB, "shares/502/$mark.seen", std.bytes.of_str("{\"v\":1,\"seq\":-1,\"at\":-1}"))
+        t.front(17)
+        assert t.member().last_seen == T0 + 16
+
+        // A change: a new package, "Update waiting"; Bob's next Get opens it before it looks.
+        let fir = t.id_of("fir.example")
+        t.give(fir, true, 20)
+        let x = t.member()
+        assert t.file(bin) != first && x.sent != n.sent && x.synced == n.synced && x.sent_seq > n.sent_seq && seen(mut t.a.w).contains("Update waiting")
+        assert t.get("fir.example", 21) == "ben*;"
+        let s2 = t.b.w.s.sharing.ship ?? app.member.none()
+        t.front(22)
+        assert t.member().synced == x.sent && s2.member == m.id
+
+        // Remove: package gone, `.removed` there, and Bob's next Get finds nothing any more. A stranger's `.removed` is none.
+        assert t.put(EVE, "shares/502/$mark.removed", []) && t.get("elm.example", 23) == "ann*;"
+        t.a.w.send(.Sharing { msg: .Page { page: .Member { id: m.id.clone() } } })
+        t.a.w.send(.Sharing { msg: .AskRemove { id: m.id.clone() } })
+        t.a.w.send(.Sharing { msg: .Remove })
+        t.ada(24)
+        assert t.member().id.is_empty() && !t.there(bin) && t.file("shares/502/$mark.removed") == .Some([]) && t.mode("shares/502/$mark.removed") == 0o644
+        assert t.get("elm.example", 25) == "" && t.b.w.s.sharing.ship.is_none() && t.b.w.s.notice == "No longer shared"
+        provide { app.device.Memory(t.b.f) } { assert app.device.Disk.read(app.member.STORE).is_none() && app.device.Disk.read(app.member.VAULT).is_none() }
+        // Shared with again: the word that it ended goes, and Bob is offered it.
+        t.a.w.send(.System { msg: .Account { msg: .Share { id: BOB } } })
+        t.ada(26)
+        assert t.there(bin) && !t.there("shares/502/$mark.removed")
+        app.system.came_to_front(mut t.b.w.s)
+        t.b.w.s.fields[app.GET].set("")
+        t.b.w.s.drop_found()
+        t.bob(27)
+        assert has(seen(mut t.b.w), "AXHeading Ada Lamp shared logins with you")
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+/// Bob has taken it.
+fn taken() -> Two needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.sys.FsSys, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock } fails { app.call.Fault } {
+    let t = shared()?
+    t.a.w.send(.System { msg: .Account { msg: .Share { id: BOB } } })
+    t.ada(5)
+    app.system.came_to_front(mut t.b.w.s)
+    t.bob(6)
+    assert t.b.w.press("Use") == ""
+    t.bob(7)
+    assert t.b.w.s.sharing.ship.is_some()
+    t
+}
+
+fn closed(r: vault.entry.FileRef) -> bool needs { app.device.Disk } { (try app.member.open_blob(r)) is .Err(_) }
+fn link(t: Two, path: str, to: str) -> bool needs { std.sys.Fs } { let _ = try std.sys.Fs.remove("${t.root}/$path"); (try std.sys.Fs.symlink(to, "${t.root}/$path")) is .Ok(_) }
+
+test "a package counts from its owner alone, whole, small enough and no link; Not now puts an offer off; nobody is offered the own vault" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = taken()?
+        let bin = "shares/502/${t.mark()}.bin"
+        let old = t.file(bin) ?? []
+        let fir = t.id_of("fir.example")
+        t.give(fir, true, 10)
+        let new = t.file(bin) ?? []
+        assert old != new && t.put(EVE, bin, new) && t.get("fir.example", 11) == ""
+        let away = "${t.dir.path()}/away.bin"
+        assert (try std.sys.Fs.write(away, new.clone())) is .Ok(_) && link(t, bin, away) && t.get("fir.example", 12) == ""
+        let big = new.clone()
+        for _ in 0..app.accounts.MOST { big.push(0) }
+        assert (try std.sys.Fs.remove("${t.root}/$bin")) is .Ok(_) && t.put(ADA, bin, big) && t.get("fir.example", 13) == ""
+        let cut = new[0..new.len() - 1].to_vec()
+        assert t.put(ADA, bin, cut) && t.get("fir.example", 14) == ""
+        // The one before comes back: it is older than what is here. Gone: nothing changes.
+        assert t.put(ADA, bin, new) && t.get("fir.example", 15) == "ben*;" && t.put(ADA, bin, old) && t.get("fir.example", 16) == "ben*;"
+        assert (try std.sys.Fs.remove("${t.root}/$bin")) is .Ok(_) && t.get("elm.example", 17) == "ann*;"
+
+        // Left by the person: it is offered again, and Not now holds till the app starts anew.
+        assert t.put(ADA, bin, new)
+        t.b.w.send(.Sharing { msg: .AskLeave })
+        t.b.w.send(.Sharing { msg: .Leave })
+        t.b.w.s.fields[app.GET].set("")
+        t.bob(18)
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(19)
+        assert has(seen(mut t.b.w), "AXHeading Ada Lamp shared logins with you") && t.b.w.press("Not now") == "" && !seen(mut t.b.w).contains("shared logins with you")
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(20)
+        assert !seen(mut t.b.w).contains("shared logins with you") && t.b.w.s.system.accounts.offers.len() == 1
+        // Of an account the system does not know; an empty one, and one whose name is no mark, are none.
+        t.b.w.s.system.accounts.put_off = []
+        assert t.put(EVE, "shares/502/0123456789abcdef.bin", [1]) && t.put(EVE, "shares/502/1123456789abcdef.bin", []) && t.put(EVE, "shares/502/x.bin", [1]) && t.put(BOB, "shares/502/2123456789abcdef.bin", [1])
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(21)
+        assert t.b.w.s.system.accounts.offers.len() == 2 && seen(mut t.b.w).contains("Another account shared logins with you") && say(app.layout.everywhere(mut t.b.w))
+        // What does not open is said, and it stays no member.
+        t.b.w.send(.System { msg: .Account { msg: .Use { owner: EVE, mark: "0123456789abcdef" } } })
+        t.bob(22)
+        assert !t.b.w.s.error.is_empty() && t.b.w.s.sharing.ship.is_none()
+        t.b.w.s.error = ""
+        // A good package under another vault's mark.
+        assert t.put(ADA, "shares/502/0123456789abcdef.bin", new)
+        t.b.w.send(.System { msg: .Account { msg: .Use { owner: EVE, mark: "0123456789abcdef" } } })
+        t.bob(23)
+        assert t.b.w.s.error == "No longer shared" && t.b.w.s.sharing.ship.is_none()
+        t.b.w.s.error = ""
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(24)
+        t.b.w.send(.System { msg: .Account { msg: .Use { owner: ADA, mark: "0123456789abcdef" } } })
+        t.bob(25)
+        assert t.b.w.s.error.starts_with("Mismatch") && t.b.w.s.sharing.ship.is_none()
+        // This account's own vault is never offered to it.
+        provide { app.device.Memory(t.b.f) } { assert app.device.Disk.write(app.stored.MAIN, app.stored.blob_of_vault(t.a.w.s.open.stored.vault)?) }
+        t.b.w.s.error = ""
+        app.system.came_to_front(mut t.b.w.s)
+        t.bob(26)
+        for o in t.b.w.s.system.accounts.offers { assert o.mark != t.mark() }
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "a shared file is read where the owner's account put it; another's, a changed one and a link are not; the folder holds what is shared and nothing else" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = taken()?
+        let data: Vec<u8> = []
+        for i in 0..app.accounts.MOST + 100 { data.push((i % 251).to_u8()) }
+        let e = login("", "")
+        let r = provide { app.device.Memory(t.a.f) } { app.blobs.seal(data, "deed.bin", "application/octet-stream")? }
+        r.label = "Lamp deed"
+        e.file = .Some(r.clone())
+        let id = e.id.clone()
+        t.add(e, 9)
+        t.ada(9)
+        let folder = "shares/502/${t.mark()}.blobs"
+        assert !t.there(folder)
+        t.give(id, true, 10)
+        let sealed = t.file("$folder/${r.blob}") ?? []
+        assert t.list(folder) == [r.blob.clone()] && sealed.len() > app.accounts.MOST && t.mode(folder) == 0o777 && t.mode("$folder/${r.blob}") == 0o644
+        assert t.get("Lamp deed", 11) != "no field" && t.b.w.s.items.here == r.blob
+        provide { app.device.Memory(t.b.f), ui_shell.shared.Folder.As(t.root.clone(), BOB, t.mac) } { provide { app.accounts.Beside } {
+            assert app.member.open_blob(r)? == data && app.device.Disk.names("member/blobs").is_empty()
+            let path = "$folder/${r.blob}"
+            let bad = sealed.clone()
+            bad[bad.len() - 1] ^= 1
+            assert t.put(ADA, path, bad) && closed(r) && t.put(EVE, path, sealed) && closed(r) && !app.member.has_file(t.b.w.s.sharing.ship, r.blob)
+            let away = "${t.dir.path()}/away"
+            assert (try std.sys.Fs.write(away, sealed.clone())) is .Ok(_) && t.put(ADA, path, sealed) && link(t, path, away) && closed(r) && !app.member.has_file(t.b.w.s.sharing.ship, r.blob)
+            assert (try std.sys.Fs.remove("${t.root}/$path")) is .Ok(_) && closed(r)
+        } }
+        // The owner's next change brings it in line.
+        // A stranger's file under the blob's own name is not the blob.
+        assert t.put(EVE, "$folder/stray", [1]) && t.put(EVE, "$folder/${r.blob}", [1])
+        t.give(t.id_of("fir.example"), true, 12)
+        assert t.list(folder) == [r.blob.clone()] && t.file("$folder/${r.blob}") == .Some(sealed.clone())
+        t.give(id, false, 13)
+        assert !t.there(folder)
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "what the account saves goes to the vault's inbox, and into the vault, shared, when its owner comes; a stranger's, a link and a large one stay out" {
+    provide { std.sys.Host, std.sys.FsSys, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = taken()?
+        let e = login("oak.example", "cat")
+        let _ = t.b.w.s.start(.App, .Keep { turn: 0, edit: false, save: app.locked.Save { e: e.clone(), reason: "Add oak.example", now: T0 + 8, shared: true } })
+        t.bob(8)
+        let inbox = "inbox/${t.mark()}"
+        let there = t.list(inbox)
+        assert there.len() == 2 && there[0].ends_with(".bin") && there[1] == there[0].replace(".bin", ".notes") && t.mode(inbox) == 0o777 && t.mode("$inbox/${there[0]}") == 0o644
+        assert t.b.w.s.notice == "Saved. Ada Lamp gets it at their next unlock." && t.b.w.s.sharing.unsynced == 0
+        let sealed = t.file("$inbox/${there[0]}") ?? []
+        // Not to be taken.
+        let away = "${t.dir.path()}/away"
+        let big: Vec<u8> = []
+        for _ in 0..app.share.SAVE_MOST + 1 { big.push(7) }
+        // Sealed as Bob's would be.
+        let foreign = provide { app.device.Memory(t.b.f), app.device.Guarded(t.b.k) } {
+            let _ = app.inbox.add_in(app.inbox.MEMBER, login("yew.example", "eve"), app.device.Keys.public(), T0 + 8)?
+            let q = app.member.queued()
+            app.member.delivered([q[0].name.clone()])
+            q[0].save.clone()
+        }
+        assert t.put(EVE, "$inbox/foreign.bin", foreign) && t.put(BOB, "$inbox/big.bin", big) && t.put(BOB, "$inbox/.hidden.bin", foreign) && t.put(BOB, "$inbox/x.tmp", foreign) && t.put(BOB, "$inbox/none.bin", [])
+        assert (try std.sys.Fs.write(away, sealed.clone())) is .Ok(_) && link(t, "$inbox/link.bin", away)
+        provide { app.device.Memory(t.a.f), ui_shell.shared.Folder.As(t.root.clone(), ADA, t.mac) } { provide { app.accounts.Beside } {
+            let found = app.accounts.inbox(t.mark(), [BOB])
+            assert found.len() == 1 && found[0].owner == BOB && found[0].path == "$inbox/${there[0]}" && app.accounts.inbox(t.mark(), []).is_empty()
+        } }
+        t.front(9)
+        let oak = t.id_of("oak.example")
+        assert !oak.is_empty() && app.shares.state(t.a.w.s.open).ids.contains(oak) && t.id_of("yew.example").is_empty() && t.a.w.s.error.is_empty()
+        assert t.list(inbox) == [".hidden.bin", "big.bin", "foreign.bin", "link.bin", "none.bin", "x.tmp"]
+        // The package has it for the account's other Gets; the owner's activity says whose it was.
+        assert t.get("oak.example", 10) == "cat*;"
+        t.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}

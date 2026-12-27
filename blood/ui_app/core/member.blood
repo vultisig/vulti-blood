@@ -129,6 +129,8 @@ pub fn leave() needs { app.device.Disk } {
 // ----------------------------------------------------------------- the files
 
 pub fn has_blob(id: str) -> bool needs { app.device.Disk } { app.blobs.is_id(id) && app.device.Disk.names(BLOBS).contains(id) }
+/// The same for what `s` shares: an account of the owner's Mac keeps no copy.
+pub fn has_file(s: Option<Ship>, id: str) -> bool needs { app.device.Disk } { if s is .Some(x) { if x.owner is .Some(o) { return app.accounts.has_blob(id, x.mark, o) } }; has_blob(id) }
 pub fn write_blob(id: str, b: [u8]) -> bool needs { app.device.Disk } { app.blobs.is_id(id) && app.device.Disk.write("$BLOBS/$id", b) }
 fn keep_only(ids: Vec<str>) needs { app.device.Disk } { for n in app.device.Disk.names(BLOBS) { if !ids.contains(n) { app.device.Disk.remove("$BLOBS/$n") } } }
 /// Those of `ids` that are not here: 4096 at most from one device, more than a package can name.
@@ -150,6 +152,11 @@ pub fn prune() needs { app.device.Disk } {
 /// A shared file, opened. SECRET: the caller wipes it.
 pub fn open_blob(f: vault.entry.FileRef) -> Vec<u8> needs { app.device.Disk } fails { app.call.Fault } {
     prune()
+    // An account of the owner's Mac reads it where the owner's put it.
+    if ship() is .Some(s) { if s.owner is .Some(o) {
+        let b = app.accounts.blob_of(f.blob, s.mark, o) ?? { fail app.blobs.not_here() }
+        return try { app.blobs.open_bytes(f, b)? } catch { app.call.Fault { .. } => { fail app.blobs.not_here() } }
+    } }
     if !has_blob(f.blob) { fail app.blobs.not_here() }
     app.blobs.open_bytes(f, app.device.Disk.read("$BLOBS/${f.blob}") ?? [])?
 }
@@ -192,9 +199,11 @@ fn Package.fill(mut p: Package, mut i: mac.wire.In) -> Option<()> {
 
 /// The device takes it (`MemberOps.check`, `accept`, `commit`): Get's store anew from its logins, a use of the key for each
 /// site, then the rest. `was`: the membership it changes; none for a new one. False: this device has as new a one already.
-pub fn accept(p: Package, sealed: [u8], was: Option<Ship>, own: [u8]) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+pub fn accept(p: Package, sealed: [u8], was: Option<Ship>, own: [u8]) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } { accept_from(p, sealed, was, own, .None)? }
+/// `from`: the account of this Mac that shares it (`app.accounts`).
+pub fn accept_from(p: Package, sealed: [u8], was: Option<Ship>, own: [u8], from: Option<u64>) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
     let book = app.addresses.Book {}
-    let owner: Option<u64> = .None
+    let owner = from
     if was is .Some(w) {
         if p.member != w.member || !w.older(p.version, p.seq) { return false }
         owner = w.owner
