@@ -137,6 +137,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
             v.describe_dialog()
+            v.describe_name(t.title(s.words))
             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
             v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
@@ -171,6 +172,7 @@ fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(280.0, s.w - 24.0) }, gap: 12.0, align: .Center }) { mut v =>
             v.describe_dialog()
+            v.describe_name(s.t("Error"))
             v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
             v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
             app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)

@@ -1,0 +1,68 @@
+// The app's own tests of the parts between the networks (PaddleOcrTest.kt),
+// and the ways a product and a convolution are worked, against the plain sum.
+namespace ocr.tests
+
+fn shares(best: [u64], classes: u64) -> Vec<f32> {
+    let p: Vec<f32> = std.Vec.filled(best.len() * classes, 0.0)
+    for i in 0..best.len() { p[i * classes + best[i]] = 0.9 }
+    p
+}
+
+test "letters: repeats once, blanks none" {
+    let all: Vec<str> = ["blank", "A", "B", "C"]
+    let (text, sure) = ocr.letters(shares([1, 1, 0, 1, 2, 2, 0, 0, 3], 4), 9, 4, all)
+    assert text == "AABC"
+    assert std.f32.abs(sure - 0.9) < 0.0001
+    let (none, zero) = ocr.letters(shares([0, 0, 0], 4), 3, 4, all)
+    assert none == "" && zero == 0.0
+}
+
+test "boxes: two words, and a speck left out" {
+    let (w, h) = (40u64, 16u64)
+    let p: Vec<f32> = std.Vec.filled(w * h, 0.0)
+    for y in 2..5 { for x in 2..12 { p[y * w + x] = 0.9 } }
+    for y in 10..14 { for x in 20..35 { p[y * w + x] = 0.8 } }
+    p[w - 1] = 1.0
+    let b = ocr.boxes(p, w, h)
+    assert b.len() == 2
+    let (a, c) = (3.0f32 * 0.6, 4.0f32 * 0.6)
+    assert b[0].x1 == 2.0 - a && b[0].y1 == 2.0 - a && b[0].x2 == 11.0 + a && b[0].y2 == 4.0 + a
+    assert b[1].x1 == 20.0 - c && b[1].y2 == 13.0 + c
+}
+
+test "lines: by height, then from the left" {
+    let words: Vec<ocr.Word> = [
+        ocr.Word { x1: 80.0, y1: 11.0, y2: 31.0, text: "LICENCE" }, ocr.Word { x1: 10.0, y1: 50.0, y2: 70.0, text: "JOHN" },
+        ocr.Word { x1: 10.0, y1: 10.0, y2: 30.0, text: "DRIVER" }, ocr.Word { x1: 70.0, y1: 52.0, y2: 72.0, text: "SMITH" },
+    ]
+    let l = ocr.group(words)
+    assert l.len() == 2 && l[0] == "DRIVER LICENCE" && l[1] == "JOHN SMITH"
+}
+
+/// Numbers that look like none in particular.
+fn noise(n: u64, seed: u64) -> Vec<f32> {
+    let s = seed
+    let out: Vec<f32> = Vec.with_capacity(n)
+    for _ in 0..n { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); out.push((s >> 40).to_f32() / 8388608.0 - 1.0) }
+    out
+}
+
+test "products of every size as the plain sum" {
+    for n in 1..14 { for m in [1u64, 5, 16, 17, 33] { for k in [1u64, 3, 255, 256, 300] {
+        let (a, b) = (noise(n * k, n), noise(k * m, m))
+        let c: Vec<f32> = std.Vec.filled(n * m, 9.0)
+        ocr.gemm.product(a, b, n, k, m, mut c)
+        for i in 0..n { for j in 0..m {
+            let sum = 0.0f64
+            for q in 0..k { sum = sum + a[i * k + q].to_f64() * b[q * m + j].to_f64() }
+            assert std.f64.abs(sum - c[i * m + j].to_f64()) < 0.0001
+        } }
+    } } }
+}
+
+test "a file that is none is refused" {
+    let r = try ocr.model.read(b"not a model at all")
+    assert r.is_err()
+    let r = try ocr.model.read([])
+    assert r.is_err()
+}

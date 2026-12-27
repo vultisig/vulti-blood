@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deliberately broken copies of blood/net/tcaddr, each of which run.sh must
-catch: broken.py SCRATCH TAILCAT VULTI JAR [NUMBER ...]. JAR is run.sh's kotlin/a.jar."""
+catch: broken.py SCRATCH TAILCAT [NUMBER ...]."""
 import os, pathlib, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -14,12 +14,9 @@ COPIES = [
     ("a.regions[i].id = i.to_i64() + 1", "a.regions[i].id = i.to_i64()", "regions counted from 0"),
     ("let name = if n.host.is_empty() { n.name.clone() } else { \"\" }", "let name = n.name.clone()", "names written that tailcat leaves out"),
     ("if hybrid {\n", "if false {\n", "hybrid addresses taken"),
-    ("bytes[0] > 0xB6", "bytes[0] > 0xB7", "a map of 24 pairs joined"),
-    ("if n < 256 { return [0x78, n.to_u8()] }", "if n < 255 { return [0x78, n.to_u8()] }", "a text of 255 bytes headed wrongly"),
-    ("if out.len() <= MAX_TEXT { out }", "if out.len() < MAX_TEXT { out }", "an address of just 600 characters not joined"),
-    ("const MAX_VN: u64 = 400", "const MAX_VN: u64 = 399", "an iroh address of 400 bytes not joined"),
+    ("'i' => { a.region_id = c.i64(d)? },\n                _ => c.skip(d)?,", "'i' => { a.region_id = c.i64(d)? },\n                _ => fail bad(0),", "a released app's address refused for its iroh part"),
 ]
-only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
+only = [int(x) for x in sys.argv[3:]] or range(len(COPIES))
 scratch = pathlib.Path(sys.argv[1]).resolve()
 text = (SRC / "tcaddr.blood").read_text()
 ok = 0
@@ -30,13 +27,13 @@ for i in only:
     shutil.copytree(SRC, d / "src")
     assert text.count(old) == 1, (i, why, text.count(old))
     (d / "src/tcaddr.blood").write_text(text.replace(old, new))
-    env = dict(os.environ, VN_SRC=str(d / "src"), VN_BACK_ENDS="libllvm", VN_JAR=sys.argv[4])
-    r = subprocess.run([HERE / "run.sh", d / "out", sys.argv[2], sys.argv[3], "20000"], env=env, capture_output=True, text=True)
+    env = dict(os.environ, VN_SRC=str(d / "src"), VN_BACK_ENDS="libllvm")
+    r = subprocess.run([HERE / "run.sh", d / "out", sys.argv[2], "20000"], env=env, capture_output=True, text=True)
     counts = [l.split("MISMATCHES ")[1] for l in r.stdout.splitlines() if "MISMATCHES " in l]
-    caught = r.returncode != 0 and len(counts) == 3
+    caught = r.returncode != 0 and len(counts) == 2
     ok += caught
-    note = '' if len(counts) == 3 else r.stdout[-300:] + r.stderr[-300:]
+    note = '' if len(counts) == 2 else r.stdout[-300:] + r.stderr[-300:]
     shutil.rmtree(d, ignore_errors=True)
-    print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: mismatches {', '.join(counts)} (tailcat, seeds 1 and 2; Kotlin) {note}", flush=True)
+    print(f"{'caught' if caught else 'NOT CAUGHT'}  {i:2} {why}: mismatches {', '.join(counts)} (seeds 1 and 2) {note}", flush=True)
 print(f"{ok} of {len(only)} caught")
 sys.exit(ok != len(only))

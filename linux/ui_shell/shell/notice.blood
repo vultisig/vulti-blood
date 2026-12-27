@@ -1,0 +1,25 @@
+/// The daily reminder, by org.freedesktop.Notifications: one notice, in the place of the one before, that stays until the person closes it.
+namespace linux_shell.notice
+
+const NAME: str = "org.freedesktop.Notifications"
+const PATH: str = "/org/freedesktop/Notifications"
+
+/// Its number, for `gone` and to be replaced; 0: nobody shows notices here. `open`: the words for a click on it. `entry`: the app's desktop entry and icon.
+pub fn show(mut b: dbus.bus.Bus, before: u32, entry: str, title: str, words: str, open: str) -> u32 needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let body: Vec<dbus.wire.Value> = [
+        dbus.wire.text("Vulti"), .U32 { v: before }, dbus.wire.text(entry), dbus.wire.text(title), dbus.wire.text(words)
+        .Array { of: "s", items: [dbus.wire.text("default"), dbus.wire.text(open)] }, dbus.wire.table([("desktop-entry", dbus.wire.text(entry))]), .I32 { v: 0 }
+    ]
+    match move try b.call(linux_shell.ask.to(NAME, PATH, "$NAME.Notify", move body), 5000) { .Ok(r) => if r.at(0) is .Some(v) { (v.whole() ?? 0).to_u32() } else { 0 }, .Err(_) => 0 }
+}
+pub fn close(mut b: dbus.bus.Bus, n: u32) needs { std.os.Libc, std.sys.Net, std.sys.Clock } { if n != 0 { let _ = try b.call(linux_shell.ask.to(NAME, PATH, "$NAME.CloseNotification", [.U32 { v: n }]), 5000) } }
+
+@derive(Copy, Eq, Show) pub enum Heard { Clicked, Closed }
+/// What a signal says of notice `n`.
+pub fn meaning(m: dbus.wire.Message, n: u32) -> Option<Heard> {
+    if m.interface != NAME || n == 0 { return .None }
+    let which = if m.at(0) is .Some(v) { v.whole() ?? 0 } else { 0 }
+    if which != n.to_u64() { return .None }
+    if m.member == "ActionInvoked" { .Some(.Clicked) } else if m.member == "NotificationClosed" { .Some(.Closed) } else { .None }
+}
+pub fn listen(mut b: dbus.bus.Bus) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } { try { b.listen("type='signal',interface='$NAME',path='$PATH'")?; true } catch { _ => false } }

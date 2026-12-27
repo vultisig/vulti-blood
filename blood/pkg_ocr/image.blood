@@ -1,0 +1,105 @@
+// A photo's pixels: cut, made smaller, and as the networks take them.
+namespace ocr.image
+
+/// Red, green and blue of each pixel, a byte each.
+pub struct Image { w: u64, h: u64, px: Vec<u8> }
+
+pub fn Image.wipe(mut i: Image) { i.px.zeroize() }
+
+/// Pixels of four bytes, the fourth left out.
+pub fn Image.from_rgba(rgba: [u8], w: u64, h: u64) -> Image needs { std.tasks.Tasks } {
+    let px: Vec<u8> = std.Vec.filled(3 * w * h, 0)
+    std.tasks.par_for_chunks_mut(mut px, 3 * w * 64, { n, mut o =>
+        let from = rgba[n * 64 * w * 4..n * 64 * w * 4 + o.len() / 3 * 4]
+        for i in 0..o.len() / 3 { o[3 * i] = from[4 * i]; o[3 * i + 1] = from[4 * i + 1]; o[3 * i + 2] = from[4 * i + 2] }
+    })
+    Image { w, h, px: move px }
+}
+
+pub fn Image.part(i: Image, x: u64, y: u64, w: u64, h: u64) -> Image {
+    let px: Vec<u8> = std.Vec.filled(3 * w * h, 0)
+    for r in 0..h {
+        let at = 3 * ((y + r) * i.w + x)
+        let _ = std.slice.copy_from(mut px.slice_mut(3 * r * w, 3 * (r + 1) * w), i.px[at..at + 3 * w])
+    }
+    Image { w, h, px: move px }
+}
+
+/// `w` x `h`, by steps of at most half, so that making it much smaller
+/// averages pixels and does not skip them.
+pub fn Image.scaled(i: Image, w: u64, h: u64) -> Image needs { std.tasks.Tasks } {
+    let now = Image { w: i.w, h: i.h, px: [] }
+    // The first step reads `i` itself.
+    let first = true
+    loop {
+        let (cw, ch) = (now.w, now.h)
+        let last = !(cw > w * 2 || ch > h * 2)
+        let (nw, nh) = if last { (w, h) } else { (std.num.max(w, cw / 2), std.num.max(h, ch / 2)) }
+        let next = if first { one_step(i, nw, nh) } else { one_step(now, nw, nh) }
+        now.wipe()
+        now = move next
+        first = false
+        if last { break now }
+    }
+}
+
+/// Between the four pixels around each place, pixels taken as squares; past
+/// the edge the last one goes on.
+fn one_step(i: Image, w: u64, h: u64) -> Image needs { std.tasks.Tasks } {
+    if w == i.w && h == i.h { return Image { w, h, px: i.px.clone() } }
+    let px: Vec<u8> = std.Vec.filled(3 * w * h, 0)
+    let (from, iw, ih) = (i.px.view_of(), i.w, i.h)
+    if iw == 2 * w && ih == 2 * h {
+        std.tasks.par_for_chunks_mut(mut px, 3 * w * 16, { n, mut o => for r in 0..o.len() / (3 * w) {
+            let y = 2 * (n * 16 + r)
+            halves(from[y * 3 * iw..(y + 1) * 3 * iw], from[(y + 1) * 3 * iw..(y + 2) * 3 * iw], mut o[r * 3 * w..(r + 1) * 3 * w])
+        } })
+        return Image { w, h, px: move px }
+    }
+    let across: Vec<(u64, u64, f32)> = []
+    for x in 0..w { across.push(between(x, w, iw)) }
+    std.tasks.par_for_chunks_mut(mut px, 3 * w * 16, { n, mut o => for r in 0..o.len() / (3 * w) {
+        let (y0, y1, v) = between(n * 16 + r, h, ih)
+        blend(from[y0 * 3 * iw..(y0 + 1) * 3 * iw], from[y1 * 3 * iw..(y1 + 1) * 3 * iw], v, across, mut o[r * 3 * w..(r + 1) * 3 * w])
+    } })
+    Image { w, h, px: move px }
+}
+
+/// The two old places around new place `x`, and how far it is to the second.
+fn between(x: u64, new: u64, old: u64) -> (u64, u64, f32) {
+    let at = (x.to_f32() + 0.5) * (old.to_f32() / new.to_f32()) - 0.5
+    if at <= 0.0 { return (0, 0, 0.0) }
+    let a = std.num.min(at.to_u64(), old - 1)
+    (a, std.num.min(a + 1, old - 1), at - a.to_f32())
+}
+
+fn halves(a: [u8], b: [u8], mut o: [u8]) {
+    for i in 0..o.len() / 3 { for c in 0..3 {
+        o[3 * i + c] = ((a[6 * i + c].to_u32() + a[6 * i + 3 + c].to_u32() + b[6 * i + c].to_u32() + b[6 * i + 3 + c].to_u32() + 2) >> 2).to_u8()
+    } }
+}
+
+fn blend(a: [u8], b: [u8], v: f32, across: [(u64, u64, f32)], mut o: [u8]) {
+    for i in 0..across.len() {
+        let (p, q, u) = (3 * across[i].0, 3 * across[i].1, across[i].2)
+        for c in 0..3 {
+            let up = a[p + c].to_f32() + (a[q + c].to_f32() - a[p + c].to_f32()) * u
+            let low = b[p + c].to_f32() + (b[q + c].to_f32() - b[p + c].to_f32()) * u
+            o[3 * i + c] = (up + (low - up) * v + 0.5).to_u8()
+        }
+    }
+}
+
+/// Red, green and blue apart, each number (value / 255 - mean) / spread.
+pub fn Image.planes(i: Image, mean: [f32; 3], spread: [f32; 3]) -> Vec<f32> needs { std.tasks.Tasks } {
+    let one = i.w * i.h
+    let out: Vec<f32> = std.Vec.filled(3 * one, 0.0)
+    let from = i.px.view_of()
+    std.tasks.par_for_chunks_mut(mut out, one, { c, mut o =>
+        // 256 answers, looked up.
+        let t: [f32; 256] = [0.0; 256]
+        for v in 0..256 { t[v] = (v.to_f32() / 255.0 - mean[c]) / spread[c] }
+        for k in 0..o.len() { o[k] = t[from[3 * k + c].to_u64()] }
+    })
+    out
+}

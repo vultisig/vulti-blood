@@ -834,14 +834,14 @@ static void plan_check(void) {
         if (!a) return;
         NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
                                   windowNumber:a.windowNumber context:nil characters:@"\r" charactersIgnoringModifiers:@"\r" isARepeat:NO keyCode:36];
-        // Without the keyboard, as when another program is in front, AppKit drops the key before the alert sees it.
-        printf("    the alert has the keyboard: %d\n", a.isKeyWindow);
+        // Nor has its button Return as its key then, in a plain AppKit alert either: it is pressed by hand.
+        printf("    the alert has the keyboard: %d%s\n", a.isKeyWindow, a.isKeyWindow ? "" : ", so Return is NOT tried, only its button");
         if (a.isKeyWindow) [NSApp postEvent:e atStart:NO];
-        else (void)[a performKeyEquivalent:e];
+        else [alert_button(@"OK") performClick:nil];
     });
     for (int i = 0; i < 2; i++) step(^{});
     step(^{
-        verdict(@"alert: Return presses its only button", count_notes(@"alert fine") == 1 && !window().attachedSheet);
+        verdict(@"alert: Return, or a press where it has no keyboard, answers it with its only button", count_notes(@"alert fine") == 1 && !window().attachedSheet);
         open_link(@"sysprobe://ask");
     });
     for (int i = 0; i < 2; i++) step(^{});
@@ -897,6 +897,15 @@ static void plan_check(void) {
         verdict(@"carried inside the window: over the box, dropped there, then ended", noted(@"chip over") && noted(@"chip put")
             && [g_notes indexOfObject:@"chip put"] < [g_notes indexOfObject:@"chip ended"]);
         verdict(@"idle time: known", noted(@"idle known=true"));
+        [g_notes removeAllObjects];
+        mouse(NSEventTypeLeftMouseDown, 820, 205);
+    });
+    // The keys go to another program right after the press, as macOS says it: the pull goes on.
+    step(^{ [window().delegate windowDidResignKey:[NSNotification notificationWithName:NSWindowDidResignKeyNotification object:window()]]; });
+    step(^{ mouse(NSEventTypeLeftMouseDragged, 300, 150); });
+    step(^{ mouse(NSEventTypeLeftMouseUp, 300, 150); });
+    step(^{
+        verdict(@"carried on when the window loses the keys in between", noted(@"chip over") && noted(@"chip put"));
         verdict(@"menu bar: the system knows the Help menu", NSApp.helpMenu != nil && NSApp.helpMenu == NSApp.mainMenu.itemArray.lastObject.submenu);
         key(@"?", 44, NSEventModifierFlagCommand | NSEventModifierFlagShift);
     });

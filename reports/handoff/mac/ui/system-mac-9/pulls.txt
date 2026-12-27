@@ -1,0 +1,61 @@
+# pulls inside the list, 10 slow, 10 flicked, 10 all together; the four COUNT lines of each run. old = e79's copy (a350b25c)
+## first run, new
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 7 items; Beta, 1 items; loose rows 26, drop rows 0
+dk COUNT Alpha, 7 items; Beta, 5 items; loose rows 22, drop rows 0
+dk COUNT Alpha, 17 items; Beta, 5 items; loose rows 12, drop rows 0
+## second pair
+new
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 10 items; Beta, 1 items; loose rows 23, drop rows 0
+dk COUNT Alpha, 10 items; Beta, 10 items; loose rows 14, drop rows 0
+dk COUNT Alpha, 20 items; Beta, 10 items; loose rows 4, drop rows 0
+old
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+## third set, the held button told too
+new 1 idle after 0; pulls with real mouse events in them: 0
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 11 items; loose rows 10, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+   1 dk NOT FOUND Got it
+old 1 idle after 0; pulls with real mouse events in them: 0
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 12 items; Beta, 1 items; loose rows 21, drop rows 0
+dk COUNT Alpha, 12 items; Beta, 11 items; loose rows 11, drop rows 0
+dk COUNT Alpha, 22 items; Beta, 11 items; loose rows 1, drop rows 0
+   1 dk NOT FOUND Got it
+new 2 idle after 3; pulls with real mouse events in them: 0
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+dk COUNT ; loose rows 0, drop rows 0
+  30 dk NOT FOUND @loose
+   1 dk NOT FOUND Got it
+old 2 idle after 2; pulls with real mouse events in them: 0
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 6 items; loose rows 15, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 6 items; loose rows 5, drop rows 0
+   1 dk NOT FOUND Got it
+new 3 idle after 0; pulls with real mouse events in them: 0
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 12 items; Beta, 1 items; loose rows 21, drop rows 0
+dk COUNT Alpha, 12 items; Beta, 8 items; loose rows 14, drop rows 0
+dk COUNT Alpha, 22 items; Beta, 8 items; loose rows 4, drop rows 0
+   1 dk NOT FOUND Got it
+old 3 idle after 0; pulls with real mouse events in them: 0
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 30, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 1 items; loose rows 20, drop rows 0
+dk COUNT Alpha, 13 items; Beta, 11 items; loose rows 10, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+   1 dk NOT FOUND Got it
+done
+## with every event logged, new, four runs
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0
+dk COUNT Alpha, 23 items; Beta, 11 items; loose rows 0, drop rows 0

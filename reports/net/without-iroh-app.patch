@@ -1,0 +1,33 @@
+diff --git a/blood/ui_app/screens/settings.blood b/blood/ui_app/screens/settings.blood
+index 72aa6b55f..a7e973327 100644
+--- a/blood/ui_app/screens/settings.blood
++++ b/blood/ui_app/screens/settings.blood
+@@ -1,6 +1,6 @@
+ // Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942).
+-// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" is there only in a build
+-// with iroh in it, which this is not.
++// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" was iroh's
++// (reports/net/without-iroh.md).
+ namespace app
+ 
+ /// What Delete vault leaves (`SettingsView.keepsLine`).
+diff --git a/blood/ui_app/tests/auto_tests.blood b/blood/ui_app/tests/auto_tests.blood
+index 8b30179e5..4ae407b60 100644
+--- a/blood/ui_app/tests/auto_tests.blood
++++ b/blood/ui_app/tests/auto_tests.blood
+@@ -426,6 +426,15 @@ test "addresses: a newer one wins, an older one or one without a time does not,
+     assert mine.set(1, "tcNew", 0, 10) && mine.stamp(1) == 52 && !mine.set(1, "tcNew", 0, 99) && !mine.set(1, "x", 0, 99) && mine.set(1, "tcNew", 60, 99) && mine.stamp(1) == 60
+ }
+ 
++test "addresses: a released device's comes with an iroh one inside it and goes on whole; an iroh one alone is none, and undoes nothing" {
++    let both = "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2J2bmN2bng"
++    let b = app.addresses.Book {}
++    assert b.set(2, both, 50, 60) && b.fields(0) == ("{\"2\":\"$both\"}", .Some("{\"2\":50}"))
++    assert !b.set(2, "vn197f6b23e16c8532c6abc838facd5ea7,https://relay.example./", 70, 80) && b.of(2) == .Some(both.clone()) && b.stamp(2) == 50
++    let m = try { app.link.read(std.bytes.of_str("{\"tcs\":{\"1\":\"vn00,http://x/\",\"2\":\"$both\"}}"))? } catch { app.call.Fault { .. } => { assert false; return } }
++    assert app.addresses.read(m).tcs == [(2u8, both)]
++}
++
+ test "a disk with no room: a copy that was not written is offered again; a save the vault did not take stays where it was made" {
+     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+         let f = app.setup_screens_tests.files()

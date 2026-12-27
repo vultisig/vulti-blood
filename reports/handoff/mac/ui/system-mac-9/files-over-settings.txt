@@ -1,0 +1,66 @@
+dk drop slow at 320,300 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk == start: after one drop on the list
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 0
+dk == Settings open: held 0.6 s, 10 times
+dk AppKit asks UiMetalView about files at 320,400
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk == Settings open: at once, 10 times
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk == Settings open: at once and held in turn, 5 each
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk drop quick at 320,400 on UiMetalView: entered no, at the end no, FLEW BACK
+dk drop slow at 320,400 on UiMetalView: entered no no no no no no no no no no no no no, at the end no, FLEW BACK
+dk == Settings shut: nothing lost, nothing added?
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 0
+dk == control: the same two files on the list, at once, then two others held
+dk drop quick at 320,400 on UiMetalView: entered yes, at the end yes, taken
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 2
+dk drop slow at 320,400 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+dk == click on a file row, 5 times
+dk == row click 1
+dk Share: there
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+dk == row click 2
+dk Back: there
+dk Share: there
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+dk == row click 3
+dk Back: there
+dk Share: there
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+dk == row click 4
+dk Back: there
+dk Share: there
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+dk == row click 5
+dk Back: there
+dk Share: there
+dk COUNT Alpha, 3 items; Beta, 1 items; loose rows 4, drop rows 4
+exit 0

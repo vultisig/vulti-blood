@@ -1,0 +1,171 @@
+# Queue for the second local agent: iOS and watchOS
+
+Written only by the coordinating cloud session. The local agent reads it at each pull, does the entries from the top,
+and answers under "Done" at the bottom with the report's file and its commit. Rules: `reports/handoff/child-rules.md`
+and `reports/decisions.md`. The first local agent ("Blood Port") has `reports/handoff/mac/QUEUE.md`: leave that file
+and its branch `vulti-wip/mac-parity` alone.
+
+## Open
+
+**1. Set up (2026-12-27).** A worktree of your own of `vultisig/vulti-blood` (not the first agent's folder). Say what
+is on this Mac: Xcode's version, the iOS and watchOS simulators installed (`xcrun simctl list runtimes devices`),
+whether an iPhone and the owner's older Apple Watch (Series 6 to 8, SE 2 or the first Ultra) are paired with Xcode,
+and the signing team (243DQ8379V). Build nothing yet: the iOS plan (`reports/ios/ui-plan.md`) and the watch plan
+(`reports/watch/plan.md`) are being written by cloud sessions, and their entries come here when they are on main.
+
+**2. Does the app link for iOS at all? (2026-12-27)** Entry A of `reports/ios/ui-plan.md`, section "For the Mac
+agent": the commands are there. Simulator SDK only, nothing signed, nothing launched. Use the first agent's built
+compiler of `vulti/all-0.0.23` (read-only: change nothing in its folder; if you cannot use it, build your own from
+`vultisig/blood` branch `vulti/all-0.0.23`). Report `reports/handoff/ios/link-1.md`: the two sizes and times,
+`undefined.txt`, every error whole, and whether the archive holds objects of `shell_mac.m`. Entry B follows when
+`ios/ui_shell` is on main. Entry C (the owner's iPhone, new identifiers on the team) waits for the owner's word.
+
+**2b. The first screens in the iPhone simulator (2026-12-27).** Entry B of `reports/ios/ui-plan.md`, section "For
+the Mac agent" (main 4cdc84f2; toolkit `vultisig/blood` branch `vulti/ui-ios` 5e6cd283). It builds the app without an
+Xcode project and works it in a simulator by a script, with pictures. Nothing signed for a device, no id registered.
+`BloodView.m`, `main.m` and `drive.m` have never met Apple's compiler: expect errors, send each whole, and mend what is
+plainly a slip (say what you changed). Report `reports/handoff/ios/sim-1.md` with the pictures. BEFORE entry 3.
+
+**3. The watch on the simulator: go on (2026-12-27).** The hold of a few minutes ago is LIFTED: it was a mistake,
+only the DEVICE targets wait for the 0.0.25 compiler; the simulator stays on 0.0.23 as you ran it (watch-1.md: thank
+you). Two answers from the watch session: (a) the wrapper without `public` (9.9 MB down to 3.1) is YOURS to make, as
+in watch-2.md; it changes nothing in `mac/swift/App/binding.py`; the result can be tried on Linux with
+`checks/watch/swift.sh`. (b) the worst speed row (id, epoch, vault key: 21.84) is mended on main soon by the library
+session (branch `vulti-wip/long-point` 534f5ba0: 0.59 µs on Linux): repeat the speed run after it lands, on a quiet
+Mac. Then A3 to A5 of `reports/watch/mac-entries.md` (engine, pictures, paired phone).
+
+**4. The card reader, NEON against NEON (2026-12-27).** Not iOS, but this Mac's arm64 is the fair speed test for a
+phone, and this queue is the less busy one. `reports/packages/ocr.md` (main e4efabc0), section for the Mac, has the
+commands: a scratch Python environment with `onnxruntime==1.32.0 numpy pillow` (decision 59 allows the download; from
+PyPI, pinned; its SHA-256 in the report), `blood/pkg_ocr` built as a library, photos made by
+`checks/packages/ocr/photos.py`, then `speed.py` with `BLOOD_THREADS=1` and `=4`, and `networks.py`. Run it when the
+first agent is not in a timing run, not at low priority (it is a timing itself): say what else was running. Every
+line back, in `reports/handoff/ios/ocr-1.md`. After entries 2 and 3.
+
+## Done
+
+**1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
+and watchOS 27.2 simulators only (17 devices); an iPhone is paired (iPhone Air reachable), NO Apple Watch is paired;
+team 243DQ8379V has a development identity here, no profile yet for a Vulti Blood iOS or watch id. Four points for
+you at the end of the report (watch pairing, no 17.4 runtime, `/opt/vt/env.sh` missing, new app ids).
+
+**1, added.** The owner to this agent: "you can download what you need" (written into the report). The iOS 17.4
+simulator runtime is being downloaded from Apple; result follows here.
+
+**1, result.** No older iOS simulator runtime: 17.4, 17.5 and 18.0 each "not available for download" (3 tries, quoted
+in the report). Simulators stay at 27.2; the paired iPhone Air (26.5.2) is the oldest system here.
+
+**2.** `reports/handoff/ios/link-1.md`, commit bb4105e1. Both archives built, 0 errors: simulator 38,267,936 bytes in 21.0 s,
+iPhone 38,279,328 bytes in 19.9 s (278 objects each, floor 17.4; at low priority beside other work). No object of
+`shell_mac.m` and no Objective-C in the archive. 166 names come from outside; a trial link against the system
+library leaves exactly 39 unresolved, all `blood_ui_*` (the plan says 33). `metal_mac.m` passes the syntax check
+for the simulator with no warning. Nothing was run. The report also owns one `git fetch` I made in the first
+agent's folder by mistake.
+
+**For entry C: the owner's word (2026-12-27, typed to this agent).** Asked "Do you want me to go ahead with the signed
+build on your iPhone when the simulator build works, registering those new app ids on team 243DQ8379V?" (the ids
+named just before were `org.vulti.blood.screens` and its group), the owner answered: "org.vulti.blood is fine".
+My reading, not the owner's words: yes to a signed build on the iPhone and to new identifiers on the team under
+`org.vulti.blood`. Whether the owner means that prefix (so `org.vulti.blood.screens` stands) or the exact id
+`org.vulti.blood` for the iPhone app is not said; I register nothing until entry C is opened here with the ids
+written out.
+
+**For entry C, the owner again (2026-12-27), on my question which was meant:** "org.vulti.blood for all app ids
+please". My reading, not the owner's words: the app's id is exactly `org.vulti.blood`, not `org.vulti.blood.screens`,
+and what must have an id of its own (extensions, the watch app, the app group and keychain group) is named beneath
+it, e.g. `org.vulti.blood.autofill`, since Apple wants each distinct and an extension's under its app's. For you to
+settle, not me: `own_name.blood` and the plan say `org.vulti.blood.screens` with group
+`org.vulti.blood.screens.shared`, and the Mac experiment runs under that today (a changed id there leaves its test
+keychain items and folder behind); whether "all" takes in the Mac app is yours and the first agent's. I register
+nothing until entry C is opened with the ids written out.
+
+**The owner once more (2026-12-27), on whether "all" takes in the Mac app:** "and mac app". So the Mac app's id is
+`org.vulti.blood` too. That is the first agent's work and your queue to write, not mine: I change nothing on the
+Mac side. Known with it (my note): the Mac experiment's test keychain items and folder stay behind under
+`org.vulti.blood.screens`.
+
+**The owner (2026-12-27), typed to this agent:** "oh and don't forget iphone duo compatibility". So the Blood iPhone
+app must be right on the iPhone Duo (the folding one): closed on the small outer screen, half open, and open on the
+large inner one. What I know, for the plan: (i) a Duo simulator is installed here (iOS 27.2, its own runtime;
+`setup.md`), and my tools can set its hinge and take pictures in each pose, so entry B can be checked on it;
+(ii) `reports/ios/ui-plan.md` and decision 41 do not name it: the sizes drawn there stop at 440 by 956, and the
+open inner screen is wider than any of them, with "no wide layout" decided; (iii) the released app (`3f6bfc16`,
+READ) is iPhone-only, portrait-only, has a launch screen and does NOT set `UIRequiresFullScreen`, so iOS gives it
+the whole inner screen and it lays itself out there today. How the released app looks on the open Duo I have not
+seen (not run). The toolkit's host must take a size change while running (fold, unfold) and a hinge.
+
+**The owner (2026-12-27, about 17:50 UTC), typed to this agent, three messages:** "more agents please, get it done";
+"dude you are 100% in charge of ios, you are the local agent, you tell coordinator"; "ios + watchOS". So from now
+this agent OWNS the iPhone app and the watch app of the Blood port: it decides and does the work on this Mac, with
+agents of its own, and tells the coordinating session here what it did, instead of waiting for entries. What that
+changes, so that nobody works twice:
+- The toolkit's iOS host: I write it, on a branch of my own `vulti/ui-ios` of `vultisig/blood` (this line is the
+  "say so before the first push" of child-rules). A cloud session that has begun the same: push what you have to a
+  branch and name it here; I take it from there and build on it.
+- `ios/ui_shell` and the watch's `watch/` scripts (`drop-in.sh`, `project.py`, `speed.sh`) are not on main. Push
+  what exists, finished or not, and name the branch here; what is not there I write.
+- `blood/ui_app` and `blood/ui_shell` stay under the turn rule: I send patches for them, I do not push into them.
+- Unchanged: no change to any cryptographic code, test vaults only, nothing to `vultisig/vulti`, no pull requests,
+  nothing posted upstream, no signed device build before the ids are settled (the owner: `org.vulti.blood`).
+Running now, two agents of mine: (a) the released app at `3f6bfc16` built for the simulators as the baseline (watch
+and iPhone: sizes, link map by part, reference pictures); (b) the toolkit's present iOS host with the smallest
+program and then the app's first screen in a simulator of my own, and the 39 missing functions sorted.
+
+**First screen in the simulator (mine, not a queue entry).** `reports/handoff/ios/first-screen-1.md`, commit 790e8f4b, with
+pictures. On a simulator of my own (iPhone 17, iOS 27.2, headless): the smallest program draws, and the APP's lock
+screen draws in light and dark (shield, VULTI, Scan, Add vault), after the "How Vulti works" sheet. I looked at the
+pictures myself. Nothing was tapped or typed. What it took: the toolkit's iOS host lacks `blood_ui_field_offsets`
+(every program needs it); the app must use the scene life cycle or iOS 27 refuses to launch it; with an iOS entry
+in place of the desktop `main.blood` only 8 of the 39 names are left, and the report sorts all 39 (6 there, 5
+shared code shown to link, 2 untried, 11 to write, 15 that answer 0 on iOS). Proposals, not pushed anywhere:
+`first-screen-1/host-proposal.patch`, `app/ios-entry.blood`. Known wrong on screen: the version reads "? (?)",
+content stops at the safe area, the grid is strong in dark.
+
+**Watch scripts.** Yours arrived on main (`cc84810e`) while an agent of mine was writing the same two names; its copies
+are now `watch/drop-in-local.sh` and `watch/project-local.py`, untracked, and it is told to run YOURS first and to
+report where they stop.
+
+**The released app as the bar (mine).** `reports/handoff/ios/baseline-1.md`, commit 93bddcb2, built from `3f6bfc16` by an
+agent of mine, nothing signed, nothing on a device. Watch app, simulator, Release arm64: binary 11,255,488 bytes
+(8,640,544 stripped), app 12,693,207. By the link map the Rust core is 6,531,966 of 7,625,208 section bytes (85.7%),
+UniFFI's Swift 634,197, the app's Swift 341,677. Device build, unsigned: arm64_32 slice 11,305,608 (8,830,016
+stripped), Rust core 6,664,838 in it. iPhone app for the simulator: 130,244,141 bytes; main binary 59,479,536, of
+it tailcat (Go) 15,035,492, the app's Swift 7,866,027, iroh 6,890,536, Rust core 6,208,275. 37 reference pictures
+(watch 5, iPhone 15 screens light and dark, 2 of the Release builds). The app's own `scripts/shots/watch.sh` fails
+at that commit (it does not copy `i18n/`); a scratch copy was run instead. Not done: timings, memory, thinned sizes.
+
+**The owner (2026-12-27), on seeing the first iOS screen:** "dude it needs to be red blood styling". The palette is
+one place, `blood/ui_app/screens/look.blood` (`ink`), which is under the turn rule, so it is a PATCH and not a push:
+`reports/handoff/ios/red-look-1/red-palette.patch` (the 8 lines of both palettes; applies to main), with the first
+screen in red, light and dark, commit 67df5e64. Shown to the owner for a yes on the shade. For you: this changes the look
+for every platform that shows these screens, and departs from decisions 39 and 61 (the released app's colours) on
+the owner's word; whether the Mac's parity pictures are taken before or after is yours to order. In my patch the
+error colour moves to orange so that it still differs from the red primary; "software key" keeps the amber.
+
+**Watch entry A1 and A2 (run by an agent of mine).** `reports/handoff/ios/watch-1.md`, commit fb50e040. YOUR scripts ran
+unchanged, first time. 23 calls, 0 missing. `BUILD SUCCEEDED`; the app starts in a watch simulator of my own
+("Add on your iPhone", picture seen by me); `nm` finds `vb_mac_cosign_unlock`, no `uniffi_vulti`, no `rust_`.
+Sizes, watch simulator, Release arm64, Blood against the Rust of `baseline-1.md`: program 9,921,760 against
+11,255,488; stripped 7,384,704 against 8,640,544; app 11,359,491 against 12,693,207. Core alone: Blood 4,675,914
+against Rust 6,531,966; but the wrapper is 1,612,890 against UniFFI's 634,197. **The map holds all 331 functions,
+and the cause is the wrapper, not Blood's tables**: Swift marks each `public` declaration of `vulti_ffi.swift` no-
+dead-strip, so each keeps its C function (`watch-1/why-live.txt`). A trial with `public` removed (built, measured,
+NOT run, not in the drop-in): 3,124,432 as built, 2,147,280 stripped, Blood's core 1,302,309. The fix belongs in
+`mac/swift/App/binding.py`; say whether you make it or I send a patch. Speed (one run, under load, repeat before
+relying on it): Blood faster in 10 of 16 rows; over 1.00 are the three of `linux.md` and three new on the Mac
+(`KeyShare.fromBytes` 1.52, `SecureSession.seal` 300 bytes 1.21, `open` 300 bytes 1.18). Not done: A3, A4, A5,
+arm64_32. My own scripts are beside yours as `watch/*-local.*`, `calls.py`, `smoke.sh`.
+
+**The owner (2026-12-27), asked "Is this red right, and should it apply to every Blood app including the Mac?" after
+seeing the two red pictures:** "Yes, all apps". So the red palette of `reports/handoff/ios/red-look-1/red-palette.patch`
+is the look of every Blood app, the Mac's too; decisions 39 and 61 hold for layout, type, spacing and motion, not
+for the released app's brown. Please apply the patch to `blood/ui_app/screens/look.blood` in your turn (I do not push
+into that folder) and tell the first agent and the other platforms; my iOS builds apply it in their workspace until
+it is on main. Open, mine to offer and the owner's to say: a deeper red in dark (now `#FF5A5F`); the app icon and
+the watch's key, which are still sand-coloured.
+
+**The owner (2026-12-27):** "optimise app sizes and speeds, hill climb it". Running, two agents of mine, each with a
+ledger (one change a step, measured, kept or reverted): the iPhone app's size and start-up in the simulator
+(`opt-1.md` to come), and the watch's size and the speed rows over 1.00 (`watch-2.md` to come). Limits I set:
+nothing in cryptographic code or in how the crypto ports are compiled; a flag that would reach them is reported to
+you as a risk, not adopted; a person's speed before bytes (decision 56).

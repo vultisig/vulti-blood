@@ -1,0 +1,30 @@
+wait	locked	8
+press	Unlock
+wait	namefalse	3
+type	Vault name	bench vault one
+press	Unlock
+wait	hosting	10
+savekey	/x/code.png
+wait	unlocked	60
+waitentries	COUNT	60
+sleep	6
+hold	3
+time	rest	state
+hold	2
+time	login: opened	openentry	amber0.example
+hold	3
+nav	back
+hold	2
+time	login: opened again	openentry	amber0.example
+hold	3
+nav	back
+nav	add
+type	#0	new-one.example
+type	#1	ada
+type	#2	Test-1!new
+hold	2
+time	login: a new one saved	press	Save
+hold	3
+waitentries	MORE	20
+press	Lock
+wait	locked	60

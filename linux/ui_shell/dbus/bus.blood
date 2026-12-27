@@ -1,0 +1,215 @@
+/// One connection to a bus: the login (SASL EXTERNAL, as this account), calls with a time limit, and signals. For ONE thread; whoever needs a
+/// bus on another opens one there. Files that come with a message (UNIX_FDS) are not taken: that is never agreed on in the login.
+namespace dbus.bus
+
+const LOGIN: str = "org.freedesktop.DBus"
+/// Signals kept while an answer is waited for. A program that floods the bus makes the oldest go, not this one's memory.
+const KEPT: u64 = 256
+
+pub enum Fault {
+    /// No bus is there, or it let this one go.
+    Gone
+    /// No answer in time.
+    Late
+    /// The other side's own error: "org.freedesktop.DBus.Error.ServiceUnknown" and its words.
+    Refused { name: str, words: str }
+}
+/// The name of the error; "" for the others.
+pub fn Fault.name(f: Fault) -> str { if f is .Refused { name, .. } { name.clone() } else { "" } }
+
+pub linear struct Bus { priv fd: std.os.Fd, priv serial: u32, priv got: std.bytes.Bytes, priv heard: Vec<dbus.wire.Message>, pub name: str, priv dead: bool = false }
+
+/// Where the person's own bus is, from the environment.
+pub fn session_address() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("DBUS_SESSION_BUS_ADDRESS") is .Some(a) { if !a.is_empty() { return a } }
+    if std.sys.Env.var("XDG_RUNTIME_DIR") is .Some(d) { if d.starts_with("/") { return "unix:path=$d/bus" } }
+    ""
+}
+pub fn system_address() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("DBUS_SYSTEM_BUS_ADDRESS") is .Some(a) { if !a.is_empty() { return a } }
+    "unix:path=/var/run/dbus/system_bus_socket"
+}
+
+/// The sockets that an address names, in their order: `unix:path=/a%20b,guid=…;unix:abstract=…`. An abstract one begins with a zero byte.
+pub fn sockets(address: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for one in address.split(";") {
+        if !one.starts_with("unix:") { continue }
+        let parts = one["unix:".len()..].clone()
+        for part in parts.split(",") {
+            if !part.starts_with("path=/") { continue }
+            if unescaped(part["path=".len()..]) is .Some(v) { out.push(v) }
+        }
+    }
+    out
+}
+fn digit(c: u8) -> Option<u8> { if c >= '0' && c <= '9' { .Some(c - '0') } else if c >= 'a' && c <= 'f' { .Some(c - 'a' + 10) } else if c >= 'A' && c <= 'F' { .Some(c - 'A' + 10) } else { .None } }
+fn unescaped(t: str) -> Option<str> {
+    let b = std.bytes.Bytes.new()
+    let i: u64 = 0
+    while i < t.len() {
+        if t.byte(i) == '%' {
+            if i + 3 > t.len() { return .None }
+            b.push_byte(digit(t.byte(i + 1))? * 16 + digit(t.byte(i + 2))?)
+            i += 3
+        } else { b.push_byte(t.byte(i)); i += 1 }
+    }
+    let s = b.to_str() ?? return .None
+    if s.contains("\0") { .None } else { .Some(s) }
+}
+
+/// Connects, logs in and says hello.
+pub fn open(address: str) -> Bus needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    for path in sockets(address) {
+        let .Ok(fd) = move try std.os.unix_connect(path) else { continue }
+        let b = Bus { fd: move fd, serial: 0, got: std.bytes.Bytes.with_capacity(4096), heard: [], name: "" }
+        if try { b.login()?; true } catch { _ => false } { return b }
+        b.close()
+    }
+    fail .Gone
+}
+
+pub fn Bus.close(move b: Bus) needs { std.os.Libc } {
+    let Bus { fd, got, heard, .. } = b
+    let (g, h) = (move got, move heard)
+    g.zeroize()
+    for m in mut h { m.wipe() }
+    std.os.close_quiet(move fd)
+}
+/// For a loop that waits on several things: readable means that `next(0)` has something to do.
+pub fn Bus.raw(b: Bus) -> i32 { b.fd.borrow().raw_fd() }
+
+fn Bus.login(mut b: Bus) needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let uid = std.os.current_euid() ?? fail .Gone
+    let who = std.bytes.Bytes.new()
+    for x in std.bytes.of_str("$uid") { who.push_hex(x.to_u64(), 2, .Lower) }
+    let hello: str = "\0AUTH EXTERNAL ${who.to_str() ?? ""}\r\n"
+    let until = std.sys.Clock.now() + 5_000_000_000
+    b.write(std.bytes.of_str(hello), until)?
+    loop {
+        let end = b.got.view_of().find(0, b.got.len(), b"\r\n")
+        if end < b.got.len() {
+            if !b.got.view_range(0, end).starts_with(b"OK ") { fail .Gone }
+            b.got.consume(end + 2)
+            break
+        }
+        if b.got.len() > 4096 { fail .Gone }
+        b.fill(until)?
+    }
+    b.write(b"BEGIN\r\n", until)?
+    let r = b.call(dbus.wire.Message { path: "/org/freedesktop/DBus", interface: LOGIN, member: "Hello", to: LOGIN }, 5000)?
+    if r.at(0) is .Some(v) { b.name = v.text() }
+}
+
+/// Waits until the socket can be read (or written), at most to `until`.
+fn Bus.wait(mut b: Bus, to_write: bool, until: u64) needs { std.os.Libc, std.sys.Clock } fails { Fault } {
+    loop {
+        let now = std.sys.Clock.now()
+        let ms = if until > now { std.num.min((until - now + 999_999) / 1_000_000, 60_000).to_i32() } else { 0 }
+        let fds = std.os.poll_batch(b.raw(), if to_write { std.os.POLLOUT } else { std.os.POLLIN })
+        match try std.os.Libc.poll(mut fds, std.ffi.CNfds.from_u64(1), ms) {
+            .Ok(n) => { if n > 0 { return }; if std.sys.Clock.now() >= until { fail .Late } }
+            .Err(e) => if e.code != std.os.EINTR { b.dead = true; fail .Gone }
+        }
+    }
+}
+
+fn Bus.write(mut b: Bus, d: [u8], until: u64) needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let at: u64 = 0
+    while at < d.len() {
+        b.wait(true, until)?
+        let to = std.num.min(at + 65536, d.len())
+        match try std.sys.Net.send(b.fd, d[at..to]) { .Ok(_) => at = to, .Err(_) => { b.dead = true; fail .Gone } }
+    }
+}
+
+/// Some more bytes from the bus, behind those that are there.
+fn Bus.fill(mut b: Bus, until: u64) needs { std.os.Libc, std.sys.Clock } fails { Fault } {
+    b.wait(false, until)?
+    // A buffer that grows leaves its old bytes: room is made here, and the old ones are wiped.
+    if b.got.cap() - b.got.len() < 4096 {
+        let more = std.bytes.Bytes.with_capacity(b.got.len() * 2 + 8192)
+        more.push_bytes(b.got.view_of())
+        let old = std.mem.replace(mut b.got, move more)
+        old.zeroize()
+    }
+    match try b.got.read_from_fd_upto(b.fd, 4096) { .Ok(n) => if n == 0 { b.dead = true; fail .Gone }, .Err(e) => if e.code != std.os.EINTR { b.dead = true; fail .Gone } }
+}
+
+/// The next whole message, if it comes in time.
+fn Bus.one(mut b: Bus, until: u64) -> dbus.wire.Message needs { std.os.Libc, std.sys.Clock } fails { Fault } {
+    if b.dead { fail .Gone }
+    loop {
+        let n = try { dbus.wire.length(b.got.view_of())? } catch { _ => { b.dead = true; fail .Gone } }
+        if n is .Some(size) {
+            if b.got.len() >= size {
+                let m = try dbus.wire.unpack(b.got.view_range(0, size))
+                let rest = std.bytes.Bytes.with_capacity(std.num.max(b.got.len() - size, 4096))
+                rest.push_bytes(b.got.view_range(size, b.got.len()))
+                let old = std.mem.replace(mut b.got, move rest)
+                old.zeroize()
+                match move m { .Ok(x) => return x, .Err(_) => { b.dead = true; fail .Gone } }
+            }
+        }
+        b.fill(until)?
+    }
+}
+
+/// What nobody asked for: a signal is kept; a call is answered that there is nothing here.
+fn Bus.aside(mut b: Bus, move m: dbus.wire.Message, until: u64) needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let x = move m
+    if x.kind == .Signal {
+        // The daemon says this to everybody at the login, asked or not.
+        if x.from == LOGIN && (x.member == "NameAcquired" || x.member == "NameLost") { return }
+        if b.heard.len() >= KEPT { let _ = try b.heard.remove(0) }
+        b.heard.push(move x)
+        return
+    }
+    if x.kind == .Call && !x.no_reply {
+        b.serial += 1
+        let no = dbus.wire.Message { kind: .Error, serial: b.serial, reply_to: x.serial, to: x.from.clone(), error: "org.freedesktop.DBus.Error.UnknownMethod" }
+        b.write(dbus.wire.pack(no), until)?
+    }
+    x.wipe()
+}
+
+/// Asks, and waits for the answer. The words of the question are wiped here; the answer's are the caller's to wipe.
+pub fn Bus.call(mut b: Bus, move m: dbus.wire.Message, ms: u64) -> dbus.wire.Message needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let until = std.sys.Clock.now() + ms * 1_000_000
+    let q = move m
+    b.serial += 1
+    let mine = b.serial
+    q.kind = .Call
+    q.serial = mine
+    let d = dbus.wire.pack(q)
+    q.wipe()
+    let sent = try b.write(d, until)
+    d.zeroize()
+    sent?
+    loop {
+        let r = b.one(until)?
+        if r.reply_to != mine || r.kind == .Call || r.kind == .Signal { b.aside(move r, until)?; continue }
+        if r.kind == .Error { let words = if r.at(0) is .Some(v) { v.text() } else { "" }; fail .Refused { name: r.error.clone(), words } }
+        return r
+    }
+}
+
+/// The next signal; None when none came in `ms`. Fails when the bus is gone.
+pub fn Bus.next(mut b: Bus, ms: u64) -> Option<dbus.wire.Message> needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let until = std.sys.Clock.now() + ms * 1_000_000
+    loop {
+        if !b.heard.is_empty() { match move try b.heard.remove(0) { .Ok(m) => return .Some(move m), .Err(_) => () } }
+        match move try b.one(until) { .Ok(m) => b.aside(move m, until)?, .Err(e) => if e is .Late { return .None } else { fail .Gone } }
+    }
+}
+
+/// Which signals this connection wants: a match rule of the specification.
+pub fn Bus.listen(mut b: Bus, rule: str) needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let _ = b.call(dbus.wire.Message { path: "/org/freedesktop/DBus", interface: LOGIN, member: "AddMatch", to: LOGIN, body: [dbus.wire.text(rule)] }, 5000)?
+}
+
+/// A property by org.freedesktop.DBus.Properties.
+pub fn Bus.property(mut b: Bus, to: str, path: str, interface: str, name: str) -> dbus.wire.Value needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { Fault } {
+    let r = b.call(dbus.wire.Message { to: to.clone(), path: path.clone(), interface: "org.freedesktop.DBus.Properties", member: "Get", body: [dbus.wire.text(interface), dbus.wire.text(name)] }, 5000)?
+    if r.at(0) is .Some(v) { v.plain().to_owned() } else { fail .Gone }
+}

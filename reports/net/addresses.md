@@ -4,19 +4,19 @@
 
 ## Answer
 
-It reads and writes `tc...` addresses as tailcat v0.8.0 does, byte for byte, and puts the iroh address in and takes it out as the app does.
-**0 mismatches**, against tailcat's own code and the app's own Kotlin (`Iroh.kt` at `3f6bfc16`, its functions taken from the file unchanged).
+It reads and writes `tc...` addresses as tailcat v0.8.0 does, byte for byte. **0 mismatches** against tailcat's own code.
+A released app's address with its iroh one inside is read as if that were not there. (Taking the two apart and joining them went with iroh, 2026-12-27, `without-iroh.md`; it was never called.)
 
 | Run, on each back end | Result |
 |---|---|
 | Addresses tailcat made, 2 seeds of 20,000 | 36,731 read the same and written the same; 3,269 refused, all of the kinds below |
 | The same damaged, 240,000 | 49,336 read the same, 153,752 refused by both, 36,912 refused by the Blood alone; none taken by the Blood alone |
-| `join` and `split` against the Kotlin | 49,489 the same; 502 where only Java's base64 is lax |
-| Broken copies | 12 of 12 caught (`checks/net/tcaddr/broken.txt`). At first 3 of 13 got through: 2 for want of a case, added since; 1 because the rule it broke did nothing, and the rule is gone |
+| With an iroh address in it, 2 seeds of 20,000 (27 Dec) | 34,974 read the same as without it, and by tailcat too |
+| Broken copies | 9 of 9 caught (`checks/net/tcaddr/broken.txt`) |
 
 Speed, best of 15, the machine **not** quiet (load 18): reading 651 ns against tailcat's 3,850 (0.17), reading and writing 1,035 against 8,233 (0.13). clang the same within 5%.
 
-Commands: `checks/net/tcaddr/run.sh SCRATCH TAILCAT VULTI 20000`, about 70 s.
+Commands: `checks/net/tcaddr/run.sh SCRATCH TAILCAT 20000`, about 85 s.
 
 **Stricter than tailcat on purpose**, since an address may come from a scanned code. Refused: over 600 characters (the apps' limit); no server key or no disco key, which tailcat dials
 until time runs out; the hybrid handshake, which no Vulti app offers; a key that is one of tailcat's but for its case; a key twice; null; open lengths; a tag on a value it reads.
@@ -29,7 +29,7 @@ The first run found two faults here: a hybrid address was called malformed, and 
 
 ## Secrets
 
-An address holds the pre-shared key. Bytes and keys are wiped on every path; **the text itself is the caller's**, and `encode`, `join` and `split` give it back as text. Residue was not scanned.
+An address holds the pre-shared key. Bytes and keys are wiped on every path; **the text itself is the caller's**, and `encode` gives it back as text. Residue was not scanned.
 
 ## For the owner
 

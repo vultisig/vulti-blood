@@ -1,5 +1,4 @@
-/// EXPERIMENT (reports/net/addresses.md): the address of a tailcat server, `tc...`, and the iroh
-/// address Vulti puts inside it. Not shipped.
+/// EXPERIMENT (reports/net/addresses.md): the address of a tailcat server, `tc...`. Not shipped.
 Package {
     name: "tcaddr"
     version: "0.1.0"

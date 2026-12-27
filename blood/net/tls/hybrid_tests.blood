@@ -185,3 +185,26 @@ test "not asked for, the hello is upstream's" {
     let (g, s) = hyb_exts(first, 0)
     assert std.bytes.eq(g, [0, 4, 0, 0x1d, 0, 0x17]) && s.len() == 2 + 4 + 32
 }
+
+test "a hybrid secret given from outside: HKDF over all 64 bytes, and wiped" {
+    let both: [u8; 64] = [0; 64]
+    for i in 0..64u64 { both[i] = i.to_u8() }
+    let whole = both
+    let ks = KeySchedule.early(.Sha256)
+    ks.enter_handshake_hybrid(mut both)
+    assert both == [0; 64]
+    let empty: [u8; 32] = std.crypto.sha256([])
+    let salt: [u8; 32] = [0; 32]
+    let early: [u8; 32] = [0; 32]
+    let zeros: [u8; 32] = [0; 32]
+    hkdf_extract(.Sha256, zeros, zeros, mut early)
+    derive_secret(.Sha256, early, "derived", empty, mut salt)
+    let prk: [u8; 32] = [0; 32]
+    hkdf_extract(.Sha256, salt, whole, mut prk)
+    let want: [u8; 32] = [0; 32]
+    derive_secret(.Sha256, prk, "c hs traffic", empty, mut want)
+    let got: [u8; 32] = [0; 32]
+    ks.derive("c hs traffic", empty, mut got)
+    assert got == want
+    ks.wipe()
+}

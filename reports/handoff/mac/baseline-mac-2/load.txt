@@ -1,0 +1,40 @@
+== compare.sh
+gate: idle 123 s, 19:30  up 3 days, 12:57, 4 users, load averages: 1.55 2.08 2.24
+took 125 s, idle after 248 s, 19:32  up 3 days, 12:59, 4 users, load averages: 1.50 2.00 2.19
+== Blood, open and save
+main 1000 1 load 1.38 idle after 281 s, 19:32  up 3 days, 13 hrs, 4 users, load averages: 1.18 1.87 2.14
+beside 1000 1 load 1.18 idle after 307 s, 19:33  up 3 days, 13 hrs, 4 users, load averages: 1.38 1.86 2.13
+main 1000 2 load 1.38 idle after 332 s, 19:33  up 3 days, 13:01, 4 users, load averages: 1.74 1.90 2.14
+beside 1000 2 load 1.74 idle after 357 s, 19:34  up 3 days, 13:01, 4 users, load averages: 1.47 1.83 2.10
+main 1000 3 load 1.47 idle after 382 s, 19:34  up 3 days, 13:02, 4 users, load averages: 1.22 1.73 2.06
+beside 1000 3 load 1.22 idle after 407 s, 19:35  up 3 days, 13:02, 4 users, load averages: 1.19 1.69 2.03
+main 1000 4 load 1.19 idle after 432 s, 19:35  up 3 days, 13:02, 4 users, load averages: 0.99 1.60 1.99
+beside 1000 4 load 0.99 idle after 457 s, 19:35  up 3 days, 13:03, 4 users, load averages: 1.04 1.56 1.96
+main 1000 5 load 1.04 idle after 482 s, 19:36  up 3 days, 13:03, 4 users, load averages: 1.37 1.60 1.96
+beside 1000 5 load 1.37 idle after 508 s, 19:36  up 3 days, 13:04, 4 users, load averages: 0.98 1.49 1.91
+main 10000 1 load 0.83 idle after 545 s, 19:37  up 3 days, 13:04, 4 users, load averages: 0.74 1.37 1.85
+beside 10000 1 load 0.74 idle after 571 s, 19:37  up 3 days, 13:05, 4 users, load averages: 0.90 1.35 1.83
+main 10000 2 load 0.90 idle after 598 s, 19:38  up 3 days, 13:05, 4 users, load averages: 1.17 1.38 1.82
+beside 10000 2 load 1.17 idle after 624 s, 19:38  up 3 days, 13:06, 4 users, load averages: 1.27 1.38 1.81
+main 10000 3 load 1.27 idle after 651 s, 19:39  up 3 days, 13:06, 4 users, load averages: 2.68 1.67 1.90
+beside 10000 3 load 2.68 idle after 677 s, 19:39  up 3 days, 13:06, 4 users, load averages: 2.37 1.69 1.90
+main 10000 4 load 2.37 idle after 704 s, 19:39  up 3 days, 13:07, 4 users, load averages: 1.98 1.67 1.88
+beside 10000 4 load 1.98 idle after 730 s, 19:40  up 3 days, 13:07, 4 users, load averages: 1.83 1.66 1.88
+main 10000 5 load 1.83 idle after 757 s, 19:40  up 3 days, 13:08, 4 users, load averages: 1.32 1.56 1.83
+beside 10000 5 load 1.32 idle after 783 s, 19:41  up 3 days, 13:08, 4 users, load averages: 1.39 1.55 1.82
+== Swift, open and save (10,000 twice: the first five are the disturbed series)
+os 1000 1 idle after 828 s, 19:42  up 3 days, 13:09, 4 users, load averages: 0.99 1.42 1.76
+os 1000 2 idle after 871 s, 19:42  up 3 days, 13:10, 4 users, load averages: 0.75 1.30 1.70
+os 1000 3 idle after 915 s, 19:43  up 3 days, 13:10, 4 users, load averages: 1.02 1.30 1.68
+os 1000 4 idle after 959 s, 19:44  up 3 days, 13:11, 4 users, load averages: 1.86 1.49 1.72
+os 1000 5 idle after 1002 s, 19:44  up 3 days, 13:12, 4 users, load averages: 2.98 1.86 1.85
+os 10000 1 idle after 1056 s, 19:45  up 3 days, 13:13, 4 users, load averages: 3.86 2.29 2.01
+os 10000 2 idle after 1110 s, 19:46  up 3 days, 13:14, 4 users, load averages: 5.08 2.94 2.27
+os 10000 3 idle after 1283 s, 19:49  up 3 days, 13:17, 4 users, load averages: 2.65 3.18 2.52
+os 10000 4 idle after 1335 s, 19:50  up 3 days, 13:17, 4 users, load averages: 2.28 3.04 2.52
+os 10000 5 idle after 1388 s, 19:51  up 3 days, 13:18, 4 users, load averages: 2.07 2.87 2.48
+os 10000 1 idle after 1469 s, 19:52  up 3 days, 13:20, 4 users, load averages: 1.71 2.62 2.42
+os 10000 2 idle after 1522 s, 19:53  up 3 days, 13:21, 4 users, load averages: 2.68 2.76 2.49
+os 10000 3 idle after 1574 s, 19:54  up 3 days, 13:21, 4 users, load averages: 2.31 2.64 2.46
+os 10000 4 idle after 1627 s, 19:55  up 3 days, 13:22, 4 users, load averages: 1.94 2.51 2.42
+os 10000 5 idle after 1679 s, 19:56  up 3 days, 13:23, 4 users, load averages: 2.17 2.42 2.39

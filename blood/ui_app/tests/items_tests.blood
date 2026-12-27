@@ -408,7 +408,10 @@ test "a secret key: its tabs, its type kept, and one that is stored hidden until
     defer b.end()
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
         let w = opened()?
-        w.send(.AddItem { kind: "secret" })
+        // By the open vault's own menu: every kind but a note, which is on the Files side.
+        assert w.press("Add") == ""
+        for k in item.KINDS { if k.group == k.kind { assert has(seen(mut w), "AXMenuItem ${k.name}") == (k.kind != item.NOTE) } }
+        assert w.press("Secret key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "secret" })
         let t = seen(mut w)
         assert t.contains("AXRadioButton Private key") && t.contains("AXRadioButton API key") && t.contains("AXRadioButton SSH key") && w.s.items.kind_type == "Private key"
         app.screens_tests.write(mut w, "Title", "Server")

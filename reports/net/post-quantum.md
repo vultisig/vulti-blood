@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | `blood/net/tls/hybrid.blood` | all that is new: the client's shares, the secret |
-| `blood/net/tls/vulti.patch` | the whole difference from upstream's `pkg/tls`, 156 lines added; `checks/net/tls/upstream.sh` shows that there is no other |
+| `blood/net/tls/vulti.patch` | the whole difference from upstream's `pkg/tls`, 159 lines added; `checks/net/tls/upstream.sh` shows that there is no other |
 | switch | `ClientConfig.hybrid`, off unless asked for: then the hello is upstream's, byte for byte. `secure` asks |
 
 As Go does it (READ, `crypto/tls/key_schedule.go`): group 0x11ec first, then X25519 and P-256; two shares, the hybrid one (ML-KEM's key, then X25519's) and X25519 alone with the same key; the secret is ML-KEM's 32 bytes, then X25519's.

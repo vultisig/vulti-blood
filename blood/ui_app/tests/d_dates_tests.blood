@@ -1,0 +1,106 @@
+/// The dates of the pages come from the system, once each, by the turn after the draw that wanted them.
+namespace app.dates_tests
+
+/// What the system says here, and how often it was asked.
+layer Says(asked: std.sync.Shared<std.sync.Mutex<Vec<str>>>, dumb: bool): app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        let t = match ask { .Day { at } => "Tag $at", .DayAndTime { at } => "Tag und Zeit $at", .Ago { at, now } => "vor ${now - at} s", _ => "" }
+        if t.is_empty() { return .No }
+        std.sync.Shared.with_mutex<Vec<str>, ()>(asked, |mut a: Vec<str>| a.push(t.clone()))
+        if dumb { .No } else { .Text { text: t } }
+    }
+}
+
+test "a login's page has its days as the system writes them after one turn, asks once for each, and forgets them at Lock" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+    for dumb in [false, true] {
+        provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, Says(asked, dumb), app.device.Memory(files), app.device.Software(k) } {
+            app.screens_tests.with_vault(0) { mut w =>
+                std.sync.Shared.with_mutex<Vec<str>, ()>(asked, |mut a: Vec<str>| a.clear())
+                let book = app.dates.open()
+                w.s.words.book = book
+                let (id, made) = ("", 0u64)
+                for e in w.s.open.contents.entries { if e.username == "ada@mail.example" { id = e.id.clone(); made = e.created_at } }
+                w.send(.Open { id: id.clone() })
+                let own = "Added ${app.words.Words.english().day(made)}"
+                // The draw did not wait: the app's own way, and what is wanted is noted.
+                assert made != 0 && app.screens_tests.seen(mut w).contains(own) && app.dates.wants(book) && w.s.looks()
+                let version = w.s.version
+                assert app.dates.tell(book, w.s.now) && !app.dates.wants(book)
+                w.s.version += 1
+                w.send(.Now { at: w.s.now })
+                let t = app.screens_tests.seen(mut w)
+                assert if dumb { t.contains(own) } else { t.contains("Added Tag $made") && !t.contains(own) }
+                // At rest: nothing more is wanted, nothing asked twice.
+                w.send(.Now { at: w.s.now })
+                assert !app.dates.wants(book) && !app.dates.tell(book, w.s.now) && w.s.version == version + 1
+                let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(asked, |mut a: Vec<str>| a.clone())
+                for i in 0..all.len() { for j in i + 1..all.len() { assert all[i] != all[j] } }
+                assert !all.is_empty()
+                w.s.close()
+                assert app.dates.said(book, made, .Day, 0) is .None
+                w.s.words.book = 0
+                app.dates.close(book)
+            }
+        }
+    }
+}
+
+test "how long ago: what the system said stays for its minute, then it is asked again and the old one is shown until it has" {
+    let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+    provide { Says(asked, false) } {
+        let w = app.words.Words.english()
+        w.language = "de"
+        w.book = app.dates.open()
+        assert app.devices.ago(w, 6000, 6060).starts_with("1970") && app.dates.tell(w.book, 6060)
+        assert app.devices.ago(w, 6000, 6060) == "vor 60 s" && app.devices.ago(w, 6000, 6119) == "vor 60 s" && !app.dates.wants(w.book)
+        assert app.devices.ago(w, 6000, 6120) == "vor 60 s" && app.dates.wants(w.book) && app.dates.tell(w.book, 6120)
+        assert app.devices.ago(w, 6000, 6120) == "vor 120 s" && !app.dates.wants(w.book)
+        // A day and a moment of the same second are two; a moment no calendar has is not asked for.
+        assert app.dates.said(w.book, 7000, .Day, 0) is .None && app.dates.said(w.book, 7000, .DayTime, 0) is .None && app.dates.said(w.book, std.u64.MAX, .Day, 0) is .None
+        let _ = app.dates.tell(w.book, 6120)
+        assert app.dates.said(w.book, 7000, .Day, 0) == .Some("Tag 7000") && app.dates.said(w.book, 7000, .DayTime, 0) == .Some("Tag und Zeit 7000")
+        app.dates.close(w.book)
+    }
+}
+
+test "a book holds no more than a few pages' dates, and one in use elsewhere is no trap" {
+    let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+    provide { Says(asked, false) } {
+        let b = app.dates.open()
+        for i in 0..5000u64 { let _ = app.dates.said(b, i, .Day, 0); let _ = app.dates.tell(b, 0) }
+        assert app.dates.said(b, 4999, .Day, 0) == .Some("Tag 4999") && std.hot.with_box<app.dates.Book, u64>(b, |x| x.have.len()) <= app.dates.MOST
+        std.hot.with_box_mut<app.dates.Book, ()>(b, |mut _x| { assert app.dates.said(b, 4999, .Day, 0) is .None && !app.dates.wants(b) })
+        app.dates.close(b)
+    }
+}
+
+test "a turn of the window's work asks for what the last frame wanted, and then the window rests" {
+    let asked = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move asked)
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Says(asked, false), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let s = app.App.new(app.words.Words.english())
+        s.words.book = app.dates.open()
+        let book = s.words.book
+        assert !s.looks()
+        let _ = s.words.day(1766700000)
+        assert s.looks()
+        let version = s.version
+        provide { app.device.Fixed(1766700100) } { app.work(mut s) }
+        assert !s.looks() && s.version > version && s.words.day(1766700000) == "Tag 1766700000"
+        provide { app.device.Fixed(1766700200) } { s.end_app() }
+        app.dates.close(book)
+    }
+}

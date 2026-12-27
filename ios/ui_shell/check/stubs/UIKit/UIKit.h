@@ -1,0 +1,154 @@
+#pragma once
+#import <Foundation/Foundation.h>
+#import <QuartzCore/CAMetalLayer.h>
+typedef struct { CGFloat top, left, bottom, right; } UIEdgeInsets;
+UIEdgeInsets UIEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r);
+BOOL UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsets a, UIEdgeInsets b);
+typedef uint64_t UIAccessibilityTraits;
+extern UIAccessibilityTraits UIAccessibilityTraitStaticText, UIAccessibilityTraitButton, UIAccessibilityTraitToggleButton, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitSelected;
+typedef uint32_t UIAccessibilityNotifications;
+extern UIAccessibilityNotifications UIAccessibilityLayoutChangedNotification, UIAccessibilityAnnouncementNotification, UIAccessibilityPageScrolledNotification;
+void UIAccessibilityPostNotification(UIAccessibilityNotifications n, id a);
+BOOL UIAccessibilityIsReduceMotionEnabled(void);
+extern NSAttributedStringKey const UIAccessibilitySpeechAttributeQueueAnnouncement;
+typedef NS_ENUM(NSInteger, UIAccessibilityScrollDirection) { UIAccessibilityScrollDirectionRight = 1, UIAccessibilityScrollDirectionLeft, UIAccessibilityScrollDirectionUp, UIAccessibilityScrollDirectionDown };
+@interface UIColor : NSObject @property(class, readonly) UIColor *systemBackgroundColor, *blackColor; @end
+@class UIWindow, UIView, UIEvent;
+@interface UITouch : NSObject - (CGPoint)locationInView:(UIView *)v; @end
+typedef NS_ENUM(long, UIKeyboardHIDUsage) { UIKeyboardHIDUsageKeyboardReturnOrEnter = 0x28, UIKeyboardHIDUsageKeyboardEscape, UIKeyboardHIDUsageKeyboardTab = 0x2B,
+    UIKeyboardHIDUsageKeyboardRightArrow = 0x4F, UIKeyboardHIDUsageKeyboardLeftArrow, UIKeyboardHIDUsageKeyboardDownArrow, UIKeyboardHIDUsageKeyboardUpArrow };
+typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) { UIKeyModifierShift = 1 << 17, UIKeyModifierControl = 1 << 18, UIKeyModifierAlternate = 1 << 19, UIKeyModifierCommand = 1 << 20 };
+@interface UIKey : NSObject @property(readonly) UIKeyboardHIDUsage keyCode; @property(readonly) UIKeyModifierFlags modifierFlags; @end
+@interface UIPress : NSObject @property(readonly) UIKey *key; @end
+@interface UIEvent : NSObject @end
+@interface UIPressesEvent : UIEvent @end
+@interface UIResponder : NSObject
+@property(readonly) BOOL canBecomeFirstResponder, isFirstResponder;
+- (BOOL)becomeFirstResponder; - (BOOL)resignFirstResponder; - (void)reloadInputViews;
+- (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e; - (void)touchesMoved:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e;
+- (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e; - (void)touchesCancelled:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e;
+- (void)pressesBegan:(NSSet<UIPress *> *)p withEvent:(UIPressesEvent *)e;
+- (BOOL)canPerformAction:(SEL)a withSender:(id)s;
+@end
+@interface UIResponder (Edit) - (void)paste:(id)s; @end
+@interface NSObject (Access)
+- (BOOL)accessibilityActivate; - (BOOL)accessibilityScroll:(UIAccessibilityScrollDirection)d; - (BOOL)accessibilityPerformEscape;
+@property(nonatomic, strong) NSArray *accessibilityElements;
+@end
+@interface NSLayoutConstraint : NSObject + (void)activateConstraints:(NSArray<NSLayoutConstraint *> *)c; @end
+@class NSLayoutXAxisAnchor, NSLayoutYAxisAnchor;
+@interface NSLayoutAnchor<T> : NSObject - (NSLayoutConstraint *)constraintEqualToAnchor:(NSLayoutAnchor<T> *)o; @end
+@interface NSLayoutXAxisAnchor : NSLayoutAnchor<NSLayoutXAxisAnchor *> @end
+@interface NSLayoutYAxisAnchor : NSLayoutAnchor<NSLayoutYAxisAnchor *> @end
+@interface UILayoutGuide : NSObject @property(readonly) NSLayoutXAxisAnchor *leadingAnchor, *trailingAnchor; @property(readonly) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor; @end
+@interface UIKeyboardLayoutGuide : UILayoutGuide @end
+typedef NS_ENUM(NSInteger, UIGestureRecognizerState) { UIGestureRecognizerStatePossible, UIGestureRecognizerStateBegan, UIGestureRecognizerStateChanged, UIGestureRecognizerStateEnded };
+@interface UIGestureRecognizer : NSObject
+- (instancetype)initWithTarget:(id)t action:(SEL)a;
+@property(readonly) UIGestureRecognizerState state; @property(getter=isEnabled) BOOL enabled;
+- (CGPoint)locationInView:(UIView *)v; - (void)requireGestureRecognizerToFail:(UIGestureRecognizer *)o;
+@end
+@interface UIPanGestureRecognizer : UIGestureRecognizer - (CGPoint)translationInView:(UIView *)v; - (CGPoint)velocityInView:(UIView *)v; @end
+typedef NS_OPTIONS(NSUInteger, UIRectEdge) { UIRectEdgeLeft = 2 };
+@interface UIScreenEdgePanGestureRecognizer : UIPanGestureRecognizer @property UIRectEdge edges; @end
+@interface UIHoverGestureRecognizer : UIGestureRecognizer @end
+@interface UIView : UIResponder
+@property(class, readonly) Class layerClass;
+- (instancetype)initWithFrame:(CGRect)f;
+@property(nonatomic) CGRect frame, bounds; @property(readonly) CALayer *layer; @property(readonly) UIWindow *window; @property(copy) UIColor *backgroundColor;
+@property(getter=isHidden) BOOL hidden; @property(getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled; @property BOOL translatesAutoresizingMaskIntoConstraints;
+@property(readonly) UIEdgeInsets safeAreaInsets; - (void)safeAreaInsetsDidChange;
+- (void)addSubview:(UIView *)v; - (void)addGestureRecognizer:(UIGestureRecognizer *)g; - (void)didMoveToWindow; - (void)setNeedsLayout; - (void)layoutSubviews; - (void)layoutIfNeeded;
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
+@property(readonly) NSLayoutXAxisAnchor *leadingAnchor, *trailingAnchor; @property(readonly) NSLayoutYAxisAnchor *topAnchor, *bottomAnchor;
+@property(readonly) UIKeyboardLayoutGuide *keyboardLayoutGuide;
+@end
+@interface UIScreen : NSObject @property(readonly) CGFloat scale, nativeScale; @end
+@class UIWindowScene, UIViewController;
+typedef CGFloat UIWindowLevel; extern const UIWindowLevel UIWindowLevelAlert;
+@interface UIWindow : UIView @property(strong) UIScreen *screen; - (instancetype)initWithWindowScene:(UIWindowScene *)s; @property(strong) UIViewController *rootViewController; - (void)makeKeyAndVisible; @property UIWindowLevel windowLevel; @end
+@class UIScrollView;
+@protocol UIScrollViewDelegate <NSObject> @optional
+- (void)scrollViewDidScroll:(UIScrollView *)s; - (void)scrollViewWillBeginDragging:(UIScrollView *)s; - (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d; - (void)scrollViewDidEndDecelerating:(UIScrollView *)s;
+@end
+typedef NS_ENUM(NSInteger, UIScrollViewContentInsetAdjustmentBehavior) { UIScrollViewContentInsetAdjustmentAutomatic, UIScrollViewContentInsetAdjustmentNever = 2 };
+@interface UIScrollView : UIView
+@property CGPoint contentOffset; @property CGSize contentSize; @property(weak) id<UIScrollViewDelegate> delegate; @property BOOL scrollsToTop, directionalLockEnabled;
+@property UIScrollViewContentInsetAdjustmentBehavior contentInsetAdjustmentBehavior; @property(readonly) UIPanGestureRecognizer *panGestureRecognizer; @property(readonly, getter=isDecelerating) BOOL decelerating;
+- (void)setContentOffset:(CGPoint)p animated:(BOOL)a;
+@end
+@interface UIAccessibilityElement : UIResponder
+- (instancetype)initWithAccessibilityContainer:(id)c;
+@property(weak) id accessibilityContainer; @property(strong) NSString *accessibilityLabel, *accessibilityValue; @property UIAccessibilityTraits accessibilityTraits; @property CGRect accessibilityFrameInContainerSpace;
+@end
+typedef NSString *UIPasteboardOption;
+extern UIPasteboardOption const UIPasteboardOptionLocalOnly, UIPasteboardOptionExpirationDate;
+@interface UIPasteboard : NSObject
+@property(class, readonly) UIPasteboard *generalPasteboard; @property(copy) NSString *string; @property(copy) NSArray<NSDictionary<NSString *, id> *> *items; @property(readonly) NSInteger changeCount; @property(readonly) BOOL hasStrings;
+- (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)i options:(NSDictionary<UIPasteboardOption, id> *)o;
+@end
+extern NSNotificationName const UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification, UIKeyboardWillChangeFrameNotification;
+extern NSString *const UIKeyboardAnimationDurationUserInfoKey;
+typedef NS_ENUM(NSInteger, UITextAutocorrectionType) { UITextAutocorrectionTypeDefault, UITextAutocorrectionTypeNo };
+typedef NS_ENUM(NSInteger, UITextAutocapitalizationType) { UITextAutocapitalizationTypeNone, UITextAutocapitalizationTypeWords };
+typedef NS_ENUM(NSInteger, UITextSpellCheckingType) { UITextSpellCheckingTypeDefault, UITextSpellCheckingTypeNo };
+typedef NS_ENUM(NSInteger, UITextSmartQuotesType) { UITextSmartQuotesTypeDefault, UITextSmartQuotesTypeNo };
+typedef NS_ENUM(NSInteger, UITextSmartDashesType) { UITextSmartDashesTypeDefault, UITextSmartDashesTypeNo };
+typedef NS_ENUM(NSInteger, UITextSmartInsertDeleteType) { UITextSmartInsertDeleteTypeDefault, UITextSmartInsertDeleteTypeNo };
+@protocol UITextInputTraits <NSObject> @optional
+@property(nonatomic) UITextAutocapitalizationType autocapitalizationType; @property(nonatomic) UITextAutocorrectionType autocorrectionType; @property(nonatomic) UITextSpellCheckingType spellCheckingType;
+@property(nonatomic) UITextSmartQuotesType smartQuotesType; @property(nonatomic) UITextSmartDashesType smartDashesType; @property(nonatomic) UITextSmartInsertDeleteType smartInsertDeleteType;
+@property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
+@end
+@protocol UIKeyInput <UITextInputTraits> @property(nonatomic, readonly) BOOL hasText; - (void)insertText:(NSString *)t; - (void)deleteBackward; @end
+typedef NS_ENUM(NSInteger, UITextStorageDirection) { UITextStorageDirectionForward, UITextStorageDirectionBackward };
+typedef NS_ENUM(NSInteger, UITextLayoutDirection) { UITextLayoutDirectionRight = 2, UITextLayoutDirectionLeft, UITextLayoutDirectionUp, UITextLayoutDirectionDown };
+typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1 };
+@interface UITextPosition : NSObject @end
+@interface UITextRange : NSObject @property(nonatomic, readonly, getter=isEmpty) BOOL empty; @property(nonatomic, readonly) UITextPosition *start, *end; @end
+@interface UITextSelectionRect : NSObject @end
+@protocol UITextInput;
+@protocol UITextInputDelegate <NSObject>
+- (void)selectionWillChange:(id<UITextInput>)t; - (void)selectionDidChange:(id<UITextInput>)t; - (void)textWillChange:(id<UITextInput>)t; - (void)textDidChange:(id<UITextInput>)t;
+@end
+@protocol UITextInputTokenizer <NSObject> @end
+@protocol UITextInput <UIKeyInput>
+- (NSString *)textInRange:(UITextRange *)r; - (void)replaceRange:(UITextRange *)r withText:(NSString *)t;
+@property(readwrite, copy) UITextRange *selectedTextRange; @property(nonatomic, readonly) UITextRange *markedTextRange; @property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *markedTextStyle;
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r; - (void)unmarkText;
+@property(nonatomic, readonly) UITextPosition *beginningOfDocument, *endOfDocument;
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b; - (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o;
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d offset:(NSInteger)o;
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b; - (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b;
+@property(nonatomic, weak) id<UITextInputDelegate> inputDelegate; @property(nonatomic, readonly) id<UITextInputTokenizer> tokenizer;
+- (UITextPosition *)positionWithinRange:(UITextRange *)r farthestInDirection:(UITextLayoutDirection)d; - (UITextRange *)characterRangeByExtendingPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d;
+- (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)p inDirection:(UITextStorageDirection)d; - (void)setBaseWritingDirection:(NSWritingDirection)w forRange:(UITextRange *)r;
+- (CGRect)firstRectForRange:(UITextRange *)r; - (CGRect)caretRectForPosition:(UITextPosition *)p; - (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)r;
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p; - (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r; - (UITextRange *)characterRangeAtPoint:(CGPoint)p;
+@end
+@interface UITextInputStringTokenizer : NSObject <UITextInputTokenizer> - (instancetype)initWithTextInput:(UIResponder<UITextInput> *)t; @end
+// ---- the app
+@class UIApplication, UIScene, UISceneSession, UISceneConnectionOptions, UITraitCollection;
+typedef NS_ENUM(NSInteger, UIUserInterfaceStyle) { UIUserInterfaceStyleUnspecified, UIUserInterfaceStyleLight, UIUserInterfaceStyleDark };
+typedef NS_ENUM(NSInteger, UIStatusBarStyle) { UIStatusBarStyleDefault, UIStatusBarStyleLightContent, UIStatusBarStyleDarkContent = 3 };
+typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) { UIInterfaceOrientationMaskPortrait = 2 };
+@interface UITraitCollection : NSObject @property(readonly) UIUserInterfaceStyle userInterfaceStyle; @end
+@protocol UITraitEnvironment <NSObject> @property(nonatomic, readonly) UITraitCollection *traitCollection; @end
+@interface UITraitUserInterfaceStyle : NSObject @end
+@interface UIViewController : UIResponder <UITraitEnvironment>
+@property(strong) UIView *view; - (void)viewDidLoad; - (void)loadView; @property(readonly) UITraitCollection *traitCollection; @property(readonly) UIInterfaceOrientationMask supportedInterfaceOrientations;
+- (void)traitCollectionDidChange:(UITraitCollection *)t;
+- (id)registerForTraitChanges:(NSArray<Class> *)t withHandler:(void (^)(__kindof id<UITraitEnvironment> e, UITraitCollection *was))h;
+@end
+@protocol UIApplicationDelegate <NSObject> @optional
+- (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary<NSString *, id> *)o; - (void)applicationWillTerminate:(UIApplication *)a;
+@property(strong) UIWindow *window;
+@end
+@interface UIApplication : UIResponder @property(class, readonly) UIApplication *sharedApplication; @property(getter=isIdleTimerDisabled) BOOL idleTimerDisabled; @end
+@interface UIScene : UIResponder @end
+@interface UIWindowScene : UIScene @end
+@protocol UISceneDelegate <NSObject> @optional
+- (void)scene:(UIScene *)s willConnectToSession:(UISceneSession *)x options:(UISceneConnectionOptions *)o; - (void)sceneDidEnterBackground:(UIScene *)s; - (void)sceneWillEnterForeground:(UIScene *)s; - (void)sceneDidDisconnect:(UIScene *)s;
+@end
+@protocol UIWindowSceneDelegate <UISceneDelegate> @optional @property(strong) UIWindow *window; @end
+int UIApplicationMain(int c, char **v, NSString *p, NSString *d);

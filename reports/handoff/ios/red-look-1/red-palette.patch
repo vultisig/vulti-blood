@@ -1,0 +1,28 @@
+--- a/blood/ui_app/screens/look.blood
++++ b/blood/ui_app/screens/look.blood
+@@ -15,17 +15,17 @@
+ pub fn ink(dark: bool) -> Ink {
+     if dark {
+         Ink {
+-            primary: rgb(0xE9C088), on_primary: rgb(0x563B0F), container: rgb(0x6A4D20), on_container: rgb(0xFFDEB4)
+-            surface: rgb(0x120D08), text: rgb(0xF3E3D1), soft: rgb(0xB7A998), line: rgb(0x514639)
+-            card: rgb(0x1F1810), high: rgb(0x261E15), error: rgb(0xF97758), review: rgb(0xFFB951), green: rgb(0x6DD58C)
+-            box: rgb(0x1A1510), rule: rgb(0x2A241E), raised: rgb(0x241D17)
++            primary: rgb(0xFF5A5F), on_primary: rgb(0x2B0003), container: rgb(0x7A0A12), on_container: rgb(0xFFDAD6)
++            surface: rgb(0x120808), text: rgb(0xF5E1DF), soft: rgb(0xBFA5A3), line: rgb(0x573B3A)
++            card: rgb(0x1F1111), high: rgb(0x281817), error: rgb(0xFF9A3D), review: rgb(0xFFB951), green: rgb(0x6DD58C)
++            box: rgb(0x1A0F0F), rule: rgb(0x2C1F1E), raised: rgb(0x251716)
+         }
+     } else {
+         Ink {
+-            primary: rgb(0x7D581D), on_primary: rgb(0xFFF8F2), container: rgb(0xFFCC85), on_container: rgb(0x644206)
+-            surface: rgb(0xFFF8F4), text: rgb(0x3A3125), soft: rgb(0x695D4F), line: rgb(0xBEB09F)
+-            card: rgb(0xFAECDD), high: rgb(0xF5E6D6), error: rgb(0xA73B21), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
+-            box: rgb(0xF7F1ED), rule: rgb(0xEBE5E1), raised: rgb(0xFFFDFB)
++            primary: rgb(0xA4161A), on_primary: rgb(0xFFF7F6), container: rgb(0xFFDAD6), on_container: rgb(0x5C0008)
++            surface: rgb(0xFFF8F7), text: rgb(0x3A2524), soft: rgb(0x6B5553), line: rgb(0xC4A9A6)
++            card: rgb(0xFBE9E7), high: rgb(0xF6E1DF), error: rgb(0xB25000), review: rgb(0x9A5B00), green: rgb(0x1E8E3E)
++            box: rgb(0xF8EFEE), rule: rgb(0xEDE3E2), raised: rgb(0xFFFCFB)
+         }
+     }
+ }

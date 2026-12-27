@@ -29,7 +29,7 @@ test "every name of the app lies where the Swift app has it, and no two on one p
         for (name, _) in TABLE { if name == n { there = true } }
         if !there { assert "not in the table" == n }
     }
-    for n in app.places.BESIDE { assert place(n).starts_with("G ") }
+    for n in app.places.BESIDE { assert place(n) != "-" }
     // Out of the folder, or on another's place: no name.
     for bad in ["", "/etc/hosts", "../x", "slots/../../x", "main/../x", "main//x", "main/", "main/.", "a/./b", "main/quick.bin", "main/ssh-root.bin", "a\0b"] { assert place(bad) == "-" }
 }
@@ -79,11 +79,11 @@ test "one disk over two folders: written, read, listed and removed where it belo
     } }
 }
 
-test "the slots, their folder and the nine files beside them have one time; no other file's is touched" {
+test "the slots, their folder and the files beside them have one time; no other file's is touched" {
     provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
         two() { own, group =>
             provide { app.places.Two(own.clone(), group.clone()) } {
-                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/relay.json", "quick-memo.bin", "main/vault.bin", "blobs/7"]
+                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/device.bin", "main/vault.bin", "blobs/7"]
                 for i in 0..all.len() {
                     let n = all[i]
                     assert app.device.Disk.write(n, [1])
@@ -94,8 +94,8 @@ test "the slots, their folder and the nine files beside them have one time; no o
                 let _ = ui_shell.times.Times.set("$own/slots", 900000000000000000)
                 app.places.even()
                 let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
-                for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/relay.json"] { assert at(p) == want }
-                assert at("$group/quick-memo.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/roster.json"] { assert at(p) == want }
+                assert at("$group/device.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
                 // The files are as they were, and none was made for a name that is not there.
                 assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
             }

@@ -1,0 +1,153 @@
+diff --git a/apple/Vulti.xcodeproj/project.pbxproj b/apple/Vulti.xcodeproj/project.pbxproj
+index 9c4078d..839b517 100644
+--- a/apple/Vulti.xcodeproj/project.pbxproj
++++ b/apple/Vulti.xcodeproj/project.pbxproj
+@@ -55,7 +55,7 @@
+ 		0E61A7106DB030589BC43C04 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AD2D2904F448AD3390EABE05 /* InfoPlist.strings */; };
+ 		0ED93EAC15E762265D2C82D8 /* EntryList.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5EB5C8B7B55ADE91A52C10 /* EntryList.swift */; };
+ 		10929992E0358D9D2BD90B4B /* core.json in Resources */ = {isa = PBXBuildFile; fileRef = C6A6BEFBC81BE95DB6088131 /* core.json */; };
+-		11307471C2B3B8F9EF6ECB57 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */; };
++		11307471C2B3B8F9EF6ECB57 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100D0000000000000000001 /* vulti_ffi.swift */; };
+ 		114F3A18D2C96BF2D1114021 /* vulti_ffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */; };
+ 		120DDAC6BF143BC0B6EC622A /* EmergencyKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8DA2FA04A7B30D53AD4AF39 /* EmergencyKey.swift */; };
+ 		12E04F336EE6CDBF64B3CD89 /* CardScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC339412A12566E18E60271 /* CardScan.swift */; };
+@@ -536,7 +536,7 @@
+ 		CA2477C654667C8BBD0DDEC6 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BE75F75ED88CE32DCD88AFB4 /* CoreFoundation.framework */; };
+ 		CA6C1A232B0BBCA210864F59 /* GetThrottle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39CD10885D84E97E2A227713 /* GetThrottle.swift */; };
+ 		CA8CB3E86882BAD5D46026D7 /* EmergencyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBA89FA5210A77DD21C990E2 /* EmergencyModel.swift */; };
+-		CC137CAE27EDB14DED3675AC /* VultiFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */; };
++		CC137CAE27EDB14DED3675AC /* VultiFFI.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = B100D0000000000000000002 /* VultiFFI.xcframework */; };
+ 		CCA0CF93950104834637CBCE /* CardScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DC339412A12566E18E60271 /* CardScan.swift */; };
+ 		CD126BF738C1C482F12E689D /* CosignerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FCE58AC8721E0EBE338EAE0 /* CosignerModel.swift */; };
+ 		CDDFDB0B24CF3C3A86208973 /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 749835E32FE7994C65C32331 /* Connection.swift */; };
+@@ -981,6 +981,7 @@
+ 		C7D80EE75CE5ADAC11BC9C32 /* VultiPhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VultiPhoneApp.swift; sourceTree = "<group>"; };
+ 		C8A71CF563B34B9EB8749654 /* BreachCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachCheck.swift; sourceTree = "<group>"; };
+ 		CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vulti_ffi.swift; path = ../bindings/swift/vulti_ffi.swift; sourceTree = "<group>"; };
++		B100D0000000000000000001 /* vulti_ffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vulti_ffi.swift; path = ../bindings/blood/vulti_ffi.swift; sourceTree = "<group>"; };
+ 		CCFEC52B21955CB4ECC2A056 /* WatchHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHome.swift; sourceTree = "<group>"; };
+ 		CEC5FDE585773DD57F34C741 /* Tailcat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tailcat.swift; sourceTree = "<group>"; };
+ 		CF97751C0579ACBBACE6B1AA /* SshAgentService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SshAgentService.swift; sourceTree = "<group>"; };
+@@ -991,6 +992,7 @@
+ 		D3B98DC846AD46D81BEEAFA4 /* IdScanTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdScanTest.swift; sourceTree = "<group>"; };
+ 		D8305416CC9FB38421ABADEF /* TotpWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TotpWire.swift; sourceTree = "<group>"; };
+ 		DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = VultiFFI.xcframework; path = ../bindings/ios/VultiFFI.xcframework; sourceTree = "<group>"; };
++		B100D0000000000000000002 /* VultiFFI.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = VultiBloodWatch.xcframework; path = ../bindings/blood/VultiBloodWatch.xcframework; sourceTree = "<group>"; };
+ 		DC6A28E70B5FEEBD8D080FEC /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+ 		DCD8BA1032651BB43A1B0736 /* InfoPlist.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = InfoPlist.strings; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+ 		DD99D93BF357D02A12DE942C /* VaultViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultViews.swift; sourceTree = "<group>"; };
+@@ -1281,6 +1283,7 @@
+ 			isa = PBXGroup;
+ 			children = (
+ 				CA2698C68B0043FB0D0D1F2E /* vulti_ffi.swift */,
++				B100D0000000000000000001 /* vulti_ffi.swift */,
+ 			);
+ 			name = Bindings;
+ 			sourceTree = "<group>";
+@@ -1525,6 +1528,7 @@
+ 				A29ABE28E3C106C1864240A0 /* Security.framework */,
+ 				1BDE643C40135BC41DAAD54B /* SystemConfiguration.framework */,
+ 				DA40A1D6A6D6A79E0E3C497A /* VultiFFI.xcframework */,
++				B100D0000000000000000002 /* VultiFFI.xcframework */,
+ 			);
+ 			name = Frameworks;
+ 			sourceTree = "<group>";
+@@ -2989,13 +2993,14 @@
+ 				"EXCLUDED_ARCHS[sdk=watchsimulator*]" = x86_64;
+ 				FRAMEWORK_SEARCH_PATHS = (
+ 					"$(inherited)",
+-					"\"../bindings/ios\"",
++					"\"../bindings/blood\"",
+ 				);
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = Watch/Info.plist;
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.watch;
+ 				PRODUCT_NAME = VultiWatch;
+ 				SDKROOT = watchos;
++				WATCHOS_DEPLOYMENT_TARGET = 10.4;
+ 				SKIP_INSTALL = YES;
+ 				TARGETED_DEVICE_FAMILY = 4;
+ 			};
+@@ -3123,13 +3128,14 @@
+ 				"EXCLUDED_ARCHS[sdk=watchsimulator*]" = x86_64;
+ 				FRAMEWORK_SEARCH_PATHS = (
+ 					"$(inherited)",
+-					"\"../bindings/ios\"",
++					"\"../bindings/blood\"",
+ 				);
+ 				GENERATE_INFOPLIST_FILE = NO;
+ 				INFOPLIST_FILE = Watch/Info.plist;
+-				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.app.watch;
++				PRODUCT_BUNDLE_IDENTIFIER = org.vulti.blood.watch;
+ 				PRODUCT_NAME = VultiWatch;
+ 				SDKROOT = watchos;
++				WATCHOS_DEPLOYMENT_TARGET = 10.4;
+ 				SKIP_INSTALL = YES;
+ 				TARGETED_DEVICE_FAMILY = 4;
+ 			};
+diff --git a/apple/Watch/Info.plist b/apple/Watch/Info.plist
+index 25c62fb..8ab0056 100644
+--- a/apple/Watch/Info.plist
++++ b/apple/Watch/Info.plist
+@@ -43,6 +43,6 @@
+ 	<key>WKApplication</key>
+ 	<true/>
+ 	<key>WKCompanionAppBundleIdentifier</key>
+-	<string>org.vulti.app</string>
++	<string>org.vulti.blood</string>
+ </dict>
+ </plist>
+diff --git a/apple/Watch/WatchModel.swift b/apple/Watch/WatchModel.swift
+index 7e286ae..63be61d 100644
+--- a/apple/Watch/WatchModel.swift
++++ b/apple/Watch/WatchModel.swift
+@@ -40,7 +40,7 @@ final class WatchModel: ObservableObject {
+     /// "Unlocked" or "Code sent", for ten seconds.
+     @Published private(set) var helped: String?
+ 
+-    private let secrets = PasscodeKeychain(service: "org.vulti.app.watch")
++    private let secrets = PasscodeKeychain(service: "org.vulti.blood.watch")
+     private lazy var store = CosignerStore(secrets: secrets)
+     private let system = SystemLink()
+     private let front = Shared(false)
+diff --git a/apple/project.yml b/apple/project.yml
+index 08648da..e3b429f 100644
+--- a/apple/project.yml
++++ b/apple/project.yml
+@@ -255,6 +255,7 @@ targets:
+   VultiWatch:
+     type: application
+     platform: watchOS
++    deploymentTarget: "10.4"
+     sources:
+       - path: Watch
+       - PhoneWatch
+@@ -275,10 +276,10 @@ targets:
+         buildPhase: resources
+       - path: ../i18n/core.json
+         buildPhase: resources
+-      - path: ../bindings/swift/vulti_ffi.swift
++      - path: ../bindings/blood/vulti_ffi.swift
+         group: Bindings
+     dependencies:
+-      - framework: ../bindings/ios/VultiFFI.xcframework
++      - framework: ../bindings/blood/VultiBloodWatch.xcframework
+         embed: false
+     info:
+       path: Watch/Info.plist
+@@ -290,12 +291,12 @@ targets:
+         CFBundleDisplayName: Vulti
+         ITSAppUsesNonExemptEncryption: false
+         WKApplication: true
+-        WKCompanionAppBundleIdentifier: org.vulti.app
++        WKCompanionAppBundleIdentifier: org.vulti.blood
+         NSNearbyInteractionUsageDescription: Vulti measures how near your iPhone is, so it helps unlock only when it's with you.
+         NSBluetoothAlwaysUsageDescription: Vulti checks that your iPhone is near when it helps unlock.
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.app.watch
++        PRODUCT_BUNDLE_IDENTIFIER: org.vulti.blood.watch
+         PRODUCT_NAME: VultiWatch
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon   # scripts/make-icons.swift
+         TARGETED_DEVICE_FAMILY: "4"

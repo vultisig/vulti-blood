@@ -518,7 +518,8 @@ test "a bot's ask at every size of the window: nothing cut off, 400 wide with a 
             w.resize(size.0, size.1)
             w.draw()
             for x in w.tree() {
-                if x.text != "Allow" && x.text != "Decline" && x.text != "1 year" && !x.text.starts_with("A Helper") { continue }
+                // The dialog has the title for its name: not that one.
+                if x.role == 10 || (x.text != "Allow" && x.text != "Decline" && x.text != "1 year" && !x.text.starts_with("A Helper")) { continue }
                 let r = w.scene.rect_of(ui.Id { bits: x.id }) ?? continue
                 if r.x < 0.0 || r.y < 0.0 || r.x + r.w > size.0 || r.y + r.h > size.1 { wrong.push("${size.0} by ${size.1}, $n: ${x.text} at ${r.x},${r.y} ${r.w} by ${r.h}") }
                 if x.text.starts_with("A Helper") && size.0 >= 424.0 && std.f32.abs(r.x - ((size.0 - 400.0) / 2.0 + 24.0)) > 1.5 { wrong.push("${size.0}: the title begins at ${r.x}") }

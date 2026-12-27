@@ -8,7 +8,7 @@
 #     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
-#     --words FOLDER       i18n/words, --core FILE i18n/core.json
+#     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
 #     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
@@ -63,8 +63,8 @@ if [ -e "$app" ]; then
 fi
 c="$app/Contents"; mkdir -p "$c/MacOS" "$c/Resources"
 cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
-[ -z "$words" ] || cp -R "$words" "$c/Resources/words"
-[ -z "$core" ] || cp "$core" "$c/Resources/core.json"
+# English reads its plurals from its own small file: the whole pack would make its start slower.
+[ -z "$words" ] || { python3 "$here/../../blood/i18n/pack.py" "$words" "$c/Resources/words.pack"; mkdir -p "$c/Resources/words"; cp "$words/en.json" "$c/Resources/words/"; }
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
 if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi

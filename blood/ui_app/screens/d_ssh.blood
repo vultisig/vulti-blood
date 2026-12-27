@@ -561,6 +561,7 @@ fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets { left: 32.0, top: 36.0, right: 32.0, bottom: 28.0 } })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(400.0, s.w - 24.0) }, gap: 28.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(short(a.what.line(s.words), 300))
             v.key(.Escape, ui.Mods {}, .System { msg: .SshAnswer { how: .Decline } })
             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
                 app.look.middle(mut v, "line", short(a.what.line(s.words), 300), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)

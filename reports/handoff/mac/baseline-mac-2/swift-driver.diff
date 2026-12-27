@@ -1,0 +1,119 @@
+--- ../e60/bt/BaselineDriver.swift	2026-12-27 16:05:47
++++ bt/BaselineDriver.swift	2026-12-27 19:20:56
+@@ -153,6 +153,7 @@
+             _exit(3)
+         }
+         _ = FrameClock.shared
++        Baseline.log("PID \(getpid())")
+         Task { await baseline() }
+     }
+ 
+@@ -167,6 +168,10 @@
+         Baseline.result(what + ", drawn", Double(first - t0) / 1e6)
+         let last = await FrameClock.shared.settled(since: t0, atLeast: first)
+         Baseline.result(what + ", settled", Double(last - t0) / 1e6)
++        // e84: the step on the clock that samp uses, us since 1970: begun, drawn, the last turn of 8 ms.
++        let nowU = DispatchTime.now().uptimeNanoseconds, wall = Date().timeIntervalSince1970 * 1e6
++        func at(_ u: UInt64) -> Int64 { Int64(wall - Double(nowU - u) / 1e3) }
++        Baseline.log("STAMP\t\(what)\t\(at(t0))\t\(at(first))\t\(at(last))")
+     }
+ 
+     private func baseline() async {
+@@ -178,6 +183,7 @@
+             case "prepare": try await prepare()
+             case "launch": break
+             case "mem": try await mem()
++            case "os": try await openSave()
+             default: try await run()
+             }
+             Baseline.log("DONE")
+@@ -218,6 +224,74 @@
+         lock()
+         await pause(1)
+         Baseline.log("prepared \(logins.count) test logins")
++    }
++
++    private func openSave() async throws {
++        let clock = FrameClock.shared, n = Baseline.n
++        NSApp.windows.first { $0.isVisible }?.setFrame(NSRect(x: 80, y: 80, width: 520, height: 720), display: true)
++        await pause(0.7)
++        if let w = NSApp.windows.first(where: { $0.isVisible }) {
++            Baseline.log("window: on the active space \(w.isOnActiveSpace), shown \(w.occlusionState.contains(.visible)), app active \(NSApp.isActive)")
++        }
++        askUnlock()
++        await pause(0.7)
++
++        // Unlock, part 1: the name entered, until the code is on screen.
++        clock.forget()
++        var t0 = DispatchTime.now().uptimeNanoseconds
++        submitVaultName(Baseline.vault, create: false)
++        var code = ""
++        let shown = await clock.drawn { if case .hosting(let qr) = self.screen { code = qr; return true }; return false }
++        let first = Double(shown - t0) / 1e6
++        await pause(1)
++
++        // Part 2: the other device answers the code, until the list is on screen. No person in between.
++        let port = Baseline.port
++        clock.forget()
++        t0 = DispatchTime.now().uptimeNanoseconds
++        let phone = Task.detached { [code] in
++            let keys = FileSecrets("phone")
++            let g = VaultStore(dir: Baseline.root.appendingPathComponent("phone"), secrets: keys)
++            let scanned = try splitQr(text: code)
++            guard let st = try g.find(name: scanned.vaultName, key: keys.quickKey().provider(AuthGrant(context: nil))).vault else { throw VaultNameError.missing }
++            let hosts = FixedHosts(hosts: [("loop", .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!))])
++            let a = try await UnlockGuest.answer(qr: scanned.qr, identity: keys.identity(), stored: st, name: "Bench Phone", locator: hosts,
++                                                 approve: { _ in true }, rename: nil)
++            return a
++        }
++        let listed = await clock.drawn { self.screen == .unlocked && ListProbe.count == n }
++        let second = Double(listed - t0) / 1e6
++        Baseline.result("unlock 1: name entered to code shown, drawn", first)
++        Baseline.result("unlock 2: code answered to list shown, drawn", second)
++        Baseline.result("unlock 1+2", first + second)
++        let end = await clock.settled(since: t0, atLeast: listed)
++        Baseline.result("unlock 2: code answered to list shown, settled", Double(end - t0) / 1e6)
++        // The other device answered only: it holds no list, does no more work, and hangs up.
++        if case .unlocked(let o) = try await phone.value { o.channel.close() }
++        while quickBuilding || device?.state.quickBuilding == true { await pause(0.2) }
++        await pause(0.7)
++        if let dir = Baseline.env["VULTI_BENCH_SHOT"] { shot(dir, "list") }
++
++        func rest() async { while device?.state.quickBuilding == true { await pause(0.2) }; await pause(5) }
++        guard let one = contents.entries.first(where: { $0.host == "amber0.example" }) else { throw VaultNameError.missing }
++        await pause(5)
++        await timed("rest", { }, until: { true })
++        await pause(3)
++        for k in ["login: opened", "login: opened again"] {
++            await timed(k, { self.openEntry = one.id }, until: { ListProbe.opened == one.id })
++            await rest()
++            if let dir = Baseline.env["VULTI_BENCH_SHOT"] { shot(dir, k.hasSuffix("again") ? "login2" : "login1") }
++            await timed("back", { self.benchNav = "back" }, until: { ListProbe.opened == "" })
++            benchNav = ""
++            await rest()
++        }
++        await timed("login: a new one saved", {
++            Task { _ = await self.add(site: "new-one.example", username: "ada", password: "Test-1!new") }
++        }, until: { ListProbe.count == n + 1 })
++        await rest()
++        lock()
++        _ = await clock.drawn { self.screen == .locked }
++        await pause(1)
+     }
+ 
+     private func run() async throws {
+--- ../e60/bt/run.sh	2026-12-27 16:30:18
++++ bt/run.sh	2026-12-27 19:30:11
+@@ -29,9 +29,11 @@
+   app)
+     for n in $sizes; do for r in $(seq $runs); do for m in ${=MODES:-run}; do   # its launch is measured too: one window a run, no more
+       quiet; l=$(load); f=$O/logs/app-$m-$n-$r.log
+-      [ $r$m = 1run ] && export VULTI_BENCH_SHOT=$O/shots || unset VULTI_BENCH_SHOT
++      [ $r$m = 1run -o $r$m = 1os ] && export VULTI_BENCH_SHOT=$O/shots || unset VULTI_BENCH_SHOT
+       # e60: each run on a fresh copy of the vaults, as a run saves a login.
+       rm -rf $O/baseline-time/vaults/$n-run; cp -R $(vault $n) $O/baseline-time/vaults/$n-run
++      # e84: samp beside it, once the app has said its pid
++      if [ $m = os ]; then ( for i in $(seq 400); do p=$(awk '/^PID /{print $2; exit}' $f 2>/dev/null); [ -n "$p" ] && break; sleep 0.05; done; exec $here/../samp $p > $O/logs/samp-$n-$r.tsv 2> $O/logs/samp-$n-$r.err ) & fi
+       start $n $m $n-run > $f 2>&1; echo "$m $n $r idle after $(ioreg -c IOHIDSystem -d 4 | awk '/"HIDIdleTime"/{printf "%d", $NF/1e9; exit}') s, $(uptime)" >> $O/idle.log; keep app-$m $r $l $f; done; done; done ;;
+   core|bonjour|tailcat)
+     for n in $sizes; do for r in $(seq $runs); do

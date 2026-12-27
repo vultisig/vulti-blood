@@ -93,7 +93,7 @@ pub fn settings_backup(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// A day and the time: "28 Nov 2025, 14:05". In UTC, as `Words.day`.
-pub fn App.moment(s: App, seconds: u64) -> str { "${s.words.day(seconds)}, ${clock(seconds)}" }
+pub fn App.moment(s: App, seconds: u64) -> str { app.dates.said(s.words.book, seconds, .DayTime, 0) ?? "${s.words.day(seconds)}, ${clock(seconds)}" }
 
 /// "14:05"
 pub fn clock(seconds: u64) -> str {

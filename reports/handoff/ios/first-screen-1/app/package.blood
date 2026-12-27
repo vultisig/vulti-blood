@@ -1,0 +1,22 @@
+// Vulti's Mac app with its screens drawn by Blood's `ui`: an experiment (decision 35).
+// Nothing ships. workspace.sh puts the core and upstream's `ui` beside it.
+Package {
+    name: "vulti_app"
+    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]
+    deps: [
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.app", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+        Dep { name: "image" }
+        Dep { name: "ui_shell", allow_ffi: true }
+        Dep { name: "ui_keys", allow_ffi: true, caps: [.Env, .Fs, .Random, .Stdio] }
+        Dep { name: "xchacha", allow_ffi: true }
+        Dep { name: "libtailcat", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+        Dep { name: "bonjour", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
+        Dep { name: "nearby", caps: [.Net] }
+        Dep { name: "nearby_apple", caps: [.Net, .Clock, .Env, .Stdio], allow_ffi: true }
+        Dep { name: "here", caps: [.Net, .Clock, .Random, .Stdio, .Env], allow_ffi: true }
+        Dep { name: "road", caps: [.Net, .Fs, .Clock, .Random, .Env, .Stdio, .Scheduler], allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: ["vc_*", "getentropy", "clock_gettime_nsec_np", "vulti_app_doors", "sin", "cos", "pow", "exp", "expf", "cosf", "logf", "powf", "hypotf", "blood_ios_*"] }
+}

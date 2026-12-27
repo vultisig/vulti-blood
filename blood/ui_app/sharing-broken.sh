@@ -265,10 +265,10 @@ get: the size of the store tells how many sites there are~app/core/quick.blood~s
 round: a later share is written over~app/core/stored.blood~s/if std.bytes.eq(d.mark, mark_of(blob)) { return .None }/return .None/~a vault on two devices gets its third
 unlock: not noted~app/work.blood~s/if how is .Other { s.unlock_event() }/if false { s.unlock_event() }/~a vault on two devices gets its third
 round: with no chance an order that tells~app/core/stored.blood~s/catch { _ => { app.places.even(); return false } }/catch { _ => break }/~with no random order
-round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(file, body(n.bytes)) { good = false }/if !app.device.again(file, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
+round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(f, body(n.bytes)) { good = false }/if !app.device.again(f, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
 round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
 round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
-round: the box is newer than the slots~app/core/session.blood~s/^    app.places.even()$//~after any unlock
+round: the box is newer than the slots~app/core/session.blood~/^    let _ = o.told(mut m)$/{h;d}; /^    try { o.write(/{p;x}~after any unlock
 soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
 round: a new vault and its decoy apart~app/core/keys.blood~s/let _ = a.stored.saved_with(.Some(d.sealed()?))?/a.stored.save()?; d.save()?/~a new vault and its decoy
 setup: what comes before the roster is refused~app/core/pair.blood~s/^        if !waits || .*$/        return .Some(move m)/~a host that passes on
@@ -278,12 +278,22 @@ get: what changed is not in its store~app/core/quick.blood~s/if now == w.had \&\
 scan: export asks once it is locked~app/screens/d_export.blood~s/^    s.ask_to_scan("export")$//~Export and Add device say it
 scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to_scan("add")$//~Export and Add device say it
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
-round: the decoy has one of its own~app/core/session.blood~s/^    o.write(std.mem.replace(mut m.new, .None), now)?$/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; o.write(.None, now)?/~a save writes every slot once
-round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(file)/if false { if app.device.Disk.read(file)/~a save writes every slot once
+round: the decoy has one of its own~app/core/session.blood~s/^    try { o.write(std.mem.replace(mut m.new, .None), now)? }/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; try { o.write(.None, now)? }/~a save writes every slot once
+round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(f)/if false { if app.device.Disk.read(f)/~a save writes every slot once
 round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
 lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
+last session: the files after a round are left as they were~app/core/stored.blood~s/^    after()$//~leave the files beside the slots alike
+last session: the log and the roster too~app/core/stored.blood~s/^    for f in app.places.AMONG { files.push(f.clone()) }$//~leave the files beside the slots alike
+last session: another vault's moves no time~app/core/beside.blood~s/^            m.set_num("seen", now)$//~leave the files beside the slots alike
+last session: another vault's keeps the count~app/core/beside.blood~s/^            m.drop("news")$//~leave the files beside the slots alike
+last session: the time moves with no tags~app/core/beside.blood~s/ || number(m, "from") == 0 || / || /~or one that nobody noted a time for
+last session: the box is not written again~app/core/places.blood~/^pub const AMONG/s/"main.activity.bin"/"main\/main.log"/~leave the files beside the slots alike
+last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
+last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike
+last session: a refused save counts as told~app/core/session.blood~s/^fn Open.untold(mut o: Open) .*/fn Open.untold(mut _o: Open) { }/~takes nothing from the decoy
+last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json"\]$/, "main\/done.json", "main\/done.json"]/~have one time
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi

@@ -19,6 +19,11 @@ points 2 and 3, and entry 77 of the queue for the app.
 `b7667209`, not yet run on a Mac: the "no" was not sent again after an earlier drop; and until Blood has answered it was a yes everywhere. Now it is a no where a sheet lies under the pointer. A view that takes files *inside* a sheet gets a
 file that is let go at once only from the second moment on, before that it flies back; the app has none.
 
+**From the Mac's run of `93b6799b`** (`system-mac-9.md`): pulls and a few clicks lost while a person used another program, on the old toolkit too. **The likely cause, not shown on a Mac:** the window loses the keys just after the press, and
+Blood gave the press up at that. Read from the counts: with press, motion and release in one turn none was ever lost; a pull of 0.12 s was lost as often as one of 0.55 s, so it is something the press itself sets off; and with the program
+in front nothing was lost. On Linux the same order of events loses the pull in the old way, by a test. Since `e7ba34a6` the Mac host says whether a button is still held, and the press goes on, as in AppKit. It is given up when its release was missed:
+a sheet came over the window, or the pointer moves with no button down. To tell for sure: count `windowDidResignKey:` between press and release in the scripted pulls, old and new.
+
 Not a fault, but it can look like one: a **login** is not dragged, only files and notes (as in the Swift); while a **sheet** is open the page behind takes nothing (as in the Swift); the **Dock icon** takes files only in a
 bundle built with document types (`mac/ui-shell/bundle.sh` leaves them out of a build that is only tried); only **files** are taken, not a picture dragged out of a web page (as in the Swift's window).
 

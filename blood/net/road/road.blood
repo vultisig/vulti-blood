@@ -317,7 +317,8 @@ pub fn Road.dial(r: Road, sid: str, address: str) needs { std.sys.Clock } {
         s.last = s.last + 1
         let x = session(s.last, sid, false, now)
         s.dial_trouble = ""
-        if s.o.tailcat && !address.is_empty() {
+        // A released Apple device whose tailcat has not started gives out its iroh address alone, `vn...`: nothing here can dial that.
+        if s.o.tailcat && address.starts_with("tc") {
             x.address = std.text.concat(address, "")
             x.dial_at = now
         }

@@ -15,8 +15,7 @@ A mend of the Swift goes into `mac/swift/App/`, not `DropIn/`; then run `generat
   `mac/differential` (Rust, offline: `cargo build --release --locked`); it prints counts only.
 - **`VULTI_RUST=YES` matters for all three measurements:** in Release it is NO, and the app then answers sites, the list and imports with Swift code of its own. The size baseline was taken with NO.
 - **The app's own identity** (`handoff/mac/APP-IDENTITY.md`) is the private branch's: the script changes none of it, and ends with the lines that still name the real app. While there are any, do not launch.
-- **iroh is back (decision 32):** `mac/iroh-shim/build.sh <checkout> <checkout>/bindings/ios/CVultiNet/macos --target aarch64-apple-darwin`, then `mac/swift/drop-in.sh --keep-iroh <checkout>`. `link.patch` is not needed after it. Without the option iroh is taken out, as before:
-  all its Swift is behind `#if canImport(CVultiNet)`, and the app then loses dialing by both ways at once, the `vn` part in its addresses, Settings' toggle and counts of the trial, and each device that is reached by iroh alone. It works on a Mac: `../handoff/mac/iroh-back.md`.
+- **iroh is out (decision 58):** `mac/swift/drop-in.sh <checkout>` takes it out of the Swift route's checkout; `--keep-iroh` and `mac/iroh-shim` are gone (last at `4d9777ce`). What a person loses: `../net/without-iroh.md`. The script was not run since.
 - **Not built:** Intel, iPhone, Watch. The other Mac targets that link the core (`VultiMacAutoFill`, `VultiHarness`) use the same two files.
 - **Python 3.11** or later for `bindgen/vbgen`.
 - Swift links the library statically: it needs no other library of Blood's. Runtime names have the prefix `vulti_blood_`.

@@ -1,5 +1,7 @@
 # Networking in Blood: a parity plan
 
+**iroh is out since 2026-12-27 (decision 58, `without-iroh.md`). What this file says of it is history.**
+
 2026-12-26. An experiment: nothing here ships, no cryptographer has reviewed any of it, and upstream calls its own TLS and crypto "early pre-alpha and
 unaudited". Vulti read at `3f6bfc16`; Blood is upstream's 0.0.23; tailcat v0.8.0 at `b9491c13`; iroh 1.7.0 in `crates/vulti-net`. **Ran** and **read** are told apart throughout.
 

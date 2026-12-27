@@ -250,26 +250,25 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
     let m = if move ready is .Some(x) { move x } else { Mirrored {} }
     defer std.text.zeroize(mut m.what)
     defer m.shown.zeroize()
-    o.write(std.mem.replace(mut m.new, .None), now)?
-    o.told(mut m)
+    // Before the round, which writes the box again with all else.
+    let _ = o.told(mut m)
+    try { o.write(std.mem.replace(mut m.new, .None), now)? } catch { e => { o.untold(); fail e } }
     if failed is .Some(e) { fail e }
 }
 
 /// To the disk, with the decoy's slot if that changed, and what follows a write.
 fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    // First what lies beside the slots, so that the round is the last that writes: it says of no file that it is newer than another.
+    app.beside.note_seen(o.stored, now)
+    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     let own = try { o.stored.saved_with(move decoy)? } catch { e => {
         // Nobody knows what is there now.
         o.stored.on_disk = .None
         fail e
     } }
-    let log = std.mem.replace(mut own.log, [])
     o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
-    app.beside.note_main(o.stored, log, now)
-    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
     for g in o.contents.gone_blobs { app.blobs.remove(g) }
-    // What was written beside the slots since they were.
-    app.places.even()
 }
 
 fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
@@ -416,8 +415,8 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
     let m = o.mirrored(now)? ?? { return }
     defer std.text.zeroize(mut m.what)
     defer m.shown.zeroize()
-    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }
-    o.told(mut m)
+    let wrote = o.told(mut m)
+    if move std.mem.replace(mut m.new, .None) is .Some(d) { try { app.stored.write_all([move d])? } catch { e => { o.untold(); fail e } } } else if wrote { app.stored.level() }
     if m.real { o.reconcile(now)? }
 }
 
@@ -425,18 +424,21 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
 /// `what`: what its activity is made of, and `shown`, the entries it shows, framed (SECRET), for the box of locked events.
 struct Mirrored { new: Option<app.stored.Sealed> = .None, real: bool = false, what: str = "", state: Vec<u8> = [], shown: std.bytes.Bytes = std.bytes.Bytes.new() }
 
-/// Once it is on the disk. The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
-fn Open.told(mut o: Open, mut m: Mirrored) needs { app.device.Disk, key_shares.Vc } {
-    if m.state.is_empty() || (m.what == o.activity_for && o.box_told) { return }
+/// The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
+/// Whether it may have been written: it is newer than the slots then, and of a vault with a decoy alone, until the next round.
+fn Open.told(mut o: Open, mut m: Mirrored) -> bool needs { app.device.Disk, key_shares.Vc } {
+    if m.state.is_empty() || (m.what == o.activity_for && o.box_told) { return false }
     o.activity_for = std.mem.replace(mut m.what, "")
     o.box_told = try {
         let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(m.state, mut out))?
         defer app.call.end(v)
         !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, m.shown)
     } catch { _ => false }
-    // The box is newer than the slots now, and of a vault with a decoy alone.
-    app.places.even()
+    true
 }
+
+/// The decoy's slot was not written: its activity is made again with the next save, and the box is told again.
+fn Open.untold(mut o: Open) { o.activity_for = ""; o.box_told = false }
 
 fn Open.mirrored(mut o: Open, now: u64) -> Option<Mirrored> needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     if o.stored.decoy || o.stored.decoy_slot == 0 { return .None }

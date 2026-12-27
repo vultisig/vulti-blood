@@ -1,0 +1,7 @@
+// D-Bus, the Linux desktop's way to talk to its services: the message format, the login and calls. In the place of dbus-java 5.2.2.
+Package {
+    name: "dbus"
+    caps: [.Net, .Clock, .Env, .Scheduler]
+    test_caps: [.Stdio, .Fs, .Random, .Process]
+    ffi: Ffi { symbols: ["poll", "socket", "connect", "read", "close"] }
+}

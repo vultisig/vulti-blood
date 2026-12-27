@@ -1,0 +1,9 @@
+// The iPhone app as one static library: blood/ui_app's package with another entry. The host in Objective-C is compiled beside it (build.sh).
+Package {
+    name: "vulti_app"
+    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]
+    deps: [
+@DEPS@
+    ]
+    ffi: Ffi { symbols: [@SYMBOLS@, "blood_ios_*", "vulti_ios_*"] }
+}
