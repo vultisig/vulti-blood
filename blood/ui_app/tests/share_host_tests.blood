@@ -1,0 +1,290 @@
+/// Sharing with another person's device, the owner's side, by its screens. The other device is a stand-in that says what the
+/// Swift app's `ShareGuest` says, message by message (ShareSession.swift 186-330).
+namespace app.share_host_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+/// The other device.
+pub struct Eve { side: app.pair.Side, k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, public: Vec<u8> }
+/// What the package has, as the core opens it. Made-up entries.
+pub struct Got { vault: Vec<u8>, roster: Vec<(u8, Vec<u8>)>, from: str, member: str, seq: u64, all: Vec<vault.entry.Entry>, version: u64, keys: Vec<Vec<u8>>, asked: u32 }
+
+pub fn eve(move k: app.device.Soft) -> Eve {
+    let public = k.public.clone()
+    Eve { side: app.pair.Side {}, public, k: std.sync.Shared.new_mutex<app.device.Soft>(move k) }
+}
+pub fn Eve.end(move e: Eve) { let x = move e; x.side.end(); let Eve { k, .. } = move x; std.sync.Shared.release_mutex<app.device.Soft>(move k) }
+
+pub fn Eve.scan(mut e: Eve, code: str, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool needs { key_shares.Vc } {
+    provide { app.device.Guarded(e.k), app.link.Wire(wire, "Eve") } { try { e.side.end(); e.side = app.pair.dial(code, app.pair.allowed(.None))?; true } catch { app.call.Fault { .. } => false } }
+}
+/// The next message; none, or "" for one that was refused.
+pub fn Eve.next(mut e: Eve, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> app.link.In needs { key_shares.Vc } {
+    provide { app.device.Guarded(e.k), app.link.Wire(wire, "Eve") } { try { e.side.ch.next()? ?? app.link.In {} } catch { app.call.Fault { why, .. } => { let m = app.link.In {}; m.set("error", std.bytes.of_str("\"$why\"")); m } } }
+}
+pub fn Eve.finish(mut e: Eve, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool needs { key_shares.Vc } {
+    let m = e.next(wire)
+    provide { app.device.Guarded(e.k), app.link.Wire(wire, "Eve") } { try { e.side.finish(m)?; true } catch { app.call.Fault { .. } => false } }
+}
+pub fn Eve.send(mut e: Eve, move o: app.link.Out, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> bool { provide { app.link.Wire(wire, "Eve") } { try { e.side.ch.send(move o)?; true } catch { app.call.Fault { .. } => false } } }
+
+/// `share_hello`, with the fields that ShareSession.swift 197-202 has.
+pub fn hello(name: str, key: [u8], member: str, mark: str, holds: str, seq: u64, saves: [Vec<u8>]) -> app.link.Out {
+    let h = app.link.message("share_hello")
+    h.text("name", name)
+    h.bytes("key", key)
+    h.text("member", member)
+    h.text("mark", mark)
+    h.text("holds", holds)
+    h.num("seq", seq)
+    let all: Vec<str> = []
+    for x in saves { all.push(std.enc.base64_str(x, .Standard)) }
+    h.raw("saves", app.link.texts_json(all))
+    h.raw("notes", std.bytes.of_str("[]"))
+    h
+}
+
+fn nothing() -> Got { Got { vault: [], roster: [], from: "", member: "", seq: 0, all: [], version: 0, keys: [], asked: 99 } }
+/// `nothing` for one that does not open.
+pub fn Eve.open(e: Eve, m: app.link.In) -> Got { e.open_(m) ?? nothing() }
+fn Eve.open_(e: Eve, m: app.link.In) -> Option<Got> {
+    provide { app.device.Guarded(e.k) } { try {
+        let sealed = m.bytes("package")?
+        let p = app.call.checked(256, |mut out| mac.grants.vb_mac_open_share_package_begin(e.public, sealed, mut out))?
+        let x: [u8; 32] = [0; 32]
+        if !app.device.Keys.ecdh(p.view_of()[p.len() - 65..], mut x) { return .None }
+        let b = app.call.checked(1024 + 2 * sealed.len(), |mut out| mac.grants.vb_mac_open_share_package_finish(e.public, sealed, x, mut out))?
+        read(b.view_of()[1..])
+    } catch { app.call.Fault { .. } => .None } }
+}
+fn read(b: [u8]) -> Option<Got> {
+    let i = mac.wire.In.new(b)
+    let g = Got { vault: i.bytes()?, roster: [], from: "", member: "", seq: 0, all: [], version: 0, keys: [], asked: 0 }
+    for _ in 0..i.count(5)? { g.roster.push((i.byte()?, i.bytes()?)) }
+    g.from = i.text()?
+    g.member = i.text()?
+    g.seq = i.u64()?
+    g.all = i.entries()?
+    g.version = i.u64()?
+    for _ in 0..i.count(4)? { g.keys.push(i.bytes()?) }
+    g.asked = i.u32()?
+    .Some(g)
+}
+
+fn kind(t: app.backup_tests.Stage) -> str { t.w.s.screen.kind() }
+fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
+fn events(t: app.backup_tests.Stage, kind: str, name: str) -> u32 { let n: u32 = 0; for a in t.w.s.open.contents.activity { if a.kind == kind && a.name == name { n += std.num.max(a.count, 1) } }; n }
+fn mark(t: app.backup_tests.Stage) -> str { try { std.enc.hex_str(app.inbox.mark_of(app.stored.blob_of_vault(t.w.s.open.stored.vault)?)) } catch { app.call.Fault { .. } => "" } }
+
+/// The pages to the code: the share's own, from Settings.
+fn show(mut t: app.backup_tests.Stage, at: u64) -> str needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    if kind(t) != "unlocked" { t.w.send(.Done) }
+    t.w.s.path = [.Settings, .Sharing { page: .Share }]
+    assert t.w.press("Show share code") == ""
+    t.turn(at)
+    t.w.s.sharing.share.code()
+}
+/// Scanned, and the hello sent.
+fn meet(mut t: app.backup_tests.Stage, mut e: Eve, at: u64, move h: app.link.Out) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let code = show(mut t, at)
+    if !e.scan(code, t.f) { return false }
+    t.turn(at)
+    if !e.finish(t.f) || !e.send(move h, t.f) { return false }
+    t.turn(at)
+    true
+}
+
+test "a new person's device: the code, Share, the package it opens, a file, and what the owner's page says then" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
+        let t = app.backup_tests.stage()?
+        assert app.share_tests.stock(mut t)
+        // A login and the notes are shared; a file too, whose blob is here, and another that is not shared.
+        let blobs = provide { app.device.Memory(t.f) } { two_files() }
+        assert blobs.len() == 2
+        let files: Vec<vault.entry.Entry> = [app.a11y_tests.item_of("0f0f0f01", "note", "", []), app.a11y_tests.item_of("0f0f0f02", "note", "", [])]
+        for i in 0..2 { files[i].item = .None; files[i].file = .Some(blobs[i].clone()) }
+        assert provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { try { t.w.s.open.save_all(files, T0 + 9)?; true } catch { app.call.Fault { .. } => false } }
+        let s = state(t)
+        s.ids = [app.share_tests.id_of(t, "ant.example"), "0f0f0f01"]
+        s.kinds = ["note"]
+        assert provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { try { app.shares.change(mut t.w.s.open, s, T0 + 10)?; true } catch { app.call.Fault { .. } => false } }
+        t.w.s.fill()
+
+        let e = eve(move k5)
+        let code = show(mut t, 100)
+        let x = app.backup_tests.seen(mut t.w)
+        assert kind(t) == "sharing" && x.contains("AXHeading Scan with their device") && x.contains("AXImage Vulti code") && x.contains("Keep this open until they answer.") && !x.contains(code)
+        assert purpose(code) == app.share.SHARE && say(app.layout.everywhere(mut t.w)) && t.w.press("Copy code") == "" && t.w.press("Send code…") == "disabled"
+        assert e.scan(code, t.f)
+        t.turn(101)
+        assert kind(t) == "working" && t.w.s.sharing.share.code() == "" && e.finish(t.f)
+        assert e.send(hello("Eve's phone", e.public, "", "", "", 0, []), t.f)
+        t.turn(102)
+        assert kind(t) == "shareask" && app.backup_tests.seen(mut t.w).contains("AXHeading Share with Eve's phone?") && say(app.layout.everywhere(mut t.w)) && state(t).members.is_empty()
+        // Nothing goes before the person said yes.
+        assert e.next(t.f).t() == "" && t.w.press("Share") == ""
+        t.turn(103)
+        assert state(t).members.len() == 1 && state(t).members[0].name == "Eve's phone" && state(t).members[0].synced == "" && state(t).members[0].kind == "phone" && events(t, "shared", "Eve's phone") == 1
+        assert kind(t) == "working" && app.backup_tests.seen(mut t.w).contains("AXHeading Confirm on Eve's phone") && say(app.layout.everywhere(mut t.w))
+        let m = e.next(t.f)
+        assert m.t() == "share_package" && m.texts("blobs") == [blobs[0].blob.clone()]
+        let g = e.open(m)
+        assert std.bytes.eq(g.vault, vault_of(t)) && g.roster == t.w.s.open.stored.roster && g.from == "Mac A" && g.member == state(t).members[0].id && g.seq > T0 && g.version == t.w.s.log_version() && g.keys.len() == 1 && g.asked == 0
+        let hosts: Vec<str> = []
+        for a in g.all { if a.item.is_none() && a.file.is_none() { hosts.push(a.host.clone()) } }
+        assert g.all.len() == 3 && hosts == ["ant.example"]
+
+        // It locks what it got to its key, and says how far it is; then it asks for the files.
+        let p = app.link.message("share_progress"); p.num("done", 1); p.num("total", 3)
+        assert e.send(move p, t.f)
+        t.turn(104)
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Sending to Eve's phone") && app.backup_tests.seen(mut t.w).contains("Sending, 1 of 3") && say(app.layout.everywhere(mut t.w))
+        let w = app.link.message("blob_want"); w.raw("ids", app.link.texts_json([blobs[0].blob.clone(), blobs[1].blob.clone(), "../main/vault.bin"]))
+        assert e.send(move w, t.f)
+        for i in 0..5 { t.turn(105 + i) }
+        let b = e.next(t.f)
+        assert b.t() == "blob" && b.maybe("id") == .Some(blobs[0].blob.clone()) && b.yes("last") && std.enc.hex_str(std.crypto.sha256(bytes(b, "data"))) == blobs[0].blob
+        // One that is not shared is not there, and neither is anything else of this device.
+        for id in [blobs[1].blob.clone(), "../main/vault.bin"] { let none = e.next(t.f); assert none.t() == "blob_none" && none.maybe("id") == .Some(id.clone()) }
+        assert app.backup_tests.seen(mut t.w).contains("AXHeading Sending files to Eve's phone") && app.backup_tests.seen(mut t.w).contains("Sending, 3 of 3") && say(app.layout.everywhere(mut t.w))
+        assert state(t).members[0].last_seen == 0 && e.send(app.link.message("share_done"), t.f)
+        t.turn(120)
+        let y = app.backup_tests.seen(mut t.w)
+        assert kind(t) == "finished" && y.contains("AXHeading Shared with Eve's phone") && say(app.layout.everywhere(mut t.w)) && !t.w.s.sharing.share.on()
+        t.turn(121)
+        let had = state(t).members[0].clone()
+        assert had.last_seen == T0 + 120 && had.synced_version == g.version && !had.synced.is_empty()
+        assert t.w.press("Done") == "" && kind(t) == "unlocked"
+        t.turn(122)
+        t.w.s.path = [.Settings, .Sharing { page: .Share }]
+        assert app.backup_tests.seen(mut t.w).contains("Eve's phone, Device · Up to date")
+        // In this device's own record, never in the sharing record; and an older number of its own is above none.
+        assert t.w.s.open.contents.share_status.len() == 1 && t.w.s.open.contents.share_status[0].device == t.w.s.open.stored.device && t.w.s.open.contents.share_status[0].members.len() == 1
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a member again: no question, its saves join and are its own, one that changes what it may not is dropped" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
+        let t = app.backup_tests.stage()?
+        assert app.share_tests.stock(mut t)
+        let e = eve(move k5)
+        let pin = std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(e.k, |mut k: app.device.Soft| -> Vec<u8> { k.identity.clone() })
+        let m = app.share_tests.member("a1a1", "Eve's phone")
+        m.key = e.public.clone()
+        m.identity = pin
+        assert app.share_tests.join(mut t, [m])
+        t.turn(100)
+        // A new login; and an edit of one that is not shared with it.
+        let new = seal(t, "new.example", "eve", "Test-1!from eve")
+        let edit = seal(t, "ant.example", "bob", "Test-1!changed")
+        let before = t.w.s.open.contents.entries.len()
+        assert meet(mut t, mut e, 101, hello("Eve's phone", e.public, "a1a1", mark(t), "", T0 + 2000, [new.clone(), edit, [1, 2, 3]]))
+        // One of them is looked at in each round.
+        for _ in 0..5 { t.turn(102) }
+        assert kind(t) == "working" && t.w.s.open.contents.entries.len() == before + 1 && t.w.s.open.contents.pending.is_empty() && events(t, "saves_taken", "Eve's phone") == 3
+        let id = app.share_tests.id_of(t, "new.example")
+        assert state(t).ids == [id.clone()] && t.w.s.is_shared(id)
+        let p = e.next(t.f)
+        let g = e.open(p)
+        // Above the number it holds, and what it saved comes back to it.
+        assert p.t() == "share_package" && g.seq == T0 + 2001 && g.all.len() == 1 && g.all[0].host == "new.example"
+        assert e.send(app.link.message("share_done"), t.f)
+        t.turn(103)
+        assert kind(t) == "finished" && state(t).members.len() == 1
+
+        // Its device made a new key: the package goes to that one, and the member keeps its place.
+        let f = eve(move k7)
+        assert meet(mut t, mut e, 110, hello("Eve's phone", f.public, "a1a1", mark(t), "", 0, []))
+        for _ in 0..3 { t.turn(111) }
+        assert state(t).members[0].key == f.public && f.open(e.next(t.f)).asked == 0
+        assert e.send(app.link.message("share_done"), t.f)
+        t.turn(112)
+
+        // The same member id from another device: it is no member, and is told so.
+        assert meet(mut t, mut f, 120, hello("Mallory", f.public, "a1a1", mark(t), "", 0, [new]))
+        assert f.next(t.f).t() == "share_removed" && kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("AXHeading No longer shared") && state(t).members.len() == 1
+        t.turn(121)
+        f.end()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+/// As a member's locked save: with the public half of the vault alone.
+fn seal(t: app.backup_tests.Stage, site: str, user: str, password: str) -> Vec<u8> needs { key_shares.Vc, std.sys.Random } {
+    try {
+        let f = app.shares.entries_frame([app.core_tests.login(site, user, password, "", T0 + 50)?])
+        app.call.bytes(8192, |mut out| mac.opening.vb_mac_vault_seal_entry(t.w.s.open.stored.vault, f.view_of()[4..], mut out))?
+    } catch { app.call.Fault { .. } => [] }
+}
+fn bytes(m: app.link.In, k: str) -> Vec<u8> { try { m.bytes(k)? } catch { app.call.Fault { .. } => [] } }
+fn vault_of(t: app.backup_tests.Stage) -> Vec<u8> { try { app.stored.blob_of_vault(t.w.s.open.stored.vault)? } catch { app.call.Fault { .. } => [] } }
+fn purpose(code: str) -> u8 { try { app.pair.offer_of(code)?.purpose } catch { app.call.Fault { .. } => 0 } }
+
+test "Don't, a device of the vault itself, a member of another vault, a bot, a bad key, and one that goes away" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let (k5, k7, k1) = (app.core_tests.soft_of(5)?, app.core_tests.soft_of(7)?, app.core_tests.soft_of(1)?)
+        let t = app.backup_tests.stage()?
+        assert app.share_tests.stock(mut t)
+        let e = eve(move k5)
+        // Don't: it is told, and the owner is back on the list.
+        assert meet(mut t, mut e, 100, hello("Eve", e.public, "", "", "", 0, [])) && t.w.press("Don't") == ""
+        t.turn(101)
+        assert kind(t) == "unlocked" && e.next(t.f).t() == "share_denied" && state(t).members.is_empty() && !t.w.s.sharing.share.on()
+        // Of another vault: asked about as a new one, and nothing of it is taken in.
+        assert meet(mut t, mut e, 110, hello("Eve", e.public, "ffff", "0011223344556677", "", 0, [[1, 2, 3]]))
+        assert kind(t) == "shareask" && events(t, "saves_taken", "Eve") == 0
+        // Cancel tells it.
+        t.w.send(.Done)
+        t.turn(111)
+        assert kind(t) == "unlocked" && e.next(t.f).maybe("error") == .Some("Other device: cancelled")
+        // A bot starts on Ask first: its package names the login without the password.
+        let h = hello("", e.public, "", "", "", 0, [])
+        h.yes("agent")
+        let s = state(t); s.all = true
+        assert provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { try { app.shares.change(mut t.w.s.open, s, T0 + 112)?; true } catch { app.call.Fault { .. } => false } }
+        assert meet(mut t, mut e, 115, move h) && app.backup_tests.seen(mut t.w).contains("Share with ${app.setup.FALLBACK}?") && t.w.press("Share") == ""
+        t.turn(116)
+        let g = e.open(e.next(t.f))
+        assert state(t).members[0].agent && state(t).members[0].ask && g.all.is_empty() && g.asked == logins(t)
+        // It goes without a word: two minutes, and the picture stays, red.
+        t.turn(116 + 119)
+        assert kind(t) == "working"
+        t.turn(116 + 121)
+        assert kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("Waiting for ${app.setup.FALLBACK}") && say(app.layout.everywhere(mut t.w)) && state(t).members[0].last_seen == 0
+        t.w.send(.Done)
+        // This vault's own device, which holds it.
+        assert meet(mut t, mut e, 300, hello("Eve", [4, 1, 2], "", "", "", 0, []))
+        assert kind(t) == "failed" && e.next(t.f).maybe("error").is_some()
+        t.w.send(.Done)
+        let own = eve(move k1)
+        assert meet(mut t, mut own, 310, hello("Mine", own.public, "", "", mark(t), 0, []))
+        assert own.next(t.f).t() == "share_denied" && kind(t) == "failed" && app.backup_tests.seen(mut t.w).contains("This is your own vault")
+        t.w.send(.Done)
+        // Locked while it is asked about: it ends, and is told.
+        assert meet(mut t, mut e, 320, hello("Eve", e.public, "", "", "", 0, []))
+        t.w.send(.Lock)
+        t.turn(321)
+        assert kind(t) == "locked" && e.next(t.f).maybe("error") == .Some("Other device: cancelled")
+        // Messages out of place change nothing.
+        for m in [app.sharing.Msg.ShareCode, .CopyShare, .AnswerShare { yes: true }] { t.w.send(.Sharing { msg: m.clone() }); t.turn(322) }
+        assert kind(t) == "locked" && !t.w.s.sharing.share.on()
+        own.end()
+        e.end()
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn two_files() -> Vec<vault.entry.FileRef> needs { app.device.Disk, std.sys.Random } {
+    let out: Vec<vault.entry.FileRef> = []
+    try { for x in ["shared", "kept"] { out.push(app.blobs.seal(std.bytes.of_str("made-up file, $x"), "$x.txt", "text/plain")?) } } catch { app.call.Fault { .. } => () }
+    out
+}
+fn logins(t: app.backup_tests.Stage) -> u32 { let n: u32 = 0; for e in t.w.s.open.contents.entries { if e.item.is_none() && e.file.is_none() && !e.host.is_empty() { n += 1 } }; n }

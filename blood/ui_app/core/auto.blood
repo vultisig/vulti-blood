@@ -1029,16 +1029,19 @@ fn want_files(_s: app.App, mut r: Run, ids: Vec<str>) needs { app.link.Link } fa
 }
 
 /// A piece in a round, so that a file holds nothing else up.
-fn send_file(mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
-    if r.going.is_empty() { return }
-    let (id, at, seq) = r.going[0].clone()
-    let b = app.blobs.read(id) ?? []
+fn send_file(mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } { if !r.going.is_empty() { let _ = send_piece(mut r.ch, mut r.going, true)? } }
+
+/// The next piece of the first of `going`: its id, and how far it is. `may`: the other side may have it; else it is not
+/// there. True: that one is answered.
+pub fn send_piece(mut ch: app.link.Channel, mut going: Vec<(str, u64, u64)>, may: bool) -> bool needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    let (id, at, seq) = going[0].clone()
+    let b = if may { app.blobs.read(id) ?? [] } else { [] }
     if b.is_empty() || at >= b.len() {
-        let _ = try r.going.remove(0)
+        let _ = try going.remove(0)
         let m = app.link.message("blob_none")
         m.text("id", id)
-        r.ch.send(move m)?
-        return
+        ch.send(move m)?
+        return true
     }
     let to = std.num.min(at + PIECE, b.len())
     let m = app.link.message("blob")
@@ -1046,8 +1049,10 @@ fn send_file(mut r: Run) needs { app.device.Disk, app.link.Link } fails { app.ca
     m.num("seq", seq)
     m.raw("last", std.bytes.of_str(if to == b.len() { "true" } else { "false" }))
     m.bytes("data", b[at..to])
-    if to == b.len() { let _ = try r.going.remove(0) } else { r.going[0] = (id, to, seq + 1) }
-    r.ch.send(move m)?
+    let last = to == b.len()
+    if last { let _ = try going.remove(0) } else { going[0] = (id, to, seq + 1) }
+    ch.send(move m)?
+    last
 }
 
 /// Kept only if it was asked for, came without a gap and is what its name says (`received`).

@@ -1,0 +1,411 @@
+// Sharing with another person's device, the owner's side (`ShareHost`, apple/Shared/Core/ShareSession.swift 32-153;
+// docs/APP-PROTOCOL.md "Phones: the `share` session"). This device, open, shows a code; the other one scans it, to join,
+// to get what is shared now with the files after it, and to deliver what it saved.
+//
+// `poll` runs once in every round, and nothing in it waits. What is slow is done beside the window: the vault's changes
+// (`App.change`) and the package (`Pack`). A run that is left is told so in the next round.
+namespace app.share
+
+/// The core's number for a share code (`pairing.Purpose`), and what stands where a vault's name would.
+pub const SHARE: u8 = 4
+const WORD: str = "share"
+/// Seconds without a word before a device that got its package is given up.
+const WAIT: u64 = 120
+/// `ShareOps.maxSave`, `maxSaves`
+const SAVE_MOST: u64 = 65536
+const SAVES_MOST: u64 = 256
+
+pub const OWN: str = "This is your own vault"
+pub const REMOVED: str = "No longer shared"
+
+@derive(Copy, Eq) pub enum Step {
+    Off
+    /// The code is on the screen; then its `share_hello` is waited for.
+    Code, Hello
+    /// "Share with <name>?"
+    Ask
+    /// What it saved is looked at, one in a round.
+    Taking
+    /// The vault is being saved; it could not be; it is.
+    Saving, Refused, Saved
+    Sealing, Sending
+}
+
+/// SECRET: the code, and the entries.
+pub struct Host {
+    step: Step = .Off
+    /// Another number for each run: an answer to an earlier one is not this one's.
+    n: u64 = 0
+    side: app.pair.Side = app.pair.Side {}
+    name: str = ""
+    /// It joins now, or is one already.
+    member: mac.sharing.Member = mac.sharing.Member {}
+    joined: bool = false
+    /// Share, or Don't.
+    said: Option<bool> = .None
+    /// The number of the package it holds.
+    held: u64 = 0
+    saves: Vec<Vec<u8>> = []
+    looked: u64 = 0
+    good: Vec<Vec<u8>> = []
+    ids: Vec<str> = []
+    entries: std.bytes.Bytes = std.bytes.Bytes.new()
+    entries_of: u64 = 0
+    digest: str = ""
+    version: u64 = 0
+    until: u64 = 0
+    /// The files it asked for: how many, how many are answered, what goes now, and which it may have.
+    asked: u64 = 0
+    answered: u64 = 0
+    going: Vec<(str, u64, u64)> = []
+    may: Vec<str> = []
+    may_of: u64 = 0
+}
+
+pub fn Host.on(h: Host) -> bool { h.step != .Off }
+pub fn Host.code(h: Host) -> str { if h.step == .Code { h.side.qr.clone() } else { "" } }
+pub fn Host.end(mut h: Host) { h.side.end(); h.entries.zeroize(); h = Host {} }
+/// Tells the other side why, and ends.
+pub fn Host.fail_with(mut h: Host, why: str) needs { app.link.Link } { h.side.fail_with(why); h.end() }
+
+/// How far the other device has got, for the picture (`ShareSending`).
+@derive(Copy, Eq) pub enum End { Running, Done, Failed }
+@derive(Eq) pub struct Sending { name: str, receiving: bool = false, files: bool = false, done: u64 = 0, total: u64 = 0, end: End = .Running }
+
+fn no(why: str) -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: why.clone() } }
+
+/// Show share code.
+pub fn begin(mut s: app.App) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if !s.open.there() || s.sharing.share.on() { return }
+    let (half, bare) = app.pair.initiator(SHARE)?
+    let side = app.pair.Side { half, bare }
+    errdefer side.end()
+    side.ch = app.link.Channel { sid: std.enc.hex_str(app.pair.offer_of(side.bare)?.sid), host: true }
+    s.stop()
+    // Settings closes (`dismiss`).
+    s.path = []
+    s.sharing.share_runs += 1
+    s.sharing.share = Host { step: .Code, n: s.sharing.share_runs, side: move side, name: "" }
+    s.screen = .Sharing { screen: .ShareCode }
+}
+
+/// `shareQRText`: with this device's address under the fixed word, or the offer as it is. The vault's name is never in it.
+fn dress(mut side: app.pair.Side) -> bool needs { app.link.Link } fails { app.call.Fault } {
+    if side.bare.is_empty() { return false }
+    let .Some(a) = app.link.Link.address() else { return false }
+    let address = a
+    defer std.text.zeroize(mut address)
+    side.qr = if address.is_empty() { vault.text.own(side.bare) } else { app.call.text(4096, |mut out| mac.pairing.vb_mac_qr_with_tailcat(side.bare, WORD, address, mut out))? }
+    std.text.zeroize(mut side.bare)
+    side.bare = ""
+    true
+}
+
+/// Each round, while nothing is being saved.
+pub fn poll(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } {
+    for x in move std.mem.replace(mut s.sharing.unshared, []) { let h = move x; h.fail_with("cancelled") }
+    if !s.sharing.share.on() || s.saving() { return }
+    if !s.open.there() { s.sharing.share.fail_with("cancelled"); return }
+    let h = std.mem.replace(mut s.sharing.share, Host {})
+    let went: Result<(), app.call.Fault> = try go(mut s, mut h)
+    if went is .Err(e) { h.fail_with("could not go on"); failed(mut s, s.t(s.said(e))) }
+    s.sharing.share = move h
+}
+
+/// The picture stays, red at the step it reached; without one it is the screen of any run that failed.
+fn failed(mut s: app.App, why: str) {
+    let picture = std.mem.replace(mut s.sharing.sending, .None)
+    s.fail(why)
+    if picture is .Some(p) {
+        let x = p.clone()
+        x.end = .Failed
+        s.sharing.sending = .Some(x)
+        s.screen = .Sharing { screen: .ShareEnd { title: why.clone(), good: false } }
+    }
+    s.version += 1
+}
+
+fn go(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    // Some messages in a round, and one piece of a file.
+    for _ in 0..16 {
+        match h.step {
+            .Code => {
+                if dress(mut h.side)? { s.version += 1 }
+                let came = h.side.ch.next()?
+                let .Some(got) = move came else { return }
+                let m = move got
+                defer m.wipe()
+                // Anyone may scan it: who it is comes from `share_hello`.
+                h.side.hello(m, app.pair.allowed(.None))?
+                h.step = .Hello
+                s.screen = .Sharing { screen: .Share }
+            }
+            .Hello => {
+                let came = h.side.ch.next()?
+                let .Some(got) = move came else { return }
+                let m = move got
+                defer m.wipe()
+                if m.t() == "share_hello" { hello(mut s, mut h, m)? }
+            }
+            .Ask => {
+                // One that goes away while the person decides ends it.
+                while h.side.ch.next()? is .Some(x) { let m = move x; m.wipe() }
+                let .Some(yes) = h.said else { return }
+                if !yes { answer_no(mut h, "share_denied"); s.stop(); s.rest(); return }
+                h.joined = true
+                h.step = .Saving
+                let next = app.shares.adding(app.shares.state(s.open), h.member)
+                let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "shared", name: h.member.name.clone() }], s.now)
+                s.change_one(app.shares.record(next, s.now)?, .Sharing { then: .Shared { n: h.n } })
+                return
+            }
+            .Taking => { take_one(mut s, mut h)?; return }
+            .Saving | .Sealing => return
+            .Refused => {
+                // The line over the list says why it was refused.
+                let why = std.mem.replace(mut s.error, "")
+                fail no(if why.is_empty() { "not saved" } else { why })
+            }
+            .Saved => { seal(mut s, mut h)?; h.step = .Sealing; return }
+            .Sending => {
+                let came = h.side.ch.next()?
+                if move came is .Some(got) { let m = move got; defer m.wipe(); told(mut s, mut h, m)?; continue }
+                if h.step == .Sending { send_file(mut s, mut h)? }
+                if h.step == .Sending && s.now >= h.until { fail no("Timed out") }
+                return
+            }
+            .Off => return
+        }
+        if h.step == .Off { return }
+    }
+}
+
+fn answer_no(mut h: Host, t: str) needs { app.link.Link } { try { h.side.ch.send(app.link.message(t))? } catch { app.call.Fault { .. } => () }; h.end() }
+
+/// Who it is, and what becomes of it.
+fn hello(mut s: app.App, mut h: Host, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let name = app.link.clean(m.maybe("name") ?? "")
+    h.name = if name.is_empty() { app.setup.FALLBACK } else { name }
+    let key = m.bytes("key")?
+    let id = m.maybe("member") ?? ""
+    let mark = std.enc.hex_str(app.inbox.mark_of(app.stored.blob_of_vault(s.open.stored.vault)?))
+    let mine = false
+    for r in s.open.stored.roster { if app.pair.same(r.1, h.side.pin) { mine = true } }
+    // A device of this vault that holds it still. One that deleted it is asked about as a new one is.
+    if mine && (m.maybe("holds") ?? mark) == mark { answer_no(mut h, "share_denied"); failed(mut s, s.t(OWN)); return }
+    // A member of another vault is asked about as a new one is: on Share it moves here, and nothing of it is taken in.
+    if id.is_empty() || (m.maybe("mark") ?? "") != mark {
+        if !is_key(key) { fail app.call.Fault { tag: app.call.MALFORMED, why: "Malformed message: bad key in share_hello" } }
+        let agent = m.yes("agent")
+        h.member = mac.sharing.Member { id: app.new_id()?, name: h.name.clone(), kind: "phone", key, identity: h.side.pin.clone(), added_at: s.now, agent, ask: agent }
+        h.step = .Ask
+        s.screen = .Sharing { screen: .ShareAsk { name: h.name.clone() } }
+        return
+    }
+    let state = app.shares.state(s.open)
+    let there: Option<mac.sharing.Member> = if state.place(id) is .Some(k) { .Some(state.members[k].clone()) } else { .None }
+    let known = if there is .Some(x) { app.pair.same(x.identity, h.side.pin) && (x.key == key || is_key(key)) } else { false }
+    if !known { answer_no(mut h, "share_removed"); failed(mut s, s.t(REMOVED)); return }
+    h.member = there ?? mac.sharing.Member {}
+    // No further ahead than an hour.
+    h.held = std.num.min(app.beside.number(m, "seq"), s.now + 3600)
+    let all = m.list("saves")
+    for i in 0..std.num.min(all.len(), SAVES_MOST) {
+        let b = try { std.enc.base64_decode_vec(all[i], .Standard)? } catch { std.Malformed { .. } => continue }
+        if !b.is_empty() && b.len() <= SAVE_MOST { h.saves.push(b) }
+    }
+    // The same device with a new key of its own: the package is sealed to that one.
+    let new_key = h.member.key != key
+    h.member.key = key
+    h.step = if new_key || !h.saves.is_empty() { .Taking } else { .Saved }
+    if !new_key && h.saves.is_empty() { waiting(mut s, h) }
+}
+
+/// A P-256 public key, as a device key must be (`isDeviceKey`).
+fn is_key(k: [u8]) -> bool {
+    if k.len() != 65 || k[0] != 4 { return false }
+    try { let _ = seal.PublicKey.from_bytes(k)?; true } catch { _ => false }
+}
+
+/// One of its saves (`takeIn`): one that would change a login that is not shared with it is dropped. After the last, those
+/// that may join do, each marked as shared with it.
+fn take_one(mut s: app.App, mut h: Host) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let state = app.shares.state(s.open)
+    if h.looked < h.saves.len() {
+        if h.entries_of != s.open.version { h.entries.zeroize(); h.entries = app.shares.entries_frame(s.open.contents.entries); h.entries_of = s.open.version }
+        let save = h.saves[h.looked].clone()
+        h.looked += 1
+        let theirs = state.clone()
+        theirs.for_member(h.member.id)
+        let f = app.shares.state_frame(theirs)
+        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed(s.open.unlocked, save, h.entries, f, mut out))? != 1 { return }
+        let b = app.call.answer(256, |mut out| mac.grants.vb_mac_unlocked_vault_accepted_id_of(s.open.unlocked, save, mut out))?
+        let i = mac.wire.In.new(b)
+        h.ids.push(i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "accepted" } })
+        h.good.push(save)
+        return
+    }
+    h.entries.zeroize()
+    for g in h.good { app.session.add(s.open.stored.log, g)? }
+    let next = if h.ids.is_empty() { state.clone() } else { app.shares.accepted(state, h.member.id, h.ids)? }
+    if next.place(h.member.id) is .Some(k) { next.members[k].key = h.member.key.clone() }
+    if !h.saves.is_empty() { let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "saves_taken", name: h.member.name.clone(), count: h.saves.len() }], s.now) }
+    h.step = .Saving
+    let then: app.Then = .Sharing { then: .Shared { n: h.n } }
+    if next == state { s.change([], move then) } else { s.change_one(app.shares.record(next, s.now)?, move then) }
+}
+
+/// The vault holds it now, or not (`app.sharing.saved`).
+pub fn saved(mut s: app.App, n: u64, good: bool) { if s.sharing.share.n == n && s.sharing.share.step == .Saving { s.sharing.share.step = if good { .Saved } else { .Refused } } }
+
+// ------------------------------------------------------------ the package
+
+/// What `sealShare` needs, beside the window. SECRET: the entries.
+pub struct Pack {
+    n: u64
+    /// The member's own choice, or the default, stands in it.
+    state: mac.sharing.State
+    entries: std.bytes.Bytes
+    member: str, key: Vec<u8>
+    now: u64
+    /// The breach check's replies: a bot on Ask first is told of its logins' health.
+    ranges: std.BTreeMap<str, str>
+    /// The package's frame before its logins, and after them.
+    head: std.bytes.Bytes, tail: std.bytes.Bytes
+    version: u64
+}
+pub struct Packed { n: u64, sealed: Vec<u8>, digest: str, blobs: Vec<str>, version: u64 }
+
+/// `after`: the number of the package it holds; this one's is above it.
+pub fn pack(mut s: app.App, n: u64, m: mac.sharing.Member, after: u64) -> Pack needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    let seq = std.num.max(s.now, std.num.max(s.sharing.share_seq, after) + 1)
+    s.sharing.share_seq = seq
+    let head = std.bytes.Bytes.new()
+    mac.wire.put_bytes(mut head, app.stored.blob_of_vault(s.open.stored.vault)?)
+    head.push_u32_le(s.open.stored.roster.len().to_u32())
+    for r in s.open.stored.roster { head.push_byte(r.0); mac.wire.put_bytes(mut head, r.1) }
+    mac.wire.put_text(mut head, app.link.Link.name())
+    mac.wire.put_text(mut head, m.id)
+    head.push_u64_le(seq)
+    let version = s.log_version()
+    let tail = std.bytes.Bytes.new()
+    tail.push_u64_le(version)
+    // This device's quick key and the vault's other devices' (`ShareOps.noteKeys`).
+    let keys: Vec<Vec<u8>> = [app.device.Keys.public()]
+    for k in app.inbox.peers() { if keys.len() < 8 && !keys.contains(k) { keys.push(k.clone()) } }
+    tail.push_u32_le(keys.len().to_u32())
+    for k in keys { mac.wire.put_bytes(mut tail, k) }
+    Pack { n, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries), member: m.id.clone(), key: m.key.clone(), now: s.now, ranges: s.system.breach.ranges.clone(), head, tail, version }
+}
+
+/// On a job's thread.
+pub fn packed(move given: Pack) -> Packed needs { key_shares.Vc } fails { app.call.Fault } {
+    let p = move given
+    defer p.entries.zeroize()
+    let id = std.bytes.of_str(p.member)
+    let ranges = std.bytes.Bytes.new()
+    ranges.push_u32_le(p.ranges.len().to_u32())
+    p.ranges.for_each { (k: str, v: str) -> () => { mac.wire.put_text(mut ranges, k); mac.wire.put_text(mut ranges, v) } }
+    let whole = app.shares.state_frame(p.state)
+    let logins = app.call.answer(4096 + p.entries.len(), |mut out| mac.grants.vb_mac_member_logins(whole, p.entries, id, p.now, ranges, mut out))?
+    defer logins.zeroize()
+    // The logins, then those it has to ask for: the frame has the version and the keys between them.
+    let at = app.shares.end_of_entries(logins)?
+    let b = std.bytes.Bytes.with_capacity(p.head.len() + logins.len() + p.tail.len())
+    defer b.zeroize()
+    b.push_bytes(p.head)
+    b.push_bytes(logins.view_of()[0..at])
+    b.push_bytes(p.tail)
+    b.push_bytes(logins.view_of()[at..])
+    let sealed = app.call.bytes(4096 + 2 * b.len(), |mut out| mac.grants.vb_mac_seal_share_package(p.key, b, mut out))?
+    let own = p.state.clone()
+    own.for_member(p.member)
+    let f = app.shares.state_frame(own)
+    Packed { n: p.n, sealed, digest: app.shares.digest_of(f, p.entries)?, blobs: app.shares.blobs_of(f, p.entries)?, version: p.version }
+}
+
+fn seal(mut s: app.App, mut h: Host) needs { app.device.Disk, app.device.Keys, app.link.Link } fails { app.call.Fault } {
+    waiting(mut s, h)
+    let p = pack(mut s, h.n, h.member, if h.joined { 0 } else { h.held })?
+    let _ = s.start(.Run, .Sharing { job: .Pack { pack: move p } })
+}
+
+/// "Confirm on <name>"
+fn waiting(mut s: app.App, h: Host) { s.sharing.sending = .Some(Sending { name: h.member.name.clone() }); s.version += 1 }
+
+/// The package is there: it goes, and where this vault's devices are.
+pub fn land(mut s: app.App, p: Packed) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if s.sharing.share.n != p.n || s.sharing.share.step != .Sealing { return }
+    let m = app.link.message("share_package")
+    m.bytes("package", p.sealed)
+    m.raw("blobs", app.link.texts_json(p.blobs))
+    app.addresses.say(s, mut m, 0)
+    s.sharing.share.digest = p.digest.clone()
+    s.sharing.share.version = p.version
+    s.sharing.share.until = s.now + WAIT
+    s.sharing.share.step = .Sending
+    s.sharing.share.side.ch.send(move m)?
+}
+
+/// The job was refused: the other device is told, and the screen says it.
+pub fn not_packed(mut s: app.App, e: app.call.Fault) needs { app.link.Link } { if s.sharing.share.step == .Sealing { not_sent(mut s, e) } }
+/// Or the package could not go.
+pub fn not_sent(mut s: app.App, e: app.call.Fault) needs { app.link.Link } {
+    s.sharing.share.fail_with("could not go on")
+    failed(mut s, s.t(s.said(e)))
+}
+
+// ----------------------------------------------------------- what it tells
+
+fn shows(mut s: app.App, files: bool, done: u64, total: u64) {
+    let name = if s.sharing.sending is .Some(x) { x.name.clone() } else { "" }
+    let p = Sending { name, receiving: true, files, done, total }
+    if s.sharing.sending != .Some(p.clone()) { s.sharing.sending = .Some(p); s.version += 1 }
+}
+
+fn told(mut s: app.App, mut h: Host, m: app.link.In) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    match m.t() {
+        "share_done" => done(mut s, mut h)?
+        "blob_want" => {
+            h.until = s.now + WAIT
+            let ids = m.texts("ids")
+            h.asked += ids.len()
+            for id in ids { if h.going.len() < 4096 { h.going.push((id.clone(), 0, 0)) } }
+        }
+        "share_progress" => {
+            h.until = s.now + WAIT
+            let (n, total) = try { (m.num("done")?, m.num("total")?) } catch { app.call.Fault { .. } => return }
+            if total > 1000000 { return }
+            shows(mut s, false, std.num.min(n, total), total)
+        }
+        _ => ()
+    }
+}
+
+/// A piece of a file, of those shared with it now alone; any other is not there.
+fn send_file(mut s: app.App, mut h: Host) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
+    if h.going.is_empty() { return }
+    if h.may_of != s.open.version {
+        h.may = app.shares.blobs_for(s.open, h.member.id)?
+        h.may_of = s.open.version
+    }
+    let whole = app.auto.send_piece(mut h.side.ch, mut h.going, h.may.contains(h.going[0].0))?
+    h.until = s.now + WAIT
+    if !whole { return }
+    h.answered += 1
+    shows(mut s, true, h.answered, std.num.max(h.asked, h.answered))
+}
+
+/// It holds the package. That goes into this device's own record of it, so that every device of the owner shows it.
+fn done(mut s: app.App, mut h: Host) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    let name = h.member.name.clone()
+    let (seen, digest, version) = (s.now, h.digest.clone(), h.version)
+    let record = app.shares.tracked(s.open, h.member.id, |mut m: mac.sharing.Member| { m.last_seen = seen; m.synced = digest.clone(); m.synced_version = version }, s.now)
+    h.end()
+    let picture = std.mem.replace(mut s.sharing.sending, .None)
+    s.stop()
+    if picture is .Some(p) { let x = p.clone(); x.receiving = true; x.done = x.total; x.end = .Done; s.sharing.sending = .Some(x) }
+    s.screen = .Sharing { screen: .ShareEnd { title: s.words.with("Shared with {0}", [name]), good: true } }
+    s.version += 1
+    if record is .Some(e) { s.change_one(e.clone(), .Nothing) }
+}

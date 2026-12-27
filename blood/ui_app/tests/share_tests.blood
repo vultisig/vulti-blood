@@ -11,7 +11,7 @@ fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdi
 pub fn member(id: str, name: str) -> mac.sharing.Member { mac.sharing.Member { id: id.clone(), name: name.clone(), kind: "phone", key: [4, 1, 2], identity: [1, 2, 3], added_at: T0 } }
 
 /// Two logins, a note and a card, open.
-fn stock(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+pub fn stock(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
         t.w.s.open.save_all([app.core_tests.login("zebra.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("ant.example", "bob", "Test-1!amber lamp", "", T0 + 1)?, app.a11y_tests.item_of("00c0ffe1", "note", "A made-up note", []), app.a11y_tests.item_of("00c0ffe2", "card", "Test card", [])], T0 + 2)?
     } }
@@ -20,14 +20,14 @@ fn stock(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.sys.R
     went is .Ok(_)
 }
 fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
-fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool needs { key_shares.Vc } {
+pub fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool needs { key_shares.Vc } {
     let s = state(t)
     for m in all { s.members.push(m.clone()) }
     let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, t.w.s.now)? } }
     t.w.s.fill()
     went is .Ok(_)
 }
-fn id_of(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
+pub fn id_of(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
 
 test "Sharing: a kind at once, one by one, Everything and back; what was chosen one by one is still shared once the kind is off" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {

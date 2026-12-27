@@ -156,7 +156,21 @@ share: a kind that is off forgets what was marked~app/core/shares.blood~s/^    i
 share: a switch from any page~app/groups/sharing.blood~s/^        .Give { member, give } => if on_share_page(s) {/        .Give { member, give } => if true {/~the switch on an entry
 share: one entry can be turned while its kind is on~app/screens/sharing.blood~s/on, live \&\& !whole, c/on, live, c/~Sharing: a kind at once
 share: a member on the default can be turned~app/screens/sharing.blood~s/\[m.name.clone()\]), m.own, c)/[m.name.clone()]), true, c)/~a member: its line
-share: Remove is not in the activity~app/groups/sharing.blood~s/^        .Removed { id, name } => if .*$/        .Removed { .. } => ()/~a member: its line
+share: Remove is not in the activity~app/groups/sharing.blood~s/^            let _ = app.shares.note_with(mut s.open, \[app.shares.Done { kind: "unshared".*$//~a member: its line
+owner: nobody is asked~app/core/share.blood~s/^                let .Some(yes) = h.said else { return }$/                let yes = h.said ?? true/~a new person
+owner: any file is given~app/core/share.blood~s/h.may.contains(h.going\[0\].0))?/true)?/~a new person
+owner: up to date before it said so~app/core/share.blood~s/^        "share_progress" => {$/        "share_progress" => { done(mut s, mut h)?; return/~a new person
+owner: the code is not the offer alone~app/core/share.blood~s/^    side.qr = if address.is_empty() { vault.text.own(side.bare) }/    side.qr = if address.is_empty() { "x${side.bare}" }/~a new person
+owner: a save of what it may not change~app/core/share.blood~s/^    if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*$//; s/^        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*$//~a member again
+owner: what it saved is not its own~app/core/share.blood~s/let next = if h.ids.is_empty()/let next = if true/~a member again
+owner: the number it holds~app/core/share.blood~s/if h.joined { 0 } else { h.held }/0/~a member again
+owner: the old key~app/core/share.blood~s/^    h.member.key = key$//~a member again
+owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity, h.side.pin) \&\& (x.key/(x.key/~a member again
+owner: its own device is asked about~app/core/share.blood~s/^    if mine \&\& (m.maybe/    if false \&\& (m.maybe/~a device of the vault itself
+owner: a member of another vault is told it is none~app/core/share.blood~s/^    if id.is_empty() || (m.maybe("mark") ?? "") != mark {/    if id.is_empty() {/~a device of the vault itself
+owner: a bot gets the passwords~app/core/share.blood~s/ agent, ask: agent }/ agent }/~a device of the vault itself
+owner: it waits for ever~app/core/share.blood~s/^                if h.step == .Sending \&\& s.now >= h.until.*$//~a device of the vault itself
+owner: a lock does not end it~app/groups/sharing.blood~s/^    if s.sharing.share.on() { s.sharing.unshared.push.*$//~a device of the vault itself
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry

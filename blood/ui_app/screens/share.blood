@@ -1,0 +1,134 @@
+// A share with another person's device, on the owner's (RootView.swift 249-276, 300-330 and 2110-2235): the code, "Share with
+// <name>?", the two devices with the link between them, and how it ended.
+namespace app
+
+pub fn draw_share_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let qr = s.sharing.share.code()
+    defer std.text.zeroize(mut qr)
+    page(mut v, 24.0) { mut v =>
+        // This device's address is on its way.
+        if qr.is_empty() { ui.kit.spinner(mut v, "busy", 32.0, c.primary); say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done); return }
+        app.look.guide(mut v, s.t("Scan with their device"), s.t("Only the first time. After that it updates on its own while both have Vulti open"), c)
+        app.look.code(mut v, qr, s.t("Vulti code"), s.share_side(), c)
+        v.row("as", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
+            signed(s, mut v, "copy", "Copy code", if s.copied == "share/code" { "checkmark" } else { "doc.on.doc" }, true, c, .Sharing { msg: .CopyShare })
+            // The system's share menu waits for the `shell` session.
+            signed(s, mut v, "send", "Send code…", "square.and.arrow.up", false, c, .Tick)
+        }
+        app.look.hint(mut v, "keep", s.t("Keep this open until they answer."), c)
+        say_button(s, mut v, "cancel", "Cancel", .Secondary, true, c, .Done)
+    }
+}
+/// As `code_side`, with the row under it and a line more.
+fn App.share_side(s: App) -> f32 { std.num.max(std.num.min(280.0, std.num.min(s.w - 84.0, s.h - 380.0)), 160.0) }
+
+/// A button with its sign before its words (`Label`).
+fn signed(s: App, mut v: ui.View<Msg>, key: str, en: str, sign: str, on: bool, c: app.look.Ink, move msg: Msg) {
+    v.row(key, ui.Box { w: .Hug, h: .Fixed { pt: 26.0 }, align: .Center }) { mut v =>
+        app.look.symbol(mut v, "sign", sign, 13.0, if on { c.primary } else { c.primary.with_alpha(0.4) })
+        say_button(s, mut v, "b", en, .Link, on, c, move msg)
+    }
+}
+
+pub fn draw_share_ask(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "person.2.fill", c)
+        app.look.guide(mut v, s.words.with("Share with {0}?", [name.clone()]), "", c)
+        say_button(s, mut v, "yes", "Share", .Primary, true, c, .Sharing { msg: .AnswerShare { yes: true } })
+        say_button(s, mut v, "no", "Don't", .Secondary, true, c, .Sharing { msg: .AnswerShare { yes: false } })
+    }
+}
+
+pub fn draw_sharing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        if s.sharing.sending is .Some(p) {
+            share_graph(s, mut v, p, c)
+            app.look.guide(mut v, if p.files { s.words.with("Sending files to {0}", [p.name.clone()]) } else if p.receiving { s.words.with("Sending to {0}", [p.name.clone()]) } else { s.words.with("Confirm on {0}", [p.name.clone()]) }, "", c)
+        } else { ui.kit.spinner(mut v, "busy", 32.0, c.primary) }
+        say_button(s, mut v, "cancel", "Cancel", .Quiet, true, c, .Done)
+    }
+}
+
+pub fn draw_share_end(s: App, mut v: ui.View<Msg>, title: str, good: bool, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        if s.sharing.sending is .Some(p) { share_graph(s, mut v, p, c) }
+        else { app.look.symbol(mut v, "sign", if good { "checkmark.circle.fill" } else { "xmark.circle.fill" }, 72.0, if good { c.green } else { c.error }) }
+        app.look.guide(mut v, title, "", c)
+        say_button(s, mut v, "done", "Done", .Primary, true, c, .Done)
+    }
+}
+
+/// `ShareSendGraph`: this device, the other one and the link between them; then the three steps.
+fn share_graph(s: App, mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.Ink) {
+    let running = p.end == .Running
+    let tint = match p.end { .Done => c.green, .Failed => c.error, .Running => c.primary }
+    let waiting = running && !p.receiving
+    v.col("graph", ui.Box { w: .Hug, gap: 20.0, align: .Center }) { mut v =>
+        v.row("two", ui.Box { w: .Hug, align: .Center }) { mut v =>
+            share_node(mut v, "here", "laptopcomputer", "", if p.end == .Done { c.green } else { c.primary }, "", c)
+            v.stack("link", ui.Box { w: .Fixed { pt: 120.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
+                v.canvas("wire", ui.Size { w: 120.0, h: 56.0 }) { mut g, _ => share_wire(mut g, tint, c.primary, p.end == .Failed, running && p.receiving) }
+                v.decorative()
+                if p.end == .Failed { v.row("no", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "x", "xmark.circle.fill", 26.0, c.error) } }
+            }
+            share_node(mut v, "there", "iphone", p.name, if p.end == .Failed { c.soft } else { tint }, if p.end == .Done { "checkmark.circle.fill" } else if waiting { "questionmark.circle.fill" } else { "" }, c)
+        }
+        if p.receiving && p.total > 0 && p.end != .Failed {
+            v.col("how", ui.Box { w: .Fixed { pt: 220.0 }, gap: 6.0, align: .Center }) { mut v =>
+                let part = std.num.min(p.done, p.total).to_f32() / p.total.to_f32()
+                v.stack("bar", ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.4)), corners: .Capsule }), h: .Fixed { pt: 6.0 } }) { mut v =>
+                    v.rect("in", ui.Box { style: v.style(ui.Style { bg: .Some(if p.end == .Done { c.green } else { c.primary }), corners: .Capsule }), w: .Fixed { pt: 220.0 * part }, h: .Fill })
+                    v.decorative()
+                }
+                app.look.say(mut v, "n", "${p.done} / ${p.total}", app.look.SMALL, ui.FACE_TABULAR_MONO, c.soft)
+                v.decorative()
+            }
+        }
+        share_steps(mut v, p, c)
+    }
+    v.describe(0, if p.receiving { s.words.with("Sending, {0} of {1}", ["${p.done}", "${p.total}"]) } else { s.words.with("Waiting for {0}", [p.name.clone()]) })
+    v.describe_role(.Label)
+}
+
+fn share_wire(mut g: ui.canvas.Ctx, ink: ui.Color, dot: ui.Color, broken: bool, flows: bool) {
+    let (a, b) = (ui.canvas.Pt.new(6.0, 28.0), ui.canvas.Pt.new(114.0, 28.0))
+    if broken { g.line(a, b, ui.canvas.StrokeStyle { width: 2.0, caps: ui.CAP_ROUND | ui.CAP_DASH, dash_period: 11.0, dash_duty: 0.45, ..ui.canvas.StrokeStyle.plain(ink) }); return }
+    g.line(a, b, ui.canvas.StrokeStyle { width: 3.0, caps: ui.CAP_ROUND, ..ui.canvas.StrokeStyle.plain(ink) })
+    if !flows { return }
+    for i in 0..3 {
+        let at = i.to_f32() / 3.0
+        g.line(a, b, ui.canvas.StrokeStyle { width: 8.0, caps: ui.CAP_ROUND, s0: at, s1: at + 0.01, drift: .Slide { period_ns: 1400000000 }, ..ui.canvas.StrokeStyle.plain(dot) })
+    }
+}
+
+fn share_node(mut v: ui.View<Msg>, key: str, sign: str, name: str, tint: ui.Color, badge: str, c: app.look.Ink) {
+    v.col(key, ui.Box { w: .Fixed { pt: 96.0 }, gap: 4.0, align: .Center }) { mut v =>
+        v.stack("disc", ui.Box.fixed(72.0, 72.0)) { mut v =>
+            v.row("ring", ui.Box { style: v.style(ui.Style { corners: .Circle, border_w: 2.0, border: .Some(tint) }), w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, 30.0, tint) }
+            if !badge.is_empty() {
+                v.row("mark", ui.Box { w: .Fill, h: .Fill, justify: .End }) { mut v =>
+                    v.row("disc", ui.Box { style: v.style(ui.Style { corners: .Circle, bg: .Some(c.surface) }), w: .Hug, h: .Hug }) { mut v => app.look.symbol(mut v, "m", badge, 20.0, tint) }
+                }
+            }
+        }
+        app.look.say(mut v, "name", if name.is_empty() { " " } else { app.look.fit(mut v, name, app.look.font(app.look.SMALL, ui.FACE_MEDIUM), 96.0) }, app.look.SMALL, ui.FACE_MEDIUM, c.text)
+        v.decorative()
+    }
+}
+
+/// Scanned, their OK, sent: ticked when past, gold now, red where it failed.
+fn share_steps(mut v: ui.View<Msg>, p: app.share.Sending, c: app.look.Ink) {
+    let now: u64 = if p.receiving { 2 } else { 1 }
+    let signs: [str; 3] = ["qrcode.viewfinder", "checkmark", "arrow.down"]
+    v.row("steps", ui.Box { w: .Hug, align: .Center }) { mut v =>
+        for i in 0..3 {
+            if i > 0 { v.rect("l$i", ui.Box { style: v.style(ui.Style { bg: .Some(if i <= now { c.primary } else { c.soft.with_alpha(0.5) }) }), w: .Fixed { pt: 28.0 }, h: .Fixed { pt: 2.0 } }); v.decorative() }
+            let passed = i < now || p.end == .Done
+            let here = i == now && p.end != .Done
+            let ink = if passed { c.green } else if here { if p.end == .Failed { c.error } else { c.primary } } else { c.soft.with_alpha(0.5) }
+            v.row("s$i", ui.Box { style: v.style(ui.Style { corners: .Circle, border_w: 2.0, border: .Some(ink), bg: .Some(if passed { c.green.with_alpha(0.15) } else { ui.Color.clear() }) }), w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center }) { mut v =>
+                app.look.symbol(mut v, "s", if passed { "checkmark" } else if here && p.end == .Failed { "xmark" } else { signs[i] }, 15.0, ink)
+            }
+        }
+    }
+}

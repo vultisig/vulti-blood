@@ -6,7 +6,7 @@ namespace app.shares
 /// The vault's state; one that has never shared shares nothing with nobody.
 pub fn state(o: app.session.Open) -> mac.sharing.State { if o.contents.shared is .Some(s) { s.clone() } else { mac.sharing.State {} } }
 
-fn state_frame(s: mac.sharing.State) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); mac.sharing.put_state(mut b, s); b }
+pub fn state_frame(s: mac.sharing.State) -> std.bytes.Bytes { let b = std.bytes.Bytes.new(); mac.sharing.put_state(mut b, s); b }
 
 /// The entries as a call takes them. SECRET: wipe it.
 pub fn entries_frame(all: [vault.entry.Entry]) -> std.bytes.Bytes {
@@ -51,6 +51,10 @@ pub struct Done { kind: str, site: str = "", name: str = "", count: u64 = 0 }
 
 /// Writes `all` in the vault's activity. One that cannot be written changes nothing else: it is no reason to stop.
 pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    note_with(mut o, all, now) && (try { o.reconcile(now)?; true } catch { _ => false })
+}
+/// The same into the log alone: the change that is made next brings it to the disk and to the screen.
+pub fn note_with(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { key_shares.Vc } {
     if all.is_empty() || !o.there() { return false }
     let b = std.bytes.Bytes.new()
     b.push_u32_le(all.len().to_u32())
@@ -60,9 +64,7 @@ pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { app.
             b.push_bytes(e)
         }
         let r = app.call.checked(256, |mut out| mac.activity.vb_mac_unlocked_vault_add_activity(o.unlocked, o.stored.vault, o.stored.log, o.stored.device.to_u64(), b, now, mut out))?
-        if r.len() < 2 || r.byte(1) == 0 { return false }
-        o.reconcile(now)?
-        true
+        r.len() >= 2 && r.byte(1) != 0
     } catch { _ => false }
 }
 
@@ -174,4 +176,81 @@ pub fn without(s: mac.sharing.State, id: str) -> Option<(mac.sharing.State, str)
     let next = s.clone()
     next.members.retain { m => m.id != id }
     .Some((next, s.members[k].name.clone()))
+}
+
+// ------------------------------------------------- another person's device (`app.share`)
+
+/// The state with that member. A device with the same identity, or an account with the same user id, is replaced (`adding`).
+pub fn adding(s: mac.sharing.State, m: mac.sharing.Member) -> mac.sharing.State {
+    let next = s.clone()
+    next.members.retain { x => !(x.kind == m.kind && (if m.kind == "mac" { x.uid == m.uid } else { app.pair.same(x.identity, m.identity) })) }
+    next.members.push(m.clone())
+    next
+}
+
+/// The entries that its saves became are shared with it (`shareMemberSaves`).
+pub fn accepted(s: mac.sharing.State, member: str, ids: [str]) -> mac.sharing.State fails { app.call.Fault } {
+    let f = state_frame(s)
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut b, ids)
+    state_out(|mut out| mac.sharing.vb_mac_share_member_saves(f, std.bytes.of_str(member), b, mut out), 4096 + 2 * (f.len() + b.len()))?
+}
+
+/// Of a frame that begins with entries, where they end.
+pub fn end_of_entries(b: [u8]) -> u64 fails { app.call.Fault } {
+    let i = mac.wire.In.new(b)
+    let broken = app.call.Fault { tag: app.call.BROKEN, why: "logins" }
+    let all = i.entries() ?? { fail broken.clone() }
+    defer app.session.wipe_entries(mut all)
+    let f = entries_frame(all)
+    defer f.zeroize()
+    if f.len() > b.len() || !std.bytes.eq(f, b[0..f.len()]) { fail broken }
+    f.len()
+}
+
+/// What a member holds that is up to date, and the files it may have. `state`: with the member's own choice in it (`for_member`).
+pub fn digest_of(state: [u8], entries: [u8]) -> str fails { app.call.Fault } {
+    let i = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_shared_digest(state, entries, mut out))?)
+    i.text() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "digest" } }
+}
+pub fn blobs_of(state: [u8], entries: [u8]) -> Vec<str> fails { app.call.Fault } {
+    let i = mac.wire.In.new(app.call.answer(4096, |mut out| mac.grants.vb_mac_shared_blobs(state, entries, mut out))?)
+    i.texts() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "blobs" } }
+}
+/// Those files as the vault is now.
+pub fn blobs_for(o: app.session.Open, member: str) -> Vec<str> fails { app.call.Fault } {
+    let s = state(o)
+    if s.place(member).is_none() { return [] }
+    s.for_member(member)
+    let files: Vec<vault.entry.Entry> = []
+    for e in o.contents.entries { if e.file.is_some() { files.push(e.clone()) } }
+    defer app.session.wipe_entries(mut files)
+    let all = entries_frame(files)
+    defer all.zeroize()
+    blobs_of(state_frame(s), all)?
+}
+
+/// What `change` makes of the member, in this device's own record of it, and never in the sharing record: so it cannot undo
+/// a change made on another device (`trackMember`). None: nothing of it is new, or the member is gone.
+pub fn tracked(o: app.session.Open, id: str, change: |mut mac.sharing.Member| -> (), now: u64) -> Option<vault.entry.Entry> {
+    let s = state(o)
+    let old = s.members[s.place(id)?].clone()
+    let new = old.clone()
+    change(mut new)
+    let wrote = new.sent != old.sent || new.sent_seq != old.sent_seq
+    if !wrote && new.last_seen == old.last_seen && new.synced == old.synced && new.synced_version == old.synced_version { return .None }
+    let mine = mac.sharing.Status { device: o.stored.device, members: [], created_at: now, updated_at: 0 }
+    for x in o.contents.share_status { if x.device == o.stored.device { mine = x.clone() } }
+    // What it wrote for a Mac account is its own to say, never another device's.
+    let own: (str, u64) = ("", 0)
+    for x in mine.members { if x.member == id { own = (x.sent.clone(), x.sent_seq) } }
+    if wrote { own = (new.sent.clone(), new.sent_seq) }
+    mine.members.retain { x => x.member != id }
+    mine.members.push(mac.sharing.Seen { member: id.clone(), last_seen: new.last_seen, synced: new.synced.clone(), sent: own.0, sent_seq: own.1, synced_version: new.synced_version })
+    std.slice.sort_by(mut mine.members, |a, b| a.member.cmp(b.member))
+    let f = std.bytes.Bytes.new()
+    mac.sharing.put_status(mut f, mine)
+    let b = try { app.call.answer(4096 + 4 * f.len(), |mut out| mac.sharing.vb_mac_share_status_entry(f, mut out))? } catch { app.call.Fault { .. } => return .None }
+    let i = mac.wire.In.new(b)
+    i.entry()
 }

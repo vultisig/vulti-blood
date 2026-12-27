@@ -91,6 +91,13 @@ pub struct State {
     /// The page of a kind: its entries, A to Z, and where it is scrolled to.
     share_rows: Vec<app.ShareRow> = []
     share_list: Option<ui.VList> = .None
+    /// Sharing with another person's device, and those runs that were left: the other side is told. How far it has got.
+    share: app.share.Host = app.share.Host {}
+    unshared: Vec<app.share.Host> = []
+    sending: Option<app.share.Sending> = .None
+    /// How many there were, and the number of the last package.
+    share_runs: u64 = 0
+    share_seq: u64 = 0
     /// Automatic sync (core/auto.blood).
     auto: app.auto.Auto = app.auto.Auto {}
 }
@@ -125,6 +132,11 @@ pub struct State {
     AddCode
     Adding
     RootAsk
+    /// Another person's device: the code, "Share with <name>?", how it goes, and how it ended.
+    ShareCode
+    ShareAsk { name: str }
+    Share
+    ShareEnd { title: str, good: bool }
 }
 
 pub enum Msg {
@@ -157,6 +169,10 @@ pub enum Msg {
     Give { member: str, give: app.shares.Give }
     AskRemove { id: str }
     Remove
+    /// Show share code; the code as text; Share or Don't.
+    ShareCode
+    CopyShare
+    AnswerShare { yes: bool }
     ShareWheel { dy: f32 }
     ShareRow { row: u64 }
     ReplaceCancel
@@ -172,7 +188,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, Removed { id: str, name: str }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -181,7 +197,7 @@ pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickI
 }
 
 /// What follows once a change is on the disk (`App.change`), or was refused.
-pub enum After { Imported { n: u64 }, Taken { taken: app.inbox.Taken }, Again { synced: Option<(u8, str)> } }
+pub enum After { Imported { n: u64 }, Taken { taken: app.inbox.Taken }, Again { synced: Option<(u8, str)> }, Shared { n: u64 } }
 
 /// `Do.Again`, once however many ask for it in a round.
 pub fn again(mut s: app.App, synced: Option<(u8, str)>) {
@@ -201,6 +217,7 @@ pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk } 
         }
         // What did not join stays where it was, for the next unlock.
         .Taken { taken } => { if good { taken.gone() }; s.todo.push(.Sharing { work: .Unsynced }) }
+        .Shared { n } => app.share.saved(mut s, n, good)
         .Again { synced } => if good && synced is .Some(x) { s.todo.push(.Sharing { work: .Synced { id: x.0, name: x.1.clone() } }) }
     }
 }
@@ -228,6 +245,8 @@ pub enum Job {
     Lists { plans: Vec<app.relay.Plan>, at: u64 }
     /// The other devices' activity boxes, read by the open vault.
     Boxes { unlocked: u64, boxes: Vec<(u8, Vec<u8>)> }
+    /// What a member is given, sealed to it. SECRET.
+    Pack { pack: app.share.Pack }
 }
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
@@ -270,9 +289,11 @@ pub enum Answer {
     Lists { lists: Vec<app.relay.List> }
     /// SECRET: sites and usernames.
     Boxes { unlocked: u64, events: Vec<std.bytes.Bytes> }
+    Packed { packed: app.share.Packed }
+    NotPacked { fault: app.call.Fault }
 }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask" } }
+pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
 
 /// Something of these pages begins: one thing at a time.
 fn begin(mut s: app.App, move d: Do) {
@@ -326,6 +347,17 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
             // Back to the pane, as after `dismiss`.
             s.path.retain { p => p != (app.Page.Sharing { page: .Member { id: gone.clone() } }) }
             begin(mut s, .Remove { id: gone })
+        } }
+        .ShareCode => if s.path.contains(.Sharing { page: .Share }) { begin(mut s, .ShareCode) },
+        .CopyShare => {
+            let t = s.sharing.share.code()
+            defer std.text.zeroize(mut t)
+            if t.is_empty() { return }
+            if s.clip is .Some(clip) { if app.typed.holds(clip, t) { c.copy_secret(clip, app.SECRET_FOR); s.copied = "share/code"; s.copies += 1; c.after(std.time.Duration { ns: app.COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies }) } }
+        }
+        .AnswerShare { yes } => if s.screen is .Sharing { screen } { if (screen is .ShareAsk { .. }) && s.sharing.share.said.is_none() {
+            s.sharing.share.said = .Some(yes)
+            if yes { s.screen = .Sharing { screen: .Share } }
         } }
         .ShareWheel { dy } => if move std.mem.replace(mut s.sharing.share_list, .None) is .Some(l) { let x = move l; let _ = x.scroll_by(dy); s.sharing.share_list = .Some(move x) },
         .ShareRow { row } => if move std.mem.replace(mut s.sharing.share_list, .None) is .Some(l) { let x = move l; let _ = x.reveal(row); s.sharing.share_list = .Some(move x) },
@@ -481,12 +513,10 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
         }
         .Give { member, give } => if app.shares.with(app.shares.state(s.open), member, give)? is .Some(next) { s.change_one(app.shares.record(next, s.now)?, .Nothing) }
         .Remove { id } => if app.shares.without(app.shares.state(s.open), id) is .Some(x) {
+            let _ = app.shares.note_with(mut s.open, [app.shares.Done { kind: "unshared", name: x.1.clone() }], s.now)
             s.change_one(app.shares.record(x.0, s.now)?, .Nothing)
-            // Its turn comes once that is saved.
-            s.todo.push(.Sharing { work: .Removed { id, name: x.1.clone() } })
         }
-        // Only what the vault holds: a save that was refused removed nobody.
-        .Removed { id, name } => if app.shares.state(s.open).place(id).is_none() { if app.shares.note(mut s.open, [app.shares.Done { kind: "unshared", name }], s.now) { s.fill() } }
+        .ShareCode => app.share.begin(mut s)?
     }
     false
 }
@@ -545,6 +575,10 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
             for p in mut all { lists.push(p.sealed(at)); p.wipe() }
             .Lists { lists }
         }
+        .Pack { pack } => {
+            let went: Result<app.share.Packed, app.call.Fault> = try app.share.packed(move pack)
+            match move went { .Ok(packed) => .Packed { packed }, .Err(e) => .NotPacked { fault: e } }
+        }
         .Boxes { unlocked, boxes } => {
             let events: Vec<std.bytes.Bytes> = []
             // One that does not open says nothing of the others.
@@ -577,6 +611,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         return
     }
     if a is .Lists { .. } { if move a is .Lists { lists } { let _ = app.relay.take_lists(lists, app.device.Keys.public(), s.now) }; return }
+    if a is .Packed { .. } { if move a is .Packed { packed } { let went: Result<(), app.call.Fault> = try app.share.land(mut s, packed); if went is .Err(e) { app.share.not_sent(mut s, e) } }; return }
+    if a is .NotPacked { .. } { if move a is .NotPacked { fault } { app.share.not_packed(mut s, fault) }; return }
     if a is .Boxes { .. } {
         if move a is .Boxes { unlocked, events } {
             let changed = false
@@ -624,7 +660,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } => (),
     }
 }
 
@@ -641,7 +677,7 @@ pub fn drop_answer(move a: Answer) {
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
-        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } => (),
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } => (),
     }
 }
 
@@ -663,8 +699,8 @@ pub fn close(mut s: app.App) {
     leave(mut s)
     for l in move std.mem.replace(mut s.sharing.links, []) { s.left.push(move l) }
     let auto = std.mem.replace(mut s.sharing.auto, app.auto.Auto {})
-    let (left, finishing, unrenamed) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []))
-    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
+    let (left, finishing, unrenamed, unshared) = (std.mem.replace(mut s.sharing.left, []), std.mem.replace(mut s.sharing.finishing, []), std.mem.replace(mut s.sharing.unrenamed, []), std.mem.replace(mut s.sharing.unshared, []))
+    s.sharing = State { left: move left, finishing: move finishing, unrenamed: move unrenamed, unshared: move unshared, share_runs: s.sharing.share_runs, share_seq: s.sharing.share_seq, unsynced: s.sharing.unsynced, reminded: s.sharing.reminded, notify_asked: s.sharing.notify_asked, remind: s.sharing.remind, auto: move auto, news: s.sharing.news }
 }
 
 /// Back to the home screen (`App.stop`): a restore that is left goes. One whose vault
@@ -681,6 +717,8 @@ fn leave(mut s: app.App) {
     if s.sharing.setup.on() { s.sharing.left.push(std.mem.replace(mut s.sharing.setup, app.setup.Setup {})) }
     if s.sharing.adding.on() { s.sharing.finishing.push(std.mem.replace(mut s.sharing.adding, app.adding.none())) }
     if s.sharing.renaming.on() { s.sharing.unrenamed.push(std.mem.replace(mut s.sharing.renaming, app.renaming.none())) }
+    if s.sharing.share.on() { s.sharing.unshared.push(std.mem.replace(mut s.sharing.share, app.share.Host {})) }
+    s.sharing.sending = .None
 }
 
 /// What the group does by itself, after each round of work.
@@ -688,6 +726,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     s.poll_setup()
     s.poll_adding()
     s.poll_renaming()
+    app.share.poll(mut s)
     s.dress()
     app.auto.turn(mut s)
     app.link.Link.keep(s.sessions())
@@ -717,7 +756,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || app.auto.moves(s) }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || app.auto.moves(s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
@@ -725,7 +764,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
-    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c) }
+    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c) }
 }
 
 /// Settings' first row, over every section.

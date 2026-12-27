@@ -2,7 +2,8 @@
 // <name>?" (VaultViews.swift 1840-1852 and 2159-2380, SharingModel.swift 238-340); the "Shared" switch on an entry's page
 // and "shared" on its row. The same in the decoy vault, on what it holds.
 //
-// Not here yet: Show share code, the other accounts on this Mac, and what this device does as a member.
+// Not here yet: the other accounts on this Mac, and what this device does as a member. The screens of a share with another
+// person's device are in screens/share.blood.
 namespace app
 
 /// A row of a kind's page: a login's site and username, or a title.
@@ -142,6 +143,7 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     for m in state.members { if m.own { own = true } }
     over(s, mut v, s.t("Sharing"), c, { mut v => app.system.help_button(s, mut v, .Sharing, c) }) { mut v =>
         if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        app.look.section(mut v, "code", "", c) { mut v => row_button(s, mut v, "show", "Show share code", .Link, !s.sharing.busy, c, .Sharing { msg: .ShareCode }) }
         app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
             if state.members.is_empty() { plain_row(mut v, "none", s.t("Not shared with anyone yet"), "", c) }
             for i in 0..state.members.len() {

@@ -131,6 +131,8 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     for r in s.sharing.finishing { for x in r.sides { one_session(mut all, x.ch) } }
     for x in s.sharing.renaming.sides { one_session(mut all, x.ch) }
     for r in s.sharing.unrenamed { for x in r.sides { one_session(mut all, x.ch) } }
+    one_session(mut all, s.sharing.share.side.ch)
+    for h in s.sharing.unshared { one_session(mut all, h.side.ch) }
     for l in s.sharing.links { one_session(mut all, l.ch) }
     for r in s.sharing.auto.runs { if r.ch.there() { all.push((r.ch.sid.clone(), false)) } }
     all
@@ -616,6 +618,7 @@ pub fn App.say_bye(mut s: App) needs { app.link.Link } {
     for x in mut s.sharing.setup.sides { x.1.fail_with("cancelled") }
     if !s.sharing.adding.committed { for x in mut s.sharing.adding.sides { x.fail_with("cancelled") } }
     for x in mut s.sharing.renaming.sides { x.fail_with("cancelled") }
+    s.sharing.share.fail_with("cancelled")
     app.link.Link.keep([])
 }
 
@@ -669,6 +672,6 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
 /// The code on screen for another device, "" for none. SECRET until it was answered.
 pub fn App.shown_code(s: App) -> str {
     if !s.flow.qr.is_empty() { return s.flow.qr.clone() }
-    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code()] { if !c.is_empty() { return c.clone() } }
+    for c in [s.sharing.setup.code(), s.sharing.adding.code(), s.sharing.renaming.code(), s.sharing.share.code()] { if !c.is_empty() { return c.clone() } }
     ""
 }
