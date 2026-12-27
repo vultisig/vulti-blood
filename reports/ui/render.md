@@ -212,6 +212,19 @@ Both scenes ask the app for a message at every refresh. In `type` most of the 0.
 - The code's countdown and the caret are the system topic's.
 - **Checked on Linux at `6b9e8120`:** `pkg/ui` 2,156 of 2,157 (the one needs clang 19's `#embed`), 83 of 83 broken copies caught, `system_mac.inc` type-checks against stubs.
 
+## 2g. The first frame after a rest, and the 178 MB (from `system-mac-4/parts-upload.txt`, bare Metal)
+
+- **New glyphs written by the CPU:** measured at +4.0 MB, a render pass at +0.8, the copy pass at +128.2. The 4.0 are the probe's second atlas (2048 x 2048 in one byte); in Blood it takes the place of the old one and begins at 1 MB.
+  So the render pass saves nothing more, and it would cost a pass and a pipeline. Not worth it.
+- **The first frame after a rest:** 11.5 to 14.0 ms in place of 1.4, whatever way glyphs come, but for the copy pass (up to 19.5, and 4 to 8 ms of GPU), which the third step removes. 10 to 12 ms are the kernel's; the app's own
+  thread has 0.4 ms. The driver fetches its 178 MB again then. That both are one thing is likely (they always come together), not proven.
+- **What a person may see** is at most one refresh, 8.3 ms, on the first letter after a pause of more than a second. Whether it is there at all, and whether Swift has it, was **not measured**: a frame has some 24 ms from hand-over to
+  display, and how much of that may be spent is not known.
+- **Not proposed: keeping the queue warm.** It means a pass at least once a second, and so the 178 MB for as long as the app is open. It buys at most 8 ms with the very memory we want to be rid of.
+- **Proposed: find what the 178 MB depend on**, as less of it should mean less memory and a quicker wake at once. To try in the probe, one at a time: a queue for three command buffers in place of the usual 64
+  (`newCommandQueueWithMaxCommandBufferCount:`; Blood never has more than three under way); a drawable of a quarter of the size; one drawable size for the whole run against none (an offscreen texture); `framebufferOnly`; two drawables in place of three.
+- **And measure the effect itself:** one letter every three seconds, hand-over to display, Blood and Swift.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,
