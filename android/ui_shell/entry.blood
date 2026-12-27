@@ -1,0 +1,158 @@
+// Vulti's Android app: the screens of blood/ui_app on the toolkit's Android View, over the Blood core, with no Kotlin core between. It takes
+// the place of blood/ui_app/main.blood, whose loop is a desktop window's; workspace.sh puts it there.
+//
+// EXPERIMENT, for TEST VAULTS ALONE. Nothing ships; no cryptographer has read any of it. STAND-INS until they have a layer of their own: the
+// device's keys lie in a file of the app's folder and not in Android's keystore, the clipboard is the app's own, no other device is heard.
+namespace app
+
+/// What a person sees and does.
+struct Front { s: App, edge: ui.android.Insets = ui.android.Insets.zero(), w: f32 = 0.0, h: f32 = 0.0 }
+struct Droid { front: Front, view: ui.android.Surface<Msg>, kept: u64 }
+/// What the layers hold from one event to the next.
+struct Kept {
+    folder: str
+    keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>
+    table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
+    paper: std.sync.Shared<std.sync.Mutex<app.device.Paper>>
+    waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, Job)>>>
+}
+
+/// Whether a one-time code is on screen, which ticks: `App.ticks` of the Mac's main.blood.
+fn App.ticks(s: App) -> bool {
+    if s.is_running("quick") { return true }
+    if !s.open.there() {
+        let .Some(n) = s.found() else { return false }
+        return if s.got is .Some(all) { all[n].totp.is_some() } else { false }
+    }
+    if s.sheet is .Login { .. } && s.totp.is_some() { return true }
+    if s.page_entry() is .Some(i) { s.open.contents.entries[i].totp.is_some() } else { false }
+}
+
+/// STAND-IN: the folder's own software keys, made when there are none. As main.blood's `soft`.
+fn soft(folder: str) -> Option<app.device.Soft> needs { std.sys.Fs, key_shares.Vc } {
+    let at = "$folder/test-key"
+    let d: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero(mut d)
+    let had = try { std.sys.Fs.read(at)? } catch { _ => [] }
+    if had.len() == 96 { for i in 0..96 { d[i] = had[i] } }
+    else {
+        try { key_shares.fill_bytes(mut d)? } catch { _ => return .None }
+        d[0] = d[0] & 0x7F
+        d[32] = d[32] & 0x7F
+        try { std.sys.Fs.make_dir_all(folder)?; std.sys.Fs.write(at, d.to_vec())? } catch { _ => return .None }
+    }
+    let q: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut q)
+    for i in 0..32 { q[i] = d[i] }
+    let k = try { app.device.Soft.of(q, d[32..64], d[64..96])? } catch { _ => return .None }
+    k.strict = true
+    .Some(move k)
+}
+
+fn words(folder: str, person: str) -> app.words.Words needs { std.sys.Fs } {
+    let language = app.words.pick(person)
+    let json = try { std.sys.Fs.read("$folder/words/$language.json")? } catch { _ => return app.words.Words.english() }
+    app.words.Words.read(language, json) ?? app.words.Words.english()
+}
+
+extern service Bridge { fn register(vm: u64) -> i32 = "blood_android_register_view" }
+@export("JNI_OnLoad") pub fn droid_load(vm: u64, _reserved: u64) -> i32 { provide { Bridge } { Bridge.register(vm) } }
+
+/// `begun`, from Main.java: the app's folder, the person's language and `dark` or `light`, a line each. 0: it cannot be.
+@export("blood_android_open") pub fn droid_open(begun: [u8]) -> u64 {
+    provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } {
+        let told = std.text.from_utf8_slice(begun) ?? return 0
+        let line = told.split("\n")
+        if line.len() != 3 || !line[0].starts_with("/") { return 0 }
+        let folder: str = line[0].clone()
+        let .Some(k) = move soft(folder) else { return 0 }
+        let kept = match std.hot.try_box_new_shared<Kept>(Kept {
+            folder: folder.clone()
+            keys: std.sync.Shared.new_mutex<app.device.Soft>(move k)
+            table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+            paper: std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+            waiting: std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+        }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
+        let s = App.new(words(folder, line[1]))
+        s.dark = line[2] == "dark"
+        provide { app.device.Folder(folder.clone()) } { s.load() }
+        std.hot.box_new<Droid>(Droid { front: Front { s: move s }, view: ui.android.Surface.new<Msg>(4096, app.look.theme(false)), kept })
+    }
+}
+
+@export("blood_android_snapshot") pub fn droid_snapshot(_h: u64, mut _out: [u8]) -> u64 { 0 }
+
+@export("blood_android_event")
+pub fn droid_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
+    let at = std.hot.with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept })
+    std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
+        let folder = k.folder.clone()
+        provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Scrap(k.paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), k.table), app.link.Shelf("$folder/link", "This device") } {
+        provide { app.Inline(k.waiting) } {
+            std.hot.with_box_mut<Droid, u32>(h, |mut d: Droid| -> u32 { turn(mut d, h, ev, text, still) })
+        } } }
+    })
+}
+
+/// One message from outside the tree, and those it sends on.
+fn say_to(mut d: Droid, move m: Msg) { d.view.inner.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
+
+fn turn(mut d: Droid, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool) -> u32 needs { ui.WindowHost, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    d.front.s.now = app.device.Now.seconds()
+    if ev.kind == END { d.front.s.end_app(); return 0 }
+    if d.front.s.still != still { d.front.s.still = still }
+    if ev.kind == ui.android.EV_EDGES {
+        if ui.android.Edges.decode(text) is .Some(e) { d.front.edge = e.combined(); sized(mut d) }
+    } else {
+        if ev.kind == ui.engine.EV_RESIZE { d.front.w = ev.a.to_f32() / 16.0; d.front.h = ev.b.to_f32() / 16.0; sized(mut d) }
+        ui.android.route_text_with(mut d.view.inner.window, mut d.front, ev, text, picture_of, heard)
+    }
+    if !d.front.s.todo.is_empty() || std.mem.replace(mut d.front.s.rang, false) || d.front.s.looks() {
+        work(mut d.front.s)
+        let at = d.front.s.now
+        say_to(mut d, .Now { at })
+    }
+    if ev.kind == ui.engine.EV_TICK { d.view.frame_with(d.front, h, picture_of) }
+    let r = d.view.requests(d.view.typing(), false)
+    // STAND-IN: while a job or another device is waited for, it looks at each frame and not when it is told.
+    if d.front.s.polls() || d.front.s.waits() || d.front.s.ticks() { r = r | ui.android.REQ_WANTS_FRAME }
+    if d.front.s.screen != .Locked && (d.front.s.screen != .Unlocked || !d.front.s.path.is_empty() || d.front.s.sheet != .None) { r = r | ui.android.REQ_BACK }
+    r
+}
+
+fn sized(mut d: Droid) {
+    let e = d.front.edge
+    let info = ui.WindowInfo { w: d.front.w - e.left - e.right, h: d.front.h - e.top - e.bottom, scale: 1.0, focused: true }
+    say_to(mut d, .Size { info })
+}
+
+fn heard(mut f: Front, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> { let k = move c; on(mut f.s, move m, mut k); move k }
+
+/// The app inside the bars, the cutout and the keyboard; its colour behind them.
+fn picture_of(f: Front, mut v: ui.View<Msg>) {
+    let c = app.look.ink(f.s.dark)
+    let pad = ui.Insets { left: f.edge.left, top: f.edge.top, right: f.edge.right, bottom: f.edge.bottom }
+    v.stack("phone", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.surface), pad }) }) { mut v => draw(f.s, mut v) }
+}
+
+@export("blood_android_close")
+pub fn droid_close(h: u64) -> bool {
+    let _ = droid_event(h, END, 0, 0, 0, 0, false, [])
+    let at = std.hot.with_box_mut<Droid, u64>(h, |mut d: Droid| -> u64 { d.kept })
+    std.hot.box_drop<Droid>(h)
+    mac.held.end<Kept>(at, ended)
+}
+
+/// Not of Android's events: the app ends.
+const END: u32 = 0
+
+fn ended(move k: Kept) {
+    let Kept { folder: _, keys, table, paper, waiting } = move k
+    std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
+    std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    std.sync.Shared.release_mutex<app.host.Table>(move table)
+    std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+}
