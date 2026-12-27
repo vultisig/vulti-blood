@@ -11,10 +11,12 @@ sealed class VbException(message: String) : Exception(message)
 /**
  * A call that trapped inside a Blood library: a failure of the port, never
  * an answer. [code] is `blood_last_trap_code()`; 0 when the call returned 0
- * and the library keeps no trap record (the Rust reference).
+ * and the library keeps no trap record (the Rust reference). [detail] is the
+ * library's words, which can have values of the call in them, secrets too: for
+ * a debugger, never to print or log. The exception's own message has none.
  */
 class VbTrap(val function: String, val code: Int, val detail: String) :
-    VbException("$function: trap $code ($detail)")
+    VbException("$function: trap $code")
 
 /** The seam's "none" where the schema does not allow for one: invalid input. */
 class VbNoResult(val function: String) : VbException("$function: no result")
