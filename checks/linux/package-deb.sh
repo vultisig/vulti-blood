@@ -19,6 +19,6 @@ touch /var/lib/vulti-blood/shared/kept; dpkg -i "$pkg" >/dev/null 2>&1; ok "agai
 apt-get remove -y -qq vulti-blood >/dev/null 2>&1; ok "removed: nothing of it is left" none; ok "removed: the timer is off" untimed; ok "removed: what accounts share is kept" test -f /var/lib/vulti-blood/shared/kept
 apt-get purge -y -qq vulti-blood >/dev/null 2>&1; ok "purged: the shared folder too" test ! -e /var/lib/vulti-blood
 # A link in the place of the shared folder is not followed.
-mkdir /tmp/other; ln -s /tmp/other /var/lib/vulti-blood; if dpkg -i "$pkg" >/dev/null 2>&1; then echo "FAIL a link in the shared folder's place is refused"; bad=1; else echo "PASS a link in the shared folder's place is refused"; fi
+rm -rf /tmp/other; mkdir /tmp/other; ln -s /tmp/other /var/lib/vulti-blood; if dpkg -i "$pkg" >/dev/null 2>&1; then echo "FAIL a link in the shared folder's place is refused"; bad=1; else echo "PASS a link in the shared folder's place is refused"; fi
 ok "and what it points to is untouched" test "$(stat -c %a /tmp/other)" = 755; rm /var/lib/vulti-blood; dpkg --configure -a >/dev/null 2>&1; dpkg -P vulti-blood >/dev/null 2>&1
 exit $bad

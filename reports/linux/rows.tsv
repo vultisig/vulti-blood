@@ -1,0 +1,25 @@
+row	feature	state	seen by	stand-ins
+1	How Vulti works sheet on the first start	works	checks/linux/vault.py make	
+2	Choose how many devices the vault gets: one, two or three (three recommended)	part	checks/linux/vault.py make: one device. Two and three devices not run	
+3	Name the vault, typed twice, with a warning that the name can't be recovered	works	checks/linux/vault.py make	
+4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	works	checks/linux/vault.py make: both keys saved, read back and checked before the vault is kept	file dialogs by a stand-in portal
+12	Software key mark when the Mac has no Secure Enclave key	part	seen in every run; there is no TPM key yet, so the mark is always there	
+15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	part	checks/linux/vault.py opened: by the picture key. By code and passphrase only as the check in `make`	file dialogs by a stand-in portal
+17	A code read from a picture or a dropped image instead of the camera	part	checks/linux/vault.py make: the app's own code from its PNG. No photo of a code: that reader is not in the app yet	file dialogs by a stand-in portal
+22	Lock button	works	checks/linux/vault.py opened	
+24	Locks when the Mac sleeps, the screen locks or the account switches	works	checks/linux/vault.py session_lock: lock and sleep. The switch to another account is not run	logind is a stand-in
+25	Locks when the window closes, and quits unless the SSH agent is on	part	checks/linux/vault.py closed: the window closes, the app ends. Not with the SSH agent on	
+26	A second copy of the app brings the first to the front and quits	works	checks/linux/once.py, X11 alone	
+28	Get: type a site, app or file, one device check, see the login	works	checks/linux/vault.py locked_get, refused	polkit is a stand-in; the keyring is GNOME's own
+31	Reveal and copy from a found card	works	checks/linux/vault.py locked_get, opened	polkit is a stand-in
+32	A copied secret leaves the clipboard after 60 s, and at quit	works	checks/linux/vault.py locked_get, closed	
+58	Add a login	works	checks/linux/vault.py make	
+59	See a login	part	checks/linux/vault.py opened: username, password, site, notes	
+60	Edit a login	works	checks/linux/vault.py opened	
+69	Open the site	works	checks/linux/vault.py opened	xdg-open is a stand-in that notes the address
+83	Add a code from an otpauth link opened on the Mac	part	checks/linux/once.py: the link arrives and waits for the unlock. Adding it to a login is not run	
+125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	part	checks/linux/vault.py make: both forms made; the limit of 8 is not tried	
+126	Hide the key in a gallery picture or one of your own	part	checks/linux/vault.py make: from the gallery. One's own picture not run	
+127	Save the key image: file, drag out, or full screen	part	checks/linux/vault.py make: to a file. Dragging out is not built	file dialogs by a stand-in portal
+140	Any other valid name opens the decoy vault; it looks like a real one	works	checks/linux/vault.py wrong	
+170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	part	checks/linux/reminder.py, X11 alone: the rule, the notice, a click; the note it reads is the test's own. Not run by a real systemd timer	the notification service is a stand-in
