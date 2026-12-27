@@ -56,7 +56,7 @@ line; `workspace.sh` copies `this_os.blood` and puts on patch 4 alone. Pull befo
 workspace compiles on Linux and its 3 tests pass; not built for iOS, not seen in the simulator. Known gap: some texts
 still say Click, and "or drop it here" stands. The toolkit's `vulti/ui-all` is now `e7ba34a6`.
 
-**7. The iPhone's AutoFill and share sheet (2026-12-27).** On main `c10c1433`, folder `ios/ext`, page
+**7. The iPhone's AutoFill and share sheet (2026-12-27).** On main, use `ea3f3c7` or later (at `c10c143` the script took the old `.screens` ids; the ids are now `org.vulti.blood.autofill` and `.share`, read out of `own_name.blood` with the app's own patch), folder `ios/ext`, page
 `reports/ext/ios.md` (its section "For the queue (iOS)" holds the Mac steps). Tested on Linux only; Apple's compiler
 has not seen the Objective-C. `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`; both go into
 the app before it is signed (`ios/ui_shell/build.sh` does not do that yet); the app's `VB_PATCHES` must be given to it
