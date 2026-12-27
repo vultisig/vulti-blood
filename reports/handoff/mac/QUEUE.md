@@ -413,7 +413,9 @@ anywhere.
     If you run entry 35 at toolkit d494b014, use the probe at `eb417d50`
     there (49 ok); at 2782de82 the newer probe. `parts .. upload` is the
     same at either. Entry 41 can run at 2782de82 too.
-43. **Networking again** (main `542277ce` or later;
+43. **Networking again** (main `dc278344` or later, for both sizes: 250 kB
+    is now 0.77 s in the cloud against Go's 1.69, on loopback with a
+    held-back relay; no real network has seen it;
     `reports/handoff/mac/relay-again.md` as before): (a) 25 kB one way
     through the relay, Blood against Go (the cloud now measures 0.154 s
     for both; you had 1418 against 597 ms); 250 kB too (not yet at Go's
