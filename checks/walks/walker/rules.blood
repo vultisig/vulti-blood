@@ -80,6 +80,8 @@ fn own(e: vault.entry.Entry, key: str, now: u64) -> Option<str> {
     if e.item is .Some(it) { return it.fields.get_cloned(key) }
     .None
 }
+/// The one number in a text; 0 where there is none.
+fn number_in(t: str) -> u64 { let n: u64 = 0; for i in 0..t.len() { if t.byte(i) >= '0' && t.byte(i) <= '9' { n = n * 10 + (t.byte(i) - '0').to_u64() } }; n }
 fn all_digits(t: str) -> bool { for i in 0..t.len() { if t.byte(i) < '0' || t.byte(i) > '9' { return false } }; true }
 fn cell(c: Option<ui.SecretText>) -> str { if c is .Some(x) { x.with_bytes(|b: [u8]| -> str { std.text.from_utf8_lossy(b) }) ?? "" } else { "" } }
 
@@ -96,7 +98,7 @@ pub fn Dev.shown_wrong(d: Dev, step: [str]) -> Option<str> {
     }
     let .Some(i) = s.page_entry() else { return .None }
     let e = s.open.contents.entries[i]
-    if !s.reveal.is_empty() { if own(e, s.reveal, s.now) is .Some(want) { if cell(s.seen).replace(" ", "") != want.replace(" ", "") { return .Some("Reveal of ${s.reveal} shows something else") } } }
+    if !s.reveal.is_empty() { if own(e, s.reveal, s.now) is .Some(want) { if !(s.reveal == "number" && !all_digits(want)) && cell(s.seen).replace(" ", "") != want.replace(" ", "") { return .Some("Reveal of ${s.reveal} shows something else") } } }
     if s.sheet == .None && e.totp is .Some(t) && !t.alone { if own(e, "code", s.now) is .Some(want) {
         let there = false
         let digits = ""
@@ -114,8 +116,21 @@ pub fn Dev.list_wrong(d: Dev) -> Option<str> {
     let query = s.fields[app.SEARCH].value.clone()
     let again = try { app.listing.ask(s.open.index, query, s.sort, s.kind, s.way, s.used(), s.pill, s.pill_ids())? } catch { _ => return .None }
     if again.rows != s.shown.rows || again.sites.len() != s.shown.sites.len() || again.counts != s.shown.counts { return .Some("the list shows ${s.shown.rows.len()} rows, and asked again it has ${again.rows.len()}, or others") }
+    // A folder's row says how many it holds. The walk's folders have none in them.
+    if s.path.is_empty() && s.items.files && s.items.folder.is_empty() {
+        for f in s.items.tree.folders {
+            let n: u64 = 0
+            for e in s.open.contents.entries { if !e.deleted { if app.folder_of(e) is .Some(x) { if x == f.0 { n += 1 } } } }
+            for x in d.w.tree() { if app.walk.pressed(x.role) && x.text.starts_with("${f.0}, ") { let said = number_in(x.text[f.0.len()..]); if said != n { return .Some("the folder ${f.0} says $said, and holds $n") } } }
+        }
+    }
     if s.path.is_empty() || s.health.is_none() { return .None }
-    if s.path[s.path.len() - 1] == .Health && !s.report_is_new() { return .Some("Password health is of the vault as it was") }
+    if s.path[s.path.len() - 1] == .Health {
+        if s.items.report_of != s.open.contents.list { return .Some("Password health is of the vault as it was") }
+        let weak: u64 = 0
+        if s.health is .Some(h) { for l in h.logins { if l.weak.is_some() { weak += 1 } } }
+        for n in d.w.tree() { if app.walk.pressed(n.role) && n.text.starts_with("Weak") && n.text.contains("login") { if number_in(n.text) != weak { return .Some("Password health says ${flat(n.text)}, and there are $weak") } } }
+    }
     .None
 }
 pub fn Dev.blobs_wrong(d: Dev) -> Option<str> {
@@ -124,6 +139,7 @@ pub fn Dev.blobs_wrong(d: Dev) -> Option<str> {
     let there = provide { app.device.Memory(d.files) } { app.device.Disk.names("blobs") }
     let want: std.Map<str, bool> = std.Map.new()
     for e in s.open.contents.entries { if e.file is .Some(f) { if !e.deleted { want.insert(f.blob.clone(), true); if !there.contains(f.blob) { return .Some("a file's bytes are not on the disk") } } } }
+    if d.strays { return .None }
     for b in s.open.contents.blobs { want.insert(b.clone(), true) }
     for b in there { if !want.contains(b) { return .Some("the bytes of a file that is gone are on the disk still") } }
     .None

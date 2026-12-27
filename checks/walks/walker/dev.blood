@@ -26,6 +26,8 @@ pub struct Dev {
     /// It was open, vault or decoy, when it was last looked at.
     was_open: bool = false
     noted: bool = false
+    /// It ended while something may have been on its way: a file's sealed bytes are written before its entry, as in the Swift app, and may be alone then.
+    strays: bool = false
     /// The form that this step saved.
     form: Form = Form {}
     /// Since when a Lock waits while the worker is held, as over a disk that never answers; 0: none does.
@@ -208,9 +210,11 @@ fn at(a: [str], i: u64) -> str { if i < a.len() { a[i].clone() } else { "" } }
 
 /// One step. "": done. What begins with FAULT is one. `with`: what another device's screen shows, or a code that is kept.
 fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -> str needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    // As the window does it before each message.
+    w.s.now = app.device.Now.seconds()
     // Nobody comes to a form or a row under a help card.
     let made_up = false
-    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row"] { if x == at(a, 0) { made_up = true } }
+    for x in ["add", "edit", "item", "look", "many", "note", "more", "dropped", "folder", "row", "code", "page"] { if x == at(a, 0) { made_up = true } }
     if made_up { w.draw(); for x in pressables(w) { if x.0 == "Got it" { return "a help card lies over it" } } }
     let said = match at(a, 0) {
         "press" => { if at(a, 1) == "Save" { form = Form.of(w.s) }; press(mut w, at(a, 1), std.num.parse_u64(at(a, 2)) ?? 0) }
@@ -229,6 +233,7 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 out.push("\n    ${e.id[..6]} ${flat(e.host)} | ${flat(e.username)} | ${flat(e.password)}${if e.deleted { " DELETED" } else { "" }}${if e.retired_at > 0 { " retired" } else { "" }} made ${e.created_at} changed ${e.updated_at}")
                 for h in e.password_history { out.push(" < ${flat(h.password)}") }
             }
+            for e in w.s.open.contents.entries { if app.is_note(e) || e.file.is_some() { out.push("\n    ${e.id[..6]} text ${flat(e.notes)}${if e.file is .Some(f) { " file ${f.name} in \"${f.folder}\"" } else { "" }}") } }
             for p in w.s.open.contents.pending { out.push("\n    waits: ${flat(p.host)} | ${flat(p.username)} | ${flat(p.password)}, for ${p.matches.len()}") }
             out
         }
@@ -266,6 +271,36 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
             }
         }
+        // One of the pages that hang on the list.
+        "page" => {
+            if w.s.screen != .Unlocked || w.s.sheet != .None { "no list" } else {
+                w.s.path = []
+                match at(a, 1) {
+                    "health" => w.send(.Health), "files" => w.send(.Items { msg: .Files { on: true } }), "settings" => w.send(.Settings)
+                    "codes" => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }), "activity" => w.send(.Items { msg: .Page { page: .Activity } })
+                    _ => ()
+                }
+                ""
+            }
+        }
+        // A setup key into the form of one login.
+        "code" => {
+            let all: Vec<str> = []
+            for e in w.s.open.contents.entries { if app.agents.is_login(e) { all.push(e.id.clone()) } }
+            if w.s.screen != .Unlocked || w.s.sheet != .None || all.is_empty() { "no login" } else {
+                w.s.path = []
+                w.send(.Open { id: all[(std.num.parse_u64(at(a, 1)) ?? 0) % all.len()].clone() })
+                w.draw()
+                if !press(mut w, "Edit", 0).is_empty() || !press(mut w, "Enter setup key", 0).is_empty() { w.send(.Cancel); "no setup key here" } else {
+                    field(mut w, 0, at(a, 2))
+                    let _ = press(mut w, "Add", 0)
+                    let _ = go(mut w, held)
+                    form = Form.of(w.s)
+                    let r = press(mut w, "Save", 0)
+                    if r.is_empty() { "" } else { w.send(.Cancel); w.send(.Cancel); "Save: $r" }
+                }
+            }
+        }
         // A new note with this text, left at once: it is saved when it is left.
         "note" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.saving() { "no list" } else {
@@ -286,8 +321,9 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool, mut form: Form) -
                 w.draw()
                 if at(a, 2).is_empty() { let _ = key(mut w, "cmd a"); let _ = key(mut w, "back") }
                 else { let _ = key(mut w, "cmd down"); w.scene.input_with(mut w.s, .Commit { text: at(a, 2), composed: true }, app.draw, app.walk.on) }
+                let took = w.s.items.note.with_text().contains(at(a, 2))
                 w.send(.PageDone)
-                ""
+                if took { "" } else { "it takes no text" }
             }
         }
         // Files dropped on the list.
@@ -418,6 +454,7 @@ pub fn Dev.start(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: st
 pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.mode(DEAD, 0)
     d.hold(false)
+    d.strays = true
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
     // What jobs were out is ended, so that this program does not grow: a real one ends with its memory.
     d.w.s.close()
@@ -430,6 +467,7 @@ pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std
 /// The app is told to end, as by Quit.
 pub fn Dev.quit(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.hold(false)
+    d.strays = true
     provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, true)
     }
