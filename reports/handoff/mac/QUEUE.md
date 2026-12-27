@@ -1284,6 +1284,12 @@ drag the code or key out". That is row 127, known as not built in the Blood app:
 optional. Of the other three (inside the list, files on, key or code on) he then said: "rest works" (how many tries each he
 did not say).
 
+**A rule from the owner on accessibility (to the Mac session, 27 Dec about 14:25 UTC), his words:** "personally I don't
+care about accessibilty, just enough to pass app store". Read by the Mac: no further accessibility reruns or VoiceOver
+sessions of his beyond what App Store review needs (labels and roles on controls, the main flows reachable by keyboard
+and VoiceOver, no crash with VoiceOver on); entry 83 was already running and is let end; the VoiceOver hand checks
+come off his list unless review needs one.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
