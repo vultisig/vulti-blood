@@ -1,0 +1,14 @@
+own xchacha rc=0 lib=74d06de9a2031153 45s 6 passed 0 failed 0 ignored; own-xchacha.test: 1,000,000 compared, 0 mismatches
+own mlkem rc=0 lib=c50e8114bf189d48 38s 7 passed 0 failed 1 ignored; own-mlkem.test: 1,856,000 compared, 0 mismatches
+own mldsa rc=0 lib=63c32b210a7523ba 166s 9 passed 0 failed 2 ignored; own-mldsa.test: 2,466,994 compared, 0 mismatches
+own frost rc=0 lib=f7254d2d93339eb0 222s 11 passed 0 failed 0 ignored; own-frost.test: 2,580,000 compared, 0 mismatches
+own p256 rc=0 lib=9acaf7a79fce6c29 173s 17 passed 0 failed 0 ignored; own-p256.test: 3,978,311 compared, 0 mismatches
+own p384 rc=0 lib=c8454e18da819987 566s 16 passed 0 failed 0 ignored; own-p384.test: 4,018,230 compared, 0 mismatches
+own keys rc=0 lib=8e9a30b5afc31975 99s 22 passed 0 failed 0 ignored; own-keys.test: 197,446,439 compared, 0 mismatches; not read: ['pbkdf2 at 2^20: 20 random passphrases, 16-byte salts; mismatches 0']
+clang xchacha rc=0 lib=b123895e0fdda572 43s 6 passed 0 failed 0 ignored; clang-xchacha.test: 1,000,000 compared, 0 mismatches
+clang mlkem rc=0 lib=9098d471c3dec6da 44s 7 passed 0 failed 1 ignored; clang-mlkem.test: 1,856,000 compared, 0 mismatches
+clang mldsa rc=0 lib=5878855cf1d64ca6 154s 9 passed 0 failed 2 ignored; clang-mldsa.test: 2,466,994 compared, 0 mismatches
+clang frost rc=0 lib=b2d4cc8f5da3788b 218s 11 passed 0 failed 0 ignored; clang-frost.test: 2,580,000 compared, 0 mismatches
+clang p256 rc=0 lib=94bad5a7be303c42 190s 17 passed 0 failed 0 ignored; clang-p256.test: 3,978,311 compared, 0 mismatches
+clang p384 rc=0 lib=c3a65ab7b23d9fc1 484s 16 passed 0 failed 0 ignored; clang-p384.test: 4,018,230 compared, 0 mismatches
+clang keys rc=0 lib=034e7f6b6794d71b 82s 22 passed 0 failed 0 ignored; clang-keys.test: 197,446,439 compared, 0 mismatches; not read: ['pbkdf2 at 2^20: 20 random passphrases, 16-byte salts; mismatches 0']
