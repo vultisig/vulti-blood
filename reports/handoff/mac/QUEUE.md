@@ -500,6 +500,15 @@ anywhere.
     title in German. (5) Mark one login "Show in decoy" (when that
     switch is there), lock, hold Get for half a second: only that one is
     found; a short press finds the vault's own.
+52. **The countdown run by macOS** (toolkit BRANCH `vulti/ui-system` at
+    `8f3ae518`, which holds render's 6b9e8120; main `b0de38bb` or later;
+    after entry 50): `mac_smoke_tests`, then `sysprobe check`: expected
+    "59 ok, 0 failed" (5 new `countdown:` lines). The line before them
+    says how far the ring is from the clock and how much graphics memory
+    is held while it ticks: below 40 MB is the goal. Never compiled by
+    Apple's compiler: an error is a result. Entry 50's point 11 is the
+    `pause` scene (render.md 5d; one file taken from 18d02464 by the
+    command in the step).
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
