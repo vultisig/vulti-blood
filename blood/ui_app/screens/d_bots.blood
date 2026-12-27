@@ -376,7 +376,7 @@ const MOST_LIST: f32 = 300.0
 fn draw_bot_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let a = bot_ask(s) ?? { return }
     let w = std.num.min(400.0, s.w - 24.0)
-    agent_panel(mut v, w, .Hug, c) { mut v =>
+    agent_panel(mut v, ask_title(s, a), w, .Hug, c) { mut v =>
         v.col("words", ui.Box { gap: 6.0 }) { mut v =>
             v.text_box("title", ask_title(s, a), .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), color: .Some(c.text) }))
             v.describe_heading()

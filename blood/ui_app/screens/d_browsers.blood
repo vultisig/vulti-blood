@@ -141,7 +141,7 @@ fn draw_steps(s: app.App, mut v: ui.View<app.Msg>, n: u64, c: app.look.Ink) {
     if n != SAFARI && n >= ui_shell.open.BROWSERS.len() { return }
     let name = if n == SAFARI { "Safari" } else { ui_shell.open.BROWSERS[n].name.clone() }
     let wide = std.num.min(520.0, s.w - 24.0)
-    agent_panel(mut v, wide, .Hug, c) { mut v =>
+    agent_panel(mut v, s.words.with("Add Vulti to {0}", [name.clone()]), wide, .Hug, c) { mut v =>
         app.look.middle(mut v, "title", s.words.with("Add Vulti to {0}", [name.clone()]), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
         v.describe_heading()
         v.scroll("in", ui.Box { h: .Hug, max_h: std.num.max(s.h - 190.0, 120.0), gap: 14.0 }) { mut v =>

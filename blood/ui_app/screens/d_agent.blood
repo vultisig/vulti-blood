@@ -348,7 +348,7 @@ fn draw_access(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let .Access { ask } = asking.question else { return }
     let h = sheet_height(s)
     let w = std.num.min(480.0, s.w - 24.0)
-    agent_panel(mut v, w, .Fixed { pt: h }, c) { mut v =>
+    agent_panel(mut v, s.t("Let an agent work on your logins?"), w, .Fixed { pt: h }, c) { mut v =>
         v.col("top", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets { left: 0.0, top: 24.0, right: 0.0, bottom: 0.0 } }) { mut v =>
             app.look.middle(mut v, "title", s.t("Let an agent work on your logins?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
@@ -455,7 +455,7 @@ fn draw_site(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     let asking = s.system.asking ?? { return }
     let .Site { ask } = asking.question else { return }
     let who = if ask.username.is_empty() { ask.from.clone() } else if ask.from.is_empty() { ask.username.clone() } else { "${ask.from} · ${ask.username}" }
-    agent_panel(mut v, std.num.min(440.0, s.w - 24.0), .Hug, c) { mut v =>
+    agent_panel(mut v, s.t("Let the agent use this login on a new site?"), std.num.min(440.0, s.w - 24.0), .Hug, c) { mut v =>
         app.look.middle(mut v, "title", s.t("Let the agent use this login on a new site?"), app.look.TITLE, ui.FACE_SEMIBOLD, c.text)
         v.describe_heading()
         app.look.middle(mut v, "to", ask.to, app.look.BODY, ui.FACE_SEMIBOLD, c.primary)
@@ -471,12 +471,13 @@ fn draw_site(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
 fn short(text: str, most: u64) -> str { if text.len() <= most { text.clone() } else { "${text[0..text.floor_char_boundary(most)]}…" } }
 
 @inline
-fn agent_panel(mut v: ui.View<app.Msg>, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
+fn agent_panel(mut v: ui.View<app.Msg>, name: str, w: f32, h: ui.Sizing, c: app.look.Ink, body: |mut ui.View<app.Msg>| -> ()) {
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
     v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => app.scroll_middle(mut v, "in", 0.0, 12.0) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.xy(24.0, if h is .Hug { 24.0 } else { 0.0 }) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h, gap: 14.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(name)
             v.key(.Escape, ui.Mods {}, .Cancel)
             body(mut v)
         }
