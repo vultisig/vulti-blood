@@ -1,0 +1,34 @@
+/// The toolkit's rule for the caret against the app's `note_text.caret`, over the notes that ../ui_app/note_check.py makes up
+/// (made.blood, written by ../linux.sh): from every place to every place near it.
+namespace notes.caret
+
+fn say(t: str) needs { std.sys.Stdio } { let _ = try { std.sys.Stdio.write_out(t)? } catch { _ => () } }
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemStdio } {
+        let (asked, wrong, count) = (0u64, 0u64, 0u64)
+        for note in notes.made.NOTES.split("\u{1}") {
+            count += 1u64
+            let u = notes.note_text.units(note)
+            let t = ui.RichText.new(note, notes.real.looks)
+            for old in 0u64..u.len() + 1u64 {
+                t.select(old, 0u64)
+                if t.selection().0 != old { continue }
+                for p in (if old > 8u64 { old - 8u64 } else { 0u64 })..std.num.min<u64>(old + 9u64, u.len() + 1u64) {
+                    // Not inside a letter of several units: the toolkit never lands there.
+                    t.select(p, 0u64)
+                    if t.selection().0 != p { continue }
+                    t.select(old, 0u64)
+                    // An edit that changes nothing and asks for the caret.
+                    let _ = t.edit(ui.RichEdit { at: 0u64, len: 0u64, with: [], sel: p }, notes.real.looks)
+                    let (got, want) = (t.selection().0, notes.note_text.caret(u, p, old))
+                    asked += 1u64
+                    if got != want { wrong += 1u64; if wrong <= 8u64 { say("from $old to $p: $got, the app says $want, in ${std.text.replace(note, "\n", "\\n")}\n") } }
+                }
+            }
+            t.close()
+        }
+        say("caret: $asked places in $count notes, $wrong differ\n")
+        return if wrong == 0u64 && asked > 100_000u64 { 0u8 } else { 1u8 }
+    }
+}

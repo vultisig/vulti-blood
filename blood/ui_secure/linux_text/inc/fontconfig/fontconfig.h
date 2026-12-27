@@ -5,6 +5,9 @@ typedef enum { FcResultMatch, FcResultNoMatch } FcResult;
 enum { FcMatchPattern, FC_WEIGHT_LIGHT = 50, FC_WEIGHT_REGULAR = 80, FC_WEIGHT_MEDIUM = 100, FC_WEIGHT_SEMIBOLD = 180, FC_WEIGHT_BOLD = 200 };
 #define FC_FAMILY "family"
 #define FC_WEIGHT "weight"
+#define FC_SLANT "slant"
+#define FC_SLANT_ROMAN 0
+#define FC_SLANT_ITALIC 100
 #define FC_FILE "file"
 #define FC_INDEX "index"
 #define FC_POSTSCRIPT_NAME "postscriptname"

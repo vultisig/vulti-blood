@@ -86,7 +86,28 @@ static __attribute__((noinline)) int draw(UiText *t, uint32_t copies, float high
     return n > 0 && (len > 4096 || w > 0.0f);
 }
 
+// The slanted faces and the bold monospaced ones are faces of their own, and their capitals and small letters stand in the text's.
+static int faces(void) {
+    UiText *t = ui_text_create(2.0f);
+    if (!t) { puts("FAIL no fonts"); return 2; }
+    static const uint8_t of[] = { 0, 2, 3, 4, UI_FACE_ITALIC, UI_FACE_SEMIBOLD_ITALIC, UI_FACE_BOLD_ITALIC, UI_FACE_MONO_BOLD, UI_FACE_MONO_ITALIC, UI_FACE_MONO_BOLD_ITALIC };
+    int same = 0, uneven = 0, n = (int)(sizeof of);
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < i; j++) if (!strcmp(t->faces[of[i]].path, t->faces[of[j]].path) && t->faces[of[i]].index == t->faces[of[j]].index) same++;
+        const char *cut = strrchr(t->faces[of[i]].path, '/');
+        float wide = ui_text_measure(t, 2.0f, (const uint8_t *)"mmmm", 4, 14.0f, of[i], NULL, 0), thin = ui_text_measure(t, 2.0f, (const uint8_t *)"iiii", 4, 14.0f, of[i], NULL, 0);
+        bool mono = of[i] == 4 || of[i] >= UI_FACE_MONO_BOLD;
+        if ((fabsf(wide - thin) < 0.01f) != mono) uneven++;
+        printf("  %2d %s\n", of[i], cut ? cut + 1 : "-");
+    }
+    ui_text_destroy(t);
+    bool good = same == 0 && uneven == 0;
+    printf("%s faces: %d of %d are another's file, %d measure as another kind\n", good ? "PASS" : "FAIL", same, n, uneven);
+    return !good;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "faces")) return faces();
     // What is freed stays where it can be searched, instead of going back to the system.
     mallopt(M_MMAP_THRESHOLD, 1 << 25); mallopt(M_TRIM_THRESHOLD, 1 << 30);
     bool forget = argc == 2 && !strcmp(argv[1], "forget");

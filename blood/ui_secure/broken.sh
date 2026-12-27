@@ -1,6 +1,6 @@
 #!/bin/sh
 # Wrong copies of the toolkit: each has one line changed, and one of its tests must notice.
-#   BLOOD_SRC=<clone of vultisig/blood at vulti/ui-secure, with no changes> broken.sh [name...]
+#   BLOOD_SRC=<clone of vultisig/blood at vulti/ui-secure, with no changes> broken.sh [name...], or note-all
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); : "${BLOOD_SRC:?}"; unset BLOOD_STD_STORE
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
@@ -11,7 +11,7 @@ cd "$work"; git init -q .; echo cache > .git/info/exclude; echo log >> .git/info
 bad=0
 again() { BLOOD_NO_VERDICT_CACHE=1 "$@" > log 2>&1; }
 broke() { # name, file, perl expression, test file
-    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac
+    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) case "$names" in "${1%%-*}-all") ;; *) return 0 ;; esac ;; esac
     git checkout -q -- .
     perl -0pi -e "$3" "$2"
     git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
@@ -79,6 +79,34 @@ broke copied-text-stays    $L 's/    if !w\.clipboard_dirty [^\n]*\n//' $R
 broke left-block-unwiped   std/crypto/secret.blood 's/(    next\.push_bytes\(v\.view_of\(\)\)\n)    std\.rt\.crypto_volatile_zero_vec_u8\(mut v\)\n/$1/' $R
 broke left-labels-unwiped  pkg/ui/host/layout.blood 's/(    for e in m\.entries \{ next\.push\(e\) \}\n)    m\.wipe\(\)\n/$1/' $R
 broke window-keeps-words   pkg/ui/window/shell.blood 's/    sh\.core\.fb\.text\.clear\(\)\n(    sh\.core\.ime_text)/$1/' $R
+# The editor of notes.
+N=pkg/ui/rich_tests.blood K=pkg/ui/rich.blood Q=pkg/ui/rich_rows.blood J=pkg/ui/slab/rich_field.blood
+broke note-hidden-shown      $Q 's/        if s\.hidden \|\| s\.from == s\.to \{/        if s.from == s.to {/' $N
+broke note-caret-in-hidden   $K 's/    if !rich_off\(s\.more\[i\]\.looks, k\) \{ return to \}/    if k == k { return to }/' $N
+broke note-mark-not-passed   $K 's/        if to < old \&\& old <= end \&\& from > 0u64 \{ return s\.snap\(from - 1u64\) \}\n//' $N
+broke note-code-block-stops  $K 's/    while i < s\.at\.len\(\) \&\& s\.at\[i\]\.carry != carry \{/    while i < 0u64 {/' $N
+broke note-half-a-line-break $K 's/    if start == lo \&\& first > 0u64 \&\& s\.text\[lo - 1u64\] == 13u8 [^\n]*\n//' $N
+broke note-all-lines-again   $K 's/(        if ask \{\n)/        s.more[i].laid.ok = false\n$1/' $N
+broke note-units-as-bytes    $K 's/n \+= if c >= 0xF0u8 \{ 2u64 \}/n += if c >= 0xF0u8 { 1u64 }/' $N
+broke note-own-answer-lost   $K 's/if plain \&\& change\.operation is \.Type \&\& change\.text == "\\n"/if false/' $N
+broke note-app-edit-no-undo  $K 's/(    let done = s\.put\([^\n]*\n)/$1    if done { s.undo.truncate(s.undo.len() - 1u64) }\n/' $N
+broke note-undo-by-letters   $K 's/    s\.typing = joins\n/    s.typing = false\n/' $N
+broke note-selection-forgot  $K 's/        s\.sel = step\.before\n//' $N
+broke note-draws-every-row   $J 's/        if row\.y > hi \{ break \}\n        if row\.y \+ row\.h < lo \{ continue \}\n//; s/        if y > hi \{ break \}\n//; s/if y \+ s\.at\[i\]\.h >= lo \&\& s\.more/if s.more/' $N
+broke note-click-moves-caret $J 's/    \.Some\(field_change_at\(w, id, \.Select, "", f\.selection, f\.text_rev\)\)/    w.eph.caret = .Some(ui.engine.Caret { field: id, at: 0u32 })\n    .None/' $N
+broke note-tag-of-a-piece    $K 's/    for k in s\.more\[i\]\.looks \{ if k\.what is \.Tap \{ tag: x \}[^\n]*\n//' $N
+broke note-column-forgotten  $J 's/goal\.at == at \{ goal\.x \} else/goal.at != at { goal.x } else/' $N
+broke note-ime-counts-all    $J 's/(rich_count_units\(b\[)s\.ime(\.\.std\.num\.min<u64>\(lo, end\)\]\))/${1}0u64$2/' $N
+broke note-composed-is-saved $J 's/s\.compose\(w\.eph\.preedit_text\(\), from, to\)/{ s.text.push_bytes(w.eph.preedit_text()) }/' $N
+broke note-picture-too-wide  $Q 's/std\.f32\.min\(r\.most_w, width - r\.less\)/r.most_w/' $N
+broke note-room-without-one  $Q 's/    if r\.image\.is_none\(\) \|\| /    if /' $N
+broke note-tick-not-drawn    pkg/ui/gpu/encode.blood 's/ \{ mi = emit_rich_marks_at\([^\n]*\n/ { mi += 1u64 }\n/' $N
+broke note-text-unwiped      $K 's/(        let rev = s\.rev\n)        std\.crypto\.Wipe\.wipe_in_place\(mut s\.text\)\n        std\.crypto\.wipe_spare\(mut s\.text\)\n/$1/' $R
+broke note-undo-unwiped      $K 's/        rich_forget_steps\(mut s\.undo\)\n//' $R
+broke note-change-unwiped    $K 's/    std\.text\.zeroize\(mut change\.text\)\n//' $R
+broke note-units-unwiped     $K 's/    rich_wipe_units\(mut units\)\n//' $R
+broke note-grows-unwiped     $K 's/std\.crypto\.reserve_wiping\(mut s\.text, /s.text.reserve(/' $R
+broke note-copy-grows        $K 's/std\.text\.with_capacity\(b\.len \+ 1u64\)/""/' $R
 # The Linux host's text caches, run by linux.sh words.
 words() { # name, file, perl expression
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac

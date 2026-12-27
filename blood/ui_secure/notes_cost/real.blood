@@ -1,0 +1,146 @@
+/// The app's `note_text` in the toolkit's `View.rich_editor`: a key and its frame, and the caret's rule held against
+/// `note_text.caret` over made-up notes.
+namespace notes.real
+
+struct App { t: ui.RichText }
+enum Msg { Edit { change: ui.FieldChange } }
+
+/// `NoteMarkdown.Ink` in the dark theme, near enough for a measurement.
+fn ink(r: u8, g: u8, b: u8, a: f32) -> ui.Color { ui.Color.srgb(r, g, b, a) }
+
+fn put(mut out: Vec<ui.Look>, l: notes.note_text.Look, what: ui.LookIs) { out.push(ui.Look { at: l.at, len: l.len, what }) }
+
+/// The looks of one line as the toolkit wants them: what `note_line` in screens/d_note.blood becomes.
+pub fn looks(t: [u16], mut carry: u32, mut out: Vec<ui.Look>) {
+    let (text, soft, gold) = (ink(230u8, 230u8, 230u8, 1.0), ink(160u8, 160u8, 160u8, 1.0), ink(212u8, 175u8, 55u8, 1.0))
+    let n = t.len.to_u32()
+    let mine: Vec<notes.note_text.Look> = []
+    let fence = carry == 1u32
+    notes.note_text.line_look(t, notes.note_text.Line { from: 0u64, to: t.len, next: t.len }, mut fence, mut mine)
+    carry = if fence { 1u32 } else { 0u32 }
+    out.push(ui.Look { at: 0u32, len: n, what: .Leading { pt: 2.0 } })
+    let (space, indent, box) = (0.0f32, 0.0f32, false)
+    for l in mine { if l.what == .Heading { space = 5.6 }; if l.what == .In { indent = l.a.to_f32() }; if l.what == .Box { box = true } }
+    out.push(ui.Look { at: 0u32, len: n, what: .Space { above: space, below: 4.2 } })
+    for l in mine {
+        match l.what {
+            .Mono => { put(mut out, l, .Mono); put(mut out, l, .Size { pt: 12.6 }) }
+            .Faint => put(mut out, l, .Ink { color: soft.with_alpha(0.45) })
+            .Back => put(mut out, l, .Ground { color: ink(50u8, 50u8, 50u8, 1.0) })
+            .Hidden => put(mut out, l, .Hidden)
+            .Clear => { put(mut out, l, .Clear); put(mut out, l, .EndAtIndent) }
+            .Drawn => put(mut out, l, .Lead { lead: match l.a {
+                2u32 => ui.Lead { shape: .Dot, x: indent - 21.0 * 0.55 - 2.0, size: 4.0, ink: gold }
+                3u32 => ui.Lead { shape: .Box { on: false }, x: indent - 24.0, size: 16.0, ink: soft.with_alpha(0.7), tag: 1u32 }
+                4u32 => ui.Lead { shape: .Box { on: true }, x: indent - 24.0, size: 16.0, ink: gold, tag: 1u32 }
+                5u32 => ui.Lead { shape: .Bar, x: indent - 12.0, size: 3.0, ink: gold.with_alpha(0.55) }
+                6u32 => ui.Lead { shape: .Rule, size: 1.0, ink: soft.with_alpha(0.45) }
+                _ => ui.Lead {}
+            } })
+            .Heading => {
+                let sizes: [f32; 6] = [22.0, 19.0, 16.0, 15.0, 14.0, 14.0]
+                put(mut out, l, .Size { pt: sizes[(l.a - 1u32).to_u64()] })
+                put(mut out, l, .Weight { face: if l.a <= 2u32 { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD } })
+            }
+            .In => put(mut out, l, .Indent { first: indent, rest: indent })
+            .Number => { put(mut out, l, .Indent { first: l.a.to_f32(), rest: l.a.to_f32() }); put(mut out, l, .HangBehind) }
+            .Struck => put(mut out, l, .Strike)
+            .Muted => put(mut out, l, .Ink { color: soft })
+            .Gold => put(mut out, l, .Ink { color: gold })
+            .Link => { put(mut out, l, .Ink { color: gold }); put(mut out, l, .Under); put(mut out, l, .Tap { tag: 2u32 }) }
+            .Bold => put(mut out, l, .Weight { face: ui.FACE_BOLD })
+            .Italic => put(mut out, l, .Italic)
+            .Box => ()
+            .Picture => { put(mut out, l, .Size { pt: 9.8 }); put(mut out, l, .Ink { color: soft.with_alpha(0.45) }) }
+        }
+    }
+}
+pub fn enter(t: [u16], at: u64) -> Option<ui.RichEdit> { let e = notes.note_text.newline(t, at)?; .Some(ui.RichEdit { at: e.at, len: e.len, with: e.with.clone(), sel: e.sel, sel_len: e.sel_len }) }
+pub fn back(t: [u16], at: u64) -> Option<ui.RichEdit> { let e = notes.note_text.backspace(t, at)?; .Some(ui.RichEdit { at: e.at, len: e.len, with: e.with.clone(), sel: e.sel, sel_len: e.sel_len }) }
+
+fn draw(s: App, mut v: ui.View<Msg>) {
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.rich_editor("f", "Note", s.t, ui.RichSpec { width: 460.0, base: ui.RichBase { size: 14.0, ink: ink(230u8, 230u8, 230u8, 1.0) } }, |move c| Msg.Edit { change: move c })
+    }
+}
+fn on(mut s: App, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move m { .Edit { change } => { let _ = s.t.apply_change(move change, looks, enter, back) } }
+    move c
+}
+
+fn say(t: str) needs { std.sys.Stdio } { let _ = try { std.sys.Stdio.write_out(t)? } catch { _ => () } }
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        let long = 0u64
+        for size in [400u64, 3400u64, 100_000u64] {
+            let text = notes.bench.sample(size)
+            let a = std.sys.Clock.now()
+            let s = App { t: ui.RichText.new(text, looks) }
+            let opened = std.sys.Clock.now() - a
+            let w = ui.Scene.new<Msg>(460.0, 500.0)
+            let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+            let b = std.sys.Clock.now()
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            let first = std.sys.Clock.now() - b
+            w.input_with(mut s, ui.Input.Focus { id: ui.key("page").child("f") }, draw, on)
+            let (frames, longest) = (0u64, 0u64)
+            for _ in 0u64..60u64 {
+                let f = std.sys.Clock.now()
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+                longest = std.num.max<u64>(longest, std.sys.Clock.now() - f)
+                frames += 1u64
+            }
+            let (units, _) = s.t.selection()
+            let kinds: [str; 5] = ["letter", "Backspace", "Return, taken back", "Left", "Down"]
+            let line = "$size: opened in ${opened / 1000u64} us, first frame ${first / 1000u64} us, the longest of $frames after it ${longest / 1000u64} us; a key and its frame"
+            for k in 0u64..5u64 {
+                s.t.select(units / 2u64, 0u64)
+                w.invalidate()
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+                let worst = 0u64
+                let from = std.sys.Clock.now()
+                for i in 0u64..100u64 {
+                    let c = std.sys.Clock.now()
+                    let (key, mods): (ui.KeyIn, ui.Mods) = match k {
+                        0u64 => (.Char { ch: 98u32 }, ui.Mods {})
+                        1u64 => (.Backspace, ui.Mods {})
+                        2u64 => if i % 2u64 == 0u64 { (.Enter, ui.Mods {}) } else { (.Char { ch: 'z' }, ui.Mods { cmd: true }) }
+                        3u64 => (.Left, ui.Mods {})
+                        _ => (.Down, ui.Mods {})
+                    }
+                    w.input_with(mut s, ui.Input.Key { key, mods }, draw, on)
+                    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+                    worst = std.num.max<u64>(worst, std.sys.Clock.now() - c)
+                }
+                line.push(", ${kinds[k]} ${(std.sys.Clock.now() - from) / 100_000u64} (longest ${worst / 1000u64})")
+            }
+            say("$line us\n")
+            s.t.close()
+        }
+        // What reaches further than its line: a code block that opens above everything, and a line without an end.
+        for size in [100_000u64, 2_000u64, 10_000u64, 100_000u64] {
+            let blocks = size == 100_000u64 && long == 0u64
+            long += 1u64
+            let text = if blocks { "\n${notes.bench.sample(size)}" } else { let one = ""; while one.len < size { one.push("some words of *one* line ") }; one }
+            let s = App { t: ui.RichText.new(text, looks) }
+            let w = ui.Scene.new<Msg>(460.0, 500.0)
+            let sh = ui.Window.headless(ui.tokens.Theme.Dark)
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            w.input_with(mut s, ui.Input.Focus { id: ui.key("page").child("f") }, draw, on)
+            s.t.select(0u64, 0u64)
+            w.invalidate()
+            let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+            let worst = 0u64
+            for _ in 0u64..3u64 {
+                let c = std.sys.Clock.now()
+                w.input_with(mut s, ui.Input.Key { key: .Char { ch: if blocks { 96u32 } else { 98u32 } } }, draw, on)
+                let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+                worst = std.num.max<u64>(worst, std.sys.Clock.now() - c)
+            }
+            say("${if blocks { "a code block that opens above $size bytes" } else { "a line of $size bytes" }}: the longest key and frame ${worst / 1000u64} us\n")
+            s.t.close()
+        }
+    }
+    0u8
+}

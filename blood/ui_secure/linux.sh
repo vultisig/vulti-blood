@@ -82,7 +82,7 @@ words)
         clang -std=c2x -O2 -Wall -Wextra -Wshadow -Werror -Iinc -I"$src" -DUI_LINUX_HAS_TEXT=1 -c "$f" -o "$work/$(basename "$f").o"
     done
     clang "$work"/*.o -o "$work/words" -Wl,-z,now -l:libharfbuzz.so.0 -l:libfreetype.so.6 -l:libfontconfig.so.1 -lm -lpthread
-    "$work/words" forget; "$work/words" keep ;;
+    "$work/words" forget; "$work/words" keep; "$work/words" faces ;;
 cost)
     . "$here/workspace.sh"; probe_workspace "$work"; cd "$work"
     for p in ${COST_OF:-plain secret editor}; do
@@ -93,8 +93,17 @@ cost)
 notes)
     . "$here/workspace.sh"; probe_workspace "$work"; cp -R "$here/notes_cost" "$work/notes"
     sed 's/^namespace app.note_text/namespace notes.note_text/' "$here/../ui_app/core/note_text.blood" > "$work/notes/note_text.blood"
-    sed -i 's/"uisec", "cost"/"notes"/' "$work/workspace.blood"; cd "$work"
-    for p in bench proto; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; "$work/n"; done ;;
+    sed -i 's/"uisec", "cost"/"notes"/' "$work/workspace.blood"; 
+    python3 - "$here/../ui_app" > "$work/notes/made.blood" <<'PY'
+import random, sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+from note_check import PARTS
+r = random.Random(1); n = ["".join(r.choice(PARTS) for _ in range(r.randint(0, 14))) for _ in range(4000)]
+q = lambda c: c if " " <= c <= "~" and c not in '"\\$' else "\\u{%x}" % ord(c)
+print('namespace notes.made\npub const NOTES: str = "' + "".join(map(q, "\x01".join(n))) + '"')
+PY
+    cd "$work"
+    for p in ${NOTES_OF:-bench proto real caret}; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; [ $p = caret ] || "$work/n"; done ;;
 ax)
     fake=$here/../../mac/ui-probes/a11y src=$BLOOD_SRC/pkg/ui/mac gcc=$(dirname "$(gcc -print-file-name=libobjc.so)")
     mkdir "$work/inc"; ln -s "$gcc/include/objc" "$work/inc/objc"
