@@ -488,6 +488,18 @@ anywhere.
     covered window's double arc (was 8 of 8), memory in ring and spin
     (forecast about 230 MB in ring), the three dots of a share now a
     third apart. Before 37 to 49 if you can: others wait on it.
+51. **The camera and an iPhone's photos** (main `638832a9` or later, the
+    real app, a TEST vault; **needs a person**): (1) New login > Scan QR
+    code: allow the camera; the picture shows with round corners; a
+    made-up otpauth code fills the form; the camera's light goes off.
+    Again with Cancel, with Lock, and by closing the window: the light
+    goes off each time. (2) With the camera refused: the text and Open
+    Camera Settings. (3) Import codes > Scan codes: two transfer codes
+    one after the other. (4) File > Import from iPhone or iPad with an
+    iPhone near by: one photo opens the form; note how macOS writes that
+    title in German. (5) Mark one login "Show in decoy" (when that
+    switch is there), lock, hold Get for half a second: only that one is
+    found; a short press finds the vault's own.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
