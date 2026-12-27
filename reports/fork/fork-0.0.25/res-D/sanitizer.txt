@@ -1,3 +1,6 @@
 # needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run
 compiler/cfg/emit_bir_tests.blood | blood.cfg.a str slot hop lends the caller's SSO bytes, not the popped frame: fn pick(c, a, b) -> view str over 1..23B inline and 24B heap
 compiler/cfg/emit_bir_tests.blood | blood.cfg.typed writer: fn(s: str) -> view str { s } lends the caller's SSO or heap bytes with zero stack UAF
+compiler/llvm/ffi_sink_tests.blood | compiler.FFI buf_grow rounds a block up to its std.rt class and scrubs freed blocks under BLOOD_RT_SCRUB=1
+compiler/llvm/llvm_enum_drop_tests.blood | compiler.guarded drops execute zero glue calls on plain variants, free owning Err/Own/Some cleanly, and fold at clang -O3
+compiler/llvm/llvm_str_push_tests.blood | compiler.clang-23 -O3 ASan+UBSan verifies empty-dst StrPush fast path, borrowed/heap safety, with_capacity, and drop elision

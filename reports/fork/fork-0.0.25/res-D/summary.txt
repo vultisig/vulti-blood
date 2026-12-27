@@ -1,8 +1,8 @@
-191 files run; 181 passed whole (3030 tests passed in all files)
+312 files run; 299 passed whole (5039 tests passed in all files)
 OURS: fails on the fork, not on plain 0.0.25: 0 tests in 0 files
 fails on plain 0.0.25 too: 9 tests in 6 files
 needs clang 23: UNTESTED here: 0 tests in 0 files
-needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run: 2 tests in 1 files
+needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run: 5 tests in 4 files
 no test for this machine (rc 2): 3 files
 failed, plain not run yet: 0 tests in 0 files
 no verdict: timeout, memory, refused, not compiled: 0 files
