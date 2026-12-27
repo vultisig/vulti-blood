@@ -1,8 +1,26 @@
-# The notes editor for a screen reader: a check (toolkit 5ae75d24)
+# The notes editor for a screen reader: a check
 
-2026-12-27. Read: `a11y_mac.m`, `ui_text_area.h`, `flush_areas` in `window/shell.blood`, and the tests. Run on Linux only; no Mac, no VoiceOver.
+2026-12-27. First at toolkit 5ae75d24, again at e63e3896 (secure's mend). Read and run on Linux only; no Mac, no VoiceOver.
 
-**Outcome: not ready. Two faults, both shown by a test. What a secret field answers is right.**
+## Now
+
+- **Both faults below are mended** (`window/areas.blood`). Its tests in `rich_a11y_tests.blood` cover both cases against the code itself, so my own probe is gone.
+- **A third fault, found while testing that: a note's text was freed without being overwritten.** `RichText.new` made a copy of the whole text and gave it
+  back with the words in it; each typed or pasted change was copied once more on its way to its field. So after Lock a copy of every opened
+  note could still be in freed memory. The memory test missed it because such blocks are mostly used again at once. Mended in 823e0d8e, with tests.
+- **A reader can move the caret** (3ca06291): in a note and in plain fields, by `setAccessibilitySelectedTextRange:`. Secret, disabled and read-only fields refuse,
+  and so does a field while something is composed in it. The answer changes with the next frame, not at once.
+- `setAccessibilityValue:`, `setAccessibilitySelectedText:` and `setAccessibilityVisibleCharacterRange:` are no longer offered: nothing came of them.
+
+**Still open, by reading only, for the secure topic:**
+- an editor inside a `View.scope` gets one more copy of the change (`clone_field_request`), which is not overwritten;
+- the text of an `Input.Commit` or `Input.Preedit` itself is freed as it is.
+
+**For a person with VoiceOver:** does its cursor take the insertion point along in a note, and does Voice Control select a word?
+
+---
+
+What follows is the first check, at 5ae75d24.
 
 ## Faults to mend first
 
@@ -16,7 +34,7 @@ and `forget_drawn` does not reach it either. So the app can lock with the whole 
 
 In the second case the host also takes a piece at place 0 for the whole text: a reader would then hear only the new letters.
 
-**The test:** `mac/ui-probes/a11y/area_away.blood`. The scene, the tree and the editor are the toolkit's; `flush_areas` is copied word for word, because
+**The test** (17e061e0, since removed): the scene, the tree and the editor are the toolkit's; `flush_areas` is copied word for word, because
 the real one calls the C host. Both of its tests fail at 5ae75d24.
 
 **Proposed mend:**

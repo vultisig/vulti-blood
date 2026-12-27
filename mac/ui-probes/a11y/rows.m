@@ -33,6 +33,7 @@
 - (BOOL)accessibilityPerformDecrement;
 - (BOOL)accessibilityPerformShowMenu;
 - (void)setAccessibilityFocused:(BOOL)f;
+- (void)setAccessibilitySelectedTextRange:(NSRange)r;
 @end
 
 static int bad, checks;
@@ -255,7 +256,35 @@ static void caret(void) {
 }
 #endif
 
+#ifdef UI_A11Y_ACT_CARET
+// The caret of an editor of many lines: places count in all of its text.
+static void area_caret(void) {
+    UiMacA11y *ax = ui_mac_a11y_create(NULL, act, NULL);
+    UiA11yNode t[] = {{.id = 1, .role = UI_A11Y_ROLE_TEXT_FIELD, BANK}, {.id = 2, .role = UI_A11Y_ROLE_SECURE_FIELD, .flags = UI_A11Y_FLAG_SECURE, PASSWORD}};
+    CHECK(ui_mac_a11y_update(ax, t, 2, NULL, 0, (const uint8_t *)txt, sizeof txt - 1, 1, true));
+    NSAccessibilityElement *note = [ui_mac_a11y_shown_roots(ax) objectAtIndexedSubscript:0], *pass = [ui_mac_a11y_shown_roots(ax) objectAtIndexedSubscript:1];
+    enum { LONG = 5000 };
+    static uint8_t m[32 + LONG];
+    uint32_t head[8] = {1, 0, 0, UINT32_MAX, LONG, 0, 0, 0};
+    memcpy(m, head, 32); memset(m + 32, 'x', LONG);
+    CHECK(ui_mac_a11y_text_area(ax, m, sizeof m));
+    asked = 0;
+    [note setAccessibilitySelectedTextRange:NSMakeRange(4500, 20)];
+    CHECK(asked == 2 && last_id == 1 && last_action == (UI_A11Y_ACT_SELECT_TO | (4520u << 8)));  // it has the focus
+    [note setAccessibilitySelectedTextRange:NSMakeRange(5000, 0)];
+    CHECK(asked == 3 && last_action == (UI_A11Y_ACT_CARET | (5000u << 8)));
+    head[0] = 2; memcpy(m, head, 32);
+    CHECK(!ui_mac_a11y_text_area(ax, m, sizeof m));
+    [pass setAccessibilitySelectedTextRange:NSMakeRange(0, 0)];
+    CHECK(asked == 3 && ![pass isAccessibilitySelectorAllowed:@selector(setAccessibilitySelectedTextRange:)]);
+    ui_mac_a11y_destroy(ax);
+}
+#endif
+
 int main(void) {
+#ifdef UI_A11Y_ACT_CARET
+    area_caret();
+#endif
 #ifdef HAS_CARET
     caret();
 #endif

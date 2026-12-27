@@ -12,7 +12,11 @@ area="-include ../../../blood/ui_secure/ax_area_fake.h"
 clang $f $area -c "$out/a11y_mac_mrc.m" -o "$out/a11y.o"
 clang $f -w -DAX_AREA_BODIES -x objective-c -c ../../../blood/ui_secure/ax_area_fake.h -o "$out/area.o"
 clang $f -w -c fake/fake.m -o "$out/fake.o"
-actions=; grep -q verify_a11y_actions "$src/smoke_mac.m" && actions="AxAsked record_ax_action ax_offers verify_a11y_actions"
+actions=
+if grep -q verify_a11y_actions "$src/smoke_mac.m"; then
+    actions="AxAsked record_ax_action ax_offers verify_a11y_actions"
+    grep -q verify_a11y_selection "$src/smoke_mac.m" && actions="AxPlaces record_ax_place verify_a11y_selection $actions"
+fi
 python3 mrc.py "$src/smoke_mac.m" make_ax_node ax_parent_chain_acyclic verify_a11y_row_updates $actions verify_a11y_headless > "$out/upstream.inc"
 caret=; grep -q ui_mac_a11y_caret_moved "$src/ui_abi.h" && caret=-DHAS_CARET
 clang $f $caret $area -I"$out" -c rows.m -o "$out/rows.o"

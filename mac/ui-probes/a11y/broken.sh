@@ -47,6 +47,11 @@ if [ "$kind" != blood ]; then
     try "a control's own text is read twice" $h 'return owner_named && ui_ax_can_press(owner)' 'return false && owner_named && ui_ax_can_press(owner)' "$run" "$hit"
     try "a selected tab reads as off" $h 'n->role == UI_A11Y_ROLE_TAB ? UI_A11Y_FLAG_SELECTED : ' '' "$run" "$hit"
     try "a secret field's caret is told of" $m 'el.roleRaw != UI_A11Y_ROLE_TEXT_FIELD) return false;  // not' 'false) return false;  // not' "$run" "$hit"
+    try "a secret field takes a caret" $m '    return self.roleRaw == UI_A11Y_ROLE_TEXT_FIELD && [self takesActions]' '    return is_field_role(self.roleRaw) && [self takesActions]' "sed -i 's/ | UI_A11Y_FLAG_SECURE)) == 0u/)) == 0u/' $m; $run" "$hit"
+    try "a field without the focus is not asked to take it" $m '    if (!self.isAccessibilityFocused) [st emitAction:UI_A11Y_ACT_FOCUS nodeId:self.nodeId];
+' '' "$run" "$hit"
+    try "a selection past the end is sent as it is" $h '    if (place > units) place = units;
+' '' "sed -i 's/(range.length < left ? range.length : left)/range.length/' $m; $run" "$hit"
     s=pkg/ui/mac/shell_mac.m hit='input method: .* [1-9][0-9]* wrong'
     try "the input method learns where a secret's caret is" $s '    if (s->ime_cursor.active == UI_IME_SECURE) {
         *out' '    if (false) {
@@ -93,6 +98,22 @@ fn secret_editor_declare' "$ime" "$hit"
     try "a pressable row has no name" $a 'role is .Button | .ListItem | .Link' 'role is .Button | .Link' "$reach" "$hit"
     try "a declared text field stays without a role" $a '        8u32 => .Some(.TextField)
 ' '' "$reach" "$hit"
+    f=pkg/ui/slab/field.blood res="blood test pkg/ui/secret_residue_tests.blood"
+    try "a secret field's caret goes where a reader says" $f 'if f.id != id || f.secret is .Some(_) { return .None }' 'if f.id != id { return .None }' "$reach" "$hit"
+    try "so does that of a field marked secure" $f '    if is_secure_node(if w.staged { w.draft.decl } else { w.slab.v.decl }, f.node) { return .None }
+' '' "$reach" "$hit"
+    try "a reader's caret ends a composition" $f '    if w.eph.preedit is .Some(p) && p.field == id { return .None }
+    let was' '    let was' "$reach" "$hit"
+    try "a reader's place counts in the input method's part" $f 's.snap(s.byte_of(unit.to_u64()))' 's.snap(s.ime + unit.to_u64())' "$reach" "$hit"
+    try "a selection's end moves its start too" $f 'anchor: if extend { was.anchor } else { to }, caret: to })' 'anchor: to, caret: to })' "$reach" "$hit"
+    try "a jump far away in a note is not told" pkg/ui/window/core.blood '(other_part || was.sel_start' '(was.sel_start' "$ime" "$hit"
+    try "a new note leaves a copy of its text" pkg/ui/rich.blood 'let bytes: [u8] = text' 'let bytes = std.bytes.of_str(text)' "$res" "$hit"
+    try "a message to the host is freed with its words" pkg/ui/window/areas.blood '    std.crypto.Wipe.wipe_in_place(mut next)
+' '' "$res" "$hit"
+    try "what is typed or pasted is freed unwiped" pkg/ui/step.blood '                    std.text.zeroize(mut pending.change.text)
+                    if begun {
+                        d.phase = .AfterEditDraw' '                    if begun {
+                        d.phase = .AfterEditDraw' "$res" "$hit"
     try "a list scrolls one row short" $r 'l.scroll_to(end.saturating_sub(l.view))' 'l.scroll_to(top.saturating_sub(l.view))' "$reach" "$hit"
     try "no room for the focus ring" $r 'REVEAL_MARGIN: f32 = 4.0' 'REVEAL_MARGIN: f32 = 0.0' "$reach" "$hit"
     try "the kit's slider ignores a screen reader" pkg/ui/step.blood 'if slot is .None && act == ui.ACT_INCREMENT { slot = ui.owned_slot(w, id, 0u16, .Some(.Up)) }' '' "$reach" "$hit"
