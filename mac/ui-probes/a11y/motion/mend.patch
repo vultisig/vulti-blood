@@ -1,0 +1,60 @@
+diff --git a/pkg/ui/pages.blood b/pkg/ui/pages.blood
+index 8f7bd6b5..dd91f193 100644
+--- a/pkg/ui/pages.blood
++++ b/pkg/ui/pages.blood
+@@ -76,6 +76,8 @@ pub fn View.sheet<Msg: std.Clone>(mut v: ui.View<Msg>, name: str, key: str, s: u
+         })
+         v.stack("dim", ui.Box { style: dim, w: .Fill, h: .Fill }, |mut v| {})
+         if on_dismiss is .Some(m) { v.on_click(m.clone()) }
++        // For a screen reader the shade is nothing: it would be a button as large as the window, without a name.
++        v.decorative()
+         // A click on the sheet stays with the sheet.
+         let card = v.style(ui.Style { overlay: true, blocks_input: true, ..v.decl.styles[s.style.raw.to_u64()] })
+         v.col("mid", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }, |mut v| {
+@@ -84,6 +86,7 @@ pub fn View.sheet<Msg: std.Clone>(mut v: ui.View<Msg>, name: str, key: str, s: u
+                     node: 0u32, place, dy: s.rise, scale: s.scale
+                     enter: .Curve(s.enter), leave: .Curve(s.leave)
+                 })
++                v.describe_dialog()
+                 body(mut v)
+             })
+         })
+@@ -141,8 +144,9 @@ pub fn View.swap<Msg>(mut v: ui.View<Msg>, name: str, key: str, s: ui.Swap, body
+ }
+ 
+ /// `text` in the font of `style`, of which each character that changes rolls over: a one-time code, a
+-/// price. Use figures of one width. A screen reader is told the characters one by one: give the parent
+-/// the whole with [[View.describe]].
++/// price. Use figures of one width. A screen reader is told the characters one by one, and one that
++/// rolls is missing at first: put it in a box of its own with [[View.describe_combined]] and the whole text in
++/// [[View.describe_name]].
+ pub fn View.rolling<Msg>(mut v: ui.View<Msg>, name: str, text: str, style: ui.StyleId) {
+     v.row(name, ui.Box { w: .Hug, h: .Hug }, |mut v| {
+         for i in 0u64..text.len() {
+diff --git a/pkg/ui/routing/projection.blood b/pkg/ui/routing/projection.blood
+index 7b94d590..d2360040 100644
+--- a/pkg/ui/routing/projection.blood
++++ b/pkg/ui/routing/projection.blood
+@@ -939,16 +939,18 @@ fn ring_visible(d: Decl, s: Shown, focus: ui.Id) -> bool {
+     !button_covered(d, s, i, at)
+ }
+ 
+-/// Returns `Some(node)` when `focus` is a live, enabled, unclipped, non-occluded focusable node
+-/// currently hidden only by zero alpha (for example on the first frame of `fade_enter`).
++/// Returns `Some(node)` when `focus` is a live, enabled, non-occluded focusable node hidden only by zero
++/// alpha (as on the first frame of `fade_enter`) or by lying outside its clip (as a page that comes from
++/// the side). The caller asks whether it is on its way in.
+ @budget(max_heap_allocs: 0)
+ fn focus_zero_alpha_node(d: Decl, s: Shown, focus: ui.Id) -> Option<u64> {
+     let .Some(node) = d.find(focus) else { return .None }
+     let i = node.to_u64()
+-    if !is_clickable(d, i, d.kind[i]) || s.alpha[i] != 0.0 { return .None }
++    if !is_clickable(d, i, d.kind[i]) { return .None }
+     if has_any_disabled(d) && is_disabled_node(d, i) { return .None }
+     let at = clip_to(s.clip[i], s.presented[i])
+-    if !(at.w > 0.0 && at.h > 0.0) || button_covered(d, s, i, at) { return .None }
++    if !(at.w > 0.0 && at.h > 0.0) { return .Some(i) }
++    if s.alpha[i] != 0.0 || button_covered(d, s, i, at) { return .None }
+     .Some(i)
+ }
+ 
