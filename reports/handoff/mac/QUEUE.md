@@ -834,6 +834,12 @@ fields, button placement and icons first: the screens' authors mend from the fil
 `mended at <hash>`. What is already agreed as a difference is in `reports/ui/visual-differences.md`: mark those lines,
 do not drop them. Rerun a screen only when its owner names a hash.
 
+**87. The library with the log kept as bytes (2026-12-27).** Branch `vulti-wip/packed-log` at `ede56c9a` (or main
+once D's gate has landed it; no patches): `mac/blood-ffi/build.sh`, then `speed.sh` whole, three runs, and
+`speed memory rust|blood` as in speed-mac-5. Wanted: the four memory columns (and say whether they follow "in use" or
+"held"), `EntryIndex.init`, `entryIndex` of the new list, first reconcile, one save. Linux says in use at 10,000:
+at rest Rust 107, main 112, branch 82 MB, at no cost in time.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
