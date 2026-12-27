@@ -13,4 +13,8 @@ for f in ('shell_takes_secret', 'inbox_push_core_locked', 'inbox_push_locked', '
 # Not there before the mend.
 for f in ('count_key_hold', 'match_key_hold', 'match_key_due', 'pump_mask'): out += fn(f, False)
 out += fn('blood_ui_poll_impl').replace('@autoreleasepool {', '{').replace('__strong ', '')
-print(out)
+# The keys of a secret field, from the header beside it.
+s = open(sys.argv[1].replace('shell_mac.m', 'secret_mac.h')).read()
+keys = one(r'^enum \{ MAC_KEY_UNITS[^\n]*$') + one(r'^static UInt32 g_secure_dead[^\n]*$') + one(r'^static void mac_secure_dead_reset[^\n]*$')
+for f in ('mac_secure_translate', 'mac_same_units', 'mac_secure_key_has_text', 'mac_secure_text_key', 'mac_units_utf8', 'mac_secure_key_utf8', 'mac_secure_own_text'): keys += fn(f)
+print(keys + out)

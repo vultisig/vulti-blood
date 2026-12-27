@@ -1,6 +1,7 @@
 # For the Mac agent: secure field, shown secrets, concealed copies (topic secure)
 
-Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` and `vulti/ui-a11y` are merged into it. **Nothing here has run on a Mac.** On Linux the
+Blood's toolkit on the branch `vulti/ui-secure` of vultisig/blood; `vulti/ui-all` and `vulti/ui-a11y` are merged into it. **Step 2 ran on a Mac on 2026-12-27** (`secure-mac.md`): 44 of 44 with one line of the script
+mended, which is now in it; the search found one copy of a revealed password, so the kerning stays. Not run there: what came after `be6544f2` (part 4, step 13, and the key text below), and part 3. On Linux the
 Blood side compiles for arm64 macOS. Of the Objective-C, `a11y_mac.m` ran over a stand-in for AppKit, `secret_mac.h` passed clang's syntax check against hand-made
 declarations, and `shell_mac.m` was compared with the version before by the errors that a missing SDK gives. `shell_mac.m`'s event pump ran over the
 same stand-in with several keys waiting (`linux.sh keys`). Of the newest change but one (a revealed field is shaped as
@@ -98,9 +99,19 @@ sudo ./left <pid> "<path of its program>" < texts
 - Search three times: open, 2 seconds after Lock, 25 seconds after. The first must find all three texts, or the search is not working.
 - Then the Blood app's window the same way. Send both tables. There is no target for the Swift: its numbers say what "at least as good" means.
 
+## 5. Texts from programs that type for a person
+
+A secret field looked only at an event's key code, so a program that posts texts under key code 0 gave a row of `a` (`screens-mac.md`, finding 3). Now the event's text counts where it is not what
+the key types. `probe.sh check` has two new lines for it, "typed by a program, with no key codes" and "typed by a program: the one copy": 46 in all.
+
+- Please also post as `screens-mac/drv.m` does (`type`), into the password of the app or the probe: the field must hold the text, not twelve `a`.
+- And beside it, the same events into an `NSSecureTextField`, if you have one at hand: that it inserts the text is known from how AppKit works, it was not looked at.
+- With a person: a password manager's "type" command, dead keys by hand (Option+E, E), and one layout that is not Latin.
+
 ## Known limits
 
-- The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for.
+- The system's own copies cannot be wiped: the key event, the pasteboard server's copy, single glyphs in the text caches, a string that VoiceOver asked for, and the text of an event that a program
+  posted: a text of several characters at once is a string of the system's, one a key is not.
 - Memory is wiped, not locked. It can be written to the swap file, which macOS encrypts.
 - When the app leaves its loop for more than 240 turns with a change of focus still due, keys come again, one a turn, past the input method: plain letters, no composition.
 - A revealed field is one shaped line. The strings made for Core Text are wiped when they are freed; what Core Text allocates for itself while it shapes is freed unwiped, and

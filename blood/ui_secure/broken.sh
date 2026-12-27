@@ -110,6 +110,14 @@ keys() { # name, file, perl expression
     else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
 }
 P=pkg/ui/mac/shell_mac.m H=pkg/ui/ui_key_hold.h
+Y=pkg/ui/mac/secret_mac.h
+keys key-code-alone       $P 's/if \(mac_secure_key_has_text\(e, named\) && /if (false \&\& /'
+keys text-always-wins     $Y 's/    bool own = [^\n]*/    bool own = true;/'
+keys old-accent-stays     $P 's/(\(meant = mac_secure_text_key\(e\)\) == 0\) \{\n) *mac_secure_dead_reset\(\);\n/$1/'
+keys only-the-first-part  $P 's/for \(NSUInteger at = 0u; mac_secure_own_text\(e, &at, typed, &typed_len\);\) \{/for (NSUInteger at = 0u; at == 0u \&\& mac_secure_own_text(e, \&at, typed, \&typed_len);) {/'
+keys cut-through-a-pair   $Y 's/ n--; \/\/ Not through a pair\./ {}/'
+keys return-is-no-key     $Y 's/return c == 13u [^\n]*/return 0;/'
+keys named-keys-win       $Y 's/    if \(named != 0 && named != . .\) return [^\n]*/    if (named != 0) return false;/'
 keys nothing-waits        $P 's/    if \(event_moves_focus\(ev\.kind\)\) ui_key_hold_begin[^\n]*\n//'
 keys keys-do-not-wait     $P 's/ case UI_INBOX_EV_KEY: case UI_INBOX_EV_TEXT:/ case 99u:/'
 keys typed-text-no-wait   $P 's/ case UI_EV_COMMIT: case UI_EV_SELECT:/ case UI_EV_SELECT:/'

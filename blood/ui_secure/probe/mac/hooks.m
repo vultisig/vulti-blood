@@ -23,7 +23,22 @@ static void press(int code, NSEventModifierFlags f, NSString *chars) {
             charactersIgnoringModifiers:chars isARepeat:NO keyCode:(unsigned short)code] atStart:NO];
 }
 
-// The key that types `c` on the layout in use; the secure field looks at the key, not at the text.
+// As programs type for a person: a system event with key code 0 and the text set by hand.
+static void foreign(UniChar c) {
+    for (int down = 1; down >= 0; down--) {
+        CGEventRef e = CGEventCreateKeyboardEvent(NULL, 0, down);
+        CGEventSetFlags(e, 0);
+        CGEventKeyboardSetUnicodeString(e, 1, &c);
+        NSEvent *n = [NSEvent eventWithCGEvent:e];
+        // An event made here belongs to no window: the same one again, for the front window, with what AppKit reads in it.
+        [NSApp postEvent:[NSEvent keyEventWithType:n.type location:NSZeroPoint modifierFlags:n.modifierFlags timestamp:n.timestamp
+            windowNumber:front().windowNumber context:nil characters:n.characters charactersIgnoringModifiers:n.charactersIgnoringModifiers
+            isARepeat:NO keyCode:n.keyCode] atStart:NO];
+        CFRelease(e);
+    }
+}
+
+// The key that types `c` on the layout in use.
 static bool key_for(UniChar c, int *code, NSEventModifierFlags *f) {
     TISInputSourceRef src = TISCopyCurrentKeyboardLayoutInputSource();
     CFDataRef d = src ? TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) : NULL;
@@ -70,6 +85,8 @@ static void run(NSArray<NSString *> *a) {
         for (NSUInteger i = 0; i < arg.length; i++) type([arg characterAtIndex:i]);
     } else if ([c isEqual:@"secret"]) {
         for (size_t i = 0; i < g_masked_len; i++) type(g_masked[i] ^ VB_MASK);
+    } else if ([c isEqual:@"foreign"]) {
+        for (size_t i = 0; i < g_masked_len; i++) foreign(g_masked[i] ^ VB_MASK);
     } else if ([c isEqual:@"flood"]) { // From Name: 300 letters at once and a Tab, for the time until the Tab has worked.
         for (int i = 0; i < 300; i++) type('x');
         press(kVK_Tab, 0, @"\t");

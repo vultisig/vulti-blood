@@ -93,11 +93,15 @@ check() {
 
     # One key is taken for each turn of the loop: what a program's fast typing costs.
     "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ flood; sleep 3; echo "     $(last)"; want "300 letters at once arrive, and the Tab behind them" 'flood: 300 letters in' "$(last)"
-    want "all 300 are there" 'x{300}([^x]|$)' "$(tree)"
+    want "all 300 are there" '(^|[^x])x{150}x{150}([^x]|$)' "$(tree)"
 
     # A Tab and the text in one go, as a password manager types them: all in the queue before the first is handled.
     "$out/ax" "$pid" focus:AXTextField >/dev/null; sleep 0.5; do_ cmd a; do_ delete; do_ burst; holds "typed right behind a Tab" 16 16
     do_ scan; want "typed right behind a Tab: the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
+
+    # From a program that types for the person: the text in the event, the key code always 0.
+    do_ cmd a; do_ delete; do_ foreign; holds "typed by a program, with no key codes" 16 16
+    do_ scan; want "typed by a program: the one copy" 'UTF-8 9, UTF-16 0' "$(last)"
 
     do_ cmd 2; b=$("$out/look" board $board)
     want "the copy is there, whole" 'board: 16 characters' "$b"
