@@ -2,11 +2,12 @@
 
 2026-12-27, for decision 64. **Unaudited; nothing ships; no protocol code is written yet.** READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
 
-## State of this survey: not complete
+## State of this survey: the QUIC is decided, four repositories are not read
 
 - anomalyco/blood is READ: v0.0.25, `dev` at eec87c7c, 469 branches by name, issues and pull requests by title, four pull requests' code.
-- **Four outside repositories that matter most are METADATA only.** Read access was refused to this session on 27 December, and they were not fetched another way. Their rows have no verdict.
-- None of the Blood code below was run here. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
+- `deepso7/bquic` is READ at fe89e484 (27 December), after the user allowed it.
+- **METADATA only**, as this session has no leave to read them: `DwieDave/biroh`, which the coordinating session says the owner named, `DwieDave/bquic`, `CapacityLove/blood-net`, `tomharmon/biroh`. Not fetched another way.
+- None of the Blood code below was run here; `deepso7/bquic` was typechecked. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
 - GitHub's search does not know Blood as a language. Found by topic (1,043 repositories, one word list over them), by name and by code search. A project with neither topic nor telling words is missed.
 
 ## Answer so far
@@ -14,7 +15,7 @@
 1. **Upstream has no QUIC in Blood**, neither released nor on `dev`. `pkg/quic` is a C layer over ngtcp2 and OpenSSL. No issue asks for one in Blood.
 2. **Upstream has written TLS for QUIC in Blood and not merged it**: `pkg/tls/quic.blood`, 900 lines, on the branch `bn/pr10-tls`. It is the best find that could be read: both roles, client certificates, secrets per level.
 3. **Raw public keys (RFC 7250) exist nowhere upstream**, and no issue or pull request asks for them by name.
-4. **Others have written QUIC in Blood**, and one repository calls itself "iroh written in blood". **Read these before 6,000 to 9,000 lines are begun**: they decide the largest item of the plan.
+4. **`deepso7/bquic` is a whole QUIC v1 in Blood, MIT, with no C in its engine. Adapt it**: it takes the place of the 6,000 to 9,000 lines the plan had for a QUIC of our own. It has no raw public keys, no client certificates, no post-quantum group and one path only; those are ours to add.
 
 ## Upstream, READ
 
@@ -23,7 +24,7 @@ Licence MIT throughout. "Early pre-alpha and unaudited", in its own words.
 | Find | State | Lines, tests | Constant time | Verdict |
 |---|---|---|---|---|
 | `pkg/tls` | released | 14,526; 530 tests | upstream checks parts by BINSEC and ctgrind; its README lists the gaps | **have it**: `blood/net/tls` is v0.0.23 with our patch |
-| `pkg/tls/quic.blood`, `QuicTlsSession` (PR 3141, closed; one commit, 8dfda551c, on `bn/pr10-tls`) | not merged; the QUIC part is not in the titles of the pieces it was split into | 900; 13 tests beside it, 632 lines, client certificates included | no claim found | **adapt**, see below |
+| `pkg/tls/quic.blood`, `QuicTlsSession` (PR 3141, closed; one commit, 8dfda551c, on `bn/pr10-tls`) | not merged; the QUIC part is not in the titles of the pieces it was split into | 900; 13 tests beside it, 632 lines, client certificates included | no claim found | **second choice** after `bquic.tls`, below; kept for its client-certificate states |
 | TLS 1.3 client certificates (PR 4854, open) | not merged | about 2,000 added; 22 tests, 945 lines | no claim found | **adapt**: the later form of the same author's work. Take its server states, not its X.509 |
 | X25519MLKEM768 in `pkg/tls` (PR 2494, open) | not merged | 579 for ML-KEM; about 1,400 added in all | written without secret branches, it says; no tool run named | **adapt the server's half**; `blood/net/tls` has the client's only. Keep our `blood/mlkem` |
 | ML-KEM-768 in `std.crypto` (PR 2605, open) | not merged | 861; 261 of tests | "in none of BINSEC/Rel, ctgrind", its README | **leave**: ours is compared with libcrux and in use. Go to upstream's once merged and checked |
@@ -54,26 +55,57 @@ Two things to change if it is taken:
 Not wanted in what ships. It would save QUIC and its TLS (7,000 to 10,500 lines by `plan.md`): `../upstream.md` section 8 has raw keys working in a probe of 29 lines of C and puts the whole at 300 to 500 lines.
 It costs two foreign C libraries to build, ship and update on every platform. ngtcp2 also has no part of iroh's multipath or NAT traversal that we know of, so stage 2 would have no base.
 
-## Outside repositories
+## `deepso7/bquic`, READ
 
-| Repository | METADATA | What to find out | Verdict |
-|---|---|---|---|
-| **`deepso7/bquic`** | MIT, pushed 27 Dec. By file names: connection, server and client handshake, transport parameters, TLS of its own, recorded clients, an interop and speed folder against ngtcp2 | loss recovery, congestion control, key update, wipes, whose cryptography | **open; first to read** |
-| `CapacityLove/blood-net` | MIT, 24 Dec: "QUIC, HTTP/3, WebTransport, WireGuard, SSH. No C, no FFI. Experimental, unaudited". GitHub counts it as Go | how much is Blood, tests | **open** |
-| `DwieDave/bquic` | MIT, 27 Dec: "QUIC in Blood. Pre-alpha". GitHub counts mostly C; it names ngtcp2 | whether there is a protocol of its own | **open** |
-| `tomharmon/biroh` | "iroh written in blood", 27 Dec. **No licence shown** | whether there is code | **open. Without a licence nothing may be copied**, only read |
-| `tomharmon/b2ppanda` | "p2panda in blood", no licence shown | | not needed |
-| `thevilledev/blood-pq` | MIT: ML-KEM, X-Wing | | **leave**: ours is in use |
-| `0xMassi/blood-tls`, `jamesward/blood-fetch`, `moxw/bloody-impersonate`, `ahmethacibalgil/blood-tls-client` | MIT; TLS clients for HTTPS | | **leave**: no server's half, no QUIC in their descriptions |
-| `intentic/intentic` | has files named `quic.blood`; one of its packages names ngtcp2 | | **leave** unless the first two fail |
+v0.2.0 and later, at fe89e484. "Experimental, unaudited, and not ready for production", in its own words. Upstream's parts in it are named in its `THIRD-PARTY-NOTICES.md`.
+
+| Part | Lines without tests | Tests | Verdict |
+|---|---:|---:|---|
+| `pkg/bquic`: packets, streams, loss, CUBIC, key update, address moves; no socket, clock or randomness inside | 9,595 | 495 | **adapt** |
+| `pkg/bquic/tls`: a TLS 1.3 handshake over CRYPTO bytes, on the public parts of upstream's `tls` | 3,268 | 79 | **adapt**, before upstream's `QuicTlsSession`: it is made for this engine and is the shape `../iroh-seam.md` asks for |
+| `pkg/bquic/io`: UDP client and server, four libc functions, no C code | 2,419 | 113 | **leave for stage 1**, which has a relay in UDP's place; look again for stage 2 |
+| `pkg/bquic/cores` | 131 | 4 | **leave** |
+| `interop`: against quinn, ngtcp2 and aioquic, with each datagram lost in turn | | | **take the idea**; our peer is iroh itself |
+
+**On our side of the compiler:** it pins Blood 0.0.20. In a copy, over `blood/net/tls` instead of upstream's `tls`, 0.0.23 refuses 4 definitions, 3 of them for want of the hybrid group. With 5 lines changed `blood check` passes (RAN; engine and TLS, without tests; nothing executed).
+
+| iroh needs (`../iroh-wire.md`) | There | To do |
+|---|---|---|
+| Both roles; a ClientHello over several Initials; 8-byte connection ids; ALPN required | yes; 64 KiB of CRYPTO held at most | |
+| Following key updates | yes | test beyond 999 packets, both ways |
+| Unknown transport parameters and grease | skipped, repeats refused | |
+| CUBIC, as iroh runs by default | yes | compare with noq on bad networks |
+| The server uses 1-RTT data only after the client's Finished | yes, the key is held back until then | |
+| Raw public keys, client certificate asked for and checked | **no**: X.509, the server's side alone | both sides; follow PR 4854 for the messages |
+| X25519MLKEM768 | **no** | from `tls/hybrid.blood` and `blood/mlkem`; the server's half is new |
+| No server name sent | **no**: a name is required | the expected key takes its place |
+| A relay where UDP was | addresses are `SocketAddr` | a made-up address for each peer, as iroh does itself |
+| Multipath, NAT traversal, moving as a client | **no**, one path; a client that tries other paths is not answered | stage 2, ours |
+| Tickets | has them, both sides | off: the app uses none |
+
+**Secrets:** the keys are in types that cannot be dropped, only wiped, and are filled in on the heap to leave no copy on the stack. It names one place where a copy may stay, P-256, which iroh does not need. To be measured all the same.
+**Constant time:** its one primitive of its own is upstream's bitsliced AES, changed to do 8 blocks at once for header protection. `../iroh-seam.md` wants our fork's function there: replace it, then see if the lost batching costs speed.
+**Speed:** its README puts it level with or ahead of quinn on most rows, on its author's machines. Not measured here.
+
+## Other outside repositories
+
+| Repository | METADATA | Verdict |
+|---|---|---|
+| `DwieDave/biroh` | "speaks the protocol of iroh 1.7.0", MIT, over its author's own `bquic` with OpenSSL: told by the coordinating session, **not checked here** | **open; first to read.** Of interest: the relay's client, hole punching for stage 2, its tests |
+| `DwieDave/bquic` | MIT; GitHub counts mostly C; it names ngtcp2 | **leave** as a transport, since what ships has no foreign C; to be confirmed if it is read |
+| `CapacityLove/blood-net` | MIT: "QUIC ... No C, no FFI" | **open**, no longer urgent |
+| `tomharmon/biroh` | "iroh written in blood". **No licence shown**: nothing could be copied | **leave** |
+| `thevilledev/blood-pq` | MIT: ML-KEM, X-Wing | **leave**: ours is in use |
+| `0xMassi/blood-tls`, `jamesward/blood-fetch`, `moxw/bloody-impersonate`, `ahmethacibalgil/blood-tls-client` | MIT; TLS clients for HTTPS | **leave**: no QUIC in their descriptions |
 
 ## Plan that follows, and what would change it
 
 | Part | Base | New lines, estimate |
 |---|---|---|
 | Relay client | upstream's WebSocket frames, `blake3_derive_key`, `blood/net/secure` | 400 to 500 |
-| TLS for QUIC | as `../iroh-seam.md` has it: a handshake of iroh's own under `blood/net/iroh/`, over the public parts of `blood/net/tls`, which stays as it is. Its states and messages after `QuicTlsSession`, PR 4854 and PR 2494's server's half | 1,000 to 1,500, as `plan.md` has it; less if upstream's code can be moved over whole |
-| QUIC v1 | **undecided**: an outside port if it holds, else ours after noq's | 1,000 to 2,000 around a port; 6,000 to 9,000 without |
+| TLS for QUIC | `bquic.tls`, moved to `blood/net/iroh/`, over `blood/net/tls`, which stays as it is; raw keys on both sides, the client's certificate, the hybrid group | 600 to 1,000 |
+| QUIC v1 | `bquic`'s engine, 9,595 lines taken over with its licence and upstream's | 200 to 500 for stage 1 |
+| Stage 2 | multipath and NAT traversal in that engine | not estimated before `DwieDave/biroh` is read |
 
 The seam that `../iroh-seam.md` proposes is accepted as it stands.
 
@@ -86,6 +118,7 @@ The seam that `../iroh-seam.md` proposes is accepted as it stands.
 
 | What | From | SHA-256 |
 |---|---|---|
+| deepso7/bquic, source | GitHub, commit fe89e48440800beaf375b17074bf560dd1ab2761 | by the commit |
 | iroh 1.7.0 and its crates | crates.io, `--locked` | by `checks/net/iroh/Cargo.lock` |
 | iroh-relay 1.7.0 | static.crates.io | `36c6094088fb626a7019c419a4fff6ee53d99aeab06146d3df173ec2c5e962aa`, as in the lock file |
 | Blood 0.0.23, linux-x86_64 | upstream's release | `22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a`, as in `plan.md` |
