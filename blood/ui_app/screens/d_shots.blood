@@ -1,0 +1,96 @@
+// The screenshots of the help's pages (HelpViews.swift 949 to 970), on the pictures of screens/pictures.blood: fetched from the site, made
+// pixels by the system, put into the window that shows the page. One for each window, and only while its page is on.
+namespace app.system
+
+const SHOT_WIDE: f32 = 280.0
+/// A screenshot of the site is 690 by 1500; twice the points it is drawn at, along its long side.
+const SHOT_SIDE: u64 = 1220
+/// None of the site's has half as many bytes.
+const SHOT_MOST: u64 = 4000000
+
+/// The address of the page's screenshot, in the light or the dark that is on.
+fn shot_of(s: app.App, p: Paper) -> Option<str> {
+    let .Subject { id } = p else { return .None }
+    let d = s.system.about.doc ?? { return .None }
+    for x in d.subjects { if x.id == id { let i = x.image ?? { return .None }; return app.help.address(if s.dark { i.dark } else { i.light }) } }
+    .None
+}
+
+/// After each message: what the pages that are on show, and nothing else.
+pub fn tend_shots(mut s: app.App) {
+    let n = s.path.len()
+    let here: Option<str> = if s.open.there() && n > 0 { if s.path[n - 1] is .System { page: .Help { paper } } { shot_of(s, paper) } else { .None } } else { .None }
+    let k = s.system.about.over.len()
+    let there: Option<str> = if s.system.about.window && k > 0 { shot_of(s, s.system.about.over[k - 1]) } else { .None }
+    if want_shot(mut s.system.about.main_shot, here) { ask_shot(mut s, here ?? "", false) }
+    if want_shot(mut s.system.about.window_shot, there) { ask_shot(mut s, there ?? "", true) }
+}
+
+/// True: it is to be fetched.
+fn want_shot(mut p: app.Pictures, url: Option<str>) -> bool {
+    let u = url ?? ""
+    let have: Vec<app.Shown> = []
+    for x in p.have { if x.key == u { have.push(x.clone()) } else { p.gone.push(x.id) } }
+    p.have = have
+    p.asked.retain { x => x == u }
+    p.none.retain { x => x == u }
+    p.fresh.retain { x => x.key == u }
+    if u.is_empty() || !p.have.is_empty() || !p.asked.is_empty() || !p.none.is_empty() || !p.fresh.is_empty() { return false }
+    p.asked.push(u.clone())
+    true
+}
+
+fn ask_shot(mut s: app.App, url: str, window: bool) { s.ask(.App, .Fetch { url: url.clone(), accept: "image/*", most: SHOT_MOST }, .System { wanted: .Shot { url: url.clone(), window } }) }
+
+/// The file, then its pixels. One that was left meanwhile is dropped; one that cannot be had takes no room.
+fn shot_came(mut s: app.App, url: str, window: bool, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    let wanted = if window { s.system.about.window_shot.asked.contains(url) } else { s.system.about.main_shot.asked.contains(url) }
+    if !wanted { app.host.wipe(move a); return }
+    match move a {
+        .Bytes { bytes } => { s.ask(.App, .Pixels { image: move bytes, side: SHOT_SIDE }, .System { wanted: .Shot { url: url.clone(), window } }); return }
+        .Pixels { pixels } => {
+            let p = move pixels
+            if p.width > 0 && p.height > 0 && p.width <= SHOT_SIDE && p.height <= SHOT_SIDE && p.rgba.len() == p.width * p.height * 4 {
+                let f = app.Fresh { key: url.clone(), w: p.width, h: p.height, rgba: p.rgba.clone() }
+                if window { s.system.about.window_shot.asked = []; s.system.about.window_shot.fresh.push(move f) } else { s.system.about.main_shot.asked = []; s.system.about.main_shot.fresh.push(move f) }
+                p.wipe()
+                return
+            }
+            p.wipe()
+        }
+        x => app.host.wipe(move x)
+    }
+    if window { s.system.about.window_shot.asked = []; s.system.about.window_shot.none.push(url.clone()) } else { s.system.about.main_shot.asked = []; s.system.about.main_shot.none.push(url.clone()) }
+}
+
+/// What waits goes into `w`, what nobody looks at out of it. True: one went in, so the window is to be drawn once more.
+pub fn shots_in(mut p: app.Pictures, mut w: ui.Window) -> bool needs { ui.WindowHost } {
+    for id in std.mem.replace(mut p.gone, []) { w.release_image(id) }
+    let new = false
+    loop {
+        let x = try { p.fresh.remove(0)? } catch { _ => return new }
+        shot_in(mut p, x.key, x.w, x.h, w.upload_image(x.rgba, x.w, x.h))
+        new = true
+    }
+}
+fn shot_in(mut p: app.Pictures, url: str, w: u64, h: u64, id: ui.ImageId) { if id.is_none() { p.none.push(url.clone()) } else { p.have.push(app.Shown { key: url.clone(), id, w: w.to_f32(), h: h.to_f32() }) } }
+
+/// The help window: its picture goes in; true when it is to be drawn once more. Closed, its copies went with it.
+pub fn help_shots(mut s: app.App, mut w: ui.Window) -> bool needs { ui.WindowHost } { shots_in(mut s.system.about.window_shot, mut w) }
+
+/// 280 wide at most and in the middle; until it is here, the clear place it will take.
+fn draw_shot(s: app.App, mut v: ui.View<app.Msg>, x: app.help.Subject, room: f32, window: bool, c: app.look.Ink) {
+    let i = x.image ?? { return }
+    let url = app.help.address(if s.dark { i.dark } else { i.light }) ?? { return }
+    let p = if window { s.system.about.window_shot } else { s.system.about.main_shot }
+    if p.none.contains(url) { return }
+    let wide = std.num.min(SHOT_WIDE, room)
+    v.row("shot", ui.Box { w: .Fill, justify: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        for h in p.have { if h.key == url {
+            v.image_styled("picture", ui.Size { w: wide, h: wide * h.h / h.w }, h.id, v.style(ui.Style { radius: 22.0, border_w: 1.0, border: .Some(c.line) }))
+            v.describe_image(i.alt)
+            return
+        } }
+        v.spacer("picture", .Fixed { pt: wide }, .Fixed { pt: wide * 1500.0 / 690.0 })
+    }
+}

@@ -15,7 +15,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 195-197 AutoFill | built, but not run on a Mac: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists), and the shell's class over it (`mac/ui-shell/extensions/AutoFill.m`, words and order from `core/fill_panel`, held to `screens/d_fill` in 29 states). The system's list is written after each rebuild of the quick store |
 | 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
-| 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
+| 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs with the site's screenshots (fetched when their page is on; no real one was), Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
 | 211 Known breaches | built: off until it is turned on; the first five hex digits of each password's SHA-1, once for each password, four at a time (HealthModel.swift 110-129, BreachCheck.swift 24-52); the request itself is the shell's `BreachRange`. No real request was sent |
 | 107-110 Notes | in part: a note on a page of its own, saved a second and a half after the last key, when it is left and at Lock; an empty one goes; the bar's twelve buttons and their keys; lists that go on; boxes, links; pictures from Photos, sealed among the files, deleted with the last note that shows them. The text is typed in a stand-in |
 | 214 On trial: iroh | not built: it is there only in a build with iroh in it, which this is not |
@@ -27,8 +27,8 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 
 | | Rows | Number |
 |---|---|---|
-| Built | 175-188, 190-196, 198-205, 211, 213, 215, 218, 220, 221 | 35 |
-| In part | 107-110, 189, 197, 206, 207, 216, 217, 219 | 11 |
+| Built | 175-188, 190-196, 198-205, 211, 213, 215-218, 220, 221 | 37 |
+| In part | 107-110, 189, 197, 206, 207, 219 | 9 |
 | Not begun | 214 | 1 |
 
 | In part | What it lacks |
@@ -37,7 +37,6 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 189 A one-time code in the page | a code in two halves with no vault open, and a member's code: the ask to the other device and to the owner, and their answers |
 | 197 A one-time code by AutoFill | the half that AutoFill leaves (`app.fill.take_pieces`) is sent to nobody yet, so nothing comes back; and Get and AutoFill do not find such a code while locked, since `quick.bin` has no halves |
 | 206, 207 A bot's logins | all but the way: no session with a member is there to carry the asks and the grants (group C, 151 to 157) |
-| 216, 217 The help window, Docs | the screenshots |
 | 219 Eleven languages | the menus' standard words are provisional in ten languages, one text is in English alone |
 
 214, iroh, is there only in a build with iroh in it, and is left out on purpose.

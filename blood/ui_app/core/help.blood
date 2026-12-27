@@ -10,7 +10,9 @@ pub const MOST: u64 = 2000000
 const KEPT: str = "help.json"
 
 pub enum Block { Heading { text: str }, Para { text: str }, List { items: Vec<str>, numbered: bool }, Table { head: Vec<str>, rows: Vec<Vec<str>> } }
-pub struct Subject { id: str, group: str, title: str, desc: str, use_: Vec<Block>, tech: Vec<Block> }
+/// A page's screenshot: where it is, in the light and in the dark, and what a reader says of it.
+pub struct Screenshot { light: str, dark: str, alt: str }
+pub struct Subject { id: str, group: str, title: str, desc: str, use_: Vec<Block>, image: Option<Screenshot>, tech: Vec<Block> }
 pub struct Leaf { title: str, intro: Vec<str>, updated: str, note: str, body: Vec<Block> }
 pub struct Doc { intro: str, subjects: Vec<Subject>, privacy: Leaf, terms: Leaf }
 
@@ -52,6 +54,20 @@ fn leaf(v: key_shares.sjson.Val) -> Option<Leaf> {
     .Some(Leaf { title: v.get("title")?.own()?, intro: words(v.get("intro")?)?, updated: v.get("updated")?.own()?, note, body: blocks(v.get("body")?)? })
 }
 
+/// None: it is not whole. `.Some(.None)`: the page has none.
+fn screenshot(v: Option<key_shares.sjson.Val>) -> Option<Option<Screenshot>> {
+    let x = v ?? { return .Some(.None) }
+    if x.is_null() { return .Some(.None) }
+    .Some(.Some(Screenshot { light: x.get("light")?.own()?, dark: x.get("dark")?.own()?, alt: x.get("alt")?.own()? }))
+}
+
+/// Where a screenshot is fetched: beside the help's own file, or at an https address of its own.
+pub fn address(path: str) -> Option<str> {
+    if path.starts_with("https://") { return .Some(path.clone()) }
+    if path.is_empty() || path.contains("://") || path.starts_with("//") { return .None }
+    .Some(if path.starts_with("/") { "https://vulti.org$path" } else { "https://vulti.org/$path" })
+}
+
 /// None: another version, or not whole.
 pub fn read(b: [u8]) -> Option<Doc> {
     if b.len() >= MOST { return .None }
@@ -64,7 +80,7 @@ pub fn read(b: [u8]) -> Option<Doc> {
     let subjects: Vec<Subject> = []
     let it = list.elems()
     while it.next(list) is .Some(t) {
-        subjects.push(Subject { id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?, desc: t.get("desc")?.own()?, use_: blocks(t.get("use")?)?, tech: blocks(t.get("tech")?)? })
+        subjects.push(Subject { id: t.get("id")?.own()?, group: t.get("group")?.own()?, title: t.get("title")?.own()?, desc: t.get("desc")?.own()?, use_: blocks(t.get("use")?)?, image: screenshot(t.get("image"))?, tech: blocks(t.get("tech")?)? })
     }
     .Some(Doc { intro: docs.get("intro")?.own()?, subjects, privacy: leaf(r.get("privacy")?)?, terms: leaf(r.get("terms")?)? })
 }

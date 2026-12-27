@@ -200,6 +200,10 @@ notes: any address opens~app/core/note_text.blood~/^pub fn openable/,/^}/s/^    
 notes: a picture another note shows goes~app/screens/d_note.blood~s/if used.contains(id) { continue }//~a note's pictures
 notes: pictures outlive their note~app/screens/d_note.blood~/^fn gone_with_note/,/^}/s/if !is_note(e) { return \[\] }/return []/~a note's pictures
 notes: a list does not go on~app/screens/d_note.blood~s/app.note_text.newline(n.text, at) ?? //~a new note: typed
+help: a screenshot from any address~app/core/help.blood~s/path.is_empty() || path.contains(":\/\/") || path.starts_with("\/\/")/path.is_empty()/~a screenshot's address
+help: the light's screenshot in the dark~app/screens/d_shots.blood~s/if s.dark { i.dark } else { i.light }/i.light/~the help's screenshot
+help: room for a screenshot that did not come~app/screens/d_shots.blood~s/^    if p.none.contains(url) { return }$//~the help's screenshot
+help: a screenshot stays when its page is left~app/screens/d_shots.blood~s/else { p.gone.push(x.id) }/else { have.push(x.clone()) }/~the help's screenshot
 activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty() { try/if notes.len() > 99 { try/~an unlock with another device is noted
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
