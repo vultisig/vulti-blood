@@ -1,0 +1,8 @@
+# needs clang 23: UNTESTED here
+compiler/asm/ffi_handle_ptr_tests.blood | compiler.native HandlePtr stages in scratch across errno failure, success writeback, and null traps
+compiler/asm/native_tests.blood | compiler.NativeCode.check_call interns file:line cstrings on dev_x64 and dev_arm64 and falls back when absent
+compiler/asm/native_tests.blood | compiler.native Unit Eq/Ne executes against dirty stack and nonzero callee return register
+compiler/asm/native_tests.blood | compiler.native backend masks bool ABI lanes to bit 0 without masking Option or word aggregates
+compiler/asm/native_tests.blood | compiler.native buf_slice: empty sentinel, live offset, traps, alias, and FFI SlicePtr on Linux x86-64
+compiler/asm/native_tests.blood | compiler.native fill: zero-length owned ArenaAllocSlice skips arena_space and drop-node allocation
+compiler/asm/native_tests.blood | compiler.native x64: closures, drop_slice, and FFI address emit GotPcRel, never Abs64 in .text

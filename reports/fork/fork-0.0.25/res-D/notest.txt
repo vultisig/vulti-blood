@@ -1,0 +1,3 @@
+# no test for this machine (rc 2)
+compiler/asm/lower_x64_trap_tests.blood
+compiler/asm/obj_elf64_tests.blood
