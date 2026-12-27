@@ -7,7 +7,7 @@ pub const MORE: [(str, str, str); 36] = [
     ("a share code", "C", "share"), ("Share with a person", "C", "share"), ("sharing under way", "C", "share"), ("shared", "C", "share"), ("files that come", "C", "share"), ("a device refreshes its key", "C", "adding"), ("Export every password", "C", "backup"), ("a CSV was saved", "C", "backup"), ("Leave shared logins", "C", "with_me"), ("the list, with me", "C", "with_me")
 ]
 
-fn eye(mut w: app.walk.Walk, what: app.Scan) { w.s.items.eye.to = .Form { what }; w.s.items.eye.shows = true }
+fn eye(mut w: app.walk.Walk, what: app.Scan) { w.s.items.eye.to = .Form { what } }
 fn export(mut w: app.walk.Walk) {
     w.s.system.export.joined = [(1, "Mac A")]
     w.s.system.export.stored.roster = [(1, []), (2, [])]
@@ -58,7 +58,7 @@ pub fn bring(mut w: app.walk.Walk, name: str, login: str) -> str needs { app.dev
             w.s.path = [.Entry { id: login.clone() }]
             let why = w.press("Edit")
             eye(mut w, .Setup)
-            if name.contains("no leave") { w.s.items.eye.no = .NotAllowed; w.s.items.eye.shows = false }
+            if name.contains("no leave") { w.s.items.eye.no = .NotAllowed }
             if name.contains("passkey") { w.s.items.eye.passkey = true }
             return why
         }

@@ -115,9 +115,9 @@ fn scan_open(mut s: App, what: Scan) {
     eye_open(mut s, .Form { what })
 }
 
-/// The camera's picture on black, or why there is none; `name` for who cannot see it. The Mac's view lies over all that is
+/// The camera's picture on black, or why there is none. It has no name: the heading over it says what it is for, and would be read twice. The Mac's view lies over all that is
 /// drawn, in a sheet too.
-fn draw_eye(s: App, mut v: ui.View<Msg>, name: str, w: f32, h: f32, radius: f32) {
+fn draw_eye(s: App, mut v: ui.View<Msg>, w: f32, h: f32, radius: f32) {
     let e = s.items.eye
     let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
     v.stack("camera", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 1.0)), radius }), w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
@@ -138,7 +138,6 @@ fn draw_eye(s: App, mut v: ui.View<Msg>, name: str, w: f32, h: f32, radius: f32)
                 v.col("note", ui.Box { pad: ui.Insets.xy(28.0, 12.0), w: .Fill }) { mut v => app.look.middle(mut v, "t", s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti."), app.look.BODY, ui.FACE_REGULAR, white) }
             }
             v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
-            v.describe_name(name)
         }
     }
 }
@@ -163,7 +162,7 @@ fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
             app.look.middle(mut v, "title", title, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
             v.describe_heading()
             app.look.middle(mut v, "under", if bad { note.clone() } else { under }, app.look.BODY, ui.FACE_REGULAR, if bad { c.error } else { c.soft })
-            draw_eye(s, mut v, title, w, w * 0.75, 12.0)
+            draw_eye(s, mut v, w, w * 0.75, 12.0)
             // Side by side where they fit.
             if w >= 360.0 { v.row("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
             else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }

@@ -21,7 +21,6 @@ The older 83 screens, A's grouped column among them, had one fault, a known one.
 | Who | Where | What | How |
 |---|---|---|---|
 | **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | known |
-| **B** | the camera's sheet, 4 screens, `camera.blood` `draw_eye` | the picture is called by the sheet's title, so the title is read twice | leave the name out, or call it "Camera" (a new word). **The helper's Scan page has the same** |
 | **B** | a note's menu | "Show in decoy" is not there (NoteEditor 1230) | comes with the branch `helper/decoy` |
 | **C** | Settings, `devices.blood` 49 | a device's row is a group with a value and no name | `v.describe_combined()` and `v.describe_name("${d.name}, $when")`, as `joining.blood` has it |
 | **D** | Settings, `d_cosign.blood` 75 | a co-signer's row: the same | the same |
