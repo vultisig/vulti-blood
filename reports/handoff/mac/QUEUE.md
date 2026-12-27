@@ -633,6 +633,14 @@ anywhere.
     `reports/handoff/mac/ui/shell.md` section 11 (bundle size by part,
     the app's own questions before the window, row 5a in five
     languages after the shell's push; I say when).
+67. **A window that locks while covered or minimised (secure's
+    worry; not new with motion)**: `reports/handoff/mac/ui/secure.md`
+    part 10: does the window show its last picture for a moment when
+    it comes back (Mission Control, the Dock's preview, un-minimising,
+    the app switcher)? With a test vault, a revealed made-up password
+    on screen before the lock. Pictures of each moment. Entry 65 (the
+    motion) WAITS for a mend from render (the lock bare without
+    forget_drawn too): I give the new hash.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
