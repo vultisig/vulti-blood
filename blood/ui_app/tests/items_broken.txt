@@ -157,3 +157,10 @@ camera: Escape closes the form with it~app/state.blood~s/if s.items.eye.sheet().
 phone: its photos are taken by a locked vault~app/screens/pictures.blood~s/let on = s.open.there() \&\& s.window/let on = s.window/~a photo from the person's iPhone
 phone: one opens over the sheet that is up~app/screens/pictures.blood~s/ || s.sheet != .None || s.items.picking/ || s.items.picking/~a photo from the person's iPhone
 phone: one that waited for a sheet is forgotten~app/groups/items.blood~s/^    if s.items.phone { s.todo.push.*//~a photo from the person's iPhone
+held: it looks in the vault's own store~app/jobs.blood~s/if decoy { app.quick.find_decoy(q)? } else { app.quick.find(q)? }/app.quick.find(q)?/~Get held finds what the decoy shows alone
+held: a retired login the decoy shows is left out~app/core/quick.blood~s/x.retired_at = 0; //~Get held finds what the decoy shows alone
+held: the decoy's store has the vault's logins~app/core/quick.blood~s/ \&\& d.shown.contains(e.id)//~Get held finds what the decoy shows alone
+held: let go beside the button it looks~app/groups/items.blood~s/s.items.pressing, false) \&\& on {/s.items.pressing, false) {/~Get held finds what the decoy shows alone
+held: a press before counts as this one~app/groups/items.blood~s/if n == s.items.press \&\& std.mem/if std.mem/~Get held finds what the decoy shows alone
+held: the decoy's store stays when the vault's is erased~app/core/quick.blood~s/app.device.Disk.remove(STORE); app.device.Disk.remove(DECOY);/app.device.Disk.remove(STORE);/~Get held finds what the decoy shows alone
+found: the QR sheet stays when what was found is gone~app/screens/camera.blood~s/^    if s.sheet == (Sheet.Items { sheet: .WifiCode.*//~Show QR of a network that Get found

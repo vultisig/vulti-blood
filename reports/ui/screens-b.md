@@ -24,13 +24,13 @@ Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114
 
 | | |
 |---|---|
-| Our tests | 94 of 94: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6 |
+| Our tests | 96 of 96: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 6, `tests/get_held_tests.blood` 2 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 158 of 158 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 165 of 165 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
-`walk.sh`: 489 good, 0 not. `pair.sh`: 161 good, 24 not, and the same on main without this group's work: since 69ecadc3 the second device stays "Not linked" (185 good, 0 not, one commit before).
+`walk.sh`: 489 good, 0 not. `pair.sh`: 185 good, 0 not.
 The two tests with the tag `slow` pass, but the picture key's takes longer than its limit of 90 seconds here.
 
 ## Cards, IDs, Wi-Fi and secrets (89-98), ItemViews.swift
@@ -170,6 +170,15 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 
 - Mended: the pop-up button "Network, Visa"; Return for Save, Import and Done; the folders of Move to as menu items; Passwords and Files as radio buttons; a QR code as an image, on every screen.
 - 16 faults are left on our screens (`a11y.sh <ws> faults`). All are the shared fields and buttons, session A's (`fields.blood`, `look.button`).
+
+## Taken over from group A: 30, 36, 40, 137
+
+| Row | Swift | Here |
+|---|---|---|
+| 30 | `getHeld` RootView.swift 802 and 1028-1040, `findDecoy` QuickTier.swift 372-393, its store 924-944 | built: Get held for half a second looks in a store of what the decoy shows (`quick-decoy.bin`, made with the vault's own, its retired logins in use there) and in what others share; no marks of Recent, no order of the locked uses. It asks the same question, counts for the limit and is noted as a Get. The keyboard and a screen reader have no hold, as in the Swift |
+| 36 | `FoundItemView` RootView.swift 1450 and 1509-1529 | built: Show QR on the card of a network that Get found |
+| 40 | `LockedDropTarget`, `receiveFiles` | was built by group D (`d_drops.blood`), with its tests |
+| 137 | `makeNewKeys` EmergencyModel.swift 672-706, `makeOneQRKey` 508, the export's run in EmergencyKey.swift 759-790 and 943 | **not begun: it is the decoy's side of two flows that are not there**, 130's run between devices and 131's new code and key. The core has all it needs (`decoy_emergency_code`, `decoy_emergency_key`, `emergency_decoy_sealed`, `hidden_picture_decoy`) |
 
 ## Waiting for others
 

@@ -78,6 +78,12 @@ pub enum Msg {
     /// "Choose image" on the camera's sheet, and Open Camera Settings.
     ScanPicture { what: app.Scan }
     CameraSettings
+    /// Get pressed, let go (`on`: over it), and held for half a second, of which press.
+    GetDown
+    GetUp { on: bool }
+    GetHeld { n: u64 }
+    /// "Show QR" of the network that Get found.
+    ShowFound
     DropPhoto { at: u64 }
     ShowCode { share: bool }
     CloseCode
@@ -175,6 +181,7 @@ pub enum Do {
     CloseCode
     CodePicked
     CameraSettings
+    GetDecoy
     /// The camera is to be ended, or its next code looked for.
     Eye
     ShareMember
@@ -228,6 +235,9 @@ pub struct State {
     scanning: bool = false
     scan_note: str = ""
     scan_turn: u64 = 0
+    /// Get is pressed; and which press it is.
+    pressing: bool = false
+    press: u64 = 0
     /// The camera (screens/camera.blood). It outlives a Lock until it has ended.
     eye: app.Eye = app.Eye {}
     /// The form's new photos, as they were taken; the stored ones taken off; those sealed for a save. SECRET.
@@ -312,6 +322,10 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .ShareMember => { s.todo.push(.Items { work: .ShareMember }); return }
         .CloseMember => { s.todo.push(.Items { work: .CloseMember }); return }
         .AskOwner => { s.todo.push(.Items { work: .AskOwner }); return }
+        .GetDown => { s.items.pressing = true; s.items.press += 1; c.after(std.time.Duration { ns: 500000000 }, .Items { msg: .GetHeld { n: s.items.press } }); return }
+        .GetUp { on } => { if std.mem.replace(mut s.items.pressing, false) && on { app.get_pressed(mut s, false) }; return }
+        .GetHeld { n } => { if n == s.items.press && std.mem.replace(mut s.items.pressing, false) { app.get_pressed(mut s, true) }; return }
+        .ShowFound => { if !s.open.there() && s.sheet == .None && s.wifi_of("").is_some() { s.sheet = .Items { sheet: .WifiCode { id: "" } } }; return }
         _ => ()
     }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
@@ -360,7 +374,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .OpenPlace { at } => s.items.codes.open = if s.items.codes.open == .Some(at) { .None } else { .Some(at) },
         .PlaceCode { at, id } => app.choose_place(mut s, at, id),
         .ToEdit { at } => s.items.covered.retain { x => x != at },
-        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner => ()
+        .ShowCode { .. } | .CloseCode | .CopyCode | .ShareMember | .CloseMember | .AskOwner | .GetDown | .GetUp { .. } | .GetHeld { .. } | .ShowFound => ()
     }
 }
 
@@ -390,6 +404,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .CloseCode => app.close_code(mut s),
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
+        .GetDecoy => s.look_up(true),
         .CameraSettings => { let _ = app.host.Host.now(.CameraSettings) }
         // `App.hear` of this turn does it.
         .Eye => (),

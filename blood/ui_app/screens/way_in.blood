@@ -67,7 +67,11 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         // RootView.swift:783, 802: + under Get, in its shape, gone while Get is in use.
         v.col("do", ui.Box { w: .Hug, gap: 10.0 }) { mut v =>
             if s.is_running("get") { getting(s, mut v, c) }
-            else { say_button(s, mut v, "b", "Get", .Get, s.got.is_none() && !s.fields[GET].value.trim().is_empty(), c, .Get) }
+            else {
+                let on = s.got.is_none() && !s.fields[GET].value.trim().is_empty()
+                say_button(s, mut v, "b", "Get", .Get, on, c, .Get)
+                if on { v.on_input() { move e => get_input(e) } }
+            }
             if s.fields[GET].value.is_empty() { plus(s, mut v, c) }
         }
         if s.fields[GET].value.is_empty() { v.row("help", ui.Box { w: .Hug, h: .Fixed { pt: 60.0 }, align: .Center }) { mut v => app.system.help_button(s, mut v, .WhileLocked, c) } }
@@ -131,6 +135,17 @@ fn found_row(s: App, mut v: ui.View<Msg>, i: u64, f: app.quick.Found, c: app.loo
     pressed_row(mut v, i, false, "${if under.is_empty() { title.clone() } else { "$title, $under" }}${if f.shared { ", ${s.t("Shared")}" } else { "" }}", "", ROW, c, .Pick { n: i }) { mut v => two_lines(mut v, title, under, std.num.min(s.w - 80.0, 440.0) - if f.shared { 60.0 } else { 0.0 }, c); if f.shared { shared_mark(s, mut v, c); v.decorative() } }
 }
 
+/// Get pressed: let go it looks; held for half a second, in what the decoy shows (RootView.swift 802, 1028 to 1040). The Swift says
+/// nothing of it on the button, and neither do we. The keyboard and a screen reader press it as any other.
+fn get_input(e: ui.InputEvent) -> ui.Reply<Msg> {
+    match e.kind {
+        .Down { button, .. } => if button == .Left { ui.Reply.Send(.Items { msg: .GetDown }) } else { .Pass }
+        .Up { button } => if button == .Left { ui.Reply.Send(.Items { msg: .GetUp { on: e.x >= 0.0 && e.y >= 0.0 && e.x <= e.rect.w && e.y <= e.rect.h } }) } else { .Pass }
+        .Cancel => ui.Reply.Send(.Items { msg: .GetUp { on: false } })
+        _ => .Pass
+    }
+}
+
 fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) {
     if f.shared && f.at is .Some(r) { shared_file_card(s, mut v, f.site, r, c); return }
     if can_edit(f) { v.row("edit", ui.Box { justify: .End }) { mut v => say_button(s, mut v, "b", "Edit", .Link, true, c, .EditEntry) } }
@@ -150,6 +165,8 @@ fn found_card(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) 
         }
         if f.owner_code { owner_code_row(s, mut v, f, c) }
         if !f.notes.is_empty() { copy_row(s, mut v, "", "notes", s.t("Notes"), f.notes, false, c) }
+        // RootView.swift 1509 to 1529.
+        if f.kind == item.WIFI { do_row(s, mut v, "qr", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .ShowFound }) }
     }
 }
 

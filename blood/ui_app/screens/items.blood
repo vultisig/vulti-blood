@@ -226,11 +226,21 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
     }
 }
 
+/// The network the sheet is for: an entry's, or "" the one that Get found (`FoundItemView.wifi`, RootView.swift:1450). SECRET.
+fn App.wifi_of(s: App, id: str) -> Option<vault.entry.Item> {
+    if !id.is_empty() { let i = s.entry(id)?; return s.open.contents.entries[i].item.clone() }
+    let n = s.found()?
+    let all = s.got?
+    if all[n].kind != item.WIFI { return .None }
+    let it = vault.entry.Item { kind: item.WIFI, title: all[n].site.clone(), fields: std.BTreeMap.new(), folder: "" }
+    for p in all[n].fields { let _ = it.fields.insert(p.0.clone(), p.1.clone()) }
+    .Some(move it)
+}
+
 /// `WifiQRSheet`: the standard join code, which carries the password in the clear to
 /// whoever sees the screen. A reader is told the network's name alone.
 fn draw_wifi_code(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
-    let .Some(i) = s.entry(id) else { return }
-    let .Some(it) = s.open.contents.entries[i].item else { return }
+    let .Some(it) = s.wifi_of(id) else { return }
     let text = wifi_text(it) ?? ""
     defer std.text.zeroize(mut text)
     let wide = s.wide(380.0)

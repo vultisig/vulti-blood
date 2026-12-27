@@ -852,7 +852,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Setup { devices } => s.devices = devices,
         .Submit => submit(mut s, mut c),
         .Done => { s.stop(); empty(mut s.fields[GET]); s.rest() }
-        .Get => { if s.screen == .Locked && s.gets() && s.got.is_none() && !s.fields[GET].value.trim().is_empty() { s.notice = ""; s.todo.push(.Get) } }
+        .Get => get_pressed(mut s, false),
         .Pick { n } => { s.hide(); s.picked = .Some(n); s.todo.push(.Items { work: .CodePicked }) }
         .NotPicked => { s.hide(); s.picked = .None }
         .AddDevice => if s.can_add_device() { s.path = []; s.todo.push(.AddDevice) },
@@ -1063,6 +1063,13 @@ pub fn App.hide(mut s: App) { leave_file(mut s); s.reveal = ""; s.unfit = ""; if
 fn App.up(mut s: App) {
     if !s.path.is_empty() { s.path.truncate(s.path.len() - 1) }
     s.hide()
+}
+
+/// Get; `decoy`: it was held.
+fn get_pressed(mut s: App, decoy: bool) {
+    if s.screen != .Locked || !s.gets() || s.got.is_some() || s.fields[GET].value.trim().is_empty() { return }
+    s.notice = ""
+    s.todo.push(if decoy { .Items { work: .GetDecoy } } else { .Get })
 }
 
 fn cancel(mut s: App) {

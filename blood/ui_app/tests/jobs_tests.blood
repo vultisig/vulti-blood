@@ -27,7 +27,7 @@ test "two threads take every job, answer each once and end when there are no mor
                 let one = fork { app.serve(jobs, answers, .Some(bell)) }
                 let two = fork { app.serve(jobs, answers, .Some(bell)) }
                 // A store of no vault: refused by the core, at once.
-                for id in 1..41 { app.Worker.start(id, .Quick { work: app.quick.Work { entries: std.bytes.Bytes.new(), recent: std.bytes.Bytes.new(), memo: 0, unlocked: 0, me: 1 } }) }
+                for id in 1..41 { app.Worker.start(id, .Quick { work: app.quick.Work { entries: std.bytes.Bytes.new(), decoy: std.bytes.Bytes.new(), recent: std.bytes.Bytes.new(), memo: 0, unlocked: 0, me: 1 } }) }
                 std.sync.Channel.close(jobs)
                 std.tasks.Task.join_ok(move one)
                 std.tasks.Task.join_ok(move two)

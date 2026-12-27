@@ -1,0 +1,122 @@
+/// Get held for half a second: it looks in what the decoy vault shows, and in nothing else. And the QR code of a network that Get found.
+namespace app.get_held_tests
+
+const T0: u64 = 1766700000
+const PASS: str = "Test-1!amber lamp"
+
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+
+/// The locked home of a vault with two logins of one site, one of them retired, and a network; the decoy shows the retired one.
+fn home() -> app.walk.Walk needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+    let o = app.keep_tests.open("blood test one")?
+    let one = app.core_tests.login("teal.example", "ada", PASS, "", T0)?
+    let two = app.core_tests.login("teal.example", "bea", "Test-2!other lamp", "", T0)?
+    two.retired_at = T0
+    let net = vault.entry.Item { kind: item.WIFI, title: "Attic", fields: std.BTreeMap.new(), folder: "" }
+    let _ = net.fields.insert("ssid", "Attic net")
+    let _ = net.fields.insert("password", "made up words")
+    o.save(one.clone(), T0)?
+    o.save(two.clone(), T0)?
+    o.save(vault.entry.Entry { id: app.new_id()?, item: .Some(net), quick: true, created_at: T0, updated_at: T0 }, T0)?
+    o.contents.decoy = .Some(app.session.Decoy { vault: [], ids: [], created_at: T0, updated_at: T0, retired: false, shown: [two.id.clone(), "gone"] })
+    let m = app.quick.memo(o.unlocked)?
+    // Twice, as a session does it: the second time by the answers the first one kept.
+    for _ in 0..2 { let q = app.quick.work_of(o, m); app.quick.rebuild(q)?; q.wipe() }
+    app.call.end(m)
+    o.end()
+    let s = app.App.new(app.words.Words.english())
+    s.now = T0 + 100
+    s.load()
+    s.own.wait = false
+    s.jobs = []
+    s.running = []
+    app.screens_tests.walk(move s)
+}
+
+/// The left button on Get: down, and let go there or beside it.
+fn get_at(w: app.walk.Walk) -> ui.Rect { if w.find("Get") is .Some(n) { w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero() } else { ui.Rect.zero() } }
+fn down(mut w: app.walk.Walk) { w.draw(); let r = get_at(w); w.scene.input_with(mut w.s, .Down { x: r.x + 9.0, y: r.y + 9.0 }, app.draw, app.walk.on) }
+fn up(mut w: app.walk.Walk, by: f32) { let r = get_at(w); w.scene.input_with(mut w.s, .Up { x: r.x + 9.0 + by, y: r.y + 9.0 }, app.draw, app.walk.on) }
+fn users(s: app.App) -> str { let t = ""; if s.got is .Some(all) { for f in all { t.push("${f.username}${if f.recent { "*" } else { "" }} ") } } else { t.push("-") }; t }
+
+test "Get held finds what the decoy shows alone, a retired login too; let go it finds the vault's own; let go beside it, nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = home()?
+        w.settle()
+        assert w.type_into("Site, App or File", "teal.example") == ""
+        down(mut w)
+        up(mut w, 0.0)
+        assert !w.s.items.pressing
+        w.settle()
+        assert users(w.s) == "ada "
+        // Its half a second ends after it was let go.
+        w.s.drop_found()
+        w.send(.Items { msg: .GetHeld { n: w.s.items.press } })
+        w.settle()
+        assert users(w.s) == "-"
+        down(mut w)
+        up(mut w, 400.0)
+        w.settle()
+        assert users(w.s) == "-"
+        down(mut w)
+        let press = w.s.items.press
+        w.send(.Items { msg: .GetHeld { n: press - 1 } })
+        w.settle()
+        assert users(w.s) == "-"
+        w.send(.Items { msg: .GetHeld { n: press } })
+        up(mut w, 0.0)
+        w.settle()
+        assert users(w.s) == "bea " && !seen(mut w).contains("ada")
+        // What the decoy does not show is not found, and the limit on lookups counts it.
+        w.s.drop_found()
+        assert w.type_into("Site, App or File", "attic") == ""
+        down(mut w)
+        w.send(.Items { msg: .GetHeld { n: w.s.items.press } })
+        w.settle()
+        assert users(w.s) == "" && has(seen(mut w), "AXHeading None found")
+        // The keyboard and a screen reader press it as before.
+        assert w.type_into("Site, App or File", "teal.example") == "" && w.press("Get") == ""
+        w.settle()
+        assert users(w.s) == "ada "
+        let store = app.device.Disk.read("quick-decoy.bin") ?? []
+        assert store.len() > 100 && !std.text.from_utf8_lossy(store).contains("teal")
+        app.quick.erase()
+        assert app.device.Disk.read("quick-decoy.bin").is_none() && app.quick.find_decoy("teal.example")?.is_empty()
+        w.s.drop_found()
+    }
+}
+
+test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = home()?
+        w.settle()
+        // Nothing found, or a login: there is nothing to show.
+        w.send(.Items { msg: .ShowFound })
+        assert w.s.sheet == .None
+        assert w.type_into("Site, App or File", "attic") == "" && w.press("Get") == ""
+        w.settle()
+        assert has(seen(mut w), "AXButton Show QR") && w.press("Show QR") == ""
+        let .Some(it) = w.s.wifi_of("") else { assert false; return }
+        assert (app.wifi_text(it) ?? "") == "WIFI:T:WPA;S:Attic net;P:made up words;;"
+        let t = seen(mut w)
+        assert has(t, "AXHeading Attic net") && has(t, "AXStaticText Scan with the camera to join") && !t.contains("made up words")
+        assert app.layout.everywhere(mut w) == ""
+        assert w.press("Done") == "" && w.s.sheet == .None && w.s.got.is_some()
+        assert w.press("Show QR") == ""
+        w.s.drop_found()
+        w.settle()
+        app.work(mut w.s)
+        assert w.s.sheet == .None
+        assert w.type_into("Site, App or File", "teal.example") == "" && w.press("Get") == ""
+        w.settle()
+        assert !has(seen(mut w), "AXButton Show QR")
+        w.send(.Items { msg: .ShowFound })
+        assert w.s.sheet == .None
+        w.s.drop_found()
+    }
+}

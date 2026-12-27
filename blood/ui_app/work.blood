@@ -152,7 +152,8 @@ fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
 }
 
 /// Get: the limit on lookups, then the user check and one lookup beside the window (`QuickTier.findWithFiles`).
-fn App.look_up(mut s: App) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+/// `decoy`: Get was held.
+fn App.look_up(mut s: App, decoy: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     if s.is_running("get") { return }
     let site = s.fields[GET].value.trim().clone()
     let q = app.quick.query(site)
@@ -167,17 +168,18 @@ fn App.look_up(mut s: App) needs { app.device.Disk, app.host.Host, key_shares.Vc
     }
     let reason = s.words.with("Get {0}", [q.clone()])
     // `.App`: it lands wherever the person has gone, and is counted.
-    let _ = s.start(.App, .Get { site, q, reason, now: s.now })
+    let _ = s.start(.App, .Get { site, q, reason, now: s.now, decoy })
 }
 
 /// Its answer. None: the person said no. One that is not waited for any more is counted, and wiped.
-fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
+fn App.got_it(mut s: App, site: str, move got: Option<Vec<app.quick.Found>>, decoy: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     let .Some(found) = move got else { return }
     let all = move found
     app.throttle.record(!all.is_empty())
     if !s.at_locked_home() || s.fields[GET].value.trim() != site { app.quick.wipe(mut all); return }
     s.drop_found()
-    s.got = .Some(lately_first(s, move all))
+    // What the decoy shows stands in no order that follows the real vault.
+    s.got = .Some(if decoy { all } else { lately_first(s, move all) })
     s.asked = site.clone()
     codes_found(mut s)
 }
@@ -308,7 +310,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
         .NewKey => if s.own.lost { s.look_for_keys(true) }
         // One pressed twice, or settled on another device meanwhile, is not there any more.
         .Settle { record, how } => for p in s.open.contents.pending { if p.record == record { s.change([], .Held { record: record.clone(), how: how.clone() }); break } }
-        .Get => s.look_up(),
+        .Get => s.look_up(false),
         .AddDevice => s.add_device()?,
         .ShowCode => s.show_code()?,
         .SavedElsewhere => s.key_is_kept()?,

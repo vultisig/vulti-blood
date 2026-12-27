@@ -2,11 +2,13 @@
 // under this device's key alone. The store has no secret in the clear; what a
 // lookup answers has, and is the caller's to wipe.
 //
-// Not here: the store of the decoy (Get held), logins shared with this device,
-// the record of lookups in the activity. Their limit: core/throttle.blood.
+// Not here: logins shared with this device, the record of lookups in the activity.
+// Their limit: core/throttle.blood.
 namespace app.quick
 
 const STORE: str = "quick.bin"
+/// What the decoy vault shows, for a Get that is held (`decoyURL`, QuickTier.swift:216).
+const DECOY: str = "quick-decoy.bin"
 /// The key's answers so far, sealed under the vault's keys: a rebuild asks only for new sites.
 const MEMO: str = "quick-memo.bin"
 
@@ -82,9 +84,9 @@ pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fai
 }
 
 /// What a rebuild needs, on its own: it goes to another thread. SECRET: `wipe` it.
-pub struct Work { entries: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8 }
+pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8 }
 
-pub fn Work.wipe(mut w: Work) { w.entries.zeroize() }
+pub fn Work.wipe(mut w: Work) { w.entries.zeroize(); w.decoy.zeroize() }
 
 pub fn work_of(o: app.session.Open, memo: u64) -> Work {
     work_from(app.backup.framed(o.contents.entries), o, memo)
@@ -96,7 +98,17 @@ pub fn work_from(move entries: std.bytes.Bytes, o: app.session.Open, memo: u64) 
     o.stored.recent.for_each { (id: str, _at: u64) -> () => ids.push(id.clone()) }
     let recent = std.bytes.Bytes.new()
     mac.wire.put_texts(mut recent, ids)
-    Work { entries: move entries, recent, memo, unlocked: o.unlocked, me: o.stored.device }
+    Work { entries: move entries, decoy: decoy_of(o), recent, memo, unlocked: o.unlocked, me: o.stored.device }
+}
+
+/// The entries that the decoy shows, framed. A retired login it shows ("Use retired logins as decoy") is in use there.
+fn decoy_of(o: app.session.Open) -> std.bytes.Bytes {
+    let all: Vec<vault.entry.Entry> = []
+    defer app.session.wipe_entries(mut all)
+    if o.contents.decoy is .Some(d) {
+        if !d.shown.is_empty() { for e in o.contents.entries { if !e.deleted && d.shown.contains(e.id) { let x = e.clone(); x.retired_at = 0; all.push(move x) } } }
+    }
+    app.backup.framed(all)
 }
 
 /// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may
@@ -109,6 +121,21 @@ pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc 
     still(w.unlocked)?
     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
     if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+    // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
+    try { decoy_store(w, kept)? } catch { _ => () }
+}
+
+/// Its sites are the vault's own, so the key is not asked again: but after a store is made a memo has the answers of that
+/// store alone, so this one has a memo of its own, as it was just kept.
+fn decoy_store(w: Work, kept: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let halves = app.call.checked(w.decoy.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.decoy, w.me.to_u64(), mut out))?
+    defer halves.zeroize()
+    let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_open(w.unlocked, app.device.Keys.public(), kept, mut out))?
+    defer app.call.end(memo)
+    // No marks of Recent: that follows the real vault.
+    let none = std.bytes.Bytes.new()
+    none.push_u32_le(0)
+    if !app.device.Disk.write(DECOY, made(halves.view_of()[1..], none, memo, w.unlocked)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 }
 
 /// The store out of what another device brought while this one is locked (app.brought). The memo of the open vault stays.
@@ -151,7 +178,7 @@ fn points_of(r: u64) -> Vec<u8> fails { app.call.Fault } {
     b.view_of()[1..].to_vec()
 }
 
-pub fn erase() needs { app.device.Disk } { app.device.Disk.remove(STORE); app.device.Disk.remove(MEMO) }
+pub fn erase() needs { app.device.Disk } { app.device.Disk.remove(STORE); app.device.Disk.remove(DECOY); app.device.Disk.remove(MEMO) }
 
 /// A name with no dot in it: any site of that name (`Sites.isBareName`).
 pub fn bare(site: str) -> bool { let c = cleaned(site); !c.is_empty() && !c.contains(".") && !c.contains(":") }
@@ -170,8 +197,14 @@ pub fn query(site: str) -> str {
 }
 
 /// `findWithFiles`, after the user check, in this device's own store and in what is shared with it: one use of the key for each.
-pub fn find(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
-    let all = find_in(STORE, q)?
+pub fn find(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { look(STORE, q)? }
+
+/// Get held (`findDecoy`, QuickTier.swift:372): in what the decoy vault shows, and in what is shared with this device, which is
+/// the same in either vault. A Get someone watches then answers as the decoy will once it is unlocked.
+pub fn find_decoy(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { look(DECOY, q)? }
+
+fn look(own: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    let all = find_in(own, q)?
     errdefer wipe(mut all)
     let theirs = find_in(app.member.STORE, q)?
     for f in move theirs { let x = f; x.shared = true; x.recent = false; all.push(move x) }

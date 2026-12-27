@@ -76,6 +76,8 @@ fn camera_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.
 
 /// Each turn: a camera that nobody wants is ended, and the one that runs is asked what it saw.
 fn eye_turn(mut s: App) needs { app.host.Host } {
+    // What Get found has gone, and its sheet with it.
+    if s.sheet == (Sheet.Items { sheet: .WifiCode { id: "" } }) && s.wifi_of("").is_none() { s.close_form() }
     if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
     for c in std.mem.replace(mut s.items.eye.ending, []) {
         if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
