@@ -8,25 +8,25 @@
 | Section | Rows | Built | In part | Not begun |
 |---|---|---|---|---|
 | Passwords and generator | 72-74 | 3 | 0 | 0 |
-| One-time codes | 75-85 | 4 | 3 | 4 |
+| One-time codes | 75-85 | 5 | 3 | 3 |
 | Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 8 | 2 | 0 |
 | Files, pictures, notes | 99-111 | 3 | 2 | 8 |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 3 | 0 | 1 |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **24** | **9** | **15** |
+| **All** | **48** | **25** | **9** | **14** |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 24 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+10 of the 25 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 61 of 61: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2 |
+| Our tests | 65 of 65: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 88 of 88 caught: 72 on toolkit `99d90ee5`, 5 of the activity on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 94 of 94 caught: 72 on toolkit `99d90ee5`, 11 of the activity and the setup link on `76892265`, the 11 of the generator, the photos and of a refused save on `feb62262`. One more was dropped: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -57,6 +57,11 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **Both in part:** a site's setup code, and Google Authenticator's transfer codes one picture after another, are read from a chosen picture. The camera's view is not joined, so the button opens the panel at once instead of the Swift's sheet.
 - A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
 - A picture that comes after its form was closed, or for another form, fills nothing.
+
+## A setup link (83), CodeLinkViews.swift and AppModel.swift 2807-2838
+
+- Built: an otpauth link opened with Vulti asks which login its code goes to, with those that look like it first, or a new login. While the vault is locked it waits in memory; while another sheet is open it waits until that is closed, so
+  that nothing typed is lost (the Swift puts its sheet over it). A link longer than 8 KB is not read. The scheme is the bundle's to register (`CFBundleURLTypes`): a Mac step.
 
 ## Codes from a file (85), ImportViews.swift 111-256
 
@@ -143,7 +148,6 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | Open a link in the notes | 109, 69 | `system` |
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
-| An otpauth link opened on the Mac | 83 | `system` |
 | Camera view | 76, 84, 93 | `shell` |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | Image decoding, Photos, Continuity Camera | 98, 101, 105, 106, 110 | `shell` |

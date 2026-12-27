@@ -1,0 +1,121 @@
+// A site's "set up two-factor" link (otpauth://), opened with Vulti: which login its code belongs to, or a new
+// one with it (CodeLinkViews.swift, AppModel.swift 2807-2838). Any program can open a link: it is read by the core,
+// and nothing of it is kept until a person picks a login.
+namespace app
+
+/// `receiveOtpauth`. While the vault is locked the code waits in memory for the next unlock.
+fn setup_link(mut s: App, link: str) {
+    if link.len() < 8 || link[0..link.floor_char_boundary(8)].lower() != "otpauth:" { return }
+    // Asked for the core without a login's own words: a link has its own.
+    let code = if link.len() > LINK_MOST { Option<vault.entry.Totp>.None } else { read_link(link) }
+    let .Some(t) = move code else {
+        if s.open.there() || s.screen == .Locked { s.error = s.t("That link isn't a one-time-code setup link.") }
+        return
+    }
+    drop_code(mut s.items.link_waits)
+    s.items.link_waits = .Some(move t)
+    if !s.open.there() { s.notice = s.t("Unlock to finish adding the code.") }
+    offer_link(mut s)
+}
+
+/// No setup link is as long as this.
+const LINK_MOST: u64 = 8192
+
+fn read_link(link: str) -> Option<vault.entry.Totp> {
+    let r = try { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(link, mut out))? } catch { _ => return .None }
+    defer r.zeroize()
+    let i = mac.wire.In.new(r.view_of()[1..])
+    i.totp()
+}
+
+/// The sheet, as soon as the vault is open and no other sheet is: what is being typed is not lost to a link.
+fn offer_link(mut s: App) {
+    if s.items.link_waits.is_none() || !s.open.there() || s.screen != .Unlocked || s.sheet != .None { return }
+    s.menu = 0
+    s.items.name.set("")
+    s.items.link = move std.mem.replace(mut s.items.link_waits, .None)
+    s.sheet = .Items { sheet: .AddCode }
+}
+
+fn drop_code(mut c: Option<vault.entry.Totp>) { if move std.mem.replace(mut c, .None) is .Some(t) { let x = move t; std.text.zeroize(mut x.secret) } }
+
+/// `addCode`: on that login, in place of any code it had. Refused, the sheet stays with the code.
+fn link_to(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(i) = s.entry(id) else { return }
+    let e = s.open.contents.entries[i].clone()
+    defer e.wipe()
+    if e.deleted || e.file.is_some() || e.item.is_some() { return }
+    let .Some(t) = s.items.link else { return }
+    if std.mem.replace(mut e.totp, .Some(t.clone())) is .Some(old) { let x = old; std.text.zeroize(mut x.secret) }
+    s.error = ""
+    s.open.save(e, s.now)?
+    s.close_form()
+    s.fill()
+}
+
+/// "New login with this code": the login's form, with what the link says.
+fn link_new(mut s: App) {
+    if s.sheet != (Sheet.Items { sheet: .AddCode }) { return }
+    let .Some(t) = move std.mem.replace(mut s.items.link, .None) else { return }
+    s.close_form()
+    s.sheet = .Login { id: "" }
+    s.fields[SITE].set(app.b.site_from(t.issuer))
+    s.fields[USER].set(t.account)
+    s.totp = .Some(move t)
+}
+
+/// Every login; first those that look like the code's (`suggested`), then the others by site, as the search has them.
+fn link_logins(s: App, code: vault.entry.Totp) -> (Vec<u64>, Vec<u64>) {
+    let (first, rest): (Vec<u64>, Vec<u64>) = ([], [])
+    let q = s.items.name.value.trim().lower()
+    for i in 0..s.open.contents.entries.len() {
+        let e = s.open.contents.entries[i]
+        if e.deleted || e.file.is_some() || e.item.is_some() { continue }
+        if app.b.likely(app.listing.site_name(e.host), e.username, code.issuer, code.account) { first.push(i); continue }
+        if q.is_empty() || e.host.lower().contains(q) || e.username.lower().contains(q) { rest.push(i) }
+    }
+    std.slice.sort_by(mut rest, |a, b| std.text.cmp(s.open.contents.entries[a].host, s.open.contents.entries[b].host))
+    (first, rest)
+}
+
+/// How many are drawn under "All logins" (CodeLinkViews.swift:50); the search finds the others.
+const LINK_ROWS: u64 = 200
+
+fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(t) = s.items.link else { return }
+    // CodeLinkViews.swift:60
+    let wide = s.wide(420.0)
+    sheet(mut v, wide, c) { mut v =>
+        app.look.guide(mut v, s.t("Add code to"), "", c)
+        let body = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+        app.look.section(mut v, "code", s.t("One-time code"), c) { mut v =>
+            if !t.issuer.is_empty() { plain_row(mut v, "for", s.t("For"), app.look.fit(mut v, t.issuer, body, wide - 160.0), c) }
+            if !t.account.is_empty() { plain_row(mut v, "account", s.t("Account"), app.look.fit(mut v, t.account, body, wide - 160.0), c) }
+        }
+        let (first, rest) = link_logins(s, t)
+        v.scroll("logins", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 340.0, 320.0), 120.0) }, gap: 12.0 }) { mut v =>
+            if !first.is_empty() { app.look.section(mut v, "first", s.t("Suggested"), c) { mut v => for i in first { link_row_to(s, mut v, i, wide, c) } } }
+            do_row(s, mut v, "new", "plus", s.t("New login with this code"), app.look.BODY, c, .Items { msg: .LinkNew })
+            app.look.section(mut v, "all", s.t("All logins"), c) { mut v =>
+                let st = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.text), border_w: 1.0, border: .Some(c.line), font: body })
+                v.text_field("find", s.t("Search"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
+                for n in 0..std.num.min(rest.len(), LINK_ROWS) { link_row_to(s, mut v, rest[n], wide, c) }
+            }
+        }
+        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        say_button(s, mut v, "cancel", "Cancel", .Link, true, c, .Cancel)
+    }
+}
+
+fn link_row_to(s: App, mut v: ui.View<Msg>, i: u64, wide: f32, c: app.look.Ink) {
+    let e = s.open.contents.entries[i]
+    let site = app.listing.site_name(e.host)
+    let had = if e.totp.is_some() { s.t("Replaces its code") } else { "" }
+    let said = site.clone()
+    for t in [e.username.clone(), had.clone()] { if !t.is_empty() { said.push(", "); said.push(t) } }
+    press_row(mut v, "l$i", said, app.ROW, c, .Items { msg: .LinkTo { id: e.id.clone() } }) { mut v =>
+        two_lines(mut v, site, e.username, wide - (if had.is_empty() { 90.0 } else { 210.0 }), c)
+        v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        if !had.is_empty() { app.look.say(mut v, "had", had, app.look.SMALL, ui.FACE_REGULAR, c.review); v.decorative() }
+    }
+}

@@ -28,6 +28,8 @@ namespace app.items
     File { id: str }
     /// Codes from an authenticator app's export (`CodeImportSheet`).
     ImportCodes
+    /// The login a setup link's code belongs to (`AddCodeSheet`).
+    AddCode
     /// A network's join code (`WifiQRSheet`).
     WifiCode { id: str }
 }
@@ -60,6 +62,8 @@ pub enum Msg {
     OpenFile
     Export
     // Codes from a file.
+    LinkTo { id: str }
+    LinkNew
     Scan { what: app.Scan }
     DropPhoto { at: u64 }
     PickCodes
@@ -112,6 +116,9 @@ pub enum Do {
     LookAtFile
     /// A login that Get found while locked was copied: for Recent, at the next unlock.
     Used { site: str, username: str }
+    LinkTo { id: str }
+    /// A setup link waited for the vault, or for another sheet to close.
+    OfferLink
     /// With whom this unlock was, for the activity.
     NoteUnlock
 }
@@ -184,6 +191,9 @@ pub struct State {
     looking: bool = false
     look_left: bool = true
     /// The generator's choice as it is kept on this Mac, once read.
+    /// The code of a setup link: on its sheet; and one that waits for the vault, or for another sheet to close. SECRET.
+    link: Option<vault.entry.Totp> = .None
+    link_waits: Option<vault.entry.Totp> = .None
     style_read: bool = false
     /// The session whose unlock has been noted.
     noted: u64 = 0
@@ -222,6 +232,8 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .EditFile => app.edit_file(mut s),
         .OpenFile => app.look_file(mut s),
         .Export => app.export_file(mut s),
+        .LinkTo { id } => if s.sheet == (app.Sheet.Items { sheet: .AddCode }) { s.todo.push(.Items { work: .LinkTo { id } }) },
+        .LinkNew => app.link_new(mut s),
         .Scan { what } => app.scan(mut s, what),
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .PickCodes => app.pick_codes(mut s),
@@ -246,6 +258,8 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .SaveFile { id } => app.file_edited(mut s, id)?,
         .LookAtFile => app.look_at_file(mut s),
         .Used { site, username } => { let _ = app.fill.used(site, username, s.now) }
+        .LinkTo { id } => app.link_to(mut s, id)?,
+        .OfferLink => app.offer_link(mut s),
         .NoteUnlock => app.note_unlock(mut s),
     }
 }
@@ -349,6 +363,7 @@ pub fn filled(mut s: app.App) {
     app.lay_out_files(mut s)
     if s.open.there() && s.items.noted != s.open.unlocked { s.items.noted = s.open.unlocked; if s.flow.peer != 0 { s.todo.push(.Items { work: .NoteUnlock }) } }
     app.report_later(mut s)
+    if s.items.link_waits.is_some() { s.todo.push(.Items { work: .OfferLink }) }
     if s.file_page().is_some() { s.todo.push(.Items { work: .LookAtFile }) }
 }
 
@@ -376,6 +391,8 @@ pub fn close_form(mut s: app.App) {
     s.items.scan_turn += 1
     s.items.covered = []
     s.items.codes.wipe()
+    app.drop_code(mut s.items.link)
+    if s.items.link_waits.is_some() { s.todo.push(.Items { work: .OfferLink }) }
     s.items.date = .None
     s.items.draft.zeroize()
     s.items.draft = []
@@ -390,6 +407,8 @@ pub fn close(mut s: app.App) {
     s.items.draft.zeroize()
     s.items.codes.wipe()
     app.wipe_photos(mut s.items.photos)
+    app.drop_code(mut s.items.link)
+    app.drop_code(mut s.items.link_waits)
     app.leave_file(mut s)
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
@@ -413,6 +432,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
         .AskPasskey { id } => app.draw_ask_passkey(s, mut v, id, c)
         .Move { id } => app.draw_move_to(s, mut v, id, c)
         .File { id } => app.draw_file_form(s, mut v, id, c)
+        .AddCode => app.draw_link_code(s, mut v, c)
         .ImportCodes => app.draw_import_codes(s, mut v, c)
         .WifiCode { id } => app.draw_wifi_code(s, mut v, id, c)
     }
@@ -446,6 +466,8 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 /// Declares what is the group's of the window: menus, drops, timers.
 pub fn shell<Win>(_s: app.App, mut _sh: ui.app.Shell<Win, app.Msg>) {  }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
-pub fn heard_system(mut _s: app.App, _ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) { }
+pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
+    if ev is .OpenLink { link } { app.setup_link(mut s, link) }
+}
 /// After the turn's work, with the window itself: pictures go in here.
 pub fn window(mut _s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { }

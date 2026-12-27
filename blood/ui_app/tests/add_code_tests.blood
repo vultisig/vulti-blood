@@ -1,0 +1,120 @@
+/// A site's setup link opened with Vulti: which login its code goes to, a new one, and what a link must not do.
+namespace app.add_code_tests
+
+const T0: u64 = 1766700000
+const ONE: str = "JBSWY3DPEHPK3PXP"
+const LINK: str = "otpauth://totp/Weak:cleo?secret=JBSWY3DPEHPK3PXP&issuer=Weak"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn open(mut w: app.walk.Walk, link: str) { w.send(.Sys { ev: .OpenLink { link: link.clone() } }) }
+fn code_of(s: app.App, host: str) -> str { for e in s.open.contents.entries { if e.host == host { if e.totp is .Some(t) { return t.secret.clone() } } }; "" }
+
+test "a setup link: the login that looks like it first, then the others; its code goes on the one picked and nothing else changes" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        open(mut w, LINK)
+        let t = seen(mut w)
+        assert has(t, "AXHeading Add code to") && has(t, "AXHeading Suggested") && has(t, "AXButton weak.example, cleo") && has(t, "AXButton New login with this code") && has(t, "AXHeading All logins")
+        assert has(t, "AXButton same0.example, ada") && !t.contains("Passport") && !has(t, "AXButton —") && !t.contains("Trip") && !t.contains(ONE)
+        app.screens_tests.write(mut w, "Search", "TWICE1")
+        let u = seen(mut w)
+        assert has(u, "AXButton twice1.example, bob") && !u.contains("same0") && has(u, "AXButton weak.example, cleo")
+        assert w.press("weak.example, cleo") == ""
+        w.settle()
+        assert w.s.sheet == .None && w.s.items.link.is_none() && code_of(w.s, "weak.example") == ONE
+        for e in w.s.open.contents.entries { if e.host == "weak.example" { assert e.password == "abc" && e.username == "cleo" && e.password_history.is_empty() } }
+        // One that has a code says that it goes.
+        open(mut w, "otpauth://totp/x:cleo?secret=GEZDGNBVGY3TQOJQ&issuer=Weak")
+        assert has(seen(mut w), "AXButton weak.example, cleo, Replaces its code") && w.press("weak.example, cleo") == ""
+        w.settle()
+        assert code_of(w.s, "weak.example") == "GEZDGNBVGY3TQOJQ"
+        w.s.close()
+    }
+}
+
+test "a setup link: a new login has what it says; Cancel drops it for good" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        open(mut w, "otpauth://totp/Fresh:dan?secret=$ONE&issuer=Fresh%20Lamp")
+        assert w.press("New login with this code") == ""
+        assert w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.SITE].value == "freshlamp.com" && w.s.fields[app.USER].value == "dan" && w.s.totp.is_some() && w.s.items.link.is_none()
+        w.send(.Cancel)
+        assert w.s.totp.is_none()
+        open(mut w, LINK)
+        w.send(.Cancel)
+        w.settle()
+        w.s.fill()
+        w.settle()
+        assert w.s.sheet == .None && w.s.items.link.is_none() && w.s.items.link_waits.is_none()
+        w.s.close()
+    }
+}
+
+test "a setup link while something is typed, or while the vault is locked, waits; what is no such link says so or nothing" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        app.screens_tests.write(mut w, "Site", "half.example")
+        open(mut w, LINK)
+        w.settle()
+        assert w.s.sheet == (app.Sheet.Login { id: "" }) && w.s.fields[app.SITE].value == "half.example"
+        w.send(.Cancel)
+        w.settle()
+        assert w.s.sheet == (app.Sheet.Items { sheet: .AddCode })
+        w.send(.Cancel)
+        // Bad ones.
+        for bad in ["otpauth://totp/x", "otpauth://", "otpauth://totp/x?secret=!!", "otpauth:${std.text.repeat("é", 9000)}"] {
+            w.s.error = ""
+            open(mut w, bad)
+            w.settle()
+            assert w.s.error == "That link isn't a one-time-code setup link." && w.s.sheet == .None
+        }
+        w.s.error = ""
+        for other in ["", "é", "https://vulti.example", "otpaut", "file:///x"] { open(mut w, other); w.settle(); assert w.s.error.is_empty() && w.s.sheet == .None }
+        // Locked: it waits, and says for what; nothing opens until the vault does.
+        w.send(.Lock)
+        w.settle()
+        open(mut w, LINK)
+        w.settle()
+        assert w.s.sheet == .None && w.s.notice == "Unlock to finish adding the code." && w.s.items.link_waits.is_some() && !seen(mut w).contains(ONE)
+        // Messages with no sheet, or no such login.
+        for m in [app.items.Msg.LinkTo { id: "none" }, .LinkNew] { w.send(.Items { msg: move m.clone() }); w.settle(); w.draw() }
+        let next = app.items_tests.opened()?
+        next.s.items.link_waits = move std.mem.replace(mut w.s.items.link_waits, .None)
+        // What an unlock ends with.
+        next.s.fill()
+        next.settle()
+        assert next.s.sheet == (app.Sheet.Items { sheet: .AddCode })
+        next.send(.Items { msg: .LinkTo { id: "none" } })
+        next.settle()
+        assert next.s.sheet == (app.Sheet.Items { sheet: .AddCode })
+        next.send(.Lock)
+        next.settle()
+        assert next.s.items.link.is_none()
+        w.s.close()
+    }
+}
+
+test "a setup link: a save that is refused is said, and the sheet keeps the code; the sheet at every size" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        open(mut w, LINK)
+        for (ww, hh) in app.walk.SIZES { w.resize(ww, hh); let _ = seen(mut w); assert w.outside().is_empty() }
+        w.send(.Items { msg: .LinkTo { id: app.items_tests.id_of(w.s, "weak.example") } })
+        provide { app.files_tests.Only(b.files, "none") } { provide { app.Inline(b.waiting) } { w.settle() } }
+        assert w.s.sheet == (app.Sheet.Items { sheet: .AddCode }) && w.s.items.link.is_some() && !w.s.error.is_empty() && seen(mut w).contains(w.s.error)
+        w.send(.Items { msg: .LinkTo { id: app.items_tests.id_of(w.s, "weak.example") } })
+        w.settle()
+        assert w.s.sheet == .None && code_of(w.s, "weak.example") == ONE
+        w.s.close()
+    }
+}

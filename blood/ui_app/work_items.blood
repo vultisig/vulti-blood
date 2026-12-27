@@ -361,7 +361,7 @@ fn folds(index: u64) -> Vec<(u64, u64)> fails { app.call.Fault } {
 
 /// Whether the sheet's button may be pressed.
 fn App.items_ready(s: App) -> bool {
-    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
+    if s.sheet is .Items { sheet } { return match sheet { .NewFolder { .. } => !s.items.name.value.trim().is_empty(), .Rename { .. } => !s.items.name.value.trim().is_empty(), .Move { .. } => false, .WifiCode { .. } => false, .AddCode => false, .ImportCodes => !s.items.codes.busy && s.items.codes.done.is_none() && !s.items.codes.codes.is_empty(), .File { .. } => !s.items.busy && !s.saving() && !s.keeping() && !s.items.name.value.trim().is_empty(), _ => true } }
     false
 }
 
@@ -385,6 +385,7 @@ fn items_go(mut s: App) {
         // The form stays until the file is in the vault.
         .File { id } => { save_file(mut s, id); return }
         .ImportCodes => { place_codes(mut s); return }
+        .AddCode => return,
         .Move { .. } => return,
         .WifiCode { .. } => return,
     }
