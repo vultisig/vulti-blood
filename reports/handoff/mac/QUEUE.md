@@ -667,6 +667,13 @@ the system session is asked to take it in; I give that hash when it is there. Wi
     Firefox, an iPhone if one is there, VoiceOver; `test.cjs` with
     BROWSER=webkit. Made-up data only; the page makes no request
     after loading.
+70. **Row 19, the other device's camera opens by itself (after A's
+    next push; I say when)**: two programs of the real app (or two
+    Macs): Unlock on one while the other lies on its LOCKED home: the
+    Scan page opens there by itself and closes when the code is gone;
+    again while the other's vault is OPEN (it is locked first, as in
+    the Swift). Also for a rename and an exported emergency key. The
+    dialling was tested against a stand-in alone. Test vaults.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
