@@ -442,7 +442,8 @@ anywhere.
     Japanese, Korean and Chinese into the a11y probe's own window
     (`ui/a11y-owner.md`, first item): run it. Touch ID: the owner gives
     it when you ask (entry 40, the keys probe of entry 32): ask.
-46. **Upstream issue 13** (decisions 23 and 24; qualified by the cloud:
+46. **HOLD, do not post yet (05:56 UTC): the draft's figures are being
+    updated by the fork session; the cloud says when.** **Upstream issue 13** (decisions 23 and 24; qualified by the cloud:
     reproduced on release f3fc22cb and dev 20de4302, both back ends; no
     duplicate found for movemask, bitmask, umov, neon): post
     `reports/fork/upstream-issues-0.0.23/13-neon-mask-lanes.md` to
