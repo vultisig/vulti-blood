@@ -20,7 +20,7 @@ static id<MTLRenderPipelineState> g_pipe[PIPES];
 static bool g_use[PIPES], g_copy, g_second, g_fill, g_write;
 static bool g_no_pass, g_drop; // no render pass at all; the queue let go of after each frame, made again for the next
 static int g_queue_max; // command buffers a new queue has room for; 0 as Metal has it
-static id<MTLTexture> g_atlas, g_private, g_shared;
+static id<MTLTexture> g_atlas, g_private, g_shared, g_aside; // g_aside: drawn into in place of the window, which then shows nothing
 static id<MTLBuffer> g_inst, g_uni, g_stage;
 static double g_took_ms = -1;
 // Of the last frame, in ms: on the CPU, waiting for a drawable, encoding (with the CPU's own upload), committing; the kernel's part
@@ -93,9 +93,10 @@ static void draw(void) {
     @autoreleasepool {
         if (g_drop && !g_queue) make_queue();
         double t = CACurrentMediaTime();
-        id<CAMetalDrawable> d = [g_layer nextDrawable];
+        id<CAMetalDrawable> d = g_aside ? nil : [g_layer nextDrawable];
         double t1 = CACurrentMediaTime();
-        if (!d || !g_queue) return;
+        if ((!d && !g_aside) || !g_queue) return;
+        id<MTLTexture> picture = d ? d.texture : g_aside;
         if (g_write) {
             static uint8_t glyph[64 * 64];
             memset(glyph, (int)(t1 * 10) & 255, sizeof(glyph)); // new ones each time
@@ -105,7 +106,7 @@ static void draw(void) {
         if (g_copy) { // into the atlas; with no render pass, into the window's own picture
             id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
             [b copyFromBuffer:g_stage sourceOffset:0 sourceBytesPerRow:64 sourceBytesPerImage:64 * 64 sourceSize:MTLSizeMake(64, 64, 1)
-                    toTexture:g_no_pass ? d.texture : g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+                    toTexture:g_no_pass ? picture : g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
             [b endEncoding];
         }
         if (g_fill) { // what an upload by drawing would need: the atlas as it is, drawn into, kept
@@ -117,14 +118,14 @@ static void draw(void) {
         }
         for (int pass = 0; pass < (g_no_pass ? 0 : g_second ? 2 : 1); pass++) {
             MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
-            p.colorAttachments[0].texture = d.texture;
+            p.colorAttachments[0].texture = picture;
             p.colorAttachments[0].loadAction = pass == 0 ? MTLLoadActionClear : MTLLoadActionLoad;
             p.colorAttachments[0].storeAction = MTLStoreActionStore;
             id<MTLRenderCommandEncoder> e = [cb renderCommandEncoderWithDescriptor:p];
             for (int i = 0; i < PIPES; i++) draw_with(e, i);
             [e endEncoding];
         }
-        [cb presentDrawable:d];
+        if (d) [cb presentDrawable:d];
         double t2 = CACurrentMediaTime();
         __block double t3 = t2;
         [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
@@ -235,12 +236,29 @@ int main(int argc, char **argv) {
             g_parts = g_averages = true;
             CGFloat k = win.backingScaleFactor;
             void (^rest)(void) = ^{ step(@"  still, the queue let go of", 2.0, ^{ every(0); g_queue = nil; }); };
+            // Each kind: at work; at rest until the driver has let go, the queue kept; then one frame, whose kernel time is the wake.
+            void (^kind)(NSString *, void (^)(void)) = ^(NSString *name, void (^set)(void)) {
+                step(name, 2.0, ^{ set(); make_queue(); every(0.05); });
+                for (int k = 0; k < 3; k++) {
+                    step(@"  still", 2.5, ^{ every(0); });
+                    step(@"  one frame after it", 0.4, ^{ draw(); });
+                }
+                rest();
+            };
             rest();
-            step(@"an empty pass, 20 frames a second", 2.0, ^{ make_queue(); every(0.05); }); rest();
-            step(@"the same, a picture of 64 by 64 pixels", 2.0, ^{ g_layer.drawableSize = CGSizeMake(64, 64); make_queue(); every(0.05); }); rest();
-            step(@"the same size again, room for 2 command buffers", 2.0, ^{ g_layer.drawableSize = CGSizeMake(700 * k, 560 * k); g_queue_max = 2; make_queue(); every(0.05); }); rest();
-            step(@"no pass at all, only shown", 2.0, ^{ g_queue_max = 0; g_no_pass = true; make_queue(); every(0.05); }); rest();
-            step(@"a copy into the window's picture, no render pass", 2.0, ^{ g_layer.framebufferOnly = NO; g_copy = true; make_queue(); every(0.05); }); rest();
+            kind(@"an empty pass, 20 frames a second", ^{});
+            for (NSNumber *n in @[ @2, @3, @4 ])
+                kind([NSString stringWithFormat:@"the same, room for %@ command buffers", n], ^{ g_queue_max = (int)n.doubleValue; });
+            kind(@"the same, the usual room again", ^{ g_queue_max = 0; });
+            kind(@"a pass into a texture of the window's size, nothing shown", ^{
+                MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm_sRGB width:(NSUInteger)(700 * k) height:(NSUInteger)(560 * k) mipmapped:NO];
+                td.usage = MTLTextureUsageRenderTarget;
+                td.storageMode = MTLStorageModePrivate;
+                g_aside = [g_dev newTextureWithDescriptor:td];
+            });
+            kind(@"a picture of 64 by 64 pixels", ^{ g_aside = nil; g_layer.drawableSize = CGSizeMake(64, 64); });
+            kind(@"no pass at all, only shown", ^{ g_layer.drawableSize = CGSizeMake(700 * k, 560 * k); g_no_pass = true; });
+            kind(@"a copy into the window's picture, no render pass", ^{ g_layer.framebufferOnly = NO; g_copy = true; });
             step(@"an empty pass, one frame a second", 6.0, ^{ g_no_pass = g_copy = false; g_layer.framebufferOnly = YES; make_queue(); every(1.0); }); rest();
             step(@"the same, the queue let go of after each frame", 6.0, ^{ g_drop = true; every(1.0); }); rest();
             // Without Metal: Core Animation shows it, the window server draws.

@@ -86,7 +86,7 @@ From the second run (`system-mac-2.md`, section 3), and one more to run: what Bl
 - **Already ruled out for the 173 MB:** the window's size (1400 by 900: 312 MB of driver memory against 311), an opaque layer, the atlas, any upload. "Two drawables" changed nothing
   either, but that a third is ever made was not checked.
 
-**To run**, a minute (`floor`: what of the 173 MB can be had for less):
+**To run**, three minutes (`floor`: what of the 173 MB can be had for less):
 
 ```sh
 xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -framework Metal -framework QuartzCore -o /tmp/parts
@@ -95,7 +95,9 @@ xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -
 
 | Question | Where it shows |
 |---|---|
-| Is it the picture's size, or the room a queue has for command buffers? | "a picture of 64 by 64", "room for 2 command buffers" against "an empty pass" |
+| Is it the picture's size, or the room a queue has for command buffers? | "a picture of 64 by 64", "room for 2", "3", "4 command buffers" against "an empty pass" and "the usual room again" |
+| Is it the pass or the window's layer? | "a pass into a texture of the window's size, nothing shown" |
+| Does any of them wake quicker? | "one frame after it", three under each kind: the "kernel" in the line below |
 | Is it the render pass's, or any frame's? | "no pass at all, only shown", "a copy into the window's picture" |
 | Does letting the queue go after each frame help a page that ticks once a second, and what does a frame cost then? | "the same, the queue let go of after each frame": its average, and "kernel" |
 | What does a ticking code cost if Metal has no part in it? | "a code of 200 by 30 points drawn by the CPU": graphics and the whole process |
