@@ -1,0 +1,93 @@
+// DEMO (web-demo): a key hidden in a picture, by several workers of the page at once. The hiding is the port's own
+// (blood/picture_key, not changed): only the walk over its tries is here, for `picture.hidden.hide_with` makes them one after
+// another on the one thread a browser gives. A module of its own, small and built for speed.
+//
+// hide_with goes up a ladder, and takes the first rung whose picture still reads after every damage of `suite`. A rung does not
+// need the one before it, nor one damage another: so each `hd_try` may run anywhere, and the page takes the first rung that
+// passed them all (hiding.js). test.cjs compares the picture with the port's own `hide`, byte for byte.
+namespace hide
+
+bundle All = { std.tasks.Tasks, picture.Libm, picture.Libmf }
+
+fn key_of(b: [u8]) -> Option<[u8; 16]> {
+    if b.len() != 16 { return .None }
+    let k: [u8; 16] = [0; 16]
+    let _ = std.slice.copy_bytes(mut k, b)
+    .Some(k)
+}
+
+/// The rung `n` as hide_with takes them: 256 times the scramble, and the step. -1: there are no more.
+@export("hd_rung")
+pub fn hd_rung(n: u32) -> i32 {
+    let i: u32 = 0
+    for scramble in 0..picture.hidden.SCRAMBLES {
+        // 2, then its STRONG.
+        for step in (if scramble == 0 { 2u64 } else { 5 })..picture.embed.BOOST.len() {
+            if i == n { return (scramble * 256 + step).to_i32() }
+            i += 1
+        }
+    }
+    -1
+}
+@export("hd_damages")
+pub fn hd_damages() -> i32 { picture.attack.suite().len().to_i32() }
+
+/// A picture of the gallery, `w x h`.
+@export("hd_gallery")
+pub fn hd_gallery(index: u32, w: u32, h: u32, mut out: [u8]) -> i32 {
+    if out.len() != w.to_u64() * h.to_u64() * 4 { return -1 }
+    let px = provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } { picture.gallery.gallery(index.to_u64(), w.to_u64(), h.to_u64()) }
+    std.slice.copy_bytes(mut out, px).to_i32()
+}
+
+/// The picture at the size a key is hidden in; `size` gets its width and height. -1: no key fits in it.
+@export("hd_side")
+pub fn hd_side(rgba: [u8], w: u32, h: u32, mut size: [u32], mut out: [u8]) -> i32 {
+    let (a, b) = (w.to_u64(), h.to_u64())
+    if size.len() < 2 || !picture.hidden.can_hold(a, b) || !picture.hidden.is_whole(rgba, a, b) { return -1 }
+    let (px, nw, nh) = provide { std.tasks.PoolTasks, picture.Libm } { picture.hidden.to_side(rgba, a, b) }
+    if px.len() > out.len() { return -1 }
+    size[0] = nw.to_u32()
+    size[1] = nh.to_u32()
+    std.slice.copy_bytes(mut out, px).to_i32()
+}
+
+/// The key in the picture at that rung. SECRET: `out` is the key.
+@export("hd_embed")
+pub fn hd_embed(rgba: [u8], w: u32, h: u32, key: [u8], rung: u32, mut out: [u8]) -> i32 {
+    let .Some(k) = key_of(key) else { return -1 }
+    defer std.mem.volatile_zero(mut k)
+    let px = provide { std.tasks.PoolTasks, picture.Libm } {
+        picture.embed.embed_scrambled(rgba, w.to_u64(), h.to_u64(), k, picture.hidden.DEFAULT, picture.embed.BOOST[(rung % 256).to_u64()], (rung / 256).to_u64())
+    }
+    defer px.zeroize()
+    if px.is_empty() || px.len() != out.len() { return -1 }
+    std.slice.copy_bytes(mut out, px).to_i32()
+}
+
+/// 1: the key is read from the picture `rgba` after the damage `n`, as clearly as hide_with asks. 0: it is not.
+@export("hd_try")
+pub fn hd_try(rgba: [u8], w: u32, h: u32, key: [u8], n: u32) -> i32 {
+    let .Some(k) = key_of(key) else { return -1 }
+    defer std.mem.volatile_zero(mut k)
+    let suite = picture.attack.suite()
+    if n.to_u64() >= suite.len() { return -1 }
+    provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } {
+        let g = picture.image.Gray.from_rgba(rgba, w.to_u64(), h.to_u64())
+        defer picture.hidden.wipe(mut g.px)
+        let d = suite[n.to_u64()].1.apply(g)
+        defer picture.hidden.wipe(mut d.px)
+        if picture.read.snr_of(picture.read.read_gray(d, picture.hidden.DEFAULT), k) >= picture.hidden.MARGIN { 1 } else { 0 }
+    }
+}
+
+/// The port's own `hide`, on one thread, for the comparison.
+@export("hd_whole")
+pub fn hd_whole(rgba: [u8], w: u32, h: u32, key: [u8], mut out: [u8]) -> i32 {
+    let .Some(k) = key_of(key) else { return -1 }
+    defer std.mem.volatile_zero(mut k)
+    let r = provide { std.tasks.PoolTasks, picture.Libm, picture.Libmf } { picture.hidden.hide(rgba, w.to_u64(), h.to_u64(), k) }
+    let .Some(x) = r else { return 0 }
+    let _ = std.slice.copy_bytes(mut out, x.rgba)
+    (x.step + 1).to_i32()
+}

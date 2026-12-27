@@ -30,7 +30,9 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
 | The watch | A SKETCH after the Swift watch app at `3f6bfc16`: help the phone unlock, Ready, Unlocked, Code sent. No key, no message, nothing waits for it. That app never shows a code, so the sketch does not |
 
-**The module runs in a worker,** one for all devices: they share the bus and the memory, and three would take three times the memory. It draws on canvases that belong to it, so the page itself is never held up. A key hidden in a picture is computed in a second worker, on a copy of the module's memory that is let go of afterwards (`helper.js`): it returns pixels and nothing else, so nothing has to be put together again. The app goes on meanwhile and shows its own progress.
+**The module runs in a worker,** one for all devices: they share the bus and the memory, and three would take three times the memory. It draws on canvases that belong to it, so the page itself is never held up. A key is hidden in a picture by workers of their own (`hiding.js`, `helper.js`), as many as the machine has cores but one, at most six, two on a phone. Each has a small module, `hide.wasm`: the port's own files (`blood/picture_key`, not changed) built for speed. It gets the picture and that one key, not the vault's memory. The app goes on meanwhile and shows its own progress.
+
+The port tries marks of rising strength, and each against eight damages, one after another. The tries do not need one another, so the helpers make them at once, and the weakest mark that passes all is taken. **One difference:** when a mark has passed all, a weaker one still at its first try is not waited for, as a failing try can search six times as long. If that one had passed after all, the mark would be a step stronger than the port's; the picture has passed every damage either way. Compared byte for byte with the port's own `hide` on four pictures (`SAME=1:1,0:2,9:1,4:2 node web-demo/test.cjs`): 0 bytes differ.
 
 The faint grid behind the first page is the app's own (`lattice`, `way_in.blood`), as in the Swift app: no seams of the drawing.
 
@@ -100,7 +102,7 @@ It refused nothing else of what was asked for.
 - **By finger** (taps and a swipe sent to Chromium, no real phone): the vault made, the keyboard up for a field and not for a button, a page of the app moved.
 - **By what a screen reader has alone:** the page's real buttons and the keyboard, from Add vault to a login that arrives on the phone. The place is never lost, a field says its name and text, a secret holds dots, a switch says its state, what happens is told, Escape and Tab lead out.
 - **A key hidden in a picture**, and it is on the phone too. **Copy password:** on the clipboard for its minute, then gone.
-- In each: 10 requests while loading, all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
+- In each: 18 requests while loading (more or fewer with the number of cores), all to its own folder, **none afterwards**; nothing in the browser's storage; no error; the page's own words and buttons on no screen. The page's content policy forbids other addresses to the page itself; a worker is bound by the server's headers only, so a site should send the same policy as a header.
 
 By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without an error, and a picture key was saved and checked. xchacha and p256 alone, in node and Chromium: 74 checks each, 0 wrong.
 
@@ -117,12 +119,12 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 | **with the second phone**, one vault on three | median 2.5 ms, 95 % 4.6, worst 1905: I take the slow ones for the stand-still below, for it was measured 4 s after the third device came; not profiled |
 | that at each refresh, 3 s | 60 frames a second; with the second phone 60 too |
 | at rest | 0 frames; 2.3 % of one core, 3.0 with the second phone, from looking for the other device 5 times a second |
-| memory of the module | 69 MiB after five steps; **84 MiB with the second phone** after all ten; 224 MiB after a picture key, and a copy beside it while it is made |
+| memory of the module | 69 MiB after five steps; **84 MiB with the second phone** after all ten; 224 MiB after a picture key |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 41 to 87 s here; this machine's speed varies (the page before this one 69 s, this one 42, in one go). The app shows its progress, 18 to 30 frames a second; **4 in two runs, where the test looked at one second and failed**: I take it for a stand-still that fell into that second, and it looks at three now. The Mac needed 5 s (`screens-mac.md`).
+- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 20 to 30 frames a second. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -145,7 +147,7 @@ Safari, Firefox and a real phone. Nothing is installed but, if wanted, Playwrigh
 2. By eye, in each: three devices within a second or two; text sharp and whole, none over its button; "Show me" through all nine steps; the phone dragged by its edge onto the laptop's code; typing, Backspace, arrows, Command-A and paste in a field; the wheel in Settings; light and dark; a narrow window shows one device.
 3. "Make key", "Picture", any picture: the app says "Hiding the key in your picture", the ring turns, "Restart demo" answers meanwhile. Note the time.
 4. Copy password on an entry's page: does it say "Copied, for 60 seconds"? Paste elsewhere at once; again, stay on the page for a minute, then paste: is it gone?
-5. In the developer tools' network list, "disable cache" on: 10 requests while loading, none later, Restart demo included.
+5. In the developer tools' network list, "disable cache" on: 18 requests while loading (more or fewer with the number of cores), none later, Restart demo included.
 6. With Playwright's browsers there: `BROWSER=webkit node web-demo/test.cjs /tmp/webkit` and `BROWSER=firefox node web-demo/test.cjs /tmp/firefox` (make the folders first). Written for them, **run in Chromium alone so far**: a failure may be the test's.
 7. VoiceOver: can the laptop's vault be made by it alone?
 
@@ -156,7 +158,7 @@ If it says "This browser could not start the demo", send the console's line.
 ```sh
 . <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
-node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about six
+node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about five; SAME=1:1: the helpers' picture against the port's
 ```
 
 `web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.

@@ -1,10 +1,11 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
-// its memory and speak to one another in it. A key hidden in a picture is made in one worker more (helper.js).
-import { start } from './machine.js?v=15f7e58a'
+// its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
+import { start } from './machine.js?v=c3a12800'
+import { gather, hide } from './hiding.js?v=c3a12800'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
-let machine = null, module = null, helper = null
+let machine = null, module = null, team = null
 
 const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket']
 const pushed = {}
@@ -18,15 +19,11 @@ function push(d) {
   say('state', { key: d.key, state: s })
 }
 
-// It is there from the start, so that nothing is asked of the network later.
-// It does one job after the other and answers in their order, so `out` holds whose they are.
-let out = []
-function away(d, memory, world) {
-  const back = (id, w, h, rgba) => { const d = out.shift(); if (d && devs[d.key] === d) d.hidden(id, w, h, rgba) }
-  out.push(d)
-  helper.onmessage = e => back(e.data.id, e.data.width, e.data.height, e.data.rgba)
-  helper.onerror = e => { e.preventDefault?.(); back(0, 0, 0, null) }
-  helper.postMessage({ module, memory, world, dev: d.id }, [memory])
+async function away(d, job) {
+  const here = () => devs[d.key] === d
+  let made = null, failed = false
+  try { made = await hide(job, here) } catch (e) { console.warn('hiding:', e.message); failed = true }
+  if (here()) d.hidden(job.no, made?.w || 0, made ? made.h : failed ? 0 : 1, made?.rgba || null)
 }
 
 let looks = null
@@ -34,21 +31,22 @@ function add(key, name, size, canvas) {
   const d = name ? machine.device(name, canvas, ...size, looks.dark, looks.still) : machine.watch(canvas)
   devs[key] = Object.assign(d, {
     key, soon: 0,
-    onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onout: (name, bytes, how) => say('out', { key, name, how, bytes: bytes.buffer }, [bytes.buffer]), onaway: (m, w) => away(d, m, w),
+    onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onout: (name, bytes, how) => say('out', { key, name, how, bytes: bytes.buffer }, [bytes.buffer]), onaway: job => away(d, job),
     onstep: () => { d.soon ||= setTimeout(() => push(d), 60) },
   })
 }
 
 const DO = {
   /// A second time: what was there is closed, and the module begins anew with a memory of its own.
-  async open({ dark, still, sizes, canvases }) {
-    if (!helper) { helper = new Worker('helper.js?v=15f7e58a', { type: 'module' }); await new Promise(r => { helper.onmessage = helper.onerror = r }) }
+  async open({ dark, still, few, sizes, canvases }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null
-    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=15f7e58a'))
+    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=c3a12800'))
     machine = await start(module)
     looks = { dark, still }
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
+    // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
+    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=c3a12800')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
   },
   /// One more app beside the others, on the same bus.
   add({ key, name, size, canvas }) { if (devs[key]) throw Error('it is there already'); add(key, name, size, canvas) },
@@ -59,6 +57,7 @@ const DO = {
     for (let i = 0; i < 40 && d.flags & 16; i++) d.step()
     d.remove(); clearTimeout(d.soon); delete devs[key]; delete pushed[key]
   },
+  helpers: () => team,
   info: () => ({ memory: machine.bytes, reached: [...machine.reached], missing: [...machine.missing] }),
   /// For measure.cjs: `all` views made and drawn anew, `n` times; or at each refresh for `ms`; or what is done at rest.
   async bench({ n, ms, rest }) {

@@ -32,7 +32,7 @@ pub struct Dev {
 /// What a turn of the app needs, as `app.work` has it.
 pub bundle Given = { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf }
 
-pub struct World { devs: Vec<Dev> = [], kits: Vec<Kit> = [], made: Option<app.keys.Pixels> = .None, watch: Watch, canvas: Canvas, air: std.sync.Shared<std.sync.Mutex<Air>> }
+pub struct World { devs: Vec<Dev> = [], kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, air: std.sync.Shared<std.sync.Mutex<Air>> }
 
 /// Keys made of the page's random bytes (crypto.getRandomValues), in memory.
 fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault } {
@@ -164,8 +164,7 @@ fn World.take_away(mut w: World) needs { page.Page } {
     } catch { _ => () }
 }
 pub fn World.close(move w: World) {
-    let World { kits, air, made, .. } = move w
-    if made is .Some(p) { p.rgba.zeroize() }
+    let World { kits, air, .. } = move w
     for k in move kits { Kit.close(move k) }
     std.sync.Shared.release_mutex<Air>(move air)
 }

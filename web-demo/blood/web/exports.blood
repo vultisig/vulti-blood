@@ -308,43 +308,50 @@ pub fn vd_act(w: u64, dev: u32, id: u64, focus: u32) {
 @export("vd_watch")
 pub fn vd_watch(w: u64, what: u32) { on_world(w, ()) { mut x => x.watch.told(what) } }
 
-/// In the OTHER worker, on a copy of the module's memory: does the job that hides a key in a picture. `size`: the job's number, the
-/// picture's width and height. The bytes `vd_made` has then; 0: it failed.
-@export("vd_hide")
-pub fn vd_hide(w: u64, dev: u32, mut size: [u32]) -> u32 {
-    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
-    let i = dev.to_u64()
-    let job = if i < x.kits.len() && size.len() >= 3 { std.sync.Shared.with_mutex<Queue, Option<(u64, app.Job)>>(x.kits[i].waiting, |mut q: Queue| -> Option<(u64, app.Job)> { let at = q.away()?; try { .Some(q.jobs.remove(at)?) } catch { _ => .None } }) } else { Option<(u64, app.Job)>.None }
-    let n: u64 = 0
-    if move job is .Some(j) {
-        let (id, what) = move j
-        let a = provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files) } { app.run(move what) }
-        if move a is .Hidden { picture } {
-            let p = move picture
-            size[0] = id.to_u32()
-            size[1] = p.width.to_u32()
-            size[2] = p.height.to_u32()
-            n = p.rgba.len()
-            x.made = .Some(move p)
-        }
+/// The next job that hides a key in a picture, for the page's helpers; it stays here until `vd_hidden`. `size` gets its number, the
+/// gallery's picture (0xffffffff: the person's own) and the size, `secret` the key, `out` the person's picture. SECRET: the page wipes
+/// both. 1: all is there; 0: no job, or no room for it.
+@export("vd_away")
+pub fn vd_away(w: u64, dev: u32, mut size: [u32], mut secret: [u8], mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let i = dev.to_u64()
+        if i >= x.kits.len() || size.len() < 4 || secret.len() != 16 { return 0 }
+        let (no, key, gallery, w, h, rgba) = std.sync.Shared.with_mutex<Queue, (u64, u64, u32, u64, u64, Vec<u8>)>(x.kits[i].waiting, |mut q: Queue| -> (u64, u64, u32, u64, u64, Vec<u8>) {
+            let .Some(at) = q.away() else { return (0, 0, 0, 0, 0, []) }
+            match q.jobs[at].1 {
+                .Hide { key, gallery } => (q.jobs[at].0, key, (gallery % picture.gallery.GALLERY).to_u32(), app.GALLERY_SIDE, app.GALLERY_SIDE * 3 / 4, [])
+                .HideIn { key, picture } => (q.jobs[at].0, key, 0xffffffffu32, picture.width, picture.height, picture.rgba.clone())
+                _ => (0, 0, 0, 0, 0, [])
+            }
+        })
+        defer rgba.zeroize()
+        if no == 0 { return 0 }
+        size[0] = no.to_u32()
+        size[1] = gallery
+        size[2] = w.to_u32()
+        size[3] = h.to_u32()
+        if out.len() < rgba.len() { return 0 }
+        let k: [u8; 16] = [0; 16]
+        defer std.mem.volatile_zero(mut k)
+        if std.hot.try_with_box<mac.emergency.Picture, bool>(key, |p| { p.key.to_bytes(mut k); true }).is_none() { return 0 }
+        let _ = std.slice.copy_bytes(mut secret, k)
+        let _ = std.slice.copy_bytes(mut out, rgba)
+        1
     }
-    std.hot.box_put<World>(w, move x)
-    n.to_u32()
 }
 
-@export("vd_made")
-pub fn vd_made(w: u64, mut out: [u8]) -> u32 { on_world(w, 0u32) { mut x => if x.made is .Some(p) { std.slice.copy_bytes(mut out, p.rgba).to_u32() } else { 0 } } }
-
-/// Back in the first worker: the answer to the job `id`. No bytes: the other worker is not there, and this one does it.
+/// The answer to the job `id`. No bytes: with `height` 1 there is no picture that holds the key, and the app says so as the core does;
+/// with 0 the helpers failed, and this thread does it.
 @export("vd_hidden")
 pub fn vd_hidden(w: u64, dev: u32, id: u32, width: u32, height: u32, rgba: [u8]) {
     on_world(w, ()) { mut x =>
         if dev.to_u64() >= x.kits.len() { return }
         let whole = rgba.len() > 0 && rgba.len() == width.to_u64() * height.to_u64() * 4
         std.sync.Shared.with_mutex<Queue, ()>(x.kits[dev.to_u64()].waiting, |mut q: Queue| {
-            if !whole { q.alone = true; return }
+            if !whole && height == 0 { q.alone = true; return }
             q.jobs.retain { j => j.0 != id.to_u64() }
-            q.done.push((id.to_u64(), app.Answer.Hidden { picture: app.keys.Pixels { width: width.to_u64(), height: height.to_u64(), rgba: rgba.to_vec() } }))
+            if whole { q.done.push((id.to_u64(), app.Answer.Hidden { picture: app.keys.Pixels { width: width.to_u64(), height: height.to_u64(), rgba: rgba.to_vec() } })) }
+            else { q.done.push((id.to_u64(), app.Answer.Refused { fault: app.call.Fault { tag: app.call.OTHER, why: mac.emergency.NO_ROOM } })) }
         })
     }
 }

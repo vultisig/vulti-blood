@@ -27,5 +27,10 @@ P
 cd "$W"
 case $how in --dev) set -- --dev ;; *) set -- --release --opt "${OPT:-z}" ;; esac
 blood build app.web --target wasm32-unknown-unknown --emit cdylib "$@" -o "$W/demo.wasm"
-ls -l "$W/demo.wasm"
-[ "$how" = --dev ] || { cp "$W/demo.wasm" "$here/page/demo.wasm"; python3 "$here/stamp.py" "$(git -C "$here" log -1 --format=%h -- ../blood/ui_app)"; }
+# The small module that hides a key in a picture (blood/hide): the port's own files beside it, built for speed.
+rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W/hiding/hide/"
+(cd "$here/../blood/picture_key" && cp -R base gallery mod.blood embed.blood read.blood "$W/hiding/hide/")
+echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
+(cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
+ls -l "$W/demo.wasm" "$W/hide.wasm"
+[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "$here/page/"; python3 "$here/stamp.py" "$(git -C "$here" log -1 --format=%h -- ../blood/ui_app)"; }
