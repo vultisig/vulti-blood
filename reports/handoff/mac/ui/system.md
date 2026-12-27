@@ -35,7 +35,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`49 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`54 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
 - `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
@@ -125,12 +125,16 @@ Read in the third run; they are in `blood/ui_app/screens/d_menus.blood`. `menuta
 13. **Zoom**, once the app or a probe changes the page's zoom: a note, a date field and any other native view keep their place in the page at once, without a scroll or a resize.
    The probe has no zoom of its own, so this waits for the app.
 
+14. **A native view in a sheet** (from 2782de82). The probe opens a sheet drawn as an overlay with the text view in it, and closes it: the five `sheet:` lines of section 2. By
+   hand, in the app: the camera in a sheet shows, moves and closes with it; nothing of the page behind shines through at its edges; the sheet's frosted background is there.
+
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at 44739c6f: 2,083 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 48 of 48 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 2782de82: 2,085 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 55 of 55 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
-- **Known gaps:** no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
+- `mac/ui-probes/system/stack-stub.sh <checkout>` runs the host's own stacking of native views against stub classes: 6 of 6.
+- **Known gaps:** a native view in a sheet lies above everything Blood draws, so a menu or an alert over it is covered by it: the app leaves the slot out meanwhile. no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
   native view gives it the keyboard; Blood now hears of it (`NativeFocus`). VoiceOver reads a native view after the page Blood draws (topic a11y).
 - **Secrets:** a link or path waits in memory that is overwritten when Blood takes it. AppKit's own `NSURL` and `NSString` copies, and the `str` the app gets, are not.
   A dragged-out file is plain text where the user drops it.

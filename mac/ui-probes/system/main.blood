@@ -44,6 +44,8 @@ pub struct App {
     day_size: Option<(f32, f32)> = .None
     ask_idle: bool = false
     german: bool = false
+    // The native view is in a sheet, drawn as an overlay.
+    sheet: bool = false
     menu: Option<(u32, f32, f32)> = .None
     look: ui.Appearance = ui.Appearance {}
     over: bool = false
@@ -155,45 +157,54 @@ fn draw(w: Win, s: App, mut v: ui.View<Msg>) {
     let ink = if s.look.dark { ui.Theme.dark() } else { ui.Theme.light() }
     let pad = v.style(ui.Style { bg: .Some(ink.bg), pad: ui.Insets { left: 20.0, top: 44.0, right: 20.0, bottom: 20.0 } })
     let words = v.style(ui.Style {})
-    v.col("page", ui.Box { style: pad, gap: 8.0, w: .Fill, h: .Fill }) { mut v =>
-        v.text("said", s.said, words)
-        v.text("look", "dark ${s.look.dark}, less motion ${s.look.reduce_motion}, more contrast ${s.look.increase_contrast}", words)
-        v.text("ticks", "ticks ${s.ticks}", words)
-        let bin = v.style(ui.Style { bg: .Some(if s.over { ui.Color.from_rgb(0x2f7d4fu32, 1.0) } else { ink.surface }) })
-        v.col("bin", ui.Box { style: bin, w: .Fill, h: .Fixed(60.0) }) { mut v => v.text("t", "Drop files here", words) }
-        v.on_input { move e =>
-            match e.kind {
-                .FilesOver => .Send(.Over)
-                .FilesLeave => .Send(.Away)
-                .PicturesOver => .Send(.PictureOver)
-                .PicturesDropped { pictures } => .Send(.Pictures { pictures: pictures.clone() })
-                .FilesDropped { paths } => .Send(.Dropped { paths: paths.clone() })
-                .ItemOver { .. } => .Send(.ChipOver)
-                .ItemDropped { item } => .Send(.ChipPut { item: item.clone() })
-                _ => .Pass
+    v.stack("all", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.col("page", ui.Box { style: pad, gap: 8.0, w: .Fill, h: .Fill }) { mut v =>
+            v.text("said", s.said, words)
+            v.text("look", "dark ${s.look.dark}, less motion ${s.look.reduce_motion}, more contrast ${s.look.increase_contrast}", words)
+            v.text("ticks", "ticks ${s.ticks}", words)
+            let bin = v.style(ui.Style { bg: .Some(if s.over { ui.Color.from_rgb(0x2f7d4fu32, 1.0) } else { ink.surface }) })
+            v.col("bin", ui.Box { style: bin, w: .Fill, h: .Fixed(60.0) }) { mut v => v.text("t", "Drop files here", words) }
+            v.on_input { move e =>
+                match e.kind {
+                    .FilesOver => .Send(.Over)
+                    .FilesLeave => .Send(.Away)
+                    .PicturesOver => .Send(.PictureOver)
+                    .PicturesDropped { pictures } => .Send(.Pictures { pictures: pictures.clone() })
+                    .FilesDropped { paths } => .Send(.Dropped { paths: paths.clone() })
+                    .ItemOver { .. } => .Send(.ChipOver)
+                    .ItemDropped { item } => .Send(.ChipPut { item: item.clone() })
+                    _ => .Pass
+                }
             }
-        }
-        let grip = v.style(ui.Style { bg: .Some(ink.surface) })
-        v.row("grips", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 8.0 }) { mut v =>
-            v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Drag a file out of here", words) }
-            v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
-            v.col("picture", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Or a picture", words) }
-            v.on_drag { ev => if ev.kind is .Start { .Some(Msg.PictureOut) } else { .None } }
-            if s.day_size is .Some((w, h)) { v.surface("date", DATE, .Fixed(w), .Fixed(h)) }
-            v.col("chip", ui.Box { style: grip, w: .Fixed(100.0), h: .Fill }) { mut v => v.text("t", "Or this up", words) }
-            v.on_drag { ev => if ev.kind is .Move { .None } else { .Some(Msg.Chip { kind: ev.kind }) } }
-        }
-        v.text_field("name", "Name", s.name, ui.FieldSpec { w: .Fill, h: .Fixed(28.0), font: .Some(ui.Font.body()) }) { move change => .Name { change: move change } }
-        v.scroll("list", ui.Box { w: .Fill, h: .Fixed(220.0), gap: 4.0 }) { mut v =>
-            for i in 0u64..20u64 {
-                if i == 3u64 { v.surface("native", NATIVE, .Fill, .Fixed(90.0)) }
-                v.row_ix(i, ui.Box { style: grip, w: .Fill, h: .Fixed(28.0) }) { mut v => v.text("t", "Login ${i}", words) }
-                v.on_input { move e =>
-                    match e.kind {
-                        .Down { button: .Right, .. } => .Send(.Menu { row: i.to_u32(), x: e.rect.x + e.x, y: e.rect.y + e.y })
-                        _ => .Pass
+            let grip = v.style(ui.Style { bg: .Some(ink.surface) })
+            v.row("grips", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 8.0 }) { mut v =>
+                v.col("grip", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Drag a file out of here", words) }
+                v.on_drag { ev => if ev.kind is .Start { .Some(Msg.DragOut) } else { .None } }
+                v.col("picture", ui.Box { style: grip, w: .Fill, h: .Fill }) { mut v => v.text("t", "Or a picture", words) }
+                v.on_drag { ev => if ev.kind is .Start { .Some(Msg.PictureOut) } else { .None } }
+                if s.day_size is .Some((w, h)) { v.surface("date", DATE, .Fixed(w), .Fixed(h)) }
+                v.col("chip", ui.Box { style: grip, w: .Fixed(100.0), h: .Fill }) { mut v => v.text("t", "Or this up", words) }
+                v.on_drag { ev => if ev.kind is .Move { .None } else { .Some(Msg.Chip { kind: ev.kind }) } }
+            }
+            v.text_field("name", "Name", s.name, ui.FieldSpec { w: .Fill, h: .Fixed(28.0), font: .Some(ui.Font.body()) }) { move change => .Name { change: move change } }
+            v.scroll("list", ui.Box { w: .Fill, h: .Fixed(220.0), gap: 4.0 }) { mut v =>
+                for i in 0u64..20u64 {
+                    if i == 3u64 && !s.sheet { v.surface("native", NATIVE, .Fill, .Fixed(90.0)) }
+                    v.row_ix(i, ui.Box { style: grip, w: .Fill, h: .Fixed(28.0) }) { mut v => v.text("t", "Login ${i}", words) }
+                    v.on_input { move e =>
+                        match e.kind {
+                            .Down { button: .Right, .. } => .Send(.Menu { row: i.to_u32(), x: e.rect.x + e.x, y: e.rect.y + e.y })
+                            _ => .Pass
+                        }
                     }
                 }
+            }
+        }
+        if s.sheet {
+            let over = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ink.surface), pad: ui.Insets.all(60.0) })
+            v.col("sheet", ui.Box { style: over, gap: 8.0, w: .Fill, h: .Fill }) { mut v =>
+                v.text("t", "A sheet with the native view in it", words)
+                v.surface("native", NATIVE, .Fill, .Fixed(120.0))
             }
         }
     }
@@ -205,7 +216,7 @@ fn on_event(mut s: App, ev: ui.SystemEvent) needs { Probe, ui.WindowHost } {
             s.look = look
             note("look dark=${look.dark} motion=${look.reduce_motion} contrast=${look.increase_contrast}")
         }
-        .OpenLink { link } => { s.said = "link of ${link.len()} bytes"; note("link ${link}") }
+        .OpenLink { link } => { s.sheet = link == "sysprobe://sheet"; s.said = "link of ${link.len()} bytes"; note("link ${link}") }
         .OpenFile { path } => { s.said = "opened a file"; note("file ${path}") }
         .FileWanted { token, path, .. } => { s.done = .Some((token, path.clone())); note("wanted") }
         .NativeFocus { slot, focused } => note("native ${slot} ${focused}")

@@ -329,6 +329,18 @@ static void later(double s, void (^b)(void)) {
     NSTimer *t = [NSTimer timerWithTimeInterval:s repeats:NO block:^(NSTimer *x) { (void)x; b(); }];
     [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
 }
+static void open_link(NSString *l) { [NSApp.delegate application:NSApp openURLs:@[ [NSURL URLWithString:l] ]]; }
+// Which of the window's views lies where: the place of the one that holds or is `v`, -1 for none.
+static NSInteger layer_of(NSView *v) {
+    NSInteger i = 0;
+    for (NSView *sub in window().contentView.subviews) { if (v && [v isDescendantOf:sub]) return i; i++; }
+    return -1;
+}
+static NSView *overlay_view(void) {
+    for (NSView *v in window().contentView.subviews) if ([NSStringFromClass(v.class) isEqual:@"UiOverlayMetalView"] && !v.isHidden) return v;
+    return nil;
+}
+static NSView *hit(NSPoint in_window) { return [window().contentView.superview hitTest:in_window]; }
 static void step(void (^b)(void)) { [g_steps addObject:[b copy]]; }
 static void go(void) {
     if (g_steps.count == 0) return;
@@ -536,6 +548,31 @@ static void plan_check(void) {
     step(^{
         NSUInteger got = [g_notes indexOfObject:@"native 7 true"], lost = [g_notes indexOfObject:@"native 7 false"];
         verdict(@"native view: Blood hears that it took the keyboard, and gave it back", got != NSNotFound && lost != NSNotFound && got < lost);
+        open_link(@"sysprobe://sheet");
+    });
+    step(^{});
+    step(^{
+        NSRect f = native_frame();
+        NSView *ov = overlay_view(), *there = hit([g_native convertPoint:NSMakePoint(40, 40) toView:nil]);
+        printf("    native view at %.0f %.0f, %.0f by %.0f; page %ld, overlay %ld, native view %ld of %lu\n", f.origin.x, f.origin.y, f.size.width, f.size.height,
+            (long)layer_of(canvas()), (long)layer_of(ov), (long)layer_of(g_native), (unsigned long)window().contentView.subviews.count);
+        verdict(@"sheet: its native view is shown, 120 points high", !g_native.isHiddenOrHasHiddenAncestor && fabs(f.size.height - 120) < 1);
+        // The date field stays in the page, so Blood's overlay has a layer of its own.
+        verdict(@"sheet: the page's native view lies under Blood's overlay, the sheet's own above it", ov && layer_of(ov) > layer_of(canvas()) + 1 && layer_of(g_native) > layer_of(ov));
+        verdict(@"sheet: a click on the native view reaches it, one beside it Blood", there && [there isDescendantOf:g_native] && ov && hit(at(300, 500)) == ov);
+        [window() makeFirstResponder:g_native];
+        g_native.string = @"";
+        key(@"z", 6, 0);
+    });
+    step(^{});
+    step(^{
+        verdict(@"sheet: the native view gets what is typed", [g_native.string isEqual:@"z"]);
+        (void)blood_mac_surface_tab(g_host, 0);
+        open_link(@"sysprobe://page");
+    });
+    step(^{});
+    step(^{
+        verdict(@"sheet: closed, the native view is back in the page and the overlay's layer is gone", !g_native.isHiddenOrHasHiddenAncestor && fabs(native_frame().size.height - 90) < 1 && !overlay_view());
         // Points of Blood's page: the chip at the right, then the box above it.
         blood_ui_post_event(g_host, 3, 0, 820 * 16, 205 * 16);
         blood_ui_post_event(g_host, 4, 0, 820 * 16, 205 * 16);

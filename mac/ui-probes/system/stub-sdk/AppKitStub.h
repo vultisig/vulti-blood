@@ -77,6 +77,7 @@ typedef struct { unsigned long state; id __unsafe_unretained _Nullable *_Nullabl
 @end
 @interface NSMutableArray<T> : NSArray<T>
 + (instancetype)array;
++ (instancetype)arrayWithCapacity:(NSUInteger)n;
 - (void)addObject:(T)o;
 @end
 @interface NSDictionary<__covariant K, __covariant V> : NSObject <NSFastEnumeration>
@@ -272,7 +273,7 @@ enum { NSAlignAllEdgesNearest = 0xF0000 };
 @interface NSView : NSResponder
 - (instancetype)initWithFrame:(NSRect)f;
 @property(nullable, readonly) NSWindow *window;
-@property(readonly, copy) NSArray<__kindof NSView *> *subviews;
+@property(copy) NSArray<__kindof NSView *> *subviews;
 @property NSRect frame, bounds;
 @property(getter=isHidden) BOOL hidden;
 @property BOOL wantsLayer;
