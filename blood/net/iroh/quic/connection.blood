@@ -242,6 +242,9 @@ pub linear struct Connection {
     priv idle_timeout: std.time.Duration
     /// When the idle timer was last restarted.
     priv active_at: std.time.Instant
+    /// VULTI: see `iroh_timers.blood`. When a packet last came or went.
+    priv beat_from: std.time.Instant
+    priv is_iroh: bool = false
     /// Whether anything ack-eliciting was sent since a packet last arrived.
     priv asked: bool = false
 
@@ -279,6 +282,7 @@ pub fn Connection.client(
         }
         fail .Limits(fault)
     } }
+    let is_raw = raw is .Some(_)
     let local_id = made_up_id(seed, "local connection id", LOCAL_ID_LEN)
     let original_id = made_up_id(seed, "first destination id", FIRST_ID_LEN)
     let tls_seed: [u8; 32] = [0; 32]
@@ -291,6 +295,7 @@ pub fn Connection.client(
         transport_parameters: bquic.tls.TransportParameters { initial_source_connection_id: local_id, ..parameters },
     }, tls_seed, wall, now, move session, move raw) catch { fault => fail .Tls(fault) }
     let c = new_connection(.Client, Path { address, validated: true }, client_handshake(move handshake), initial_keys(.Client, original_id), local_id, original_id, limits, idle_timeout, max_datagram, now)
+    if is_raw { time_as_iroh(mut c) }
     queue_crypto(mut c, .Initial)
     c
 }
@@ -351,6 +356,7 @@ priv fn new_connection(
         // As the peer hears of it.
         idle_timeout: std.time.Duration { ns: idle_timeout.ns / 1_000_000 * 1_000_000 },
         active_at: now,
+        beat_from: now,
     }
 }
 
@@ -464,6 +470,7 @@ pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
     }
     let at = earliest(c.connect_by, idle_deadline(c))
     if c.validation is .Some(v) { at = std.num.min<std.time.Instant>(at, std.num.min<std.time.Instant>(v.until, v.again_at)) }
+    if beat_due(c) is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
     if !c.probing && c.recovery.timer is .Some(timer) { at = std.num.min<std.time.Instant>(at, timer) }
     for s in c.seen {
         if s.ack_at is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
@@ -491,6 +498,10 @@ pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
     }
     if earliest(c.connect_by, idle_deadline(c)) <= c.clock { return end_silently(mut c, .IdleTimeout) }
     check_validation(mut c)
+    if beat_due(c) is .Some(due) && due <= c.clock {
+        c.ping = true
+        c.beat_from = c.clock
+    }
     if c.updates.old_until is .Some(due) { if due <= c.clock { wipe_old_key(mut c.updates) } }
     prepare_keys(mut c.updates)
     while !c.probing && timer_fired(mut c.recovery, c.clock) is .Some(event) {

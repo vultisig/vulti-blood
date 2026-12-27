@@ -1,0 +1,10 @@
+#!/bin/sh
+# The .deb's postrm. What other accounts put into the shared folder is taken away by a purge alone.
+set -e
+case "$1" in
+    remove|purge)
+        rm -f /etc/systemd/user/timers.target.wants/vulti-blood-remind.timer
+        if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi ;;
+esac
+if [ "$1" = purge ]; then rm -rf /var/lib/vulti-blood; fi
+exit 0

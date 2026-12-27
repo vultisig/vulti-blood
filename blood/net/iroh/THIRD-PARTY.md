@@ -9,4 +9,4 @@ An experiment: unaudited, nothing ships. Whoever would ship it has to carry thes
 | `relay/url.blood`, `relay/frames.blood`, and the vectors in `relay/relay_tests.blood` | [DwieDave/biroh](https://github.com/DwieDave/biroh) at `3765cccf297d17669d231ab065266584ecd7a9f0`, Copyright (c) 2026 DwieDave | MIT | `relay/LICENSE.biroh` |
 | the same, by way of biroh: how the frames and the login are, and the vectors | [iroh](https://github.com/n0-computer/iroh) 1.7.0, Copyright 2025 N0, INC. | MIT or Apache-2.0, used under MIT | `relay/LICENSE.iroh` |
 
-The rest of `relay/` was written here, after RFC 6455 and iroh-relay 1.7.0's source. Our changes to `quic/` are shown by `checks/net/iroh/changes.sh`.
+The rest of `relay/` and `link/` was written here, after RFC 6455 and the source of iroh and iroh-relay 1.7.0; `quic/iroh_timers.blood` after noq-proto 1.7.0's. Our changes to `quic/` are shown by `checks/net/iroh/changes.sh`.

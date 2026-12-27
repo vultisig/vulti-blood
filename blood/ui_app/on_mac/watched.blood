@@ -14,7 +14,7 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
     let inside = if at < own.len() { own[0..at + 13].clone() } else { "" }
     provide {
         objc.Runtime, objc.ClassRuntime, objc.BlockSys, objc.DarwinBlockRuntime, objc.DarwinAutoreleasePool, ui_shell.cf.Sys, ui_shell.wait.Dispatch, ui_shell.show.Kit, ui_shell.lock_on.Notes, ui_shell.lock_on.Io
-        ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry
+        ui_shell.jobs.Entry, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.iphone.Kit, ui_shell.app.Mac, ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.open.Kit, ui_shell.words.Cf, ui_shell.reminder.Kit, ui_shell.exchange.Kit, ui_shell.keychain.Sec, app.host_mac.Clock, app.doors_mac.Entry
         ui_shell.keychain.Items.Live
         ui_shell.open.Elsewhere.Live, ui_shell.words.Words.Live, ui_shell.words.Calendar.Live, ui_shell.reminder.Notices.Live
         app.host_mac.Mac(b, desk, folder.clone(), "$home/Library/Application Support", temp, inside.clone())
@@ -31,6 +31,8 @@ fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.
         defer app.doors.end(move d)
         let support = app.own_name.folder(home)
         let ended = if inside.is_empty() { Option<ui_shell.wait.Semaphore>.None } else { app.doors_mac.serve(d, app.doors.places(home, "$inside/MacOS")) }
+        // Before the first window. Without it no export comes in, and nothing else changes.
+        let _ = ui_shell.exchange.listen(b)
         let code = told(b, d, support)
         app.doors.stop(d)
         // It ends at once, for `stop` wakes it; the app does not wait longer than three seconds for it all the same.

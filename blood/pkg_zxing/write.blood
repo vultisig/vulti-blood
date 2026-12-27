@@ -47,7 +47,7 @@ fn sign_of(c: u32) -> Option<u32> {
     .None
 }
 
-/// A character as ZXing meets them: UTF-16's, so a high one is two halves.
+/// A character.
 @derive(Copy)
 struct Unit { c: u32, sign: bool, digit: bool, kanji: u32, bytes: u64 }
 
@@ -55,7 +55,7 @@ const NO_KANJI: u32 = 0xffff
 
 /// The thirteen bits of a kanji.
 fn kanji_of(c: u32) -> u32 {
-    if c < 0x80 || c == 0xfffd { return NO_KANJI }
+    if c < 0x80 || c == 0xfffd || c > 0xffff { return NO_KANJI }
     let v = c.to_u16()
     for i in 0..zxing.tables.KANJI.len() { if zxing.tables.KANJI[i] == v {
         let r = (i / 189).to_u32()
@@ -78,8 +78,7 @@ const NEVER: u64 = 0xffff_ffff
 struct Part { mode: u64, at: u64, len: u64, named: bool }
 
 /// The parts of the text for versions of one size (0 to 2), fewest bits
-/// first as ZXing counts them, equals as it finds them. `None` for text with
-/// a character of two halves, which it cannot write this way.
+/// first as ZXing counts them, equals as it finds them.
 fn parts(u: [Unit], size: u64) -> Option<Vec<Part>> {
     let n = u.len()
     // Ways: mode + 4 when bytes are UTF-8 by now.
@@ -163,10 +162,14 @@ fn put_signs(mut o: Bits, u: [Unit]) {
 fn put_utf8(mut o: Bits, c: u32) {
     if c < 0x80 { o.put(c, 8) }
     else if c < 0x800 { o.put(0xc0 | (c >> 6), 8); o.put(0x80 | (c & 63), 8) }
-    else { o.put(0xe0 | (c >> 12), 8); o.put(0x80 | ((c >> 6) & 63), 8); o.put(0x80 | (c & 63), 8) }
+    else {
+        if c < 0x10000 { o.put(0xe0 | (c >> 12), 8) } else { o.put(0xf0 | (c >> 18), 8); o.put(0x80 | ((c >> 12) & 63), 8) }
+        o.put(0x80 | ((c >> 6) & 63), 8)
+        o.put(0x80 | (c & 63), 8)
+    }
 }
 
-/// The text's UTF-16 characters; `kanji` looks each up as one.
+/// The text's characters; `kanji` looks each up as one.
 fn units(text: str, kanji: bool) -> Vec<Unit> {
     let out: Vec<Unit> = Vec.with_capacity(text.len())
     let b: [u8] = text
@@ -176,10 +179,7 @@ fn units(text: str, kanji: bool) -> Vec<Unit> {
         let n: u64 = if c < 0x80 { 1 } else if c < 0xe0 { 2 } else if c < 0xf0 { 3 } else { 4 }
         if n > 1 { c = c & (0x7f >> n.to_u32()); for k in 1..n { c = (c << 6) | (b[i + k].to_u32() & 63) } }
         i = i + n
-        if n == 4 {
-            let v = c - 0x10000
-            for h in [0xd800 + (v >> 10), 0xdc00 + (v & 0x3ff)] { out.push(Unit { c: h, sign: false, digit: false, kanji: NO_KANJI, bytes: 0 }) }
-        } else { out.push(Unit { c, sign: sign_of(c).is_some(), digit: c >= 48 && c < 58, kanji: if kanji { kanji_of(c) } else { NO_KANJI }, bytes: n }) }
+        out.push(Unit { c, sign: sign_of(c).is_some(), digit: c >= 48 && c < 58, kanji: if kanji { kanji_of(c) } else { NO_KANJI }, bytes: n })
     }
     out
 }
@@ -187,8 +187,8 @@ fn units(text: str, kanji: bool) -> Vec<Unit> {
 fn forget(mut u: [Unit]) { for v in mut u { v.c = std.u32.black_box(0) } }
 
 /// The code the app shows (QrCodes.kt, QrArt.kt): UTF-8, in as few bits as
-/// ZXing finds. `None` for no text, for one too long, and for one with a
-/// character beyond the first 65,536 (emoji), which ZXing refuses.
+/// ZXing finds. `None` for no text and for one too long. Characters beyond
+/// the first 65,536 (emoji) ZXing refuses; here they are bytes as others are.
 pub fn compact(text: str, level: Level) -> Option<Code> {
     if text.is_empty() || text.len() > 9000 { return .None }
     let u = units(text, true)
@@ -229,10 +229,7 @@ pub fn plain(text: str, level: Level) -> Option<Code> {
     let mode = DIGITS
     for c in u { if !c.digit { mode = SIGNS } }
     for c in u { if !c.sign { mode = BYTES } }
-    // The second half of a pair is in the first one's question mark.
-    let halves: u64 = 0
-    for c in u { if c.c >= 0xdc00 && c.c < 0xe000 { halves = halves + 1 } }
-    let n = u.len() - halves
+    let n = u.len()
     let data = match mode { SIGNS => n / 2 * 11 + n % 2 * 6, DIGITS => n / 3 * 10 + [0u64, 4, 7][n % 3], _ => 8 * n }
     // As ZXing goes: first with the smallest version's length field.
     let .Some(first) = fitting(4 + COUNT[3 * mode] + data, level) else { return .None }
@@ -245,7 +242,7 @@ pub fn plain(text: str, level: Level) -> Option<Code> {
     match mode {
         SIGNS => put_signs(mut o, u),
         DIGITS => put_digits(mut o, u),
-        _ => { for c in u { if c.c < 0xdc00 || c.c >= 0xe000 { o.put(if c.c < 256 { c.c } else { 63 }, 8) } } }
+        _ => { for c in u { o.put(if c.c < 256 { c.c } else { 63 }, 8) } }
     }
     if o.n > 8 * holds(v, level) { o.b.zeroize(); return .None }
     .Some(finished(mut o, v, level))

@@ -12,6 +12,7 @@ Coverage: Blood compiles through the clang that `BLOOD_CC` names, and `fzclang` 
 | `twin` (`net/build.sh` with `FZ_TWIN=<tailcat v0.8.0's clone>`) | seven parsers of `blood/net` and their originals in Go (`net/twin`: tailcat, tailscale, `crypto/x509`, `net/http`, `httpproxy`) | another reading. Blood may be stricter; where it is known to be looser, `known` in `twin.go` says so |
 | `help` (`help/build.sh`) | vulti-agent's MCP over `harness-helpers`' made-up vault; the relays' JSON finder beside serde_json | a trap; a reply that is not one line of JSON-RPC; a password nobody granted; another member than serde's |
 | `app` (`app/build.sh`, after `build.sh`) | what the app reads itself: the browser extension's messages, and every kind of answer made of the page's own texts | a trap; an answer that is no JSON; an agent's fill given to a caller no browser started |
+| `pkg` (`pkg/build.sh`, Blood 0.0.23) | `blood/pkg_zxing` and the card reader's parts between its networks (`blood/pkg_ocr`). `pkg/compare.sh` gives the corpus's pictures to the real ZXing | a trap; a drawn code read as another text; a code hurt within its limit and not mended; another answer than ZXing's |
 
 `core` takes the case helpers of `mac/differential` as they are (`core/build.rs`): each calls the Rust and says what Blood must answer.
 

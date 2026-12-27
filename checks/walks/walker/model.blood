@@ -15,7 +15,7 @@ pub struct Owed { password: str, on: u8 }
 /// A password that was typed into a login and saved, and the form closed: it is the login's, or one of its past ones, as long as the login is there.
 pub struct Kept { id: str, password: str }
 
-pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
+pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], asked: bool = false, changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
 
 fn Model.life(mut m: Model, f: Fact) -> u64 {
     for i in 0..m.lives.len() { if m.lives[i].id == f.id { return i } }
@@ -80,10 +80,12 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], note
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
         let other = false
         for n in now { if !f.login.is_empty() && n.login == f.login && n.id != f.id { other = true } }
-        if other && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
+        if other && !(m.asked && !step.is_empty()) && (opened || !may_delete(step)) { m.lives[i].gone = true; m.owed.push(Owed { password: f.password.clone(), on: on }); m.count("folded\t$label"); continue }
         // Its deletion was on its way when the program was killed.
         if opened && half { m.lives[i].gone = true; continue }
         if opened { return "LOST: ${f.what} ${f.id[..6]} was there, and is gone after the vault was opened again" }
+        // It was asked about another one.
+        if m.asked && !step.is_empty() { return "LOST: ${f.what} ${f.id[..6]} is gone, and Delete was said to another" }
         if !may_delete(step) { return "LOST: ${f.what} ${f.id[..6]} is gone, and nobody deleted it" }
         m.lives[i].gone = true
         m.count("gone\t$label")

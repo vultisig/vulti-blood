@@ -12,6 +12,7 @@ git -C "$2" archive v0.0.23 pkg/verify | tar x --strip-components=2 -C "$1/verif
 rm -f "$1"/verify/*_tests.blood "$1"/verify/verify_walks.blood
 printf 'Package {\n    name: "verify"\n    caps: []\n}\n' > "$1/verify/package.blood"
 sed -i 's#path: "../../tls"#path: "../net/tls"#; s#path: "../../../mlkem"#path: "../mlkem"#; s#name: "verify", source: .Blood#name: "verify", source: .Path { path: "../verify" }#' "$1/bquic/package.blood"
-cp -r "$here/blood/net/iroh/relay" "$1/relay"; cp -r "$here/checks/net/iroh/tool" "$1/tool"
-sed -i 's#path: "../../../../blood/net/iroh/quic"#path: "../bquic"#; s#path: "../../../../blood/net/tls"#path: "../net/tls"#; s#path: "../../../../blood/net/iroh/relay"#path: "../relay"#' "$1/tool/package.blood"
-printf 'Workspace {\n    toolchain: "0.0.23"\n    members: ["bquic", "net/tls", "mlkem", "verify", "tool", "relay"]\n}\n' > "$1/workspace.blood"
+cp -r "$here/blood/net/iroh/relay" "$1/relay"; cp -r "$here/blood/net/iroh/link" "$1/link"; cp -r "$here/blood/net/secure" "$1/net/secure"; rm -f "$1"/net/secure/*_tests.blood; cp -r "$here/checks/net/iroh/tool" "$1/tool"
+sed -i 's#path: "../../../../blood/net/iroh/quic"#path: "../bquic"#; s#path: "../../../../blood/net/tls"#path: "../net/tls"#; s#path: "../../../../blood/net/iroh/relay"#path: "../relay"#; s#path: "../../../../blood/net/iroh/link"#path: "../link"#' "$1/tool/package.blood"
+sed -i 's#path: "../../#path: "../net/#' "$1/link/package.blood"
+printf 'Workspace {\n    toolchain: "0.0.23"\n    members: ["bquic", "net/tls", "mlkem", "verify", "tool", "relay", "link", "net/secure"]\n}\n' > "$1/workspace.blood"

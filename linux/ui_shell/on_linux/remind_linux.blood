@@ -1,0 +1,86 @@
+// The daily reminder of saves that wait for the vault's other devices (core/Reminder.kt of the released app): one notice a day, at 10:00 or at the first look after
+// it, while a save has waited more than twelve hours at that day's 10:00. The app looks every minute while it runs; when it does not, the desktop's timer starts
+// `vulti-blood --remind`, which looks once at what the app left in its folder: a time and the words, no key, no name and no login.
+namespace app.remind_linux
+
+const TEN: i64 = 36000
+const DAY: i64 = 86400
+const OLD: i64 = 43200
+/// How long `--remind` stays for a click.
+const STAY_NS: i64 = 3600000000000
+
+/// 10:00 of the day of `now` here, on a day when the clocks change too.
+fn ten(now: i64) -> i64 needs { std.sys.Clock } {
+    let there = (now + app.host_linux.offset(now)) / DAY * DAY + TEN
+    there - app.host_linux.offset(there - app.host_linux.offset(now))
+}
+/// `fired`: when it last came, 0 for never; a time after `now` is a clock that was set back, and says nothing.
+fn is_due(oldest: i64, now: i64, fired: i64, today: i64) -> bool {
+    let last = if fired > now { 0 } else { fired }
+    now >= today && last < today && today - oldest > OLD
+}
+
+fn number(path: str) -> i64 needs { std.sys.Fs } { try { std.text.parse_i64(std.sys.Fs.read_text(path)?.trim())? } catch { _ => 0 } }
+
+/// What waits, for the next looks; none: nothing does.
+pub fn keep(own: str, oldest: Option<i64>, body: str) needs { std.sys.Fs, std.os.Libc } {
+    if oldest is .Some(t) { let _ = try std.os.save_atomic("$own/reminder", std.bytes.of_str("$t\n$body")) } else { let _ = try std.sys.Fs.remove("$own/reminder") }
+}
+
+/// The words, if it is time for them; from then on it is not, today.
+fn time_for(own: str, now: i64) -> Option<str> needs { std.sys.Fs, std.sys.Clock, std.os.Libc } {
+    let text = std.sys.Fs.read_text("$own/reminder") catch { _ => return .None }
+    let cut = text.find("\n") catch { _ => return .None }
+    let oldest = std.text.parse_i64(text[0..cut]) catch { _ => return .None }
+    if !is_due(oldest, now, number("$own/reminder.fired"), ten(now)) || cut + 1 >= text.len() { return .None }
+    let _ = try std.os.save_atomic("$own/reminder.fired", std.bytes.of_str("$now"))
+    .Some(text[cut + 1..].clone())
+}
+
+/// A look by the running app. `shown`: the number of the notice that stands, 0 for none.
+pub fn look(own: str, buses: linux_shell.ask.Buses, shown: std.sync.Shared<std.sync.Mutex<u32>>, now: i64) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net } {
+    let waits = try { std.sys.Fs.exists("$own/reminder")? } catch { _ => false }
+    let had = std.sync.Shared.with_mutex<u32, u32>(shown, |mut n: u32| -> u32 { n })
+    let words = if waits { time_for(own, now) } else { Option<str>.None }
+    if words.is_none() && (waits || had == 0) { return }
+    let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return }
+    let n: u32 = 0
+    if words is .Some(w) { n = linux_shell.notice.show(mut b, had, app.host_linux.ENTRY, "Vulti", w, "Open Vulti") } else { linux_shell.notice.close(mut b, had) }
+    b.close()
+    std.sync.Shared.with_mutex<u32, ()>(shown, |mut s: u32| { s = n })
+}
+
+/// `vulti-blood --remind`. A running app looks for itself. It stays until the notice is closed or clicked, an hour at most; a click starts the app.
+pub fn once(own: str, sockets: str, buses: linux_shell.ask.Buses) needs { std.sys.Fs, std.sys.Clock, std.os.Libc, std.sys.Net, std.sys.Process } {
+    match move try ui_shell.account_door.open("$sockets/app.sock") { .Ok(d) => d.close(), .Err(e) => if e.code == std.os.EADDRINUSE { return } }
+    let now = std.sys.Clock.wall().ns / 1000000000
+    let .Some(words) = time_for(own, now) else { return }
+    let .Some(b) = move linux_shell.ask.bus(buses, .Session) else { return }
+    let _ = linux_shell.notice.listen(mut b)
+    let n = linux_shell.notice.show(mut b, 0, app.host_linux.ENTRY, "Vulti", words, "Open Vulti")
+    let began = std.sys.Clock.now()
+    let clicked = false
+    while n != 0 && std.sys.Clock.now() - began < STAY_NS.to_u64() {
+        let m = match move try b.next(60000) { .Ok(m) => m, .Err(_) => break }
+        let .Some(s) = m else { continue }
+        let .Some(h) = linux_shell.notice.meaning(s, n) else { continue }
+        clicked = h == .Clicked
+        break
+    }
+    if clicked { linux_shell.notice.close(mut b, n) }
+    b.close()
+    if clicked { start_app() }
+}
+fn start_app() needs { std.sys.Process, std.os.Libc } {
+    let me = std.os.self_path() catch { _ => return }
+    let child = std.sys.spawn_io(std.sys.command(me), std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }) catch { _ => return }
+    if move child.detach() is .Err(bad) { let std.sys.IoDetachError { child, .. } = move bad; child.abort() }
+}
+
+test "once a day, at ten or after it, for what waited twelve hours at ten" {
+    let ten: i64 = 1000000000
+    assert is_due(ten - OLD - 1, ten, 0, ten) && !is_due(ten - OLD, ten, 0, ten) && !is_due(ten - OLD - 1, ten - 1, 0, ten)
+    assert is_due(ten - OLD - 1, ten + 50000, ten - DAY, ten) && !is_due(ten - OLD - 1, ten + 50000, ten, ten) && !is_due(ten - OLD - 1, ten + 50000, ten + 7, ten)
+    // Set back since it came: that time says nothing.
+    assert is_due(ten - OLD - 1, ten + 5, ten + DAY, ten)
+}

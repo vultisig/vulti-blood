@@ -1,0 +1,125 @@
+/// Logins that another app exports to this one: Passwords, Export to app (macOS 26 and later). `CredentialExchange.token` and `fetch` of the Swift
+/// (apple/Shared/Core/CredentialExchange.swift), and `application(_:continue:)` (apple/Mac/VultiMacApp.swift:119-126).
+///
+/// macOS opens the app with an activity that holds a token, good once. `listen` before the first window; `came` in each turn; and once a vault is open
+/// `ui_shell.jobs.Job.Exchange` buys what was exported with it. The token is held here and nowhere else until `came` hands it out.
+namespace ui_shell.exchange
+
+pub const TOKEN: u64 = 16
+
+/// What an activity must be, and where in it the token is.
+const ACTIVITY: str = "ASCredentialExchangeActivity"
+const UNDER: str = "ASCredentialImportToken"
+
+pub service Rows {
+    /// The frame of mac/ui-shell/keys/Exchange.swift. None: used already, for another app, or a macOS or a build that has none of it. SECRET, the caller's to wipe. Waits.
+    fn bought(token: [u8]) -> Option<Vec<u8>>
+}
+
+/// `token` is wiped.
+pub fn buy(move token: Vec<u8>) -> Option<Vec<u8>> needs { Rows } {
+    defer token.zeroize()
+    if token.len() == TOKEN { move Rows.bought(token) } else { .None }
+}
+
+/// STAND-IN for tests: what `token` buys, once.
+pub struct Shelf { pub token: Vec<u8>, pub frame: Option<Vec<u8>> }
+pub layer Rows.Once(shelf: std.sync.Shared<std.sync.Mutex<Shelf>>): Rows {
+    fn bought(token: [u8]) -> Option<Vec<u8>> {
+        std.sync.Shared.with_mutex<Shelf, Option<Vec<u8>>>(shelf, |mut s: Shelf| -> Option<Vec<u8>> { if token == s.token.view_of() { std.mem.replace(mut s.frame, .None) } else { .None } })
+    }
+}
+
+// --------------------------------------------------------------- the Mac
+
+extern service Kit {
+    @objc_class("NSApplication") priv fn app_class() -> objc.ObjcClass
+    @objc_class("NSUUID") priv fn uuid_class() -> objc.ObjcClass
+    @objc("sharedApplication") priv fn shared(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("delegate") priv fn delegate(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    /// A class as the object that it is, which can hold something.
+    @objc("self") priv fn itself(c: objc.ObjcClass) -> Option<ui_shell.cf.Ref>
+    @objc("activityType") priv fn kind(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("userInfo") priv fn info(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("objectForKey:") priv fn under(d: ui_shell.cf.Ref, key: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    @objc("isKindOfClass:") priv fn is_a(o: ui_shell.cf.Ref, c: objc.ObjcClass) -> bool
+    @objc("getUUIDBytes:") priv fn sixteen(u: ui_shell.cf.Ref, @ptr mut into: [u8])
+    @objc("rowsForToken:") priv fn rows(c: objc.ObjcClass, token: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref>
+    priv fn add(c: objc.ObjcClass, s: objc.ObjcSel, f: std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> i8>, types: std.ffi.CStr) -> bool = "class_addMethod"
+    priv fn hold(o: u64, key: objc.ObjcSel, value: u64, how: u64) = "objc_setAssociatedObject"
+    priv fn held(o: u64, key: objc.ObjcSel) -> u64 = "objc_getAssociatedObject"
+    @c_symbol("ui_shell_exchange_came") priv fn came_fn() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, objc.ObjcSel, u64, u64, u64) -> i8>
+}
+/// `OBJC_ASSOCIATION_ASSIGN`: a plain word. `OBJC_ASSOCIATION_RETAIN`: an object that is kept.
+const WORD: u64 = 0
+const KEEP: u64 = 0o1401
+
+fn token_key() -> objc.ObjcSel needs { objc.Runtime } { objc.Runtime.sel_register(c"vultiBloodExchangeToken") }
+fn bell_key() -> objc.ObjcSel needs { objc.Runtime } { objc.Runtime.sel_register(c"vultiBloodExchangeBell") }
+
+/// Before the first window, for AppKit asks its delegate only once what it answers to. The method goes onto the toolkit's own delegate, which has none for
+/// this. False: this toolkit has another delegate, or answers it already; then nothing comes.
+pub fn listen(bell: ui_shell.bell.Bell) -> bool needs { Kit, objc.Runtime } {
+    let .Some(c) = objc.Runtime.get_class(c"UiAppDelegate") else { return false }
+    // The bell's number is on the class; 0 would be none.
+    let .Some(me) = Kit.itself(c) else { return false }
+    Kit.hold(ui_shell.cf.address_of(me), bell_key(), bell.raw().to_u64() + 1, WORD)
+    Kit.add(c, objc.Runtime.sel_register(c"application:continueUserActivity:restorationHandler:"), Kit.came_fn(), c"B@:@@@?")
+}
+
+/// On the main thread. Anything but an exchange with a token in it is left to macOS.
+@target(os: "macos")
+@c_fn("ui_shell_exchange_came")
+pub fn hear(this: std.ffi.Ptr<u8>, _cmd: objc.ObjcSel, _app: u64, activity: u64, _restore: u64) -> i8 {
+    provide { std.Unsafe } { provide { Kit, objc.Runtime, ui_shell.cf.Sys, std.os.Libc } {
+        let .Some(a) = ui_shell.cf.at_address(activity) else { return 0 }
+        let .Some(t) = given(a) ?? .None else { return 0 }
+        Kit.hold(this.raw(), token_key(), ui_shell.cf.address_of(t), KEEP)
+        if objc.Runtime.get_class(c"UiAppDelegate") is .Some(c) { if Kit.itself(c) is .Some(me) {
+            let n = Kit.held(ui_shell.cf.address_of(me), bell_key())
+            if n > 0 && n < 0x7FFFFFFF { let _ = try std.os.Libc.write((n - 1).to_i32(), [1u8]) }
+        } }
+        1
+    } }
+}
+
+fn given(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf.Sys } fails { ui_shell.cf.Refused } {
+    let .Some(kind) = Kit.kind(a) else { return .None }
+    if ui_shell.cf.text_of(kind) != .Some(ACTIVITY) { return .None }
+    let .Some(info) = Kit.info(a) else { return .None }
+    let key = ui_shell.cf.text(UNDER)?
+    defer key.drop()
+    let .Some(t) = Kit.under(info, key.lend()) else { return .None }
+    if Kit.is_a(t, Kit.uuid_class()) { .Some(t) } else { .None }
+}
+
+/// The token that came, once. On the main thread. A later one takes the place of one that nobody asked for, as in the Swift.
+pub fn came() -> Option<Vec<u8>> needs { Kit, objc.Runtime } {
+    let .Some(app) = Kit.shared(Kit.app_class()) else { return .None }
+    let .Some(d) = Kit.delegate(app) else { return .None }
+    let at = ui_shell.cf.address_of(d)
+    let .Some(t) = ui_shell.cf.at_address(Kit.held(at, token_key())) else { return .None }
+    let b: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero(mut b)
+    Kit.sixteen(t, mut b)
+    Kit.hold(at, token_key(), 0, KEEP)
+    .Some(b.to_vec())
+}
+
+pub layer Rows.Live: Rows needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.AutoreleasePool } {
+    fn bought(token: [u8]) -> Option<Vec<u8>> { objc.with_autorelease_pool() { asked(token) ?? .None } }
+}
+
+fn asked(token: [u8]) -> Option<Vec<u8>> needs { Kit, ui_shell.cf.Sys, objc.Runtime } fails { ui_shell.cf.Refused } {
+    let .Some(c) = objc.Runtime.get_class(c"VultiExchange") else { return .None }
+    let t = ui_shell.cf.writable(token)?
+    let found = Kit.rows(c, t.lend())
+    ui_shell.cf.overwrite(t.lend())
+    t.drop()
+    let .Some(frame) = found else { return .None }
+    let b = std.bytes.Bytes.new()
+    let whole = ui_shell.cf.read_data(frame, mut b)
+    ui_shell.cf.overwrite(frame)
+    if !whole { b.zeroize(); return .None }
+    .Some(b.into_vec())
+}

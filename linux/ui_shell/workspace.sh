@@ -28,12 +28,13 @@ def put(a, b):
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
     '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio], allow_ffi: true }\n')
-put('symbols: ["vc_*", ', 'symbols: ["vc_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "getsockopt", "getuid", "statx", ')
+put('symbols: ["vc_*", ', 'symbols: ["vc_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.
 import re
 p = sys.argv[2]; t = open(p).read()
 for f in ("beside", "go"):
     t, n = re.subn(r"(?m)^(fn " + f + r"\(.*needs \{ )", r"\1std.sys.Net, ", t); assert n == 1, f
+put('if a.is_empty() { return provide', 'if a.is_empty() || (a.len() == 1 && (a[0] == "--remind" || a[0].lower().starts_with("otpauth:"))) { return provide')
 open(p, "w").write(t)
 P

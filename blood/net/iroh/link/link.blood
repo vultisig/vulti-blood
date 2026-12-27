@@ -1,0 +1,146 @@
+/// One connection to a relay with the TLS that its URL asks for: `secure.Channel`, the same as to tailcat's relays, around
+/// `iroh_relay.Client`. It does no I/O: what the socket brought goes into `receive`, and `wire` collects what goes out.
+namespace iroh_link
+
+@derive(Eq, Show)
+pub enum Error {
+    /// A relay without TLS that isn't on this machine. Stricter than iroh, which takes it.
+    NoTls
+    /// The relay's certificate, its version of TLS, or a broken connection.
+    Tls { why: secure.Error }
+    Relay { why: iroh_relay.Error }
+}
+
+pub linear struct Link {
+    priv client: iroh_relay.Client
+    /// None for http.
+    priv cover: Vec<secure.Channel>
+    /// From the relay, and for it, without TLS. For http the second stays empty.
+    priv heard: std.bytes.Bytes
+    priv said: std.bytes.Bytes
+    /// The client's first words are out.
+    priv begun: bool = false
+}
+
+/// How many random bytes `new` and `judged` take.
+pub const RANDOM: u64 = 128
+
+/// `key` is the endpoint's private key; `random` is from the system and for this connection alone. The caller wipes both.
+/// `roots`: this reference to them is the link's.
+pub fn Link.new(url: iroh_relay.RelayUrl, key: [u8; 32], random: [u8; 128], move roots: std.sync.Shared<tls.TrustStore>, now: std.time.Timestamp) -> Link fails { Error } {
+    if !url.tls {
+        roots.release()
+        return plain(url, key, random)?
+    }
+    let r = for_tls(random)
+    defer std.mem.volatile_zero(mut r)
+    let c = secure.Channel.shared(url.name(), "", false, move roots, r, now) catch { why => fail .Tls { why } }
+    covered(url, key, random, move c)
+}
+
+/// The same where the system judges the relay's certificates itself (iOS): see `question`.
+pub fn Link.judged(url: iroh_relay.RelayUrl, key: [u8; 32], random: [u8; 128], now: std.time.Timestamp) -> Link fails { Error } {
+    if !url.tls { return plain(url, key, random)? }
+    let r = for_tls(random)
+    defer std.mem.volatile_zero(mut r)
+    let c = secure.Channel.judged(url.name(), "", false, r, now) catch { why => fail .Tls { why } }
+    covered(url, key, random, move c)
+}
+
+priv fn for_tls(random: [u8; 128]) -> [u8; 96] {
+    let r: [u8; 96] = [0; 96]
+    let _ = std.slice.copy_bytes(mut r, random[32..])
+    r
+}
+
+priv fn client_of(url: iroh_relay.RelayUrl, key: [u8; 32], random: [u8; 128]) -> iroh_relay.Client {
+    let seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut seed)
+    let _ = std.slice.copy_bytes(mut seed, random[..32])
+    iroh_relay.Client.new(url, key, seed)
+}
+
+priv fn plain(url: iroh_relay.RelayUrl, key: [u8; 32], random: [u8; 128]) -> Link fails { Error } {
+    if !url.is_local() { fail .NoTls }
+    Link { client: client_of(url, key, random), cover: Vec.new_linear(), heard: std.bytes.Bytes.new(), said: std.bytes.Bytes.new() }
+}
+
+priv fn covered(url: iroh_relay.RelayUrl, key: [u8; 32], random: [u8; 128], move c: secure.Channel) -> Link {
+    let cover: Vec<secure.Channel> = Vec.new_linear()
+    cover.push_linear(move c)
+    Link { client: client_of(url, key, random), cover, heard: std.bytes.Bytes.new(), said: std.bytes.Bytes.new() }
+}
+
+/// The first words. Once, when the connection to the relay is open.
+pub fn Link.start(mut l: Link, mut wire: std.bytes.Bytes) fails { Error } {
+    if l.cover.is_empty_linear() {
+        l.client.start(mut wire)
+        l.begun = true
+        return
+    }
+    l.cover[0].start(mut wire) catch { why => fail .Tls { why } }
+}
+
+/// Takes in what came, cut anywhere. After an error the connection is over, but send what is in `wire`: it can hold an alert.
+pub fn Link.receive(mut l: Link, data: [u8], mut wire: std.bytes.Bytes, mut events: Vec<iroh_relay.Event>) fails { Error } {
+    if l.cover.is_empty_linear() {
+        l.client.receive(data, mut wire, mut events) catch { why => fail .Relay { why } }
+        return
+    }
+    let ended: Option<secure.Error> = .None
+    l.cover[0].receive(data, mut l.heard, mut wire) catch { why => { ended = .Some(why) } }
+    onward(mut l, mut wire, mut events, ended)?
+}
+
+/// What TLS brought goes to the client, also what came just before the end.
+priv fn onward(mut l: Link, mut wire: std.bytes.Bytes, mut events: Vec<iroh_relay.Event>, ended: Option<secure.Error>) fails { Error } {
+    if l.cover[0].ready() && !l.begun {
+        l.begun = true
+        l.client.start(mut l.said)
+    }
+    if !l.heard.is_empty() {
+        let broken: Option<iroh_relay.Error> = .None
+        l.client.receive(l.heard.view_of(), mut l.said, mut events) catch { why => { broken = .Some(why) } }
+        l.heard.clear()
+        if broken is .Some(why) { fail .Relay { why } }
+    }
+    if ended is .Some(why) { fail .Tls { why } }
+    l.flush(mut wire)?
+}
+
+/// Brings what `send` and `ping` said into `wire`. Call it after them, once for as many as there are.
+pub fn Link.flush(mut l: Link, mut wire: std.bytes.Bytes) fails { Error } {
+    if l.said.is_empty() { return }
+    if l.cover.is_empty_linear() { wire.push_bytes(l.said.view_of()) } else {
+        l.cover[0].send(l.said.view_of(), mut wire) catch { why => fail .Tls { why } }
+    }
+    l.said.clear()
+}
+
+/// One QUIC packet for the endpoint `to`. False if it isn't sent: see `iroh_relay.Client.send`.
+pub fn Link.send(mut l: Link, to: [u8; 32], packet: [u8], ecn: u8 = 0) -> bool { l.client.send(to, packet, mut l.said, ecn) }
+
+pub fn Link.ping(mut l: Link, data: [u8; 8]) { l.client.ping(data, mut l.said) }
+
+pub fn Link.is_up(l: Link) -> bool { l.client.is_up() }
+
+/// Whether the keys to the relay come from X25519 and ML-KEM-768 together.
+pub fn Link.post_quantum(l: Link) -> bool { !l.cover.is_empty_linear() && l.cover[0].post_quantum() }
+
+/// The certificates that wait for the system's verdict, for the host `RelayUrl.name`.
+pub fn Link.question(l: Link) -> Option<Vec<Vec<u8>>> { if l.cover.is_empty_linear() { .None } else { l.cover[0].question() } }
+
+/// The system's answer to `question`. Nothing is said to the relay before a yes.
+pub fn Link.verdict(mut l: Link, yes: bool, mut wire: std.bytes.Bytes, mut events: Vec<iroh_relay.Event>) fails { Error } {
+    if l.cover.is_empty_linear() { return }
+    let ended: Option<secure.Error> = .None
+    l.cover[0].verdict(yes, mut l.heard, mut wire) catch { why => { ended = .Some(why) } }
+    onward(mut l, mut wire, mut events, ended)?
+}
+
+/// Says goodbye into `wire` if there is someone to say it to, and wipes the keys.
+pub fn Link.close(move l: Link, mut wire: std.bytes.Bytes) {
+    let Link { client, cover, .. } = l
+    client.close()
+    cover.drain_with { move c => c.close(mut wire) }
+}

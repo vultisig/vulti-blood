@@ -45,6 +45,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     help_once(mut s)
     browsers_turn(mut s)
     ssh_turn(mut s)
+    setup_turn(mut s)
     // What changes the vault is saved beside the window; what comes after it waits for that.
     while !s.saving() {
         let a = next_ask(s) ?? break

@@ -11,5 +11,5 @@ one() {
     tar -C "$W/kept" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - "$t" | xz -9 > "$K/$t.tar.xz"
     echo "$t: $(ls "$W/corpus/$t" | wc -l) -> $(ls "$m" | wc -l), $(stat -c %s "$K/$t.tar.xz") bytes"
 }; export -f one
-for p in core net help app; do r=$here/../../target/fuzz/$p; [ -x "$r" ] || continue; FZ= "$r" 2>&1 | sed -n "s|^  \(.*\)|\1|p" | while read -r t; do [ -z "${ONLY:-}" ] || case " $ONLY " in *" $t "*) ;; *) continue ;; esac; echo "$r $t"; done; done | xargs -P"$jobs" -L1 bash -c 'one "$0" "$1"'
+for p in core net help app pkg; do r=$here/../../target/fuzz/$p; [ -x "$r" ] || continue; FZ= "$r" 2>&1 | sed -n "s|^  \(.*\)|\1|p" | while read -r t; do [ -z "${ONLY:-}" ] || case " $ONLY " in *" $t "*) ;; *) continue ;; esac; echo "$r $t"; done; done | xargs -P"$jobs" -L1 bash -c 'one "$0" "$1"'
 du -sh "$K"

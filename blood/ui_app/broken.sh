@@ -381,6 +381,28 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+exchange: a token counts each time it comes~app/core/exchange.blood~s/ \&\& came != s.sharing.exchange.last {/ {/~an export from another app: shown
+exchange: it is fetched while the vault is locked~app/core/exchange.blood~s/^    if !s.open.there() { return }$//~an export while the vault is locked
+exchange: nobody is told to unlock~app/core/exchange.blood~s/^        if !s.open.there() { s.notice = .*$//~an export while the vault is locked
+exchange: a refusal says nothing~app/core/exchange.blood~s/x => { app.host.wipe(move x); s.error = s.t(LOST) }/x => { app.host.wipe(move x) }/~an export while the vault is locked
+exchange: it takes a form's place~app/groups/sharing.blood~s/let over = plan.exchanged \&\& s.sheet != .None/let over = false/~an export that comes over a form
+exchange: the sheet speaks of a file for the Trash~app/screens/backup.blood~s/^            if p.exchanged { return }$//~an export from another app: shown
+exchange: a passkey alone is not counted~app/core/exchange.blood~s/if more == 0 { c.skipped += 1 }//~the items of the Swift's own test
+exchange: the issuer is not the title where there is none~app/core/exchange.blood~s/if c.issuer.is_empty() { title.clone() } else { c.issuer.clone() }/c.issuer.clone()/~an item with several logins
+exchange: the second login has no code~app/core/exchange.blood~s/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp) }/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp); x.otp.clear() }/~an item with several logins
+exchange: what was read of an item stays~app/core/exchange.blood~/^fn item(/,/^}/s/^    defer x.wipe()$//~a wipe leaves nothing
+setup: no choice of the agent~app/screens/d_setup.blood~s/^            ui.kit.segments(mut v, "agent".*$//~the health page: an agent
+setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
+setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
+setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
+setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
+setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
+reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
+reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked
+reach: a co-signer has no Remove~app/screens/d_cosign.blood~s/^            app.say_button(s, mut v, "remove".*$//~Settings lists them under
+reach: an account here has no Share~app/screens/d_accounts.blood~s/^                app.say_button(s, mut v, "share".*$//~an account of this Mac: listed
 dates: what a draw wants is not asked for~app/core/dates.blood~s/^        if !b.wants.contains((at, kind)) .*$//~days as the system writes
 dates: a day the system does not say is asked for ever~app/core/dates.blood~s/^            b.have.insert(key(w.0, w.1), .*$/            if !text.is_empty() { b.have.insert(key(w.0, w.1), (minute(w.1, now), text.clone())) }/~days as the system writes
 dates: they stay after Lock~app/state.blood~s/^    app.dates.forget(s.words.book)$//~days as the system writes

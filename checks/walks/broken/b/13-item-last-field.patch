@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
+index 37c6e85f..d6ac4a81 100644
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -114,7 +114,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
+     let it = if std.mem.replace(mut e.item, .None) is .Some(had) { had } else { vault.entry.Item { kind: kind.clone(), title: "", fields: std.BTreeMap.new(), folder: "" } }
+     // Other kinds are named from their fields: a name an older version gave goes.
+     if !k.titled { it.title = "" } else if !s.untouched(SITE, it.title) { it.title = s.fields[SITE].value.trim().clone() }
+-    for f in 0..k.fields.len() {
++    for f in 0..k.fields.len() - 1 {
+         if ITEM + f >= TYPED { break }
+         let v = s.typed[ITEM + f].text()
+         // `insert` would let go of the old value as it is.

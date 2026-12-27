@@ -1,11 +1,13 @@
 #!/bin/bash
 # installer.sh OLD-SETUP.exe NEW-SETUP.exe     puts the app on, over itself, over an older one, and off again, in a new Wine prefix. WINE IS NOT WINDOWS.
-# WIN: the tools. The setups: windows/pkg/installer.sh's, versions 0.0.1 and 0.0.2.
-set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2"); P=$(mktemp -d); export WINEPREFIX=$P/prefix; good=0 bad=0
-wine() { timeout 100 "$W/wine.sh" "$@" 2>/dev/null; }
+# WIN: the tools. NATIVE=1, in Git Bash on a real Windows: with no Wine, in the account's own folders, for a machine that has no such app. The setups: windows/pkg/installer.sh's, versions 0.0.1 and 0.0.2.
+set -u; W=${WIN:-/opt/win} old=$(realpath "$1") new=$(realpath "$2"); P=$(mktemp -d); export WINEPREFIX=$P/prefix; good=0 bad=0; N="Vulti Blood Screens"
+if [ -n "${NATIVE:-}" ]; then export MSYS2_ARG_CONV_EXCL='/S;/v;HKCU'; wine() { [ "$1" != wineboot ] || return 0; timeout 100 "$@" 2>/dev/null; }
+else wine() { timeout 100 "$W/wine.sh" "$@" 2>/dev/null; }; fi
 ok() { if "${@:2}"; then good=$((good + 1)); echo "ok   $1"; else bad=$((bad + 1)); echo "FAIL $1"; fi; }
 no() { ! "$@"; }
-wine wineboot -i > /dev/null; L=$(ls -d "$WINEPREFIX"/drive_c/users/*/AppData/Local | grep -v Public | head -1); N="Vulti Blood Screens" D="$L/Programs/$N"
+wine wineboot -i > /dev/null; if [ -n "${NATIVE:-}" ]; then L=$(cygpath -u "$LOCALAPPDATA") C=$(cygpath -u "$PROGRAMFILES"); else L=$(ls -d "$WINEPREFIX"/drive_c/users/*/AppData/Local | grep -v Public | head -1) C="$WINEPREFIX/drive_c/Program Files"; fi; D="$L/Programs/$N"
+[ ! -e "$D" ] && [ ! -e "$L/$N" ] || { echo "the app is here already: this test would take it off"; exit 2; }
 U=$(dirname "$(dirname "$L")"); menu="$U/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/$N.lnk"
 reg() { wine reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.vulti.blood.screens' /v "$1" | tr -d '\r' | sed -n 's/.*REG_[A-Z]* *//p'; }
 ok "a silent install ends well" wine "$old" /S
@@ -13,7 +15,7 @@ for f in vulti.exe symbols.otf vulti.ico LICENSE.txt uninstall.exe; do ok "$f is
 ok "the Start menu has it" test -s "$menu"
 ok "the desktop has it" test -s "$U/Desktop/$N.lnk"
 ok "Windows' list of programs has its version" test "$(reg DisplayVersion)" = 0.0.1
-ok "it installs for this account alone" no ls "$WINEPREFIX/drive_c/Program Files/$N"
+ok "it installs for this account alone" no test -e "$C/$N"
 mkdir -p "$L/$N/slots"; echo vault > "$L/$N/slots/a"; echo mine > "$D/mine.txt"
 ok "the program runs from there: a walk with no script" wine "$D/vulti.exe" walk "$P/w"
 ok "the same again over itself" wine "$old" /S

@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/screens/folders.blood b/blood/ui_app/screens/folders.blood
+index 3123772e..b158d8c9 100644
+--- a/blood/ui_app/screens/folders.blood
++++ b/blood/ui_app/screens/folders.blood
+@@ -78,7 +78,7 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
+     let (path, held) = s.items.tree.folders[n]
+     let name = app.b.leaf(path)
+-    let count = s.words.count(held, "{0} items", [])
++    let count = s.words.count(held + 1, "{0} items", [])
+     // By its path and a file by its id, never by its place: a drag stays with the row it began on when the list changes.
+     v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
+         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>

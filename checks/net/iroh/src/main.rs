@@ -225,12 +225,45 @@ async fn dial(k: SecretKey, server: iroh::PublicKey, port: u16, is_plain: bool) 
     Ok(())
 }
 
-/// The real iroh with a relay and no other way: `RELAY` in the environment is its URL.
+/// `beat KEY SERVER N`: N bytes one by one through the relay, the next 100 ms after the last came back. Tells the longest wait.
+async fn beat(k: SecretKey, server: iroh::PublicKey, n: usize) -> Any<()> {
+    let url = std::env::var("RELAY")?;
+    let ep = relayed(k, &url).await?;
+    let c = ep.connect(EndpointAddr::new(server).with_relay_url(url.parse()?), ALPN).await?;
+    println!("connected");
+    let (mut s, mut r) = c.open_bi().await?;
+    s.write_all(&[0x56]).await?;
+    let mut longest = 0;
+    for i in 0..n {
+        let start = std::time::Instant::now();
+        s.write_all(&[byte(i)]).await?;
+        let mut b = [0u8; 1];
+        r.read_exact(&mut b).await?;
+        assert_eq!(b[0], byte(i));
+        longest = longest.max(start.elapsed().as_millis());
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    println!("longest wait {longest} ms");
+    s.finish()?;
+    r.read_to_end(1).await?;
+    c.close(0u32.into(), b"done");
+    ep.close().await;
+    Ok(())
+}
+
+/// The real iroh with a relay and no other way: `RELAY` in the environment is its URL, `CA` the only roots its certificate may
+/// come from.
 async fn relayed(k: SecretKey, url: &str) -> Any<Endpoint> {
     let map = iroh::RelayMap::from_iter([iroh::RelayConfig::from(url.parse::<iroh::RelayUrl>()?)]);
-    let ep = Endpoint::builder(presets::Minimal).clear_ip_transports().relay_mode(RelayMode::Custom(map))
-        .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?;
-    ep.online().await;
+    let mut b = Endpoint::builder(presets::Minimal).clear_ip_transports().relay_mode(RelayMode::Custom(map))
+        .secret_key(k).alpns(vec![ALPN.to_vec()]);
+    if let Ok(pem) = std::env::var("CA") {
+        use rustls::pki_types::pem::PemObject;
+        let ca = CertificateDer::pem_file_iter(pem)?.collect::<Result<Vec<_>, _>>()?;
+        b = b.ca_tls_config(iroh::tls::CaTlsConfig::custom_roots(ca));
+    }
+    let ep = b.bind().await?;
+    tokio::time::timeout(std::time::Duration::from_secs(5), ep.online()).await.map_err(|_| "no relay lets us in")?;
     Ok(ep)
 }
 
@@ -241,7 +274,8 @@ async fn run() -> Any<()> {
         None => plain().await,
         Some("serve") => serve(key(&a[1])?, a[2].parse()?, key(&a[3])?.public(), is_plain).await,
         Some("dial") => dial(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?, is_plain).await,
-        _ => Err("serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
+        Some("beat") => beat(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?).await,
+        _ => Err("beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
     }
 }
 

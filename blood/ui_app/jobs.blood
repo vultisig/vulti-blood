@@ -175,6 +175,7 @@ fn App.hear(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.Boa
     look_page(mut s)
     eye_turn(mut s)
     phone_turn(mut s)
+    app.exchange.turn(mut s)
     for t in move std.mem.replace(mut s.left_asks, []) { app.host.Host.leave(t) }
     look_gone(mut s)
     keep_style(mut s)

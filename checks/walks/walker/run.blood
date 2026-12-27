@@ -221,7 +221,9 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     let (_, refused) = w.devs[i].trouble()
     let full = w.devs[i].trouble().0 == FULL
     w.devs[i].noted = w.devs[i].w.s.items.note.on()
-    if w.devs[i].up && (a[1] == "key" || a[1] == "press") { if w.devs[i].w.s.sheet is .AskDelete { id } { if a[1] == "key" || at(a, 2) == "Delete" { w.model.meant.push(id.clone()); let gone = id.clone(); w.model.kept.retain { k => k.id != gone } } } }
+    w.model.asked = false
+    let doomed = ""
+    if w.devs[i].up && (a[1] == "key" || a[1] == "press") { if w.devs[i].w.s.sheet is .AskDelete { id } { if a[1] == "key" || at(a, 2) == "Delete" { w.model.asked = true; if a[1] == "press" { doomed = id.clone() }; w.model.meant.push(id.clone()); let gone = id.clone(); w.model.kept.retain { k => k.id != gone } } } }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }
@@ -253,10 +255,15 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
         _ => w.devs[i].act(step, "", w.net, w.dice)
     }
     if said.starts_with("FAULT") { return said }
-    if w.devs[i].trouble().1 != refused { w.devs[i].loose = true }
+    // A loss is forgiven where the person was told, or what was asked for is not done yet. Else the app stands by what it shows.
+    if w.devs[i].trouble().1 != refused && (!w.devs[i].w.s.error.is_empty() || !w.devs[i].at_rest() || !w.devs[i].w.s.open.there()) { w.devs[i].loose = true }
     if w.devs[i].trouble().0 != GOOD && may_delete(step) { w.devs[i].half = true }
     // Written since, with nothing in the way: a lock writes all there is.
     if a[1] == "lock" && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() { w.devs[i].loose = false }
+    // What Delete was said to is gone, where nothing stood in its way.
+    if !doomed.is_empty() && said.is_empty() && w.devs[i].trouble() == (GOOD, refused) && w.devs[i].at_rest() && !w.devs[i].holds() && w.devs[i].w.s.open.there() && w.devs[i].w.s.error.is_empty() {
+        if w.devs[i].w.s.open.at(doomed) is .Some(k) { if !w.devs[i].w.s.open.contents.entries[k].deleted { return "FAULT ${letter(i)}: Delete was said to ${doomed[..6]}, and it is there still" } }
+    }
     // Nothing reaches a full disk: a form that closes then without a word has lied.
     if full && w.devs[i].trouble().0 == FULL && said.is_empty() && (a[1] == "add" || a[1] == "edit" || a[1] == "item") && w.devs[i].at_rest() {
         let s = w.devs[i].w.s

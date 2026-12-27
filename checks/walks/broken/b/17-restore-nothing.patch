@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
+index d874372b..f7bd4de5 100644
+--- a/blood/ui_app/work.blood
++++ b/blood/ui_app/work.blood
+@@ -287,7 +287,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
+             let .Some(i) = s.entry(id) else { return }
+             let e = s.open.contents.entries[i].twin()
+             defer e.wipe()
+-            e.retired_at = if on { s.now } else { 0 }
++            e.retired_at = s.now
+             s.change_one(e.twin(), .Nothing)
+         }
+         .Decoy { id, on } => {

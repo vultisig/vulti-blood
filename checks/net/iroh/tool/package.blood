@@ -5,6 +5,7 @@ Package {
     caps: [.Net, .Clock, .Env, .Random, .Stdio, .Fs]
     deps: [
         Dep { name: "iroh_relay", source: .Path { path: "../../../../blood/net/iroh/relay" }, caps: [] }
+        Dep { name: "iroh_link", source: .Path { path: "../../../../blood/net/iroh/link" }, caps: [.Fs], allow_ffi: true }
         Dep { name: "bquic", source: .Path { path: "../../../../blood/net/iroh/quic" }, caps: [.Fs], allow_ffi: true }
         Dep { name: "tls", source: .Path { path: "../../../../blood/net/tls" }, caps: [.Fs], allow_ffi: true }
     ]

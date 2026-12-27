@@ -1,0 +1,158 @@
+namespace iroh_relay
+
+priv fn at(ms: u64) -> std.time.Instant { std.time.Instant { ns: 1_000_000_000 + ms * 1_000_000 } }
+priv fn ms_of(t: std.time.Instant) -> u64 { (t.ns - 1_000_000_000) / 1_000_000 }
+
+/// Dialled at `ms`, and up then.
+priv fn up_at(ms: u64) -> Stay {
+    let s = Stay.new([7; 32], at(ms))
+    let _ = s.turn(at(ms))
+    s.up(at(ms))
+    s
+}
+
+priv fn pinged(mut s: Stay, ms: u64) -> [u8; 8] needs { std.test.Asserts } {
+    let turn = s.turn(at(ms))
+    assert turn is .Some(.Ping { .. })
+    if turn is .Some(.Ping { data }) { data } else { [0; 8] }
+}
+
+test "a relay is dialled at once, for 10 seconds, and then after delays that double from 10 ms to 16 s, with as much again by chance" {
+    let s = Stay.new([1; 32], at(0))
+    let now: u64 = 0
+    let extra: Vec<u64> = []
+    for want in [10u64, 20, 40, 80, 160, 320, 640, 1280, 2560, 5120, 10_240, 16_000, 16_000, 16_000] {
+        assert s.turn(at(now)) == .Some(.Dial) && s.turn(at(now)) is .None && ms_of(s.next()) == now + 10_000
+        assert s.turn(at(now + 9_999)) is .None && s.turn(at(now + 10_000)) == .Some(.GiveUp)
+        now += 10_000
+        let wait = s.next().ns - at(now).ns
+        assert wait >= want * 1_000_000 && wait < want * 2_000_000 && !s.is_up()
+        extra.push(wait * 1000 / (want * 1_000_000))
+        assert s.turn(std.time.Instant { ns: s.next().ns - 1 }) is .None
+        now = ms_of(s.next()) + 1
+    }
+    // The chance differs.
+    let same = extra[0]
+    assert !extra.view_of().all({ x => x == same })
+}
+
+test "a refused dial waits as well, and chance comes from the seed" {
+    let waits: Vec<u64> = []
+    for seed in [1u8, 1, 2] {
+        let s = Stay.new([seed; 32], at(0))
+        let _ = s.turn(at(0))
+        s.lost(at(5))
+        waits.push(s.next().ns - at(5).ns)
+    }
+    assert waits[0] == waits[1] && waits[0] != waits[2]
+}
+
+test "a ping goes out at once, and then after 15 seconds of silence" {
+    let s = up_at(0)
+    let first = pinged(mut s, 0)
+    s.pong(first, at(20))
+    s.heard(at(20))
+    assert s.turn(at(20)) is .None && ms_of(s.next()) == 15_020
+    s.heard(at(9_000))
+    assert s.turn(at(23_999)) is .None
+    let second = pinged(mut s, 24_000)
+    assert second != first && s.is_up()
+}
+
+test "the first answer may take 5 seconds, later ones three times the last, within 0.5 and 5 seconds" {
+    for (took, most) in [(1u64, 500u64), (200, 600), (1_000, 3_000), (4_000, 5_000)] {
+        let s = up_at(0)
+        let first = pinged(mut s, 0)
+        assert ms_of(s.next()) == 5_000
+        s.pong(first, at(took))
+        s.heard(at(took))
+        let _ = pinged(mut s, took + 15_000)
+        assert ms_of(s.next()) == took + 15_000 + most
+        assert s.turn(at(took + 14_999 + most)) is .None && s.turn(at(took + 15_000 + most)) == .Some(.GiveUp)
+    }
+}
+
+test "a relay that had answered is dialled again at once, and the delays start anew" {
+    // Three failures first.
+    let s = Stay.new([3; 32], at(0))
+    for _ in 0..3 { let _ = s.turn(s.next()); s.lost(s.next()) }
+    let _ = s.turn(s.next())
+    s.up(at(60_000))
+    let data = pinged(mut s, 60_000)
+    s.pong(data, at(60_010))
+    s.lost(at(61_000))
+    assert s.next() == at(61_000) && s.turn(at(61_000)) == .Some(.Dial)
+    s.lost(at(61_001))
+    assert s.next().ns - at(61_001).ns < 20_000_000
+    // One that let us in but never answered counts as a failure.
+    let quiet = up_at(0)
+    let _ = pinged(mut quiet, 0)
+    assert quiet.turn(at(5_000)) == .Some(.GiveUp) && quiet.next().ns >= at(5_010).ns
+}
+
+test "only the last ping's answer ends the wait, but any shows that the relay is there" {
+    let s = up_at(0)
+    let first = pinged(mut s, 0)
+    let .Some(second) = s.check(at(100)) else { assert false; return }
+    s.pong(first, at(150))
+    assert ms_of(s.next()) == 5_100
+    s.lost(at(200))
+    assert s.next() == at(200)
+    let t = up_at(0)
+    let _ = pinged(mut t, 0)
+    let .Some(last) = t.check(at(100)) else { assert false; return }
+    t.pong(last, at(150))
+    t.pong(second, at(150))
+    assert ms_of(t.next()) == 15_000
+    // While it isn't up there is nobody to ask.
+    t.lost(at(300))
+    assert t.check(at(300)) is .None
+}
+
+test "what can't be sent within 15 seconds ends the connection, what goes slowly doesn't" {
+    let s = up_at(0)
+    let data = pinged(mut s, 0)
+    s.pong(data, at(1))
+    s.sending(1000, 0, at(10))
+    // More came, and some went: the first 1000 still have until 15.010.
+    s.sending(5000, 999, at(9_000))
+    s.heard(at(9_000))
+    assert ms_of(s.next()) == 15_010
+    let slow = s.clone()
+    assert s.turn(at(15_010)) == .Some(.GiveUp)
+    slow.sending(5000, 1000, at(15_000))
+    slow.heard(at(15_000))
+    assert slow.turn(at(15_010)) is .None && ms_of(slow.next()) == 30_000
+    slow.sending(5000, 5000, at(29_000))
+    slow.heard(at(29_000))
+    assert slow.turn(at(30_000)) is .None && ms_of(slow.next()) == 44_000
+}
+
+test "64 packets wait for a relay that is lost, but not through 3 seconds of one dial" {
+    let h = Held {}
+    for i in 0..70 { h.put([1; 32], [i.to_u8(), 0], 2) }
+    let s = Stay.new([1; 32], at(0))
+    assert s.dialling_since() is .None
+    h.age(s.dialling_since(), at(9_000))
+    let _ = s.turn(at(9_000))
+    assert s.dialling_since() == .Some(at(9_000))
+    h.age(s.dialling_since(), at(11_999))
+    let all = h.take()
+    assert all.len() == 64 && all[0].bytes == [0u8, 0] && all[63].bytes == [63u8, 0] && all[0].ecn == 2 && all[0].to == [1; 32] && h.take().is_empty()
+    h.put([1; 32], [1])
+    h.age(s.dialling_since(), at(12_000))
+    assert h.take().is_empty()
+    h.put([1; 32], [2])
+    h.age(s.dialling_since(), at(14_999))
+    assert h.take().len() == 1
+    h.put([1; 32], [3])
+    h.age(s.dialling_since(), at(15_000))
+    assert h.take().is_empty()
+    // The next dial counts anew.
+    s.lost(at(15_100))
+    h.age(s.dialling_since(), at(15_100))
+    h.put([1; 32], [4])
+    let _ = s.turn(at(15_200))
+    h.age(s.dialling_since(), at(15_200))
+    assert h.take().len() == 1
+}
