@@ -852,6 +852,13 @@ files let go AT ONCE and after 0.6 s over Settings: both fly back, none lost; a 
 it (B's 029b0963 is on main). If good, say so and ui-all moves to it; the owner's next bundle is then built on it and
 on A's push (named when it lands) for the key or a code dragged OUT.
 
+**90. A NEW BUNDLE FOR THE OWNER: the key or a code dragged OUT (2026-12-27; FIRST).** Main `e8e542e7` (A's push;
+its pin is a350b25c). Build and sign as for 79, hand it to the owner. On it, by script first: (1) drag the key's
+picture and a code out, to the Finder and to Mail, at the first try each time, 10 times each; (2) drop a picture on
+"Choose a picture to hide it in"; (3) the one-time code's page: count the pictures a minute and the memory (2 or 3 a
+minute wanted; it was 59 to 74 and 367 to 448 MB). If 89's `93b6799b` is good, build the owner's bundle with
+`UI_REV=93b6799b` instead so that files over an open sheet are right in it too.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
