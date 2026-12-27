@@ -1,0 +1,29 @@
+// What the Mac library needs of blood/sites beside its own functions: a list asks `labels` for each of its rows.
+//
+// EXPERIMENT. Nothing ships.
+namespace sites
+
+/// `Labels` where the name is a part of the key, from `from` to `to`.
+pub struct Plain { shown: str, key: str, from: u64, to: u64 }
+
+/// `labels` of a host whose site is ASCII, as nearly every one is: `fold` and `lower` are one there, so the text is
+/// made small once. `.None`: ask `labels`.
+pub fn plain_labels(host: str) -> Option<Plain> needs { sites.rules.Psl } {
+    let shown = shown(host)
+    if !std.bytes.is_ascii(shown) { return .None }
+    let key = ascii_lower(shown)
+    let (from, to) = label_in(key)
+    .Some(Plain { shown: move shown, key: move key, from, to })
+}
+
+/// `first_label`, with what it is when there is none: all of it. A name has a letter near its start as a rule, and
+/// a colon nowhere: neither is looked for byte by byte through the whole.
+fn label_in(name: [u8]) -> (u64, u64) {
+    let n = name.len()
+    let i: u64 = 0
+    while i < n && (name[i] == '.' || (name[i] >= '0' && name[i] <= '9')) { i += 1 }
+    if i == n || std.bytes.find_byte(name, i, n, ':') < n { return (0, n) }
+    let from: u64 = 0
+    while from < n && name[from] == '.' { from += 1 }
+    (from, std.bytes.find_byte(name, from, n, '.'))
+}

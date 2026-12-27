@@ -18,7 +18,7 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 
 ## Calls that wipe what they were given (2026-12-27)
 
-µs, Linux, own back end / clang. `totpFromSecret` 0.94 to 0.95 / 0.85 to 0.89 of the Rust's time, `normalizeVaultName` 0.69 to 0.78 / 0.75 to 0.78, `newLogin` 0.76 / 0.76, `parseOtpauth` 0.80 / 0.77.
+µs, Linux, own back end / clang. `totpFromSecret` 0.94 to 0.95 / 0.85 to 0.89 of the Rust's time, `normalizeVaultName` 0.69 to 0.78 / 0.75 to 0.78, `newLogin` 0.76 / 0.76, `parseOtpauth` 0.80 / 0.77. `siteLabels`, once 1.11, is 0.93 to 0.94 / 0.85 to 0.88: a site in ASCII is made small once, not twice.
 The first two were 1.29 and 1.38 when their stack was written over with 8 KB. Now the texts are written where they stay and are wiped there, the answer goes straight to the caller, and 1 KB is enough (`residue_calls.c` looks).
 
 ## One save, and answers of 30 MB (2026-12-27)

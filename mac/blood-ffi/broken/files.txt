@@ -25,3 +25,7 @@ backup_preamble_length|actlog/backup.blood|s/PREAMBLE_LEN: u64 = 16/PREAMBLE_LEN
 backup_header_length|actlog/backup.blood|s/len < 64 || len > MAX_HEADER/len < 65 || len > MAX_HEADER/
 backup_header_length|actlog/backup.blood|s/len > MAX_HEADER + 4 + MAX_PUBLIC { fail/len >= MAX_HEADER + 4 + MAX_PUBLIC { fail/
 site_labels|mac/files.blood|s/at = text_at(l.name, at, mut out)/at = text_at(l.key, at, mut out)/
+# The labels of a site in ASCII: an address taken for a name, a name that begins at its dots, the capitals kept.
+site_labels|mac/parts_sites.blood|s/if i == n || std.bytes.find_byte(name, i, n, ':') < n { return (0, n) }/if i == n { return (0, n) }/
+site_labels|mac/parts_sites.blood|s/while from < n \&\& name\[from\] == '.' { from += 1 }/if from > n { from = 0 }/
+site_labels|mac/parts_sites.blood|s/let key = ascii_lower(shown)/let key = shown.clone()/
