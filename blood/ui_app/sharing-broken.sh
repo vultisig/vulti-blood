@@ -220,6 +220,7 @@ fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.
 fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
 fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
 fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
+mine: a file from another app opens a form that cannot save~app/screens/d_drops.blood~s/(s.at_locked_home() \&\& s.has_main)/s.at_locked_home()/~only shared logins here
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

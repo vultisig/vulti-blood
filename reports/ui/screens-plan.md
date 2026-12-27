@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 156 are built, 41 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 157 are built, 39 in part, 25 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -24,9 +24,9 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 |---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 55 | 19 | 15 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 32 | 4 | 6 | 42 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 33 | 2 | 7 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
-| **All** | **156** | **41** | **24** | **221** |
+| **All** | **157** | **39** | **25** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -36,6 +36,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 
 
 - **16** Unlock by a co-signer (Apple Watch) near by. Needs Bluetooth and a watch.
+- **116** Import while locked. In the Swift app what waits is only the token of Apple Passwords' "Export to app" (AppModel.swift 2640 to 2670), so it goes with 118; a CSV opened while locked is a file there, and here.
 - **118** Take logins from Apple Passwords' "Export to app". The plan has it as Swift only.
 - **172** See the vault's co-signers in Settings. C could take the list.
 - **173** Remove a co-signer (it needs a new emergency key). C could take it.
@@ -94,13 +95,11 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
-| 116 | C | Import while locked: the file waits for the unlock | a file opened with the app (Open With) is not taken |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
 | 127 | A | Save the key image: file, drag out, or full screen | no dragging out, no full screen of the picture |
 | 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | no drop, no camera view |
 | 134 | A | "Opened with your key": what to do next | one line, not the page |
 | 138 | A | Show an entry in the decoy | the mark is there; no way to turn it on or off |
-| 144 | C | Share or stop sharing one entry | not in the row's menu (53) |
 | 156 | C | Join an existing vault as the new device | no camera view: an image alone |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
 | 177 | D | Make an SSH key on this Mac (Secure Enclave, Touch ID) | made in memory: the Secure Enclave's layer is there and not joined to the app |
@@ -243,6 +242,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 141 | A | What is done in the decoy goes in its own activity |
 | 142 | A | Delete vault from the decoy deletes everything on this Mac |
 | 143 | C | Choose what is shared: everything, or by kind |
+| 144 | C | Share or stop sharing one entry |
 | 145 | C | Show a share code (QR, Copy code, Send code) |
 | 146 | C | "Share with ‹name›?" Share or Don't |
 | 147 | C | Progress of a share, files after |

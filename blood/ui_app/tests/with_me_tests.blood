@@ -110,6 +110,12 @@ test "only shared logins here: Get, the marks, who shares them; a save goes to t
             let a = seen(mut t.c.w)
             assert has(a, "AXButton Open (disabled)") && has(a, "AXButton Save… (disabled)") && a.contains("It arrives when Mac A has Vulti open")
 
+            // A file from another app waits for a vault of this device's own: no form that could not save it.
+            t.c.w.s.items.drops.held = [app.drops.Held { name: "made-up.txt", folder: "", data: [1, 2, 3] }]
+            app.offer_held(mut t.c.w.s)
+            assert t.c.w.s.sheet == .None && t.c.w.s.items.drops.held.len() == 1 && t.c.w.s.items.draft.is_empty()
+            t.c.w.s.items.drops.held = []
+
             // Leave: asked first. No keeps it all.
             assert t.c.w.press("Leave") == ""
             assert has(seen(mut t.c.w), "AXHeading Remove the shared logins from this device?") && say(app.layout.everywhere(mut t.c.w))

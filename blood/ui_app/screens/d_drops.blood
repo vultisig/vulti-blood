@@ -62,7 +62,7 @@ fn gathered(mut s: App, move items: Vec<app.drops.Item>, skipped: u64, move held
 fn offer_held(mut s: App) {
     if s.items.drops.held.is_empty() || s.sheet != .None || s.items.busy { return }
     let one = s.items.drops.held.len() == 1 && s.items.drops.held[0].folder.is_empty()
-    if one && (s.open.there() || s.at_locked_home()) {
+    if one && (s.open.there() || (s.at_locked_home() && s.has_main)) {
         let h = try { s.items.drops.held.remove(0)? } catch { _ => return }
         s.close_form()
         s.items.picked_size = h.data.len()
