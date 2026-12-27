@@ -90,7 +90,9 @@ pub fn keep_empty_log() needs { app.device.Disk } fails { app.call.Fault } {
 
 /// A save made while locked: the ids its entry and its record will have, so that no unlocked device counts it among the
 /// changes from the others (`noteMine`). The newest last.
-pub fn note_mine(ids: Vec<str>) needs { app.device.Disk } {
+/// Held while the roster's file is read and written: the app and its AutoFill extension both do that.
+pub fn note_mine(ids: Vec<str>) needs { app.device.Disk } { app.device.Disk.alone(ROSTER) { put_mine(ids) } }
+fn put_mine(ids: Vec<str>) needs { app.device.Disk } {
     let .Some(m) = kept() else { return }
     if !m.has("seen") || ids.is_empty() { return }
     let all: Vec<str> = []

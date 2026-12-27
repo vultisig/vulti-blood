@@ -65,4 +65,4 @@ pub fn vulti_fill_unstock(folder: [u8]) -> i64 {
 /// The slots, which AutoFill never sees, beside the rest: the app's own folder stays as it is.
 const SLOTS: str = "made-by-fill-stock.app"
 /// All that `stock` and AutoFill write in the group's folder.
-const LEFT: [str; 16] = [SLOTS, "uses.bin", "device-name", "peers.json", "vault.bin", "roster.count", "roster.json", "main.log", "activity.bin", "inbox", "codes-out.json", "codes-out.lock", "codes-in.json", "quick.bin", "quick-memo.bin", "ssh-root.bin"]
+const LEFT: [str; 19] = [SLOTS, "uses.bin", "uses.lock", "roster.lock", "activity.lock", "device-name", "peers.json", "vault.bin", "roster.count", "roster.json", "main.log", "activity.bin", "inbox", "codes-out.json", "codes-out.lock", "codes-in.json", "quick.bin", "quick-memo.bin", "ssh-root.bin"]

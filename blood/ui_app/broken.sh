@@ -180,6 +180,8 @@ saves: a code is no change of its login~app/core/browse.blood~s/^            e.e
 saves: a code goes on whichever login is first~app/core/browse.blood~s/if names.len() > 1 { return .Pick/if false { return .Pick/~the browser saves, edits
 saves: Get does not know the edit~app/core/browse.blood~s/^                app.fill.put_in(s, host, .Some(before.clone()).*$//~the browser saves, edits
 codes out: the app and AutoFill write at once~app/core/device.blood~s/^        let held = try std.sys.Fs.lock_path.*$/        let held: Result<(), ()> = .Err(())/; s/^        match move held .*$/        if held is .Ok(_) { return }/~two that write the codes
+roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Disk.alone(ROSTER) { put_mine(ids) } }/{ put_mine(ids) }/~two that note their saves
+uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
 codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }$/    left = add_piece(b, now)/~two that write the codes
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
 listed: the system's list is never made~app/work.blood~s/^        s.ask(.App, app.fill.listing.*$//~the system's list is made

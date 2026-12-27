@@ -54,3 +54,25 @@ fn both(lock: str) needs { app.device.Disk, key_shares.Vc, std.tasks.Tasks } {
     }
     assert app.device.Disk.names("main") == [lock.clone()]
 }
+
+test "two that note their saves, and their uses, at once lose none" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, ui_shell.times.Times.Plain } {
+        let dir = std.r#test.TempDir.with_prefix("roster")?
+        defer dir.close_quiet()
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
+            for round in 0..20 {
+                assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str("{\"v\":1,\"device\":1,\"seen\":$T0,\"round\":$round}"))
+                app.device.Disk.remove(app.relay.OWN_USES)
+                scope {
+                    let one = fork { for i in 0..10 { app.beside.note_mine(["a$i"]); app.relay.add_own([1, i.to_u8()]) } }
+                    let two = fork { for i in 0..10 { app.beside.note_mine(["b$i"]); app.relay.add_own([2, i.to_u8()]) } }
+                    std.tasks.Task.join_ok(move one)
+                    std.tasks.Task.join_ok(move two)
+                }
+                let .Some(m) = app.beside.kept() else { assert false; return }
+                assert m.texts("mine").len() == 20 && app.beside.number(m, "round") == round && app.relay.own_uses().len() == 20
+            }
+            assert app.device.Disk.names("main") == ["roster.json", "roster.lock", "uses.bin", "uses.lock"]
+        }
+    }
+}

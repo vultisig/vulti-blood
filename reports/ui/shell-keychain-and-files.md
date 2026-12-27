@@ -126,6 +126,22 @@ Without the group G is S (`Storage.swift:244`). Every write is whole or not at a
 `quick.bin`, `quick-decoy.bin`, `activity.bin`, `uses.bin`, `main.log`, `inbox.log`, `activity-peers.json`, `news.json`, `relay.json`. `app.stored.level` does the first half, `app.places.even` the second. **Until A calls it, a real disk shows which slots were
 written last.** The time is the newest that any of them has, where the Swift takes the clock's.
 
-**Two programs, one file.** `Disk.alone` locks `codes-out.json`. The app and AutoFill also both read, change and write `main/activity.bin`, `main/uses.bin` and `main/roster.json`, with no lock, as the Swift does: two at the same moment can lose one line.
+**Two programs, one file.** The app and AutoFill both read, change and write four files. Without a lock two at the same moment can lose one line; the Swift has one for the first alone.
+
+| File | Held in | Still to be held, in the app |
+|---|---|---|
+| `main/codes-out.json` | `add_piece`, `take_pieces` | |
+| `main/uses.bin` | `app.relay.add_own` | `app.beside.note_main`, where it removes the file |
+| `main/roster.json` | `app.beside.note_mine` | `note_main`, `note_have`, `take_news` (all in `core/beside`), and whatever else ends in its `put(m)` |
+| `main/activity.bin` | group D does it | |
+
+The pattern: the reading AND the writing inside one call, and nothing slow in it.
+
+```
+pub fn note_have(c: app.session.Contents, now: u64) needs { app.device.Disk } { app.device.Disk.alone(ROSTER) { put_have(c, now) } }
+fn put_have(c: app.session.Contents, now: u64) needs { app.device.Disk } { let .Some(m) = kept() else { return }; ...; put(m) }
+```
+
+**Never one inside another of the same name, or it waits for itself for ever.** The lock's name is the file's without its ending: `device.bin` and `device.json` have one lock, `roster.json` and `roster.count` too.
 
 **Moving an older place.** `MacShared.migrate` (`:61-101`) and `ui_keys.move` move the quick key and three files from S to G. The experiment starts anew, so it has nothing to move unless a test copy of the Swift is taken over.

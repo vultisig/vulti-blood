@@ -385,9 +385,11 @@ pub fn own_uses() -> Vec<Vec<u8>> needs { app.device.Disk } {
     }
     out
 }
-fn add_own(move sealed: Vec<u8>) needs { app.device.Disk } {
+/// Held while it is read and written: the app and its AutoFill extension both do that.
+fn add_own(sealed: Vec<u8>) needs { app.device.Disk } { app.device.Disk.alone(OWN_USES) { put_own(sealed) } }
+fn put_own(sealed: Vec<u8>) needs { app.device.Disk } {
     let all = own_uses()
-    all.push(move sealed)
+    all.push(sealed.clone())
     if all.len() > OWN_MOST { all = all[all.len() - OWN_MOST..].to_vec() }
     let out: Vec<u8> = []
     for x in all {
