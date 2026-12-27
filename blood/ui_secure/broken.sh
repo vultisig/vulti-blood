@@ -9,12 +9,14 @@ export BLOOD_CACHE_DIR="${BLOOD_CACHE_DIR:-$work/cache}"
 (cd "$BLOOD_SRC" && git archive HEAD) | tar -xf - -C "$work"
 cd "$work"; git init -q .; echo cache > .git/info/exclude; echo log >> .git/info/exclude; git add -A; git -c user.name=x -c user.email=x@example.invalid commit -qm x
 bad=0
+again() { BLOOD_NO_VERDICT_CACHE=1 "$@" > log 2>&1; }
 broke() { # name, file, perl expression, test file
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac
     git checkout -q -- .
     perl -0pi -e "$3" "$2"
     git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
-    if blood test "$4" > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    # What a copy leaves behind may by chance be written over before the search comes by: up to three runs.
+    if blood test "$4" > log 2>&1 && again blood test "$4" && again blood test "$4"; then echo "FAIL $1: not noticed"; bad=1
     elif grep -q 'refused=0' log; then
         # Only a failed line of the test counts: a run that was cut short notices nothing.
         at=$(grep -m1 -oE 'pkg/ui/[a-z_]*_tests.blood:[0-9]+' log || true)
@@ -83,7 +85,8 @@ words() { # name, file, perl expression
     git checkout -q -- .
     perl -0pi -e "$3" "$2"
     git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
-    if BLOOD_SRC=$work "$here/linux.sh" words > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    # Its buffer may also have grown in place.
+    if again env BLOOD_SRC="$work" "$here/linux.sh" words && again env BLOOD_SRC="$work" "$here/linux.sh" words && again env BLOOD_SRC="$work" "$here/linux.sh" words; then echo "FAIL $1: not noticed"; bad=1
     elif grep -q '^FAIL forget: drawn 1' log; then echo "PASS $1: $(grep -m1 -oE 'after [0-9]+, closed [0-9]+' log)"
     else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
 }

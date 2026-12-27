@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include "text_linux.c"
 #include <fcntl.h>
+#include <malloc.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -15,14 +16,29 @@ static uint32_t want[2][LEN]; // Code points and glyphs, each xor KEY.
 #define KEY 0x5A5A5A5Au
 static uint8_t own[BLOCK + 256];
 
+// Growing always moves, for the libraries too: what stays behind must not hang on whether there was room after the block.
+void *realloc(void *old, size_t n) {
+    void *p = n ? malloc(n) : NULL;
+    if (p && old) { size_t had = malloc_usable_size(old); memcpy(p, old, had < n ? had : n); }
+    if (p || !n) free(old);
+    return p;
+}
+
 static uint32_t at(const uint8_t *p, int wide) { uint32_t v = 0; memcpy(&v, p, (size_t)wide); return v; }
 static long pieces(const uint8_t *b, size_t n) {
     static const struct { int wide, step; } FORMS[] = { {1, 1}, {2, 2}, {4, 4}, {4, 20}, {4, 24} };
     long found = 0;
+    // Which low bytes begin a piece: most of the memory is passed over with one look for each byte.
+    static bool begins[2][256]; static bool ready;
+    if (!ready && want[1][0]) {
+        for (int k = 0; k + PIECE <= LEN; k++) for (int what = 0; what < 2; what++) begins[what][(want[what][k] ^ KEY) & 0xFFu] = true;
+        ready = true;
+    }
     for (int form = 0; form < 5; form++) for (int what = 0; what < (form == 0 ? 1 : 2); what++) {
         int w = FORMS[form].wide, step = FORMS[form].step;
         size_t span = (size_t)(step * (PIECE - 1) + w);
         for (size_t i = 0; i + span <= n; i++) {
+            if (!begins[what][b[i]]) continue;
             uint32_t first = at(b + i, w);
             for (int k = 0; k + PIECE <= LEN; k++) {
                 if ((want[what][k] ^ KEY) != first) continue;
@@ -58,18 +74,21 @@ static long search(void) {
 
 static __attribute__((noinline)) int draw(UiText *t, uint32_t copies, float high, uint16_t size, uint8_t face) {
     uint32_t len = copies * (LEN + 1u);
-    uint8_t *text = malloc(len); GlyphInst *out = calloc(20000, sizeof *out); ClipRect *clips = calloc(64, sizeof *clips);
+    // Not from the heap: they would lie down on what others left there.
+    static uint8_t text[200 * (LEN + 1)]; static GlyphInst out[20000]; static ClipRect clips[64];
+    if (len > sizeof text) return 0;
     for (uint32_t i = 0; i < len; i++) text[i] = i % (LEN + 1u) == LEN ? ' ' : HIDDEN[i % (LEN + 1u)] ^ 0x5A;
     TextRun run = { .rect = { 0, 0, high > 40.0f ? 300.0f : 5000.0f, high }, .byte_len = len, .size_milli = size, .face = face, .rgba = { 9, 9, 9, 255 } };
     uint32_t n_clips = 0, n = ui_text_shape(t, &run, 1, text, len, false, out, 0, 20000, clips, &n_clips, 64, 0);
     float w = ui_text_measure(t, 2.0f, text, len, 13.0f, face, NULL, 0);
     if (!want[1][0]) for (int i = 0; i < LEN && (uint32_t)i < t->shaped_cap; i++) want[1][i] = t->shaped[i].gid ^ KEY;
-    ui_linux_wipe(text, len); ui_linux_wipe(out, 20000 * sizeof *out);
-    free(text); free(out); free(clips);
+    ui_linux_wipe(text, len); ui_linux_wipe(out, sizeof out);
     return n > 0 && (len > 4096 || w > 0.0f);
 }
 
 int main(int argc, char **argv) {
+    // What is freed stays where it can be searched, instead of going back to the system.
+    mallopt(M_MMAP_THRESHOLD, 1 << 25); mallopt(M_TRIM_THRESHOLD, 1 << 30);
     bool forget = argc == 2 && !strcmp(argv[1], "forget");
     for (int i = 0; i < LEN; i++) want[0][i] = (uint32_t)(HIDDEN[i] ^ 0x5A) ^ KEY;
     UiText *t = ui_text_create(2.0f);
@@ -77,6 +96,7 @@ int main(int argc, char **argv) {
     // Short, then longer than each buffer began with, a paragraph, another size and face, short again.
     bool ok = draw(t, 1, 20, 13 * 16, 0) && draw(t, 9, 20, 13 * 16, 0) && draw(t, 30, 600, 13 * 16, 0)
         && draw(t, 200, 5000, 13 * 16, 0) && draw(t, 2, 20, 17 * 16, 1) && draw(t, 1, 20, 13 * 16, 0);
+    if (!want[1][0]) return puts("FAIL nothing was shaped"), 2;
     long before = search();
     struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
     if (forget) { ui_text_forget_words(t); ui_text_forget_measured(); }
