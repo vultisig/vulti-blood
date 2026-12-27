@@ -1,0 +1,9 @@
+check keys rc=0 ok: 3 functions, 12 places in four builds, all accepted
+check mlkem rc=0 ok: 3 functions, 93 places in four builds, all accepted
+check mldsa rc=0 ok: 8 functions, 311 places in four builds, all accepted
+check frost rc=0 ok: 2 functions, 8 places in four builds, all accepted
+residue frost rc=0 ok: nothing on the stack, 4 builds, 6 sets of inputs
+check p256 rc=0 ok: 7 functions, 72 places in four builds, all accepted
+residue p256 rc=0 ok: nothing on the stack, 4 builds, 6 sets of inputs
+check p384 rc=0 ok: 8 functions, 76 places in four builds, all accepted
+residue p384 rc=0 ok: nothing on the stack, 4 builds, 6 sets of inputs

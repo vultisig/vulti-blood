@@ -1,0 +1,22 @@
+own mlkem: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+TOTAL Blood: 167/167 cases, 294 comparisons
+TOTAL libcrux: 167/167 cases, 242 comparisons
+TOTAL libcrux portable: 147/147 cases, 222 comparisons
+TOTAL not run: 0 cases
+own mldsa: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+TOTAL libcrux SHAKE-128: 9/9 cases, 9 comparisons
+TOTAL not run: 0 cases
+TOTAL Blood: 235/235 cases, 260 comparisons
+TOTAL libcrux: 235/235 cases, 260 comparisons
+TOTAL not run: 210 cases
+clang mlkem: test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+TOTAL Blood: 167/167 cases, 294 comparisons
+TOTAL libcrux: 167/167 cases, 242 comparisons
+TOTAL libcrux portable: 147/147 cases, 222 comparisons
+TOTAL not run: 0 cases
+clang mldsa: test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+TOTAL libcrux SHAKE-128: 9/9 cases, 9 comparisons
+TOTAL not run: 0 cases
+TOTAL Blood: 235/235 cases, 260 comparisons
+TOTAL libcrux: 235/235 cases, 260 comparisons
+TOTAL not run: 210 cases
