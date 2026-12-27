@@ -61,7 +61,7 @@ CASES = [ # name, file, old, new, tests that must fail
  ("spinner: over a painted mark", "pkg/ui/window/spins.blood", "    for a in decl.paints { if a.node == n { return true } }\n", "", "pkg/ui/spins_tests.blood"),
  ("spinner: over triangles", "pkg/ui/window/spins.blood", "            for a in decl.tris { if a.node.to_u64() >= node { return false } }\n", "", "pkg/ui/spins_tests.blood"),
  ("spinner: over a gradient or glass", "pkg/ui/window/spins.blood", " || style_shows(shown.style[i]) {", " {", "pkg/ui/spins_tests.blood"),
- ("spinner: the old size after a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_spins(s);\n        if (!s->is_panel && s->metal_view) {\n", "        if (!s->is_panel && s->metal_view) {\n", "pkg/ui/spins_tests.blood"),
+ ("spinner: the old size after a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_spins(s);\n        sys_rescaled(s);\n", "        sys_rescaled(s);\n", "pkg/ui/spins_tests.blood"),
  ("spinner: soft on another display", "pkg/ui/mac/shell_mac.m", "        sys_make_spins(s);\n        s->sync_next_present = true;\n", "        s->sync_next_present = true;\n", "pkg/ui/spins_tests.blood"),
  ("runner: each_frame sent at every turn", "pkg/ui/app/runner.blood", "    if !ticked && r.each_ns != 0u64", "    if false && r.each_ns != 0u64", R),
  ("runner: two windows still wake at rest", "pkg/ui/app/runner.blood", "r.live.len() > 1u64 && !r.shared_wake && cap", "r.live.len() > 1u64 && cap", R),
