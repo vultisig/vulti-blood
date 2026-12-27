@@ -1,0 +1,5 @@
+Package {
+    name: "pairs"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["pairs_*"] }
+}

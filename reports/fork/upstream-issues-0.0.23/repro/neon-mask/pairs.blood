@@ -1,0 +1,17 @@
+namespace pairs
+
+/// Lanes where `a` holds `x` and `b` holds `y`.
+@inline(always)
+fn both(a: [u8], b: [u8], at: u64, x: u8, y: u8) -> simd<bool, 32> {
+    (std.simd.u8x32.load(a, at) == x) & (std.simd.u8x32.load(b, at) == y)
+}
+
+/// A bit for each lane of the first 64, or 0.
+@export("pairs_mask")
+pub fn mask(a: [u8], b: [u8], x: u8, y: u8) -> u64 {
+    if a.len() < 64 || b.len() < 64 { return 0 }
+    let lo = both(a, b, 0, x, y)
+    let hi = both(a, b, 32, x, y)
+    if (lo | hi).bitmask() == 0 { return 0 }
+    lo.bitmask().to_u64() | (hi.bitmask().to_u64() << 32)
+}

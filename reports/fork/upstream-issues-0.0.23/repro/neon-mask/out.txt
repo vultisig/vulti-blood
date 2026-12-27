@@ -1,0 +1,6 @@
+blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)
+built-in: 259 instructions, 64 umov, 60 lane inserts
+clang: 257 instructions, 64 umov, 60 lane inserts
+blood 0.0.23 (#f82e3366, store vintage #ce5d0f30)
+built-in: 259 instructions, 64 umov, 60 lane inserts
+clang: 257 instructions, 64 umov, 60 lane inserts

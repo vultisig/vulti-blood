@@ -12,6 +12,8 @@
 
 **12** short texts that `zeroize` cannot reach (`repro/short-text`): a draft of 26 December, not reviewed, not posted. Its duplicates were not looked for: this session cannot open upstream's issues.
 
+**13** arm64 masks built a lane at a time (`repro/neon-mask`): a draft of 27 December, not reviewed, not posted, its duplicates not looked for, for the same reason.
+
 **Not written, and why**
 
 - The inlining regression of 0.0.23: fixed on dev.
