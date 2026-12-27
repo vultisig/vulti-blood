@@ -1,6 +1,6 @@
 # The Android card reader in Blood (`blood/pkg_ocr`)
 
-2026-12-27, Linux x86-64, Blood 0.0.22 as upstream ships it (the fork's 0.0.23 not tried yet). App: `vultisig/vulti` at `3f6bfc16`. An experiment; nothing ships.
+2026-12-27, Linux x86-64, the tables below with Blood 0.0.22 as upstream ships it; all but the broken copies run again on the fork's 0.0.23 ("On the fork"). App: `vultisig/vulti` at `3f6bfc16`. An experiment; nothing ships.
 
 **It reads the same.** 74 made-up cards, licences and passport pages, 331 lines: every line is what the app's own `PaddleOcr.kt` gives with the real ONNX Runtime 1.32.0 behind it. **It is no slower on this machine in any row, and up to twice as fast. A phone has not been tried**, and that is the one that counts.
 
@@ -54,6 +54,11 @@ Rows near 1.00 (0.97, 0.98) are ties.
 
 What made it fast: products in the processor's vectors (65 a nanosecond); Winograd's method for the large 3 x 3 convolutions; steps merged; room used again; and **687,801 of the reading network's weights and 5,904 of the finding one's are denormal** (1e-40 and the like, left by training), each a hundred times slower to multiply. The port takes weights nearer to zero than 1e-30 as zero.
 
+## On the fork (`vulti/all-0.0.23`, `ee537182`)
+
+Builds as it is. The same counts: 74 photos and 331 lines the same; 80,000 parts, 0 different; the networks' largest distance 1.4e-4 and 7.1e-6; the same bits on 1, 2, 3, 4 and 7 threads; 28,000 damaged files, 0 traps; memory 0 found on one thread and on three; own tests 5 of 5.
+Speed: one thread 0.48 to 0.83 by network, whole photos 0.91; four threads 0.64 to 0.98, whole photos **1.00, a tie** (its middle half 0.94 to 1.13: this machine cannot tell them apart). 658,064 bytes stripped.
+
 ## Size
 
 The library here is 674,792 bytes stripped, Blood's runtime with it, 344,927 compressed; built for size (`--opt s`) 484,520, not measured for speed. The original is about 3.1 MB on arm64 by the app's document. Two processors, so no ratio; the arm64 build will say.
@@ -70,6 +75,22 @@ The library here is 674,792 bytes stripped, Blood's runtime with it, 344,927 com
 
 1. Build for `android-arm64` (the Android session has the NDK) and run `lines` on `sample.jpg` there: "DRIVER LICENCE", "4111 1111 1111 1111", "JOHN SMITH", "EXP 08/29".
 2. **Speed on arm64 is open.** The fair original is ONNX Runtime on the same processor. An Apple silicon Mac can do it: `checks/packages/ocr/speed.py` as it is, with `pip install onnxruntime==1.32.0 numpy pillow` in a scratch environment and the port built there. An emulator says nothing.
+
+## For the Mac
+
+An Apple silicon Mac: NEON against NEON, the fair speed test for a phone. `$V` the app's clone, `$O` a scratch folder, `$F` a folder with some plain .ttf files (Arial, Helvetica, Courier New and the like). In a scratch Python environment, from this repository's root:
+
+```sh
+export ORT_DISABLE_TELEMETRY=1
+pip install onnxruntime==1.32.0 numpy pillow
+(cd blood/pkg_ocr && blood build . --emit cdylib --release -o $O/libocr.so)
+mkdir $O/photos && python3 checks/packages/ocr/photos.py $O/photos 1 24 $V/android/vault/src/androidTest/assets/sample.jpg $F
+BLOOD_THREADS=1 python3 checks/packages/ocr/speed.py $V $O/libocr.so $O/photos
+BLOOD_THREADS=4 python3 checks/packages/ocr/speed.py $V $O/libocr.so $O/photos
+python3 checks/packages/ocr/networks.py $V $O/libocr.so 1 60
+```
+
+Every line that comes out is wanted.
 
 ## Commands
 

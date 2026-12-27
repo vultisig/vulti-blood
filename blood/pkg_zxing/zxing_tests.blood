@@ -72,9 +72,9 @@ test "bytes that do not name their set, as ZXing guesses" {
     assert o == "日本ｱ"
 }
 
-test "a code drawn and read again, and what cannot be drawn" {
+test "a code drawn and read again, an emoji too" {
     let r = zxing.Reader.new()
-    for level in [zxing.write.Level.M, .L, .H, .Q] { for text in ["HTTPS://VULTI.ORG/C#VULTI1:0123456789ABCDEF", "WIFI:S:café 漢字;P:pass word;;", "7"] {
+    for level in [zxing.write.Level.M, .L, .H, .Q] { for text in ["HTTPS://VULTI.ORG/C#VULTI1:0123456789ABCDEF", "WIFI:S:café 漢字;P:pass word;;", "WIFI:T:WPA;S:Café 😀;P:🔑123456 ABC𝄞;;", "7"] {
         let .Some(c) = zxing.write.compact(text, level) else { assert false; return }
         let w = (c.n + 8) * 4
         let grey: Vec<u8> = std.Vec.filled(w * w, 255)
@@ -82,6 +82,5 @@ test "a code drawn and read again, and what cannot be drawn" {
         assert r.camera(grey, w, w, w) == .Some(text.clone())
     } }
     assert zxing.write.compact("", .M).is_none()
-    assert zxing.write.compact("a smile 😀", .M).is_none()
     assert zxing.write.plain("a smile 😀", .M).is_some()
 }

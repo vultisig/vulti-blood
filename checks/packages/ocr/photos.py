@@ -5,7 +5,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 out, seed, count = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
 r = random.Random(seed); g = np.random.default_rng(seed)
-fonts = sorted(f for f in glob.glob("/usr/share/fonts/truetype/*/*.ttf") if any(k in f for k in ("DejaVuSans", "FreeSans", "FreeMono", "Liberation")) and "Math" not in f)
+# A fifth argument is a folder of .ttf files to use in place of this machine's.
+fonts = sorted(glob.glob(sys.argv[5] + "/*.ttf")) if len(sys.argv) > 5 else sorted(f for f in glob.glob("/usr/share/fonts/truetype/*/*.ttf") if any(k in f for k in ("DejaVuSans", "FreeSans", "FreeMono", "Liberation")) and "Math" not in f)
 AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 name = lambda: "".join(r.choice(AZ) for _ in range(r.randint(3, 9)))
 num = lambda n: "".join(r.choice("0123456789") for _ in range(n))
