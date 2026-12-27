@@ -50,6 +50,8 @@ CASES = [ # name, file, old, new, tests that must fail
  ("runner: two arcs for ever in a covered window", "pkg/ui/app/runner.blood", "            r.live[j].sh.core.spins_beside = ui.engine.SPINS_BESIDE\n", "", "pkg/ui/app/typing_tests.blood"),
  ("pacing: a tick that is late taken for a covered window", "pkg/ui/session/pacing.blood", "link_on && p.heard_ns != 0u64 && now_ns >= p.heard_ns + ui.PACE_LINGER_NS", "link_on && p.heard_ns != 0u64 && now_ns >= p.heard_ns + ui.PACE_HOLD_NS", "pkg/ui/app/typing_tests.blood"),
  ("C: the host's arc ahead of Blood's by a refresh", "pkg/ui/ui_queue_drain.h", "2u : d->best - 1u", "2u : d->best", "pkg/ui/frame_same_tests.blood"),
+ ("C: another secret, and nothing else, not shown", "pkg/ui/mac/ui_frame_sig.h", "    if (has_secret && !told_same) *shown_sig = 0u;\n", "    (void)shown_sig; (void)has_secret; (void)told_same;\n", "pkg/ui/frame_same_tests.blood"),
+ ("C: the secret worked into the number that is kept", "pkg/ui/mac/ui_frame_sig.h", "if ((runs[i].align & 3u) == UI_RUN_SECRET || runs[i].byte_off > text_len) continue;", "if (runs[i].byte_off > text_len) continue;", "pkg/ui/frame_same_tests.blood"),
  ("secret: another one taken for the last", "pkg/ui/window/shell.blood", "same = rev != 0u64 && sh.secrets_sent[i] == (sh.secret_runs[i], rev)", "same = sh.secrets_sent[i].0 == sh.secret_runs[i]", W),
  ("secret: hidden and shown again taken for the last", "pkg/ui/window/shell.blood", "!sh.secret_runs.is_empty() && sh.secret_runs.len() == sh.secrets_sent.len()", "true", W),
  ("secret: a picture for the app counted as shown", "pkg/ui/window/shell.blood", "if onscreen && secrets_same(mut sh)", "if secrets_same(mut sh)", W),
