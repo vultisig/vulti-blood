@@ -470,7 +470,8 @@ anywhere.
     (3) Rows: right-click a file, a folder and a note (Move to, Rename,
     Delete); drag a file onto a folder and back up.
     (4) Dates: an ID's date by the system's field, keyboard and mouse.
-49. **Where the 173 MB go** (main `7de12f54` or later; `ui/system.md`
+49. **Where the 173 MB go** (main `ac4c623a` or later, about three
+    minutes; if it already ran from 7de12f54 send that and run this again; `ui/system.md`
     section 4): `parts <metallib> floor`. It asks what is still open: a
     64x64 picture, a smaller queue, frames without a render pass, the
     queue dropped after each frame (average and cost), CPU-drawn layers.
