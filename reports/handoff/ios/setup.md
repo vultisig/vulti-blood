@@ -104,3 +104,9 @@ tools a build entry names); not as a word for new crates or dependencies in the 
 coordinating session. First use: Apple's iOS 17.4 simulator runtime (`xcodebuild -downloadPlatform iOS
 -buildVersion 17.4`, at low priority), started; its result is reported under Done when it ends. This answers
 point 2 above.
+
+Result: NOT installed. `xcodebuild -downloadPlatform iOS -buildVersion` was tried for 17.4, 17.5 and 18.0 (3 tries);
+each answered "iOS <version> is not available for download" (exit 70). The runtimes are as before: iOS 27.2 (two)
+and watchOS 27.2. So no simulator at or near the floor through Xcode 27.2's command; which older versions Apple
+still offers to this Xcode I have not found out. The floor can be checked on a device instead: the paired iPhone
+Air runs 26.5.2, older than every simulator here.

@@ -22,3 +22,6 @@ you at the end of the report (watch pairing, no 17.4 runtime, `/opt/vt/env.sh` m
 
 **1, added.** The owner to this agent: "you can download what you need" (written into the report). The iOS 17.4
 simulator runtime is being downloaded from Apple; result follows here.
+
+**1, result.** No older iOS simulator runtime: 17.4, 17.5 and 18.0 each "not available for download" (3 tries, quoted
+in the report). Simulators stay at 27.2; the paired iPhone Air (26.5.2) is the oldest system here.
