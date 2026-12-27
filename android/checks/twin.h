@@ -17,7 +17,7 @@ extern const uint16_t WF[];
 extern const Wc WC[];
 typedef union { Buf b; uint64_t x; } Arg;
 enum { ANUM, ABUF, ARAW, AOBJ, AFOREIGN, AVOID };        /* RAW: a top level text, which has no length in front */
-enum { SAME, REBUILD, MORE_RANDOM, OWN_ORDER, LIST_OUT, LIST_IN };          /* what twin.c says of a call that is not to be compared as all are */
+enum { SAME, REBUILD, MORE_RANDOM, OWN_ORDER, LIST_OUT, LIST_IN, NOT_INSIDE };          /* what twin.c says of a call that is not to be compared as all are */
 typedef struct { uint8_t how; uint16_t type; } Par;
 typedef struct { const char *name; uint8_t np; Par p[8]; Par gives; Arg (*go)(void *, Arg *, Status *); uint8_t rule; void *r, *b; atomic_long calls, refused, wrong, ns_r, ns_b; } Twin;
 extern Twin *const ALL[];

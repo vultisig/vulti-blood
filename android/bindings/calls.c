@@ -134,13 +134,19 @@ static int refused(Status *st, Buf why) {
 
 /* What the device's key says to the points of a `_begin`, one after the other till it refuses: KeyAnswers. The `_finish` is called
  * also then, and does with the store or the memo what the core does. */
-typedef struct { Buf frame, why; } Asked;
+typedef struct { Buf frame, why; uint32_t whole; } Asked;    /* whole: answers of 32 bytes */
 static Asked ask_telling(uint64_t key, Buf points, atomic_uint *had_now) {
-    Asked a = {buf_new(points.len + 16), NOTHING}; uint32_t n = points.len >= 4 ? le32(points.data) : 0, had = 0; const uint8_t *p = points.data + 4, *end = points.data + points.len;
+    Asked a = {buf_new(points.len + 16), NOTHING, 0}; uint32_t n = points.len >= 4 ? le32(points.data) : 0, had = 0; const uint8_t *p = points.data + 4, *end = points.data + points.len;
     add32(&a.frame, 0);
     for (uint32_t i = 0; i < n && !a.why.data && end - p >= 4 && (size_t)(end - p) - 4 >= le32(p); i++) {
         Buf shared; Slice point = {p + 4, le32(p)}; p += 4 + point.n;
-        if (ecdh(key, point, &shared, &a.why)) { add_text(&a.frame, shared.data, shared.len); had++; buf_free(shared); if (had_now) atomic_fetch_add(had_now, 1); }
+        if (ecdh(key, point, &shared, &a.why)) { 
+            /* One that is not 32 bytes ends it, as in the Rust: the `_finish` says so, and the person is not asked again. */
+            int whole = shared.len == 32; add_text(&a.frame, shared.data, shared.len); had++; buf_free(shared);
+            if (!whole) break;
+            a.whole++;
+            if (had_now) atomic_fetch_add(had_now, 1);
+        }
     }
     memcpy(a.frame.data, &had, 4);
     add8(&a.frame, a.why.data != 0);
@@ -349,7 +355,7 @@ static int halves(Fn *points, Fn *finish, uint64_t key, Buf begun, uint64_t also
         atomic_uint *coming = memo ? &OBJ(memo)->coming : 0;
         Asked a = ask_telling(key, p, coming); Slice s = str(a.frame); uint64_t x[2]; Obj *o[] = {OBJ(half), OBJ(also)};
         ok = go(finish, &s, x, also ? 2 : 1, o, at, got, st);
-        if (coming) atomic_fetch_sub(coming, le32(a.frame.data));
+        if (coming) atomic_fetch_sub(coming, a.whole);
         asked_done(a, st);
     }
     obj_drop(half); return ok;
@@ -397,9 +403,18 @@ EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_quickstore_rebuild_ranked(uint64
 
 /* ------------------------------------------- the identity's keys between steps */
 
+/* The Rust reads the point before it asks for the seed. Blood says so of a point with no seed: what it says of a bad one, or that there is no seed. */
+static int bad_point(Buf point, Status *st) {
+    static const char SAYS[] = "invalid curve point"; Slice s[] = {str(point), {(const uint8_t *)"", 0}}; Buf none; Status said = {0, NOTHING};
+    if (go(&B_own_identity, s, 0, 0, 0, 0, &none, &said)) { buf_free(none); return 0; }
+    if (said.code == 1 && said.err.len == 8 + sizeof SAYS - 1 && !memcmp(said.err.data + 8, SAYS, sizeof SAYS - 1)) { *st = said; return 1; }
+    buf_free(said.err); return 0;
+}
 EXPORT Buf uniffi_vulti_ffi_fn_func_own_identity(uint64_t id, Status *st) {
     Buf point = NOTHING, seed = NOTHING, why, got = NOTHING;
-    if (!public_key(id, &point, &why) || !pq_seed(id, &seed, &why)) refused(st, why);
+    if (!public_key(id, &point, &why)) refused(st, why);
+    else if (bad_point(point, st)) {}
+    else if (!pq_seed(id, &seed, &why)) refused(st, why);
     else { Slice s[] = {str(point), str(seed)}; if (go(&B_own_identity, s, 0, 0, 0, 0, &got, st)) got = give(&B_own_identity, got, TY_ByteArray, st); }
     buf_free(point); buf_free(seed); IDENTITIES.free(id); return got;
 }

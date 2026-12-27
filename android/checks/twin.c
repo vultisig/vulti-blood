@@ -222,7 +222,7 @@ Arg twin(Twin *t, Arg *a, Status *st) {
     if (!rs.code && !bs.code && t->rule != REBUILD && t->rule != MORE_RANDOM && (turn->over || turn->random.at != turn->random.n)) wrong(t, "other random bytes taken", turn->random.n, turn->random.at);
     if (rs.code) { atomic_fetch_add(&t->refused, 1); st->code = rs.code; st->err = mine(rs.err.len); memcpy(st->err.data, rs.err.data, rs.err.len); R.free(rs.err, &s); }
     else switch (t->gives.how) {
-        case ANUM: back = r; if (!bs.code && r.x != b.x) wrong(t, "another number", r.x, b.x); break;
+        case ANUM: back = r; if (!bs.code && r.x != b.x && !(t->rule == NOT_INSIDE && turn->out)) wrong(t, "another number", r.x, b.x); break;
         case AOBJ: if (bs.code) abort(); back.x = pair(r.x, b.x, t->gives.type); break;
         case ABUF: case ARAW:
             back.b = mine(r.b.len); memcpy(back.b.data, r.b.data, r.b.len);

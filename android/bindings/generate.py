@@ -8,7 +8,8 @@ the function; a call whose types are one to one with Blood's becomes a table, ch
 difference stops this program unless calls.c has the call by hand (a function uniffi_vulti_ffi_fn_... there). What Blood does not have
 answers with a panic that says so. --status lists each call and how it is answered.
 
-    generate.py VULTI_FFI.kt TWIN_GEN.c --twin      the tables of android/checks/twin.c, from the Kotlin alone"""
+    generate.py VULTI_FFI.kt TWIN_GEN.c --twin      the tables of android/checks/twin.c, from the Kotlin alone
+    generate.py VULTI_FFI.kt CASES.kt --cases       values and calls for android/checks/Cases.kt"""
 import re, sys, tomllib
 from pathlib import Path
 
@@ -125,7 +126,7 @@ def table(u, b, where):
     return i
 
 ERRORS = ["VultiError", "LoginImportError"]
-errors = [] if "--twin" in sys.argv else [table((e,), (ERROR.get(e, e),), e) for e in ERRORS]
+errors = [] if len(args) == 2 else [table((e,), (ERROR.get(e, e),), e) for e in ERRORS]
 error_no = {ERROR.get(e, e): i + 1 for i, e in enumerate(ERRORS)}
 
 # ------------------------------------------------------ Blood's functions
@@ -201,7 +202,9 @@ def twin(path):
         return i
     out, names_ = [], []
     RULE = {"constructor_quickstore_rebuild": "REBUILD", "constructor_quickstore_rebuild_with": "REBUILD", "constructor_quickstore_rebuild_ranked": "REBUILD",
-            "func_generate_password": "MORE_RANDOM", "method_quickkeymemo_seal": "OWN_ORDER", "method_unlockedvault_reconcile": "LIST_OUT", "func_entry_index": "LIST_IN"}
+            "func_generate_password": "MORE_RANDOM", "method_quickkeymemo_seal": "OWN_ORDER", "method_unlockedvault_reconcile": "LIST_OUT", "func_entry_index": "LIST_IN",
+            # Asked from inside a rebuild, which the Rust is in and Blood has not begun: Cases.kt looks at that.
+            "method_quickkeymemo_count": "NOT_INSIDE"}
     for sym, params, ret in SYM:
         r = FFI[ret]; types = [q.split(":")[1].strip() for q in params.split(",") if q.strip()]; n = len(types) - 1
         if sym in checks: out.append(f"EXPORT uint32_t {sym}(void) {{ return {checks[sym]}; }}"); continue
@@ -232,6 +235,54 @@ def twin(path):
         + "const char *const OBJECT[] = {" + ", ".join(f'"{o.lower()}"' for o in OBJECTS) + "};\n" + "\n".join(out) + "\nTwin *const ALL[] = {" + ", ".join(names_) + f"}};\nconst int ALL_N = {len(names_)};\n")
     print(f"generate: twin of {len(names_)} calls", file=sys.stderr)
 if "--twin" in sys.argv: twin(args[1]); sys.exit()
+
+# ------------------------------------------------------------ for android/checks
+def cases(path):
+    """Kotlin that makes a value of each type and calls each call with them (android/checks/Cases.kt has the rest)."""
+    KT = {"bool": "Boolean", "u8": "UByte", "u32": "UInt", "u64": "ULong", "f32": "Float", "f64": "Double", "string": "String", "bytes": "ByteArray"}
+    camel = lambda s: s[0].lower() + s[1:]
+    def ty(u): return KT[u[0]] if u[0] in KT else f"List<{ty(u[1])}>" if u[0] == "list" else f"{ty(u[1])}?" if u[0] == "optional" else f"Map<{ty(u[1])}, {ty(u[2])}>" if u[0] == "map" else u[0]
+    def make(u, name):
+        k = u[0]
+        if k == "list": return f"list(r) {{ {make(u[1], name)} }}"
+        if k == "optional": return f"(if (r.odds(3)) null else {make(u[1], name)})"
+        if k == "map": return f"map(r, {{ {make(u[1], name + 'Key')} }}) {{ {make(u[2], name)} }}"
+        if k in KT: return f"r.{ {'bool': 'flag', 'u8': 'u8', 'u32': 'u32', 'u64': 'u64', 'f32': 'f32', 'f64': 'f64', 'string': 'text', 'bytes': 'bytes'}[k] }(\"{name}\")"
+        if k in OBJECTS: return f"r.held<{k}>(\"{k}\")"
+        if k in CALLED_BACK: return "r.key()" if k.startswith("Device") else "r.identity()"
+        return f"new{k}(r)"
+    out = []
+    for n, f in RECORDS.items():
+        out.append(f"fun new{n}(r: Cases): {n} = r.again<{n}>(\"{n}\") ?: {n}({', '.join(make(t, fn) for fn, t in f)})")
+    for n in ENUMS: out.append(f"fun new{n}(r: Cases): {n} = {n}.entries[r.below({n}.entries.size)]")
+    for n, cs in VARIANTS.items():
+        if n in ERRORS: continue
+        out.append(f"fun new{n}(r: Cases): {n} = when (r.below({len(cs)})) {{ " + " ".join(f"{'else' if i == len(cs) - 1 else i} -> {n}.{c}{'(' + ', '.join(make(t, fn) for fn, t in f) + ')' if f else ''};" for i, (c, f) in enumerate(cs)) + " }")
+    # What a call gave goes back into the pools, with all that is in it.
+    out.append("fun keep(r: Cases, x: Any?) { when (x) {\n    null -> {}\n    is String -> r.texts.add(x)\n    is ByteArray -> r.blobs.add(x)\n    is List<*> -> x.forEach { keep(r, it) }\n    is Map<*, *> -> x.forEach { (k, v) -> keep(r, k); keep(r, v) }")
+    for o in OBJECTS: out.append(f"    is {o} -> r.hold(\"{o}\", x)")
+    for n, f in RECORDS.items(): out.append(f"    is {n} -> {{ r.record(\"{n}\", x); {' '.join(f'keep(r, x.`{fn}`);' for fn, t in f if t[0] not in ('bool', 'u8', 'u32', 'u64', 'f32', 'f64'))} }}")
+    out.append("} }")
+    rows = []
+    for sym, params, ret in SYM:
+        m = re.fullmatch(r"uniffi_vulti_ffi_fn_(func|method|constructor)_(\w+)", sym)
+        if not m or m[2].startswith(("devicekeyprovider", "identitykeyprovider")): continue
+        ps, gives, _ = body_of(sym); at = kt.index(f"UniffiLib.{sym}("); a = ", ".join(make(t, fn) for fn, t in ps)
+        if m[1] == "func": call = re.findall(r"\n.*?fun `(\w+)`\(", kt[:at])[-1]; e = f"`{call}`({a})"
+        elif m[1] == "method":
+            o = max((o for o in OBJECTS if m[2].startswith(o.lower() + "_")), key=len); call = re.findall(r"\n.*?fun `(\w+)`\(", kt[:at])[-1]; e = f"r.held<{o}>(\"{o}\").`{call}`({a})"
+        else:
+            o = max((o for o in OBJECTS if m[2].startswith(o.lower() + "_")), key=len)
+            if m[2] == o.lower() + "_new": e = f"{o}({a})"
+            else: call = re.findall(r"\n.*?fun `(\w+)`\(", kt[:at])[-1]; e = f"{o}.`{call}`({a})"
+        rows.append(f"    Row(\"{m[2]}\") {{ r -> {e} }},")
+    # In pieces, as a method of the JVM has a largest size.
+    parts = [rows[i:i + 40] for i in range(0, len(rows), 40)]
+    for i, p in enumerate(parts): out.append(f"private fun rows{i}(): List<Row> = listOf(\n" + "\n".join(p) + "\n)")
+    out.append("val ROWS: List<Row> = " + " + ".join(f"rows{i}()" for i in range(len(parts))))
+    Path(path).write_text("// Written by android/bindings/generate.py --cases: do not edit. TESTS ONLY.\n@file:OptIn(ExperimentalUnsignedTypes::class)\nimport uniffi.vulti_ffi.*\n\n" + "\n".join(out) + "\n")
+    print(f"generate: cases of {len(rows)} calls", file=sys.stderr)
+if "--cases" in sys.argv: cases(args[1]); sys.exit()
 
 for sym, params, ret in SYM:
     r = FFI[ret]
