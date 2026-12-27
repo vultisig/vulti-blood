@@ -59,7 +59,7 @@ fn told_row(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: st
 }
 /// Its sign and two texts, 2 between them; the second takes the lines it needs.
 fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink) {
-    if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, c.primary) }
+    if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, color) }
     v.col("text", ui.Box { gap: 2.0, w: .Fill }) { mut v =>
         app.look.wrap(mut v, "one", title, app.look.BODY, color)
         app.look.wrap(mut v, "two", detail, app.look.SMALL, c.dim)
@@ -70,7 +70,8 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
     v.stack(key, ui.Box { w: .Fill }) { mut v =>
         v.button_box("do", "$title, $detail", .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0, hover_bg: .Some(c.primary.with_alpha(0.08)), pressed_bg: .Some(c.primary.with_alpha(0.16)) }), move msg)
         if on is .Some(x) { v.describe_switch(x) }
-        v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+        // A switch stands beside the first line (`Toggle` in a form).
+        v.row("face", ui.Box { gap: 10.0, align: if on.is_some() { ui.Align.Start } else { ui.Align.Center }, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
             v.decorative()
             v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }
             if on is .Some(x) { app.switch_face(mut v, x, c) }

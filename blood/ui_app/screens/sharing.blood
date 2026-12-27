@@ -73,7 +73,7 @@ fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: boo
     v.stack(key, ui.Box { h: .Fixed { pt: TWO_LINES } }) { mut v =>
         let said = if two.is_empty() { one.clone() } else { "$one, $two" }
         v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.word } else { c.dim }, c) }
-        share_switch(s, mut v, said, on, live, move msg)
+        share_switch(s, mut v, said, on, live, move msg, true)
     }
 }
 fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.Color, c: app.look.Ink) {
@@ -86,14 +86,15 @@ fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.
 
 /// The switch itself, as a form's (`toggle`): pressed on the whole row. Its label is only heard: the row says it. One that cannot be turned is
 /// drawn paler, and a press does nothing.
-fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg) {
+fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg, first: bool = false) {
     let c = app.look.ink(s.dark)
     v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
         // Clear on the button itself: a colour round it does not reach its text.
         v.button_box("on", said, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), if live { move msg } else { .Tick })
         v.describe_switch(on)
-        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .End }) { mut v =>
+        // `first`: beside the first of two lines, as a `Toggle` in a form.
+        v.row("face", ui.Box { h: .Fill, align: if first { ui.Align.Start } else { ui.Align.Center }, justify: .End, pad: ui.Insets { left: 0.0, top: if first { 10.0 } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
             switch_face(mut v, on, c)
         }
