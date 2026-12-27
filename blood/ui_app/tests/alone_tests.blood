@@ -76,3 +76,59 @@ test "two that note their saves, and their uses, at once lose none" {
         }
     }
 }
+
+fn records(n: u64, who: str) -> u64 needs { app.device.Disk, key_shares.Vc } {
+    let left: u64 = 0
+    for i in 0..n { if app.lockbox.record("get", "$who$i.example", "", [], T0 + i) { left += 1 } }
+    left
+}
+/// The decoy shows one login, whose password is another each time.
+fn tells(n: u64, unlocked: u64, decoy: u64, shown: vault.entry.Entry) -> u64 needs { app.device.Disk, key_shares.Vc } {
+    let done: u64 = 0
+    for i in 0..n {
+        let x = shown.clone()
+        x.password = "word $i"
+        let w = std.bytes.Bytes.new()
+        w.push_u32_le(1)
+        mac.wire.put_entry(mut w, x)
+        if app.lockbox.show_decoy(unlocked, decoy, w) { done += 1 }
+    }
+    done
+}
+
+test "two that record what a locked device did lose none, and neither does the open vault that tells the box of its decoy" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let dir = provide { std.sys.Host } { std.r#test.TempDir.with_prefix("activity")? }
+    defer provide { std.sys.Host } { dir.close_quiet() }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain, app.device.Guarded(b.keys), app.device.Memory(b.files) } {
+        let o = app.keep_tests.open("blood test one")?
+        let main = app.device.Disk.read(app.stored.MAIN) ?? { assert false; return }
+        let blob = if o.contents.decoy is .Some(d) { d.vault.clone() } else { assert false; return }
+        let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(blob, mut out))?
+        let shown = o.contents.entries[app.keep_tests.host_at(o, "amber.example")].clone()
+        defer shown.wipe()
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
+            assert app.device.Disk.write(app.stored.MAIN, main)
+            app.lockbox.ensure()
+            // The lock's file is there before anything is recorded, too.
+            assert app.device.Disk.names("main").contains("activity.lock")
+            let (a, c, told): (u64, u64, u64) = (0, 0, 0)
+            scope {
+                let one = fork { records(24, "ann") }
+                let two = fork { records(24, "bob") }
+                // The decoy is told of another set of logins each time, so that the box is written each time.
+                let three = fork { tells(48, o.unlocked, v, shown) }
+                a = std.tasks.Task.join_ok(move one)
+                c = std.tasks.Task.join_ok(move two)
+                told = std.tasks.Task.join_ok(move three)
+            }
+            assert (a, c, told) == (24, 24, 48)
+            let all = app.lockbox.read(o.unlocked, 1) ?? { assert false; return }
+            let t = std.text.from_utf8_lossy(all)
+            for i in 0..24 { assert t.contains("ann$i.example") && t.contains("bob$i.example") }
+        }
+        app.call.end(v)
+        o.end()
+    }
+}

@@ -182,6 +182,8 @@ codes out: the app and AutoFill write at once~app/core/device.blood~s/^        l
 roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Disk.alone(ROSTER) { put_mine(ids) } }/{ put_mine(ids) }/~two that note their saves
 uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
 codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }$/    left = add_piece(b, now)/~two that write the codes
+activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
+activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
 listed: the system's list is never made~app/jobs.blood~s/=> s.ask(.App, move list, .System { wanted: .Nothing }),/=> app.host.spent(move list),/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made

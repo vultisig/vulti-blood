@@ -3,6 +3,9 @@
 // the vault is locked is sealed to it in a box that is always the same size (main/activity.bin); the next unlock reads it.
 //
 // Three kinds of event are never shown: "used" puts a login in Recent, and "alt_site" gives it an alternate site.
+//
+// The app and its AutoFill extension both write it: who reads it to write it again does so `alone` (`app.device.Disk`), or
+// what the other records meanwhile is lost. The Swift app has no lock there.
 namespace app.lockbox
 
 pub const BOX: str = "main/activity.bin"
@@ -24,10 +27,14 @@ fn store(h: u64) needs { app.device.Disk } fails { app.call.Fault } {
     if !app.device.Disk.write(BOX, b) { fail app.call.Fault { tag: app.call.OTHER, why: "activity" } }
 }
 
-/// There from the start, so that its being there says nothing. A tenth of a second: on another thread.
+/// There from the start, so that its being there says nothing, nor that of its lock. A tenth of a second: on another thread.
 pub fn ensure() needs { app.device.Disk, key_shares.Vc } {
-    if !app.stored.has_main() || app.device.Disk.read(BOX).is_some() { return }
-    try { let h = load()?; defer app.call.end(h); store(h)? } catch { _ => () }
+    if !app.stored.has_main() { return }
+    let new: u64 = 0
+    // Made before the lock is taken: nobody waits for that.
+    if app.device.Disk.read(BOX).is_none() { new = app.call.made(|mut out| mac.activity.vb_mac_activity_box_new(mut out)) ?? 0 }
+    app.device.Disk.alone(BOX) { if new != 0 && app.device.Disk.read(BOX).is_none() { try { store(new)? } catch { _ => () } } }
+    app.call.end(new)
 }
 
 /// Records an event for the main vault. `found`: the logins a lookup returned, as site, username, password: they decide
@@ -41,9 +48,17 @@ pub fn record(kind: str, site: str, name: str, found: [(str, str, str)], now: u6
     try {
         let vault = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(v, mut out))?
         defer app.call.end(vault)
+        let ok = false
+        app.device.Disk.alone(BOX) { ok = add(vault, kind, site, name, f, now) }
+        ok
+    } catch { _ => false }
+}
+/// One more in the box, which is read and written again: `alone`.
+fn add(vault: u64, kind: str, site: str, name: str, found: [u8], now: u64) -> bool needs { app.device.Disk, key_shares.Vc } {
+    try {
         let h = load()?
         defer app.call.end(h)
-        let _ = app.call.checked(256, |mut out| mac.activity.vb_mac_activity_box_record(h, vault, std.bytes.of_str(kind), std.bytes.of_str(site), std.bytes.of_str(name), f, now, mut out))?
+        let _ = app.call.checked(256, |mut out| mac.activity.vb_mac_activity_box_record(h, vault, std.bytes.of_str(kind), std.bytes.of_str(site), std.bytes.of_str(name), found, now, mut out))?
         store(h)?
         true
     } catch { _ => false }
@@ -143,6 +158,11 @@ fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool nee
 /// changed. False: there is none yet, or it was not told.
 pub fn show_decoy(unlocked: u64, decoy: u64, wanted: [u8]) -> bool needs { app.device.Disk, key_shares.Vc } {
     if app.device.Disk.read(BOX).is_none() { return false }
+    let ok = false
+    app.device.Disk.alone(BOX) { ok = tell(unlocked, decoy, wanted) }
+    ok
+}
+fn tell(unlocked: u64, decoy: u64, wanted: [u8]) -> bool needs { app.device.Disk, key_shares.Vc } {
     try {
         let h = load()?
         defer app.call.end(h)
