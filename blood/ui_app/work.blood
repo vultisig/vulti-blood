@@ -161,13 +161,15 @@ fn App.say_used(mut s: App) needs { app.host.Host } {
 }
 
 /// Not between a change and its save: that makes a version of its own, and the store would be made twice.
-fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && !s.open.stored.decoy && s.quick_of != s.open.version && !s.is_running("quick") }
+fn App.quick_due(s: App) -> bool { s.open.there() && !s.saving() && !s.uses_due() && s.quick_of != s.open.version && !s.is_running("quick") }
 
 /// After a change of the main vault: what Get finds is written again, beside the
 /// window. One at a time: a change made meanwhile is taken by the next.
 fn App.keep_quick(mut s: App) needs { app.device.Disk, app.device.Keys } {
     if s.copied_all || !s.quick_due() { return }
     s.quick_of = s.open.version
+    // The decoy has no such store. It writes the same files again at the same moments, or their numbers would say which of the two was open.
+    if s.open.stored.decoy { let _ = s.start(.Vault, .Again); return }
     try {
         if s.memo == 0 { s.memo = app.quick.memo(s.open.unlocked)? }
         s.quick_at = s.now

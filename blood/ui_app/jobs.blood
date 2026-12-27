@@ -19,6 +19,8 @@ pub enum Job {
     /// The key of `key` (a picture key) hidden in a gallery's picture.
     Hide { key: u64, gallery: u64 }
     Quick { work: app.quick.Work }
+    /// The same files written again as they are, of the decoy.
+    Again
     /// A change of the open vault, which is lent (saves.blood). SECRET.
     Save { open: app.session.Open, all: Vec<vault.entry.Entry>, notes: Vec<app.shares.Done>, now: u64, then: Then }
     /// Lock: the vault is this job's, to write and to end.
@@ -104,7 +106,7 @@ pub service Worker {
 }
 
 /// The name `is_running` asks by.
-pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
+pub fn Job.what(j: Job) -> str { match j { .Hide { .. } => "hide", .Quick { .. } | .Again => "quick", .Save { .. } => "save", .Close { .. } => "close", .Seal { .. } => "seal", .Unseal { .. } => "key", .Find { .. } => "key", .HideIn { .. } => "hide", .Png { .. } => "png", .Open { .. } => "open", .Enter { .. } => "open", .End { .. } => "end", .Items { .. } => "items", .Get { .. } => "get", .Keep { .. } => "keep", .Sharing { .. } => "sharing", .System { .. } => "system", .OwnKeys { .. } => "keys" } }
 
 /// Starts `job` after this turn. Its number.
 pub fn App.start(mut s: App, span: Span, move job: Job) -> u64 {
@@ -362,6 +364,8 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
             o.end()
             .Closed
         }
+        // What `.Quick` does when nothing changed.
+        .Again => { app.stored.agent_again(); app.stored.stores_again(); app.places.even(); .Done }
         .Quick { work } => {
             let w = move work
             defer w.wipe()

@@ -316,6 +316,18 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk, 
         // As when the Mac sleeps, whatever is open.
         "lock" => { w.send(.Lock); w.settle(); (true, "") }
         "press" | "click" => { let why = w.press(part(a, 1)); w.settle(); (why.is_empty(), why) }
+        // Get held for its half second (`get_held_tests`): it looks in what the decoy shows.
+        "gethold" => {
+            w.draw()
+            let .Some(n) = w.find("Get") else { return (false, "not there") }
+            defer std.text.zeroize(mut n.text)
+            let r = w.scene.rect_of(ui.Id { bits: n.id }) ?? ui.Rect.zero()
+            w.scene.input_with(mut w.s, .Down { x: r.x + 9.0, y: r.y + 9.0 }, app.draw, on)
+            w.send(.Items { msg: .GetHeld { n: w.s.items.press } })
+            w.scene.input_with(mut w.s, .Up { x: r.x + 9.0, y: r.y + 9.0 }, app.draw, on)
+            w.settle()
+            (w.s.got.is_some(), "")
+        }
         "type" => {
             let why = w.type_into(part(a, 1), part(a, 2))
             w.settle()

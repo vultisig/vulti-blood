@@ -64,12 +64,13 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     next=; if [ -z "$short" ]; then "$here/next.sh" "$ws.next" > "$out.next" 2>&1 & next=$!; fi
     good=1
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
-    # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed.
+    # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed. Then on their folder, whether the disk
+    # tells a session of the vault from one of its decoy (ui_secure/app/onlooker.py; with one device, a minute and a half: slow.sh has both).
     rm -rf "$ws.devices"; walks=
-    if [ $good = 1 ]; then "$here/devices.sh" "$ws/built" "$ws.devices" > "$out.devices" 2>&1 & walks=$!; fi
+    if [ $good = 1 ]; then { "$here/devices.sh" "$ws/built" "$ws.devices" && python3 "$here/../ui_secure/app/onlooker.py" "$ws/built" "$ws.devices" one; } > "$out.devices" 2>&1 & walks=$!; fi
     if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
     if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
-    if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh); nothing is pushed" >&2; good=0; }; fi
+    if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh), or the disk tells the vault from its decoy (onlooker.py); nothing is pushed" >&2; good=0; }; fi
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     if [ -n "$next" ]; then wait $next || { good=0; echo "push: Blood 0.0.25 (next.sh); nothing is pushed" >&2; }; cat "$out.next" >&2; fi

@@ -226,6 +226,8 @@ pub fn find(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fai
 pub fn find_decoy(q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } { look(DECOY, q)? }
 
 fn look(own: str, q: str) -> Vec<Found> needs { app.device.Disk, app.device.Keys } fails { app.call.Fault } {
+    // Both are read, in one order: when a file was last read is on the disk too, and would say that Get was held.
+    for f in [STORE, DECOY] { let _ = app.device.Disk.read(f) }
     let all = find_in(own, q)?
     errdefer wipe(mut all)
     let theirs = find_in(app.member.STORE, q)?
