@@ -57,7 +57,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 8 | A | Join as a new device by scanning the code of the first | no camera view: an image alone |
 | 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
 | 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | no camera view |
-| 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
+| 17 | A | A code read from a picture or a dropped image instead of the camera | "no camera view; reading a code in a photo is not asked of the Mac here" |
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
 | 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
@@ -65,7 +65,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 111 | B | A note's menu: move, show in decoy, shared, delete | built but for "Show in decoy" (139) |
 | 127 | A | Save the key image: file, drag out, or full screen | no dragging out |
-| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | no drop, no camera view |
+| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | "no camera view" |
 | 156 | C | Join an existing vault as the new device | no camera view: an image alone |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
 | 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
