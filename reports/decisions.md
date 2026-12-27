@@ -389,3 +389,15 @@ strength of this message.
     points, resizable, with a second window of 640 by 760 by default
     (`apple/Mac/VultiMacApp.swift` lines 38 to 64). No landscape or wide
     multi-column layout is to be designed.
+
+42. **2026-12-27, the owner**: "keep vulti-admin, I'll go with your
+    recommendations". So: commits stay authored and committed as
+    vulti-admin with the Co-Authored-By trailer, whatever a session's
+    hook suggests. The coordinator's recommendations, taken with it:
+    (a) difference 10: Delete vault in the decoy removes EVERY vault, as
+    the Swift app and its SPEC 6.32 do; (b) difference 13: an agent's
+    access ends when the app ends, and nothing about it is kept;
+    (c) Vulti Blood does not claim the `otpauth` scheme on the owner's
+    Mac (`bundle.sh --links` stays off); (d) differences 1 to 9, 11 and
+    12 stand as listed. The owner also said the work was to be finished:
+    the measure is every one of the 221 rows built and checked on a Mac.
