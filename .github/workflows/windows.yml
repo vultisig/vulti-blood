@@ -23,7 +23,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with: { persist-credentials: false }
       - run: sudo mkdir -p /opt/win && sudo chown "$USER" /opt/win && sudo apt-get install -qq -y nsis > /dev/null
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+      - id: tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
         with:
           path: |
             /opt/win/seed
@@ -34,10 +35,20 @@ jobs:
           key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh') }}
       - name: Tools
         run: windows/pkg/toolchain/get.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9   # v6.1.0
+        if: steps.tools.outputs.cache-hit != 'true'
+        with:
+          path: |
+            /opt/win/seed
+            /opt/win/mingw
+            /opt/win/sdk
+            /opt/win/fork
+            /opt/win/std-ui
+          key: windows-tools-${{ hashFiles('windows/pkg/toolchain/get.sh') }}
       - name: The font of symbols, the licence
         run: |
           python3 -m venv /opt/win/py
-          printf '%s\n' 'fonttools==4.61.1 --hash=sha256:64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5' "skia-pathops==0.9.0 --hash=sha256:$(grep -o '6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42[0-9a-f]*' reports/windows/tools.md)" > /tmp/r.txt
+          printf '%s\n' 'fonttools==4.61.1 --hash=sha256:10d88e55330e092940584774ee5e8a6971b01fc2f4d3466a1d6c158230880796' 'skia-pathops==0.9.0 --hash=sha256:6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed' > /tmp/r.txt
           /opt/win/py/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/r.txt
           PATH=/opt/win/py/bin:$PATH python windows/ui_shell/symbols.py android/ui_shell/res/drawable /opt/win/symbols.otf
           curl -fsSL -o /opt/win/LICENSE "https://raw.githubusercontent.com/vultisig/vulti/$VULTI/LICENSE"

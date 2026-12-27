@@ -3,7 +3,7 @@
 # unzip, python3, a system clang. About 15 minutes and 3 GB; what is there already stays.
 set -eu; here=$(cd "$(dirname "$0")" && pwd); W=${WIN:-/opt/win}; mkdir -p "$W"/{dl,seed,mingw,sdk,fork,crt}; cd "$W"
 FORK=ee53718285427d23b6ed0186e4393b4339b2b2a2                       # vultisig/blood, vulti/all-0.0.23: for --emit staticlib
-UI=${UI_COMMIT:-c7aab7346e67d8ff673860377a30a01830381752}           # vultisig/blood, vulti/ui-windows: the toolkit and its std
+UI=${UI_COMMIT:-12016002bdb0e06ef9fae07d844e0ff0609adda0}           # vultisig/blood, vulti/ui-windows: the toolkit and its std
 SDK=https://api.nuget.org/v3-flatcontainer V=10.0.26100.1742
 get() { [ -e "dl/$1" ] || { curl -fsSL --retry 4 -o "dl/$1.part" "$2"; echo "$3  dl/$1.part" | sha256sum -c --quiet; mv "dl/$1.part" "dl/$1"; }; }
 get blood.tgz https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz 22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a
