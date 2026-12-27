@@ -125,7 +125,7 @@ mac	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	yes	reports/u
 mac	124	Restore on a new device from a backup and the emergency key or another device	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/restore_tests.blood	262b0d49	Restore with another device not tested	no evidence				no evidence				no evidence			
 mac	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_export_tests.blood	262b0d49	Short passphrase refused; picture form in the picture test	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	QR+passphrase and picture made; short passphrase not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
 mac	126	Hide the key in a gallery picture or one of your own	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/images_tests.blood	262b0d49	Gallery in d_export_tests; drop in key_drag_tests	part	reports/handoff/mac/ui/system-mac-9.md	9ea6db30	the drop into the chooser only	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	gallery thumbnails also blank after 15 s	no evidence			
-mac	127	Save the key image: file, drag out, or full screen	yes	yes	reports/ui/screens-plan.md	101b3163		yes	blood/ui_app/tests/key_drag_tests.blood	101b3163	Drag and full screen; Save to Files in key_pictures_tests	part	reports/handoff/mac/ui/system-mac-9.md	9ea6db30	by script with a stand-in drag session; no real drag	no evidence				no evidence			
+mac	127	Save the key image: file, drag out, or full screen	yes	yes	reports/ui/screens-plan.md	101b3163		yes	blood/ui_app/tests/key_drag_tests.blood	101b3163	Drag and full screen; Save to Files in key_pictures_tests	part	reports/handoff/mac/QUEUE.md	89cfa48a	the owner dragged it by hand; file and full screen not said	no evidence				no evidence			
 mac	128	Check that the saved key works	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/key_pictures_tests.blood	262b0d49	Another picture refused, the saved one works	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	walk, images dropped	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
 mac	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	Banner button in measures_tests	yes	reports/handoff/mac/road-mac-2/pair/keepA.txt	262b0d49		no evidence				no evidence			
 mac	130	A new key picture goes to the other device	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/key_pictures_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac-4.md	54d987dc	Blood host, Swift guest; walk, no window	no evidence				no evidence			
@@ -937,3 +937,405 @@ web	218	Error message in one alert	demo	part	reports/web/demo.md	262b0d49	shared
 web	219	Eleven languages, light and dark	demo	part	web-demo/test.cjs	262b0d49	light and dark; no language but English tried	part	web-demo/test.cjs	262b0d49	light and dark; no language but English tried	no evidence				no evidence				no evidence			
 web	220	Window at least 460 by 600; no \"New\" menu item	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
 web	221	Keys: Return for the main button, Esc for Cancel, note shortcuts	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+linux	1	\"How Vulti works\" sheet on the first start	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	2	Choose how many devices the vault gets: one, two or three (three recommended)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	3	Name the vault, typed twice, with a warning that the name can't be recovered	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	5	Make a two-device vault with an emergency key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	6	Make a three-device vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	7	See each step of joining, with the device names	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	8	Join as a new device by scanning the code of the first	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	9	Cancel a setup or any other run half way	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	13	Unlock with another device: this Mac shows the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	14	Unlock with another device: this Mac scans the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	17	A code read from a picture or a dropped image instead of the camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	19	The camera opens by itself when another device shows a code to scan	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	21	Show this vault's code again to link one more device while unlocked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	22	Lock button	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	24	Locks when the Mac sleeps, the screen locks or the account switches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	25	Locks when the window closes, and quits unless the SSH agent is on	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	26	A second copy of the app brings the first to the front and quits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	27	Add device locks the open vault first, and the run goes on	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	28	Get: type a site, app or file, one device check, see the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	30	Hold Get for half a second: searches what the decoy vault shows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	32	A copied secret leaves the clipboard after 60 s, and at quit	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	33	Get slows down after many misses or many hits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	34	Edit a login while locked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	35	Get a card, an ID, a Wi-Fi network or a secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	36	Show a Wi-Fi network's QR code from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	38	See the one-time code of a found login, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	40	Drop files on the locked home to save them	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	41	Scan, Unlock and Add vault buttons; the version at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	42	Several vaults on one Mac: each opened by its typed name, none of them listed	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	43	Leave a shared vault from the locked home	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	44	The list, in letter sections, with a letter grid from 40 rows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	45	Search	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	46	Passwords or Files	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	47	Sort by name, newest, recently changed, label, user name, or retired	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	51	Several accounts of one site under one row	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	52	Groups by label or user name that fold; Show more	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	53	A row's menu: share, decoy, move	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	54	The pill: this vault, shared, decoy, and \"with me\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	55	The + menu	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	57	How the devices are linked (local, direct or relay), at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	58	Add a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	59	See a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	60	Edit a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	61	Delete a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	62	Retire a login, and restore it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	63	Notes on a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	64	Other addresses of the same login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	65	Label, from the list or \"Your own\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	66	Quick access on or off for one login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	67	Password history	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	68	When and where it was used	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	69	Open the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	70	Other two-factor way (text message, email, app, key) and where it goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	71	Two devices changed one login: Update, Keep both or Discard	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	72	Generate a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	73	Choose words (2 to 5), numbers and special characters	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	74	Strength of a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	75	See and copy a login's code, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	76	Add a code with the camera or a picture of the QR	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	77	Add a code by typing the setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	78	Remove a code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	80	Get a split code: the other device sends its half	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	81	See the code or the card's CVV here instead (\"Show code\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	83	Add a code from an otpauth link opened on the Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	84	Import codes: Google Authenticator by camera or picture	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	85	Import codes from an Aegis, 2FAS or otpauth file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	88	See that a login has a passkey, and remove it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	89	Add and edit a card, with its network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	91	Add an ID, with date pickers	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	92	Scan an ID from a picture	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	93	Add a Wi-Fi network, by hand or from its code	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	94	Show a Wi-Fi network's QR code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	95	Add a private key or an API key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	96	See, reveal and copy an item's fields	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	97	Delete an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	98	Up to four photos on an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	99	Add a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	100	A file over 16 MB is refused	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	101	Preview, open in Quick Look, and export a file	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	102	A file not on this Mac yet says so and is fetched from another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	103	Rename, edit or delete a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	105	Add pictures from a file, Photos, or an iPhone's camera	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	106	Look through pictures: arrows, Left and Right, Esc	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	107	New note, saved as you type; an empty one goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	109	Tick a box and open a link in a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	110	Pictures inside a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	111	A note's menu: move, show in decoy, shared, delete	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	112	Make, rename and delete a folder	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	113	Go in and out of folders	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	114	Move a file or folder, by menu or by dragging	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	115	Import passwords from a CSV file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	117	Move the CSV to the Trash afterwards	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	119	Export everything as CSV	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	120	Save an encrypted backup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	121	Restore from a backup into the open vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	124	Restore on a new device from a backup and the emergency key or another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	126	Hide the key in a gallery picture or one of your own	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	127	Save the key image: file, drag out, or full screen	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	128	Check that the saved key works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	130	A new key picture goes to the other device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	131	Make a new code and key (one-device vault); the old key stops working	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	132	Keep the backup and key: the last pages of a one-device setup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	134	\"Opened with your key\": what to do next	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	135	Add a device after opening with the key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	136	Replace a lost device with the emergency key	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	137	In the decoy, making an emergency key looks the same, but the key is for show	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	138	Show an entry in the decoy	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	139	Use retired logins as decoys (on by default)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	140	Any other valid name opens the decoy vault; it looks like a real one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	141	What is done in the decoy goes in its own activity	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	142	Delete vault from the decoy deletes everything on this Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	143	Choose what is shared: everything, or by kind	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	144	Share or stop sharing one entry	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	145	Show a share code (QR, Copy code, Send code)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	146	\"Share with ‹name›?\" Share or Don't	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	147	Progress of a share, files after	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	148	Take shared logins by scanning someone's code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	149	Share with another account on this Mac; \"Use\" or \"Not now\" there	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	150	What a member may see and change: one page per member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	151	Remove a member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	152	A member's edits and new logins come back to the owner	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	153	A member edits a shared note, or opens a shared file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	154	The vault's devices, with last sync	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	155	Add a third device, or replace one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	156	Join an existing vault as the new device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	158	\"SSH keys for two devices will stop working\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	159	Rename the vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	161	Where the key is stored	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	162	Delete the vault from this Mac, by typing DELETE	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	163	Devices sync by themselves when both are open on the same network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	164	Locked devices sync too: Get finds what the other just saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	165	Sync away from home, over tailcat or iroh	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	166	After an unlock the link stays open and carries each change	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	167	Files follow the sync, with progress	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	168	A device left behind by a key change is told so	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	169	Inbox: what arrived, what waits, and the connections with their last try	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	179	Paste an existing SSH key; copy the public key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	182	Steps to add the extension, per browser	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	183	Fill a login from the popup or with Shift-Command-L	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	184	Search and copy in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	185	Add or edit a login in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	186	\"Save?\" after signing in with a new password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	187	Generate a password in the page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	188	Fill a card (vault unlocked)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	189	Fill a one-time code; ask the other device or the owner for it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	190	Save a 2FA code from the page's QR or setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	191	Fill on another address adds it to the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	193	Only Vulti's own signed helpers may talk to the app	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	198	Connect Claude Code, Codex or another agent by the bundled helper	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	199	Allow an agent: which logins, for how long	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	200	Banner while an agent has access; End	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	201	An agent changes a password: start, fill, commit or abort	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	202	An agent checks that a login still works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	203	An agent sorts logins: label, site, user name, second factor, note, retire	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	204	An agent moves a secret out of notes, converts an entry, adds a secret	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	205	An agent lists and settles pending saves	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	206	A bot asks for logins: allow for a day, week, month or year, or decline	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	207	Each bot's logins: ask first or always available; end access	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	208	Reused, weak and to-change passwords, with counts	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	209	Not used in six months, with Retire	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	210	Change password on the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	211	Check passwords against known breaches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	212	Last 100 events of this vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	213	Settings page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	214	On trial: \"Use iroh as well as tailcat\", with counts of each	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	215	Help topics, and (?) buttons that go after \"Got it\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	216	Vulti Help window (Command-?)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	217	Docs, Privacy, Terms and Version	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	218	Error message in one alert	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	220	Window at least 460 by 600; no \"New\" menu item	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	221	Keys: Return for the main button, Esc for Cancel, note shortcuts	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-1	Join on a Wi-Fi item: adds the network and connects (NetworkManager)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-2	Take Photo: the computer camera takes a picture for Files	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-3	Scan can read a code picture pasted from the clipboard	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-4	Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-5	vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+linux	LIN-6	Browser extension also registered for Flatpak Chromium browsers	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	1	\"How Vulti works\" sheet on the first start	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	2	Choose how many devices the vault gets: one, two or three (three recommended)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	3	Name the vault, typed twice, with a warning that the name can't be recovered	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	5	Make a two-device vault with an emergency key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	6	Make a three-device vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	7	See each step of joining, with the device names	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	8	Join as a new device by scanning the code of the first	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	9	Cancel a setup or any other run half way	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	13	Unlock with another device: this Mac shows the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	14	Unlock with another device: this Mac scans the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	17	A code read from a picture or a dropped image instead of the camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	19	The camera opens by itself when another device shows a code to scan	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	21	Show this vault's code again to link one more device while unlocked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	22	Lock button	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	24	Locks when the Mac sleeps, the screen locks or the account switches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	25	Locks when the window closes, and quits unless the SSH agent is on	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	26	A second copy of the app brings the first to the front and quits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	27	Add device locks the open vault first, and the run goes on	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	28	Get: type a site, app or file, one device check, see the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	30	Hold Get for half a second: searches what the decoy vault shows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	32	A copied secret leaves the clipboard after 60 s, and at quit	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	33	Get slows down after many misses or many hits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	34	Edit a login while locked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	35	Get a card, an ID, a Wi-Fi network or a secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	36	Show a Wi-Fi network's QR code from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	38	See the one-time code of a found login, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	40	Drop files on the locked home to save them	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	41	Scan, Unlock and Add vault buttons; the version at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	42	Several vaults on one Mac: each opened by its typed name, none of them listed	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	43	Leave a shared vault from the locked home	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	44	The list, in letter sections, with a letter grid from 40 rows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	45	Search	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	46	Passwords or Files	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	47	Sort by name, newest, recently changed, label, user name, or retired	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	51	Several accounts of one site under one row	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	52	Groups by label or user name that fold; Show more	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	53	A row's menu: share, decoy, move	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	54	The pill: this vault, shared, decoy, and \"with me\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	55	The + menu	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	57	How the devices are linked (local, direct or relay), at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	58	Add a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	59	See a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	60	Edit a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	61	Delete a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	62	Retire a login, and restore it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	63	Notes on a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	64	Other addresses of the same login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	65	Label, from the list or \"Your own\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	66	Quick access on or off for one login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	67	Password history	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	68	When and where it was used	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	69	Open the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	70	Other two-factor way (text message, email, app, key) and where it goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	71	Two devices changed one login: Update, Keep both or Discard	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	72	Generate a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	73	Choose words (2 to 5), numbers and special characters	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	74	Strength of a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	75	See and copy a login's code, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	76	Add a code with the camera or a picture of the QR	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	77	Add a code by typing the setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	78	Remove a code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	80	Get a split code: the other device sends its half	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	81	See the code or the card's CVV here instead (\"Show code\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	84	Import codes: Google Authenticator by camera or picture	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	85	Import codes from an Aegis, 2FAS or otpauth file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	88	See that a login has a passkey, and remove it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	89	Add and edit a card, with its network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	91	Add an ID, with date pickers	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	92	Scan an ID from a picture	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	93	Add a Wi-Fi network, by hand or from its code	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	94	Show a Wi-Fi network's QR code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	95	Add a private key or an API key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	96	See, reveal and copy an item's fields	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	97	Delete an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	98	Up to four photos on an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	99	Add a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	100	A file over 16 MB is refused	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	101	Preview, open in Quick Look, and export a file	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	102	A file not on this Mac yet says so and is fetched from another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	103	Rename, edit or delete a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	105	Add pictures from a file, Photos, or an iPhone's camera	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	106	Look through pictures: arrows, Left and Right, Esc	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	107	New note, saved as you type; an empty one goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	109	Tick a box and open a link in a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	110	Pictures inside a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	111	A note's menu: move, show in decoy, shared, delete	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	112	Make, rename and delete a folder	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	113	Go in and out of folders	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	114	Move a file or folder, by menu or by dragging	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	115	Import passwords from a CSV file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	117	Move the CSV to the Trash afterwards	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	119	Export everything as CSV	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	120	Save an encrypted backup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	121	Restore from a backup into the open vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	124	Restore on a new device from a backup and the emergency key or another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	126	Hide the key in a gallery picture or one of your own	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	127	Save the key image: file, drag out, or full screen	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	128	Check that the saved key works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	130	A new key picture goes to the other device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	131	Make a new code and key (one-device vault); the old key stops working	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	132	Keep the backup and key: the last pages of a one-device setup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	134	\"Opened with your key\": what to do next	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	135	Add a device after opening with the key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	136	Replace a lost device with the emergency key	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	137	In the decoy, making an emergency key looks the same, but the key is for show	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	138	Show an entry in the decoy	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	139	Use retired logins as decoys (on by default)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	140	Any other valid name opens the decoy vault; it looks like a real one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	141	What is done in the decoy goes in its own activity	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	142	Delete vault from the decoy deletes everything on this Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	143	Choose what is shared: everything, or by kind	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	144	Share or stop sharing one entry	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	145	Show a share code (QR, Copy code, Send code)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	146	\"Share with ‹name›?\" Share or Don't	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	147	Progress of a share, files after	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	148	Take shared logins by scanning someone's code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	149	Share with another account on this Mac; \"Use\" or \"Not now\" there	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	150	What a member may see and change: one page per member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	151	Remove a member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	152	A member's edits and new logins come back to the owner	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	153	A member edits a shared note, or opens a shared file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	154	The vault's devices, with last sync	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	155	Add a third device, or replace one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	156	Join an existing vault as the new device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	158	\"SSH keys for two devices will stop working\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	159	Rename the vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	161	Where the key is stored	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	162	Delete the vault from this Mac, by typing DELETE	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	163	Devices sync by themselves when both are open on the same network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	164	Locked devices sync too: Get finds what the other just saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	165	Sync away from home, over tailcat or iroh	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	166	After an unlock the link stays open and carries each change	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	167	Files follow the sync, with progress	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	168	A device left behind by a key change is told so	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	169	Inbox: what arrived, what waits, and the connections with their last try	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	179	Paste an existing SSH key; copy the public key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	182	Steps to add the extension, per browser	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	183	Fill a login from the popup or with Shift-Command-L	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	184	Search and copy in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	185	Add or edit a login in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	186	\"Save?\" after signing in with a new password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	187	Generate a password in the page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	188	Fill a card (vault unlocked)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	189	Fill a one-time code; ask the other device or the owner for it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	190	Save a 2FA code from the page's QR or setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	191	Fill on another address adds it to the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	193	Only Vulti's own signed helpers may talk to the app	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	198	Connect Claude Code, Codex or another agent by the bundled helper	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	199	Allow an agent: which logins, for how long	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	200	Banner while an agent has access; End	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	201	An agent changes a password: start, fill, commit or abort	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	202	An agent checks that a login still works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	203	An agent sorts logins: label, site, user name, second factor, note, retire	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	204	An agent moves a secret out of notes, converts an entry, adds a secret	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	205	An agent lists and settles pending saves	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	206	A bot asks for logins: allow for a day, week, month or year, or decline	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	207	Each bot's logins: ask first or always available; end access	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	208	Reused, weak and to-change passwords, with counts	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	209	Not used in six months, with Retire	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	210	Change password on the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	211	Check passwords against known breaches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	212	Last 100 events of this vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	213	Settings page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	214	On trial: \"Use iroh as well as tailcat\", with counts of each	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	215	Help topics, and (?) buttons that go after \"Got it\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	216	Vulti Help window (Command-?)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	217	Docs, Privacy, Terms and Version	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	218	Error message in one alert	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	220	Window at least 460 by 600; no \"New\" menu item	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	221	Keys: Return for the main button, Esc for Cancel, note shortcuts	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-1	Join on a Wi-Fi item: adds the network and connects (Windows WLAN)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-2	Take Photo: the computer camera takes a picture for Files	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-3	Scan can read a code picture pasted from the clipboard	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-4	Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-5	vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-6	Window is left out of screenshots and screen sharing while it shows secrets	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+windows	WIN-7	Copied secrets are kept out of Windows clipboard history and cloud sync	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
