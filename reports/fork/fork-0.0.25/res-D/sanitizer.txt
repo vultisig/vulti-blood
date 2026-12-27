@@ -1,0 +1,3 @@
+# needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run
+compiler/cfg/emit_bir_tests.blood | blood.cfg.a str slot hop lends the caller's SSO bytes, not the popped frame: fn pick(c, a, b) -> view str over 1..23B inline and 24B heap
+compiler/cfg/emit_bir_tests.blood | blood.cfg.typed writer: fn(s: str) -> view str { s } lends the caller's SSO or heap bytes with zero stack UAF

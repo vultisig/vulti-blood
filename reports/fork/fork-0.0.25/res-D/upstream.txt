@@ -1,1 +1,2 @@
 # fails on plain 0.0.25 too
+compiler/llvm/view_abi_tests.blood | compiler.generic view K return works with Eq, Ord, Hash, Show, Clone, custom traits, and generic fns | fail cases=1: blood failure: assert failed in blood:compiler.generic view K return works with Eq, Ord, Hash, Show, Clone, custom traits, and generic fns#ea5456d5b8e2 (compiler/llvm/view_abi_tests.blood:1765)

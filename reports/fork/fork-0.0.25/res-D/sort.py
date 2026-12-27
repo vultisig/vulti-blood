@@ -19,8 +19,9 @@ def fails(side, f):
         prev = l
     return out
 NOCC = re.compile(r'sh: 1: : Permission denied|^"" == ""$', re.M)
+SAN = re.compile(r'cannot find \S*libclang_rt|libclang_rt\S*: No such file')
 OOM = re.compile(r'out of memory|Cannot allocate|cannot allocate|signal 9|SIGKILL', re.I)
-L = {k: [] for k in ('ours', 'upstream', 'clang23', 'notest', 'pending', 'other')}; passed = tests = 0
+L = {k: [] for k in ('ours', 'upstream', 'clang23', 'sanitizer', 'notest', 'pending', 'other')}; passed = tests = 0
 for (side, f), (rc, rest) in sorted(rows.items()):
     if side != 'fork': continue
     m = re.search(r'passed=(\d+)', rest); tests += int(m[1]) if m else 0
@@ -33,11 +34,13 @@ for (side, f), (rc, rest) in sorted(rows.items()):
     for n, why in fails('fork', f).items():
         first = ' '.join(why.split())[:260]
         if NOCC.search(why): L['clang23'].append(f'{f} | {n}')
+        elif SAN.search(why): L['sanitizer'].append(f'{f} | {n}')
         elif p is None and os.path.exists(f'{res}/../src-plain/{f}'): L['pending'].append(f'{f} | {n} | {first}')
         elif n in pf: L['upstream'].append(f'{f} | {n} | {first}')
         else: L['ours'].append(f'{f} | {n} | {first}')
 names = {'ours': 'OURS: fails on the fork, not on plain 0.0.25', 'upstream': 'fails on plain 0.0.25 too',
- 'clang23': 'needs clang 23: UNTESTED here', 'notest': 'no test for this machine (rc 2)', 'pending': 'failed, plain not run yet',
+ 'clang23': 'needs clang 23: UNTESTED here', 'sanitizer': 'needs libclang-rt-23-dev: UNTESTED until it is in, at the end of the run',
+ 'notest': 'no test for this machine (rc 2)', 'pending': 'failed, plain not run yet',
  'other': 'no verdict: timeout, memory, refused, not compiled'}
 for k, v in L.items(): open(f'{here}/{k}.txt', 'w').write(f'# {names[k]}\n' + ''.join(x + '\n' for x in v))
 nf = sum(s == 'fork' for s, _ in rows)
