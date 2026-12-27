@@ -724,3 +724,17 @@ app that had it (Mac, iOS, Android, Linux, Windows), with what the
 released app shows of it (the joined address, Settings' switch). No
 Rust iroh comes back: the Blood port or nothing. Lost meanwhile: as
 `reports/net/without-iroh.md` says.
+
+## 67. The bar is the released apps, not the pin alone (2026-12-27)
+
+Found by the upgrade session: the port's reference commit 3f6bfc16
+(decision 19) branched off before 26.7, and every released app since
+26.7 keeps its store under `homes/0`; the Blood app looked at the root
+only and did not find such a vault (nothing was destroyed). The owner's
+rule "Nothing a released version stored may become unreadable" and
+decision 55 (do as the released app does) settle it without asking:
+the Blood apps must open, and leave readable for the released app,
+what v26.7 to v26.9 store on each platform, and must offer what those
+versions offer. The differences are listed in
+`reports/upgrade/pin-to-released.md` and worked off; the core stays
+compared against the Rust of the version whose format it reads.
