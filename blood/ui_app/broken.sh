@@ -379,6 +379,12 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+setup: no choice of the agent~app/screens/d_setup.blood~s/^            ui.kit.segments(mut v, "agent".*$//~the health page: an agent
+setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
+setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
+setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
+setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
+setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
 reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
 reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
 reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask

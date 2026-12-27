@@ -103,6 +103,8 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - The help's file and screenshots were never fetched for real: no request was sent (https://vulti.org/help.json, under 2,000,000 bytes).
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
 - The menus' words in ten languages are the Mac's own, read on one; "Enter Full Screen" alone is from memory.
+- Password health, "Let an agent change them" (`screens/d_setup.blood`): four agents, their texts byte for byte the Swift's (held by the hashes of the texts made out of AgentMCP.swift). A part of the text cannot be selected with the pointer, as in the Swift; Copy prompt takes all of it. Its sizes and places are the Mac's look branch's to set.
+- What a person can reach is held by pressing: `tests/crawl_tests.blood` (all groups, slow) and `tests/d_reach_tests.blood` (what one device alone never shows).
 - Days, times and "2 hours ago" are the system's, in the person's language and time zone (`core/dates`). A page may not ask while it is drawn: the first frame that needs a day it has not had yet shows the app's own ("3 Mar 2026", in UTC), and the next one the system's. In tests, walks and the web's demo the app's own stays. Not seen on a Mac yet.
 - Which folders are packages macOS says, as in the Swift (`Disk.package`); where it says nothing, and on Linux, the name's ending does, a list of 46. Its answer was not seen by this app on a Mac.
 - Under Open With and on the Dock icon `bundle.sh` offers files to the app as the released one does (decision 44). A real one from there has not come yet.
