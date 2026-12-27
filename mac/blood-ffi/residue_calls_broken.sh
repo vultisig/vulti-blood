@@ -22,7 +22,6 @@ qr_with_tailcat pairing_calls
 quick_store_get_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
 quick_store_find_begin quick_calls
 quick_store_find_with_files_begin quick_calls
-quick_store_passkeys_begin quick_calls s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    defer std.text.zeroize(mut q)$//
 quick_store_upsert_edit_begin quick_calls
 totp_from_secret mac s/^    defer [a-z.]*cover_[a-z]*()$//;s/^    std.text.zeroize(mut [ia])$//
 activity_event activity
