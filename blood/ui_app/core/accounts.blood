@@ -39,6 +39,8 @@ pub fn ask(a: Ask) -> Told needs { ui_shell.shared.Folder } {
 pub layer Beside: app.device.Disk needs { app.device.Disk, ui_shell.shared.Folder } {
     fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
     fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }
+    fn settled(folder: str) -> bool { app.device.Disk.settled(folder) }
     fn remove(name: str) { app.device.Disk.remove(name) }
     fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
     fn changed(name: str) -> u64 { app.device.Disk.changed(name) }

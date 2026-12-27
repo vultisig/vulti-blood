@@ -4,7 +4,6 @@
 //
 // Not here yet, and kept as they were read when a vault is written again:
 // `addrs`, `tcs`, `tcs_at`, `backup` and `prev` (the network's, the backup's).
-// Not done: giving the slots' files one time (`level`), which `Disk` has no call for.
 namespace app.stored
 
 /// A vault that was read or made. It has numbers of the core's objects: `end` it.
@@ -27,6 +26,31 @@ pub struct Stored {
     recent: std.Map<str, u64>
     /// Fields of the slot this app does not read: name and JSON.
     others: Vec<(str, str)> = []
+    /// What the slot's file is, as this object read or wrote it last. None: not known, or it has a later key change's share.
+    on_disk: Option<OnDisk> = .None
+}
+
+/// Which sealing the slot's file is (`mark_of`), and the Recent in it.
+pub struct OnDisk { mark: Vec<u8>, recent: std.Map<str, u64> }
+
+/// A sealed slot's length, and its first and last bytes: its nonce, drawn anew at each sealing, and the tag over all of it. Whoever writes a slot
+/// seals it, so another writer's has another mark; this proves nothing against one who changes a file on purpose, and need not: such a file
+/// opens for nobody, and is written over.
+fn mark_of(blob: [u8]) -> Vec<u8> {
+    let n = std.num.min(64, blob.len())
+    let b = std.bytes.Bytes.with_capacity(8 + 2 * n)
+    b.push_u64_le(blob.len())
+    b.push_bytes(blob[..n])
+    b.push_bytes(blob[blob.len() - n..])
+    b.into_vec()
+}
+
+/// Whether Recent is in the slot as it is here: for that alone it is written at Lock (`saveRecent`, Storage.swift:542).
+pub fn Stored.recent_is_kept(s: Stored) -> bool {
+    let .Some(d) = s.on_disk else { return false }
+    let same = d.recent.len() == s.recent.len()
+    s.recent.for_each { (id: str, at: u64) -> () => if d.recent.lookup(id) != .Some(at) { same = false } }
+    same
 }
 
 pub fn Stored.empty() -> Stored { Stored { recent: std.Map.new() } }
@@ -122,18 +146,33 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
 fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
 /// Every slot's file written again, in an order that says nothing.
-fn level() needs { app.device.Disk, key_shares.Vc } {
+fn level() needs { app.device.Disk, key_shares.Vc } { let _ = round([]) }
+
+/// The same, and those of `new` with their new bytes: once each, among the others. False: one of the new was not written.
+/// Each is written alike, its bytes before its name, so that none is cut by a power cut: another may be a vault too. Then once, after the last, it is
+/// waited for until all are on the medium: a wait at the changed one alone would single it out.
+fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
     let files = app.device.Disk.names("slots")
+    for n in new { let own = n.file["slots/".len()..].clone(); if !files.contains(own) { files.push(own) } }
     let at = files.len()
     while at > 1 {
         let r: [u8; 4] = [0; 4]
-        try { key_shares.fill_bytes(mut r)? } catch { _ => return }
+        // Without chance there is no order that says nothing: nothing is written.
+        try { key_shares.fill_bytes(mut r)? } catch { _ => { app.places.even(); return false } }
         let j = std.bytes.load_u32_le(r, 0).to_u64() % at
         at -= 1
         if j != at { let t = files[j].clone(); files[j] = files[at].clone(); files[at] = t }
     }
-    for f in files { if app.device.Disk.read("slots/$f") is .Some(b) { let _ = app.device.Disk.write("slots/$f", b) } }
+    let good = true
+    for f in files {
+        let file = "slots/$f"
+        let own = false
+        for n in new { if n.file == file { own = true; if !app.device.again(file, body(n.bytes)) { good = false } } }
+        if !own { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } }
+    }
+    if !app.device.Disk.settled("slots") { good = false }
     app.places.even()
+    good
 }
 
 // ---------------------------------------------------------------- reading
@@ -141,7 +180,10 @@ fn level() needs { app.device.Disk, key_shares.Vc } {
 /// What a slot holds, opened. SECRET.
 fn opened(slot: u64) -> Option<Vec<u8>> needs { app.device.Disk } fails { app.call.Fault } {
     let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
-    .Some(app.call.bytes(blob.len() + 64, |mut out| mac.slots.vb_mac_vault_slot_open(slot, blob, mut out))?)
+    .Some(opened_of(slot, blob)?)
+}
+fn opened_of(slot: u64, blob: [u8]) -> Vec<u8> fails { app.call.Fault } {
+    app.call.bytes(blob.len() + 64, |mut out| mac.slots.vb_mac_vault_slot_open(slot, blob, mut out))?
 }
 
 fn text_at(d: key_shares.sjson.Doc, key: str) -> Option<str> { d.root().get(key)?.own() }
@@ -162,7 +204,11 @@ fn load(slot: u64, name: str) -> Option<Stored> needs { app.device.Disk } fails 
 
 /// `log`: with its log, the largest part of it. Without, its number is 0.
 fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let .Some(plain) = opened(slot)? else { return .None }
+    let .Some(blob) = app.device.Disk.read(file_of(slot)?) else { return .None }
+    .Some(load_from(slot, blob, name, log)?)
+}
+fn load_from(slot: u64, blob: [u8], name: str, log: bool) -> Stored fails { app.call.Fault } {
+    let plain = opened_of(slot, blob)?
     defer plain.zeroize()
     let .Some(d) = key_shares.sjson.Doc.parse_text(plain, key_shares.sjson.Limits {}) else { fail bad() }
     let s = Stored.empty()
@@ -189,7 +235,8 @@ fn load_with(slot: u64, name: str, log: bool) -> Option<Stored> needs { app.devi
         if d.root().get(k) is .Some(v) { s.others.push((k.clone(), std.text.from_utf8_slice(v.raw()) ?? "null")) }
     }
     s.slot = slot
-    .Some(move s)
+    if log { s.on_disk = .Some(OnDisk { mark: mark_of(blob), recent: s.recent.clone() }) }
+    move s
 }
 
 fn read_roster(d: key_shares.sjson.Doc, mut s: Stored) fails { app.call.Fault } {
@@ -257,9 +304,10 @@ fn put(mut b: std.bytes.Bytes, key: str, value: [u8]) {
 /// The slot's share, when that is the same vault's at a later key change than
 /// `s`'s: `s` is a copy from before it, and must not put the older one back.
 fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { app.call.Fault } {
-    let held = load_with(s.slot, s.name, false)?
-    let .Some(h) = move held else { return .None }
-    let there = move h
+    let .Some(blob) = app.device.Disk.read(file_of(s.slot)?) else { return .None }
+    // As this object left it, or found it: then its share is no later than `s`'s, which only goes up.
+    if s.on_disk is .Some(d) { if std.bytes.eq(d.mark, mark_of(blob)) { return .None } }
+    let there = load_from(s.slot, blob, s.name, false)?
     // The slot's number is `s`'s own.
     there.slot = 0
     let later = there.epoch()? > s.epoch()? && blob_of_vault(there.vault)? == blob_of_vault(s.vault)?
@@ -269,37 +317,43 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
 }
 
 /// Writes the whole vault into its slot (`VaultStore.save`).
-pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { let _ = s.saved()? }
+pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { write_all([s.sealed()?])? }
 
-/// The same; the log's bytes as they were written, for whoever keeps them beside it.
-pub fn Stored.saved(s: Stored) -> Vec<u8> needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+/// A slot's file as it is to be (`body` of `bytes`); `log`, the vault's log as it is in it, for whoever keeps that beside it; and what `on_disk` is once it is written.
+pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None }
+
+/// Nothing is written yet. SECRET is nothing of it.
+pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
-    prepare()?
-    let newer = newer_in_slot(s)?
-    if move newer is .Some(n) {
+    if move newer_in_slot(s)? is .Some(n) {
         let at = move n
         defer at.end()
-        at.write(s, log)?
-    } else { s.write(s, log)? }
-    level()
-    app.device.Disk.remove(NO_VAULT)
-    log
+        let bytes = at.sealed_in(s, s.slot, log)?
+        return Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log }
+    }
+    let bytes = s.sealed_in(s, s.slot, log)?
+    let on_disk = OnDisk { mark: mark_of(body(bytes)), recent: s.recent.clone() }
+    Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, on_disk: .Some(move on_disk) }
 }
 
-/// `keys` has the share, the roster and what goes with them; `s` the rest.
-fn Stored.write(keys: Stored, s: Stored, log: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { keys.write_in(s, s.slot, log)? }
+/// All of these in one round over the slots: each file is written once, so that none says by itself what changed.
+pub fn write_all(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    prepare()?
+    if !round(new) { fail unwritten() }
+    app.device.Disk.remove(NO_VAULT)
+}
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
-    keys.write_in(s, slot, log)?
+    if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
 }
 
-/// `log`: the bytes of `s`'s.
-fn Stored.write_in(keys: Stored, s: Stored, slot: u64, log: [u8]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+/// `keys` has the share, the roster and what goes with them; `s` the rest. `log`: the bytes of `s`'s.
+fn Stored.sealed_in(keys: Stored, s: Stored, slot: u64, log: [u8]) -> std.bytes.Bytes needs { key_shares.Vc } fails { app.call.Fault } {
     let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(keys.share, mut out))?
     defer share.zeroize()
     let vault = blob_of_vault(s.vault)?
-    let room: u64 = 4096 + 2 * (share.len() + vault.len() + log.len()) + 64 * s.recent.len()
+    let room: u64 = 4096 + 2 * (share.len() + vault.len()) + 64 * s.recent.len()
     for r in keys.roster { room += 16 + 2 * r.1.len() }
     for n in keys.names { room += 32 + 6 * n.1.len() }
     for o in keys.others { room += 16 + o.1.len() }
@@ -311,7 +365,11 @@ fn Stored.write_in(keys: Stored, s: Stored, slot: u64, log: [u8]) needs { app.de
     b.push_byte('1')
     put(mut b, "share", share)
     put(mut b, "vault", vault)
-    put(mut b, "log", log)
+    field(mut b, "log")
+    b.push_byte('"')
+    // The log, its largest part by far, goes into the core as it is, between these two: no text of it is made here.
+    let cut = b.len()
+    b.push_byte('"')
     field(mut b, "roster")
     b.push_byte('{')
     for i in 0..keys.roster.len() {
@@ -353,9 +411,14 @@ fn Stored.write_in(keys: Stored, s: Stored, slot: u64, log: [u8]) needs { app.de
     }
     for o in keys.others { field(mut b, o.0); b.push_str(o.1) }
     b.push_byte('}')
-    let sealed = app.call.bytes(b.len() + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal(slot, b, mut out))?
-    if !app.device.Disk.write(file_of(slot)?, sealed) { fail unwritten() }
+    let all = b.view_of()
+    let sealed = app.call.checked(all.len() + 4 * ((log.len() + 2) / 3) + 8192, |mut out| mac.slots.vb_mac_vault_slot_seal_log(slot, all[..cut], log, all[cut..], mut out))?
+    if sealed.len() < 5 || std.bytes.load_u32_le(sealed.view_of(), 1).to_u64() != sealed.len() - 5 { fail bad() }
+    sealed
 }
+
+/// The slot's file in the core's answer, which has five bytes before it: tens of megabytes, not copied for them.
+fn body(answer: std.bytes.Bytes) -> [u8] from { answer } { answer.view_of()[5..] }
 
 fn Stored.end_keeping_slot(mut s: Stored) { s.slot = 0; s.end() }
 

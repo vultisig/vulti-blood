@@ -237,8 +237,7 @@ pub fn merge(log: u64, vault: u64, from: u64) fails { app.call.Fault } {
 pub fn merge_in(mut o: app.session.Open, file: [u8], now: u64) -> (Restored, Rest) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let had = there(o)
     let m = merged(o.unlocked, o.stored.vault, o.stored.log, file)?
-    o.reconcile(now)?
-    o.keep_decoy(now)?
+    o.keep(now)?
     m.done(o, had)
 }
 
