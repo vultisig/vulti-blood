@@ -1314,6 +1314,10 @@ once. The Swift test build (not the active program): Return held opens nothing 6
 trap: key repeats posted from outside with `CGEventPostToPid` never arrive on macOS 26.6. By the owner's rule on
 accessibility the VoiceOver checks of this entry are not asked of him.
 
+**Two-device pairing by the owner's hand waits for a phone build** (27 Dec about 14:40 UTC), his words: "two device
+pairing will need the ios or android app ready". So his pairing test is not asked on the Mac alone; the scripted
+two- and three-device runs on this Mac stand in until an iOS or Android Blood app can be put on a device.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
