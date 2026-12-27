@@ -438,3 +438,392 @@
 219	safari	yes	extension/_locales	eleven languages; popup follows light or dark
 219	watch	part	apple/Shared/Core/Words.swift	eleven languages; the watch screen is dark only
 219	wear	part	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt	languages from Settings; the watch screen is dark only
+1	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	opens by itself once
+2	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/SetupChoice.kt	
+3	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+4	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	QR+passphrase or picture key, both checked
+5	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+6	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+7	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/JoinSteps.kt	
+8	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+9	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+10	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+13	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+14	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+15	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+17	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	open a picture, drop it, or paste
+18	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+19	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+21	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+22	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+23	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+24	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxSession.kt	
+25	linux	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	closing quits and locks; no SSH agent
+26	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SingleInstance.kt	
+27	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+28	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/Polkit.kt	polkit account password
+29	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+30	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+31	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+32	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxClipboard.kt	
+33	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+34	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+35	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+36	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+37	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+38	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+39	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+40	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+41	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+42	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+43	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+44	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+45	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+46	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+47	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+48	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+50	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+51	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+52	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	label groups fold; no Show more
+53	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+54	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	vault, shared, decoy; no "with me"
+55	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+56	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	waiting/fetching lines; no "Preparing Get and AutoFill"
+57	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+58	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+59	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+60	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+61	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+62	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+63	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+64	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+65	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+66	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+67	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+68	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+69	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+70	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+71	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+72	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+73	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+74	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+75	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+76	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	from a picture of the QR only, no camera
+77	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+78	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+79	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+80	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+81	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+82	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+83	linux	yes	desktop/packaging/linux/vulti.desktop	otpauth:// handler installed by the package
+84	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	from pictures of the export QRs, no camera
+85	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+88	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	shows and removes a passkey
+89	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+91	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+92	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	reads only the barcode on a licence, from a picture
+93	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	by hand, or from a picture of its code
+94	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+95	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+96	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+97	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+98	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+99	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+100	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+101	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	in-app preview and Export; no Quick Look
+102	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+103	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+104	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	drop on list or folder; no Dock or Open With
+105	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	from a file or Take Photo; no photo library or phone
+106	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+107	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+108	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+109	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+110	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+111	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	Move to is on the list row, not in the note menu
+112	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+113	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+114	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileDrag.kt	
+115	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+117	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+119	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+120	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+121	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+122	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+123	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+124	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+125	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+126	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+127	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	save file or full screen; no drag out
+128	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+129	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+130	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/KeyLink.kt	
+131	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+132	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+133	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+134	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+135	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+136	linux	part	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	through Add device after opening with the key
+137	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+138	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+139	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+140	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+141	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+142	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+143	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+144	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+145	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+146	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+147	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/ShareGraph.kt	
+148	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+149	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	accounts on the same computer
+150	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+151	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+152	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	
+153	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+154	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+155	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+156	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+158	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+159	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+161	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/TpmKeys.kt	TPM, else system keyring
+162	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+163	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+164	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+165	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+166	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+167	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+168	linux	yes	android/vault/src/main/java/com/vulti/engine/Store.kt	
+169	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+170	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxNotifications.kt	notification; timer when app is closed
+171	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+179	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+182	linux	part	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxPlatform.kt	registers host; Settings status and help, no step sheet
+183	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+184	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+185	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+186	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+187	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+188	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+189	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+190	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+191	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+193	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+198	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	through vulti-relay mcp
+199	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+200	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+201	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+202	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+203	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+204	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+205	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+206	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LoginAsks.kt	
+207	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+208	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+209	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+210	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+211	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+212	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+213	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+214	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	only in a build with iroh
+215	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Help.kt	
+216	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	Help menu and docs pages; no Ctrl+? window
+217	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	
+218	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+219	linux	yes	i18n	
+220	linux	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	minimum 460 by 560
+221	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+1	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	opens by itself once
+2	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/SetupChoice.kt	
+3	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+4	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	QR+passphrase or picture key, both checked
+5	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+6	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+7	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/JoinSteps.kt	
+8	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+9	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+10	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+13	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+14	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+15	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+17	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	open a picture, drop it, or paste
+18	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+19	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+21	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+22	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+23	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+24	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsSession.kt	
+25	windows	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	closing quits and locks; no SSH agent
+26	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SingleInstance.kt	
+27	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+28	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsHello.kt	Windows Hello
+29	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+30	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+31	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+32	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsClipboard.kt	
+33	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+34	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+35	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+36	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+37	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+38	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+39	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+40	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+41	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+42	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+43	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+44	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+45	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+46	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+47	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+48	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+50	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+51	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+52	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	label groups fold; no Show more
+53	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+54	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	vault, shared, decoy; no "with me"
+55	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+56	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	waiting/fetching lines; no "Preparing Get and AutoFill"
+57	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+58	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+59	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+60	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+61	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+62	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+63	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+64	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+65	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+66	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+67	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+68	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+69	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+70	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+71	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+72	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+73	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+74	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+75	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+76	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	from a picture of the QR only, no camera
+77	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+78	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+79	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+80	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+81	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+82	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+84	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	from pictures of the export QRs, no camera
+85	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+88	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	shows and removes a passkey
+89	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+91	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+92	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	reads only the barcode on a licence, from a picture
+93	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	by hand, or from a picture of its code
+94	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+95	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+96	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+97	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+98	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+99	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+100	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+101	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	in-app preview and Export; no Quick Look
+102	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+103	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+104	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	drop on list or folder; no Dock or Open With
+105	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	from a file or Take Photo; no photo library or phone
+106	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+107	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+108	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+109	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+110	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+111	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	Move to is on the list row, not in the note menu
+112	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+113	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+114	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileDrag.kt	
+115	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+117	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+119	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+120	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+121	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+122	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+123	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+124	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+125	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+126	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+127	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	save file or full screen; no drag out
+128	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+129	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+130	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/KeyLink.kt	
+131	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+132	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+133	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+134	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+135	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+136	windows	part	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	through Add device after opening with the key
+137	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+138	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+139	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+140	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+141	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+142	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+143	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+144	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+145	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+146	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+147	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/ShareGraph.kt	
+148	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+149	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	accounts on the same computer
+150	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+151	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+152	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	
+153	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+154	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+155	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+156	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+158	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+159	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+161	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsKeys.kt	TPM, else software key
+162	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+163	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+164	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+165	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+166	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+167	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+168	windows	yes	android/vault/src/main/java/com/vulti/engine/Store.kt	
+169	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+170	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/common/TrayReminder.kt	tray message while the app runs
+171	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+179	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+182	windows	part	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsPlatform.kt	registers host; Settings status and help, no step sheet
+183	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+184	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+185	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+186	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+187	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+188	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+189	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+190	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+191	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+193	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/WindowsCaller.kt	
+198	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	through vulti-relay mcp
+199	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+200	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+201	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+202	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+203	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+204	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+205	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+206	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LoginAsks.kt	
+207	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+208	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+209	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+210	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+211	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+212	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+213	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+214	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	only in a build with iroh
+215	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Help.kt	
+216	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	Help menu and docs pages; no Ctrl+? window
+217	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	
+218	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+219	windows	yes	i18n	
+220	windows	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	minimum 460 by 560
+221	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	

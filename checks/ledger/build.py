@@ -20,10 +20,11 @@ FEATURES = "reports/handoff/mac/baseline-features.md"
 PLAN = "reports/ui/screens-plan.md"
 OWN = [":!reports/ledger.md", ":!reports/ledger.tsv", ":!checks/ledger"]
 COLS = ["built", "linux", "mac", "looks", "faster"]
-HEAD = {"built": "Built", "linux": "Tested on Linux", "mac": "Run on a Mac / device", "looks": "Looks like the released app",
+HEAD = {"built": "Built", "linux": "Tested on Linux", "mac": "Run on a Mac / device", "looks": "Looks right (see key)",
         "faster": "Faster than the released app"}
 PLATFORMS = {"mac": "Mac app", "ios": "iOS app", "android": "Android app", "watch": "Apple Watch app", "wear": "Wear OS app",
-             "safari": "Safari extension", "autofill": "AutoFill", "chrome": "Chrome extension", "web": "Web demo"}
+             "safari": "Safari extension", "autofill": "AutoFill", "chrome": "Chrome extension", "web": "Web demo",
+             "linux": "Linux desktop", "windows": "Windows desktop"}
 RANK = {"no": 0, "part": 1, "yes": 2}
 # Rows of the Mac's list that are not owed on the Mac.
 MAC_NA = {16: "the released Mac app does not offer it", 174: "the released Mac app does not offer it",
@@ -189,6 +190,9 @@ md = ["# The ledger: how far each platform is", "",
       "**Reading it.** *yes* needs a cited line that is still in the repository; *part* is some of the feature; *no* is a cited "
       "failure or difference; *no evidence* is neither. A test is cited, not rerun by this script. An emulator is not a device; "
       "a run of the Swift app over the Blood core is not a run of the Blood app. *Fully evidenced* is yes in all five.", "",
+      "**Looks right** (decision 61): on the Mac, looks like the released Mac app; on every other platform, draws as the "
+      "Blood Mac app does, not as that platform's released app. **Faster** is against the released app of the platform. "
+      "Linux desktop: the cloud machines are the target (decision 60). Windows: a run under Wine is not a run on Windows.", "",
       "## Counts (yes, +part)", "",
       "| Platform | Rows in scope | " + " | ".join(HEAD[c] for c in COLS) + " | Fully evidenced |",
       "|---|--:|" + "--:|" * 6]

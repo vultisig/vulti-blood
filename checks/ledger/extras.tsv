@@ -54,3 +54,16 @@ chrome	CHR-4	Popup reopens on the login last filled in the tab, with its own Get
 chrome	CHR-5	A "+" badge on the toolbar button while a captured login waits to be saved	extension/background.js
 chrome	CHR-6	Fill the current and new password into a change-password form after Edit or Generate	extension/background.js
 chrome	CHR-7	Fill a card into a payment provider's frame inside a shop page, naming the provider	extension/background.js
+linux	LIN-1	Join on a Wi-Fi item: adds the network and connects (NetworkManager)	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxWifi.kt
+linux	LIN-2	Take Photo: the computer camera takes a picture for Files	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt
+linux	LIN-3	Scan can read a code picture pasted from the clipboard	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt
+linux	LIN-4	Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts	desktop/src/main/kotlin/com/vulti/desktop/Main.kt
+linux	LIN-5	vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server	desktop/src/main/kotlin/com/vulti/desktop/agent/AgentMain.kt
+linux	LIN-6	Browser extension also registered for Flatpak Chromium browsers	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxPlatform.kt
+windows	WIN-1	Join on a Wi-Fi item: adds the network and connects (Windows WLAN)	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsWifi.kt
+windows	WIN-2	Take Photo: the computer camera takes a picture for Files	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt
+windows	WIN-3	Scan can read a code picture pasted from the clipboard	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt
+windows	WIN-4	Menu bar (File, Vault, Help) with Ctrl+N, Ctrl+F, Ctrl+L and Ctrl+, shortcuts	desktop/src/main/kotlin/com/vulti/desktop/Main.kt
+windows	WIN-5	vulti-agent: a windowless sharing member with its own MCP tools, for an AI agent on a server	desktop/src/main/kotlin/com/vulti/desktop/agent/AgentMain.kt
+windows	WIN-6	Window is left out of screenshots and screen sharing while it shows secrets	desktop/src/main/kotlin/com/vulti/desktop/ui/Desktop.kt
+windows	WIN-7	Copied secrets are kept out of Windows clipboard history and cloud sync	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsClipboard.kt
