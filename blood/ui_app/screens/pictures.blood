@@ -11,6 +11,9 @@ fn View.name(k: View) -> str { match k { .Tile => "tile", .Peek => "peek", .Gall
 /// Twice the points it is drawn at, or what the Swift asks for (ItemViews.swift:863, FileViews.swift:310).
 fn View.side(k: View) -> u64 { match k { .Tile => 300, .Peek => 840, .Gallery => 2048, .Note => 1280 } }
 
+/// A PDF's page: twice the 280 points it may be high (FileViews.swift:288).
+const PDF_SIDE: u64 = 560
+
 pub struct Shown { key: str, id: ui.ImageId, w: f32, h: f32 }
 /// Pixels that wait for the window. SECRET.
 pub struct Fresh { key: str, w: u64, h: u64, rgba: Vec<u8> }
@@ -49,7 +52,7 @@ fn want_picture(mut s: App, k: View, f: vault.entry.FileRef) {
 /// The file is opened: its pixels are the system's to make.
 fn picture_read(mut s: App, move key: str, kind: View, pdf: bool, move data: Vec<u8>) {
     if data.is_empty() { no_picture(mut s, key); return }
-    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: kind.side() } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
+    let job = if pdf { ui_shell.jobs.Job.Page { pdf: move data, side: PDF_SIDE } } else { ui_shell.jobs.Job.Pixels { image: move data, side: kind.side() } }
     s.ask(.Vault, move job, .Items { wanted: .Drawn { key, kind } })
 }
 
@@ -160,9 +163,11 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
     let all = s.gallery()
     if at >= all.len() { return }
     let (white, black) = (ui.Color.from_rgb(0xFFFFFF, 1.0), ui.Color.from_rgb(0, 1.0))
-    let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(black), color: .Some(white) })
+    let back = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)), color: .Some(white) })
+    // A sheet of 720 by 560 (PhotoViews.swift:488), or as much of a smaller window as leaves an edge.
+    let (wide, high) = (std.num.min(s.w - 24.0, 720.0), std.num.min(s.h - 24.0, 560.0))
     let .Some(f) = s.open.contents.entries[all[at]].file else { return }
-    v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill }) { mut v =>
+    v.col("gallery", ui.Box { style: back, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => v.col("sheet", ui.Box { style: v.style(ui.Style { overlay: true, bg: .Some(black), color: .Some(white) }), w: .Fixed { pt: wide }, h: .Fixed { pt: high } }) { mut v =>
         v.describe_dialog()
         v.key(.Escape, ui.Mods {}, .Cancel)
         v.key(.Left, ui.Mods {}, .Items { msg: .Step { forth: false } })
@@ -184,18 +189,17 @@ fn draw_gallery(s: App, mut v: ui.View<Msg>, at: u64) {
             v.row("photo", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
                 let name = if f.label.is_empty() { s.t("Photo") } else { f.label.clone() }
                 if s.picture(.Gallery, f.blob) is .Some(p) {
-                    v.image("image", fitted(p, std.num.max(s.w - 120.0, 40.0), std.num.max(s.h - 56.0, 40.0)), p.id)
+                    v.image("image", fitted(p, std.num.max(wide - 120.0, 40.0), std.num.max(high - 56.0, 40.0)), p.id)
                     v.describe_image(name)
                 } else if s.items.pictures.none.contains(picture_key(.Gallery, f.blob)) || s.items.pictures.none.contains(picture_key(.Tile, f.blob)) {
                     app.look.say(mut v, "none", s.t("The photo could not be opened"), app.look.BODY, ui.FACE_REGULAR, white.with_alpha(0.6))
                 } else {
-                    app.look.symbol(mut v, "wait", "photo", 28.0, white.with_alpha(0.4))
-                    v.describe_image(name)
+                    ui.kit.spinner(mut v, "wait", 24.0, white)
                 }
             }
             arrow(s, mut v, "after", "chevron.right", "Next photo", at + 1 < all.len(), all.len() > 1, .Items { msg: .Step { forth: true } })
         }
-    }
+    } }
 }
 
 /// PhotoViews.swift:519-530: 44 by 44; there only with more than one photo.
@@ -206,6 +210,11 @@ fn arrow(s: App, mut v: ui.View<Msg>, key: str, sign: str, name: str, on: bool, 
         if on {
             let st = v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(white.with_alpha(0.12)), pressed_bg: .Some(white.with_alpha(0.2)) })
             v.button_box("do", s.t(name), .Fill, .Fill, st, move msg)
+        } else {
+            // It leads nowhere: there, and off.
+            v.text_box("do", s.t(name), .Fill, .Fill, v.style(ui.Style { color: .Some(ui.Color.clear()) }))
+            v.describe(ui.DISABLED, "")
+            v.describe_role(.Button)
         }
         v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", sign, 17.0, white) }
     }

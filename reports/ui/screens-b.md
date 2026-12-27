@@ -5,28 +5,28 @@
 
 ## State
 
-| Section | Rows | Built | In part | Not begun |
-|---|---|---|---|---|
+| Section | Rows | Built | In part | Not begun | |
+|---|---|---|---|---|---|
 | Passwords and generator | 72-74 | 3 | 0 | 0 |
-| One-time codes | 75-85 | 8 | 3 | 0 |
-| Passkeys | 86-88 | 1 | 0 | 2, another program (the AutoFill extension) |
+| One-time codes | 75-85 | 9 | 2 | 0 |
+| Passkeys | 86-88 | 3 | 0 | 0 | 86 and 87 are group D's and `shell`'s, in the AutoFill extension |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 9 | 1 | 0 |
-| Files, pictures, notes | 99-111 | 5 | 2 | 6 |
+| Files, pictures, notes | 99-111 | 5 | 6 | 2 | 107-110, in part, are group D's |
 | Folders | 112-114 | 2 | 1 | 0 |
-| Health report | 208-211 | 3 | 0 | 1 |
+| Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **31** | **8** | **9** |
+| **All** | **48** | **35** | **11** | **2** | not begun: 104, 111 |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-10 of the 31 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+Of the 35, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 85 of 85: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 6 |
+| Our tests | 86 of 86: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 138 of 138 caught, on toolkit `969c6db7`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 142 of 142 caught, on toolkits `969c6db7` and `d494b014`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -71,10 +71,9 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 
 ## A member asks for a code (82), CodeAsks.swift, RootView.swift 1801-1932, AppModel.swift 803-883
 
-- **In part.** The owner's side is built, over the member's session of automatic sync, with the vault open and locked: the rules (core/code_asks.blood: a login shared with a code alone, one ask at a time for each, ten an hour, two minutes), the sheet,
-  what goes between the owner's own devices, `code_given` in the activity. A locked device keeps the session until its ask is answered, and gives no file.
-- The member's side has its row ("Needed. Only the owner has it", Ask for code) and the browser's `code-ask`. Not yet: a session of this app with its owner's devices, which carries them. The calls for it are at the head of screens/member_codes.blood. The row says "the owner": the
-  name comes with that session.
+- Built, over the sessions of automatic sync, both sides in one test, the owner's device open and locked: the rules (core/code_asks.blood: a login shared with a code alone, one ask at a time for each, ten an hour, two minutes), the owner's sheet, what goes
+  between the owner's own devices, `code_given` in the activity; the member's row with Ask for code, its owner's name and the code it got, and the browser's `code-ask`.
+- A locked device of the owner's keeps the session until the ask is answered, and gives no file. Nothing that is for a vault's own devices goes to a member, or to the person who shares.
 
 ## A setup link (83), CodeLinkViews.swift and AppModel.swift 2807-2838
 

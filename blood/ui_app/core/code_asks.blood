@@ -296,6 +296,9 @@ pub fn Model.open_asks(m: Model, now: u64) -> str {
     for a in m.mine { if !a.answered && now < a.at + LIFE { all.push(std.text.from_utf8_lossy(json(a))) } }
     if all.is_empty() { "" } else { "[${std.text.join(all, ",")}]" }
 }
+/// One of `ids` is still an open ask; one was made since `at` that is.
+pub fn Model.any_open(m: Model, ids: [str], now: u64) -> bool { for a in m.mine { if !a.answered && now < a.at + LIFE { for id in ids { if id == a.id { return true } } } }; false }
+pub fn Model.any_since(m: Model, at: u64, now: u64) -> bool { for a in m.mine { if a.at >= at && !a.answered && now < a.at + LIFE { return true } }; false }
 /// A browser's Get found a shared login whose code the owner keeps: it may be asked for.
 pub fn Model.note_askable(mut m: Model, host: str, username: str, now: u64) {
     let h = app.browse.site(host) ?? { return }

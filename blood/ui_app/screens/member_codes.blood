@@ -2,7 +2,7 @@
 // asks for the 2FA code", Share and closing (`MemberAskSheet`, RootView.swift 1880-1932; AppModel.swift 803-883). On the
 // member's: "Needed. Only the owner has it", Ask for code, and the code it got (`OwnerCodeRow`, RootView.swift 1801-1876).
 //
-// The sessions are another's: with members core/auto.blood's; with a member's owner there is none yet.
+// The sessions are core/auto.blood's.
 //   an owner's device   open_member_codes, member_codes_hello (its share_hello), heard_member_code, shut_member_codes,
 //                       holds_code_ask (a locked host keeps the session open), take_member_codes (what is to be sent)
 //   a member's          open_owner_codes, code_asks_said ("asks" of its share_hello), heard_owner_code, shut_owner_codes,
@@ -139,7 +139,7 @@ fn give_code(mut s: App, id: str, move t: vault.entry.Totp) -> bool needs { app.
     if !s.items.asks.give(id, x, s.now, mut done) { return false }
     halves_done(mut s, done)
     let (site, member) = (p.host.clone(), p.member.clone())
-    if s.open.there() { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: actlog.activity.CODE_GIVEN.clone(), site, name: member }], s.now) }
+    if s.open.there() { s.note([app.shares.Done { kind: actlog.activity.CODE_GIVEN.clone(), site, name: member }]) }
     else { let _ = app.lockbox.record(actlog.activity.CODE_GIVEN, site, member, [], s.now) }
     true
 }
@@ -259,8 +259,8 @@ fn ask_owner(mut s: App) needs { key_shares.Vc } {
 
 fn owner_code_row(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.Ink) {
     let st = s.items.asks.status(s.items.asks.latest(f.site, f.username), s.now)
-    // Whose logins they are is not told here yet: "the owner".
-    let who = s.t("the owner")
+    let from = s.shares_from()
+    let who = if from.is_empty() { s.t("the owner") } else { from.clone() }
     v.row("ownercode", ui.Box { gap: 18.0, align: .Center, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
         v.col("what", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
             app.look.say(mut v, "label", s.t("One-time code"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
@@ -271,13 +271,16 @@ fn owner_code_row(s: App, mut v: ui.View<Msg>, f: app.quick.Found, c: app.look.I
                     app.look.say(mut v, "left", s.words.with("{0} s left", ["${x.left}"]), app.look.SMALL, ui.FACE_REGULAR, c.soft)
                     if !x.next.is_empty() { app.look.say(mut v, "next", s.words.with("Next: {0}", [x.next.clone()]), app.look.CALLOUT, ui.FACE_TABULAR_MONO, c.soft) }
                 }
-                x => app.look.wrap(mut v, "state", match x {
+                x => v.row("now", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                    if x == .Some(app.asks.State.Asking) { ui.kit.spinner(mut v, "busy", 14.0, c.soft) }
+                    app.look.wrap(mut v, "state", match x {
                     .Some(.Asking) => s.words.with("Asking {0}'s devices. Open Vulti on one of them.", [who])
-                    .Some(.Declined) => s.t("The owner declined.")
+                    .Some(.Declined) => if from.is_empty() { s.t("The owner declined.") } else { s.words.with("{0} declined.", [from.clone()]) }
                     .Some(.NoAnswer) => s.words.with("No answer. Ask {0} to open Vulti, then try again.", [who])
                     .Some(.Expired) => s.t("Expired.")
                     _ => s.t("Needed. Only the owner has it")
-                }, app.look.BODY, c.text)
+                    }, app.look.BODY, c.text)
+                }
             }
         }
         if st is .Some(x) {

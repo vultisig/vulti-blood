@@ -59,7 +59,7 @@ fn turn_date(mut s: App, at: u64, part: u8, up: bool) {
 fn App.item_can_save(s: App) -> bool {
     let .Item { id, kind } = s.sheet else { return false }
     // A photo of it is being made plain, or sealed.
-    if s.items.cleaning || s.items.busy { return false }
+    if s.items.busy { return false }
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return false }
     let any = (k.titled && !s.fields[SITE].value.trim().is_empty()) || !blank(s, NOTES)
@@ -92,10 +92,12 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
     let kinds = item.KINDS
     let .Some(k) = item.kind(kinds, kind) else { return }
     if s.edits_found() { send_note(mut s)?; return }
-    // New photos are sealed first, beside the window; `photos_sealed` comes back here with them.
-    if !s.items.photos.is_empty() && s.items.sealed.is_empty() {
-        s.items.busy = true
-        let _ = s.start(.Vault, .Items { job: .SealPhotos { turn: s.items.scan_turn, photos: move std.mem.replace(mut s.items.photos, []), now: s.now } })
+    // New photos are made plain and sealed first, beside the window; they come back here (`clean_next`).
+    let ready = std.mem.replace(mut s.items.cleaned, false)
+    if !s.items.photos.is_empty() && s.items.sealed.is_empty() && !ready {
+        s.items.clean_at = 0
+        s.items.unread = 0
+        clean_next(mut s)?
         return
     }
     let e = vault.entry.Entry {}

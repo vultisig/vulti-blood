@@ -92,8 +92,6 @@ test "a card's photo: its number, name and expiry, shown to be checked; one that
         show("lines", "nothing here")
         assert w.press("Scan card") == ""
         w.settle()
-        // The stand-in cannot make this picture plain either, which the alert says first.
-        assert w.press("OK") == ""
         assert seen(mut w).contains("Couldn't read the card. Type it in instead.") && field(w.s, "number").is_empty()
         show("lines", "SOME BANK\n4111 1111 1111 1111\nVALID THRU 08/31\nADA M LAMP")
         assert w.press("Scan card") == ""
@@ -101,7 +99,7 @@ test "a card's photo: its number, name and expiry, shown to be checked; one that
         assert field(w.s, "number").replace(" ", "") == "4111111111111111" && field(w.s, "cardholder") == "ADA M LAMP" && field(w.s, "expiry") == "08/31"
         let kinds = item.KINDS
         if item.kind(kinds, item.CARD) is .Some(k) { for f in 0..k.fields.len() { if k.fields[f].key == "number" { assert w.s.typed[app.ITEM + f].shown } } }
-        assert w.press("OK") == "" && seen(mut w).contains("Check the details, then add the CVV") && field(w.s, "cvv").is_empty()
+        assert seen(mut w).contains("Check the details, then add the CVV") && field(w.s, "cvv").is_empty()
         w.send(.Cancel)
         assert w.s.items.scan_note.is_empty()
         w.s.close()
@@ -118,8 +116,6 @@ test "an ID's photo: its lines for machines give the fields; what was typed else
         show("lines", "nothing here")
         assert w.press("Scan ID") == ""
         w.settle()
-        // The stand-in cannot make this picture plain either, which the alert says first.
-        assert w.press("OK") == ""
         assert seen(mut w).contains("Couldn't read the ID. Type it in instead.")
         show("lines", "PASSPORT\nP<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10")
         assert w.press("Scan ID") == ""
@@ -129,7 +125,7 @@ test "an ID's photo: its lines for machines give the fields; what was typed else
         let .Some(k) = item.kind(kinds, item.IDENTITY) else { assert false; return }
         let all = ""
         for f in 0..k.fields.len() { let x = w.s.typed[app.ITEM + f].text(); if !x.is_empty() { some += 1; all.push(x); all.push("|") } }
-        assert some >= 3 && all.contains("L898902C3") && all.contains("1974-08-12") && w.press("OK") == "" && seen(mut w).contains("Check the details")
+        assert some >= 3 && all.contains("L898902C3") && all.contains("1974-08-12") && seen(mut w).contains("Check the details")
         let n = w.s.typed[app.NOTES].text()
         assert n == "mine"
         w.s.close()

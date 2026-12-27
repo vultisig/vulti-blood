@@ -125,18 +125,28 @@ test "a card's photos: Cancel while they are sealed, or while one is made plain,
         w.send(.AddItem { kind: item.CARD })
         let _ = w.s.typed[app.NOTES].set("a card")
         assert w.s.can_save()
-        w.send(.Items { msg: .Scan { what: .Card } })
-        app.work(mut w.s)
-        // Its photo is not plain yet: a Save now would leave it out.
-        assert w.s.items.cleaning && !w.s.can_save()
-        w.send(.Cancel)
-        w.send(.AddItem { kind: item.CARD })
-        w.settle()
-        assert w.s.items.photos.is_empty() && !w.s.items.cleaning
+        // Taken, it is on the form as it is; no photo is made plain before Save, and a Cancel meanwhile leaves none.
         app.device.Disk.remove("picture/plain")
         w.send(.Items { msg: .Scan { what: .Card } })
         w.settle()
-        assert w.s.items.photos.is_empty() && !w.s.error.is_empty() && !w.s.items.cleaning
+        assert w.s.items.photos.len() == 1 && w.s.error.is_empty() && w.s.can_save()
+        w.send(.Save)
+        w.s.todo = []
+        app.save_item(mut w.s)?
+        assert w.s.items.busy && !w.s.can_save() && kept(w.s) == (0u64, 0u64)
+        w.send(.Cancel)
+        w.settle()
+        assert w.s.items.photos.is_empty() && w.s.items.clean.is_empty() && w.s.error.is_empty() && !w.s.items.busy
+        // One that cannot be made plain is left out, and that is said; the card is saved.
+        w.send(.AddItem { kind: item.CARD })
+        let _ = w.s.typed[app.NOTES].set("a card")
+        app.scan_tests.show("lines", "nothing here")
+        w.send(.Items { msg: .Scan { what: .Card } })
+        w.settle()
+        w.send(.Save)
+        w.settle()
+        assert w.s.sheet == .None && w.s.error == "1 photos could not be read" && listed(card(w.s)).is_empty() && card(w.s).notes == "a card" && kept(w.s) == (0u64, 0u64)
+        w.send(.AddItem { kind: item.CARD })
         // Numbers out of range, and with no form.
         for n in [0u64, 1, 1 << 40] { w.send(.Items { msg: .DropPhoto { at: n } }) }
         w.send(.Cancel)

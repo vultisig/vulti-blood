@@ -129,8 +129,11 @@ pub struct Run {
     // the next one, whether one went, and those that were not answered yet.
     member: str = ""
     way: u64 = 0
-    /// The same for its asks for a code (group B).
+    /// The same for the asks for a code (group B), a member's here or this device's own at its owner's. And those of its own
+    /// that a locked device of the owner's holds, since when.
     codes: u64 = 0
+    own_asks: Vec<str> = []
+    own_asks_at: u64 = 0
     digest: str = ""
     packing: u64 = 0
     given: bool = false
@@ -354,7 +357,7 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         r = one(mut s, move r)
         // A session that is a link now goes on.
         if r.step == .Over && !r.linked && !sid.is_empty() { app.link.Link.done(sid, r.again) }
-        if r.step == .Over && r.codes != 0 { app.shut_member_codes(mut s, r.codes); r.codes = 0 }
+        if r.step == .Over && r.codes != 0 { if r.role == .Shared { app.shut_owner_codes(mut s, r.codes) } else { app.shut_member_codes(mut s, r.codes) }; r.codes = 0 }
         if r.step == .Over && r.way != 0 { app.system.shut_bot(mut s, r.way); r.way = 0 }
         s.sharing.auto.runs[i] = move r
     }
@@ -641,6 +644,7 @@ fn kept(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Keys, ap
         if r.step != .Kept { return }
     } else if r.role == .Shared {
         if r.files.settled() && r.owed > 0 { settle(mut s, mut r)? }
+        if !r.own_asks.is_empty() && !s.items.asks.any_open(r.own_asks, s.now) && !s.items.asks.any_since(r.own_asks_at, s.now) { bye(mut r); return }
     } else if r.role == .Serving {
         if r.version != s.open.version || r.kept_n != s.sharing.kept_n { push(mut s, mut r, false, false)?; announce(mut s, mut r)? }
         if s.now >= r.looked_at + POLL { r.looked_at = s.now; announce_boxes(s, mut r)? }
@@ -929,9 +933,11 @@ fn member_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Di
     }
 }
 
-/// The answers to the members' asks for a code, each over the session that holds it.
+/// The answers to the members' asks for a code, each over the session that holds it; and this device's own asks.
 fn send_codes(mut s: app.App) needs { app.link.Link } {
-    for o in move app.take_member_codes(mut s) {
+    let all = app.take_member_codes(mut s)
+    for o in move app.take_owner_codes(mut s) { all.push(move o) }
+    for o in move all {
         let x = move o
         for r in mut s.sharing.auto.runs { if r.codes == x.way && r.step == .Kept { try { r.ch.send_whole(x.message)? } catch { app.call.Fault { .. } => over(mut r) } } }
         x.message.zeroize()
@@ -1000,10 +1006,13 @@ fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Key
     m.text("mark", x.mark)
     m.num("seq", x.seq)
     r.sent_saves = app.joined.put_saves(mut m, app.member.queued())
+    let asks = app.code_asks_said(s)
+    if !asks.is_empty() { m.raw("asks", std.bytes.of_str(asks)) }
     r.ch.send(move m)?
     app.call.end(r.half)
     r.half = 0
     r.name = x.from.clone()
+    r.codes = app.open_owner_codes(mut s)
     r.step = .Kept
     r.role = .Shared
     r.looked_at = s.now
@@ -1012,8 +1021,11 @@ fn as_member(mut s: app.App, mut r: Run) needs { app.device.Disk, app.device.Key
 /// What the owner's device says to a member: these alone.
 fn owner_says(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, app.link.Link } fails { app.call.Fault } {
     if m.has("tc") || m.has("tcs") { app.member.heard(m, r.pin, s.now); s.sharing.ship = app.member.ship() }
+    if app.heard_owner_code(mut s, r.codes, m) { return }
     match m.t() {
-        "bye" | "share_denied" | "share_held" => over(mut r)
+        "bye" | "share_denied" => over(mut r)
+        // A locked device keeps the saves, and holds this one's asks for a code: it stays for those.
+        "share_held" => { r.own_asks = m.texts("asks"); r.own_asks_at = s.now; if !s.items.asks.any_open(r.own_asks, s.now) { over(mut r) } }
         "sync_none" => { app.member.note_updated(s.now); s.sharing.updated = app.member.updated(); over(mut r); s.version += 1 }
         "share_package" => {
             // An open device of the owner took them in before it sent this.

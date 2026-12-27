@@ -204,7 +204,7 @@ pub struct State {
     scanning: bool = false
     scan_note: str = ""
     scan_turn: u64 = 0
-    /// The form's new photos, made plain; one is being made so; the stored ones taken off; those sealed for a save. SECRET.
+    /// The form's new photos, as they were taken; the stored ones taken off; those sealed for a save. SECRET.
     photos: Vec<Vec<u8>> = []
     /// What each new one's tile is kept under, and how many there have been.
     photo_names: Vec<str> = []
@@ -225,7 +225,11 @@ pub struct State {
     asks: app.asks.Model = app.asks.Model {}
     member: app.MemberAsk = app.MemberAsk {}
     aside: Vec<str> = []
-    cleaning: bool = false
+    /// At Save: those made plain, how many were looked at, how many are none; and that `save_item` may go on. SECRET.
+    clean: Vec<Vec<u8>> = []
+    clean_at: u64 = 0
+    unread: u64 = 0
+    cleaned: bool = false
     photos_gone: Vec<str> = []
     sealed: Vec<vault.entry.FileRef> = []
     /// They have reached the vault's log.
@@ -503,7 +507,10 @@ pub fn close_form(mut s: app.App) {
     s.items.scan_note = ""
     app.wipe_photos(mut s.items.photos)
     s.items.photo_names = []
-    s.items.cleaning = false
+    app.wipe_photos(mut s.items.clean)
+    let lost = std.mem.replace(mut s.items.unread, 0)
+    if lost > 0 { s.error = s.words.count(lost, "{0} photos could not be read", []) }
+    s.items.cleaned = false
     s.items.photos_gone = []
     for f in mut s.items.sealed { app.session.wipe_file(mut f) }
     s.items.sealed = []
@@ -528,6 +535,7 @@ pub fn close(mut s: app.App) {
     s.items.codes.wipe()
     app.wipe_photos(mut s.items.photos)
     app.wipe_photos(mut s.items.raw)
+    app.wipe_photos(mut s.items.clean)
     app.wipe_photos(mut s.items.plain)
     app.forget_pictures(mut s.items.pictures)
     let gone = move std.mem.replace(mut s.items.pictures.gone, [])

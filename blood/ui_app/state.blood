@@ -1008,6 +1008,7 @@ fn App.up(mut s: App) {
 }
 
 fn cancel(mut s: App) {
+    s.items.unread = 0
     if s.sheet == .SetupKey {
         s.typed[KEY].wipe()
         s.sheet = std.mem.replace(mut s.under, .None)

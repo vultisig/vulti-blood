@@ -74,7 +74,6 @@ items: a revealed key is in the tree~app/screens/items.blood~s/^        if hidde
 photos: a fifth is kept~app/screens/photos.blood~s/PHOTOS_MOST: u64 = 4/PHOTOS_MOST: u64 = 9/~a card's photos: kept though
 photos: one taken off stays in the vault~app/screens/photos.blood~/for id in s.items.photos_gone { if s.entry/d~a card's photos: kept though
 photos: the card leaves its photos behind~app/screens/photos.blood~s/if photos.is_empty() { s.change_one/if true { s.change_one/~a card's photos: kept though
-photos: Save does not wait for one being made plain~app/work_items.blood~s/if s.items.cleaning || s.items.busy { return false }//~a card's photos: Cancel while
 photos: Cancel leaves the blobs~app/screens/photos.blood~s/{ wipe_photos(mut p); forget_sealed(mut f); return }/{ wipe_photos(mut p); return }/~a card's photos: Cancel while
 photos: one not here yet is forgotten~app/screens/photos.blood~s/ids.retain { id => !s.items.photos_gone.contains(id) }/ids.retain { id => s.entry(id).is_some() }/~a card's photos: one whose entry
 photos: another try makes a second card~app/saves.blood~s/{ if here { now_an_edit(mut s, id) } }/{ }/~a card's photos: a full disk
@@ -129,7 +128,7 @@ asks: a code that ran out is sent~app/core/code_asks.blood~s/ || (x.until != 0 \
 asks: a second answer counts~app/core/code_asks.blood~s/a.id != id || a.answered || now/a.id != id || now/~the code goes to the member
 asks: a login not shared is shown as passed on~app/core/code_asks.blood~s/if !allowed || left/if left/~between the owner's devices
 asks: closing declines nothing~app/screens/member_codes.blood~s/^        s.items.asks.decline(m.id, s.now, mut done)$//~the owner's sheet
-asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { let _ = app.shares.note.*/if s.open.there() { }/~the owner's sheet
+asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { s.note(.*/if s.open.there() { }/~the owner's sheet
 asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
 asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.clone())$//~a locked device: its half
 asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { owner_code_row(s, mut v, f, c) }//~a locked device: its half
@@ -137,3 +136,8 @@ asks: what is for our own devices goes to a member~app/core/auto.blood~s/r.step 
 asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
 asks: a locked device never ends~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ }/~a member's session
 asks: a locked device goes by no list~app/screens/member_codes.blood~s/let yes = known.contains(hash_of(host, user))/let yes = true/~a member's session
+photos: one that is no photo is not told~app/groups/items.blood~s/^    if lost > 0 .*//~a card's photos: Cancel while
+photos: one that cannot be made plain is kept as it is~app/screens/photos.blood~s/x => { app.host.wipe(move x); s.items.unread += 1 }/x => { app.host.wipe(move x); s.items.clean.push(s.items.photos[s.items.clean_at].clone()) }/~a card's photos: Cancel while
+asks: this device's own ask waits for another session~app/core/auto.blood~s/^    for o in move app.take_owner_codes(mut s) .*//;s/^    if !asks.is_empty() { m.raw("asks".*//~this device as the member
+asks: a session kept for an ask never ends~app/core/auto.blood~s/\&\& !s.items.asks.any_open(r.own_asks, s.now) \&\& !s.items.asks.any_since(r.own_asks_at, s.now) { bye/\&\& false { bye/~this device as the member
+asks: a locked owner's device is left at once~app/core/auto.blood~s/"share_held" => {.*/"share_held" => over(mut r)/~this device as the member

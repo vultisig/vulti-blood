@@ -154,6 +154,7 @@ test "the owner's sheet: Share sends the code and closes, closing declines; the 
         assert w.press("Share") == ""
         app.work(mut w.s)
         assert answer(w.s, "a").contains("\"code\":\"${now_code(w.s.now)}\"")
+        w.settle()
         // Noted in the activity, with the member's name and no code.
         assert w.s.open.contents.activity.any({ e => e.kind == "code_given" && e.name == "Mia" && e.site == "elm.example" })
         let t = seen(mut w)
@@ -213,9 +214,7 @@ test "a locked device: its half goes to the other one, which says who asks, join
         assert t.b.seen().contains("Needed. Only the owner has it") && t.b.w.press("Ask for code") == ""
         t.b.turn(t.wire)
         assert t.b.seen().contains("Asking the owner's devices.") && app.code_asks_said(t.b.w.s).starts_with("[{")
-        let asked = app.take_owner_codes(mut t.b.w.s)
-        assert asked.len() == 1 && asked[0].way == owners
-        let id = read(text(asked[0].message)).maybe("id") ?? ""
+        let id = t.b.w.s.items.asks.latest("elm.example", "ada")
         assert app.heard_owner_code(mut t.b.w.s, owners, read("{\"t\":\"code_give\",\"id\":\"$id\",\"code\":\"123456\",\"next\":\"654321\",\"until\":${t.b.w.s.now + 20},\"period\":30}"))
         let s = t.b.seen()
         assert s.contains("AXStaticText 123456") && s.contains("20 s left") && s.contains("Next: 654321") && t.b.w.s.found_value("code") == "123456"
@@ -284,6 +283,52 @@ test "a member's session, at an open device and at a locked one: its ask is show
         let (last, _r) = app.member_tests.hears(mut e, t.wire)
         assert last.starts_with("code_declined bye") && app.auto_tests.steps(t.b) == ""
         e.end()
+        t.end()
+    } catch { e => app.auto_tests.why(e) } }
+}
+
+test "this device as the member: it asks its owner's device by name, open and locked, and the code comes to its Get; nothing else does" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.with_me_tests.shared()?
+        app.pieces_tests.with_code(mut t.a, "otp.example", "ada", T0 + 40, false)
+        let s = app.joined_tests.state(t.a)
+        s.ids.push(app.joined_tests.id_of(t.a, "otp.example"))
+        assert app.joined_tests.set(mut t.a, s)
+        t.meet("Mac A", "Phone C")
+        t.pass(10)
+        app.pieces_tests.gets(mut t.c, "otp.example", t.wire)
+        assert t.c.seen().contains("Needed. Only the owner has it") && !t.c.seen().contains(app.pieces_tests.good(t.c))
+        assert t.c.w.press("Ask for code") == ""
+        t.c.turn(t.wire)
+        assert t.c.seen().contains("Asking Mac A's devices. Open Vulti on one of them.")
+        t.pass(3)
+        assert t.a.seen().contains("asks for the 2FA code") && t.a.w.press("Share") == ""
+        t.a.turn(t.wire)
+        t.pass(3)
+        assert t.c.seen().contains("Next: ") && t.c.w.s.found_value("code").len() == 6 && t.c.w.s.items.asked.piece.is_none()
+        // The owner locks: the next ask goes with the hello, and the locked device keeps the session for it.
+        t.pass(60)
+        assert t.c.seen().contains("Expired.") && t.c.w.press("Ask for code again") == ""
+        t.a.w.send(.Lock)
+        t.pass(4)
+        assert app.auto_tests.steps(t.a) == ""
+        t.meet("Mac A", "Phone C")
+        t.pass(4)
+        assert app.auto_tests.steps(t.a) == "kept " && app.auto_tests.steps(t.c) == "kept " && t.a.seen().contains("asks for the 2FA code")
+        t.a.w.send(.Items { msg: .CloseMember })
+        t.a.turn(t.wire)
+        t.pass(4)
+        assert t.c.seen().contains("Mac A declined.") && app.auto_tests.steps(t.a) == "" && app.auto_tests.steps(t.c) == ""
+        // Answered elsewhere while a locked device still holds it: this one ends the session by itself.
+        assert t.c.w.press("Ask for code again") == ""
+        t.c.turn(t.wire)
+        t.meet("Mac A", "Phone C")
+        t.pass(4)
+        assert app.auto_tests.steps(t.c) == "kept " && t.c.w.s.items.asks.owners.len() == 1
+        let (mine, way) = (t.c.w.s.items.asks.latest("otp.example", "ada"), t.c.w.s.items.asks.owners[0])
+        assert app.heard_owner_code(mut t.c.w.s, way, read("{\"t\":\"code_declined\",\"id\":\"$mine\"}"))
+        t.pass(4)
+        assert app.auto_tests.steps(t.c) == ""
         t.end()
     } catch { e => app.auto_tests.why(e) } }
 }
