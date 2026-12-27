@@ -21,10 +21,10 @@ quick_store_passkeys_finish|mac/quick_calls.blood|s/look_finish(h, .Passkeys, rp
 # The key asked once for two answers; a store written though the key refused; an edit as an add.
 quick_save_points|mac/quick_calls.blood|s/    if !c.password.is_empty() { b.password = "-" }//
 quick_save_finish|mac/quick_calls.blood|s/let n = 24 \* std.num.min(std.num.min(asked, a.good.len() \/ 32), 2)/let n = 24 * std.num.min(asked, 2)/
-quick_store_to_bytes|mac/quick_calls.blood|s/        .Some(name) => s.upsert_edit(host, name, move c, mut rng)?,/        .Some(_) => s.upsert(host, move c, mut rng)?,/
+quick_store_to_bytes|mac/quick_calls.blood|s/if edits { s.upsert_edit(host, was, move c, mut rng)? }/if false { s.upsert_edit(host, was, move c, mut rng)? }/
 quick_save_finish|mac/quick_calls.blood|s/    s.done = true$/    s.done = false/
-quick_store_upsert_begin|mac/quick_calls.blood|s/save_begin(h, host, .None, credential, mut out)/save_begin(h, "x.com", .None, credential, mut out)/
-quick_store_upsert_edit_begin|mac/quick_calls.blood|s/save_begin(h, host, .Some(was), credential, mut out)/save_begin(h, "x.com", .Some(was), credential, mut out)/
+quick_store_upsert_begin|mac/quick_calls.blood|s/save_begin(h, host, false, \[\], credential, mut out)/save_begin(h, "x.com", false, [], credential, mut out)/
+quick_store_upsert_edit_begin|mac/quick_calls.blood|s/save_begin(h, host, true, was_username, credential, mut out)/save_begin(h, "x.com", true, was_username, credential, mut out)/
 # A rebuild: the memo not asked, not trimmed, trimmed after a refusal, given nothing after one.
 quick_rebuild_points|mac/quick_calls.blood|s/let at = r.memo.find(peer)/let at: Option<u64> = if false { r.memo.find(peer) } else { .None }/
 quick_key_memo_count|mac/quick_calls.blood|s/    if got < missing {/    if true {/

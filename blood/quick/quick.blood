@@ -1114,9 +1114,12 @@ fn names_host(q: str) -> bool {
 /// Browsers and autofill must use `get`, never this.
 pub fn Store.find(s: Store, query: str) -> Vec<Found> needs { DeviceKey, quick.sites.Psl } fails { Error } {
     let q = quick.sites.lowercase(typed(query))
+    // What a person looks for is nobody's: its copies are wiped here.
+    defer std.text.zeroize(mut q)
     let out: Vec<Found> = []
     if names_host(q) {
         let site = norm(q)?
+        defer std.text.zeroize(mut site)
         let found: Vec<Credential> = s.get(q)? ?? []
         for c in mut found {
             if in_name_slot(c) { out.push(found_login(site, mut c)) }
@@ -1125,6 +1128,7 @@ pub fn Store.find(s: Store, query: str) -> Vec<Found> needs { DeviceKey, quick.s
         return out
     }
     let name = norm(q)?
+    defer std.text.zeroize(mut name)
     let named = s.read_name(name)?
     for c in mut named {
         if c.is_login() { out.push(found_of(mut c)) }

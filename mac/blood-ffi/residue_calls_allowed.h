@@ -43,3 +43,5 @@
 "unlocked_vault_resolve 0",
 "folder_path 0",
 "quick_store_upsert_begin 0",
+/* A passkey's site, where the ports make it small and look whether it is an address (blood/passkey, blood/quick). */
+"passkey_create 0", "quick_store_passkeys_begin 0",

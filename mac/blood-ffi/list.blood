@@ -1460,6 +1460,7 @@ pub fn vb_mac_entry_index_folders(index: u64, extra: [u8], mut out: [u8]) -> i32
 @export("vb_mac_entry_index_files_in")
 pub fn vb_mac_entry_index_files_in(index: u64, folder: [u8], mut out: [u8]) -> i32 {
     let .Some(f) = text(folder) else { return NONE }
+    defer std.text.zeroize(mut f)
     answered(index, |mut ix, mut b| put_rows(mut b, ix.files_in(f)), mut out)
 }
 

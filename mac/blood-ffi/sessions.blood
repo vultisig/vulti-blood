@@ -415,6 +415,7 @@ fn reshared(me: u8, old_public: [u8], participants: [u8], members: [u8], dealing
 pub linear struct Setup { priv me: u8, priv members: [u8; 3], priv context: Vec<u8>, priv dealer: Dealer }
 
 pub fn Setup.release(move s: Setup) {
+    s.context.zeroize()
     let Setup { dealer, .. } = move s
     dealer.release()
 }

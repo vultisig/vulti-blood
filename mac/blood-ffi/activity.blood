@@ -77,6 +77,16 @@ fn read_events(b: [u8]) -> Option<Vec<actlog.activity.Event>> {
     if r.done() { .Some(all) } else { .None }
 }
 
+/// A site or a name as `Event.new` has it. An ordinary one is as it is: there a long one is copied once more, and that
+/// copy is not wiped.
+fn clipped(s: str, id: [u8; 8]) -> str {
+    let plain = s.len() <= 96
+    for i in 0..s.len() { let c = s.byte(i); if c < 0x20 || c >= 0x7F { plain = false } }
+    if plain { return list_model.text.own(s) }
+    let e = actlog.activity.Event.new("", s, "", 0, 0, id)
+    std.mem.replace(mut e.site, "")
+}
+
 fn put_event(mut b: std.bytes.Bytes, e: actlog.activity.Event) {
     mac.wire.put_text(mut b, e.id)
     b.push_u64_le(e.at)
@@ -131,15 +141,24 @@ pub fn vb_mac_activity_event(kind: [u8], site: [u8], name: [u8], count: u64, at:
 @inline(never)
 fn activity_event_(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
     let .Some(k) = text(kind) else { return NONE }
+    defer std.text.zeroize(mut k)
     let .Some(s) = text(site) else { return NONE }
+    defer std.text.zeroize(mut s)
     let .Some(n) = text(name) else { return NONE }
+    defer std.text.zeroize(mut n)
     if count > 4294967295 { return NONE }
     if out.len() < LONGEST { return TOO_SMALL }
     let id: [u8; 8] = [0; 8]
     try { key_shares.fill_bytes(mut id)? } catch { _ => return NONE }
     let b = std.bytes.Bytes.with_capacity(LONGEST)
     defer b.zeroize()
-    put_event(mut b, actlog.activity.Event.new(k, s, n, count.to_u32(), at, id))
+    let e = actlog.activity.Event.new(k, "", "", count.to_u32(), at, id)
+    e.site = clipped(s, id)
+    e.name = clipped(n, id)
+    put_event(mut b, e)
+    std.text.zeroize(mut e.kind)
+    std.text.zeroize(mut e.site)
+    std.text.zeroize(mut e.name)
     mac.wire.put(b, mut out)
 }
 
@@ -261,12 +280,11 @@ pub fn vb_mac_activity_box_record(h: u64, vault: u64, kind: [u8], site: [u8], na
 @inline(never)
 fn record_(h: u64, main: u64, kind: [u8], site: [u8], name: [u8], found: [u8], now: u64, mut out: [u8]) -> i32 needs { vault.sites.Psl, key_shares.Vc } {
     let .Some(k) = text(kind) else { return NONE }
+    defer std.text.zeroize(mut k)
     let .Some(s) = text(site) else { return NONE }
+    defer std.text.zeroize(mut s)
     let .Some(n) = text(name) else { return NONE }
-    defer {
-        std.text.zeroize(mut s)
-        std.text.zeroize(mut n)
-    }
+    defer std.text.zeroize(mut n)
     let r = mac.wire.In.new(found)
     // Three texts, 4 bytes each at the least.
     let .Some(count) = r.count(12) else { return NONE }

@@ -1,7 +1,7 @@
 # As slice.txt: the function whose cases must go wrong, the file, the edit (sed).
 activity_box_size|mac/activity.blood|s/activity.BOX_SIZE)$/activity.BOX_SIZE + 1)/
 activity_max_shown|mac/activity.blood|s/MAX_SHOWN.to_u32()/BOX_CELLS.to_u32()/
-activity_event|mac/activity.blood|s/Event.new(k, s, n, count/Event.new(k, n, s, count/
+activity_event|mac/activity.blood|s/e.site = clipped(s, id)/e.site = clipped(n, id)/
 activity_line|mac/activity.blood|s/let line = e.line()/let line = e.kind/
 decoy_entry|mac/activity.blood|s/if retired { "\]}"/if !retired { "]}"/
 decoy_entry|mac/activity.blood|s/e.updated_at = r.u64()?/e.updated_at = r.u64()?; e.created_at = e.updated_at/

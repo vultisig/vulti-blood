@@ -394,8 +394,9 @@ pub fn vb_mac_quick_store_passkeys_finish(h: u64, rp_id: [u8], allow: [u8], answ
 struct Saved {
     store: u64
     host: str
-    /// `upsert_edit`'s; `.None`: an `upsert`.
-    was: Option<str>
+    /// An `upsert_edit`, and its earlier username.
+    edits: bool
+    was: str
     credential: quick.Credential
 }
 
@@ -404,23 +405,26 @@ pub struct Save { points: Vec<u8>, done: bool, what: Saved }
 
 pub fn Save.release(move s: Save) {
     let s = move s
-    s.what.credential.wipe()
+    s.what.wipe()
+}
+
+fn Saved.wipe(mut s: Saved) {
+    s.credential.wipe()
+    std.text.zeroize(mut s.host)
+    std.text.zeroize(mut s.was)
 }
 
 /// What it holds, once. Copied, and wiped where it lay: a short text that is moved stays behind.
 fn Save.take(mut s: Save) -> Option<Saved> {
     if s.done { return .None }
     s.done = true
-    let copy = Saved { store: s.what.store, host: s.what.host.clone(), was: s.what.was.clone(), credential: s.what.credential.twin() }
-    s.what.credential.wipe()
+    let copy = Saved { store: s.what.store, host: list_model.text.own(s.what.host), edits: s.what.edits, was: list_model.text.own(s.what.was), credential: s.what.credential.twin() }
+    s.what.wipe()
     .Some(move copy)
 }
 
-fn put_in(mut s: quick.Store, host: str, was: Option<str>, move c: quick.Credential, mut rng: quick.Rng) needs { quick.DeviceKey, vault.sites.Psl } fails { quick.Error } {
-    match was {
-        .Some(name) => s.upsert_edit(host, name, move c, mut rng)?,
-        .None => s.upsert(host, move c, mut rng)?,
-    }
+fn put_in(mut s: quick.Store, host: str, edits: bool, was: str, move c: quick.Credential, mut rng: quick.Rng) needs { quick.DeviceKey, vault.sites.Psl } fails { quick.Error } {
+    if edits { s.upsert_edit(host, was, move c, mut rng)? } else { s.upsert(host, move c, mut rng)? }
 }
 
 /// What the points depend on of a login, and nothing else of it.
@@ -437,8 +441,11 @@ fn blank_of(c: quick.Credential) -> quick.Credential {
 }
 
 @inline(never)
-fn save_begin(h: u64, host: [u8], was: Option<str>, credential: [u8], mut out: [u8]) -> i32 {
+fn save_begin(h: u64, host: [u8], edits: bool, was_username: [u8], credential: [u8], mut out: [u8]) -> i32 {
+    let .Some(name) = mac.slots.text(was_username) else { return NONE }
+    defer std.text.zeroize(mut name)
     let .Some(site) = mac.slots.text(host) else { return NONE }
+    defer std.text.zeroize(mut site)
     let .Some(c) = credential_of(credential) else { return NONE }
     let points: Vec<u8> = []
     let e: Option<quick.Error> = .None
@@ -448,7 +455,7 @@ fn save_begin(h: u64, host: [u8], was: Option<str>, credential: [u8], mut out: [
         let zeros: [u8; 48] = [0; 48]
         let rng = quick.Rng.of(zeros)
         let empty = quick.Store.new()
-        e = provide { mac.slots.Asking(state), List } { try { put_in(mut empty, site, was, move blank_of(c), mut rng)?; .None } catch { e => .Some(e) } }
+        e = provide { mac.slots.Asking(state), List } { try { put_in(mut empty, site, edits, name, move blank_of(c), mut rng)?; .None } catch { e => .Some(e) } }
         points = mac.slots.all_asked(move state)
     }
     if !there || out.len() < mac.held.MADE || e.is_some() {
@@ -456,14 +463,14 @@ fn save_begin(h: u64, host: [u8], was: Option<str>, credential: [u8], mut out: [
         if !there { return mac.held.CLOSED }
         return if e is .Some(x) { mac.slots.failed_without(x, mut out) } else { TOO_SMALL }
     }
-    mac.held.hold<Save>(move Save { points: move points, done: false, what: Saved { store: h, host: move site, was: was.clone(), credential: move c } }, |move s| s.release(), mut out)
+    mac.held.hold<Save>(move Save { points: move points, done: false, what: Saved { store: h, host: list_model.text.own(site), edits, was: list_model.text.own(name), credential: move c } }, |move s| s.release(), mut out)
 }
 
 /// `upsert` as far as the device's key: a new `Save`.
 @export("vb_mac_quick_store_upsert_begin")
 pub fn vb_mac_quick_store_upsert_begin(h: u64, host: [u8], credential: [u8], mut out: [u8]) -> i32 {
     defer unlock.cover_stack()
-    save_begin(h, host, .None, credential, mut out)
+    save_begin(h, host, false, [], credential, mut out)
 }
 
 @export("vb_mac_quick_store_upsert_edit_begin")
@@ -474,8 +481,7 @@ pub fn vb_mac_quick_store_upsert_edit_begin(h: u64, host: [u8], was_username: [u
 
 @inline(never)
 fn quick_store_upsert_edit_begin_(h: u64, host: [u8], was_username: [u8], credential: [u8], mut out: [u8]) -> i32 {
-    let .Some(was) = mac.slots.text(was_username) else { return NONE }
-    save_begin(h, host, .Some(was), credential, mut out)
+    save_begin(h, host, true, was_username, credential, mut out)
 }
 
 @export("vb_mac_quick_save_points")
@@ -512,9 +518,13 @@ fn save_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shares.
                 let taken = std.hot.try_with_box_mut<Save, Option<Saved>>(h, |mut w| w.take())
                 let .Some(body) = move taken else { return .None }
                 let .Some(it) = move body else { used = true; return .None }
-                let Saved { host, was, credential, .. } = move it
+                let Saved { host, edits, was, credential, .. } = move it
+                defer {
+                    std.text.zeroize(mut host)
+                    std.text.zeroize(mut was)
+                }
                 let rng = quick.Rng.of(nonces[0..n])
-                .Some(try { put_in(mut s, host, was, move credential, mut rng)?; .None } catch { e => .Some(e) })
+                .Some(try { put_in(mut s, host, edits, was, move credential, mut rng)?; .None } catch { e => .Some(e) })
             }) ?? .None
         }
         mac.slots.last_turn(move state)

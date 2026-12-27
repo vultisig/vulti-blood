@@ -3,6 +3,10 @@
  *
  *   residue_calls          every call that takes bytes, each argument in turn, with some few others beside it; then some
  *                          with the text inside one that reads
+ *   residue_calls <call>   that one alone
+ *
+ * Each call is made in a process of its own, where nothing else takes and writes over a block that it gave back; and
+ * then all of them for one argument after another in one process, where lists have grown and blocks are used again.
  *
  * Counts only copies that were not there before the call, with its arguments and its answer wiped and what it made ended.
  * One line for each call and argument that left any: "<call> <argument>: <off the stack> <on it>". The names of those that
@@ -12,6 +16,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "dispatch.h"
+#ifndef _WIN32
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 enum { MASK = 0x5C, KINDS = 6, ROOM = 1 << 16 };
 /* A password, a code's secret, a site, a card's number, a phrase; one too long to lie in a value; masked, so that the program does not find its own. */
@@ -59,6 +68,14 @@ static void one(int op, int arg, int k, int set, Found *worst) {
     free(mine);
 }
 
+/* `body` in a process of its own, which tells by `shared`; false when that process did not end as it should. */
+static Found *shared; static int *told;
+#ifndef _WIN32
+#define ALONE(body) ({ fflush(stdout); pid_t c = fork(); if (!c) { body; _exit(0); } int st = -1; waitpid(c, &st, 0); st == 0; })
+#else
+#define ALONE(body) ({ body; 1; })
+#endif
+
 /* The text within one that reads, so that all of the call runs. `with`: the argument beside it. */
 #define WIFI "\4\0\0\0wifi\1\0\0\0x\2\0\0\0\4\0\0\0ssid\1\0\0\0h\10\0\0\0password\24\0\0\0"
 #define CARD "\4\0\0\0card\0\0\0\0\1\0\0\0\6\0\0\0number\23\0\0\0"
@@ -92,7 +109,7 @@ static int within(int w, int op, Found *r) {
     free(mine); return there;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     static const char *allowed[] = {
 #include "residue_calls_allowed.h"
         NULL };
@@ -100,9 +117,21 @@ int main(void) {
     out = calloc(1, ROOM); setvbuf(stdout, NULL, _IONBF, 0);
     for (int k = 0; k < KINDS; k++) { len[k] = strlen(plain_[k]); memcpy(want[k], plain_[k], len[k]); }
     for (int k = 0; k < KINDS; k++) { Found f = look(k); if (f.off || f.on) { printf("text %d is there before anything\n", k); return 1; } }
+#ifndef _WIN32
+    shared = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+#else
+    shared = calloc(1, 4096);
+#endif
+    told = (int *)(shared + 1);
     for (int op = 0; op < (int)OPS; op++) for (int arg = 0; arg < FN[op].slices; arg++) {
-        Found worst = {0, 0}; calls++;
-        for (int k = 0; k < KINDS; k++) for (int set = 0; set < 2 * SETS; set++) one(op, arg, k, set, &worst);
+        if (argc > 1 && strcmp(argv[1], FN[op].name)) continue;
+        *shared = (Found){0, 0}; calls++; int ended = 1;
+#ifndef _WIN32
+        for (int k = 0; k < KINDS; k++) for (int set = 0; set < 2 * SETS; set++) ended &= ALONE(one(op, arg, k, set, shared));
+#endif
+        ended &= ALONE(for (int k = 0; k < KINDS; k++) for (int set = 0; set < 2 * SETS; set++) one(op, arg, k, set, shared));
+        Found worst = *shared;
+        if (!ended) { printf("  %s %d: a process did not end as it should\n", FN[op].name, arg); bad = 1; }
         if (!worst.off && !worst.on) continue;
         char name[96]; snprintf(name, sizeof name, "%s %d", FN[op].name, arg); int ok = 0;
         for (int i = 0; allowed[i]; i++) ok |= !strcmp(allowed[i], name);
@@ -110,8 +139,10 @@ int main(void) {
     }
     for (int w = 0; w < (int)(sizeof WITHIN / sizeof *WITHIN); w++) {
         int op = 0; while (op < (int)OPS && strcmp(FN[op].name, WITHIN[w].call)) op++;
-        Found r = {0, 0};
-        if (op == OPS || !within(w, op, &r)) { printf("  %s: did not read it\n", WITHIN[w].call); bad = 1; continue; }
+        if (argc > 1 && strcmp(argv[1], WITHIN[w].call)) continue;
+        *shared = (Found){0, 0}; *told = 0;
+        int ended = op < (int)OPS && ALONE(*told = within(w, op, shared)); Found r = *shared;
+        if (!ended || !*told) { printf("  %s: did not read it\n", WITHIN[w].call); bad = 1; continue; }
         if (r.off > 0 || r.on > 0) { printf("  %-52s %d off, %d on   NOT ALLOWED\n", WITHIN[w].call, r.off, r.on); bad = 1; }
     }
     printf("%d arguments of %d calls, %d left something\n", calls, (int)OPS, left);
