@@ -22,7 +22,7 @@ let asks = 0
 function ask(to, call, args, move = []) {
   return new Promise((done, not) => { const n = ++asks; asked.set(n, [done, not]); worker.postMessage({ n, to, call, args }, move) })
 }
-const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'chose', 'lock', 'act', 'told', 'anew']
+const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew']
 /// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
 function remote(key) {
   const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
@@ -50,7 +50,7 @@ function fresh(id) {
 async function open() {
   const mine = ++run
   try {
-    worker ||= new Worker('worker.js?v=172e8695', { type: 'module' })
+    worker ||= new Worker('worker.js?v=07aa777e', { type: 'module' })
     worker.onerror = e => { worker = null; for (const [, not] of asked.values()) not(Error(e.message || 'the worker could not start')); asked.clear() }
     worker.onmessage = ({ data: m }) => {
       const d = all[m.key]
@@ -192,13 +192,19 @@ function hands(d) {
     if (e.button || !e.isPrimary) return
     e.preventDefault()
     screen.setPointerCapture(e.pointerId)
-    down = { at: at(e), y: e.clientY, touch: e.pointerType !== 'mouse' }
+    down = { at: at(e), y: e.clientY, touch: e.pointerType !== 'mouse', clientX: e.clientX, clientY: e.clientY }
     scrolling = false
     d.point(EV.move, ...down.at)
     d.point(EV.down, ...down.at)
   }
   screen.onpointermove = e => {
     const p = at(e)
+    // A phone that can be held up to a code is taken in the hand by its screen too: the press on it is let go of.
+    if (down && liftable(d) && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 12) {
+      const start = down
+      down = null; d.step(EV.blur); screen.releasePointerCapture(e.pointerId); lift(d, e, start)
+      return
+    }
     // A finger that moves scrolls; a mouse that moves drags.
     if (down?.touch) {
       const dy = e.clientY - down.y
@@ -360,21 +366,70 @@ function stock() {
   }))
   if (at) $('shelf').querySelector(`[data-give="${at}"]`)?.focus()
 }
-const file = async f => ({ name: f.name, type: f.type || TYPES[f.name.split('.').pop().toLowerCase()] || '', bytes: await f.arrayBuffer() })
-// From the shelf, or a file of the visitor's own: read here, given to the app in this page, and sent nowhere.
+const MOST = 64 << 20
+const file = async (f, path = f.name) => ({ name: f.name, path, type: f.type || TYPES[f.name.split('.').pop().toLowerCase()] || '', bytes: await f.arrayBuffer() })
+/// The files of a folder that was dropped, each with its path in it; the app leaves out more than 200 itself.
+async function within(entry, at, out) {
+  if (out.length > 200 || entry.name.startsWith('.')) return
+  if (entry.isFile) { out.push([await new Promise((y, n) => entry.file(y, n)), at + entry.name]); return }
+  const r = entry.createReader()
+  for (let some; (some = await new Promise((y, n) => r.readEntries(y, n))).length;) for (const e of some) await within(e, at + entry.name + '/', out)
+}
+/// The device under a point, or the one it lies next to: a drop on the frame, or a little beside it, is meant for that one.
+function nearest(x, y) {
+  let best = null, far = 48
+  for (const id in all) {
+    const r = all[id].box.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))
+    if (r.width && d < far) { far = d; best = all[id] }
+  }
+  return best
+}
+let over = null
+/// What is held is over `d`, or over none: the page marks the device, and the app shows what it shows of it.
+function hover(d, e) {
+  if (over && over !== d) { over.box.classList.remove('over'); if (all[over.key] === over && over.key !== 'watch') over.files(1, 0, 0) }
+  if (d && over !== d) d.box.classList.add('over')
+  if (d && d.key !== 'watch' && !dragged && (over !== d || e.timeStamp - (d.overAt || 0) > 200)) { d.overAt = e.timeStamp; d.files(0, ...spot(d, e)) }
+  over = d
+}
+const spot = (d, e) => { const r = d.screen.getBoundingClientRect(), c = (v, m) => Math.min(Math.max(v, 1), m - 1); return [c((e.clientX - r.left) * d.width / r.width, d.width), c((e.clientY - r.top) * d.height / r.height, d.height)] }
+// From the shelf, or files of the visitor's own: read here, given to the app in this page, and sent nowhere.
 addEventListener('dragover', e => {
   e.preventDefault()
-  const box = e.target.closest?.('.device'), d = box && all[box.id], ok = d && box.id !== 'watch' && (!dragged || takes(d, dragged))
-  e.dataTransfer.dropEffect = ok ? 'copy' : 'none'
-  for (const x of document.querySelectorAll('.device')) x.classList.toggle('over', x === box && !!ok)
+  // A drag from the shelf that never told its end is over once a file from outside comes.
+  if (e.dataTransfer.types.includes('Files')) dragged = null
+  const d = nearest(e.clientX, e.clientY)
+  e.dataTransfer.dropEffect = d && d.key !== 'watch' ? 'copy' : 'none'
+  hover(d, e)
 })
+addEventListener('dragleave', e => { if (!e.relatedTarget) hover(null) })
 addEventListener('drop', async e => {
   e.preventDefault()
-  for (const x of document.querySelectorAll('.over')) x.classList.remove('over')
-  const box = e.target.closest?.('.device'), d = box && all[box.id], own = e.dataTransfer.files[0], x = dragged || (own && await file(own))
-  if (!d || !x || box.id === 'watch') return
-  if (takes(d, x)) give(d, x); else note(d, 'It takes no such file here', 1800)
+  const d = nearest(e.clientX, e.clientY), x = dragged, at = d && spot(d, e), items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean), plain = [...e.dataTransfer.files]
+  dragged = null; hover(null); soon()
+  if (!d) { tell('Drop it on a device'); return }
+  if (d.key === 'watch') { note(d, 'It takes no files', 1800); return }
+  if (x) { if (takes(d, x)) give(d, x); else land(d, [{ ...x, path: x.name }], at); return }
+  try {
+    const found = []
+    if (items.length) for (const i of items) await within(i, '', found); else for (const f of plain) found.push([f, f.name])
+    if (!found.length) { note(d, 'That holds no file', 1800); return }
+    if (found.some(([f]) => f.size > MOST)) { note(d, 'Too large for the demo', 1800); return }
+    const got = await Promise.all(found.map(([f, path]) => file(f, path)))
+    if (all[d.key] === d) land(d, got, at)
+  } catch (x) { console.info('drop:', x.message); note(d, 'The browser could not read it', 1800) }
 })
+/// Where the app reads a picture it goes that way; anything else is a file for the vault, as on a Mac.
+function land(d, got, at) {
+  front(d.key)
+  const one = got.length === 1 && got[0]
+  if (d.wants) { if (one && takes(d, one)) { give(d, one); return } note(d, 'It asks for ' + ASKS[d.wants], 1800); return }
+  if (one && pictured(one) && ['scanning', 'keyopen', 'checkkey', 'emergencypicture'].includes(d.said.screen)) { give(d, one); return }
+  tell(`${got.length === 1 ? got[0].name : got.length + ' files'} dropped on ${low(d)}`)
+  // A folder is one thing to the app: it goes by the folder's path.
+  const roots = [...new Set(got.map(g => '/dropped/' + g.path.split('/')[0]))]
+  return d.files(2, ...at, got.map(g => ['/dropped/' + g.path, g.bytes]), roots)
+}
 /// The panel a device has open, as a Mac shows its own: here under the device.
 function choosers() {
   for (const d of apps()) {
@@ -429,19 +484,29 @@ async function hold([shows, reads]) {
 }
 const held = (s, d) => hold([s, d]).catch(e => { if (e.message !== 'restarted') note(d, 'That did not go through', 1800) })
 
-for (const id of ['phone', 'phone2']) $(id).onpointerdown = e => {
-  const box = $(id), d = all[id]
-  if (!codeFor(d) || e.target.closest('.screen, .under')) return
-  e.preventDefault()
-  const from = [e.clientX, e.clientY]
-  box.setPointerCapture(e.pointerId); box.classList.add('held')
-  box.onpointermove = m => { box.style.transform = `translate(${m.clientX - from[0]}px,${m.clientY - from[1]}px) rotate(-2deg)` }
-  box.onpointerup = box.onpointercancel = () => {
-    const s = codeFor(d), a = s?.box.getBoundingClientRect(), b = box.getBoundingClientRect()
-    box.onpointermove = box.onpointerup = box.onpointercancel = null
+/// The two for whom `d` over `to` means something: who shows a code, and who reads it. The phone may be either.
+const pairOf = (d, to) => !d || !to || d === to ? null : codeFor(d) === to ? [to, d] : codeFor(to) === d ? [d, to] : null
+const liftable = d => d && d.key !== 'laptop' && !small.matches && !busy && apps().some(to => pairOf(d, to))
+/// A phone in the hand: it follows the pointer, and over another device it is held up to it.
+function lift(d, e, start = e) {
+  const box = d.box, over = () => { const b = box.getBoundingClientRect(); return apps().find(to => { const a = to.box.getBoundingClientRect(); return pairOf(d, to) && b.left < a.right - 40 && b.right > a.left + 40 && b.top < a.bottom - 40 && b.bottom > a.top + 40 }) }
+  const move = m => { box.style.transform = `translate(${m.clientX - start.clientX}px,${m.clientY - start.clientY}px) rotate(-2deg)`; const to = over(); for (const x of apps()) x.box.classList.toggle('over', x === to) }
+  const end = m => {
+    const to = m.type === 'pointerup' && over()
+    for (const n of ['pointermove', 'pointerup', 'pointercancel']) removeEventListener(n, n === 'pointermove' ? move : end, true)
+    for (const x of apps()) x.box.classList.remove('over')
     box.classList.remove('held'); box.style.transform = ''
-    if (s && all[id] === d && b.left < a.right - 60 && b.right > a.left + 60 && b.top < a.bottom - 60 && b.bottom > a.top + 60) held(s, d)
+    const pair = to && all[d.key] === d && pairOf(d, to)
+    if (pair) held(...pair); else if (m.type === 'pointerup' && Math.hypot(m.clientX - start.clientX, m.clientY - start.clientY) > 20) note(d, 'Hold it over the other device', 1600)
   }
+  box.classList.add('held')
+  addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true)
+  if (start !== e) move(e)
+}
+for (const id of ['phone', 'phone2']) $(id).onpointerdown = e => {
+  if (e.button || !e.isPrimary || !liftable(all[id]) || e.target.closest('.screen, .under')) return
+  e.preventDefault()
+  lift(all[id], e)
 }
 
 function camera() {
@@ -460,7 +525,7 @@ function camera() {
       under(d).append(b)
     } else if (!s) had?.remove()
     else if (had.textContent !== text) had.textContent = text
-    if (d.key !== 'laptop') d.box.classList.toggle('lift', !!s)
+    if (d.key !== 'laptop') d.box.classList.toggle('lift', !!liftable(d))
   }
 }
 
@@ -507,7 +572,7 @@ const STEPS = [
   { title: 'Make a vault', at: 'laptop', say: 'On the laptop press <b>Add vault</b>, then <b>This computer, a phone and an emergency key</b>, and give it a name.',
     done: s => s.vault || all.laptop.code,
     async show(l) { await press(l, 'Add vault'); await press(l, 'This computer, a phone'); await write(l, 'Vault name', 'Demo'); await write(l, 'Vault name again', 'Demo'); await press(l, 'Create vault'); await until(() => l.code) } },
-  { title: 'Add the phone', at: 'phone', say: 'The laptop shows a code. Hold the phone up to it: drag the phone by its edge onto the laptop, or press the button on it.',
+  { title: 'Add the phone', at: 'phone', say: 'The laptop shows a code. Hold the phone up to it: drag the phone onto the laptop, or press the button on it.',
     done: s => s.both,
     async show(l, p) { await until(() => l.code); await hold([l, p]); await until(() => seen.both) } },
   { title: 'Keep an emergency key', at: 'laptop', say: 'It opens the vault with one device, if the other is lost. Make one here, as a <b>QR code</b> or a <b>Picture</b>. <b>Save to Files</b> downloads it and puts it on the shelf below; <b>Choose image</b> gives it back for the check. Or press <b>Saved on my other device</b> on both to skip it.',
@@ -679,6 +744,7 @@ $('restart').onclick = () => {
   asked.clear()
   for (const id in all) clear(all[id])
   for (const x of shelf) URL.revokeObjectURL(x.url)
+  dragged = null; hover(null)
   shelf = []; stock()
   all = {}; busy = false; moving = false; tabs(); $('more').hidden = $('morephone').hidden = $('ghost').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'

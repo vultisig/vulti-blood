@@ -5,7 +5,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 W=${1:?the workspace folder}; how=${2:---release}
-if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then "$here/../blood/ui_app/workspace.sh" "$W"; fi
+if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then "$here/../blood/ui_app/workspace.sh" "$W"; git -C "$here" log -1 --format=%h -- ../blood/ui_app > "$W/app-commit"; fi
 rm -rf "$W/page" "$W/app/web"
 cp -R "$here/blood/page" "$W/page"
 cp -R "$here/blood/web" "$W/app/web"
@@ -33,4 +33,4 @@ rm -rf "$W/hiding"; mkdir -p "$W/hiding/hide"; cp "$here"/blood/hide/*.blood "$W
 echo 'Workspace { members: ["hide"] }' > "$W/hiding/workspace.blood"
 (cd "$W/hiding" && blood build hide --target wasm32-unknown-unknown --emit cdylib --release --opt 3 -o "$W/hide.wasm")
 ls -l "$W/demo.wasm" "$W/hide.wasm"
-[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "$here/page/"; python3 "$here/stamp.py" "$(git -C "$here" log -1 --format=%h -- ../blood/ui_app)"; }
+[ "$how" = --dev ] || { cp "$W/demo.wasm" "$W/hide.wasm" "$here/page/"; python3 "$here/stamp.py" "$(cat "$W/app-commit")"; }
