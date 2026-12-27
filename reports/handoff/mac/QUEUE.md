@@ -1727,6 +1727,15 @@ with heights, widths or wraps from the Mac's fonts (`measures_tests`, `own_keys_
 `screens/menus.blood`. Open: the empty Secret key form's Save (Swift enabled, ours disabled); Password health 6 for
 the Swift's 5 (likely the test vault's dates); input states' reds not measured (Swift pictures of them are amber).
 
+**A bundle for the owner from the look branch** (Mac, 28 Dec): `ui/parity-bundle-mac.md` and three pictures. Branch
+`2d29ce84` and main `e86c8f17` merge without conflict (in a scratch clone only); the pin after the merge is
+`e7ba34a6`. Fast tests 559 run, 1 failed (the known `d_doors_tests` one); walks 489 well, 0 not. Bundle 16,958,767
+bytes, program 16,336,720, signed as before, verifies, not started. The branch changes no stored format, folder,
+keychain name or settings key (by reading; a made-up vault written by entry 90's program opens with all 4 entries).
+**One visible fault, not mended: while Settings is open the list behind it is drawn wider (704 pt becomes 860):
+`App.column` in `state.blood` takes the sheet's width and the list behind uses the same measure**; the branch's own
+`parity-mac-2/settings-light.png` shows it; main has the same function (main not pictured).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
