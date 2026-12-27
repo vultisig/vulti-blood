@@ -778,6 +778,15 @@ on were mended on Linux only: `vultisig/blood` `vulti/ui-system` at `a350b25c` (
 click; files let go at once over the list; a drop while a sheet or a banner is up. The key's picture or a code dragged
 OUT (127) is not in the app yet.
 
+**80. Render's mends for your eight points (2026-12-27).** `vultisig/blood` `vulti/ui-motion` at `4c2c2f58` (on
+d07d9792; never compiled on a Mac). The rerun list is `reports/handoff/mac/ui/render.md` 5i, six short points; 1, 2
+and 3 matter most: late frames in `sheet` and `lock` (a second frame now follows the first at once); the first letter
+after a rest with `BLOOD_UI_REST=tx` and `=keep`, to tell where the time goes; the swipe back, where a page with an
+opaque ground must stay opaque. Then the covered double arc (if still 8 of 8 it is taken out), a frame without a
+drawable, `glyph_budget`. Note: `vulti/ui-all` is now `a350b25c` (d07d9792 plus the drag mends, entry 79); 4c2c2f58
+is beside it, not in it. Also a11y's `settable.swift` once more when its new hash is named: Name and the note yes,
+Password no.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
