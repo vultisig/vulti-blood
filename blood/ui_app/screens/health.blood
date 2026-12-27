@@ -68,6 +68,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.rule(mut v, "r", c)
                 plain_row(mut v, "agent", s.t("With an agent"), s.words.with("About {0}, mostly unattended", [app.b.duration(s.words, p.change * app.b.BY_AGENT)]), c)
             }
+            app.system.draw_setup(s, mut v, c)
         }
     }
 }
