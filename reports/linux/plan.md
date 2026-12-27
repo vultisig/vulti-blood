@@ -6,12 +6,13 @@
 
 | Check, all in `checks/linux/` | Result |
 |---|---|
-| `vault.py`: a vault made and used by hand | X11 20 scene checks and Wayland 21, all pass; 6 of 6 of one scene from the installed package |
+| `vault.py`: a vault made and used by hand | 21 of 21 on each of X11 and Wayland; 6 of 6 of one scene from the installed package |
 | `once.py`: one app for an account, links handed over | 10 of 10, X11 |
 | `reminder.py`: the daily reminder | 11 of 11, X11 |
 | `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11. "Started by a browser" is only tried where no browser started it |
 | `host.py`: the toolkit's window: secret copies, drops, idle time | 27 of 27 on each of X11 and Wayland (there with sanitizers) |
 | `a11y.py`: screen readers | 25 of 25; 11 of 11 copies broken on purpose are seen |
+| The toolkit's own `linux_shell_tests` | 57 of 58; the one that fails does so on `vulti/ui-all` 93b6799b too |
 | `services.py`: keyring, session, notices, portal | 33 of 33, by an earlier build |
 | `package-deb.sh`, `package-rpm.sh` | 14 of 14 and 10 of 10. The .rpm by rpm on Ubuntu, without its dependencies: Fedora's servers are out of this machine's reach |
 
