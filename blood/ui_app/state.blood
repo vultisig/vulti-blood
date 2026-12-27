@@ -344,6 +344,8 @@ pub struct App {
     openings: u64 = 0
     /// The version of the vault the quick store is of.
     quick_of: u64 = 0
+    /// What it was made of (`app.quick.made_of`).
+    quick_had: Vec<u8> = []
     /// Since when it is being made.
     quick_at: u64 = 0
 
@@ -550,6 +552,8 @@ pub fn App.close(mut s: App) {
     s.let_go(s.memo)
     s.memo = 0
     s.quick_of = 0
+    s.quick_had.zeroize()
+    s.quick_had = []
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None
@@ -1253,7 +1257,7 @@ fn edit(mut s: App) {
     if e.item is .Some(it) {
         let kinds = item.KINDS
         if item.kind(kinds, it.kind) is .Some(k) {
-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let _ = s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
+            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
         }
         s.fields[SITE].set(it.title)
         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }

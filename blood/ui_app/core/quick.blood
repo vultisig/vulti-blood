@@ -84,7 +84,21 @@ pub fn memo(unlocked: u64) -> u64 needs { app.device.Disk, app.device.Keys } fai
 }
 
 /// What a rebuild needs, on its own: it goes to another thread. SECRET: `wipe` it.
-pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8 }
+/// `had`: what the store on the disk was made of (`made_of`), as this open vault made it last; empty: it is not known.
+pub struct Work { entries: std.bytes.Bytes, decoy: std.bytes.Bytes, recent: std.bytes.Bytes, memo: u64, unlocked: u64, me: u8, had: Vec<u8> = [] }
+
+/// All that the two stores are made of, as one number: the logins, what the decoy shows, and which are marked as Recent, in no order. A login that is
+/// opened again changes none of it, and then no store is made (`orderStale`, UnlockedDevice.swift:576). SECRET: kept in memory, as long as the vault is open.
+fn made_of(w: Work) -> Vec<u8> fails { app.call.Fault } {
+    let i = mac.wire.In.new(w.recent)
+    let marks = i.texts() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "recent" } }
+    marks.sort()
+    let b = std.bytes.Bytes.new()
+    for x in [std.crypto.sha256(w.entries), std.crypto.sha256(w.decoy)] { b.push_bytes(x) }
+    mac.wire.put_texts(mut b, marks)
+    b.push_byte(w.me)
+    std.crypto.sha256(b).to_vec()
+}
 
 pub fn Work.wipe(mut w: Work) { w.entries.zeroize(); w.decoy.zeroize() }
 
@@ -111,9 +125,13 @@ fn decoy_of(o: app.session.Open) -> std.bytes.Bytes {
     app.backup.framed(all)
 }
 
+fn there(file: str) -> bool needs { app.device.Disk } { app.device.Disk.read(file).is_some() }
+
 /// Writes the store (`QuickTier.rebuild`): one use of the key for each new site. The vault may
-/// be locked meanwhile: its objects are gone then, and nothing is written.
-pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+/// be locked meanwhile: its objects are gone then, and nothing is written. What it is made of, for the next one's `had`.
+pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    let now = made_of(w)?
+    if now == w.had && there(STORE) && there(DECOY) { return now }
     // This device's half of each code (UnlockedDevice.swift 161): of a whole one the core would keep nothing. One kept on one device stays whole.
     let halves = app.call.checked(w.entries.len() + 1024, |mut out| mac.activity.vb_mac_unlocked_vault_code_pieces(w.unlocked, w.entries, w.me.to_u64(), mut out))?
     defer halves.zeroize()
@@ -122,7 +140,8 @@ pub fn rebuild(w: Work) needs { app.device.Disk, app.device.Keys, key_shares.Vc 
     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
     if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
     // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
-    try { decoy_store(w, kept)? } catch { _ => () }
+    // Then it is not known what the two were made of, and the next change makes both.
+    try { decoy_store(w, kept)?; now } catch { _ => [] }
 }
 
 /// Its sites are the vault's own, so the key is not asked again: but after a store is made a memo has the answers of that

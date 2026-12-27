@@ -111,15 +111,15 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
         w.settle()
         let id = ""
         for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
-        assert !id.is_empty() && rounds(said) == (1, 1)
+        assert !id.is_empty() && three(said) == (1, 1, 1)
         // Its use is in the vault, for the other devices.
         let used = false
         for u in w.s.open.contents.last_used { if u.0 == id { used = true } }
         assert used
         w.send(.Open { id: id.clone() })
         w.settle()
-        // Within the hour nothing of it is new to the others; here it is no newer either.
-        assert rounds(said) == (0, 0)
+        // Within the hour nothing of it is new to the others, and Get's store would be the same.
+        assert three(said) == (0, 0, 0)
         // One that was not used today: its use is a round, and Get's store is made once, after it.
         for e in w.s.open.contents.entries { if e.host == "amber.example" { w.s.path = []; w.send(.Open { id: e.id.clone() }); break } }
         w.settle()

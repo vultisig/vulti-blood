@@ -486,7 +486,8 @@ fn open(vault: u64, share: u64, theirs: [u8]) -> u64 needs { key_shares.Vc } fai
 pub fn Setup.take(mut s: Setup, now: u64) -> bool needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     if s.step == .Done || s.step == .Off { return false }
     for i in 0..s.sides.len() {
-        let came = s.sides[i].1.ch.next()?
+        let guest = !s.host && !s.two
+        let came = s.sides[i].1.next(guest && (s.step == .Peer || s.step == .Shares), guest && (s.step == .Assigned || s.step == .Roster || s.step == .Dealings))?
         let .Some(got) = move came else { continue }
         let m = move got
         defer m.wipe()

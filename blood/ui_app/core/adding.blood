@@ -749,7 +749,8 @@ pub fn Adding.take(mut a: Adding, now: u64) -> bool needs { app.device.Disk, app
     if a.step == .Done || a.step == .Off { return false }
     if a.step == .OtherSaves { return a.wait_for_other(now)? }
     for i in 0..a.sides.len() {
-        let came = a.sides[i].ch.next()?
+        let guest = a.role != .Host && !a.keyed
+        let came = a.sides[i].next(guest && (a.step == .Peer || a.step == .Pieces), guest && (a.step == .Assigned || a.step == .Roster || a.step == .Dealings))?
         let .Some(got) = move came else { continue }
         let m = move got
         defer m.wipe()

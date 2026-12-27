@@ -14,6 +14,24 @@ pub struct Side {
     name: str = ""
     /// The other device's identity, once the session is open.
     pin: Vec<u8> = []
+    /// What the other guest said, passed on before this one had what the host itself says first.
+    early: Vec<app.link.In> = []
+}
+
+/// The most of it that is kept: the two guests say four things to each other.
+const EARLY: u64 = 4
+
+/// The next message, for a guest beside another one. The hosts send a roster and the dealings to both guests, and pass on what one says to the other; the
+/// Kotlin apps' may pass on what a quick guest says before the slower one has them. `hears`: this step takes such a message; `waits`: it does not, and what
+/// comes is kept, as the Swift guest's mailbox does. Neither: it is the caller's to refuse.
+pub fn Side.next(mut s: Side, hears: bool, waits: bool) -> Option<app.link.In> needs { app.link.Link } fails { app.call.Fault } {
+    if hears && !s.early.is_empty() { return .Some(s.early.remove(0) ?? { return .None }) }
+    loop {
+        let came = s.ch.next()?
+        let .Some(m) = move came else { return .None }
+        if !waits || m.t() != "relay" || s.early.len() >= EARLY { return .Some(move m) }
+        s.early.push(move m)
+    }
 }
 
 pub fn Side.open(s: Side) -> bool { s.ch.session != 0 }
@@ -24,6 +42,7 @@ pub fn Side.end(mut s: Side) {
     std.text.zeroize(mut s.qr)
     std.text.zeroize(mut s.bare)
     std.text.zeroize(mut s.name)
+    for m in mut s.early { m.wipe() }
     s = Side {}
 }
 

@@ -265,7 +265,7 @@ activity: a line beside the window is lost~app/saves.blood~s/if !notes.is_empty(
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
-listed: the system's list is never made~app/jobs.blood~s/=> s.ask(.App, move list, .System { wanted: .Nothing }),/=> app.host.spent(move list),/~the system's list is made
+listed: the system's list is never made~app/jobs.blood~s/s.ask(.App, move list, .System { wanted: .Nothing }) }/app.host.spent(move list) }/~the system's list is made
 listed: a deleted vault stays listed~app/work.blood~s/; s.ask(.App, .ListClear, .System { wanted: .Nothing }) }/ }/~the system's list is made
 listed: a site's logins are one already~app/core/fill.blood~s/for l in move code_logins(entries) {/for l in move listed_codes(entries, []) {/~the system's list is made
 help: it is never fetched~app/screens/d_docs.blood~s/^    s.ask(.App, .Fetch .*$//~the help's file

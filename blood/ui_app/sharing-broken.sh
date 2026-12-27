@@ -271,6 +271,10 @@ round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done
 round: the box is newer than the slots~app/core/session.blood~s/^    app.places.even()$//~after any unlock
 soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
 round: a new vault and its decoy apart~app/core/keys.blood~s/let _ = a.stored.saved_with(.Some(d.sealed()?))?/a.stored.save()?; d.save()?/~a new vault and its decoy
+setup: what comes before the roster is refused~app/core/pair.blood~s/^        if !waits || .*$/        return .Some(move m)/~a host that passes on
+setup: what came before the roster is forgotten~app/core/pair.blood~s/^    if hears \&\& !s.early.is_empty() { .*$//~a host that passes on
+get: its store is made again for nothing~app/core/quick.blood~s/if now == w.had \&\& there(STORE) \&\& there(DECOY)/if false/~a new login is one round
+get: what changed is not in its store~app/core/quick.blood~s/if now == w.had \&\& there(STORE) \&\& there(DECOY)/if !w.had.is_empty()/~a new login is one round
 scan: export asks once it is locked~app/screens/d_export.blood~s/^    s.ask_to_scan("export")$//~Export and Add device say it
 scan: Add device asks once it is locked~app/screens/adding.blood~s/^    s.ask_to_scan("add")$//~Export and Add device say it
 scan: an ask before its code ends at once~app/screens/scan_asks.blood~s/^    if !s.items.scans.ahead.is_empty() .*$//~Export and Add device say it
