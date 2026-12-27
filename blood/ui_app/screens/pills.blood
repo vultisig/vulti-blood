@@ -19,13 +19,13 @@ fn App.pill_ids(s: App) -> Vec<str> {
 fn App.pill_on(s: App, which: u8) -> bool { !s.sharing.with_me_on && s.pill == which }
 
 /// The decoy's own line, in the pills' box with a line over it: how what is listed here is got while locked.
-fn App.decoy_line_high(s: App) -> f32 { if s.items.files || !s.pill_on(app.listing.DECOY) { 0.0 } else { 1.0 + 20.0 + 13.0 * (((v_wide(s.t(DECOY_GET))) / std.num.max(s.column() - 20.0, 60.0)).to_u64() + 1).to_f32() } }
+fn App.decoy_line_high(s: App) -> f32 { if s.items.files || !s.pill_on(app.listing.DECOY) { 0.0 } else { 1.0 + 22.5 + 13.0 * (((v_wide(s.t(DECOY_GET))) / std.num.max(s.column() - 20.0, 60.0)).to_u64() + 1).to_f32() } }
 /// About how wide a text of the small size is.
 fn v_wide(text: str) -> f32 { text.char_count().to_f32() * 4.95 }
 fn draw_decoy_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.files || !s.pill_on(app.listing.DECOY) { return }
     v.rect("rule", ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } })
-    v.col("get", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", s.t(DECOY_GET), app.look.SMALL, c.dim) }
+    v.col("get", ui.Box { pad: ui.Insets { left: 0.0, top: 11.0, right: 0.0, bottom: 11.5 } }) { mut v => app.look.wrap(mut v, "t", s.t(DECOY_GET), app.look.SMALL, c.dim) }
 }
 
 /// How high what stands under it is.

@@ -114,7 +114,7 @@ fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
-            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 16.5, 2u8, c.on_primary) }
+            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center, pad: ui.Insets { left: 1.0, top: 2.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol_as(mut v, "s", "plus", 16.0, 2u8, c.on_primary) }
         }
     }
 }
@@ -302,8 +302,8 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             if count > 0 { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_SEMIBOLD, c.dim) }
         },
         .Group { key, name, count, folded } => pressed_row(mut v, i, true, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }, { mut v =>
-            v.row("in", ui.Box { h: .Fill, gap: 6.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-                app.look.symbol_as(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, 2u8, c.word)
+            v.row("in", ui.Box { h: .Fill, gap: 5.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
+                v.row("mark", ui.Box { w: .Fixed { pt: 9.0 }, h: .Hug, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, 2u8, c.word) }
                 app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.column() - 80.0), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
