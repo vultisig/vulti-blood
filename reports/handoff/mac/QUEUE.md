@@ -1674,6 +1674,27 @@ C2, C1 and `minsize` for the app's package: 771,552 more but list steps 1.5 to 5
 D1, the walks' test driver out of the shipped program: 1,469,568 less as linked, built, never started.
 Open for the coordinator and the owner: a constant-time check before the merge; C1 into the compiler; D1.
 
+**101(e), the constant-time check of the size branch** (Mac, 28 Dec; base `9ae045b2`, tip `50fe1aa8`):
+`size-climb-ct-mac.md` and folder (`functions.tsv` with all 165 functions one by one, traces, `apart.diff`).
+**Verdict: SAFE TO MERGE as it is, as far as constant time goes: evidence by reading and tracing, not a proof.** No
+secret-handling function of the tip has a branch, division or table lookup on a secret that the base did not have.
+Differs / gone / new by name: 123 / 18 / 24; of them handling a secret 47 / 10 / 11; JSON a share may pass through
+10 / 2 / 4; picture code 30 / 4 / 3; public data only 36 / 2 / 6. The differences are what is put in line, how far
+loops are unrolled and how copies are made. Read: 68 secret-handling functions, every new branch, division and
+indexed access and what it is computed from. Traced: 24 operations of both linked programs single-stepped with 4
+made-up secrets each (ML-KEM, ML-DSA, P-256, P-384, FROST, share dealing, seal, AES-GCM, TLS, NaCl): data-dependent
+places are in the same functions in both (public-seed sampling, ML-DSA's rejection sampling, the signature's packing);
+102 of 102 paired runs give the same answer. The fork's `ct-test` is a design with no code to run; ctgrind, Valgrind
+and binsec need x86-64 Linux and build each port alone, so they would not see this. Looked worrying, cleared:
+`mlkem.decaps_internal` (branches 6 to 15: hash-state flags and fill length), `seal3.ready_one` (4 to 10: a copy's
+length), `s384.Dealt.release` (0 to 5: the number of shares), `sed.key_share_of` (42 to 50: JSON shape),
+`gcm_open_hw` (accept or refuse after the whole tag is compared). Not constant time in base and tip alike: a share
+written as JSON decimal digits, and the JSON readers. Cause: steps 2 and 3 about equally (63 and 73 functions).
+Building the cryptography apart: no build setting exists; a two-file compiler change (`apart.diff`) makes 884 of 886
+the same between base and tip at +65,664 bytes, but does not bring back today's base code (409 of 777): not advised
+for this merge. NOT judged: picture code (37) and JSON readers (16) branch by branch; cryptography outside the list
+of 896 (`tls`, `wireguard`, `nacl`, `secure`, `emergency`, `pairing`, `quick`: traced or read in part only).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
