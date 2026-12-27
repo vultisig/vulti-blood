@@ -6,7 +6,7 @@ const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
 let machine = null, module = null, helper = null
 
-const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height']
+const STATE = ['flags', 'open', 'entries', 'code', 'vault', 'focus', 'hiding', 'frames', 'ms', 'width', 'height', 'wants', 'ticket']
 const pushed = {}
 /// What the page has to know of a device, and what a screen reader is told of it when the picture is another.
 function push(d) {
@@ -34,7 +34,7 @@ function add(key, name, size, canvas) {
   const d = name ? machine.device(name, canvas, ...size, looks.dark, looks.still) : machine.watch(canvas)
   devs[key] = Object.assign(d, {
     key, soon: 0,
-    onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onaway: (m, w) => away(d, m, w),
+    onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onout: (name, bytes, how) => say('out', { key, name, how, bytes: bytes.buffer }, [bytes.buffer]), onaway: (m, w) => away(d, m, w),
     onstep: () => { d.soon ||= setTimeout(() => push(d), 60) },
   })
 }
@@ -70,7 +70,7 @@ const DO = {
     return { out, frames: all.map((d, i) => d.frames - frames[i]), busy: all.reduce((s, d, i) => s + d.ms - busy[i], 0) / (performance.now() - from) }
   },
 }
-const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'lock', 'act', 'told', 'anew'])
+const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'chose', 'lock', 'act', 'told', 'anew'])
 
 // One after another, in the order they were asked for.
 let line = Promise.resolve()

@@ -54,13 +54,18 @@ pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i
         let i = dev.to_u64()
         // A job runs in a turn of its own, after the frame that says so.
         std.sync.Shared.with_mutex<Queue, ()>(x.kits[i].waiting, |mut q: Queue| q.open = true)
-        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
+        provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), app.device.Scrap(x.kits[i].paper), app.device.Png, app.device.Untouched, Clock, Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files), Bus(x.air, i, x.kits[i].name.clone()) } {
             provide { OneByOne(x.kits[i].waiting) } { x.devs[i].step(x.canvas, now_ns, kind, mods, a, b) }
         }
         x.devs[i].head(mut head)
         if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.next().is_some() || !q.done.is_empty() }) { head[7] = head[7] | 16 }
         // A job for the other worker.
         if std.sync.Shared.with_mutex<Queue, bool>(x.kits[i].waiting, |mut q: Queue| -> bool { q.away().is_some() }) { head[26] = 1 }
+        // An open panel, and what is to be handed to the visitor.
+        let q = std.sync.Shared.with_mutex<Panel, (u32, u32, u32)>(x.kits[i].panel, |mut p: Panel| -> (u32, u32, u32) { if p.asks.is_empty() { (0, 0, p.out.len().to_u32()) } else { (p.asks[0].kind, p.asks[0].ticket.to_u32(), p.out.len().to_u32()) } })
+        head[29] = q.0
+        head[30] = q.1
+        head[31] = q.2
         head[23] = std.sync.Shared.with_mutex<Queue, u32>(x.kits[i].waiting, |mut q: Queue| -> u32 { let n = q.touched; q.touched = 0; n })
     }
     std.hot.box_put<World>(w, move x)
@@ -210,14 +215,48 @@ pub fn vd_scan(w: u64, dev: u32, other: u32) -> u32 {
     }
 }
 
-/// A file that the device saved is dropped on its window.
+/// A picture is dropped on the device's window, as `main.window` hears it.
 @export("vd_drop")
-pub fn vd_drop(w: u64, dev: u32, name: [u8]) -> u32 {
+pub fn vd_drop(w: u64, dev: u32, bytes: [u8]) { on_world(w, ()) { mut x => if dev.to_u64() < x.devs.len() { x.devs[dev.to_u64()].send(.Image { bytes: bytes.to_vec() }) } } }
+
+/// The panel `ticket` of the device: the file that was chosen, or (`chosen` 0) it was closed. 1: it was still open.
+@export("vd_chose")
+pub fn vd_chose(w: u64, dev: u32, ticket: u32, chosen: u32, name: [u8], bytes: [u8]) -> u32 {
     on_world(w, 0u32) { mut x =>
-        let n = std.text.from_utf8_lossy(name)
-        let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(x.kits[dev.to_u64()].files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("saved/$n") })
-        let .Some(bytes) = move b else { return 0 }
-        x.devs[dev.to_u64()].send(.Image { bytes: move bytes })
+        let i = dev.to_u64()
+        if i >= x.kits.len() { return 0 }
+        let a = std.sync.Shared.with_mutex<Panel, Option<ui_shell.jobs.Answer>>(x.kits[i].panel, |mut p: Panel| -> Option<ui_shell.jobs.Answer> {
+            for n in 0..p.asks.len() {
+                if p.asks[n].ticket != ticket.to_u64() { continue }
+                let out = answer_of(p.asks[n], chosen != 0, std.text.from_utf8_lossy(name), bytes)
+                p.asks.retain { x => x.ticket != ticket.to_u64() }
+                return .Some(move out)
+            }
+            .None
+        })
+        let .Some(got) = move a else { return 0 }
+        std.sync.Shared.with_mutex<app.host.Table, ()>(x.kits[i].table, |mut t: app.host.Table| t.came.push((ticket.to_u64(), move got)))
+        1
+    }
+}
+
+/// The next thing the app wrote or shared: `size` gets the lengths of its name and of its bytes, and `Out.how`. 1: it is in `name` and
+/// `out`, and here no more; 0: there is none, or no room for it, and it stays.
+@export("vd_out")
+pub fn vd_out(w: u64, dev: u32, mut size: [u32], mut name: [u8], mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if size.len() < 3 { return 0 }
+        let i = dev.to_u64()
+        let (n, b, how) = std.sync.Shared.with_mutex<Panel, (u64, u64, u32)>(x.kits[i].panel, |mut p: Panel| -> (u64, u64, u32) { if p.out.is_empty() { (0, 0, 0) } else { (p.out[0].name.len(), p.out[0].bytes.len(), p.out[0].how) } })
+        size[0] = n.to_u32()
+        size[1] = b.to_u32()
+        size[2] = how
+        if name.len() < n || out.len() < b { return 0 }
+        let got = std.sync.Shared.with_mutex<Panel, Option<Out>>(x.kits[i].panel, |mut p: Panel| -> Option<Out> { try { .Some(p.out.remove(0)?) } catch { _ => .None } })
+        let .Some(o) = move got else { return 0 }
+        let _ = std.slice.copy_bytes(mut name, o.name)
+        let _ = std.slice.copy_bytes(mut out, o.bytes)
+        o.bytes.zeroize()
         1
     }
 }
@@ -279,7 +318,7 @@ pub fn vd_hide(w: u64, dev: u32, mut size: [u32]) -> u32 {
     let n: u64 = 0
     if move job is .Some(j) {
         let (id, what) = move j
-        let a = provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), Desktop(x.kits[i].table, x.kits[i].files) } { app.run(move what) }
+        let a = provide { page.Page, key_shares.Os, key_shares.System, picture.Libm, picture.Libmf, std.tasks.PoolTasks, std.sys.Random.Live, app.device.Memory(x.kits[i].files), Touched(x.kits[i].keys, x.kits[i].waiting), Desktop(x.kits[i].table, x.kits[i].panel, x.kits[i].files) } { app.run(move what) }
         if move a is .Hidden { picture } {
             let p = move picture
             size[0] = id.to_u32()

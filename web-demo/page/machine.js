@@ -67,7 +67,7 @@ export async function start(module, copy) {
   function device(id, canvas, width, height, dark) {
     const c = canvas.getContext('2d')
     const pictures = new Map()
-    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, away: false }
+    const d = { id, width, height, scale: 1, flags: 0, due: 0, open: false, entries: 0, code: false, vault: false, focus: null, frames: 0, ms: 0, last: 0, onclip: null, onstep: null, ontouch: null, onaway: null, onout: null, away: false, wants: 0, ticket: 0 }
     let alive = true, timer = 0, raf = 0, shown = ''
     const f = { back: dark ? '#120D08' : '#FFF8F4', text: null }
 
@@ -81,6 +81,8 @@ export async function start(module, copy) {
       d.open = !!w[12]; d.entries = w[13]; d.code = !!w[14]; d.vault = !!w[15]
       d.focus = w[16] ? { x: r[17], y: r[18], w: r[19], h: r[20], field: !!w[22], id: BigInt(w[28]) << 32n | BigInt(w[27]) } : null
       if (w[23]) d.ontouch?.()
+      d.wants = w[29]; d.ticket = w[30]
+      const outs = w[31]
       d.hiding = !!w[24]
       if (w[26] && !d.away) { d.away = true; setTimeout(() => d.onaway?.(e.memory.buffer.slice(0), world), 0) }
       // Room first for all of it: asking for more moves the module's memory.
@@ -98,6 +100,7 @@ export async function start(module, copy) {
       mix(f.text)
       for (let left = w[10]; left > 0; left--) picture()
       if (w[11]) { const p = block('clip', w[11]), n = e.vd_clip(world, id, p, w[11]); d.onclip?.(dec.decode(new Uint8Array(e.memory.buffer, p, n)), w[25]); mem().fill(0, p, p + n) }
+      for (let i = 0; i < outs; i++) handOut()
       const key = `${same} ${d.scale} ${pictures.size}`
       if (key !== shown) {
         // The planes are looked at anew: a picture may have moved the memory.
@@ -123,6 +126,16 @@ export async function start(module, copy) {
       pictures.set(no, pic)
       mem().fill(0, p, p + n)
     }
+    /// A file or a text of the app for the visitor: its bytes leave the module here.
+    function handOut() {
+      const s = block('size', 12), at = (p, n) => new Uint8Array(e.memory.buffer, p, n)
+      e.vd_out(world, id, s, 3, 0, 0, 0, 0)
+      const [a, b] = new Uint32Array(e.memory.buffer, s, 2), p = block('name', a || 1), q = block('file', b || 1)
+      if (!e.vd_out(world, id, block('size', 12), 3, p, a, q, b)) return
+      const how = new Uint32Array(e.memory.buffer, block('size', 12), 3)[2]
+      d.onout?.(dec.decode(at(p, a)), at(q, b).slice(), how)
+      mem().fill(0, q, q + b)
+    }
     /// When to look again: for the next frame of a motion; after one frame for work that waits; for a message of another
     /// device some times a second; for a code that ticks; and else not at all.
     function plan() {
@@ -147,7 +160,13 @@ export async function start(module, copy) {
       point(kind, x, y) { step(kind, 0, Math.round(x * 16), Math.round(y * 16)) },
       type(text) { const [p, n] = give('typed', text); e.vd_type(world, id, p, n); mem().fill(0, p, p + n); step() },
       scan(other) { const ok = e.vd_scan(world, id, other); step(); return !!ok },
-      drop(name) { const [p, n] = give('name', name), ok = e.vd_drop(world, id, p, n); step(); return !!ok },
+      drop(bytes) { const n = bytes.byteLength, p = block('file', n || 1); mem().set(new Uint8Array(bytes), p); e.vd_drop(world, id, p, n); mem().fill(0, p, p + n); step() },
+      chose(ticket, name, bytes) {
+        const n = bytes ? bytes.byteLength : 0, p = block('file', n || 1), [q, m] = give('name', name || '')
+        if (n) mem().set(new Uint8Array(bytes), p)
+        const ok = e.vd_chose(world, id, ticket, bytes ? 1 : 0, q, m, p, n)
+        mem().fill(0, p, p + n); step(); return !!ok
+      },
       lock() { e.vd_lock(world, id); step() },
       act(node, focus) { e.vd_act(world, id, node, 2); step(); e.vd_act(world, id, node, focus ? 1 : 0); step() },
       /// The screen's name, and what a screen reader is told of it.

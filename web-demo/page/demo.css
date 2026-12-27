@@ -53,6 +53,21 @@ figcaption em { font-style: normal; border: 1px solid var(--line); border-radius
 button.note { background: var(--gold); color: var(--bg); }
 .note svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .point { box-shadow: 0 0 0 3px var(--gold); border-radius: 16px; }
+#shelf { max-width: 1000px; margin: 18px auto 4px; border: 1px solid var(--line); background: var(--panel); border-radius: 14px; padding: 12px 18px; }
+#shelf h2 { font-size: 16px; }
+#shelf > p { color: var(--muted); font-size: 13px; }
+#shelf ul { list-style: none; padding: 0; }
+#shelf li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 10px; cursor: grab; }
+#shelf img, .file { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
+.file { display: grid; place-items: center; font-size: 11px; color: #6b5f50; }
+#shelf .what { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+#shelf .what small { display: block; font-weight: 400; color: var(--muted); }
+#shelf a, #shelf li button, .chooser button { font: inherit; font-weight: 600; font-size: 14px; min-height: 38px; padding: 8px 14px; border-radius: 9px; border: 1px solid var(--line); background: none; color: var(--gold); text-decoration: none; }
+#shelf li button { background: var(--gold); color: var(--bg); }
+#shelf a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chooser { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); bottom: 0; translate: 0 100%; margin-top: -60px; width: max-content; min-width: 260px; max-width: min(380px, 92vw); max-height: 330px; overflow: auto; background: var(--panel); border: 1px solid var(--gold); border-radius: 14px; padding: 12px; display: grid; gap: 8px; box-shadow: 0 10px 30px #0003; }
+.chooser button { text-align: left; overflow-wrap: anywhere; }
+.over .screen { outline: 3px solid var(--gold); }
 footer p + p { margin-top: 8px; }
 footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 13px; color: var(--muted); }
 .reader, .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

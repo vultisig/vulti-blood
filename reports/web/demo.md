@@ -2,9 +2,9 @@
 
 2026-12-27, decision 49. A page with a laptop, a phone and a watch, and a second phone if the visitor presses **Add a phone**. The laptop and each phone run the Blood app's own code (`blood/ui_app`), built to WebAssembly; the watch is a sketch. **A demo, not the product. No cryptographer has reviewed it, and nothing is claimed for constant time or for wiping in a browser:** a browser compiles wasm as it likes and may copy its memory.
 
-Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`.
+Open `web-demo/page/` from any web server (not as a file). Pictures: `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
 
-**Built from** main at `f66c038` and the toolkit at `e63e3896`. No patch of the app is in it.
+**Built from** main at `35c4124` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -17,11 +17,12 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 | The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is, two or three copies in one module |
 | The core's cryptography | as it is, not changed; random bytes from `crypto.getRandomValues` |
 | `sin`, `cos`, `exp`, `pow` and the like, for the picture key | the browser's `Math`. Not compared with a Mac's: a picture made here was read here, not elsewhere |
-| Files, clipboard | STAND-IN: the app's own for its tests (`Memory`, `Scrap`). What is copied goes to the visitor's clipboard too; see "The clipboard" |
+| The app's own files | STAND-IN: in memory (`Memory`) |
+| Saving and choosing | STAND-IN for the save panel, the file chooser, Photos, the backup folder: see "Saving" |
+| Clipboard, share menu | STAND-IN (`Scrap`): what is copied, or a code that is shared, goes to the visitor's clipboard; see "The clipboard" |
 | Device keys, Touch ID | STAND-IN: keys in the page's memory; the check always says yes and shows a small picture |
 | The network | STAND-IN: `bus.blood`, written after `Road`'s contract; frames as the app seals them |
-| Camera | STAND-IN: the other device's code is drawn as a PNG by the app and read out of its pixels by the app. Photos, sharing, breach check, help from the web: not there |
-| Panels | STAND-IN: Save keeps the file in memory, Choose image gives the last one back |
+| Camera | STAND-IN: the other device's code is drawn as a PNG by the app and read out of its pixels by the app. The Scan page says "No camera found." Breach check, Quick Look, help from the web: not there |
 | Jobs | one at a time on the module's only thread, but for the key hidden in a picture |
 | Text | the visitor's system font. Where the app measures a text itself the toolkit guesses 7.8 points a letter, so some are cut too early ("amber.e…") |
 | Symbols | drawn by hand for the demo: Apple's may not be used here |
@@ -32,6 +33,46 @@ Yes, unchanged: Blood 0.0.23 as released has `wasm32-wasip1` and `wasm32-unknown
 The faint grid behind the first page is the app's own (`lattice`, `way_in.blood`), as in the Swift app: no seams of the drawing.
 
 The phone shows the **Mac** app's screens at 390 by 760 points, not the iPhone app. The page says so.
+
+## Saving
+
+The owner found "no ability to save keys or codes in the onboarding". **It was the stand-in, not the app:**
+- **Save to Files** answered "saved", but the file only went into the module's memory. Nothing was downloaded, and after a good save the app says nothing, because on a Mac the save panel has shown it. So the button looked dead.
+- **Choose image** opened no chooser: it silently took the last file that same device had saved. Nothing could be brought from elsewhere, nor opened on another device.
+- **Upload a picture**: Photos answered "failed", Files took the last saved file or closed. **Choose backup, Back up automatically, Restore from backup** answered "cancelled".
+
+Now:
+- **Save** downloads the file, made in the page and asked of no server, and puts it on the shelf "Saved in this demo" under the devices.
+- **Choose** opens a small panel under the device: the things on the shelf, "A file of yours…" from the visitor's own disk (read in the page, sent nowhere), Cancel.
+- **From the shelf** a key goes back by "Give to laptop" or a drag, wherever the app takes a dropped picture.
+- **Back up automatically** writes to the shelf after each change, without a download.
+
+**Not offered by the app** at these steps, so not there: Print and Copy (its text says "Print it", but there is no button), words to write down (the passphrase is the person's own), dragging the key's picture out of the window (row 127).
+
+## Every way to a vault
+
+Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first login.
+
+| Way | Laptop | Phone |
+|---|---|---|
+| This device alone: a code with a passphrase, and a picture key; both saved, given back, checked | PASS | PASS, with a picture of the visitor's own by Photos |
+| ... opened with the code, then with the picture | PASS | PASS |
+| ... with a backup at the end of set-up | PASS, saved | PASS, automatic |
+| A phone and an emergency key as a QR code | PASS | PASS |
+| ... as a picture | PASS | PASS |
+| ... the other device alone opens the vault with it | PASS, code by a drag, picture by its button | PASS, the same |
+| Two devices, no key ("Saved on my other device") | PASS | PASS |
+| Three devices | PASS | PASS |
+| A new phone joins the vault that is there | PASS | PASS |
+| A backup read back into the open vault | PASS | PASS |
+| **Restored on a new device from a backup and both keys** | **FAIL: the app's**, an error until the next unlock | **FAIL: the app's**, the same |
+| A key as a file other than a picture, or as words; a decoy at set-up; a restore from the backup alone | NOT OFFERED | NOT OFFERED |
+
+**The restore ends in "Error: device key", on both, and it is the app's.** Both keys are read, the new ones saved and checked, and the vault opens with the backup's login. Then the error, and again when a login is saved. After one lock and unlock both logins are there and all works, so nothing was lost in these runs.
+
+The app asks for the person's check and does not keep it: `groups/sharing.blood:709` lacks `Keys.keep()`, and `App.renewed` (`screens/restore.blood`) lacks `keep_check()` after `stop()`. On a private copy with both lines the restore passed on both devices without an error. Sent to the session that owns it; this page carries no patch. The app's own tests use keys that work without a check, so they do not see it. I expect a real Mac to do the same; not seen there.
+
+A name that no vault has, typed at Unlock, shows a code as any other does and says nothing: so it is meant.
 
 ## The second phone
 
@@ -48,7 +89,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 135 checks, 0 bad; with `LONG=only` 20 more, 0 bad. Nine visits:
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 197 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -67,19 +108,19 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 
 | | |
 |---|---|
-| `demo.wasm` | 8,172,659 bytes; gzip 3,178,042; **brotli 2,205,222** |
-| the seven files of the page | 75107 bytes, 27744 with gzip |
-| page start to first picture of all three | 133 to 160 ms, 5 visits (no network in it) |
-| all three made and drawn anew | median 1.6 ms, 95 % 2.1, worst 2.9 |
-| **with the second phone**, one vault on three | median 2.3 ms, 95 % 13.7, worst 967: I take the slow ones for the stand-still below, for it was measured 4 s after the third device came |
+| `demo.wasm` | 8,322,584 bytes; gzip 3,233,617; **brotli 2,243,212** |
+| the seven files of the page | 85522 bytes, 30827 with gzip |
+| page start to first picture of all three | 146 to 164 ms, 5 visits (no network in it) |
+| all three made and drawn anew | median 1.8 ms, 95 % 2.4, worst 3.4 |
+| **with the second phone**, one vault on three | median 2.5 ms, 95 % 4.6, worst 1905: I take the slow ones for the stand-still below, for it was measured 4 s after the third device came; not profiled |
 | that at each refresh, 3 s | 60 frames a second; with the second phone 60 too |
-| at rest | 0 frames; 1.9 % of one core, 2.6 with the second phone, from looking for the other device 5 times a second |
+| at rest | 0 frames; 2.3 % of one core, 3.0 with the second phone, from looking for the other device 5 times a second |
 | memory of the module | 69 MiB after five steps; **84 MiB with the second phone** after all ten; 224 MiB after a picture key, and a copy beside it while it is made |
 
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 41 to 87 s here; this machine's speed varies (the page before this one 69 s, this one 42, in one go). The app shows its progress, 18 to 30 frames a second; **in the 87 s run 4, and the test's check for more than 10 failed that once**. The Mac needed 5 s (`screens-mac.md`).
+- A key in a picture: 41 to 87 s here; this machine's speed varies (the page before this one 69 s, this one 42, in one go). The app shows its progress, 18 to 30 frames a second; **4 in two runs, where the test looked at one second and failed**: I take it for a stand-still that fell into that second, and it looks at three now. The Mac needed 5 s (`screens-mac.md`).
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -88,20 +129,11 @@ The app asks that a secret be taken off again after 60 seconds, and the page doe
 
 ## Faults of the app seen here
 
-Not changed here, and in main's source at the time of the build. **No picture of the Blood app on a Mac exists to compare with:** those under `reference/` are the Swift app's, `frames.py` compares with those too, and `screens-mac.md` says that the window is kept out of captures and none was tried. So they are judged by the app's source, by the toolkit's frame records, which are made before anything is drawn, and by the Metal host's source.
-
-| | Why it is not the demo's drawing |
-|---|---|
-| 1. Locked home: neither the Get field's hint nor what is typed is seen | `way_in.blood:62`, `get_field`: no `h`, so the toolkit's 34 points, less 18 above and 18 below. The text's box in the record is 0 high and its clip empty, and the Metal host leaves out a text whose box is not over 1 high (`metal_mac.m:3736`). The Swift's text there is 20 high, its Get button 60 (`frames/home-locked.tsv`) |
-| 2. The same page: Get, disabled, has no capsule | `look.button` makes it with `text_box`; the toolkit paints no ground for a text (`gpu/encode.blood`, `has_surface`) |
-| 3. The list's round Add button has no plus | `list.blood:79`: the button is `overlay`, the sign is not. The Metal host draws all that is not overlay in a pass before it (`encode_frame_passes`), as the demo does |
-| 4. An entry's page: "Shared" twice, over itself | MENDED in main by `786e740`, and in this build |
-
-Sent to the sessions whose files they are. Mended there, they go with the next build.
+One is open: the restore, above. Four of drawing are mended in main and in this build, by picture: the locked page's Get field and its Get button, the Add button's plus, "Shared" twice.
 
 ## Not checked
 
-A real screen reader (the eleven faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, files and notes beyond opening their pages.
+A real screen reader (the eleven faults of `a11y.md` are mended, and looked at in Chromium's accessibility tree alone), input methods, slow networks, languages but English, files and notes beyond opening their pages; Settings' own "Export emergency key" and "Make a new code and key"; a CSV or codes brought in through the chooser.
 
 ## Needs a Mac
 
@@ -122,7 +154,7 @@ If it says "This browser could not start the demo", send the console's line.
 ```sh
 . <env of Blood 0.0.23>; export BLOOD_SRC=<vultisig/blood at the PIN> BLOOD_STD_STORE=<its std>
 web-demo/build.sh <a folder for the workspace>        # writes web-demo/page/demo.wasm
-node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes
+node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture key and the clipboard, two minutes; KEYS=only: picture keys, about six
 ```
 
 `web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.

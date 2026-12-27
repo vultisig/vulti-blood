@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <!-- Nothing but this folder's own files is ever asked for. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
 <title>Vulti: a demo in your browser</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="demo.css">
@@ -37,6 +37,11 @@
     <figure id="watch" aria-label="Watch, a sketch" class="device" hidden><div class="strap" aria-hidden="true"></div><div class="case"><div class="screen"><canvas></canvas></div></div><div class="strap" aria-hidden="true"></div><div class="under"></div><figcaption>Watch <em>a sketch</em></figcaption></figure>
     <button id="more" type="button" class="quiet" hidden>Add a phone</button>
     </div>
+  </section>
+  <section id="shelf" aria-labelledby="shelfname" hidden>
+    <h2 id="shelfname">Saved in this demo</h2>
+    <p>What a device saved, downloaded for you too. Give it back to a device by its button, or drag it there. Gone with Restart or a reload.</p>
+    <ul></ul>
   </section>
 </main>
 <footer>

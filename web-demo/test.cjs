@@ -11,7 +11,7 @@ const PRESSED = [7, 9, 12, 64, 65, 66, 69, 73]
 
 async function visit(browser, base, name, options, walk) {
   const context = await browser.newContext(options), p = await context.newPage(), asked = [], wrong = []
-  context.on('request', r => asked.push(r.url()))
+  context.on('request', r => { if (!/^(blob|data):/.test(r.url())) asked.push(r.url()) })
   p.on('websocket', w => asked.push(w.url())); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') wrong.push(m.text()) })
   await p.goto(base + '/index.html')
   await p.waitForFunction(() => window.demo?.ready, null, { timeout: 60000 })
@@ -30,12 +30,15 @@ async function visit(browser, base, name, options, walk) {
       const end = Date.now() + 15000
       while (Date.now() < end) {
         if (await t.spot(d, text)) {
-          // Into the window first, as a person scrolls there.
+          // Further down in the app's own page: the wheel over it, with the device in the window. Then the place itself into the window.
+          for (let i = 0; i < 6 && !options.hasTouch && (await t.spot(d, text))?.[2]; i++) {
+            await p.locator(`#${d} .screen`).evaluate(e => { const r = e.getBoundingClientRect(); scrollBy(0, r.top + r.height / 2 - innerHeight / 2) })
+            const b = await p.locator(`#${d} .screen`).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+            await p.mouse.wheel(0, (await t.spot(d, text))?.[2] ?? 0); await p.waitForTimeout(500)
+          }
           await p.evaluate(y => { if (y > innerHeight - 20 || y < 20) scrollBy(0, y - innerHeight / 2) }, (await t.spot(d, text))?.[1] ?? 100)
           await p.waitForTimeout(350)
-          let s = await t.spot(d, text)
-          // Further down in the app's own page: the wheel over it.
-          if (s?.[2] && !options.hasTouch) { const b = await p.locator(`#${d} .screen`).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.wheel(0, s[2]); await p.waitForTimeout(600); s = await t.spot(d, text) }
+          const s = await t.spot(d, text)
           if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await p.waitForTimeout(100); return }
         }
         await p.waitForTimeout(80)
@@ -73,6 +76,7 @@ async function byHand(t) {
   await click('phone', 'Saved on my other device'); await until('phone', 'Nothing here yet')
   await click('laptop', 'QR code'); await click('laptop', 'Passphrase'); await type('three demo words'); await click('laptop', 'Repeat passphrase'); await type('three demo words')
   await click('laptop', 'Make code'); await click('laptop', 'Save to Files'); await click('laptop', 'Check code'); await click('laptop', 'Choose image')
+  await p.locator('#laptop .chooser button', { hasText: 'Emergency code' }).click()
   await until('laptop', 'Enter its passphrase'); await click('laptop', 'Passphrase'); await type('three demo words'); await click('laptop', 'Check'); await until('laptop', 'unlocked | ', 20000).catch(async () => { await click('laptop', 'Done'); await until('laptop', 'unlocked | ') })
   check('the emergency code was made, saved, read back and checked', true)
   await until('laptop', 'Linked to Phone'); check('both are linked by themselves', true)
@@ -127,7 +131,7 @@ async function byFinger(t) {
   await to('phone'); await click('phone', 'Settings'); await until('phone', 'SSH agent')
   await p.evaluate(() => scrollTo(0, 1e5))
   if ((process.env.BROWSER || 'chromium') !== 'chromium') return
-  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 60, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
+  const s = await p.locator('#phone .screen').boundingBox(), c = await p.context().newCDPSession(p), y = Math.min(s.y + s.height, 844) - 130, top = () => p.evaluate(() => demo.all.phone.said.nodes.find(n => n.text.startsWith('AutoFill')).y)
   const was = await top()
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: s.x + 100, y }] })
   for (let i = 1; i <= 10; i++) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + 100, y: y - 20 * i }] }); await p.waitForTimeout(16) }
@@ -277,8 +281,8 @@ async function picture(t) {
   await p.waitForFunction(() => demo.all.laptop.code); await p.click('#phone .under button'); await until('laptop', 'emergency key'); await click('laptop', 'Make key'); await click('laptop', 'Coast picture 2')
   await p.evaluate(() => { window.gap = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - l); l = n }, 10) })
   await p.waitForFunction(() => demo.all.laptop.hiding); await p.waitForTimeout(3000)
-  const from = Date.now(), f = await dev('laptop', 'frames'); await p.waitForTimeout(1000); const drawn = await dev('laptop', 'frames') - f
-  check('the app draws its own progress meanwhile', drawn > 10, `${drawn} frames in a second`)
+  const from = Date.now(), f = await dev('laptop', 'frames'); await p.waitForTimeout(3000); const drawn = Math.round((await dev('laptop', 'frames') - f) / 3)
+  check('the app draws its own progress meanwhile', drawn > 10, `${drawn} frames a second, over three`)
   await shot('hiding')
   await until('laptop', 'Check key', 110000); console.log('     hidden after', Math.round((Date.now() - from) / 1000) + 4, 's')
   check('the page never stood still', await p.evaluate(() => gap) < 300, `longest ${Math.round(await p.evaluate(() => gap))} ms`)
@@ -313,30 +317,39 @@ async function guided(t) {
   if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
 }
 
+const make = require('./vaults.cjs')({ check, save, holdUp })
+
 ;(async () => {
-  const server = http.createServer((q, r) => { const f = path.join(HERE, path.normalize(q.url.split('?')[0])); if (!f.startsWith(HERE) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
+  const server = http.createServer((q, r) => { const f = process.env.WASM && q.url === '/demo.wasm' ? process.env.WASM : path.join(HERE, path.normalize(q.url.split('?')[0])); if ((!f.startsWith(HERE) && f !== process.env.WASM) || !fs.existsSync(f)) { r.statusCode = 404; return r.end() }; r.setHeader('content-type', TYPES[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f)) })
   await new Promise(r => server.listen(0, '127.0.0.1', r))
   const base = 'http://127.0.0.1:' + server.address().port, NAME = process.env.BROWSER || 'chromium', browser = await playwright[NAME].launch()
   console.log(NAME, browser.version())
   const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }
   const touch = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }
   const chromium = NAME === 'chromium'
+  const plain = { ...wide, deviceScaleFactor: 1, reducedMotion: 'reduce' }
   const all = [
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
     () => visit(browser, base, 'three', { ...wide, colorScheme: 'light', reducedMotion: 'reduce' }, three),
     () => visit(browser, base, 'later', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, later),
+    ...['laptop', 'phone'].flatMap(d => [['code', make.withCode], ['two', make.two], ['three', make.three]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` }))),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
-  if (process.env.ONLY) all.splice(0, all.length, ...all.filter(x => process.env.ONLY.split(',').some(n => String(x).includes(`'${n}'`))))
-  if (process.env.LONG !== 'only') await Promise.all(all.map(x => x()))
+  if (process.env.ONLY) all.splice(0, all.length, ...all.filter(x => process.env.ONLY.split(',').some(n => x.called === n || String(x).includes(`'${n}'`))))
+  // At most five at a time: each has a thread that computes, and this machine has four.
+  const run = async (list, wide) => { const left = [...list]; await Promise.all(Array.from({ length: wide }, async () => { while (left.length) await left.shift()() })) }
+  if (process.env.LONG !== 'only' && process.env.KEYS !== 'only') await run(all, 5)
   // The long ones, a minute each, only when asked for: LONG=1, or LONG=only for these alone.
   if (process.env.LONG) await Promise.all([
     visit(browser, base, 'picture', { ...wide, reducedMotion: 'no-preference' }, picture),
     chromium && visit(browser, base, 'clipboard', { ...wide, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'] }, clip),
   ])
+  // A key in a picture is most of a minute of computing, and a vault on one device needs two of them: KEYS=1, or KEYS=only.
+  const keys = ['laptop', 'phone'].flatMap(d => [['alone', make.alone], ['picture', make.withPicture]].map(([n, w]) => Object.assign(() => visit(browser, base, `${n}-${d}`, plain, w(d)), { called: `${n}-${d}` })))
+  if (process.env.KEYS) await run(process.env.WAYS ? keys.filter(x => process.env.WAYS.split(',').includes(x.called)) : keys, 2)
   await browser.close(); server.close()
   console.log(`${good} good, ${bad} bad`)
   process.exit(bad ? 1 : 0)

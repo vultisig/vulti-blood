@@ -34,10 +34,17 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
     }
 }
 
-/// The system: panels, settings, the Trash. What is saved lies in `files` under "saved/", and the page may give it back.
-pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
+/// The system: panels, settings, the Trash. What is saved the page hands to the visitor, and what is to be chosen the visitor chooses there.
+pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel: std.sync.Shared<std.sync.Mutex<Panel>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        let a = answered(files, move job)
+        let ask: Option<(u32, u64)> = match job { .Open { ask, most } => .Some((asked_kind(ask.kind), most)), .Photos { .. } => .Some((5, 1 << 26)), _ => .None }
+        if ask is .Some(q) {
+            app.host.spent(move job)
+            let n = std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.last })
+            std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.asks.push(Asked { ticket: n, kind: q.0, most: q.1 }))
+            return n
+        }
+        let a = answered(panel, move job)
         std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.came.push((t.last, move a)); t.last })
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
@@ -49,7 +56,7 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, files:
             .None
         })
     }
-    fn leave(ticket: u64) { std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.came.retain { x => x.0 != ticket }) }
+    fn leave(ticket: u64) { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.asks.retain { x => x.ticket != ticket }); std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.came.retain { x => x.0 != ticket }) }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
@@ -101,20 +108,58 @@ fn day(at: i64) -> str {
     "${doy - (153 * mp + 2) / 5 + 1} ${names[(m - 1).to_u64()]} $y"
 }
 
-fn last_saved(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> ui_shell.jobs.Answer {
-    let name = kept(files, "last")
-    let b = std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("saved/$name") })
-    if move b is .Some(bytes) { .File { path: name, bytes: move bytes } } else { .Cancelled }
+/// The page's half of the system's panels. `asks`: a panel that is open, until the visitor chooses or closes it; `out`: what the app
+/// wrote or shared, for the page to hand on. SECRET: what is in them is wiped once it is given.
+pub struct Asked { ticket: u64, kind: u32, most: u64 }
+pub struct Out { name: str, bytes: Vec<u8>, how: u32 }
+pub struct Panel { asks: Vec<Asked> = [], out: Vec<Out> = [] }
+/// `Out.how`: a file the person saved; one the app writes into a kept folder by itself; a text for the share menu.
+const SAVED: u32 = 0
+const KEPT: u32 = 1
+const SHARED: u32 = 2
+/// `Asked.kind`: 1 any file, 2 a picture, 3 a CSV, 4 codes, 5 Photos.
+fn asked_kind(k: ui_shell.panel.Kind) -> u32 { match k { .Any | .Folder => 1, .Image => 2, .Csv => 3, .Codes => 4 } }
+
+fn Panel.hand(mut p: Panel, name: str, bytes: [u8], how: u32) { p.out.push(Out { name: name.clone(), bytes: bytes.to_vec(), how }) }
+fn Panel.wipe(mut p: Panel) { for o in mut p.out { o.bytes.zeroize() } }
+
+/// What the visitor chose for the panel `ticket`; `chosen` false: it was closed.
+fn answer_of(a: Asked, chosen: bool, name: str, bytes: [u8]) -> ui_shell.jobs.Answer {
+    if a.kind == 5 { return .Photos { photos: ui_shell.show.Photos { files: if chosen { [bytes.to_vec()] } else { [] }, missed: 0 } } }
+    if !chosen { return .Cancelled }
+    if bytes.len() > a.most { return .TooLarge { path: name.clone() } }
+    .File { path: name.clone(), bytes: bytes.to_vec() }
 }
 
-fn answered(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
+const SHELF: str = "Saved in this demo"
+
+fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer {
     match move job {
         .Save { name, bytes } => {
             let b = move bytes
-            std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set("saved/$name", b))
+            std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, b, SAVED))
             b.zeroize()
-            keep(files, "last", name)
             .Saved { path: name.clone() }
+        }
+        // The folder of automatic backup is the page's shelf.
+        .Folder { .. } => .Folder { path: SHELF, bookmark: std.bytes.of_str(SHELF) }
+        .Where { .. } => .Text { text: SHELF }
+        .Write { bookmark: _, name, bytes } => {
+            let b = move bytes
+            std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, b, KEPT))
+            b.zeroize()
+            .Yes
+        }
+        // For the share menu: a picture is saved, a text goes to the visitor's clipboard.
+        .Share { what, at: _ } => {
+            let w = move what
+            let ok = match w {
+                .Png { name, bytes } => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(name, bytes, SAVED)); true }
+                .Text { text } => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand("", std.bytes.of_str(text), SHARED)); true }
+                .File { .. } => false
+            }
+            (move w).wipe()
+            if ok { .Yes } else { .Failed }
         }
         .Code { image } => {
             let b = move image
@@ -128,10 +173,7 @@ fn answered(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move job: 
         }
         .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } | .Trash { .. } => .Yes
         .SafariOn { .. } => .Unknown
-        // The person's choice of a picture: what this device saved last. Nothing else is there to choose from.
-        .Open { ask, .. } => if ask.kind == .Image { last_saved(files) } else { .Cancelled }
-        .Folder { .. } => .Cancelled
-        // No camera, no network, no Photos, no share menu: the app shows what it shows where these are not there.
+        // No camera and no network: the app shows what it shows where these are not there.
         x => { app.host.spent(move x); .Failed }
     }
 }

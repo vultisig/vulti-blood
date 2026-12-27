@@ -22,7 +22,7 @@ let asks = 0
 function ask(to, call, args, move = []) {
   return new Promise((done, not) => { const n = ++asks; asked.set(n, [done, not]); worker.postMessage({ n, to, call, args }, move) })
 }
-const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'lock', 'act', 'told', 'anew']
+const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'chose', 'lock', 'act', 'told', 'anew']
 /// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
 function remote(key) {
   const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
@@ -58,6 +58,7 @@ async function open() {
       else if (m.what === 'failed') { asked.get(m.n)?.[1](Error(m.why)); asked.delete(m.n) }
       else if (!d) return
       else if (m.what === 'state') { const { tree, ...state } = m.state; Object.assign(d, state); if (tree) d.said = tree; soon() }
+      else if (m.what === 'out') out(d, m)
       else if (m.what === 'clip') copied(d, m.text, m.ms)
       else if (m.what === 'touch') note(d, 'Fingerprint: yes', 1500, '<path d="M6 11a6 6 0 0 1 12 0v2M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3"/>')
     }
@@ -121,7 +122,7 @@ function tabs() {
   $('tabs').querySelector('[data-to=phone2]').hidden = !all.phone2
   $('more').textContent = all.phone2 ? 'Remove Phone 2' : 'Add a phone'
 }
-function clear(d) { d.box.hidden = true; under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
+function clear(d) { d.box.hidden = true; d.box.querySelector('.chooser')?.remove(); under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
 $('more').onclick = () => second(!all.phone2)
 
 function fit() {
@@ -291,6 +292,106 @@ function note(d, text, ms, picture) {
   return n
 }
 
+// ---- files: what a device saves goes to the visitor and on the shelf; what it asks for is chosen there or on the visitor's own disk
+
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', csv: 'text/csv' }
+const ASKS = { 1: 'a file', 2: 'a picture', 3: 'a CSV file', 4: 'a file', 5: 'a photo' }
+const ACCEPT = { 2: 'image/png,image/jpeg', 3: '.csv', 5: 'image/png,image/jpeg' }
+let shelf = []
+const pictured = x => x.type.startsWith('image/')
+function out(d, { name, bytes, how }) {
+  if (how === 2) { copied(d, new TextDecoder().decode(bytes), 0); return }
+  // The app writes its own backup over the last one; what a person saves again gets a number, as a browser does it.
+  const old = how === 1 ? shelf.findIndex(x => x.kept && x.name === name && x.from === d.key) : -1
+  const dot = name.lastIndexOf('.'), type = TYPES[name.slice(dot + 1).toLowerCase()] || 'application/octet-stream'
+  if (old < 0) for (let i = 2, first = name; shelf.some(x => x.name === name); i++) name = dot > 0 ? `${first.slice(0, dot)} ${i}${first.slice(dot)}` : `${first} ${i}`
+  const x = { name, bytes, type, from: d.key, kept: how === 1, url: URL.createObjectURL(new Blob([bytes], { type })) }
+  if (old < 0) shelf.push(x); else { URL.revokeObjectURL(shelf[old].url); shelf[old] = x }
+  stock()
+  if (how === 1) { note(d, 'Backup on the shelf below', 2200); return }
+  Object.assign(document.createElement('a'), { href: x.url, download: name }).click()
+  note(d, 'Saved: downloaded, and on the shelf below', 3200)
+}
+/// Whether the device can do something with `x` now: a panel is open, or the app takes a picture that is dropped on it.
+const takes = (d, x) => d && (d.wants ? ![2, 5].includes(d.wants) || pictured(x) : pictured(x) && ['locked', 'scanning', 'keyopen', 'checkkey', 'emergencypicture'].includes(d.said.screen))
+function give(d, x) {
+  tell(`${x.name} given to ${low(d)}`)
+  front(d.key)
+  const { wants, ticket } = d
+  if (wants) { d.wants = 0; return d.chose(ticket, x.name, x.bytes.slice(0)) }
+  return d.drop(x.bytes.slice(0))
+}
+let stocked = '', dragged = null
+/// The shelf, and on each thing the devices that would take it now.
+function stock() {
+  const key = shelf.map(x => x.url + apps().filter(d => takes(d, x)).map(d => d.key)).join('|')
+  // Not under a hand that is dragging: the drag would end.
+  if (key === stocked || dragged) return
+  stocked = key
+  $('shelf').hidden = !shelf.length
+  const at = document.activeElement?.dataset?.give
+  $('shelf').querySelector('ul').replaceChildren(...shelf.map((x, i) => {
+    const li = document.createElement('li'), sign = pictured(x) ? Object.assign(new Image(), { src: x.url, alt: '', draggable: false }) : Object.assign(document.createElement('span'), { className: 'file', textContent: 'file' })
+    const what = Object.assign(document.createElement('span'), { className: 'what', textContent: x.name })
+    what.append(Object.assign(document.createElement('small'), { textContent: `from ${low({ key: x.from })}` }))
+    const save = Object.assign(document.createElement('a'), { href: x.url, download: x.name, textContent: 'Download' })
+    save.setAttribute('aria-label', `Download ${x.name}`)
+    li.append(sign, what, save)
+    for (const d of apps()) if (takes(d, x)) {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `Give to ${low(d)}` })
+      b.setAttribute('aria-label', `Give ${x.name} to ${low(d)}`); b.dataset.give = `${i} ${d.key}`
+      b.onclick = () => give(d, x)
+      li.append(b)
+    }
+    li.draggable = true
+    li.ondragstart = e => { e.dataTransfer.setData('text/plain', x.name); e.dataTransfer.effectAllowed = 'copy'; dragged = x }
+    li.ondragend = () => { dragged = null; soon() }
+    return li
+  }))
+  if (at) $('shelf').querySelector(`[data-give="${at}"]`)?.focus()
+}
+const file = async f => ({ name: f.name, type: f.type || TYPES[f.name.split('.').pop().toLowerCase()] || '', bytes: await f.arrayBuffer() })
+// From the shelf, or a file of the visitor's own: read here, given to the app in this page, and sent nowhere.
+addEventListener('dragover', e => {
+  e.preventDefault()
+  const box = e.target.closest?.('.device'), d = box && all[box.id], ok = d && box.id !== 'watch' && (!dragged || takes(d, dragged))
+  e.dataTransfer.dropEffect = ok ? 'copy' : 'none'
+  for (const x of document.querySelectorAll('.device')) x.classList.toggle('over', x === box && !!ok)
+})
+addEventListener('drop', async e => {
+  e.preventDefault()
+  for (const x of document.querySelectorAll('.over')) x.classList.remove('over')
+  const box = e.target.closest?.('.device'), d = box && all[box.id], own = e.dataTransfer.files[0], x = dragged || (own && await file(own))
+  if (!d || !x || box.id === 'watch') return
+  if (takes(d, x)) give(d, x); else note(d, 'It takes no such file here', 1800)
+})
+/// The panel a device has open, as a Mac shows its own: here under the device.
+function choosers() {
+  for (const d of apps()) {
+    const had = d.box.querySelector('.chooser')
+    if (!d.wants) { if (had) { const mine = had.contains(document.activeElement); had.remove(); if (mine) d.pen?.focus({ preventScroll: true }) }; continue }
+    if (had?.dataset.ticket === String(d.ticket)) continue
+    had?.remove()
+    const { ticket, wants } = d, box = Object.assign(document.createElement('div'), { className: 'chooser' }), button = (text, go) => { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text }); b.onclick = go; box.append(b); return b }
+    const title = `${NAME[d.key]} asks for ${ASKS[wants]}`
+    box.dataset.ticket = ticket
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', title)
+    box.append(Object.assign(document.createElement('b'), { textContent: title }))
+    for (const x of [...shelf].reverse()) if (takes(d, x)) button(x.name, () => give(d, x)).append(Object.assign(document.createElement('small'), { textContent: `, saved on ${low({ key: x.from })}` }))
+    const pick = Object.assign(document.createElement('input'), { type: 'file', hidden: true, accept: ACCEPT[wants] || '' })
+    pick.onchange = async () => { if (pick.files[0]) { const x = await file(pick.files[0]); if (d.wants && d.ticket === ticket) give(d, x) } }
+    box.append(pick)
+    button('A file of yours…', () => pick.click())
+    const no = () => { d.wants = 0; d.chose(ticket, '', null) }
+    button('Cancel', no)
+    box.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); no() } }
+    d.box.append(box)
+    box.querySelector('button').focus({ preventScroll: true })
+    box.scrollIntoView({ block: 'nearest', behavior: still.matches ? 'auto' : 'smooth' })
+    tell(title)
+  }
+}
+
 // ---- the camera: a code on one screen, and another device held up to it
 
 const words = d => d.tree().nodes.map(n => n.text).join('\n')
@@ -394,7 +495,7 @@ const STEPS = [
   { title: 'Add the phone', at: 'phone', say: 'The laptop shows a code. Hold the phone up to it: drag the phone by its edge onto the laptop, or press the button on it.',
     done: s => s.both,
     async show(l, p) { await until(() => l.code); await hold([l, p]); await until(() => seen.both) } },
-  { title: 'Keep an emergency key', at: 'laptop', say: 'It opens the vault with one device, if the other is lost. Make one here as a <b>QR code</b> (save it, and <b>Choose image</b> gives it back for the check), or press <b>Saved on my other device</b> on both to skip it.',
+  { title: 'Keep an emergency key', at: 'laptop', say: 'It opens the vault with one device, if the other is lost. Make one here, as a <b>QR code</b> or a <b>Picture</b>. <b>Save to Files</b> downloads it and puts it on the shelf below; <b>Choose image</b> gives it back for the check. Or press <b>Saved on my other device</b> on both to skip it.',
     done: s => s.opened,
     async show(l, p) { for (const d of [p, l]) if (d.at !== 'unlocked') await press(d, 'Saved on my other device'); await until(() => seen.opened) } },
   { title: 'Let a watch help', at: 'watch', say: 'A watch can help the phone unlock. It never gets the vault. This one is only a sketch: press the tick.',
@@ -466,7 +567,7 @@ const at = () => { const i = STEPS.findIndex(s => !s.done(seen)); return i < 0 ?
 let drawn = ''
 function look() {
   if (!all.watch?.said.nodes.length || !all.phone.said.screen) return
-  learn(); camera()
+  learn(); camera(); choosers(); stock()
   const i = at(), s = STEPS[i] || DONE
   const key = i + ' ' + busy
   if (key !== drawn) {
@@ -562,10 +663,12 @@ $('restart').onclick = () => {
   for (const [, not] of asked.values()) not(Error('restarted'))
   asked.clear()
   for (const id in all) clear(all[id])
+  for (const x of shelf) URL.revokeObjectURL(x.url)
+  shelf = []; stock()
   all = {}; busy = false; moving = false; tabs(); $('more').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
 }
-window.demo = { ready: false, get all() { return all }, get seen() { return seen }, ask: (call, args) => ask(null, call, args) }
+window.demo = { ready: false, get all() { return all }, get seen() { return seen }, get shelf() { return shelf }, ask: (call, args) => ask(null, call, args) }
 front('laptop')
 open()
