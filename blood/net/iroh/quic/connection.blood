@@ -1,0 +1,557 @@
+/// A QUIC connection, of a client or a server. `Connection.client` makes a client's. An `Endpoint` makes
+/// a server's, and drives them all.
+///
+/// `Connection` reads no socket, clock or random source. Whoever drives it does this in a loop:
+///
+/// 1. Pass datagrams that arrived to `receive`.
+/// 2. When `deadline` has come, call `expire`.
+/// 3. Take what `event` returns, and use the streams: see `connection_streams`.
+/// 4. Call `transmit`, send the batch, and say how much of it went with `sent`. If the socket took
+///    only some, wait until it takes more, call `sent` with 0 to drop what may no longer go, and
+///    send the rest. `transmit` adds nothing until the batch is empty. Repeat this step until it
+///    returns false: `deadline` doesn't cover what could be sent already.
+///
+/// It is over when `deadline` returns `.None`.
+///
+/// The work is split up by file: `connection_receive`, `connection_handshake`, `connection_path`,
+/// `connection_streams`, `messages`, `connection_send`, `datagram_size` and `connection_close`.
+namespace bquic
+
+/// The length of the connection IDs we issue. A short header doesn't say, so it is always the same.
+priv const LOCAL_ID_LEN: u64 = 8
+
+/// How long the connection ID is that a client makes up for the server. It must be at least 8 bytes
+/// and hard to guess (RFC 9000 section 7.2).
+priv const FIRST_ID_LEN: u64 = 16
+
+/// What a client needs to know to connect.
+pub struct ClientConfig {
+    /// The name the certificate must cover, from `tls.ServerName.parse`.
+    pub server_name: tls.ServerName
+    /// The anchors the certificate chain must end at.
+    pub roots: tls.TrustStore
+    /// Application protocols, most preferred first. There must be at least one.
+    pub alpn: Vec<str>
+    /// How long nothing may arrive before the connection ends, at least 1 ms. The server can shorten
+    /// it, and it is never less than three probe timeouts (RFC 9000 section 10.1).
+    pub idle_timeout: std.time.Duration = std.time.Duration { ns: 30_000_000_000 }
+    /// What the server may send and open.
+    pub limits: Limits = Limits {}
+    /// The largest datagram to send, once a probe has shown that the path carries it and if the server takes
+    /// it (RFC 9000 section 14). This is what fits in 1500 bytes. More, such as 8952 for jumbo frames, only helps
+    /// where every network on the way carries it. 1200 or less means never to try, which is the only right choice
+    /// for a driver whose datagrams IP may split: a probe that is too large would arrive in pieces.
+    pub max_datagram: u64 = 1452
+}
+
+/// Fails if `Connection.client` would refuse this. For a driver that has to do something else first, such as to look
+/// up the server's address.
+pub fn ClientConfig.check(c: ClientConfig) fails { BadClientConfig } {
+    let _ = own_parameters(c.limits, c.idle_timeout) catch { fault => fail .Limits(fault) }
+    check_tls_names(c.server_name, c.alpn) catch { fault => fail .Tls(fault) }
+}
+
+impl std.Show for ClientConfig {
+    fn show(x: Self, mut s: str) {
+        s.push("ClientConfig { server_name: ${x.server_name}, alpn: ${x.alpn}, idle_timeout: ${x.idle_timeout}, limits: ${x.limits}, max_datagram: ${x.max_datagram}, .. }")
+    }
+}
+
+/// A `ClientConfig` that no connection can be made with.
+@derive(Copy, Eq)
+pub enum BadClientConfig {
+    /// Something about the server's name or the protocols.
+    Tls { fault: bquic.tls.BadClientConfig }
+    /// A limit or timeout.
+    Limits { fault: BadLimit }
+}
+
+impl std.Show for BadClientConfig {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Tls(fault) => s.push("$fault")
+            .Limits(fault) => s.push("$fault")
+        }
+    }
+}
+
+/// Something that happened.
+@derive(Eq, Show)
+pub enum Event {
+    /// The handshake is complete. `Connection.peer` or `Connection.client_info` says what it agreed.
+    Connected
+    /// The peer opened a stream.
+    Opened { stream: Stream }
+    /// More can be read from a stream, or it ended, or the peer reset it, which `read` then says.
+    Readable { stream: Stream }
+    /// `write` or `writable` found a stream full, and now there is room. Or the peer asked us to stop
+    /// sending on it, which they then say.
+    Writable { stream: Stream }
+    /// `open` failed, and now the peer allows another stream.
+    StreamsAvailable { dir: Dir }
+    /// A message arrived. More may have by the time you look: call `read_message` until it returns `.None`.
+    MessagesReadable
+    /// `send_message` returned false, and now there is room.
+    MessagesWritable
+    /// Nothing more will be exchanged. `deadline` may still ask for time, to deal with late packets.
+    Closed { cause: CloseCause }
+}
+
+/// How a connection is doing.
+@derive(Copy, Eq, Show)
+pub struct Stats {
+    /// How many datagrams went out, or failed to.
+    pub datagrams_sent: u64
+    /// How many came in, readable or not.
+    pub datagrams_received: u64
+    /// How many bytes were sent and are neither acknowledged nor lost.
+    pub in_flight: u64
+    /// Whether the handshake is confirmed (RFC 9001 section 4.1.2).
+    pub confirmed: bool
+    /// How often both sides have changed to new keys (RFC 9001 section 6).
+    pub key_updates: u64
+    /// The size of a full datagram, which grows once a probe has shown that the path carries more.
+    pub datagram_size: u64
+    /// How many messages were dropped on this side: the oldest of those that arrived, when too many were waiting to be
+    /// read, and those waiting to go out that no longer fit in a datagram. The ones lost on the way aren't counted.
+    pub messages_dropped: u64
+}
+
+/// Where a connection is in its life (RFC 9000 section 10.2).
+@derive(Copy)
+priv enum Phase {
+    Open
+    /// We closed it. Until then, packets that arrive are answered with CONNECTION_CLOSE.
+    Closing { until: std.time.Instant }
+    /// The peer closed it. Nothing may be sent.
+    Draining { until: std.time.Instant }
+    Over
+}
+
+/// What a connection needs only while it reads or builds packets. An `Endpoint` lends all of its
+/// connections the same one: see `lend_buffers`.
+priv struct Workspace {
+    priv reader: PacketReader = PacketReader {}
+    priv writer: PacketWriter = PacketWriter {}
+    /// The frames of the packet being read, and of the one being built.
+    priv payload: std.bytes.Bytes = std.bytes.Bytes.new()
+    priv frames: std.bytes.Bytes = std.bytes.Bytes.new()
+    priv sent_frames: Vec<SentFrame> = []
+}
+
+/// What an `Endpoint` lends: a `Workspace`, and room for what `Recovery` finds.
+priv struct LentBuffers {
+    priv work: Workspace = Workspace {}
+    priv acked: Vec<SentFrame> = []
+    priv resend: Vec<SentFrame> = []
+    priv late: Vec<LostPacket> = []
+}
+
+/// Lends them to a connection, or takes them back if it has them.
+priv fn lend_buffers(mut c: Connection, mut lent: LentBuffers) {
+    std.mem.swap(mut c.work, mut lent.work)
+    std.mem.swap(mut c.recovery.acked, mut lent.acked)
+    std.mem.swap(mut c.recovery.resend, mut lent.resend)
+    std.mem.swap(mut c.recovery.late, mut lent.late)
+    // They may still list packets of another connection.
+    c.recovery.acked.clear()
+    c.recovery.resend.clear()
+    c.recovery.late.clear()
+}
+
+/// One QUIC connection. The compiler refuses to copy or drop one: `wipe` is the only way to be rid
+/// of it.
+pub linear struct Connection {
+    /// Where the peer is. A client reads nothing from anywhere else (RFC 9000 section 9).
+    priv path: Path
+    /// How many datagrams went out, or failed for good, and how many came in.
+    priv datagrams_sent: u64 = 0
+    priv datagrams_received: u64 = 0
+    /// Set while a server finds out whether its client is really at `path`.
+    priv validation: Option<Validation> = .None
+    /// How many PATH_CHALLENGE frames there were, and what makes their data hard to guess.
+    priv challenge_count: u64 = 0
+    priv challenge_secret: [u8; 32] = [0; 32]
+    /// Whether the packet being read came from another address than `path`.
+    priv is_stray: bool = false
+    priv phase: Phase = .Open
+    /// The latest time we were told, so that time never goes back.
+    priv clock: std.time.Instant
+    /// When `transmit` or `expire` last looked at what is due. What came due later, while a batch was
+    /// being sent, has to show up in `deadline`.
+    priv looked_at: std.time.Instant
+    priv events: EventQueue = EventQueue {}
+    /// What the `Closed` event says, kept after it was taken.
+    priv cause: Option<CloseCause> = .None
+
+    priv handshake: Handshake
+    /// Whether the handshake is complete and its result accepted.
+    priv connected: bool = false
+    /// Whether the server is done too, which it tells a client (RFC 9001 section 4.1.2).
+    priv confirmed: bool = false
+    /// Whether HANDSHAKE_DONE has to be sent, or sent again.
+    priv done_due: bool = false
+    /// When a server gives up on a handshake.
+    priv connect_by: Option<std.time.Instant> = .None
+    /// The connection ID we chose for ourselves.
+    priv local_id: bquic.tls.ConnectionId
+    /// The one the client made up for the server. On a server, the one its first Initial here went to, which
+    /// is from our Retry if there was one.
+    priv original_id: bquic.tls.ConnectionId
+    /// The one from a Retry, whose token every Initial then carries.
+    priv retry_id: Option<bquic.tls.ConnectionId> = .None
+    priv token: std.bytes.Bytes = std.bytes.Bytes.new()
+    /// The one from the peer's first Initial. Long headers with another are ignored (RFC 9000 section
+    /// 7.2).
+    priv peer_id: Option<bquic.tls.ConnectionId> = .None
+    priv peer_ids: PeerIds
+
+    /// Everything from here to `probe` is indexed by `space_index`.
+    priv keys: Vec<Option<SpaceKeys>>
+    /// The 1-RTT keys before and after those in `keys`.
+    priv updates: KeyUpdates
+    /// Whether to update the 1-RTT keys as soon as that is allowed.
+    priv update_asked: bool = false
+    /// How many packets each space's key has sealed.
+    priv sealed: [u64; 3] = [0, 0, 0]
+    priv seen: [ReceivedNumbers; 3]
+    priv input: [Reassembly; 3]
+    priv output: [SendBuffer; 3] = [SendBuffer {}, SendBuffer {}, SendBuffer {}]
+    /// Whether to send something ack-eliciting, whatever it is.
+    priv probe: [bool; 3] = [false, false, false]
+    priv recovery: Recovery
+    priv streams: Streams
+    /// None, unless `Limits.message_buffer` turns messages on.
+    priv messages: Vec<Messages>
+    /// Whether a probe has yet to go out. Until it does, the recovery timer has nothing to add.
+    priv probing: bool = false
+    /// How many packets couldn't be opened, with any key (RFC 9001 section 6.6).
+    priv forged: u64 = 0
+    /// Packets that came before their keys.
+    priv early: Vec<EarlyPacket> = []
+    /// Whether keys have come since those were last tried.
+    priv keys_came: bool = false
+
+    /// PATH_CHALLENGE data to send back.
+    priv challenges: Vec<[u8; 8]> = []
+    /// The numbers of the packets with answers that the peer may not have.
+    priv answers: Vec<u64> = []
+    priv ping: bool = false
+    priv sizes: SizeSearch
+
+    priv idle_timeout: std.time.Duration
+    /// When the idle timer was last restarted.
+    priv active_at: std.time.Instant
+    /// Whether anything ack-eliciting was sent since a packet last arrived.
+    priv asked: bool = false
+
+    priv closing: CloseMessage = CloseMessage {}
+
+    priv work: Workspace = Workspace {}
+    /// What follows `Workspace.frames` in the packet being built.
+    priv tail: Option<StreamTail> = .None
+}
+
+/// Starts connecting to the server at `address`: the first datagram is ready to `transmit`.
+///
+/// `seed` must be 32 bytes from a cryptographic random source, never used again. `now` is from a
+/// monotonic clock, as in every other call. `wall` is the time of day, to judge certificates by.
+///
+/// `session` is from an earlier connection to the server. `Peer.resumed` tells whether it was still good and the server took
+/// it. If not, the server sends its certificates as usual.
+pub fn Connection.client(
+    move config: ClientConfig,
+    address: std.sys.SocketAddr,
+    seed: [u8; 32],
+    now: std.time.Instant,
+    wall: std.time.Timestamp,
+    move session: Option<bquic.tls.Session> = .None,
+) -> Connection fails { BadClientConfig } {
+    let ClientConfig { server_name, roots, alpn, idle_timeout, limits, max_datagram } = config
+    let parameters = own_parameters(limits, idle_timeout) catch { fault => {
+        drop_session(move session)
+        fail .Limits(fault)
+    } }
+    let local_id = made_up_id(seed, "local connection id", LOCAL_ID_LEN)
+    let original_id = made_up_id(seed, "first destination id", FIRST_ID_LEN)
+    let tls_seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut tls_seed)
+    tls.hkdf_expand(.Sha256, seed, "tls", mut tls_seed)
+    let handshake = bquic.tls.ClientHandshake.new(bquic.tls.ClientConfig {
+        server_name,
+        roots,
+        alpn,
+        transport_parameters: bquic.tls.TransportParameters { initial_source_connection_id: local_id, ..parameters },
+    }, tls_seed, wall, now, move session) catch { fault => fail .Tls(fault) }
+    let c = new_connection(.Client, Path { address, validated: true }, client_handshake(move handshake), initial_keys(.Client, original_id), local_id, original_id, limits, idle_timeout, max_datagram, now)
+    queue_crypto(mut c, .Initial)
+    c
+}
+
+priv fn drop_session(move session: Option<bquic.tls.Session>) {
+    match move session {
+        .Some(s) => s.wipe()
+        .None => {}
+    }
+}
+
+/// A connection with nothing but its Initial keys. `original_id` is what the client's first Initial goes to.
+priv fn new_connection(
+    role: Role,
+    path: Path,
+    move handshake: Handshake,
+    move initial: SpaceKeys,
+    local_id: bquic.tls.ConnectionId,
+    original_id: bquic.tls.ConnectionId,
+    limits: Limits,
+    idle_timeout: std.time.Duration,
+    max_datagram: u64,
+    now: std.time.Instant,
+) -> Connection {
+    let keys: Vec<Option<SpaceKeys>> = Vec.with_capacity(3)
+    keys.push_linear(.Some(move initial))
+    keys.push_linear(.None)
+    keys.push_linear(.None)
+    let ids: Vec<PeerId> = Vec.with_capacity(ACTIVE_ID_LIMIT)
+    ids.push(PeerId { sequence: 0, id: original_id })
+    // Initial and Handshake packets are acknowledged at once (RFC 9000 section 13.2.1).
+    let at_once = std.time.Duration { ns: 0 }
+    Connection {
+        path,
+        clock: now,
+        looked_at: now,
+        handshake,
+        local_id,
+        original_id,
+        peer_ids: PeerIds { active: ids },
+        keys,
+        updates: no_updates(),
+        seen: [
+            ReceivedNumbers { max_delay: at_once },
+            ReceivedNumbers { max_delay: at_once },
+            // Our max_ack_delay is the default, which needs no transport parameter.
+            ReceivedNumbers { max_delay: std.time.Duration { ns: 25_000_000 } },
+        ],
+        input: [
+            Reassembly { limit: MAX_CRYPTO_BUFFER },
+            Reassembly { limit: MAX_CRYPTO_BUFFER },
+            Reassembly { limit: MAX_CRYPTO_BUFFER },
+        ],
+        recovery: Recovery { role },
+        streams: new_streams(role, limits),
+        messages: new_messages(limits),
+        sizes: new_search(max_datagram),
+        // As the peer hears of it.
+        idle_timeout: std.time.Duration { ns: idle_timeout.ns / 1_000_000 * 1_000_000 },
+        active_at: now,
+    }
+}
+
+priv fn is_server(c: Connection) -> bool { c.recovery.role is .Server }
+
+/// A connection ID that can't be guessed without the seed.
+priv fn made_up_id(seed: [u8; 32], label: str, len: u64) -> bquic.tls.ConnectionId requires len <= 20 {
+    let bytes: [u8; 20] = [0; 20]
+    tls.hkdf_expand(.Sha256, seed, label, mut bytes[..len])
+    connection_id(bytes[..len])
+}
+
+/// The next event, or `.None` if nothing more has happened.
+///
+/// Those that say that something can be read or written come once for each change, and not at all if they are no
+/// longer true.
+pub fn Connection.event(mut c: Connection) -> Option<Event> {
+    match take_event(mut c.events)? {
+        .Connected => .Some(.Connected)
+        .Opened(stream) => .Some(.Opened(stream))
+        .Readable(stream) => {
+            if find_slot(c.streams, stream) is .Some(i) { c.streams.slots[i].readable_at = .None }
+            .Some(.Readable(stream))
+        }
+        .Writable(stream) => {
+            if find_slot(c.streams, stream) is .Some(i) { c.streams.slots[i].writable_at = .None }
+            .Some(.Writable(stream))
+        }
+        .StreamsAvailable(dir) => {
+            c.streams.kinds[kind_of(c.streams.role, dir)].is_announced = false
+            .Some(.StreamsAvailable(dir))
+        }
+        .MessagesReadable => {
+            c.messages[0].readable_at = .None
+            .Some(.MessagesReadable)
+        }
+        .MessagesWritable => {
+            c.messages[0].writable_at = .None
+            .Some(.MessagesWritable)
+        }
+        .Closed => .Some(.Closed(c.cause.clone() ?? .Local))
+    }
+}
+
+/// Whether `event` has something to return. That can also come of `transmit`, when it makes room for messages. So look
+/// before waiting for the socket.
+pub fn Connection.has_events(c: Connection) -> bool { event_count(c.events) > 0 }
+
+/// Why the connection ended, or `.None` if it hasn't. The `Closed` event says the same once.
+pub fn Connection.close_cause(c: Connection) -> Option<CloseCause> { c.cause.clone() }
+
+/// What the handshake agreed and proved about the server, from `Connected` on. `.None` on a server.
+pub fn Connection.peer(c: Connection) -> Option<view bquic.tls.Peer> {
+    if c.connected && !is_server(c) { c.handshake.client[0].peer() } else { .None }
+}
+
+/// Takes a session with which a client can connect to the same server later, with less work for both: see
+/// `bquic.tls.Session`. Servers send what it takes after the handshake, so it is `.None` until about a round trip after
+/// `Connected`, and always if the server doesn't. Later calls return others, if there are more.
+pub fn Connection.take_session(mut c: Connection) -> Option<bquic.tls.Session> {
+    if is_server(c) { .None } else { c.handshake.client[0].take_session() }
+}
+
+/// Takes back the session given to `client`, if the server hasn't answered yet and it was good for this connection. For a
+/// client that gives up on one address and tries the next.
+pub fn Connection.take_back_session(mut c: Connection) -> Option<bquic.tls.Session> {
+    if is_server(c) { .None } else { c.handshake.client[0].take_back_session() }
+}
+
+/// What the client asked for and got, from `Connected` on. `.None` on a client.
+pub fn Connection.client_info(c: Connection) -> Option<view bquic.tls.ClientInfo> {
+    if c.connected && is_server(c) { c.handshake.done.get_view(0) } else { .None }
+}
+
+/// Where the peer is. A client that is behind a NAT can move (RFC 9000 section 9).
+pub fn Connection.peer_address(c: Connection) -> std.sys.SocketAddr { c.path.address }
+
+/// How the connection is doing.
+pub fn Connection.stats(c: Connection) -> Stats {
+    Stats {
+        datagrams_sent: c.datagrams_sent,
+        datagrams_received: c.datagrams_received,
+        in_flight: bytes_in_flight(c.recovery),
+        confirmed: c.confirmed,
+        key_updates: c.updates.opening,
+        datagram_size: c.recovery.window.datagram,
+        messages_dropped: messages_dropped(c),
+    }
+}
+
+/// Sends a PING once the handshake is complete, which the peer must acknowledge. It puts off the
+/// idle timeout on both sides (RFC 9000 section 10.1.2).
+pub fn Connection.ping(mut c: Connection) { c.ping = true }
+
+/// Changes to new 1-RTT keys with the next packet that may have them (RFC 9001 section 6.1). That is
+/// after the handshake is confirmed, the peer has acknowledged a packet with the current keys, and any
+/// update before is three probe timeouts old.
+///
+/// A PING tells the peer of it, if nothing else does. There is no need to call this: keys are changed in
+/// time, and when the peer does it.
+pub fn Connection.update_keys(mut c: Connection) { c.update_asked = true }
+
+/// When to call `expire`, if nothing else happens first. `.None` means the connection is over.
+///
+/// It doesn't cover what `transmit` could send already, so call that first.
+pub fn Connection.deadline(c: Connection) -> Option<std.time.Instant> {
+    match c.phase {
+        .Over => return .None
+        .Closing(until) | .Draining(until) => return .Some(until)
+        .Open => {}
+    }
+    let at = earliest(c.connect_by, idle_deadline(c))
+    if c.validation is .Some(v) { at = std.num.min<std.time.Instant>(at, std.num.min<std.time.Instant>(v.until, v.again_at)) }
+    if !c.probing && c.recovery.timer is .Some(timer) { at = std.num.min<std.time.Instant>(at, timer) }
+    for s in c.seen {
+        if s.ack_at is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
+    }
+    if c.updates.old_until is .Some(due) { at = std.num.min<std.time.Instant>(at, due) }
+    if c.update_asked && update_opens(c.updates, three_ptos(c)) is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
+    if pacing_deadline(c) is .Some(due) && due > c.looked_at { at = std.num.min<std.time.Instant>(at, due) }
+    .Some(at)
+}
+
+/// Runs the timers that are due. Then call `transmit`.
+pub fn Connection.expire(mut c: Connection, now: std.time.Instant) {
+    advance_clock(mut c, now)
+    c.looked_at = c.clock
+    match c.phase {
+        .Over => return
+        .Closing(until) | .Draining(until) => {
+            if until <= c.clock {
+                c.phase = .Over
+                abandon_unsent(mut c.recovery)
+            }
+            return
+        }
+        .Open => {}
+    }
+    if earliest(c.connect_by, idle_deadline(c)) <= c.clock { return end_silently(mut c, .IdleTimeout) }
+    check_validation(mut c)
+    if c.updates.old_until is .Some(due) { if due <= c.clock { wipe_old_key(mut c.updates) } }
+    prepare_keys(mut c.updates)
+    while !c.probing && timer_fired(mut c.recovery, c.clock) is .Some(event) {
+        match event {
+            .Lost(space) => apply_recovery(mut c, space)
+            .Probe(space) => {
+                probe_space(mut c, space)
+                // The peer may only have keys for one of the others (RFC 9002 section 6.2.4).
+                for other in SPACES {
+                    if other != space && c.recovery.spaces[space_index(other)].eliciting > 0 { probe_space(mut c, other) }
+                }
+                c.probing = true
+            }
+        }
+    }
+}
+
+/// Has the next packet in `space` be a probe, with the oldest data in flight.
+priv fn probe_space(mut c: Connection, space: Space) {
+    resend_oldest(mut c.recovery, space)
+    apply_recovery(mut c, space)
+    c.probe[space_index(space)] = true
+}
+
+/// When the connection ends if nothing happens (RFC 9000 section 10.1).
+priv fn idle_deadline(c: Connection) -> std.time.Instant {
+    later(c.active_at, std.num.max<std.time.Duration>(c.idle_timeout, three_ptos(c)))
+}
+
+/// Three times the probe timeout (RFC 9000 sections 10.1 and 10.2).
+priv fn three_ptos(c: Connection) -> std.time.Duration {
+    std.time.nanos(pto_interval(c.recovery, .Application).ns.to_u64().saturating_mul(3))
+}
+
+priv fn advance_clock(mut c: Connection, now: std.time.Instant) {
+    c.clock = std.num.max<std.time.Instant>(c.clock, now)
+}
+
+/// Deals with what `Recovery` found out about packets sent in `space`.
+priv fn apply_recovery(mut c: Connection, space: Space) {
+    let s = space_index(space)
+    for f in c.recovery.acked {
+        match f {
+            .Ack(largest) => forget_received(mut c.seen[s], largest)
+            .Crypto(range) => data_acked(mut c.output[s], range)
+            .RetireConnectionId(sequence) => id_retired(mut c.peer_ids, sequence)
+            .SizeProbe { number, size } => take_size(mut c, number, size)
+            _ => stream_frame_acked(mut c.streams, mut c.events, f)
+        }
+    }
+    for f in c.recovery.resend {
+        match f {
+            .Ack(_) => {}
+            .Crypto(range) => send_again(mut c.output[s], range)
+            .RetireConnectionId(sequence) => retire_again(mut c.peer_ids, sequence)
+            .HandshakeDone => c.done_due = true
+            .SizeProbe { number, size } => probe_lost(mut c, number, size)
+            _ => stream_frame_lost(mut c.streams, f)
+        }
+    }
+    check_black_hole(mut c)
+}
+
+/// Zeroes every key and secret, and frees the connection. Nothing is sent: `disconnect` it first and
+/// `transmit` once, or the peer has to wait for its idle timeout.
+pub fn Connection.wipe(move c: Connection) {
+    let Connection { handshake, keys, updates, .. } = c
+    wipe_handshake(move handshake)
+    wipe_updates(move updates)
+    keys.drain_with { move k => wipe_keys(move k) }
+}

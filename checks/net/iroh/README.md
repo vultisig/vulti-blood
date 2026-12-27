@@ -35,3 +35,10 @@ iroh-relay-v3 alone    -> 426: this relay is not told its public URLs, so it has
 no subprotocol         -> 400
 ```
 (shortened)
+
+## The QUIC in Blood
+
+`blood/net/iroh/quic` is bquic's engine and its TLS (`blood/net/iroh/THIRD-PARTY.md`), so far with only what 0.0.23 and our `tls` need: no raw public keys yet, so it cannot talk to iroh.
+`stage.sh W UPSTREAM` makes a workspace of it, then `blood test --release bquic` there. `changes.sh BQUIC` shows every line we changed.
+
+2026-12-27, upstream's Blood 0.0.23, x86-64, libllvm, over `blood/net/tls`: **574 of 574 of bquic's own tests, 0 refused**, 24 s. In 4 of its test files a value is bound to a name before it is changed, as 0.0.23 wants it (9 definitions were refused); what they check is the same. Not run: the other back end, its programs against other QUICs.

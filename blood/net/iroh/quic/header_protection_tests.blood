@@ -1,0 +1,144 @@
+namespace bquic
+
+/// Bytes per packet in `fake_packets`.
+priv const FAKE_LEN: u64 = 40
+
+/// `count` packets of made-up bytes: long and short headers, every packet number length, and
+/// packet numbers at different offsets.
+priv fn fake_packets(count: u64, mut spans: Vec<PacketSpan>) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    for i in 0..count {
+        let start = i * FAKE_LEN
+        for j in 0..FAKE_LEN { out.push_byte(((i * 31 + j * 17) & 0xff).to_u8()) }
+        spans.push(PacketSpan { start, number_at: start + 1 + i % 19, end: start + FAKE_LEN })
+    }
+    out
+}
+
+test "a batch of 0 to 33 packets matches one at a time, and comes back" {
+    for suite in tls.SUITES {
+        let s = sample_secret(suite)?
+        defer s.wipe()
+        let key = derive_header_key(s)
+        defer end_header_key(move key)
+        for count in 0..34 {
+            let spans: Vec<PacketSpan> = []
+            let plain = fake_packets(count, mut spans)
+            let len = plain.len()
+            let batched = plain.clone()
+            protect_headers(key, mut batched.slice_mut(0, len), spans)?
+            let single = plain.clone()
+            for i in 0..count { protect_headers(key, mut single.slice_mut(0, len), [spans[i]])? }
+            assert batched.view_of().eq(single)
+            assert count == 0 || !batched.view_of().eq(plain)
+
+            unprotect_headers(key, mut batched.slice_mut(0, len), mut spans.view_of_mut())
+            assert batched.view_of().eq(plain)
+            for i in 0..count {
+                assert spans[i].number_len == .Some((plain.view_of()[spans[i].start] & 3).to_u64() + 1)
+            }
+        }
+    }
+}
+
+/// The mask for a sample, from `std` instead of our own ciphers. AES-GCM encrypts zeros to the block
+/// cipher's output for the nonce and a counter that starts at 2 (SP 800-38D section 7.1), so an AES
+/// `sample` must end in 0, 0, 0, 2.
+priv fn std_mask(suite: tls.CipherSuite, key: [u8; 32], sample: [u8]) -> Vec<u8> fails { std.crypto.AeadError } {
+    if suite is .ChaCha20Poly1305Sha256 {
+        let nonce: [u8; 12] = [0; 12]
+        let _ = std.slice.copy_bytes(mut nonce, sample[4..16])
+        let stream: [u8; 64] = [0; 64]
+        std.crypto.chacha20_block(key, std.bytes.load_u32_le(sample, 0), nonce, mut stream)
+        return std.slice.to_vec(stream[..5])
+    }
+    let sealed = std.bytes.Bytes.new()
+    std.crypto.aes_gcm_seal(key[..suite.aead().key_len()], sample[..12], b"", b"\x00\x00\x00\x00\x00", mut sealed)?
+    std.slice.to_vec(sealed.view_of()[..5])
+}
+
+test "batches of 0 to 17 packets get the masks std's ciphers make" {
+    for suite in tls.SUITES {
+        let s = sample_secret(suite)?
+        defer s.wipe()
+        let raw: [u8; 32] = [0; 32]
+        expand_secret(s, "quic hp", mut raw[..suite.aead().key_len()])
+        let key = derive_header_key(s)
+        defer end_header_key(move key)
+        for count in 0..18 {
+            let spans: Vec<PacketSpan> = []
+            let plain = fake_packets(count, mut spans)
+            let len = plain.len()
+            for p in spans {
+                let end = p.number_at + SAMPLE_SKIP + SAMPLE_LEN
+                let counter: [u8] = if suite is .ChaCha20Poly1305Sha256 { b"\xff\xff\xff\xff" } else { b"\x00\x00\x00\x02" }
+                let at = if suite is .ChaCha20Poly1305Sha256 { end - SAMPLE_LEN } else { end - 4 }
+                let _ = std.slice.copy_bytes(mut plain.slice_mut(at, at + 4), counter)
+            }
+            let want = plain.clone()
+            for p in spans {
+                let at = p.number_at + SAMPLE_SKIP
+                let mask = std_mask(suite, raw, plain.view_of()[at..at + SAMPLE_LEN])?
+                let _ = apply_mask(mut want.slice_mut(0, len), p, mask, false)
+            }
+            protect_headers(key, mut plain.slice_mut(0, len), spans)?
+            assert plain.view_of().eq(want)
+        }
+    }
+}
+
+test "a packet too short to sample is skipped and its neighbours still work" {
+    for suite in tls.SUITES {
+        let s = sample_secret(suite)?
+        defer s.wipe()
+        let key = derive_header_key(s)
+        defer end_header_key(move key)
+        let spans: Vec<PacketSpan> = []
+        let plain = fake_packets(33, mut spans)
+        let len = plain.len()
+        let wire = plain.clone()
+        protect_headers(key, mut wire.slice_mut(0, len), spans)?
+        // Packets 0, 7, 15, 16 and 32 lose their last bytes, leaving 19 after the packet number
+        // starts. One more byte is enough, as packet 8 shows.
+        for i in [0u64, 7, 15, 16, 32] { spans[i].end = spans[i].number_at + 19 }
+        spans[8].end = spans[8].number_at + 20
+        let got = wire.clone()
+        unprotect_headers(key, mut got.slice_mut(0, len), mut spans.view_of_mut())
+        for i in 0..33 {
+            let short = i == 0 || i == 7 || i == 15 || i == 16 || i == 32
+            let from = i * FAKE_LEN
+            let want = if short { wire.view_of() } else { plain.view_of() }
+            assert got.view_of()[from..from + FAKE_LEN].eq(want[from..from + FAKE_LEN])
+            assert spans[i].number_len.is_none() == short
+        }
+
+        let before = plain.clone()
+        assert (try protect_headers(key, mut before.slice_mut(0, len), spans)) is .Err(Unsampleable { index: 0 })
+        spans[0].end = FAKE_LEN
+        assert (try protect_headers(key, mut before.slice_mut(0, len), spans)) is .Err(Unsampleable { index: 7 })
+        assert before.view_of().eq(plain)
+    }
+}
+
+test "spans outside the buffer are refused without a trap" {
+    let s = sample_secret(.Aes128GcmSha256)?
+    defer s.wipe()
+    let key = derive_header_key(s)
+    defer end_header_key(move key)
+    let buffer: [u8; 64] = [9; 64]
+    let max = std.u64.MAX
+    let bad = [
+        PacketSpan { start: 0, number_at: 1, end: 65 },
+        PacketSpan { start: 0, number_at: 45, end: 64 },
+        PacketSpan { start: 5, number_at: 5, end: 64 },
+        PacketSpan { start: 6, number_at: 5, end: 64 },
+        PacketSpan { start: 0, number_at: 40, end: 30 },
+        PacketSpan { start: 0, number_at: max - 1, end: max },
+        PacketSpan { start: max, number_at: max, end: max },
+        PacketSpan { start: 0, number_at: 1, end: 0, number_len: .Some(2) },
+    ]
+    for p in bad { assert (try protect_headers(key, mut buffer, [p])) is .Err(Unsampleable { index: 0 }) }
+    unprotect_headers(key, mut buffer, mut bad)
+    for p in bad { assert p.number_len is .None }
+    assert buffer.eq([9u8; 64])
+}

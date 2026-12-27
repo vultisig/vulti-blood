@@ -1,0 +1,265 @@
+/// Congestion control and pacing: how much may be in flight, and how fast it goes out.
+///
+/// `Window` is CUBIC (RFC 9438) with HyStart++ (RFC 9406). Another controller would replace it alone:
+/// `Pacer` only needs to know how much to send per RTT. `Recovery` feeds both, and `send_allowance` there
+/// combines them.
+namespace bquic
+
+/// kInitialWindow for the datagrams we start with.
+priv const INITIAL_WINDOW: u64 = 10 * BASE_DATAGRAM
+
+/// kInitialWindow: ten datagrams, or fewer if they are large (RFC 9002 section 7.2).
+priv fn initial_window(datagram: u64) -> u64 { std.num.min<u64>(10 * datagram, std.num.max<u64>(14_720, 2 * datagram)) }
+
+/// kMinimumWindow (RFC 9002 section 7.2).
+priv fn min_window(datagram: u64) -> u64 { 2 * datagram }
+
+/// C in bytes per second cubed: 0.4 datagrams (RFC 9438 section 5.1).
+priv fn cubic_scale(datagram: u64) -> f64 { 0.4 * datagram.to_f64() }
+
+/// The datagrams that `Window.friendly` grows by for each window acknowledged: alpha, 3 * (1 - 0.7) / (1 + 0.7)
+/// (RFC 9438 section 4.3).
+priv const FRIENDLY_GAIN: f64 = 9.0 / 17.0
+
+/// The congestion window, which starts in slow start. What follows a cut is a stage of congestion avoidance.
+@derive(Eq, Show)
+priv struct Window {
+    /// The most bytes that may be in flight: cwnd.
+    pub size: u64 = INITIAL_WINDOW
+    /// The size of a full datagram. Change it with `set_datagram`.
+    pub datagram: u64 = BASE_DATAGRAM
+    /// ssthresh. Below it the window is in slow start.
+    priv threshold: u64 = std.u64.MAX
+    /// When the last recovery period began. It lasts until a packet sent later is acknowledged.
+    priv recovery_from: Option<std.time.Instant> = .None
+    priv start: SlowStart = SlowStart {}
+    /// Where the curve is flat: W_max.
+    priv peak: u64 = 0
+    /// The size before the last cut: cwnd_prior.
+    priv prior: u64 = 0
+    /// Up to when `age_ns` counts. `.None` until this stage begins.
+    priv counted_at: Option<std.time.Instant> = .None
+    /// How long this stage has lasted, but for the time when the window was underused: t.
+    priv age_ns: u64 = 0
+    /// The age in seconds at which the curve reaches `peak`: K.
+    priv rise: f64 = 0.0
+    /// The window that Reno would have: W_est.
+    priv friendly: f64 = 0.0
+}
+
+/// The size on the curve after so many seconds of this stage: W_cubic (RFC 9438 section 4.2).
+priv fn cubic_size(w: Window, seconds: f64) -> f64 {
+    let x = seconds - w.rise
+    w.peak.to_f64() + cubic_scale(w.datagram) * x * x * x
+}
+
+/// Grows the window for `bytes` newly acknowledged, of packets that were in flight and sent after
+/// `recovery_from`. `rtt` is the smoothed RTT. While the window is underused, call `skip_growth` instead.
+///
+/// The sums are in `f64`, which never trap: turned into a `u64`, what is too much becomes the most.
+priv fn grow_window(mut w: Window, bytes: u64, rtt: std.time.Duration, now: std.time.Instant) {
+    if bytes == 0 { return }
+    if w.size < w.threshold {
+        let gain = if w.start.baseline is .Some(_) { bytes / CSS_GROWTH_DIVISOR } else { bytes }
+        w.size = w.size.saturating_add(gain)
+        return
+    }
+    let before = w.counted_at ?? begin_stage(mut w, now)
+    w.age_ns = w.age_ns.saturating_add(now.ns.saturating_sub(before.ns))
+    w.counted_at = .Some(now)
+
+    let size = w.size.to_f64()
+    let share = bytes.to_f64() / size
+    let gain = if w.friendly >= w.prior.to_f64() { 1.0 } else { FRIENDLY_GAIN }
+    w.friendly += gain * w.datagram.to_f64() * share
+    let age = w.age_ns.to_f64() / 1.0e9
+    if cubic_size(w, age) < w.friendly {
+        w.size = std.num.max<u64>(w.size, w.friendly.to_u64())
+        return
+    }
+    // What the curve gives an RTT from now, spread over the ACKs until then. Parts of a byte needn't be kept:
+    // the next ACK is measured against the curve again.
+    let target = cubic_size(w, age + rtt.ns.to_f64() / 1.0e9)
+    let more = if target < size { 0.0 } else if target > 1.5 * size { 0.5 * size } else { target - size }
+    w.size = w.size.saturating_add((more * share).to_u64())
+}
+
+/// Begins a stage at the first ACK after a recovery period, or after slow start (RFC 9438 sections 4.2, 4.8
+/// and 4.10).
+priv fn begin_stage(mut w: Window, now: std.time.Instant) -> std.time.Instant {
+    w.peak = std.num.max<u64>(w.peak, w.size)
+    w.rise = std.f64.cbrt((w.peak - w.size).to_f64() / cubic_scale(w.datagram))
+    w.friendly = w.size.to_f64()
+    w.age_ns = 0
+    now
+}
+
+/// Leaves out the time since the last ACK, because the window was underused (RFC 9438 section 5.8 and RFC 9002
+/// section 7.8).
+priv fn skip_growth(mut w: Window, now: std.time.Instant) { if w.counted_at is .Some(_) { w.counted_at = .Some(now) } }
+
+/// Reacts to the loss of packets in flight, the last of which was sent at `sent_at`. Returns whether
+/// this began a recovery period: losses from before the current one change nothing (RFC 9002 section
+/// 7.3.2).
+priv fn shrink_window(mut w: Window, sent_at: std.time.Instant, now: std.time.Instant) -> bool {
+    let is_old = w.recovery_from is .Some(from) && sent_at <= from
+    if is_old { return false }
+    w.recovery_from = .Some(now)
+    // If it didn't get as far as last time, someone else needs room: fast convergence (RFC 9438 section 4.7).
+    w.peak = if w.size < w.peak { w.size - w.size / 20 * 3 } else { w.size }
+    w.prior = w.size
+    // To 0.7 of what it was (RFC 9438 section 4.6).
+    w.threshold = w.size - w.size / 10 * 3
+    w.size = std.num.max<u64>(w.threshold, min_window(w.datagram))
+    w.start = SlowStart {}
+    w.counted_at = .None
+    true
+}
+
+/// Starts again from the smallest window, after persistent congestion (RFC 9002 section 7.6.2). What the peak
+/// was says nothing any more (RFC 9438 section 4.8).
+priv fn collapse_window(mut w: Window) {
+    w.size = min_window(w.datagram)
+    w.recovery_from = .None
+    w.peak = 0
+    w.counted_at = .None
+}
+
+/// CSS_GROWTH_DIVISOR (RFC 9406 section 4.3).
+priv const CSS_GROWTH_DIVISOR: u64 = 4
+
+/// CSS_ROUNDS (RFC 9406 section 4.3).
+priv const CSS_ROUNDS: u64 = 5
+
+/// N_RTT_SAMPLE (RFC 9406 section 4.3).
+priv const ROUND_SAMPLES: u64 = 8
+
+/// HyStart++ (RFC 9406): it ends the first slow start when the RTT grows, which means that a queue does.
+/// Without it only a loss would, once a deep queue is full.
+@derive(Eq, Show)
+priv struct SlowStart {
+    /// When this round began. It lasts until a packet sent later is acknowledged.
+    priv round_from: std.time.Instant = std.time.Instant { ns: 0 }
+    /// The least RTT of this round, and of the one before.
+    priv least: Option<std.time.Duration> = .None
+    priv least_before: Option<std.time.Duration> = .None
+    priv samples: u64 = 0
+    /// The least RTT when it had grown. Until a round has less, the window grows slowly.
+    priv baseline: Option<std.time.Duration> = .None
+    /// How many rounds it has grown slowly for.
+    priv slow_rounds: u64 = 0
+}
+
+/// Takes the RTT of a packet sent at `sent_at` into account (RFC 9406 section 4.2). Only the first slow start
+/// needs that: later ones know where to stop.
+priv fn watch_delay(mut w: Window, sent_at: std.time.Instant, rtt: std.time.Duration, now: std.time.Instant) {
+    if w.threshold != std.u64.MAX { return }
+    if sent_at >= w.start.round_from {
+        w.start.round_from = now
+        w.start.least_before = w.start.least
+        w.start.least = .None
+        w.start.samples = 0
+        if w.start.baseline is .Some(_) {
+            w.start.slow_rounds += 1
+            if w.start.slow_rounds == CSS_ROUNDS {
+                w.threshold = w.size
+                w.prior = w.size
+                w.start = SlowStart {}
+                return
+            }
+        }
+    }
+    let least = std.num.min<std.time.Duration>(w.start.least ?? rtt, rtt)
+    w.start.least = .Some(least)
+    w.start.samples += 1
+    if w.start.samples < ROUND_SAMPLES { return }
+    if w.start.baseline is .Some(baseline) {
+        // The delay was a passing one.
+        if least < baseline { w.start.baseline = .None }
+        return
+    }
+    let .Some(before) = w.start.least_before else { return }
+    let growth = std.num.clamp<i64>(before.ns / 8, 4_000_000, 16_000_000)
+    if least.ns - before.ns < growth { return }
+    w.start.baseline = .Some(least)
+    w.start.slow_rounds = 0
+}
+
+/// Adapts the window to datagrams of another size. That they are larger is no reason to have more bytes in
+/// flight (RFC 8899 section 3).
+priv fn resize_datagrams(mut w: Window, datagram: u64) {
+    // The curve is steeper for larger ones. Moved like this, it still passes through where it is now.
+    let age = w.age_ns.to_f64() / 1.0e9
+    w.rise = age - (age - w.rise) * std.f64.cbrt(w.datagram.to_f64() / datagram.to_f64())
+    w.datagram = datagram
+}
+
+/// How many datagrams a pause of the pacer is worth at most, unless a millisecond is worth more. Sixteen
+/// packets share one round of header protection.
+priv const PACED_BATCH: u64 = 16
+
+/// The shortest pause on all but short paths, and how late a driver may wake up without losing any speed.
+priv const TIMER_SLACK_NS: u64 = 1_000_000
+
+/// A bucket of bytes that may be sent. It fills at 5/4 of a window per RTT (RFC 9002 section 7.7).
+///
+/// After sending, it lets nothing through for a while if it can't pay for another datagram, or if more
+/// is waiting for the window. Otherwise every ACK would release a datagram or two, and there would be
+/// no batches.
+@derive(Copy, Eq, Show)
+priv struct Pacer {
+    /// What is left to send, as of `filled_at`.
+    pub budget: u64 = INITIAL_WINDOW
+    priv filled_at: std.time.Instant = std.time.Instant { ns: 0 }
+    /// Whether to wait for `pause_end`.
+    pub paused: bool = false
+    /// Whether anything was sent since it was last filled.
+    priv used: bool = false
+}
+
+/// How many bytes `ns` nanoseconds are worth.
+priv fn paced_bytes(window: u64, rtt: std.time.Duration, ns: u64) -> u64 {
+    ns.saturating_mul(window.saturating_mul(5)) / (4 * std.num.max<u64>(rtt.ns.to_u64(), 1))
+}
+
+/// How long a pause lasts: a sixteenth of an RTT, less if that is worth more than `PACED_BATCH` and
+/// more if it isn't worth a datagram, or shorter than `TIMER_SLACK_NS`. But that alone never makes it
+/// longer than an eighth of an RTT: on a path of 200 us, a millisecond would be most of the time.
+priv fn pause_ns(w: Window, rtt: std.time.Duration) -> u64 {
+    let batch = std.num.clamp<u64>(w.size / 64 * 5, w.datagram, PACED_BATCH * w.datagram)
+    let rate = w.size.saturating_mul(5)
+    // Rounded up, so that the pause is worth the batch.
+    let ns = rtt.ns.to_u64().saturating_mul(4 * batch).saturating_add(rate - 1) / rate
+    // Never nothing, or it would have no end to wake up for.
+    std.num.max<u64>(ns, std.num.clamp<u64>(rtt.ns.to_u64() / 8, 1000, TIMER_SLACK_NS))
+}
+
+/// The most the bucket holds, and so the longest burst. That is the initial window, unless a pause
+/// and a late timer are worth more.
+priv fn most_paced(w: Window, rtt: std.time.Duration) -> u64 {
+    std.num.max<u64>(initial_window(w.datagram), paced_bytes(w.size, rtt, pause_ns(w, rtt) + TIMER_SLACK_NS))
+}
+
+/// When a pause ends.
+priv fn pause_end(p: Pacer, w: Window, rtt: std.time.Duration) -> std.time.Instant {
+    later(p.filled_at, std.time.nanos(pause_ns(w, rtt)))
+}
+
+/// Fills the bucket, unless there is a pause that isn't over.
+priv fn fill_pacer(mut p: Pacer, w: Window, rtt: std.time.Duration, now: std.time.Instant) {
+    if p.paused && now < pause_end(p, w, rtt) { return }
+    let ns = now.ns.saturating_sub(p.filled_at.ns)
+    p.budget = std.num.min<u64>(p.budget.saturating_add(paced_bytes(w.size, rtt, ns)), most_paced(w, rtt))
+    p.filled_at = now
+    p.paused = false
+    p.used = false
+}
+
+/// Takes a packet of `bytes` out of the bucket. A probe may take more than there is. `datagram` is the size
+/// of a full one.
+@inline(always)
+priv fn spend_paced(mut p: Pacer, bytes: u64, datagram: u64) {
+    p.budget = p.budget.saturating_sub(bytes)
+    p.used = true
+    if p.budget < datagram { p.paused = true }
+}

@@ -1,13 +1,13 @@
 # What exists in Blood for an iroh: take, adapt, leave
 
-2026-12-27, for decision 64. **Unaudited; nothing ships; no protocol code is written yet.** READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
+2026-12-27, for decision 64. **Unaudited; nothing ships; of our own no protocol code is written yet.** READ = read in source. RAN = run here. METADATA = seen only in GitHub's search results.
 
 ## State of this survey: a base for QUIC is chosen; one repository could still matter for stage 2
 
 - anomalyco/blood is READ: v0.0.25, `dev` at eec87c7c, 469 branches by name, issues and pull requests by title, four pull requests' code.
 - `deepso7/bquic` at fe89e484, `DwieDave/biroh` at 3765cccf (both of 27 December), `CapacityLove/blood-net` at cfdd5ba5 and `blood-rtc` at aae69f6f (both of 24 December) are READ, after the user allowed each.
 - **METADATA only**, as this session has no leave to read them: `DwieDave/bquic`, `tomharmon/biroh`. Not fetched another way.
-- None of the Blood code below was run here; `deepso7/bquic`, `CapacityLove`'s `quic` with its `vtls`, and the part of `DwieDave/biroh` without C were typechecked. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
+- Of the Blood code below only `deepso7/bquic` was run here, its own 574 tests; `CapacityLove`'s `quic` with its `vtls` and the part of `DwieDave/biroh` without C were typechecked. A run of the tests on upstream's unmerged branch was refused as well. Upstream's own claims are marked as such.
 - GitHub's search does not know Blood as a language. Found by topic (1,043 repositories, one word list over them), by name and by code search. A project with neither topic nor telling words is missed.
 
 ## Answer so far
@@ -156,7 +156,7 @@ It carries three licences that we would carry too: iroh's (MIT), Tailscale's (BS
 |---|---|---|
 | Relay client | `biroh`'s `relay.blood` and `link.blood`, upstream's WebSocket client (it offers one subprotocol, so iroh's three need a change), `blood/net/secure` | 200 to 400 around about 1,000 taken over |
 | TLS for QUIC | `bquic.tls`, moved to `blood/net/iroh/`, over `blood/net/tls`, which stays as it is; raw keys on both sides, the client's certificate, the hybrid group | 600 to 1,000 |
-| QUIC v1 | `bquic`'s engine, 9,595 lines taken over with its licence and upstream's | 200 to 500 for stage 1 |
+| QUIC v1 | `bquic`'s engine, 9,595 lines, in `blood/net/iroh/quic` since 27 December: its 574 tests pass here (RAN) | 200 to 500 for stage 1 |
 | Stage 2 | multipath and NAT traversal in that engine; `biroh`'s choice of paths | not estimated before `DwieDave/bquic` is read |
 
 The seam that `../iroh-seam.md` proposes is accepted as it stands.

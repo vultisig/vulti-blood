@@ -1,0 +1,13 @@
+/// VULTI: a copy of `pkg/bquic` of github.com/deepso7/bquic at fe89e484 (MIT), without its sockets. What is changed: `changes.sh` in `checks/net/iroh`. See `../THIRD-PARTY.md`.
+///
+/// EXPERIMENTAL and UNAUDITED. Do not use in production.
+///
+/// `bquic`: the sans-I/O QUIC v1 engine. `.Fs` is allowed only because `tls` declares it for
+/// `TrustStore.system()`; every function here has `needs {}`.
+Package {
+    name: "bquic"
+    caps: [.Fs]
+    deps: [Dep { name: "tls", source: .Path { path: "../../tls" }, caps: [.Fs], allow_ffi: true }]
+    test_caps: [.Scheduler]
+    test_deps: [Dep { name: "verify", source: .Blood }]
+}

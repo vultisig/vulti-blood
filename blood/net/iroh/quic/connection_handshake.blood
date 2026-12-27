@@ -1,0 +1,290 @@
+/// The handshake of a `Connection`: TLS, keys, Retry and Version Negotiation.
+///
+/// Both sides pass CRYPTO data to TLS in the same way. `continue_as_client` and `continue_as_server` do
+/// what follows from it.
+namespace bquic
+
+/// The longest Retry token accepted. Every Initial carries it, and needs room for more in its 1200
+/// bytes.
+priv const MAX_TOKEN_LEN: u64 = 1000
+
+/// The TLS handshake of either side. One of these has an item and the others none: a `Vec` is what lets a
+/// linear value be changed in place.
+priv linear struct Handshake {
+    priv client: Vec<bquic.tls.ClientHandshake>
+    priv server: Vec<bquic.tls.ServerHandshake>
+    /// What a server keeps of a complete handshake, which is a third of the whole. A client goes on reading
+    /// tickets.
+    priv done: Vec<bquic.tls.ClientInfo> = []
+}
+
+priv fn client_handshake(move h: bquic.tls.ClientHandshake) -> Handshake {
+    let client: Vec<bquic.tls.ClientHandshake> = Vec.with_capacity(1)
+    client.push_linear(move h)
+    Handshake { client, server: Vec.new_linear() }
+}
+
+priv fn server_handshake(move h: bquic.tls.ServerHandshake) -> Handshake {
+    let server: Vec<bquic.tls.ServerHandshake> = Vec.with_capacity(1)
+    server.push_linear(move h)
+    Handshake { client: Vec.new_linear(), server }
+}
+
+priv fn wipe_handshake(move h: Handshake) {
+    let Handshake { client, server, .. } = h
+    client.drain_with { move h => h.wipe() }
+    server.drain_with { move h => h.wipe() }
+}
+
+/// Lets go of all that a server needs only until its handshake is complete.
+priv fn finish_as_server(mut h: Handshake) {
+    match move (try h.server.pop_linear()) {
+        .Ok(server) => if end_server_handshake(move server) is .Some(client) {
+            h.done = Vec.with_capacity(1)
+            h.done.push(client)
+        }
+        .Err(_) => {}
+    }
+}
+
+/// Whether `finish_as_server` was called.
+priv fn is_finished(h: Handshake) -> bool { h.client.is_empty_linear() && h.server.is_empty_linear() }
+
+/// Hands TLS the next CRYPTO data of `level`.
+priv fn tell_tls(mut h: Handshake, level: bquic.tls.Level, bytes: [u8], now: std.time.Instant) fails { bquic.tls.HandshakeError } {
+    // A client has nothing to say after its Finished: we ask for nothing, and QUIC has no KeyUpdate of TLS's (RFC
+    // 9001 section 6).
+    if is_finished(h) { fail .Protocol(.UnexpectedMessage) }
+    if h.client.is_empty_linear() { h.server[0].receive(level, bytes, now)? } else { h.client[0].receive(level, bytes, now)? }
+}
+
+/// The level that TLS reads now.
+priv fn tls_level(h: Handshake) -> bquic.tls.Level {
+    if is_finished(h) { return .OneRtt }
+    if h.client.is_empty_linear() { h.server[0].level() } else { h.client[0].level() }
+}
+
+/// Queues what TLS wants to send in `space`.
+priv fn queue_crypto(mut c: Connection, space: Space) {
+    let out = std.bytes.Bytes.new()
+    if is_server(c) { c.handshake.server[0].take_output(crypto_level(space), mut out) } else { c.handshake.client[0].take_output(crypto_level(space), mut out) }
+    queue_data(mut c.output[space_index(space)], out)
+}
+
+/// Whether TLS is through with the CRYPTO data of the space with this index, and reads that of a later one.
+priv fn is_level_over(c: Connection, s: u64) -> bool {
+    match tls_level(c.handshake) {
+        .Initial => false
+        .Handshake => s < 1
+        .OneRtt => s < 2
+    }
+}
+
+/// Hands TLS the CRYPTO data of a frame, once everything before it is there, and acts on the result.
+priv fn take_crypto(mut c: Connection, space: Space, offset: u64, data: [u8]) fails { FrameError, bquic.tls.HandshakeError } {
+    let s = space_index(space)
+    if is_level_over(c, s) {
+        // Only what came before may come again (RFC 9001 section 4.1.3).
+        if data.len() > 0 && offset + data.len() > c.input[s].ring.start { fail FrameError { error: .ProtocolViolation, frame_type: 0x06 } }
+        return
+    }
+    add_received_data(mut c.input[s], offset, data) catch {
+        ReassemblyFull {} => fail FrameError { error: .CryptoBufferExceeded, frame_type: 0x06 }
+    }
+    let ready = std.bytes.Bytes.new()
+    if read_in_order(mut c.input[s], mut ready, std.u64.MAX) == 0 { return }
+    tell_tls(mut c.handshake, crypto_level(space), ready, c.clock)?
+    // Nor may TLS leave anything behind when it goes on, which here waits for what is missing before it.
+    if is_level_over(c, s) && c.input[s].ring.end > c.input[s].ring.start { fail FrameError { error: .ProtocolViolation, frame_type: 0x06 } }
+    if is_server(c) { continue_as_server(mut c)? } else { continue_as_client(mut c)? }
+}
+
+priv fn continue_as_client(mut c: Connection) fails { FrameError } {
+    match move c.handshake.client[0].take_secrets(.Handshake) {
+        .Some(secrets) => {
+            install_keys(mut c, .Handshake, move secrets)
+            c.recovery.has_handshake_keys = true
+        }
+        .None => {}
+    }
+    // A HelloRetryRequest asks for a second ClientHello.
+    queue_crypto(mut c, .Initial)
+    if !c.handshake.client[0].is_complete() || c.connected { return }
+
+    // Before our Finished goes out, which would tell the server that all is well.
+    accept_parameters(mut c) catch { error => fail FrameError { error, frame_type: 0x06 } }
+    match move c.handshake.client[0].take_secrets(.OneRtt) {
+        .Some(secrets) => install_keys(mut c, .Application, move secrets)
+        .None => {}
+    }
+    queue_crypto(mut c, .Handshake)
+    c.connected = true
+    push_event(mut c.events, .Connected)
+    announce_streams(mut c.streams, mut c.events)
+}
+
+priv fn continue_as_server(mut c: Connection) fails { FrameError } {
+    // A ServerHello, or a HelloRetryRequest.
+    queue_crypto(mut c, .Initial)
+    match move c.handshake.server[0].take_handshake_secrets() {
+        .Some(secrets) => {
+            install_keys(mut c, .Handshake, move secrets)
+            c.recovery.has_handshake_keys = true
+            // Nothing vouches for them until the handshake is complete, but they say how much may be sent
+            // before that (RFC 9001 section 8.2).
+            accept_parameters(mut c) catch { error => fail FrameError { error, frame_type: 0x06 } }
+            queue_crypto(mut c, .Handshake)
+        }
+        .None => {}
+    }
+    match move c.handshake.server[0].take_send_secret() {
+        .Some(secret) => {
+            wipe_keys(std.mem.replace(mut c.keys[2], .Some(sealing_keys(secret))))
+            begin_updates(mut c.updates, move secret)
+        }
+        .None => {}
+    }
+    match move c.handshake.server[0].take_receive_secret() {
+        .Some(secret) => complete_as_server(mut c, move secret)
+        .None => {}
+    }
+}
+
+/// The client's Finished came, so the handshake is complete, and for a server that is confirmed too (RFC
+/// 9001 section 4.1.2).
+priv fn complete_as_server(mut c: Connection, move secret: bquic.tls.TrafficSecret) {
+    match move std.mem.replace(mut c.keys[2], .None) {
+        .Some(keys) => {
+            wipe_key(std.mem.replace(mut keys.open, .Some(derive_packet_key(secret))))
+            wipe_header_key(std.mem.replace(mut keys.open_header, .Some(derive_header_key(secret))))
+            wipe_keys(std.mem.replace(mut c.keys[2], .Some(move keys)))
+        }
+        .None => {}
+    }
+    complete_updates(mut c.updates, move secret)
+    // A session ticket.
+    queue_crypto(mut c, .Application)
+    finish_as_server(mut c.handshake)
+    c.keys_came = true
+    c.connected = true
+    c.connect_by = .None
+    c.done_due = true
+    let _ = push_event(mut c.events, .Connected)
+    announce_streams(mut c.streams, mut c.events)
+    confirm(mut c, c.clock)
+}
+
+priv fn install_keys(mut c: Connection, space: Space, move secrets: bquic.tls.LevelSecrets) {
+    let (client, server) = secrets.into_parts()
+    let keys = if is_server(c) { space_keys(server, client) } else { space_keys(client, server) }
+    if space is .Application { start_updates(mut c.updates, client, server) }
+    client.wipe()
+    server.wipe()
+    wipe_keys(std.mem.replace(mut c.keys[space_index(space)], .Some(move keys)))
+    c.keys_came = true
+}
+
+/// Compares the connection IDs in the peer's transport parameters with those on the wire (RFC 9000
+/// section 7.3), and takes over the rest.
+priv fn accept_parameters(mut c: Connection) fails { TransportError } {
+    let p = peer_parameters(c) ?? fail .InternalError
+    if c.peer_id != .Some(p.initial_source_connection_id) { fail .TransportParameterError }
+    if !is_server(c) {
+        if p.original_destination_connection_id != .Some(c.original_id) { fail .TransportParameterError }
+        if p.retry_source_connection_id != c.retry_id { fail .TransportParameterError }
+    }
+
+    // The shorter of the two timeouts. Zero means the peer has none.
+    let ours = c.idle_timeout.ns.to_u64() / 1_000_000
+    if p.max_idle_timeout_ms != 0 && p.max_idle_timeout_ms < ours {
+        c.idle_timeout = std.time.Duration { ns: p.max_idle_timeout_ms.to_i64() * 1_000_000 }
+    }
+    set_peer_ack_delay(mut c.recovery, p.ack_delay_exponent, std.time.Duration { ns: p.max_ack_delay_ms.to_i64() * 1_000_000 })
+    // A hard limit (RFC 9000 section 18.2), and never less than 1200.
+    c.sizes.most = std.num.min<u64>(c.sizes.most, p.max_udp_payload_size)
+    if !c.messages.is_empty() { c.messages[0].peer_limit = p.max_datagram_frame_size }
+    // Only a server has a token or a preferred address.
+    c.peer_ids.active[0].reset_token = p.stateless_reset_token
+    // We don't move there, but its connection ID is issued like any other (RFC 9000 section 5.1.1).
+    if p.preferred_address is .Some(a) {
+        add_peer_id(mut c.peer_ids, PeerId { sequence: 1, id: a.connection_id, reset_token: .Some(a.stateless_reset_token) }, 0)?
+    }
+    // Local and remote are as the peer sees it (RFC 9000 section 18.2).
+    let ours = c.recovery.role
+    c.streams.first_limits[kind_of(ours, .Bidi)] = p.initial_max_stream_data_bidi_remote
+    c.streams.first_limits[kind_of(other_role(ours), .Bidi)] = p.initial_max_stream_data_bidi_local
+    c.streams.first_limits[kind_of(ours, .Uni)] = p.initial_max_stream_data_uni
+    c.streams.send_limit = p.initial_max_data
+    c.streams.kinds[kind_of(ours, .Bidi)].limit = p.initial_max_streams_bidi
+    c.streams.kinds[kind_of(ours, .Uni)].limit = p.initial_max_streams_uni
+}
+
+priv fn peer_parameters(c: Connection) -> Option<bquic.tls.TransportParameters> {
+    if is_server(c) {
+        let .Some(client) = c.handshake.server[0].client() else { return .None }
+        return .Some(client.transport_parameters.clone())
+    }
+    let .Some(server) = c.handshake.client[0].peer() else { return .None }
+    .Some(server.transport_parameters.clone())
+}
+
+/// The handshake is confirmed (RFC 9001 sections 4.1.2 and 4.9.2).
+priv fn confirm(mut c: Connection, now: std.time.Instant) {
+    if c.confirmed { return }
+    c.confirmed = true
+    confirm_handshake(mut c.recovery, now)
+    discard_keys(mut c, .Initial, now)
+    discard_keys(mut c, .Handshake, now)
+}
+
+/// Throws away the keys of `space`, with all that was sent or still had to be (RFC 9001 section 4.9).
+priv fn discard_keys(mut c: Connection, space: Space, now: std.time.Instant) {
+    let s = space_index(space)
+    if c.keys[s] is .None { return }
+    wipe_keys(std.mem.replace(mut c.keys[s], .None))
+    c.output[s] = SendBuffer {}
+    // How far it got still counts, for the rest of the packet that ended this.
+    let read = c.input[s].ring.start
+    c.input[s] = Reassembly { limit: 0, ring: ByteRing { start: read, end: read } }
+    c.seen[s].ack_at = .None
+    // Nothing is read here any more, so nothing has to be told from what came before.
+    c.seen[s].ranges = []
+    forget_probes(mut c, space, now)
+}
+
+/// Forgets what was sent in `space`. A probe that was due there no longer is.
+priv fn forget_probes(mut c: Connection, space: Space, now: std.time.Instant) {
+    c.probe[space_index(space)] = false
+    c.probing = false
+    discard_space(mut c.recovery, space, now)
+}
+
+/// Starts again with the token and connection ID of a Retry packet, if it is the first, comes before
+/// anything else, and has the right tag (RFC 9000 section 17.2.5). `datagram` is the whole packet.
+priv fn take_retry(mut c: Connection, datagram: [u8], dcid: bquic.tls.ConnectionId, scid: bquic.tls.ConnectionId, token: Chunk) -> bool {
+    if is_server(c) || !(c.phase is .Open) || c.peer_id is .Some(_) || c.retry_id is .Some(_) { return false }
+    if dcid != c.local_id || scid == c.original_id || token.len > MAX_TOKEN_LEN { return false }
+    if !verify_retry(c.original_id.view_of(), datagram) { return false }
+    c.retry_id = .Some(scid)
+    c.token.push_bytes(chunk_bytes(datagram, token))
+    c.peer_ids.active[0].id = scid
+    wipe_keys(std.mem.replace(mut c.keys[0], .Some(initial_keys(.Client, scid))))
+    c.sealed[0] = 0
+    c.active_at = c.clock
+    c.asked = false
+    // The same ClientHello, in packets with new numbers.
+    forget_probes(mut c, .Initial, c.clock)
+    send_all_again(mut c.output[0])
+    true
+}
+
+/// Gives up if the server speaks other versions but not ours (RFC 9000 section 6.2). Nobody vouches
+/// for this packet, so it only counts before any other, and must repeat both our connection IDs.
+priv fn take_version_negotiation(mut c: Connection, datagram: [u8], dcid: Chunk, scid: Chunk, versions: Chunk) -> bool {
+    if is_server(c) || !(c.phase is .Open) || c.peer_id is .Some(_) || c.retry_id is .Some(_) { return false }
+    if !chunk_bytes(datagram, dcid).eq(c.local_id.view_of()) { return false }
+    if !chunk_bytes(datagram, scid).eq(c.original_id.view_of()) { return false }
+    if offers_version(datagram, versions, VERSION_1) { return false }
+    end_silently(mut c, .VersionNegotiation)
+    true
+}

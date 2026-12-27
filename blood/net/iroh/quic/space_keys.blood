@@ -1,0 +1,128 @@
+/// The keys of one packet number space, and what goes with a space in packets and in TLS.
+namespace bquic
+
+/// Both directions' keys for one packet number space.
+priv linear struct SpaceKeys {
+    pub suite: tls.CipherSuite
+    pub seal: PacketKey
+    pub seal_header: HeaderKey
+    /// `.None`, like `open_header`, for a server's 1-RTT keys until the handshake is complete. Until
+    /// then it may send but not read (RFC 9001 section 5.7).
+    pub open: Option<PacketKey>
+    pub open_header: Option<HeaderKey>
+}
+
+/// Derives the keys that go with what we seal with and what the peer does. Both secrets still have to
+/// be wiped.
+priv fn space_keys(ours: bquic.tls.TrafficSecret, theirs: bquic.tls.TrafficSecret) -> SpaceKeys {
+    SpaceKeys {
+        suite: ours.suite(),
+        seal: derive_packet_key(ours),
+        seal_header: derive_header_key(ours),
+        open: .Some(derive_packet_key(theirs)),
+        open_header: .Some(derive_header_key(theirs)),
+    }
+}
+
+/// Keys that can only seal.
+priv fn sealing_keys(ours: bquic.tls.TrafficSecret) -> SpaceKeys {
+    SpaceKeys { suite: ours.suite(), seal: derive_packet_key(ours), seal_header: derive_header_key(ours), open: .None, open_header: .None }
+}
+
+/// Initial keys, from the first Destination Connection ID the client sent or the one a Retry gave it
+/// (RFC 9001 section 5.2).
+priv fn initial_keys(role: Role, dcid: bquic.tls.ConnectionId) -> SpaceKeys {
+    let secrets = initial_secrets(dcid.view_of())
+    let keys = if role is .Client { space_keys(secrets.client, secrets.server) } else { space_keys(secrets.server, secrets.client) }
+    wipe_initial_secrets(move secrets)
+    keys
+}
+
+/// What a server needs to read a client's first Initial, and to make the rest of its Initial keys once it could.
+priv linear struct FirstKeys {
+    priv secrets: InitialSecrets
+    pub open: PacketKey
+    pub open_header: HeaderKey
+}
+
+priv fn first_keys(dcid: bquic.tls.ConnectionId) -> FirstKeys {
+    let secrets = initial_secrets(dcid.view_of())
+    let open = derive_packet_key(secrets.client)
+    let open_header = derive_header_key(secrets.client)
+    FirstKeys { secrets, open, open_header }
+}
+
+/// The same as `initial_keys` gives a server.
+priv fn complete_keys(move f: FirstKeys) -> SpaceKeys {
+    let FirstKeys { secrets, open, open_header } = f
+    let suite = secrets.server.suite()
+    let seal = derive_packet_key(secrets.server)
+    let seal_header = derive_header_key(secrets.server)
+    wipe_initial_secrets(move secrets)
+    SpaceKeys { suite, seal, seal_header, open: .Some(move open), open_header: .Some(move open_header) }
+}
+
+/// Zeroes the keys, for a packet that wasn't what it seemed.
+priv fn wipe_first_keys(move f: FirstKeys) {
+    let FirstKeys { secrets, open, open_header } = f
+    wipe_initial_secrets(move secrets)
+    end_packet_key(move open)
+    end_header_key(move open_header)
+}
+
+/// A server's Initial keys, for one that only has something to say.
+priv fn initial_sealing_keys(dcid: bquic.tls.ConnectionId) -> SpaceKeys {
+    let secrets = initial_secrets(dcid.view_of())
+    let keys = sealing_keys(secrets.server)
+    wipe_initial_secrets(move secrets)
+    keys
+}
+
+/// Zeroes the keys, if there are any.
+priv fn wipe_keys(move keys: Option<SpaceKeys>) {
+    match move keys {
+        .Some(k) => {
+            let SpaceKeys { suite: _, seal, seal_header, open, open_header } = k
+            end_packet_key(move seal)
+            end_header_key(move seal_header)
+            wipe_key(move open)
+            wipe_header_key(move open_header)
+        }
+        .None => {}
+    }
+}
+
+priv fn wipe_header_key(move key: Option<HeaderKey>) {
+    match move key {
+        .Some(k) => end_header_key(move k)
+        .None => {}
+    }
+}
+
+/// The space a packet belongs to. `.None` for 0-RTT, which only a server receives.
+priv fn received_space(kind: PacketKind) -> Option<Space> {
+    match kind {
+        .Initial => .Some(.Initial)
+        .Handshake => .Some(.Handshake)
+        .OneRtt => .Some(.Application)
+        .ZeroRtt => .None
+    }
+}
+
+/// The packets we send in `space`.
+priv fn sending_kind(space: Space) -> PacketKind {
+    match space {
+        .Initial => .Initial
+        .Handshake => .Handshake
+        .Application => .OneRtt
+    }
+}
+
+/// The level of the CRYPTO data in `space`.
+priv fn crypto_level(space: Space) -> bquic.tls.Level {
+    match space {
+        .Initial => .Initial
+        .Handshake => .Handshake
+        .Application => .OneRtt
+    }
+}
