@@ -840,6 +840,11 @@ once D's gate has landed it; no patches): `mac/blood-ffi/build.sh`, then `speed.
 "held"), `EntryIndex.init`, `entryIndex` of the new list, first reconcile, one save. Linux says in use at 10,000:
 at rest Rust 107, main 112, branch 82 MB, at no cost in time.
 
+**88. Render's cleaned branch (2026-12-27).** `vultisig/blood` `vulti/ui-motion-2` at `3406e069` (on ui-all a280c9a6;
+never compiled on a Mac): `reports/handoff/mac/ui/render.md` 5j, three points (the swiped page stays solid; the badge
+in `pages` on the way back; `pause` counts right). The lead frame, the covered arc's second try and BLOOD_UI_REST are
+out; the six late frames in sheet and lock stay as a listed difference. If good it goes into ui-all.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
