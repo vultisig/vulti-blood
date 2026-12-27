@@ -744,6 +744,17 @@ render; VoiceOver over the motion waits for those.
     Files at the top and in a folder, and whether the two buttons of
     the "Delete folder" alert stand side by side.
 
+76. **REBUILD BEFORE ANY FURTHER NETWORKED RUN: main `b4499293`
+    or later** (10:45 UTC). Every build of yours so far has two
+    faults mended there: an unreachable relay retried with no pause,
+    and a direct-path probe meant for the other device's IPv6
+    address sent to an unrelated IPv4 address (small, encrypted;
+    only with a peer that has IPv6). Then: (a) step 4 of
+    `reports/net/parity-2.md`: direct by IPv6 on a real network,
+    Blood with Blood AND with Go (never run: Linux here has no
+    IPv6); (b) entry 75(b), a change of network is heard; (c) the
+    two Swift patches from main as they are NOW (`Tailcat.swift.patch`,
+    `Link-no-wait.swift.patch`): compile, time; patches only.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
