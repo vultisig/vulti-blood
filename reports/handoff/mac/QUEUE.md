@@ -442,8 +442,7 @@ anywhere.
     Japanese, Korean and Chinese into the a11y probe's own window
     (`ui/a11y-owner.md`, first item): run it. Touch ID: the owner gives
     it when you ask (entry 40, the keys probe of entry 32): ask.
-46. **HOLD, do not post yet (05:56 UTC): the draft's figures are being
-    updated by the fork session; the cloud says when.** **Upstream issue 13** (decisions 23 and 24; qualified by the cloud:
+46. **(Hold lifted 06:17 UTC: the draft is updated at main 8fcaa8cd; read it again. Post on the owner's word to you.)** **Upstream issue 13** (decisions 23 and 24; qualified by the cloud:
     reproduced on release f3fc22cb and dev 20de4302, both back ends; no
     duplicate found for movemask, bitmask, umov, neon): post
     `reports/fork/upstream-issues-0.0.23/13-neon-mask-lanes.md` to
@@ -519,6 +518,14 @@ anywhere.
     ONCE, first: a socket the screens app left before this commit by a
     crash has no lock and blocks: `rm` it in "Vulti Blood Screens" alone,
     nowhere else. The share menu's Escape: a person has to press it.
+54. **The arm64 compiler mend** (fork `vulti/all-0.0.23` at `ee537182`;
+    `reports/fork/build-macos.md` and build.sh point to it since main
+    8fcaa8cd): rebuild the compiler with that script, then the library;
+    time search again as in entry 38 ("mail" at 1,000 was 1.02; at
+    10,000 0.69), and the vault read with long texts. If this Mac has
+    clang 23: `blood test compiler/llvm/llvm_simd_tests.blood` and send
+    the counts: upstream's own arm64 tests of this code have been run by
+    nobody yet. residue.sh again after the rebuild.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
