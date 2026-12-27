@@ -128,6 +128,15 @@ Before: `0c65b09f`. After: the hash that the coordinator names. Forecasts: `repo
 6. `spin`: window server and pictures a second. `ring` must still show 120.
 7. `./ui-frames all` twice: late frames as in the third run.
 
+**If the hash holds the third step too** (`Drift.Slide` in `canvas.blood` speaks of `s0`), also:
+
+8. **Dots along a wire:** the share screen while it sends, or a canvas with a line and three strokes `s0: i / 3, s1: s0 + 0.01, drift: .Slide { period_ns: 1_400_000_000 }`: three dots a third apart, before and after macOS takes them, no
+   jump at the hand-over; the same along a `quad_bezier` and an arc.
+9. **Glyph atlas:** a window with many letters in many sizes and with emoji, so that the atlas grows (more than some 500 different letters): no letter wrong in the frame it grows in or after. `vmmap` at rest against `7e59718b`.
+10. **A shown secret:** `secret_text` in a window that gets a message a second and changes nothing: the recorder shows `unchanged`, and memory falls to that of a window at rest. Then change the secret, hide and show it, and
+    change it while the window is covered: the picture must always be the new one. **A stale secret on the display is the risk of this change.**
+
+
 ## 6. Two facts to read for me
 
 - `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.

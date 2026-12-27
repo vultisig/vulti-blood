@@ -197,6 +197,20 @@ Both scenes ask the app for a message at every refresh. In `type` most of the 0.
 
 **Never measured, so no claim:** energy, a 60 Hz or an external display, an older Mac, an iPhone, the real apps, CPU in `glass`, `solid`, `resize` and `busy`.
 
+## 2f. Third step: fewer frames for the 173 MB
+
+**None of it has run on a Mac.** The driver's 173 MB stay while frames follow and go 1 to 1.5 s after the last one, so every frame that shows nothing new costs memory.
+
+- **What runs along a wire** (`Drift.Slide`) is moved by macOS too: a stroke that turns, fills up, or runs along an arc, a line or a curve is one kind of message (`UiSysSpin`). Screens need no other call. Same conditions as for the
+  ring: round ends, no feather or dashes, at rest, nothing over it.
+- **A fault found with it:** `Drift.Slide` ignored `s0`, so the three dots of `share_wire` ran on top of one another. They now begin where each says.
+- **A shown secret** made every frame go out, changed or not, because its text must not be worked into a number that is kept. Blood now tells the host whether the shown secrets are the last frame's, by which they are and
+  how often they changed (`SecretText.rev`); the host compares the rest without them.
+- **One frame a second with nothing new** was always sent: after a rest the display was kept awake for motion that did not come. Now only a frame that changes something does that.
+- **Glyph atlases** begin at 1 MB each in place of 4 and grow between frames, where the CPU writes them: 6 MB less at rest, 3 in a window without emoji. More new letters in one frame than there is room for go into textures
+  of their own, as before when the atlas was full.
+- The code's countdown and the caret are the system topic's.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,
