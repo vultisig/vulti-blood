@@ -139,10 +139,12 @@ It costs one frame of 0.46 to 0.49 ms instead of 0.21 (the app's list and lock s
 | the last picture of the window, in the window server and in the drawables of the GPU | until other frames are shown; there are up to three drawables, and Mission Control or the app switcher may keep a small one | show the lock screen before sleep; draw it a few times if it must reach every drawable |
 | the glyph atlas and the last frame's instances on the GPU | atlas: until it is full; instances: until their place in the ring is used again | the atlas has single letters in no order. The instances say which letter stood where |
 | what Core Text and the accessibility service allocated for themselves; answers a screen reader already has | not known | nothing |
+| the registers and the stack of the processor: the last few dozen bytes that were copied can be saved there by any call | until the next call that uses them | nothing |
 | the swap file and the sleep image | macOS encrypts both | nothing |
 | temporary strings of the app: `"${user} at ${site}"` in `draw`, texts of messages, the undo steps of a plain `ui.TextField` | until the block is used again | no secret in one; for notes and usernames, hold them in `ui.SecretText` or `std.text.zeroize` them |
 
-On Linux and Windows the host's own text caches are not dropped; only the Mac's are.
+The Mac's and the Linux host's own text caches are dropped as well; the Windows host's are not yet. On Linux this is shown with the real HarfBuzz, FreeType and Fontconfig, without a window
+(`linux.sh words`); on the Mac nothing has run.
 
 `s.secrets.close()` when the
 store is not needed again. Clear a form's texts when it closes: `s.pw.clear()`.

@@ -77,6 +77,25 @@ broke copied-text-stays    $L 's/    if !w\.clipboard_dirty [^\n]*\n//' $R
 broke left-block-unwiped   std/crypto/secret.blood 's/(    next\.push_bytes\(v\.view_of\(\)\)\n)    std\.rt\.crypto_volatile_zero_vec_u8\(mut v\)\n/$1/' $R
 broke left-labels-unwiped  pkg/ui/host/layout.blood 's/(    for e in m\.entries \{ next\.push\(e\) \}\n)    m\.wipe\(\)\n/$1/' $R
 broke window-keeps-words   pkg/ui/window/shell.blood 's/    sh\.core\.fb\.text\.clear\(\)\n(    sh\.core\.ime_text)/$1/' $R
+# The Linux host's text caches, run by linux.sh words.
+words() { # name, file, perl expression
+    [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac
+    git checkout -q -- .
+    perl -0pi -e "$3" "$2"
+    git diff --quiet && { echo "FAIL $1: the line to break was not found"; bad=1; return 0; }
+    if BLOOD_SRC=$work "$here/linux.sh" words > log 2>&1; then echo "FAIL $1: not noticed"; bad=1
+    elif grep -q '^FAIL forget: drawn 1' log; then echo "PASS $1: $(grep -m1 -oE 'after [0-9]+, closed [0-9]+' log)"
+    else echo "FAIL $1: it does not compile"; head -3 log; bad=1; fi
+}
+X=pkg/ui/linux/text_linux.c G=pkg/ui/linux/wgpu_linux.c
+words shaped-runs-stay      $X 's/(    )forget_shapes\(t\);\n(    ui_linux_wipe\(t->shaped)/$2/'
+words runs-freed-unwiped    $X 's/    ui_linux_wipe\(e->buf,[^\n]*\n//'
+words glyphs-stay           $X 's/    ui_linux_wipe\(t->shaped, \(size_t\)t->shaped_cap \* sizeof\(Shaped\)\);\n    if/    if/'
+words shaping-stays         $X 's/    if \(t->buf\) wipe_shaping\(t->buf, t->buf_room\);\n//'
+words shaping-grows         $X 's/if \(hb_buffer_pre_allocate\(t->buf, len\)\) //'
+words widths-stay           $G 's/    ui_linux_wipe\(g_measure\.widths, sizeof\(g_measure\.widths\)\);\n//'
+words measuring-stays       $G 's/    if \(g_measure\.buf\) ui_measure_wipe_shaping_locked\(\);\n//'
+words measuring-grows       $G 's/if \(hb_buffer_pre_allocate\([^\n]*\)\) (g_measure\.buf_room = \(unsigned int\)text_len;)/$1/'
 # The Mac shell's event pump, run by linux.sh keys.
 keys() { # name, file, perl expression
     [ -z "$names" ] || case " $names " in *" $1 "*) ;; *) return 0 ;; esac

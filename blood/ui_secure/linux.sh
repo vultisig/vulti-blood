@@ -6,6 +6,8 @@
 #   linux.sh ax      the accessibility bridge with a shown secret, over a stand-in for AppKit (needs GCC's libobjc)
 #   linux.sh keys    the Mac shell's event pump with several keys waiting at once, over the same stand-in: a key goes
 #                    to the field that has the focus when its turn comes
+#   linux.sh words   what the Linux host's text caches keep after `forget_drawn`, with the real HarfBuzz, FreeType and Fontconfig
+#                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
@@ -38,6 +40,13 @@ probe)
     mkdir "$work/obj"
     for f in "$work"/ir/*.ll; do clang --target=arm64-apple-macos15.0 -w -c -x ir "$f" -o "$work/obj/$(basename "$f").o"; done
     echo "probe: $(ls "$work/obj" | wc -l) objects for arm64 macOS; Apple's compiler has the Objective-C and the link left" ;;
+words)
+    src=$BLOOD_SRC/pkg/ui/linux; cd "$here/linux_text"
+    for f in words.c "$src/wgpu_linux.c"; do
+        clang -std=c2x -O2 -Wall -Wextra -Wshadow -Werror -Iinc -I"$src" -DUI_LINUX_HAS_TEXT=1 -c "$f" -o "$work/$(basename "$f").o"
+    done
+    clang "$work"/*.o -o "$work/words" -Wl,-z,now -l:libharfbuzz.so.0 -l:libfreetype.so.6 -l:libfontconfig.so.1 -lm -lpthread
+    "$work/words" forget; "$work/words" keep ;;
 cost)
     . "$here/workspace.sh"; probe_workspace "$work"; cd "$work"
     for p in ${COST_OF:-plain secret editor}; do

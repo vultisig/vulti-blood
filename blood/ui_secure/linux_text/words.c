@@ -1,0 +1,94 @@
+// What the Linux host's text code keeps of the words it drew and measured, with the real HarfBuzz, FreeType and
+// Fontconfig, without a window or a GPU. It searches all its own writable memory for pieces of six characters: as
+// bytes, as code points and as the glyphs they became, in every spacing that the caches use. `words forget` must find
+// none after the two calls that `Scene.forget_drawn` leads to; `words keep` leaves them out and must find some.
+// Link it with -z now: else the dynamic linker saves the vector registers, with the last text in them, on the stack.
+#define _GNU_SOURCE
+#include "text_linux.c"
+#include <fcntl.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { LEN = 40, PIECE = 6, BLOCK = 1 << 16 };
+static const uint8_t HIDDEN[LEN + 1] = "\x0b\x2d\x3f\x28\x6e\x2e\x23\x6d\x2f\x33\x6c\x35\x6b\x2a\x6a\x3b\x69\x29\x68\x3e\x62\x3c\x63\x3d\x32\x6d\x30\x6e\x31\x6f\x36\x68\x20\x6b\x22\x69\x39\x62\x2c\x63";
+static uint32_t want[2][LEN]; // Code points and glyphs, each xor KEY.
+#define KEY 0x5A5A5A5Au
+static uint8_t own[BLOCK + 256];
+
+static uint32_t at(const uint8_t *p, int wide) { uint32_t v = 0; memcpy(&v, p, (size_t)wide); return v; }
+static long pieces(const uint8_t *b, size_t n) {
+    static const struct { int wide, step; } FORMS[] = { {1, 1}, {2, 2}, {4, 4}, {4, 20}, {4, 24} };
+    long found = 0;
+    for (int form = 0; form < 5; form++) for (int what = 0; what < (form == 0 ? 1 : 2); what++) {
+        int w = FORMS[form].wide, step = FORMS[form].step;
+        size_t span = (size_t)(step * (PIECE - 1) + w);
+        for (size_t i = 0; i + span <= n; i++) {
+            uint32_t first = at(b + i, w);
+            for (int k = 0; k + PIECE <= LEN; k++) {
+                if ((want[what][k] ^ KEY) != first) continue;
+                int j = 1;
+                while (j < PIECE && at(b + i + (size_t)(step * j), w) == (want[what][k + j] ^ KEY)) j++;
+                if (j == PIECE) found++;
+            }
+        }
+    }
+    return found;
+}
+
+static long search(void) {
+    int mem = open("/proc/self/mem", O_RDONLY); FILE *maps = fopen("/proc/self/maps", "r");
+    char line[512]; long found = 0; unsigned long mine = (unsigned long)own;
+    while (mem >= 0 && maps && fgets(line, sizeof line, maps)) {
+        unsigned long a, b; char mode[8];
+        if (sscanf(line, "%lx-%lx %7s", &a, &b, mode) != 3 || mode[0] != 'r' || mode[1] != 'w' || strstr(line, "[v")) continue;
+        while (a < b) {
+            if (a >= mine && a < mine + sizeof own) { a = mine + sizeof own; continue; }
+            size_t n = b - a < BLOCK ? b - a : BLOCK;
+            if (a < mine && a + n > mine) n = mine - a;
+            ssize_t got = pread(mem, own, n, (off_t)a);
+            if (got <= 0) break;
+            found += pieces(own, (size_t)got);
+            a += (size_t)got < b - a && got > 200 ? (size_t)got - 125 : (size_t)got; // A piece is 124 bytes at the most.
+        }
+    }
+    if (maps) fclose(maps);
+    if (mem >= 0) close(mem);
+    return found;
+}
+
+static __attribute__((noinline)) int draw(UiText *t, uint32_t copies, float high, uint16_t size, uint8_t face) {
+    uint32_t len = copies * (LEN + 1u);
+    uint8_t *text = malloc(len); GlyphInst *out = calloc(20000, sizeof *out); ClipRect *clips = calloc(64, sizeof *clips);
+    for (uint32_t i = 0; i < len; i++) text[i] = i % (LEN + 1u) == LEN ? ' ' : HIDDEN[i % (LEN + 1u)] ^ 0x5A;
+    TextRun run = { .rect = { 0, 0, high > 40.0f ? 300.0f : 5000.0f, high }, .byte_len = len, .size_milli = size, .face = face, .rgba = { 9, 9, 9, 255 } };
+    uint32_t n_clips = 0, n = ui_text_shape(t, &run, 1, text, len, false, out, 0, 20000, clips, &n_clips, 64, 0);
+    float w = ui_text_measure(t, 2.0f, text, len, 13.0f, face, NULL, 0);
+    if (!want[1][0]) for (int i = 0; i < LEN && (uint32_t)i < t->shaped_cap; i++) want[1][i] = t->shaped[i].gid ^ KEY;
+    ui_linux_wipe(text, len); ui_linux_wipe(out, 20000 * sizeof *out);
+    free(text); free(out); free(clips);
+    return n > 0 && (len > 4096 || w > 0.0f);
+}
+
+int main(int argc, char **argv) {
+    bool forget = argc == 2 && !strcmp(argv[1], "forget");
+    for (int i = 0; i < LEN; i++) want[0][i] = (uint32_t)(HIDDEN[i] ^ 0x5A) ^ KEY;
+    UiText *t = ui_text_create(2.0f);
+    if (!t) { puts("FAIL no fonts"); return 2; }
+    // Short, then longer than each buffer began with, a paragraph, another size and face, short again.
+    bool ok = draw(t, 1, 20, 13 * 16, 0) && draw(t, 9, 20, 13 * 16, 0) && draw(t, 30, 600, 13 * 16, 0)
+        && draw(t, 200, 5000, 13 * 16, 0) && draw(t, 2, 20, 17 * 16, 1) && draw(t, 1, 20, 13 * 16, 0);
+    long before = search();
+    struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
+    if (forget) { ui_text_forget_words(t); ui_text_forget_measured(); }
+    clock_gettime(CLOCK_MONOTONIC, &b);
+    long after = search();
+    // It still draws, and a window that closes leaves as little.
+    bool again = draw(t, 3, 20, 13 * 16, 0);
+    ui_text_destroy(t);
+    if (forget) ui_text_forget_measured();
+    long closed = search();
+    bool good = ok && again && before > 100 && (forget ? after == 0 && closed == 0 : after > 0 && closed > 0);
+    printf("%s %s: drawn %d, pieces %ld, after %ld, closed %ld, %ld us\n", good ? "PASS" : "FAIL", forget ? "forget" : "keep", ok && again, before, after, closed,
+        (b.tv_sec - a.tv_sec) * 1000000 + (b.tv_nsec - a.tv_nsec) / 1000);
+    return !good;
+}
