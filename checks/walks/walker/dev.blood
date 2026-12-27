@@ -25,6 +25,7 @@ pub struct Dev {
     last: Vec<Fact> = []
     /// It was open, vault or decoy, when it was last looked at.
     was_open: bool = false
+    noted: bool = false
     /// A write was refused, or the program killed, since then: what was on its way may be there or not.
     loose: bool = false
     /// This session is the vault itself, not its decoy.

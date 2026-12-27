@@ -47,7 +47,8 @@ fn only_looks(step: [str]) -> bool {
 }
 
 /// What an open device at rest holds, after a step of its own (`step`) or of others (empty). "": as it should be.
-pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], opened: bool, alone: bool, half: bool, on: u8) -> str {
+/// `noted`: a note was open before the step. It is saved as it is typed and when its page is left, whatever the step was.
+pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], noted: bool, opened: bool, alone: bool, half: bool, on: u8) -> str {
     m.checks += 1
     let label = if step.is_empty() { "others" } else if step[0] == "press" { "press ${at(step, 1)}" } else { step[0].clone() }
     for f in now {
@@ -57,13 +58,13 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], open
             // Each change is later than the one before it, whatever the clocks say: what is earlier than what was here is an old one come back.
             if f.at < before[j].at { return "LOST: ${f.what} ${f.id[..6]} is what it was before again${if opened { ", after the vault was opened again" } else { "" }}" }
             if before[j].sum == f.sum { continue }
-            if alone && only_looks(step) && !opened { return "${f.what} ${f.id[..6]} changed by a step that only looks" }
+            if alone && only_looks(step) && !opened && !(noted && f.what.starts_with("note")) { return "${f.what} ${f.id[..6]} changed by a step that only looks" }
             if step.is_empty() && !opened { m.count("changed\t$label") } else { m.count("changed\t$label") }
             if known.is_none() { m.lives[i].sums.push(f.sum.clone()) }
         } else {
             if m.lives[i].gone && alone && !opened { return "${f.what} ${f.id[..6]} was deleted, and is back" }
             if known.is_none() {
-                if alone && only_looks(step) && !opened { return "${f.what} ${f.id[..6]} came by a step that only looks" }
+                if alone && only_looks(step) && !opened && !(noted && f.what.starts_with("note")) { return "${f.what} ${f.id[..6]} came by a step that only looks" }
                 m.lives[i].sums.push(f.sum.clone())
             }
             if known.is_none() || opened { m.lives[i].gone = false }
