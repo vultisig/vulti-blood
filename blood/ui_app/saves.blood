@@ -23,6 +23,7 @@ pub enum Then {
     Codes { turn: u64, n: u64 }
     /// A helper asked for it, and is told what became of it (`app.system.saved`); the person is not. 0: nobody is.
     Told { n: u64 }
+    Sharing { then: app.sharing.After }
 }
 
 /// A change is being saved, or a vault that was locked is still being closed.
@@ -72,7 +73,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, now: 
 
 /// It is done, or refused. Then what was typed stays in its form; and where the vault has it though the disk has not,
 /// the form goes on as an edit of it, or another try would make a second one.
-fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then) fails { app.call.Fault } {
+fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk } fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
     if read {
@@ -98,6 +99,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             s.items.codes.done = .Some(n)
         }
         .Told { n } => app.system.saved(mut s, n, fault)
+        .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
     s.fill()
     // The copies for the health report and for Get are the next turns'.

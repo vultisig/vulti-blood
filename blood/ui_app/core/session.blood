@@ -364,12 +364,18 @@ pub fn Open.note_used(mut o: Open, id: str, now: u64) {
 /// The record of when device `id` last synced, and what it held then (`noteSynced`): written again after five minutes, or
 /// after one when the vault has something newer, or for another name. True: it was written.
 pub fn Open.note_synced(mut o: Open, id: u8, name: str, now: u64) -> bool needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let .Some(e) = o.synced_record(id, name, now)? else { return false }
+    o.save_all([e], now)?
+    true
+}
+/// That record, for `App.change`; none: it is as it should be.
+pub fn Open.synced_record(o: Open, id: u8, name: str, now: u64) -> Option<vault.entry.Entry> fails { app.call.Fault } {
     let (had, mark) = (0u64, 0u64)
     for d in o.contents.devices {
         if d.id != id { continue }
         had = d.synced_at
         mark = d.watermark
-        if d.name == name && now < d.synced_at + 300 && !(o.contents.watermark > d.watermark && now >= d.synced_at + 60) { return false }
+        if d.name == name && now < d.synced_at + 300 && !(o.contents.watermark > d.watermark && now >= d.synced_at + 60) { return .None }
     }
     let b = std.bytes.Bytes.new()
     b.push_byte(id)
@@ -377,9 +383,8 @@ pub fn Open.note_synced(mut o: Open, id: u8, name: str, now: u64) -> bool needs 
     b.push_u64_le(std.num.max(now, had + 1))
     b.push_u64_le(std.num.max(o.contents.watermark, mark))
     let e = app.call.answer(1024, |mut out| mac.log.vb_mac_device_entry(b, mut out))?
-    add(o.stored.log, app.call.bytes(8192, |mut out| mac.reconcile.vb_mac_unlocked_vault_seal_entry(o.unlocked, o.stored.vault, e, mut out))?)?
-    o.reconcile(now)?
-    true
+    let i = mac.wire.In.new(e)
+    .Some(i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "device" } })
 }
 
 /// Many new entries at once (`VaultOps.saveAll`): sealed one by one, read and written once.

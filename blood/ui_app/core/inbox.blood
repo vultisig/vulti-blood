@@ -187,6 +187,21 @@ fn is_members(at: str) -> bool needs { app.device.Disk } {
 /// At unlock (`importProposals`): what waits for this vault goes into it, and it is saved; only then the files go.
 /// How many. A save that fails leaves the files for the next unlock.
 pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let t = into_log(o)?
+    if t.names.is_empty() { return 0 }
+    o.reconcile(now)?
+    o.keep_decoy(now)?
+    t.gone()
+    t.names.len()
+}
+
+/// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
+pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [] }
+pub fn Taken.gone(t: Taken) needs { app.device.Disk } {
+    for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
+    add_done(t.hashes)
+}
+pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { app.call.Fault } {
     let mine: Vec<str> = []
     let hashes: Vec<str> = []
     for n in items(app.stored.blob_of_vault(o.stored.vault)?) {
@@ -197,12 +212,7 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { app.device.Disk, k
         mine.push(n.clone())
     }
     drop_strays()
-    if mine.is_empty() { return 0 }
-    o.reconcile(now)?
-    o.keep_decoy(now)?
-    for n in mine { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
-    add_done(hashes)
-    mine.len()
+    Taken { names: mine, hashes }
 }
 
 /// What is said of an item that is gone, taken between its writes.

@@ -1,0 +1,54 @@
+/// What is saved beside the window and refused by a disk with no room: an import can be tried again, and what waited in
+/// the inbox stays there.
+namespace app.late_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+
+/// `Stage.turn` on a disk that takes nothing.
+fn full(mut t: app.backup_tests.Stage) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    provide { app.host.Quiet, app.Inline(waiting), app.inbox_tests.NoRoom(t.f), app.device.Guarded(t.k), app.device.Scrap(paper), app.link.Wire(t.f, "Mac A"), app.device.Png, app.filer.Drawer(t.f), app.device.Fixed(T0 + 100) } {
+        for _ in 0..8 { app.work(mut t.w.s) }
+    }
+}
+fn waits(t: app.backup_tests.Stage) -> u64 { provide { app.device.Memory(t.f) } { app.inbox.waiting() } }
+fn logins(t: app.backup_tests.Stage, host: str) -> u64 { let n: u64 = 0; for e in t.w.s.open.contents.entries { if e.host == host { n += 1 } }; n }
+
+test "an import that the disk refuses: its sheet is there still, not done, and another try brings each login once" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        app.backup_tests.put(t.f, "files/Passwords.csv", "Title,URL,Username,Password\r\nElm,https://elm.example/in,eve,Fresh-7 word\r\n")
+        app.backup_tests.put(t.f, "panel/csv", "Passwords.csv")
+        t.w.send(.Sharing { msg: .PickImport })
+        t.turn(100)
+        assert t.w.press("Import") == ""
+        full(mut t)
+        assert t.w.s.sharing.imported.is_none() && !t.w.s.sharing.busy && t.w.s.sharing.plan.is_some() && !t.w.s.error.is_empty()
+        t.w.s.error = ""
+        t.w.send(.Sharing { msg: .Import })
+        t.turn(101)
+        assert t.w.s.sharing.imported.is_some() && logins(t, "elm.example") == 1
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a refused save at an unlock: what waited in the inbox stays, and joins the vault once at the next try" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        t.turn(100)
+        provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { assert try { let _ = app.inbox.add(app.core_tests.login("elm.example", "ada", "Test-1!amber", "", T0)?, app.device.Keys.public(), T0)?; true } catch { app.call.Fault { .. } => false } }
+        t.w.s.todo.push(.Sharing { work: .Take })
+        full(mut t)
+        assert waits(t) == 1 && !t.w.s.error.is_empty()
+        t.w.s.error = ""
+        t.w.s.todo.push(.Sharing { work: .Take })
+        t.turn(101)
+        assert waits(t) == 0 && logins(t, "elm.example") == 1 && t.w.s.sharing.unsynced == 0
+        t.end()
+    } catch { e => why(e) } }
+}

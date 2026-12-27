@@ -304,3 +304,30 @@ test "what still waits goes first over a way that has just opened, and with no w
         t.end()
     } catch { e => why(e) } }
 }
+
+test "with two links, what is for the vault's devices alone passes over one that is to no device of it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let foreign = app.core_tests.soft_of(4)?.identity.clone()
+        let t = app.auto_tests.Three.new(3, false)?
+        // A and B are open; B locks and lets C in; then A meets both.
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.rounds(2)
+        assert app.adding_tests.unlock(mut t.c, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        t.meet("Phone C", "Mac A")
+        t.pass(6)
+        t.meet("Phone B", "Mac A")
+        t.pass(6)
+        assert t.a.w.s.sharing.links.len() == 1
+        // The second link's other end is in no roster, as a member's would be.
+        let there = t.a.w.s.flow.peer
+        t.a.w.s.sharing.links[0].pin = foreign
+        t.a.w.s.system.bots.model.out.push(app.bots.Out { way: 0, message: end_message("one", t.a.now + 600) })
+        let sent = t.a.w.s.sharing.links[0].ch.sent
+        t.a.turn(t.wire)
+        assert t.a.w.s.sharing.links[0].ch.sent == sent
+        t.rounds(2)
+        assert if there == 2 { ended(t.b, "one") } else { ended(t.c, "one") }
+        t.end()
+    } catch { e => why(e) } }
+}

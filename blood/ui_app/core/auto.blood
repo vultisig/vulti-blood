@@ -456,7 +456,7 @@ fn message(mut s: app.App, mut r: Run, m: app.link.In) needs { app.device.Disk, 
         }
         "device_done" => if r.role == .Serving {
             let name = s.device_name(s.open.stored, r.peer)
-            if s.open.note_synced(r.peer, name, s.now)? { s.fill() }
+            s.todo.push(.Sharing { work: .Synced { id: r.peer, name } })
         }
         "activity_have" => send_boxes(s, mut r, m)?
         "activity" => box_came(mut s, m)
@@ -580,10 +580,8 @@ fn took_records(mut s: app.App, delta: [u8]) needs { app.device.Disk, key_shares
     if is_empty(delta) { return }
     if !opened(s) { if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }; return }
     if app.beside.apply(s.open.stored.log, s.open.stored.vault, delta)? == 0 { return }
-    s.open.reconcile(s.now)?
-    s.open.keep_decoy(s.now)?
     s.synced_at = s.now
-    s.fill()
+    app.sharing.again(mut s, .None)
 }
 
 // -------------------------------------------------- open, serving a locked one

@@ -172,7 +172,38 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, Removed { id: str, name: str } }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, Removed { id: str, name: str }
+    /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
+    Again { synced: Option<(u8, str)> }
+    Synced { id: u8, name: str }
+    /// What was saved while it was locked joins the vault.
+    Take
+}
+
+/// What follows once a change is on the disk (`App.change`), or was refused.
+pub enum After { Imported { n: u64 }, Taken { taken: app.inbox.Taken }, Again { synced: Option<(u8, str)> } }
+
+/// `Do.Again`, once however many ask for it in a round.
+pub fn again(mut s: app.App, synced: Option<(u8, str)>) {
+    for d in mut s.todo { if d is .Sharing { work } { if work is .Again { synced: was } { if was.is_some() || synced.is_none() { return } } } }
+    s.todo.retain { d => if d is .Sharing { work } { !(work is .Again { .. }) } else { true } }
+    s.todo.push(.Sharing { work: .Again { synced: synced.clone() } })
+}
+
+/// In `App.saved`: the vault shows what it holds now.
+pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk } {
+    match then {
+        .Imported { n } => {
+            s.sharing.busy = false
+            if !good { return }
+            // The core's logins of it go; its sheet says how many there were.
+            if move std.mem.replace(mut s.sharing.plan, .None) is .Some(p) { let x = move p; x.end(); s.sharing.plan = .Some(move x); s.sharing.imported = .Some(n) }
+        }
+        // What did not join stays where it was, for the next unlock.
+        .Taken { taken } => { if good { taken.gone() }; s.todo.push(.Sharing { work: .Unsynced }) }
+        .Again { synced } => if good && synced is .Some(x) { s.todo.push(.Sharing { work: .Synced { id: x.0, name: x.1.clone() } }) }
+    }
+}
 
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
@@ -338,6 +369,18 @@ pub fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, wh
 pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match d {
         .Unsynced => { s.count_unsynced(); return }
+        .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
+        .Synced { id, name } => {
+            if !s.open.there() || s.open.stored.decoy { return }
+            if s.open.synced_record(id, name, s.now)? is .Some(e) { s.change([e.clone()], .Nothing) }
+            return
+        }
+        .Take => {
+            if !s.open.there() { return }
+            let t = app.inbox.into_log(s.open)?
+            if !t.names.is_empty() { s.change([], .Sharing { then: .Taken { taken: t } }) }
+            return
+        }
         .Inbox => { s.open_inbox(); return }
         .Remind { on } => { s.set_remind(on); return }
         // The round itself is it (`tend`).
@@ -414,15 +457,16 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
         .Import => {
             let .Some(p) = std.mem.replace(mut s.sharing.plan, .None) else { return false }
             let plan = p
-            let r: Result<u64, app.call.Fault> = try plan.save(mut s.open, s.now)
-            match move r {
-                .Ok(n) => { plan.end(); s.sharing.plan = .Some(move plan); s.sharing.imported = .Some(n); s.fill() }
-                // The sheet stays as it was, to try again.
-                .Err(e) => { s.sharing.plan = .Some(move plan); fail e }
-            }
+            let r: Result<Vec<vault.entry.Entry>, app.call.Fault> = try plan.fresh(s.open, s.now)
+            // The sheet stays as it is, to try again if it is refused.
+            s.sharing.plan = .Some(move plan)
+            let fresh = r?
+            let n = fresh.len()
+            s.change(move fresh, .Sharing { then: .Imported { n } })
+            return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { let gone = app.device.Panels.trash(p.path); s.sharing.file_gone = gone; if !gone { fail unwritten() } },
-        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet => (),
+        .RestoreFile | .GoOn | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -656,8 +700,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         s.sharing.enclave = app.device.Keys.enclave()
         s.sharing.lost_kept = app.devices.kept()
         // What was saved while it was locked joins it now. What does not is there at the next unlock, and is said.
-        let taken: Result<u64, app.call.Fault> = try app.inbox.take(mut s.open, s.now)
-        match taken { .Ok(n) => if n > 0 { s.fill() }, .Err(e) => s.error = s.said(e) }
+        s.todo.push(.Sharing { work: .Take })
         s.count_unsynced()
         s.lay_out()
         s.version += 1

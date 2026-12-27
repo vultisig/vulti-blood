@@ -63,11 +63,11 @@ link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { con
 inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.reconcile(now)?$/    try { o.reconcile(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
 inbox: another vault's save is taken~app/core/inbox.blood~s/if b.len() > 8 \&\& b\[0..8\] == mark/if b.len() > 8/~a save while locked
 inbox: a member's joins unasked~app/core/inbox.blood~s/^        if is_members(n) { continue }$//~a save while locked
-inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(hashes)$//~a save while locked
+inbox: what was taken is not told~app/core/inbox.blood~s/^    add_done(t.hashes)$//~a save while locked
 inbox: a refused write counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", item) { fail app.stored.unwritten() }/let _ = app.device.Disk.write("$at.bin", item)/~a save while locked
 inbox: the password is in the note~app/core/inbox.blood~s/{ p.user_name.clone() } else { e.username.clone() }/{ p.user_name.clone() } else { "${e.username}${e.password}" }/~a save while locked
-inbox: the unlock forgets it~app/groups/sharing.blood~s/try app.inbox.take(mut s.open, s.now)/.Ok(0)/~by the app: saved
-link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~what two devices of the vault
+inbox: the unlock forgets it~app/groups/sharing.blood~s/^        s.todo.push(.Sharing { work: .Take })$//~by the app: saved
+link: a member's way gets the SSH asks~app/flow.blood~s/^    if !s.is_own_device() { return }$//~with two links, what is for
 link: whoever has the number counts~app/flow.blood~s/^    id != 0 \&\& id == s.flow.peer$/    id == id/~what two devices of the vault
 link: the end of the app is not told~app/flow.blood~s/s.hang_up(if s.flow.turn == .Linked { "bye" } else { "cancelled" })$/()/~what two devices of the vault
 identity: an unread one is written over~app/core/net_identity.blood~s/.Unavailable { .. } => Held { may_keep: false }/.Unavailable { .. } => Held {}/~the relay's identity
@@ -108,7 +108,7 @@ auto: the third device's link takes the first's place~app/flow.blood~s/if new.on
 auto: a link that ended stays~app/flow.blood~s/if now.on() { if s.flow.on() { s.sharing.links.push(move now) } else { s.flow = move now } }/if now.on() { s.sharing.links.push(move now) }/~two open devices are linked
 auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { app.link.Link.done(r.ch.sid, r.again); bye(mut r) }/()/~an open device and a locked one
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
-auto: Get does not read the package~app/work.blood~s/^    let _ = app.brought.refresh()$//~an open device and a locked one
+auto: Get does not read the package~app/jobs.blood~s/^            let _ = app.brought.refresh()$//~an open device and a locked one
 auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
 auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version {/if false {/~an open device and a locked one
 auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = copies(mut s, mut r, m)$/    let want: Vec<str> = []/~two locked devices carry
@@ -125,7 +125,7 @@ auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { 
 auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
 auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; over(mut r); return }/{ over(mut r); return }/~nobody else
-auto: the same name after a lock~app/core/auto.blood~s/; s.sharing.auto.round += 1 }/ }/~how it goes is said
+auto: the same name after a lock~app/core/auto.blood~s/^        s.sharing.auto.round += 1$//~how it goes is said
 addresses: an old one undoes a newer one~app/core/addresses.blood~s/ \&\& h <= b.stamp(t.0)) { continue }/ \&\& false) { continue }/~addresses: a newer one wins
 addresses: its own is kept as another's~app/core/addresses.blood~s/if r.0 == t.0 \&\& r.0 != mine {/if r.0 == t.0 {/~addresses: a newer one wins
 addresses: not passed on~app/core/addresses.blood~s/^    if tcs != "{}" { m.raw("tcs", std.bytes.of_str(tcs)) }$//~where the devices are
@@ -160,6 +160,8 @@ share: Remove is not in the activity~app/groups/sharing.blood~s/^        .Remove
 share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
 share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
+saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/.Taken { taken } => { if good { taken.gone() }/.Taken { taken } => { taken.gone()/~a refused save at an unlock
+saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

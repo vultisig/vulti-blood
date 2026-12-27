@@ -49,6 +49,7 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
         let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
         app.adding_tests.vault_of(mut a, mut b, mut c, 2, wire)
         app.adding_tests.lock(mut b, wire)
+        for _ in 0..3 { a.turn(wire) }
         let epoch = app.adding_tests.slot(a)?.epoch
         // Rename: no, and the name that was typed stays; Cancel is back at the vault.
         says(a, false)
@@ -73,6 +74,8 @@ test "the user check of Add device, Rename, Unlock and a scan: the window goes o
             says(a, true)
             assert app.adding_tests.unlock(mut a, mut b, wire) == "unlocked unlocked"
             app.adding_tests.lock(mut b, wire)
+            // What came with the unlock is saved first: `held` would keep that waiting too.
+            for _ in 0..3 { a.turn(wire) }
         }
         // A scan: the question is on the screen meanwhile. A yes to it opens both.
         app.adding_tests.lock(mut a, wire)
