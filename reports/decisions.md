@@ -695,3 +695,13 @@ switched off where the platform lets us. Symbol files are kept per
 build for our own testing only. In its place: fuzzing of every parser,
 long random walks through the app with a model beside it, upgrade and
 mixed-version runs.
+
+## 64. iroh comes back, in Blood (2026-12-27)
+
+The owner: "start an iroh port, but check upstream blood repos for any
+useful work we can copy in". This lifts decision 26's parking. iroh as
+the app uses it is ported to Blood beside tailcat, sharing TLS, the
+post-quantum group, primitives and sockets with `blood/net`; upstream's
+and others' Blood work is surveyed first and preferred where it meets
+our requirements (decision 20). Staged: relay-only first, then direct
+paths. Until it is proven, the app stays without iroh (decision 58).
