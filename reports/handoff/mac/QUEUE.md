@@ -613,6 +613,14 @@ anywhere.
     taken after a rebuild into the same folder. Then time the first
     reconcile at 10,000 logins (Linux: 0.79 s, was 3.4; the Rust 6.0)
     and the app's "10,000 logins shown after".
+65. **Motion, first stage (after entry 50; decision 46)**: toolkit
+    `vulti/ui-motion` `c1ee2292` (on 83610231: pages push, pop, lock,
+    unlock; sheets with dimming; a row growing into its page; lists;
+    the copy's tick; rolling digits; press). Never compiled on a Mac.
+    `reports/handoff/mac/ui/render.md` 5f, five points. Dangers to
+    look for: at Lock anything but one plain shape (a row, a word, a
+    picture) in ANY frame; a frame over 8.3 ms at 120 Hz; motion with
+    Reduce Motion on.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
