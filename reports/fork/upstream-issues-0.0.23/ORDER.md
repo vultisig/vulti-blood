@@ -25,3 +25,5 @@
 Each reproducer is in `repro/`; `run.sh` ran them all on v0.0.23, dev 20de4302, 76481469 and f80a1fe2, 26 December (`out-*.txt`): the same results. The sentences of the comment for 950: `repro/trap-claims/`. If dev has moved on when these are posted, run it again and put in the new commit.
 
 **14-changed-element-is-a-copy** (27 December): a DRAFT, not cleared and not in `post/READY`. Run on 0.0.22, 0.0.23 and 0.0.25, not on dev. Upstream's issues were not searched from here. Words for the Mac: "index clone", "silent copy", "implicit clone", "mutate element", "bound element", "move_from_index", "unmarked_copy".
+
+**15-target-arm64_32-watchos, 16-target-android-armv7** (27 December): DRAFTS for the owner's word, not in `post/READY`. 15 asks whether they would take it, since they refuse it on purpose. Checked against 0.0.25 and dev by reading; the 14 instructions were tried with clang 18. Upstream's issues were not searched from here. Words for the Mac: "arm64_32", "ILP32", "watchOS", "Series 8", "armv7", "armeabi", "32-bit ARM", "Wear OS".
