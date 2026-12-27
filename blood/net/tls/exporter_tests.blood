@@ -1,0 +1,26 @@
+/// VULTI: vectors from rustls 0.23.48, which told its exporter's secret in a test connection (`checks/net/iroh/exporter`), where the
+/// same is held against rustls and Go over real connections.
+namespace tls
+
+priv fn made(hash: HashAlg, master: str, label: str, context: [u8], n: u64) -> str {
+    let out: Vec<u8> = Vec.filled(n, 0u8)
+    let m = std.text.from_hex(master) ?? []
+    exported(hash, m.view_of(), label, context, mut out.view_of_mut())
+    std.enc.hex_str(out.view_of())
+}
+
+test "exports are what rustls makes of the same secret" {
+    let count: [u8; 300] = [0; 300]
+    for i in 0..300 { count[i] = (i & 0xff).to_u8() }
+    let long = "x".repeat(249)
+    let m384 = "4480b9c2fff087f16faaef998c53fee830185f4f1c72d03c3dfff450ea0d07fc2d9156deabbf0da8cf7db5eb7d4a608d"
+    assert made(.Sha384, m384, "EXPORTER-test", b"", 32) == "b2cdbb40b7738383f40dafb8824e998df41926b7bf0050f50f03a4d63e481db9"
+    assert made(.Sha384, m384, "iroh-relay handshake v1", count[..32], 32) == "2addd41ea7304659245835b4de1ffeea0c10ffe2a85fbf905a7aae809e4ef034"
+    assert made(.Sha384, m384, "a", count, 1) == "09"
+    assert made(.Sha384, m384, long, b"ctx", 500) == "eae9014888eacede065072bf619f92fc9aa4739ae4a6e01467604d204cfe8696585473d033254887e9c8ca05c56635f0944d941f7f791659c4ac2116a826909bc764d0864cef3d3e60f877615033f54c9103757319d853de0694d82b6e8ef546aad67e8ae67c169d25bef10fdf2d5bd95702965db6ea9aea7abeb3ae9dbb89c8aac21f637ad0d0515ea8427963b44f50e83c58032e293ddbe9e2807d221c3b9fb2ea88a2c4b3164f3e75f71dd1437108916cf7da5fd21684c1269f92fd8a5c87562579faf6e52e9555f7b5a1c5522d393aea8d5a40479b3ed6034d5383b14f9e058affe2a62a34af57947dcd8389c809c8364bb5522025952292cd7592a83731237cd67939b20bfe33e57e2ce4f43a912902490128d2750cd4c15163edbe16572fee3971b16a396d96aa6cb1310bcad929a96818b6b860cdb3fc39a2b1e87a890186e3c6196f53a8dc2f0598fed24f176c688d1245582885b36cf94bdd0a9959bcbc818edb4af5d14fee60ac75ae482b06a85c6aeff760e7870066b6edd233b7d230e9de4d83fd3938e94d5b859a1f9096687f3dddb2e602433c3b8beb8294df37b3a4c89ef9a2db35c24f511d565e05774ec0c9b549face529be7e563591832da77e81df7128a76dab77057d4dd520b42d9a9f62ad5e42d1755f3821fe8ef35a76068a1333ed14160d8da8cd870593abd780c90"
+    let m256 = "151e4888177f317436fe11e621eaa642b7a79f898b0d2464e741bddc66077ef1"
+    assert made(.Sha256, m256, "EXPORTER-test", b"", 32) == "9afab6db8348a3a847daf6e79ae075ea3523f3245684ab8967577b25f40ab4f6"
+    assert made(.Sha256, m256, "iroh-relay handshake v1", count[..32], 32) == "988684867c6a536cb83e2501c8f4642d614a26e07b8034ad679e50abb4fc27da"
+    assert made(.Sha256, m256, "a", count, 1) == "03"
+    assert made(.Sha256, m256, long, b"ctx", 500) == "12d9396b880c75fac75c6774d050a610ebb62f93583878046b299d941f97ede777278e5507bfd9db2c9479043e9d985b7169a319fe28824d7d2e15956aff9cb06ae31a1e4917802c0a4f06ed6afbc2a73d5c0cebaba19d2ca9b8b7317c28b0df7d3e39daa7754d0e2a54e04262bdbd3993c08927685f30ecca70d8ecd6119ad956c3f5fba71975bbc6c38c1667ae858d0746d553918e6a07b6f838476cbe305116513b5bd2d8a85252200265b24327ecb6090924c92084533be91952ea1e960afea5fa6ef5ea05dc7e94f78b04efb2845d0bf4924178d113b373d6915c1649e1905b38ce9795d9d6d2252ddb0295084f2dc8e055f3373b986eacad77c90643979487f041014604daabf87d43057eb856bf4e6c8b1068c497a00923a0b69450576a8025cdee5eb8ee43e70eaab4d75c618ca52e702583e794426a3d6ed2f2a1b5ab2567a503d6f047648ba024679e44e8afff0a646da38bf54f5a8164670357fbdc779fa12427a73dc65d1a5c1ab7adf78cee689354e537525f8fcdba9c0f077c4239e0f2035dfcef58b50b7af1c61de7d60ff858b1b24bf6db018011abccaaf116d558140023e024c85cd53c1e82193541cf7530463ecfdc7db818a1139ac424ee7a54674104044b7a50d458d215c9b73677fee97d5188e8425a5a94c5356e6fe61332f983b48a118723b7250947f50a301c0f71"
+}

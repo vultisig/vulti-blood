@@ -70,6 +70,9 @@ priv fn hs_establish(mut flight: Flight, move peer: PeerInfo, mut tx: std.bytes.
     let read_secret: [u8; 48] = [0; 48]
     let write_secret: [u8; 48] = [0; 48]
     hs_traffic(flight.schedule, flight.transcript, .Application, mut write_secret, mut read_secret)
+    // VULTI PATCH: exporter.blood.
+    let exporter: [u8; 48] = [0; 48]
+    exporter_master(flight.schedule, flight.transcript, mut exporter)
     if !flight.ccs_sent { push_dummy_ccs(mut tx) }
     if flight.cert_request {
         // RFC 8446 §4.4.2: empty context and empty certificate list.
@@ -84,11 +87,12 @@ priv fn hs_establish(mut flight: Flight, move peer: PeerInfo, mut tx: std.bytes.
     let read = HalfConn.from_secret(flight.suite, read_secret[0..n])
     let write = HalfConn.from_secret(flight.suite, write_secret[0..n])
     let state = TrafficState {
-        suite: flight.suite, role: .Client, read, write, read_secret, write_secret,
+        suite: flight.suite, role: .Client, read, write, read_secret, write_secret, exporter,
         inbox: std.bytes.Bytes.new(), peer_closed: false, idle: 0,
     }
     zeroize_bytes(mut read_secret)
     zeroize_bytes(mut write_secret)
+    zeroize_bytes(mut exporter)
     hs_wipe_flight(mut flight)
     Progress.Established { session: hs_established(move state), peer }
 }
@@ -384,6 +388,7 @@ priv fn hs_kill(mut t: TrafficState) {
     t.write.retire()
     zeroize_bytes(mut t.read_secret)
     zeroize_bytes(mut t.write_secret)
+    zeroize_bytes(mut t.exporter)
     zeroize_buffer(mut t.inbox)
     t.key_update_tail = .None
 }

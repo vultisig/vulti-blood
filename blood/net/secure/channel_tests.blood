@@ -253,6 +253,9 @@ test "asked with the server's very chain, and silent until the answer; then all 
         assert m.up.len() == 0 && m.peer is .Shaking { .. }
         assert (try { m.c.send("secret", mut m.up)?; "sent" } catch { e => "$e" }) == "Error.NotReady"
         assert m.up.len() == 0 && left(m.c) == "asks"
+        // Nor what a login to a relay is made of.
+        let (own, theirs): ([u8; 32], [u8; 32]) = ([0; 32], [0; 32])
+        assert !m.c.export("a login", b"us", mut own) && own == [0; 32]
         assert (try { m.c.verdict(true, mut m.plain, mut m.up)?; "taken" } catch { e => "$e" }) == "taken"
         assert left(m.c) == "ready" && m.up.len() > 0 && m.plain.len() == 0
         // One answer.
@@ -260,6 +263,9 @@ test "asked with the server's very chain, and silent until the answer; then all 
         let down = std.bytes.Bytes.new()
         step(mut m.peer, mut m.up, mut down)
         assert m.peer is .Open { .. }
+        assert m.c.export("a login", b"us", mut own) && own != [0; 32]
+        if m.peer is .Open { session } { assert session.export("a login", b"us", mut theirs) }
+        assert own == theirs
         match std.mem.replace(mut m.peer, Server.Gone) {
             .Open { session } => { assert talk(mut m.c, move session, 1000) == "talked" },
             other => set(mut m.peer, move other),

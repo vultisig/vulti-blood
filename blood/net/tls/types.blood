@@ -913,6 +913,8 @@ priv struct ServerFlight {
     priv client_hs_secret: [u8; 48]
     priv read_secret: [u8; 48]
     priv write_secret: [u8; 48]
+    /// VULTI PATCH: exporter.blood.
+    priv exporter: [u8; 48]
     priv alpn: Option<str>
     priv early_data: bool
     priv early_left: u64

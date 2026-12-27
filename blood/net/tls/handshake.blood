@@ -102,6 +102,8 @@ priv struct TrafficState {
     /// `suite.hash().len()` bytes: what a KeyUpdate ratchets (§7.2).
     priv read_secret: [u8; 48]
     priv write_secret: [u8; 48]
+    /// VULTI PATCH: exporter.blood. The same for as long as the session lives.
+    priv exporter: [u8; 48]
     /// Post-handshake content that is not yet a whole message: a NewSessionTicket may span records.
     priv inbox: std.bytes.Bytes
     /// Set by the peer's close_notify: nothing it sends afterwards is read.
