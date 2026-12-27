@@ -28,3 +28,5 @@ Files: `vulti.exe` and `test.exe`, built here by `windows/ui_shell/workspace.sh`
 10. **Locking**, a vault open each time: Win+L, sleep and wake, another account, sign out. The vault must be locked when the person is back, and before the computer sleeps.
 11. **Narrator** says the name and role of every control on the first page (decision 57: no more than that).
 12. **Input methods**: a note in Japanese and one in Chinese by Microsoft's own; none is offered in a secret field.
+13. **Drops.** From Explorer: a file, several, a folder, one with a non-Latin name and one with a path of more than 260 letters, onto the open list, the files, the locked first page and Scan. Each comes in or says why not, and the originals stay where they were. From a program that runs as administrator nothing comes: Windows refuses it.
+14. **The reminder.** Lock, save a login, set the file in `main\inbox` two days back, start again after 10:00: one toast that stays in the notification centre, our icon in the tray; a click on either brings the window. It does not come twice that day, and the icon goes when the save has joined the vault.

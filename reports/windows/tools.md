@@ -14,6 +14,8 @@ All run on Linux and none goes into the app, except that 100 lines of our own st
 | fonttools, skia-pathops, to make the font of symbols | pypi.org | 4.61.1, 0.9.0 | `64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5`, `6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed` |
 | Wine 9.0 with its 32-bit half (the installer's stub is 32-bit), Mesa's software Vulkan, Xvfb, xdotool, NSIS 3.09, zstd | Ubuntu 24.04 | the archive's | apt's check |
 | The crates that `mac/differential` pins | crates.io | locked | cargo's check |
+| Kotlin's compiler, to run the released app's own `Reminder.kt` (`checks/windows/reminder.sh`) | repo1.maven.org, kotlin-compiler-embeddable, kotlin-stdlib, kotlin-script-runtime, kotlin-daemon-embeddable | 2.4.21, as the released app's build | `ef19419c765e7ac8404465fa026ca8fc4dbb8a822de0fc79aa53c8dce29f1d02`, `bd8250210584cb659847dce9cda660f8e9906e5def7fbebcea93dc6dcb6a88a3`, `a658cf5902a1525a06c264a5e42b437e97a6679ddeef8ca641246f270cf6a013`, `7b3ef24674e5bcffcadfc4e43202ea314194939ecbcdd90a4770b2f1b04e0d07` |
+| what it needs beside | the same: kotlinx-coroutines-core-jvm 1.8.0, annotations 13.0, kotlin-reflect 1.6.10 | | `9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5`, `ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478`, `3277ac102ae17aad10a55abec75ff5696c8d109790396434b496e75087854203` |
 
 SHA-256 of the downloads other than the seed are what was received; their pages give none to compare with.
 
