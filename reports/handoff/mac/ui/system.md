@@ -76,23 +76,29 @@ From the second run (`system-mac-2.md`, section 3), and one more to run: what Bl
   (1400 by 1120 pixels, 4 bytes each, 6.3 MB), so at two frames a second the third is never made, and forbidding it changes nothing.
 - **What follows for the app:** let a window that shows nothing new stand still. One code that ticks keeps all of it in use (`system-audit.md`, first line).
 
-- **What Blood's own part is** (third run): **128 to 132 MB come with the copy pass** that carries new glyphs into the atlas. 8 come with the first pipeline, 4 with the glyphs', 16
+- **What Blood's own part was** (third run): **128 to 132 MB come with the copy pass** that carries new glyphs into the atlas. 8 come with the first pipeline, 4 with the glyphs', 16
   with the blur's, which only frosted glass needs. Nothing else costs anything to speak of. 173 MB come with any first pass, Blood or not.
 - **Everything goes 1 to 1.5 s after its last use**, by the driver itself. One frame a second keeps it; one every 2 s lets it go in between. Dropping the queue frees it at once, which gains
   a second and no more. **The first frame after a rest takes 16 to 20 ms, others 1 to 3.**
 
-**To run**, half a minute:
+- **What an upload costs** (fourth run, `system-mac-4.md`): copy pass 128 MB, written by the CPU 4 (the shared atlas itself), a render pass 0.8. The slow first frame is not the
+  upload's: 10 to 11 of its 12 to 13 ms are the kernel's without any.
+- **Already ruled out for the 173 MB:** the window's size (1400 by 900: 312 MB of driver memory against 311), an opaque layer, the atlas, any upload. "Two drawables" changed nothing
+  either, but that a third is ever made was not checked.
+
+**To run**, a minute (`floor`: what of the 173 MB can be had for less):
 
 ```sh
 xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -framework Metal -framework QuartzCore -o /tmp/parts
-/tmp/parts ~/blood-ui/pkg/ui/mac/shaders.metallib upload        # send the whole of it
+/tmp/parts ~/blood-ui/pkg/ui/mac/shaders.metallib floor        # send the whole of it
 ```
 
 | Question | Where it shows |
 |---|---|
-| Would drawing new glyphs into the atlas, or writing them with the CPU, cost less than copying them? | "a render pass into the atlas" and "written by the CPU" add little, "a copy pass in its place" adds 130 |
-| Does the copy pass's part go while drawing goes on? | "no upload any more, drawing goes on" falls by 130 |
-| Is the slow first frame the copy pass's? | "one frame after a rest": the four kinds, three times each, with the line under each: where its time went |
+| Is it the picture's size, or the room a queue has for command buffers? | "a picture of 64 by 64", "room for 2 command buffers" against "an empty pass" |
+| Is it the render pass's, or any frame's? | "no pass at all, only shown", "a copy into the window's picture" |
+| Does letting the queue go after each frame help a page that ticks once a second, and what does a frame cost then? | "the same, the queue let go of after each frame": its average, and "kernel" |
+| What does a ticking code cost if Metal has no part in it? | "a code of 200 by 30 points drawn by the CPU": graphics and the whole process |
 
 ## 4b. The words of the standard menus
 

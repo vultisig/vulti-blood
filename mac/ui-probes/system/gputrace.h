@@ -13,7 +13,7 @@
 
 typedef struct { double graphics, footprint; } GtMemory;
 static double g_gt_t0;
-static double g_gt_low, g_gt_high; // graphics since gt_window
+static double g_gt_low, g_gt_high, g_gt_sum, g_gt_n; // graphics since gt_window
 static pthread_mutex_t g_gt_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static GtMemory gt_memory(void) {
@@ -36,6 +36,7 @@ static void *gt_loop(void *quiet) {
         pthread_mutex_lock(&g_gt_mu);
         if (g < g_gt_low) g_gt_low = g;
         if (g > g_gt_high) g_gt_high = g;
+        g_gt_sum += g; g_gt_n += 1;
         pthread_mutex_unlock(&g_gt_mu);
         if (!quiet && fabs(g - last) >= 1.0) { gt_say(g > last ? "  up" : "  down"); last = g; }
         usleep(20000);
@@ -45,7 +46,8 @@ static void *gt_loop(void *quiet) {
 static void gt_window(void) {
     double g = gt_memory().graphics;
     pthread_mutex_lock(&g_gt_mu);
-    g_gt_low = g_gt_high = g;
+    g_gt_low = g_gt_high = g_gt_sum = g;
+    g_gt_n = 1;
     pthread_mutex_unlock(&g_gt_mu);
 }
 static void gt_start(bool quiet) {

@@ -2,6 +2,7 @@
 // time, and says what each costs. Shaders and blending are Blood's own; what is drawn is one full-window rectangle a pipeline.
 //   parts <shaders.metallib> ladder [first=copy|pipelines]     one after another, then still, then at ever slower rates
 //   parts <shaders.metallib> upload                             a glyph atlas filled by a copy pass, a render pass, and the CPU
+//   parts <shaders.metallib> floor                              what of a drawing window's memory can be had for less
 //   parts <shaders.metallib> letgo=nothing|pipelines|queue     all at once, then still after dropping that much
 #import <Cocoa/Cocoa.h>
 #include "gputrace.h"
@@ -17,13 +18,15 @@ static id<MTLLibrary> g_lib;
 static CAMetalLayer *g_layer;
 static id<MTLRenderPipelineState> g_pipe[PIPES];
 static bool g_use[PIPES], g_copy, g_second, g_fill, g_write;
+static bool g_no_pass, g_drop; // no render pass at all; the queue let go of after each frame, made again for the next
+static int g_queue_max; // command buffers a new queue has room for; 0 as Metal has it
 static id<MTLTexture> g_atlas, g_private, g_shared;
 static id<MTLBuffer> g_inst, g_uni, g_stage;
 static double g_took_ms = -1;
 // Of the last frame, in ms: on the CPU, waiting for a drawable, encoding (with the CPU's own upload), committing; the kernel's part
 // of the command buffer; and what the GPU took. Written by Metal's thread once the frame is through.
 static struct { double drawable, encode, commit, kernel, gpu; } g_part;
-static bool g_parts, g_new; // print them; a frame went through since the last print
+static bool g_averages, g_parts, g_new; // print them; a frame went through since the last print
 static dispatch_source_t g_timer, g_once;
 
 static NSString *option(NSString *name, NSString *otherwise) {
@@ -74,8 +77,21 @@ static void draw_with(id<MTLRenderCommandEncoder> e, int i) {
     [e setFragmentTexture:g_atlas atIndex:0];
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6 instanceCount:1];
 }
+static void make_queue(void) { g_queue = g_queue_max ? [g_dev newCommandQueueWithMaxCommandBufferCount:(NSUInteger)g_queue_max] : [g_dev newCommandQueue]; }
+// The page as the CPU would draw it, `w` by `h` pixels, handed to Core Animation.
+static void draw_on_cpu(CALayer *into, size_t w, size_t h) {
+    static int n;
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef c = CGBitmapContextCreate(NULL, w, h, 8, w * 4, rgb, (uint32_t)kCGImageAlphaPremultipliedFirst | (uint32_t)kCGBitmapByteOrder32Little);
+    CGContextSetRGBFillColor(c, (n++ & 15) / 16.0, 0.4, 0.4, 1);
+    CGContextFillRect(c, CGRectMake(0, 0, w, h));
+    CGImageRef i = CGBitmapContextCreateImage(c);
+    into.contents = (__bridge id)i;
+    CGImageRelease(i); CGContextRelease(c); CGColorSpaceRelease(rgb);
+}
 static void draw(void) {
     @autoreleasepool {
+        if (g_drop && !g_queue) make_queue();
         double t = CACurrentMediaTime();
         id<CAMetalDrawable> d = [g_layer nextDrawable];
         double t1 = CACurrentMediaTime();
@@ -86,10 +102,10 @@ static void draw(void) {
             [g_shared replaceRegion:MTLRegionMake2D(0, 0, 64, 64) mipmapLevel:0 withBytes:glyph bytesPerRow:64];
         }
         id<MTLCommandBuffer> cb = [g_queue commandBuffer];
-        if (g_copy) {
+        if (g_copy) { // into the atlas; with no render pass, into the window's own picture
             id<MTLBlitCommandEncoder> b = [cb blitCommandEncoder];
             [b copyFromBuffer:g_stage sourceOffset:0 sourceBytesPerRow:64 sourceBytesPerImage:64 * 64 sourceSize:MTLSizeMake(64, 64, 1)
-                    toTexture:g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+                    toTexture:g_no_pass ? d.texture : g_atlas destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
             [b endEncoding];
         }
         if (g_fill) { // what an upload by drawing would need: the atlas as it is, drawn into, kept
@@ -99,7 +115,7 @@ static void draw(void) {
             p.colorAttachments[0].storeAction = MTLStoreActionStore;
             [[cb renderCommandEncoderWithDescriptor:p] endEncoding];
         }
-        for (int pass = 0; pass < (g_second ? 2 : 1); pass++) {
+        for (int pass = 0; pass < (g_no_pass ? 0 : g_second ? 2 : 1); pass++) {
             MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor renderPassDescriptor];
             p.colorAttachments[0].texture = d.texture;
             p.colorAttachments[0].loadAction = pass == 0 ? MTLLoadActionClear : MTLLoadActionLoad;
@@ -120,6 +136,7 @@ static void draw(void) {
             if (done.error) printf("parts: %s\n", done.error.localizedDescription.UTF8String);
             g_took_ms = (CACurrentMediaTime() - t) * 1000.0;
             g_new = true;
+            if (g_drop) dispatch_async(dispatch_get_main_queue(), ^{ g_queue = nil; });
         }];
         [cb commit];
         t3 = CACurrentMediaTime();
@@ -151,6 +168,7 @@ static void go(void) {
         double g = gt_memory().graphics;
         pthread_mutex_lock(&g_gt_mu);
         printf("%-44s %+8.1f MB  now %6.1f  lowest %6.1f  highest %6.1f  last frame %.1f ms\n", [s[0] UTF8String], g - g_before, g, g_gt_low, g_gt_high, g_took_ms);
+        if (g_averages) printf("      on average %.1f MB; the whole process %.1f MB\n", g_gt_sum / g_gt_n, gt_memory().footprint);
         if (g_parts && g_new) printf("      its CPU: drawable %.2f, encoding %.2f, commit %.2f; kernel %.2f; GPU %.2f ms\n", g_part.drawable, g_part.encode, g_part.commit, g_part.kernel, g_part.gpu);
         g_new = false;
         fflush(stdout);
@@ -171,7 +189,7 @@ static void step_pipes(void) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc < 3) { fprintf(stderr, "parts <shaders.metallib> ladder | upload | letgo=nothing|pipelines|queue\n"); return 2; }
+        if (argc < 3) { fprintf(stderr, "parts <shaders.metallib> ladder | upload | floor | letgo=nothing|pipelines|queue\n"); return 2; }
         NSString *drop = option(@"letgo", @"");
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
@@ -213,6 +231,29 @@ int main(int argc, char **argv) {
                 if ([drop isEqual:@"queue"]) g_queue = nil;
             });
             for (int k = 0; k < 8; k++) step(@"  half a second later", 0.5, ^{});
+        } else if ([NSProcessInfo.processInfo.arguments containsObject:@"floor"]) {
+            g_parts = g_averages = true;
+            CGFloat k = win.backingScaleFactor;
+            void (^rest)(void) = ^{ step(@"  still, the queue let go of", 2.0, ^{ every(0); g_queue = nil; }); };
+            rest();
+            step(@"an empty pass, 20 frames a second", 2.0, ^{ make_queue(); every(0.05); }); rest();
+            step(@"the same, a picture of 64 by 64 pixels", 2.0, ^{ g_layer.drawableSize = CGSizeMake(64, 64); make_queue(); every(0.05); }); rest();
+            step(@"the same size again, room for 2 command buffers", 2.0, ^{ g_layer.drawableSize = CGSizeMake(700 * k, 560 * k); g_queue_max = 2; make_queue(); every(0.05); }); rest();
+            step(@"no pass at all, only shown", 2.0, ^{ g_queue_max = 0; g_no_pass = true; make_queue(); every(0.05); }); rest();
+            step(@"a copy into the window's picture, no render pass", 2.0, ^{ g_layer.framebufferOnly = NO; g_copy = true; make_queue(); every(0.05); }); rest();
+            step(@"an empty pass, one frame a second", 6.0, ^{ g_no_pass = g_copy = false; g_layer.framebufferOnly = YES; make_queue(); every(1.0); }); rest();
+            step(@"the same, the queue let go of after each frame", 6.0, ^{ g_drop = true; every(1.0); }); rest();
+            // Without Metal: Core Animation shows it, the window server draws.
+            __block CALayer *over = nil;
+            void (^cpu)(double, double, double) = ^(double w, double h, double s) {
+                g_drop = false;
+                if (!over) { over = [CALayer layer]; [g_layer addSublayer:over]; }
+                over.frame = NSMakeRect(0, 0, w, h);
+                every(s);
+                dispatch_source_set_event_handler(g_timer, ^{ @autoreleasepool { draw_on_cpu(over, (size_t)(w * k), (size_t)(h * k)); } });
+            };
+            step(@"a code of 200 by 30 points drawn by the CPU, one a second", 6.0, ^{ cpu(200, 30, 1.0); }); rest();
+            step(@"the whole window drawn by the CPU, 20 a second", 3.0, ^{ cpu(700, 560, 0.05); }); rest();
         } else if ([NSProcessInfo.processInfo.arguments containsObject:@"upload"]) {
             g_parts = true;
             printf("unified memory: %d\n", g_dev.hasUnifiedMemory);

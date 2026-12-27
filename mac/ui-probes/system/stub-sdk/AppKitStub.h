@@ -226,7 +226,10 @@ void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
 CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *c);
 void CGColorRelease(CGColorRef _Nullable c);
 double CACurrentMediaTime(void);
+typedef struct { float minimum, maximum, preferred; } CAFrameRateRange;
+CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, float preferred);
 @interface CAAnimation : NSObject
+@property CAFrameRateRange preferredFrameRateRange;
 @property double duration, beginTime;
 @property float repeatCount;
 @property(getter=isRemovedOnCompletion) BOOL removedOnCompletion;
@@ -239,6 +242,7 @@ double CACurrentMediaTime(void);
 + (instancetype)layer;
 @property NSRect frame;
 @property CGFloat contentsScale;
+@property(nullable, strong) id contents;
 - (BOOL)contentsAreFlipped;
 - (double)convertTime:(double)t fromLayer:(nullable CALayer *)l;
 - (void)addSublayer:(CALayer *)l;

@@ -158,6 +158,7 @@ CGSize CGSizeMake(CGFloat w, CGFloat h);
 @protocol MTLDevice <NSObject>
 @property(readonly) BOOL hasUnifiedMemory;
 - (nullable id<MTLCommandQueue>)newCommandQueue;
+- (nullable id<MTLCommandQueue>)newCommandQueueWithMaxCommandBufferCount:(NSUInteger)n;
 - (nullable id<MTLLibrary>)newLibraryWithURL:(NSURL *)u error:(NSError *_Nullable *_Nullable)e;
 - (nullable id<MTLLibrary>)newLibraryWithData:(id)d error:(NSError *_Nullable *_Nullable)e;
 - (nullable id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)p error:(NSError *_Nullable *_Nullable)e;
@@ -169,6 +170,17 @@ id<MTLDevice> _Nullable MTLCreateSystemDefaultDevice(void) __attribute__((ns_ret
 @property(nullable, strong) id<MTLDevice> device;
 @property NSUInteger pixelFormat;
 @property CGSize drawableSize;
+@property BOOL framebufferOnly;
 - (nullable id<CAMetalDrawable>)nextDrawable;
 @end
+typedef struct CGContext *CGContextRef; typedef struct CGImage *CGImageRef;
+enum { kCGImageAlphaPremultipliedFirst = 2, kCGBitmapByteOrder32Little = 2 << 12 };
+CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
+CGContextRef _Nullable CGBitmapContextCreate(void *_Nullable d, size_t w, size_t h, size_t bits, size_t row, CGColorSpaceRef s, uint32_t info);
+void CGContextSetRGBFillColor(CGContextRef _Nullable c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+void CGContextFillRect(CGContextRef _Nullable c, NSRect r);
+NSRect CGRectMake(CGFloat x, CGFloat y, CGFloat w, CGFloat h);
+CGImageRef _Nullable CGBitmapContextCreateImage(CGContextRef _Nullable c);
+void CGImageRelease(CGImageRef _Nullable i);
+void CGContextRelease(CGContextRef _Nullable c);
 #pragma clang assume_nonnull end
