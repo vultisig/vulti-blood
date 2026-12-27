@@ -227,6 +227,9 @@ test "the menu bar in every language: no New, no item without words, Command-? f
         let t = std.text.from_utf8_lossy(sh.system.bar.bytes)
         assert sh.system.bar.msgs.len() == 1 && t.contains("?") && !t.contains("New")
         for en in app.system.STANDARD { assert t.contains(app.system.standard(s.words, en.0)) }
+        // The Mac's own words, where a button of ours has another.
+        if l == "fr" { assert t.contains("Édition") && t.contains("Minimiser") && !t.contains("Modifier") }
+        if l == "de" { assert t.contains("Ablage") && !t.contains("Datei") }
         if l == "en" { first = t.clone() } else { assert t != first && !t.contains("Hide Others") }
         assert sh.len() == 0
         app.system.help_window(s, mut sh, app.Win.Help)

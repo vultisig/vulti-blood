@@ -1,36 +1,42 @@
 // The menus' words, and Help > Vulti Help with its window (VultiMacApp.swift 41 to 63). AppKit has the standard items' words
-// in every language and shows them where the Swift app has no say; the toolkit does not, so those that are in no table of
-// ours stand here. They were written down from memory: mac/ui-probes/system/menuwords.sh reads macOS's own, to compare.
+// in every language and shows them where the Swift app has no say; the toolkit does not, so they stand here: as macOS 26.6
+// showed them in a SwiftUI app named Vulti. mac/ui-probes/system/menuwords.sh reads them on a Mac, menutable.py compares.
 namespace app.system
 
 /// German, Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Brazilian Portuguese, simplified Chinese: the order of
 /// `app.words.LANGUAGES` after English.
-const STANDARD: [(str, [str; 10]); 14] = [
-    ("Window", ["Fenster", "Ventana", "Fenêtre", "Finestra", "ウインドウ", "윈도우", "Venster", "Okno", "Janela", "窗口"])
+const STANDARD: [(str, [str; 10]); 20] = [
+    ("About Vulti", ["Über „Vulti“", "Acerca de Vulti", "À propos de Vulti", "Informazioni su Vulti", "Vultiについて", "Vulti에 관하여", "Over Vulti", "Vulti…", "Sobre o App Vulti", "关于Vulti"])
+    ("Services", ["Dienste", "Servicios", "Services", "Servizi", "サービス", "서비스", "Voorzieningen", "Usługi", "Serviços", "服务"])
+    ("Hide Vulti", ["„Vulti“ ausblenden", "Ocultar Vulti", "Masquer Vulti", "Nascondi Vulti", "Vultiを非表示", "Vulti 가리기", "Verberg Vulti", "Ukryj Vulti", "Ocultar Vulti", "隐藏Vulti"])
+    ("Hide Others", ["Andere ausblenden", "Ocultar otras apps", "Masquer les autres", "Nascondi altre", "ほかを非表示", "기타 가리기", "Verberg andere", "Ukryj pozostałe", "Ocultar Outros", "隐藏其他"])
+    ("Show All", ["Alle einblenden", "Mostrar todo", "Tout afficher", "Mostra tutte", "すべてを表示", "모두 보기", "Toon alles", "Pokaż wszystkie", "Mostrar Tudo", "全部显示"])
+    ("Quit Vulti", ["„Vulti“ beenden", "Salir de Vulti", "Quitter Vulti", "Esci da Vulti", "Vultiを終了", "Vulti 종료", "Stop Vulti", "Zakończ Vulti", "Encerrar Vulti", "退出Vulti"])
+    ("File", ["Ablage", "Archivo", "Fichier", "File", "ファイル", "파일", "Archief", "Plik", "Arquivo", "文件"])
+    ("Edit", ["Bearbeiten", "Edición", "Édition", "Modifica", "編集", "편집", "Wijzig", "Edycja", "Editar", "编辑"])
     ("Undo", ["Widerrufen", "Deshacer", "Annuler", "Annulla", "取り消す", "실행 취소", "Herstel", "Cofnij", "Desfazer", "撤销"])
     ("Redo", ["Wiederholen", "Rehacer", "Rétablir", "Ripristina", "やり直す", "실행 복귀", "Opnieuw", "Przywróć", "Refazer", "重做"])
     ("Cut", ["Ausschneiden", "Cortar", "Couper", "Taglia", "カット", "오려두기", "Knip", "Wytnij", "Cortar", "剪切"])
-    ("Select All", ["Alles auswählen", "Seleccionar todo", "Tout sélectionner", "Seleziona tutto", "すべてを選択", "전체 선택", "Selecteer alles", "Zaznacz wszystko", "Selecionar Tudo", "全选"])
-    ("Minimize", ["Im Dock ablegen", "Minimizar", "Placer dans le Dock", "Contrai", "しまう", "최소화", "Minimaliseer", "Zminimalizuj", "Minimizar", "最小化"])
-    ("Zoom", ["Zoomen", "Zoom", "Réduire/agrandir", "Ridimensiona", "拡大/縮小", "확대/축소", "Vergroot/verklein", "Pomniejsz/powiększ", "Zoom", "缩放"])
+    ("Copy", ["Kopieren", "Copiar", "Copier", "Copia", "コピー", "복사", "Kopieer", "Kopiuj", "Copiar", "拷贝"])
+    ("Paste", ["Einsetzen", "Pegar", "Coller", "Incolla", "ペースト", "붙여넣기", "Plak", "Wklej", "Colar", "粘贴"])
+    ("Select All", ["Alles auswählen", "Seleccionar todo", "Tout sélectionner", "Seleziona tutto", "すべてを選択", "전체 선택", "Selecteer alle", "Zaznacz wszystko", "Selecionar Tudo", "全选"])
+    ("Window", ["Fenster", "Ventana", "Fenêtre", "Finestra", "ウインドウ", "윈도우", "Venster", "Okno", "Janela", "窗口"])
+    ("Minimize", ["Im Dock ablegen", "Minimizar", "Minimiser", "Contrai", "しまう", "최소화", "Minimaliseer", "Minimalizuj okno", "Minimizar", "最小化"])
+    ("Zoom", ["Zoomen", "Zoom", "Réduire/agrandir", "Ridimensiona", "拡大/縮小", "확대/축소", "Vergroot/verklein", "Zoom", "Zoom", "缩放"])
     ("Bring All to Front", ["Alle nach vorne bringen", "Traer todo al frente", "Tout ramener au premier plan", "Porta tutto in primo piano", "すべてを手前に移動", "모두 앞으로 가져오기", "Alles op voorgrond", "Umieść wszystko na wierzchu", "Trazer Todas para a Frente", "前置全部窗口"])
-    ("Hide Vulti", ["Vulti ausblenden", "Ocultar Vulti", "Masquer Vulti", "Nascondi Vulti", "Vultiを非表示", "Vulti 가리기", "Verberg Vulti", "Ukryj Vulti", "Ocultar Vulti", "隐藏Vulti"])
-    ("Hide Others", ["Andere ausblenden", "Ocultar otros", "Masquer les autres", "Nascondi altre", "ほかを非表示", "기타 가리기", "Verberg andere", "Ukryj pozostałe", "Ocultar Outros", "隐藏其他"])
-    ("Show All", ["Alle einblenden", "Mostrar todo", "Tout afficher", "Mostra tutte", "すべてを表示", "모두 보기", "Toon alles", "Pokaż wszystkie", "Mostrar Tudo", "全部显示"])
-    ("About Vulti", ["Über Vulti", "Acerca de Vulti", "À propos de Vulti", "Informazioni su Vulti", "Vultiについて", "Vulti에 관하여", "Over Vulti", "Vulti – informacje", "Sobre o Vulti", "关于Vulti"])
-    ("Services", ["Dienste", "Servicios", "Services", "Servizi", "サービス", "서비스", "Voorzieningen", "Usługi", "Serviços", "服务"])
+    ("Help", ["Hilfe", "Ayuda", "Aide", "Aiuto", "ヘルプ", "도움말", "Help", "Pomoc", "Ajuda", "帮助"])
+    // Not on the Mac's list, which had it in no menu: from memory still.
     ("Enter Full Screen", ["Vollbild ein", "Usar pantalla completa", "Activer le mode plein écran", "Attiva modalità a tutto schermo", "フルスクリーンにする", "전체 화면 시작", "Schakel schermvullende weergave in", "Włącz pełny ekran", "Usar Tela Cheia", "进入全屏幕"])
 ]
 
-/// A standard item's words; from our own tables where they have it.
+/// A standard item's words: the Mac's, before ours. Our tables have some of them as a button's words, and those differ: "Edit" is
+/// "Modifier" on a button and "Édition" in a menu.
 fn standard(w: app.words.Words, en: str) -> str {
-    let ours = w.t(en)
-    if ours != en { return ours }
     for l in 1..app.words.LANGUAGES.len() {
         if app.words.LANGUAGES[l] != w.language { continue }
         for s in STANDARD { if s.0 == en { return s.1[l - 1].clone() } }
     }
-    ours
+    w.t(en)
 }
 
 /// Help > Vulti Help, Command-?.
