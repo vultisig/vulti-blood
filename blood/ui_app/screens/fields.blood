@@ -145,6 +145,14 @@ fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
 @inline
 fn form(mut v: ui.View<Msg>, most: f32, body: |mut ui.View<Msg>| -> ()) { v.scroll("rows", ui.Box { h: .Hug, max_h: most, gap: 10.0 }) { mut v => body(mut v) } }
 
+/// 36 by 16, as the Mac's small one.
+fn switch_face(mut v: ui.View<Msg>, on: bool, c: app.look.Ink) {
+    let track = v.style(ui.Style { bg: .Some(if on { c.primary } else { c.soft.with_alpha(0.35) }), corners: .Capsule, pad: ui.Insets.all(1.5) })
+    v.row("switch", ui.Box { style: track, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 16.0 }, justify: if on { .End } else { .Start } }) { mut v =>
+        v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), corners: .Capsule }), w: .Fixed { pt: 21.0 }, h: .Fixed { pt: 13.0 } })
+    }
+}
+
 /// A switch, in a form: its row is pressed as a whole; 36 by 16 at the right, as the Mac's small one.
 fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg) {
     let c = app.look.ink(s.dark)
@@ -155,10 +163,7 @@ fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg:
             v.decorative()
             app.look.say(mut v, "t", label, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            let track = v.style(ui.Style { bg: .Some(if on { c.primary } else { c.soft.with_alpha(0.35) }), corners: .Capsule, pad: ui.Insets.all(1.5) })
-            v.row("switch", ui.Box { style: track, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 16.0 }, justify: if on { .End } else { .Start } }) { mut v =>
-                v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), corners: .Capsule }), w: .Fixed { pt: 21.0 }, h: .Fixed { pt: 13.0 } })
-            }
+            switch_face(mut v, on, c)
         }
     }
 }

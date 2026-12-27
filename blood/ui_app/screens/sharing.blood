@@ -76,13 +76,19 @@ fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.
     }
 }
 
-/// The toolkit's switch, whose label is only heard: the row says it. One that cannot be turned is drawn paler, and a
-/// press does nothing.
+/// The switch itself, as a form's (`toggle`): pressed on the whole row. Its label is only heard: the row says it. One that cannot be turned is
+/// drawn paler, and a press does nothing.
 fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg) {
-    let quiet = v.style(ui.Style { color: .Some(ui.Color.clear()), opacity: if live { 1.0 } else { 0.4 } })
-    v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: quiet }) { mut v =>
+    let c = app.look.ink(s.dark)
+    v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
-        ui.kit.switch_compact(mut v, "on", said, on, if live { move msg } else { .Tick }, app.look.theme(s.dark))
+        // Clear on the button itself: a colour round it does not reach its text.
+        v.button_box("on", said, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), if live { move msg } else { .Tick })
+        v.describe_switch(on)
+        v.row("face", ui.Box { h: .Fill, align: .Center, justify: .End }) { mut v =>
+            v.decorative()
+            switch_face(mut v, on, c)
+        }
     }
 }
 
