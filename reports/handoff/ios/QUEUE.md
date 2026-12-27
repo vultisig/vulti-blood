@@ -39,3 +39,11 @@ iPhone 38,279,328 bytes in 19.9 s (278 objects each, floor 17.4; at low priority
 library leaves exactly 39 unresolved, all `blood_ui_*` (the plan says 33). `metal_mac.m` passes the syntax check
 for the simulator with no warning. Nothing was run. The report also owns one `git fetch` I made in the first
 agent's folder by mistake.
+
+**For entry C: the owner's word (2026-12-27, typed to this agent).** Asked "Do you want me to go ahead with the signed
+build on your iPhone when the simulator build works, registering those new app ids on team 243DQ8379V?" (the ids
+named just before were `org.vulti.blood.screens` and its group), the owner answered: "org.vulti.blood is fine".
+My reading, not the owner's words: yes to a signed build on the iPhone and to new identifiers on the team under
+`org.vulti.blood`. Whether the owner means that prefix (so `org.vulti.blood.screens` stands) or the exact id
+`org.vulti.blood` for the iPhone app is not said; I register nothing until entry C is opened here with the ids
+written out.
