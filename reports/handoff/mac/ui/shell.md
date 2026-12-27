@@ -131,6 +131,17 @@ A="target/ui-shell/app/Vulti Blood Probe.app/Contents/MacOS/vulti-blood"
   host `com.vulti.blood.screens.host`, the name "Vulti Blood Screens". The id is the first experiment app's too, so a browser holds one of the two extensions at a time. The script takes the bundle away again if the real app's host or ids are anywhere in it. **A bundle made before this has the real extension's key and host: do not load
   its extension in a browser, and remove it from any browser that has it.** `mac/ui-shell/extension/test.sh <extension>` shows that the check can fail.
 - **`--links` makes the app claim `otpauth:` links. Leave it out unless the owner asks for it:** the released app claims them too, and once Vulti Blood was opened macOS may hand them to it. After a trial with it, or if a bundle of main `0a0f7032` was opened: `lsregister -u <the .app>`, then `open 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP'` must open what it opened before. Say so if not.
+- **`--files` offers files to the app, in "Open With" and on its Dock icon, by the released app's own list. Only for a test, and never on a bundle that stays:** a file that no other program opens may then open here by a double click. The test:
+
+  ```sh
+  L=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister; F=$(mktemp -d); echo x > $F/a.txt
+  mac/ui-shell/bundle.sh --screens --files --exe <vulti-ui> --out $F/app --sign <certificate hash> --words <vulti>/i18n/words
+  open "$F/app/Vulti Blood Screens.app"; open -a "$F/app/Vulti Blood Screens.app" $F/a.txt     # locked: "Unlock to add the file."
+  $L -u "$F/app/Vulti Blood Screens.app"; $L -dump | grep -c "$F/app"                          # after quitting it: 0
+  ```
+
+  A person also drags `a.txt` on its Dock icon. Before the first line and after the last, "Open With" of `a.txt` in Finder must list the same programs, and the default for `.txt` must be the one it was. **If anything stays, say so at once.**
+- **The menus' words:** `mac/ui-shell/menu-words.py` compares "Enter Full Screen", and what else it finds, with AppKit's own tables, in ten languages. It starts nothing and changes nothing. Send its lines; "Hide Vulti" and the like have the app's name in them and are in no table.
 - An icon: `xcrun actool` makes the `.icns` from the app branch's `Assets.xcassets`.
 
 **With a provisioning profile** for `org.vulti.blood.probe` (needs the owner's Apple account in Xcode, still missing in
@@ -329,7 +340,7 @@ for w in apple jobs files notice others words; do echo "== $w"; $B $w; echo "exi
 |---|---|---|
 | `apple` | "all 57 methods are on this Mac: yes" | **Run it first.** A "missing:" line is a name I remembered wrongly: the app would end there. Skip the probe that uses it |
 | `jobs` | five times yes | jobs beside the window: each answer comes once. On Linux it ran 40 times with threads of its own |
-| `files` | yes, but no on the three "(must be no)" lines | bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
+| `files` | yes, but no on the five "(must be no)" lines | what macOS shows as one file, bookmark, coordinated write, Trash. **One small file named `a` stays in your Trash.** If macOS asks whether the program may use a folder, say which |
 | `notice` | (now by a pipe of macOS's) yes, but no on the two "(must be no)" lines | the notice that the AutoFill extension sends |
 | `others` | your browsers; Finder yes; nobody's program no; the extension "unknown" or "no" | reads only |
 | `words` | see below | dates, sizes, numbers |

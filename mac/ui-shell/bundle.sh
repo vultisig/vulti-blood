@@ -16,17 +16,19 @@
 #     --sign IDENTITY      a certificate's hash or name; "-" signs for this Mac only (the default)
 #     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
 #     --links              the app claims otpauth: links, as the released app does: **on the owner's word alone**
+#     --files              "Open With" and the Dock offer files to the app, as the released app's: **for a test alone**, on the owner's word otherwise
 #     --no-sign            leave it unsigned: all that a machine other than a Mac can do
 # It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
 set -eu
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; screens=0
+name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; files=0; screens=0
 exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-sign) dosign=0; shift; continue ;;
         --links) claim=1; shift; continue ;;
+        --files) files=1; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
         --exe|--out|--name|--id|--version|--build|--helper|--words|--core|--extension|--icon|--plugin|--team|--sign|--profile) [ $# -ge 2 ] || die "$1 needs a value" ;;
         *) die "unknown option $1" ;;
@@ -80,8 +82,19 @@ links=
 [ $claim = 0 ] || links='<key>CFBundleURLTypes</key>
     <array><dict><key>CFBundleTypeRole</key><string>Editor</string><key>CFBundleURLName</key><string>org.vulti.blood.otpauth</string><key>CFBundleURLSchemes</key><array><string>otpauth</string></array></dict></array>'
 
+# With --files alone, the document types of the released app (apple/Mac/Info.plist:9-54 at 3f6bfc16), each as an alternate: macOS then lists the app under "Open With"
+# and its Dock icon takes files. An alternate gives way to every program that owns a type, but a file that no other program opens may then open here
+# by a double click, and the app stands in the person's menus beside the released one.
+types=
+[ $files = 0 ] || case "$id" in *.probe|*.probe.*) die "--files is for the app, not a probe" ;; esac
+kinds() { printf '<dict><key>CFBundleTypeName</key><string>%s</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array>' "$1"
+    shift; for t in "$@"; do printf '<string>%s</string>' "$t"; done; printf '</array></dict>'; }
+[ $files = 0 ] || types="<key>CFBundleDocumentTypes</key>
+    <array>$(kinds File public.image public.audiovisual-content public.text public.archive com.adobe.pdf public.composite-content public.spreadsheet public.presentation \
+        public.font public.executable public.disk-image public.database public.calendar-event public.contact)$(kinds "Any file" public.item public.data public.content)</array>"
+
 # What Xcode made from project.yml's `Vulti` target, with the experiment's names. Not claimed yet, because a build that
-# is only tried must not come up in the person's menus: file types ("Open With"), and the import
+# is only tried must not come up in the person's menus: the import
 # from Passwords (NSUserActivityTypes).
 cat > "$c/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -100,6 +113,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     $links
+    $types
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
