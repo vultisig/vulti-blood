@@ -54,3 +54,10 @@ a row of the Inbox is a group with a value~app/screens/inbox.blood~/^    v.descr
 the Scan page: its camera goes on after it~app/screens/camera.blood~/^    if !up && s.items.eye.to == .Way/d~the Scan page has the camera
 the Scan page: what the camera read is not looked at~app/screens/camera.blood~s/if (try code_seen(mut s, text)) is .Err(e) { s.trouble(e) }//~the Scan page has the camera
 the Scan page: no image can be chosen while the camera is asked for~app/jobs.blood~s/if wanted is .Camera { .. } { continue }//~the Scan page has the camera
+an ask to scan: begun again in each round~app/core/scan_asks.blood~s/if !x.over \&\& x.what == what { return false }//~an ask is what the Swift
+an ask to scan: a vault just opened is locked for it~app/core/scan_asks.blood~s/if m.open_at + 2 > w.began { m.waits = .None; return .Nothing }//~an ask waits until
+an ask to scan: a code read here does not end it~app/core/scan_asks.blood~s/|| (m.read_at != 0 \&\& m.read_at + 2 > w.began)//~an ask waits until
+an ask to scan: what is typed goes~app/screens/scan_asks.blood~s/s.screen == .Locked \&\& s.fields\[GET\].value.is_empty()/s.screen == .Locked/~two devices, both locked, with a session
+an ask to scan: its page stays when the code is gone~app/screens/scan_asks.blood~s/if s.screen == .Scanning { s.stop(); s.rest(); s.version += 1 }//~two devices, both locked, with a session
+an ask to scan: only over sessions~app/core/auto.blood~s/there || asks, s.sharing.auto.round/there, s.sharing.auto.round/~two devices with no session
+an ask to scan: a stranger's is taken~app/core/auto.blood~s/if r.peer != 0 { let _ = app.heard_code(mut s, m, r.peer) }$/let _ = app.heard_code(mut s, m, r.peer)/~no other vault's device

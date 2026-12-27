@@ -1,0 +1,49 @@
+// Another device of this vault shows a code: the Scan page opens here by itself, once nobody is in the middle of anything,
+// and closes with that code (core/scan_asks.blood).
+namespace app
+
+/// What this device's own code on the screen is for, if another of its vault has to scan it; "": there is none.
+fn App.shows_for(s: App) -> str {
+    if s.flow.turn == .Hello && s.screen == .Hosting { return "unlock" }
+    // The first code alone: the second is the new device's to scan. Not with the emergency key.
+    if s.sharing.adding.role == .Host && s.sharing.adding.step == .First { return "add" }
+    // Between two devices' codes the run goes on, and so does its ask.
+    if s.sharing.renaming.step == .Code || s.sharing.renaming.step == .Ready { return "rename" }
+    if s.system.export.step == .Code || s.system.export.step == .Ready { return "export" }
+    ""
+}
+
+/// `atRestForScan`: the locked home, or the list, as it is when it comes on.
+fn App.at_rest(s: App) -> bool {
+    if !s.window || s.own.wait || s.in_flow() || s.saving() || s.fetching().is_some() || s.asked_over() || !s.no_panel() || s.sheet != .None || s.menu != 0 || s.sharing.inbox.is_some() || !s.todo.is_empty() { return false }
+    if s.open.there() { return s.screen == .Unlocked && s.path.is_empty() && s.fields[SEARCH].value.is_empty() && s.system.ssh.allowed.is_empty() }
+    s.screen == .Locked && s.fields[GET].value.is_empty() && s.got.is_none() && !s.is_running("get")
+}
+
+/// In every round: this device's own ask begins or ends with its code, and another's opens the Scan page.
+fn App.pass_scans(mut s: App) needs { app.link.Link, key_shares.Vc } {
+    let what = s.shows_for()
+    // One that ended and another that begins in one round are two messages.
+    for _ in 0..2 {
+        if !s.items.scans.shows(what, app.link.Link.name(), s.now) { break }
+        if s.items.scans.message(s.now) is .Some(m) { s.items.split.out.push(app.pieces.Out { to: 0, message: m }) }
+    }
+    if s.screen != .Scanning { s.items.scans.opened = "" }
+    match s.items.scans.next(s.at_rest(), s.open.there(), s.now) {
+        .Nothing => ()
+        .Lock => s.todo.push(.Lock)
+        .Scan => { let id = s.items.scans.opened.clone(); s.stop(); s.screen = .Scanning; s.items.scans.opened = id; s.version += 1 }
+    }
+}
+
+/// A message of another device of this vault. False: it is none of these.
+fn heard_scan(mut s: App, m: app.link.In) -> bool {
+    match s.items.scans.heard(m, s.now) {
+        .None => return false
+        .Some(e) => if e is .Ended { id } {
+            // It closes if it is up for that one, and nothing was scanned.
+            if s.items.scans.opened == id { s.items.scans.opened = ""; if s.screen == .Scanning { s.stop(); s.rest(); s.version += 1 } }
+        }
+    }
+    true
+}

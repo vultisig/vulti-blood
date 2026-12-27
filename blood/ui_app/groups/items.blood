@@ -270,6 +270,8 @@ pub struct State {
     /// Halves of codes between this vault's devices, and the ask of another that is up. SECRET. They outlive a Lock.
     split: app.pieces.Model = app.pieces.Model {}
     split_at: u64 = 0
+    /// Asks to scan a code, this device's and the others' (screens/scan_asks.blood).
+    scans: app.scan_asks.Model = app.scan_asks.Model {}
     asked: app.CodeAsk = app.CodeAsk {}
     /// A member's asks for a code, the one whose sheet is up and those set aside here.
     asks: app.asks.Model = app.asks.Model {}
@@ -639,6 +641,7 @@ pub fn close(mut s: app.App) {
     let gone = move std.mem.replace(mut s.items.pictures.gone, [])
     let made = s.items.photos_made
     let split = move std.mem.replace(mut s.items.split, app.pieces.Model {})
+    let scans = move std.mem.replace(mut s.items.scans, app.scan_asks.Model {})
     let asked = move std.mem.replace(mut s.items.asked, app.CodeAsk {})
     asked.forget()
     let asks = move std.mem.replace(mut s.items.asks, app.asks.Model {})
@@ -658,7 +661,7 @@ pub fn close(mut s: app.App) {
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
     let day = s.items.day_size
-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone }
+    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, scans: move scans, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye, phone }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
