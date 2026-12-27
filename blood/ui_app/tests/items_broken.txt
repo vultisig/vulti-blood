@@ -176,3 +176,7 @@ value rows: the copy sign as wide as any~app/screens/look.blood~s/"", 16.0) }/""
 value rows: the code's name in the middle~app/screens/codes.blood~s/top: 10.0/top: 17.0/~rows with values, as on a Mac
 files: no line between folders and files~app/screens/folders.blood~/over-file/d~rows with values, as on a Mac
 files: a folder's box as high as another~app/state.blood~s/PILLS + 4.0/PILLS/~rows with values, as on a Mac
+wipes: the codes of an import are copied, and the copies wiped~app/screens/import_codes.blood~s/for t in mut all { std.text.zeroize(mut t.secret) }/for i in 0..all.len() { let t = all[i]; std.text.zeroize(mut t.secret) }/~a wipe of a copy is noticed
+wipes: the photos are copied, and the copies wiped~app/screens/photos.blood~s/for p in mut all { p.zeroize() }; all.clear()/for i in 0..all.len() { let p = all[i]; p.zeroize() }; all.clear()/~a wipe of a copy is noticed
+wipes: the network of a join code is let go of at each drawing~app/screens/items.blood~s/^    wipe_item(move it)$//~a network's join code and the look
+wipes: an item's old value is let go of in Save~app/work_items.blood~s/ is .Some(x) { let y = move x; std.text.zeroize(mut y) }/ is .Some(x) { let _ = move x }/~a network's join code and the look
