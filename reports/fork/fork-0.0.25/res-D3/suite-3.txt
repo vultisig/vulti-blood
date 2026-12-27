@@ -1,0 +1,13 @@
+fork compiler/asm/callee_saved_tests.blood 0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0
+fork compiler/asm/elf_reloc_tests.blood 0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+fork compiler/asm/lower_arm64_tests.blood 0 picked=70 executed=70 passed=70 failed=0 skipped=0 refused=0
+fork compiler/asm/lower_x64_tests.blood 0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+fork compiler/asm/native_fast_tests.blood 0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+fork compiler/asm/native_zst_buf_tests.blood 0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+fork compiler/asm/x64_tests.blood 2 picked=0 executed=0 passed=0 failed=0 skipped=0 refused=1
+fork compiler/bir/bir_verify_tests.blood 0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+fork compiler/bir/local_operands_tests.blood 0 picked=6 executed=6 passed=6 failed=0 skipped=0 refused=0
+fork compiler/bir/symbol_id_tests.blood 0 picked=18 executed=18 passed=18 failed=0 skipped=0 refused=0
+fork compiler/bir/views_wire_tests.blood 0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
+fork compiler/cfg/cfg_effects_tests.blood 0 picked=9 executed=9 passed=9 failed=0 skipped=0 refused=0
+fork compiler/cfg/compact_bounds_tests.blood 0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0

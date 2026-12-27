@@ -1,0 +1,15 @@
+# Part D, 3/3: a third of the compiler's own suite, on its own machine
+
+The 398 files of `../res-D/files-3.txt`, run by `run.sh` (`suite.sh 3/3`, but plain 0.0.25 at once after a failure on the fork), sorted by `../res-D/sort.py`. The test-verdict cache is off, one file at a time, clang-23 and lld-23 23.1.8 from apt.llvm.org, libc 2.39-0ubuntu8.13. The lists are named as in `../res-D/README.md`.
+The tests are built by upstream's 0.0.23 (`seed/blood`), as `suite.sh` does.
+
+## The compilers' sums depend on the linker
+
+Blood links with lld 23 once it is installed. The same sources and the same seed, built twice here:
+
+| `.comment` | fork | plain 0.0.25 |
+|---|---|---|
+| `Ubuntu LLD 23.1.8` (first, lld-23 put in while `setup.sh` ran: a mistake) | `1b2eafdb69a2595d` | `feac9a55c042c375` |
+| `Ubuntu LLD 18.1.3` (second, empty caches, no lld-23) | `901550667b71c4a2` | `3d242be42edcacc4` |
+
+The second are the expected ones. So run `setup.sh` for both **before** installing clang-23 and lld-23. No test ran before the second build.

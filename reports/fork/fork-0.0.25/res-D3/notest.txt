@@ -1,0 +1,2 @@
+# no test for this machine (rc 2)
+compiler/asm/x64_tests.blood
