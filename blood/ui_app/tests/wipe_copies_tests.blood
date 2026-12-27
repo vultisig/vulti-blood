@@ -19,7 +19,8 @@ pub fn copies(wipe: || -> ()) -> u64 {
 
 fn code() -> vault.entry.Totp { vault.entry.Totp { secret: long(), issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false } }
 
-fn wrong(mut all: Vec<vault.entry.Totp>) { let x = all[0]; std.text.zeroize(mut x.secret) }
+/// As `let x = all[0]` would: written out, or `next.sh` finds it here.
+fn wrong(mut all: Vec<vault.entry.Totp>) { let x = all[0].clone(); std.text.zeroize(mut x.secret) }
 
 test "a wipe of a copy is noticed, and the app's own wipes make none" {
     let all: Vec<vault.entry.Totp> = [code()]
