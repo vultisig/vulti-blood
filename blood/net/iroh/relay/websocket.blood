@@ -10,8 +10,11 @@ priv const GUID: str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 /// What answers `key` (section 4.2.2).
 priv fn accept_of(key: str) -> str { std.enc.base64_str(std.crypto.sha1(std.bytes.of_str("$key$GUID")), .Standard) }
 
-priv fn push_upgrade(url: RelayUrl, key: str, mut out: std.bytes.Bytes) {
-    out.push_str("GET ${url.target()} HTTP/1.1\r\nHost: ${url.authority()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\nsec-websocket-protocol: $VERSIONS\r\n\r\n")
+/// `login`: see `Client.start`.
+priv fn push_upgrade(url: RelayUrl, key: str, login: str, mut out: std.bytes.Bytes) {
+    out.push_str("GET ${url.target()} HTTP/1.1\r\nHost: ${url.authority()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\nsec-websocket-protocol: $VERSIONS\r\n")
+    if login != "" { out.push_str("x-iroh-relay-client-auth-v1: $login\r\n") }
+    out.push_str("\r\n")
 }
 
 /// Reads the answer to the upgrade, which ends before `head.len()`: the version the relay chose.

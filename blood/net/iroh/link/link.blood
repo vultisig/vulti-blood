@@ -96,7 +96,10 @@ pub fn Link.receive(mut l: Link, data: [u8], mut wire: std.bytes.Bytes, mut even
 priv fn onward(mut l: Link, mut wire: std.bytes.Bytes, mut events: Vec<iroh_relay.Event>, ended: Option<secure.Error>) fails { Error } {
     if l.cover[0].ready() && !l.begun {
         l.begun = true
-        l.client.start(mut l.said)
+        let exported: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero(mut exported)
+        let some = l.cover[0].export(iroh_relay.LOGIN_LABEL, l.client.id(), mut exported)
+        l.client.start(mut l.said, if some { .Some(exported) } else { .None })
     }
     if !l.heard.is_empty() {
         let broken: Option<iroh_relay.Error> = .None

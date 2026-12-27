@@ -28,7 +28,7 @@ test "no URL can put a line of its own into the request" {
     for bad in ["http://a/x\r\nEvil: 1", "http://a\r\nEvil: 1/", "http://a/x y", "http://a/\u{0}", "http://a/x%0d%0aEvil: 1", "http://a/\tb"] {
         let out = std.bytes.Bytes.new()
         let .Ok(u) = (try RelayUrl.parse(bad)) else { continue }
-        push_upgrade(u, "k", mut out)
+        push_upgrade(u, "k", "", mut out)
         let text = std.text.from_utf8_slice(out.view_of())?
         assert text.split("\r\n").len() == 9 && text.split("\r\n")[0].split(" ").len() == 3 && !text.contains("\u{0}") && !text.contains("\t")
     }
@@ -259,4 +259,25 @@ test "masks don't repeat" {
     }
     seen.sort()
     for i in 1..seen.len() { assert seen[i] != seen[i - 1] }
+}
+
+test "with what TLS exports the request has the login, as iroh writes it" {
+    let c = Client.new(RelayUrl.parse("https://relay.example.com")?, [42; 32], [1; 32])
+    defer c.close()
+    let (without, with) = (std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    c.start(mut without)
+    let both: [u8; 32] = [0; 32]
+    for i in 0..32 { both[i] = i.to_u8() }
+    c.start(mut with, .Some(both))
+    let text = std.text.from_utf8_slice(with.view_of())?
+    let lines = text.split("\r\n")
+    let name = "x-iroh-relay-client-auth-v1: "
+    // One line more, the last before the empty one, and nothing else.
+    assert lines.len() == 10 && lines[7].starts_with(name) && std.text.from_utf8_slice(without.view_of())? == text.replace("${lines[7]}\r\n", "")
+    // iroh-relay's KeyMaterialClientAuth in postcard: id, length and signature, the second half.
+    let login = std.enc.base64_decode_vec(lines[7][name.len()..], .UrlNoPad)?
+    assert login.len() == 113 && std.bytes.eq(login.view_of()[..32], id_42()) && login[32] == 64 && std.bytes.eq(login.view_of()[97..], both[16..])
+    let signature: [u8; 64] = [0; 64]
+    let _ = std.slice.copy_bytes(mut signature, login.view_of()[33..97])
+    assert std.crypto.ed25519_verify_bytes(id_42(), both[..16], signature) is .Valid
 }

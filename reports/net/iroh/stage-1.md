@@ -16,7 +16,8 @@ Also by HTTPS, and a connection goes on when its relay ends and comes back (RAN)
 | `relay-live.sh`: Blood to Blood, Blood to iroh, iroh to Blood, iroh to iroh, through a relay with version 2 of its protocol and one with version 3 | 8 of 8 |
 | `live.sh`, by UDP: the same but iroh to iroh; a plain peer (iroh's `noq`) with X25519 alone, both ways; a wrong key, refused by Blood and by iroh ("error 48") | 7 of 7 |
 
-| `relay-tls.sh`, by HTTPS with certificates made for it (`relay/certs.sh`): the four pairings; a certificate for another name, one out of its time, one from an unknown root, refused by Blood and by iroh; a relay by another URL than its own, refused to Blood | 11 of 11 |
+| `relay-tls.sh`, by HTTPS with certificates made for it (`relay/certs.sh`): the four pairings; a certificate for another name, one out of its time, one from an unknown root, refused by Blood and by iroh; a relay by another URL than its own, which lets both in by the login that TLS exports for | 12 of 12 |
+| `exporter/run.sh`: what our TLS exports against rustls with each of its three suites and against Go, 6 cases each; nothing before the handshake is through and after the end | 24 of 24 |
 | `relay-lost.sh`: the relay killed for 3 s, by HTTP and by HTTPS, or frozen for 9 s; the four pairings each | 12 of 12 go on |
 
 When Blood dialled iroh, it went through one change of keys in the transfer.
@@ -40,7 +41,7 @@ Medians, with the least and the most. 4 cores shared by both ends and the relay.
 | relay, HTTPS | iroh | Blood | 1.8 (1.6 to 2.8) | 184.1 (173.4 to 199.8) | 189.7 (179.2 to 206.5) | 89.7 (87.2 to 98.8) |
 | relay, HTTPS | iroh | iroh | 2.7 (1.7 to 3.5) | 292.2 (198.1 to 353.2) | 189.1 (177.6 to 206.6) | 164.1 (149.7 to 171.6) |
 
-Blood to Blood has the better median than iroh to iroh in every column. **What this does not say:** the two sides are test programs, not the app; the CPU is that of the whole program, its start included; iroh runs tokio's threads and keeps its machinery for several paths, ours has one thread and one path; "connect" does not count joining the relay, where iroh saves a round trip (below); there is no loss and no delay. Bad networks are where it can still turn round.
+Blood to Blood has the better median than iroh to iroh in every column. **What this does not say:** the two sides are test programs, not the app; the CPU is that of the whole program, its start included; iroh runs tokio's threads and keeps its machinery for several paths, ours has one thread and one path; there is no loss and no delay. Bad networks are where it can still turn round.
 
 ## A relay that is lost (RAN, `relay-lost.sh ... 24 ended`)
 
@@ -86,27 +87,26 @@ Nothing can switch a check off.
 ## The relay's client
 
 `blood/net/iroh/relay`, 560 lines without tests, no I/O inside. URLs and frames after biroh, credited in `THIRD-PARTY.md`; the WebSocket and the login were written here after RFC 6455 and iroh-relay's source.
-It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from version 3 on. What iroh gives a connection up for, it does too, frames it doesn't know among them. The shortcut that saves a round trip over TLS is left out; the relay does without.
+It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from version 3 on. What iroh gives a connection up for, it does too, frames it doesn't know among them. The login is made from what TLS exports, over HTTPS, or answers the relay's challenge.
 
 ## The link, and TLS to the relay
 
-`blood/net/iroh/link`, 146 lines: `secure.Channel`, the TLS tailcat's relays have, around the relay's client; no I/O inside. On iOS the system judges the certificate, as there: not a word goes to the relay before its yes (tested in memory). Four differences from iroh, none of them on the way between the two devices, which has its own keys:
+`blood/net/iroh/link`, 146 lines: `secure.Channel`, the TLS tailcat's relays have, around the relay's client; no I/O inside. On iOS the system judges the certificate, as there: not a word goes to the relay before its yes (tested in memory). Three differences from iroh, none of them on the way between the two devices, which has its own keys:
 
 | | iroh | Ours |
 |---|---|---|
 | Roots | the released app has Mozilla's built in | the system's, as for tailcat |
 | TLS 1.2 | taken | refused |
 | A relay with `http:` | anywhere | on this machine alone |
-| The login by TLS | signs a secret that TLS exports, and so saves a round trip when it joins a relay, and gets in where the relay does not know its own URL | always answers the relay's challenge, with the URL signed. Such a relay refuses us (RAN) if it speaks version 3. Whether a public one is set up so is not known |
 
-The last would need an exporter in `blood/net/tls`: small, but new in the TLS, so it is asked below and not done.
+**The login is iroh's first way now** (decided, as decision 55 has it): a signature of 16 bytes that TLS exports for this connection and our key, sent with the request; if the relay cannot use it, it sends its challenge as before and is answered. It wants TLS 1.3's exporter (RFC 8446, 7.5), 36 lines in `blood/net/tls/exporter.blood`: **new in the TLS, as a patch for the session that has it (`exporter/tls.patch`)**, which `stage.sh` puts in until it is there. Its secret lives as long as the session, as in rustls, and is zeroed with the others.
 
 ## Tests
 
 - **589 of 589** (RAN): bquic's own 574 and 15 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
 - Staying with a relay: 8 of 8. The link: 4 of 4, against upstream's TLS server.
-- The relay's client: 11 of 11: iroh's own vectors, a relay made here that speaks each version, pieces, a relay that breaks the rules in 14 ways, 3,000 runs of random bytes.
-- **Broken copies: 60 of 60 caught** (`broken.py`): 18 of the handshake, 4 of where randomness comes from, 5 of iroh's timers, 14 of the relay's client, 13 of staying with it, 6 of the link. Two more were missed until the networking session's hint: a client's ML-KEM key made of zeros, or of half its bytes. The code was right, the tests did not show it. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
+- The relay's client: 12 of 12: iroh's own vectors, a relay made here that speaks each version, pieces, a relay that breaks the rules in 14 ways, 3,000 runs of random bytes.
+- **Broken copies: 68 of 68 caught** (`broken.py`): 18 of the handshake, 4 of where randomness comes from, 5 of iroh's timers, 16 of the relay's client, 13 of staying with it, 8 of the link, 4 of the exporter. Two more were missed until the networking session's hint: a client's ML-KEM key made of zeros, or of half its bytes. The code was right, the tests did not show it. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
 
 ## For the owner
 
@@ -117,9 +117,8 @@ The last would need an exporter in `blood/net/tls`: small, but new in the TLS, s
    Our TLS to the relays, tailcat's and these, did the same with ML-KEM's bytes; the networking session has mended it.
 2. **Stricter than iroh:** `std` refuses public keys outside the prime-order group; iroh, by its source, takes some. No key made in the ordinary way is one.
 3. The check for a signature whose R is the identity, which iroh refuses, is written and **no test covers it**.
-4. **Roots:** the released app trusts Mozilla's list as it was built in; ours the system's, so also what a company or a user has added there. Such a one could see which devices talk through the relay and when, not what they say.
-5. **iroh's login by a secret that TLS exports:** wanted or not? It is iroh's first way, and a cryptographic part that our TLS lacks.
-6. As in iroh, a relay that answers one ping and hangs up each time is dialled again without any delay.
+4. **Roots (decided):** the system's, as for tailcat (decision 33: Let's Encrypt's four where there are none, not on iOS). The released app trusts Mozilla's list as it was built in. So a root that a company or a user has added counts here: it could see which devices talk through the relay and when, not what they say.
+5. As in iroh, a relay that answers one ping and hangs up each time is dialled again without any delay.
 
 ## Per target (decision 66)
 

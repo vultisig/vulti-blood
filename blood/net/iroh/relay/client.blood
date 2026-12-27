@@ -77,8 +77,24 @@ pub fn Client.id(c: Client) -> [u8; 32] { c.id }
 
 pub fn Client.is_up(c: Client) -> bool { c.phase is .Up }
 
+/// What TLS exports for the login: 32 bytes for this label, with the client's id as the context.
+pub const LOGIN_LABEL: str = "iroh-relay handshake v1"
+
 /// Appends the request. Nothing else may be sent until the relay answers.
-pub fn Client.start(c: Client, mut tx: std.bytes.Bytes) { push_upgrade(c.url, c.nonce, mut tx) }
+///
+/// `exported` is what TLS exports for `LOGIN_LABEL` and `Client.id`, `.None` without TLS. The request then has the login already: a
+/// signature of the first half, and the second half, by which the relay sees that both have the same (iroh-relay, `handshake.rs`).
+/// A relay that can't use it sends its challenge as always, and is answered.
+pub fn Client.start(c: Client, mut tx: std.bytes.Bytes, exported: Option<[u8; 32]> = .None) {
+    let .Some(both) = exported else { return push_upgrade(c.url, c.nonce, "", mut tx) }
+    // Postcard: the id as it is, the signature after its length, the rest as it is.
+    let login = std.bytes.Bytes.with_capacity(113)
+    login.push_bytes(c.id)
+    login.push_byte(64)
+    login.push_bytes(c.key.ed25519_sign_bytes(both[..16]))
+    login.push_bytes(both[16..])
+    push_upgrade(c.url, c.nonce, std.enc.base64_str(login.view_of(), .UrlNoPad), mut tx)
+}
 
 /// Takes in what came, cut anywhere. After an error the connection is over.
 pub fn Client.receive(mut c: Client, data: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {

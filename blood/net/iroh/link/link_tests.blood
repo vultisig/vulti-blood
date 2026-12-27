@@ -24,7 +24,7 @@ priv fn numbers() -> [u8; 128] {
 }
 
 /// What a relay with that certificate reads after the handshake, and what the link makes of its answer.
-priv struct Met { asked: str = "", why: str = "", hybrid: bool = false, silent: bool = false }
+priv struct Met { asked: str = "", why: str = "", hybrid: bool = false, silent: bool = false, same: bool = false }
 
 /// `verdict`: the system judges, and says this.
 priv fn meet(host: str, verdict: Option<bool>, answer: str) -> Met fails { Error, iroh_relay.BadUrl, tls.ServerConfigError } {
@@ -55,6 +55,11 @@ priv fn meet(host: str, verdict: Option<bool>, answer: str) -> Met fails { Error
             let _ = try open[0].open(mut up, mut plain, mut down)
             if !plain.is_empty() && m.asked == "" {
                 m.asked = std.text.from_utf8_lossy(plain.view_of())
+                // The second half goes as it is, and the server's side of TLS exports the same.
+                let theirs: [u8; 32] = [0; 32]
+                let made = open[0].export("iroh-relay handshake v1", std.crypto.ed25519_public([1; 32]), mut theirs)
+                let login = std.enc.base64_decode_vec(m.asked.split("client-auth-v1: ")[1].split("\r\n")[0], .UrlNoPad) ?? []
+                m.same = made && login.len() == 113 && std.bytes.eq(login.view_of()[97..], theirs[16..])
                 let _ = open[0].seal(std.bytes.of_str(answer).view_of(), mut down)
             }
         }
@@ -86,6 +91,7 @@ test "the relay's client speaks inside TLS, and hears" {
         let verdict: Option<bool> = if judged { .Some(true) } else { .None }
         let m = meet("example.test", verdict, "HTTP/1.1 426 Upgrade Required\r\n\r\n")?
         assert m.asked.starts_with("GET /relay HTTP/1.1\r\n") && m.asked.contains("Host: example.test\r\n") && m.asked.ends_with("\r\n\r\n")
+        assert m.asked.contains("x-iroh-relay-client-auth-v1: ") && m.same
         assert m.why == "Error.Relay { why: Error.Refused { status: 426 } }" && m.silent == (verdict is .Some(_))
     }
 }
