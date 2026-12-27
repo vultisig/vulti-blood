@@ -195,7 +195,7 @@ fn field_line(s: App, mut v: ui.View<Msg>, f: u64, x: item.Field, c: app.look.In
         }
         return
     }
-    if x.choices.is_empty() { typed_field(s, mut v, at, label, if x.hint.is_empty() { "" } else { s.t(x.hint) }, "", if x.multiline { 64.0 } else { LINE }, x.multiline, x.secret, false, c); return }
+    if x.choices.is_empty() { typed_field(s, mut v, at, label, s.t(if x.hint.is_empty() { x.label } else { x.hint }), "", if x.multiline { 64.0 } else { LINE }, x.multiline, x.secret, false, c); return }
     // One of a few: a menu.
     v.row("choice$f", ui.Box { h: .Fixed { pt: VALUE_ROW }, align: .Center }) { mut v =>
         row_name(mut v, label, c)
@@ -218,7 +218,7 @@ fn date_row(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let shown = if x.is_empty() { s.t("Add date") } else { app.b.readable(x, s.words.language) }
         let st = v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_REGULAR), color: .Some(ui.Color.clear()), radius: 6.0, bg: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.1)), pressed_bg: .Some(c.primary.with_alpha(0.2)) })
-        let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 16.0
+        let wide = v.measure_text(shown, app.look.font(app.look.BODY, ui.FACE_REGULAR))
         v.stack("open", ui.Box { w: .Fixed { pt: wide }, h: .Fixed { pt: 26.0 } }) { mut v =>
             v.button_box("do", if x.is_empty() { s.words.with("Add {0}", [word.clone()]) } else { "$label, $shown" }, .Fill, .Fill, st, .Items { msg: .Date { at } })
             v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
