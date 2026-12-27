@@ -820,6 +820,11 @@ figures of speed-mac-4.md do not count the same: the Swift's is the last main-th
 work of 8 ms or more, (c) CPU time of the whole process from the click until it is idle (all threads), (d) the same for
 a login opened a second time within the hour. Medians of 5, and how each was taken.
 
+**85. After C's push dc62ca78 (2026-12-27).** (a) `compare.sh` once more on main `dc62ca78` or later (with entry
+84's measures). (b) Entry 57 again with Blood as the host: Export pressed 5 s after the unlock; the Swift device
+should now open its Scan page by itself (the request goes out before the lock, as the Swift's). (c) The three devices
+of entry 82 also carry C's guest mailbox now.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
