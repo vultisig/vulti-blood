@@ -654,6 +654,19 @@ the system session is asked to take it in; I give that hash when it is there. Wi
 5d and 5f; secure.md parts 6 to 10. One build serves entries 50, 52, 62, 65, 66,
 67. A run under way at an older hash need not be repeated.
 
+69. **Two quick looks at the real Blood app, and the web demo**:
+    (a) by eye or picture, at current main: on the LOCKED home, is
+    what you type in the Get field visible, and has the disabled Get
+    its pale capsule? In the list, does the round Add button show its
+    plus? On an entry's page, is "Shared" written once? (Read in the
+    code as faults: the field's text box 0 high, the plus drawn under
+    its overlay button; never seen on a Mac. A mends them in its
+    turn; say what you see before and after.)
+    (b) `reports/web/demo.md`, "Needs a Mac", seven steps: the page
+    `web-demo/page/` from a local static server in Safari and
+    Firefox, an iPhone if one is there, VoiceOver; `test.cjs` with
+    BROWSER=webkit. Made-up data only; the page makes no request
+    after loading.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
