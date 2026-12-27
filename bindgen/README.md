@@ -74,7 +74,9 @@ aarch64-linux-android31-clang -shared -fPIC out/jni/vb_usage_jni.c -L<dir> -lvb_
    call, secrets too: printing or logging the error shows function and code only.
 5. The result is decoded strictly: a length past the end, bytes left over, a
    bool of 2, an unknown tag or text that is not UTF-8 throw
-   `malformedResult`. The buffer is wiped of the result.
+   `malformedResult`. The buffer is wiped of the result. `-3`, from a library
+   that holds objects, throws `notHeld` (`VbNotHeld`): no such object, or no
+   room for one more.
 
 Not wiped: the `String`, `Data` and arrays the app itself holds. UniFFI is no
 better here. Kotlin frames its inputs in direct buffers, a few for each thread,
