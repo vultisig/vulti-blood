@@ -99,6 +99,8 @@ browser: what came while locked is not taken first~app/core/browse.blood~s/^    
 AutoFill: what came while locked is not taken first~app/core/fill.blood~s/^    let _ = app.brought.refresh()$//~have what the other device saved meanwhile
 AutoFill: the logins shared with this device are not looked at~app/core/fill.blood~s/for l in move find_in(app.member.STORE, q)?/for l in move find_in("nothing", q)?/~a browser beside a device that has shared logins alone
 a code on a page beside other things is not read~app/core/files.blood~s/let t = clean ?? on_a_page(mut p)?/let t = clean?/~a code on a page is read
+a revealed value stays after the login has another~app/state.blood~s/^    s.reveal_again()$//~that is revealed is the
+a revealed value stays when its login has gone~app/state.blood~s/else { s.hide(); return }/else { return }/~a login that is revealed and goes
 hung disk: the vault is ended under a save that is out~app/jobs.blood~s/if s.old_waits() \&\& !s.saving() {/if s.old_waits() {/~a save that hangs at any of its files
 hung disk: a refusal after Lock is not told~app/saves.blood~s/^    if !s.open.there() \&\& fault.is_some() \&\& then.by_person() .*$//~a save that hangs at any of its files
 full disk: what is lost at Lock is not told~app/jobs.blood~s/catch { _ => lost = unsaved }/catch { _ => () }/~a disk that refuses: the vault locks
