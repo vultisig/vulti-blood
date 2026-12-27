@@ -13,7 +13,7 @@ What only chance orders differs from run to run, so each value of each file is c
 followed the name is looked at again in twice as many NEW runs, and counts only if it does there too. Ends with 1 if one does.
 Not seen here: the time of creation, which Linux lets nobody set. Counted and not wrong: the sizes in GROWS, which tell only somebody who has a copy of the
 folder from before the session as well, and to them the bytes that changed say the same."""
-import collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, time
+import collections, concurrent.futures, ctypes, json, math, os, shutil, struct, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 loud = "-v" in sys.argv; args = [a for a in sys.argv[1:] if a != "-v"]; app, made = (Path(a).resolve() for a in args[:2])
 BOTH = {"one": [False], "two": [True]}.get("".join(args[2:]), [False, True])
@@ -87,8 +87,12 @@ class Eye:
         self.wrote = set(); return out
     def close(self): os.close(self.fd)
 
-def walk(d, script, called, link, looks):
-    """One device's walk; what is on its disk at each step of `looks`, by its name."""
+# With two devices one goes on only when the other was looked at: else what it does next falls into this step of the other or the next, as the machine is
+# busy, and a session of the vault takes other times than one of the decoy.
+AFTER = {"Mac A, save": "Mac B, sync", "Mac A, sync": "Mac B, save"}
+
+def walk(d, script, called, link, looks, seen=None):
+    """One device's walk; what is on its disk at each step of `looks`, by its name. `seen`: the steps that were looked at, of both devices."""
     lines = script.strip().split("\n"); steps = [l.split("  <- ")[0] for l in lines]
     (d / "s.txt").write_text("\n".join(steps) + "\n"); began = time.time_ns(); eye = Eye(d); out = {}
     env = dict(os.environ, VULTI_STOPS="1", VULTI_NAME=called, VULTI_LINK=str(link))
@@ -97,7 +101,11 @@ def walk(d, script, called, link, looks):
         for l in lines:
             while not (d / "held").exists() and p.poll() is None and time.time() < end: time.sleep(0.001)
             if not (d / "held").exists(): break
-            if "  <- " in l and looks: out[l.split("  <- ")[1]] = eye.look(began)
+            if "  <- " in l and looks:
+                step = l.split("  <- ")[1]; out[step] = eye.look(began); step = f"{called}, {step}"
+                if seen is not None:
+                    if step in seen: seen[step].set()
+                    if step in AFTER and not seen[AFTER[step]].wait(60): break
             (d / "held").unlink()
     finally:
         if time.time() >= end: p.kill()
@@ -140,8 +148,9 @@ def session(d, two, real, kind, n=0, looks=True):
     # The code goes from one folder to the other as a camera sees it.
     (d / "a/u.png").unlink(missing_ok=True); (d / "b/u.png").unlink(missing_ok=True); shutil.rmtree(d / "link", ignore_errors=True); (d / "link").mkdir()
     os.symlink(d / "a/u.png", d / "b/u.png")
+    seen = {k: threading.Event() for k in AFTER.values()} if kind == "work" and looks else None
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks)
+        x = pool.submit(walk, d / "a", fill("\n".join(a), **k), "Mac A", d / "link", looks, seen); y = pool.submit(walk, d / "b", fill("\n".join(b), **k), "Mac B", d / "link", looks, seen)
         x, y = x.result(), y.result()
     return {f"Mac A, {q}": v for q, v in x.items()} | {f"Mac B, {q}": v for q, v in y.items()}
 
