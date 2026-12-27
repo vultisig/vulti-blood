@@ -79,6 +79,10 @@ priv fn hybrid_enter(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_ear
     zeroize_bytes(mut both)
 }
 
+/// The Handshake Secret from X25519MLKEM768's secret, ML-KEM's 32 bytes and then X25519's, for a handshake that is not this package's
+/// (blood/net/iroh: QUIC has no records). Once, right after `early`. Wipes `both`.
+pub fn KeySchedule.enter_handshake_hybrid(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_early { hybrid_enter(mut ks, mut both) }
+
 /// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
 pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }
 
