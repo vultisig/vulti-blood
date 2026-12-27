@@ -58,6 +58,10 @@ link: a session that was left stays~app/flow.blood~s/^    if c.there() { all.pus
 link: nobody notices that it is over~app/core/link.blood~s/if !Link.over(c.sid) { return .None }/return .None/~a connection that is over
 link: no ping~app/flow.blood~s/PING_AFTER: u64 = 20/PING_AFTER: u64 = 2000/~a link says every
 link: a silent one stays~app/flow.blood~s/LOST_AFTER: u64 = 50/LOST_AFTER: u64 = 5000/~a link says every
+link: a host that is nowhere is a lost connection~app/work.blood~s/return s.t("Other device not found")/return s.t("Connection lost")/~a code whose host is nowhere
+link: a host is told that it was not found~app/core/link.blood~s/if !c.host .. c.got == 0 .. Link.not_found/if c.got == 0 \&\& Link.not_found/~a code whose host is nowhere
+link: one that had answered was not found~app/core/link.blood~s/if !c.host .. c.got == 0 .. Link/if !c.host \&\& Link/~a code whose host is nowhere
+link: the relay's trouble is logged each round~app/core/link.blood~s/if was == t { return .None }//~at the relay is logged
 link: a newer message ends it~app/core/link.blood~s/if is_known(inner.t()) { return .Some(move inner) }/return .Some(move inner)/~a message of a newer app
 link: a plain one of a newer app ends it~app/core/link.blood~s/if t != "s" { continue }/if t != "s" { fail bad("not sealed") }/~a message of a newer app
 inbox: the files go though nothing was saved~app/core/inbox.blood~s/^    o.keep(now)?$/    try { o.keep(now)? } catch { app.call.Fault { .. } => () }/~a save while locked
