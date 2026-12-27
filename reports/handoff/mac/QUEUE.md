@@ -672,6 +672,16 @@ render; VoiceOver over the motion waits for those.
     (c) speed-mac figures taken before `b254c9b7` into a folder used
     before are in doubt (entry 64): `reports/mac/speed.md` lists the
     known wrong ones.
+73. **After A's push `cc99c88e` (main)**, in the real app, pictures
+    beside the Swift's: the toolbar line (window corners and
+    buttons); Settings as ONE sheet and the shared alert beside
+    their frames; the gold caret; a REVEALED password selected and
+    copied by hand (hidden gives nothing); a copied secret gone from
+    the clipboard when the app quits; a found file says "Unlock to
+    open"; the key's picture fills the screen; entry 69(a)'s three
+    looks again (they should be mended now); entry 70 (row 19) can
+    run. Web demo: main `e0c9970` or later has a second phone
+    ("Add a phone"): Safari and Firefox with three devices.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
