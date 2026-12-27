@@ -877,3 +877,26 @@ hybrid with shims. Figures are the named session's, on Linux unless said.
   pressed again after a refused save makes a second entry
   (AppModel.swift:2332-2343).
 - **Private merge:** `vulti-wip/merge-3` `13a1b2f7`, suites running.
+
+## Cloud state, 2026-12-27 01:15 UTC
+
+- **Private merge**: `vulti-wip/merge-3` at `13a1b2f7` (vulti-blood only):
+  every Linux suite passes, switch on and off, 0 failed; no Swift
+  compiled; report at the top of `reports/handoff/cloud/merge.md`.
+  Merging and any release stay the owner's.
+- **Toolkit**: `vulti/ui-all` at `969c6db7` (`forget_drawn`); the app pins
+  it from `c4c8fbf9`. `vulti/ui-render` `5f311d57` waits for Mac entry 24.
+- **App**: a save no longer holds the drawing thread (`6c63e057`; longest
+  turn 3.2 ms at 10,000 logins, was 740 to 910 ms). The Mac's disk layout,
+  device keys and one time for the slots are in (`fe5c2680`, `5769eeae`,
+  `c4c8fbf9`). `otpauth` links are opt-in (`ddcff33d`, `bundle.sh --links`,
+  off on the owner's Mac).
+- **Mac queue**: entries 26 to 32 added; nothing under "Done" since
+  19:56 UTC 26 Dec. The relay session waits on a prompt only the owner
+  can answer.
+- **Differences** (`reports/ui/visual-differences.md`): rows 7 to 13;
+  OPEN for the owner: 10 (Delete vault in the decoy) and 13 (an agent's
+  access after a restart).
+- **For the owner, new**: merge-3's refusal text; the released Swift app's
+  unlocked two-writer files (activity.bin, uses.bin, roster.json); whether
+  Vulti Blood may ever claim `otpauth` on the owner's Mac.
