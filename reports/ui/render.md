@@ -168,6 +168,35 @@ The four mends of 2c hold on the Mac. What was left, and the second step on top;
 - **Still a copy pass:** when file icons or pictures come into their atlas, for a second or so.
 - **The first frame after a rest, 16 to 20 ms:** the cause is not known. The system probe now prints where the time goes; the mend waits for that.
 
+## 2e. Blood against SwiftUI, by the Mac's figures (third run; second run where marked 2)
+
+**What a refresh costs the app.** Processor time a second divided by 120, worked out here from the CPU figures:
+
+| | App, % | ms a refresh | Window server, % |
+|---|---|---|---|
+| `type`, Blood / Swift | 4.9 / 10.8 | 0.41 / 0.90 | 5.9 / 5.8 |
+| `push`, Blood / Swift | 10.9 / 26.1 | 0.91 / 2.18 | 21.4 / 31.9 |
+
+Both scenes ask the app for a message at every refresh. In `type` most of the 0.41 ms is that message and a frame that turns out the same and is not handed over (546 of 660); a real app does not ask.
+
+**Where Swift is still better, or may be:**
+
+| | Blood | Swift | State |
+|---|---|---|---|
+| Memory while drawing: `ring` / `spin` | 362 / 226 MB | 17.4 / 17.7 | Second step: about 230 / 226 expected. The 173 MB of any drawing Metal window stay |
+| Memory at rest (first run) | 49 MB | 19 | Smaller atlases at the start: some 6 MB. Not done |
+| Spinner, window server | 19.8 % | 7.2 | Second step: about 13 at 60 pictures a second against 30. Decided so |
+| First frame after a rest | 16 to 20 ms in the system probe, bare Metal | not measured | Cause open; the probe's split times decide |
+| `list1000`, late frames in three runs of 660 | 0 / 1 / 1 | 0 / 0 / 0 | One frame; by Instruments (2) 6 / 3 / 3 against 4 / 3 / 5, where 3 is the method's floor. No clear loss |
+| `type`, window server | 5.9 % | 5.8 | Level |
+| A spinner or ring with something over it, or beside other motion | drawn by Blood: 8 % and 35 % (2) | macOS's | No case known in Vulti, but not searched on a Mac |
+| The dots on the wire while a vault is shared (`share_wire`) | whole window at every refresh, not measured | not measured | Can be given to macOS like the ring, if wanted |
+
+**Where Blood is level or better:** latency 24.4 against 24.5 ms; late frames in `push` 0 to 1 against 10 to 13 and in `busy` 0 against 6; the app's CPU in every scene measured; `ring` 120 pictures a second for both.
+`resize` has late hand-overs (119 to 128) by the program's own times, but by Instruments (2) 2 / 2 / 7 gaps against 15 / 3 / 16.
+
+**Never measured, so no claim:** energy, a 60 Hz or an external display, an older Mac, an iPhone, the real apps, CPU in `glass`, `solid`, `resize` and `busy`.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,
