@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""sort.py <$R/res> [folder]: sorts the results of suite.sh, test by test, and writes the lists into the folder, or beside this file.
+"""sort.py <$R/res> [folder] [lang-dev|lang-release]: sorts the results of suite.sh, test by test, and writes the lists into the folder, or beside this file.
 needs clang 23 = the failure's own text is that of ir_judge_cc() returning "": `assert cc != ""` or an empty command. UNTESTED."""
 import re, sys, glob, os
 res, here = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(os.path.abspath(__file__))
-rows = {}
-for t in sorted(glob.glob(res + '/suite-[123].txt')):
+run = sys.argv[3] if len(sys.argv) > 3 else 'suite'; rows = {}
+for t in sorted(glob.glob(res + ('/suite-[123].txt' if run == 'suite' else f'/{run}.txt'))):
     for l in open(t):
         side, f, rc, rest = (l.rstrip('\n').split(' ', 3) + [''])[:4]
         rows[side, f] = (int(rc), rest)
-def text(side, f): return open(f'{res}/suite/{side}.{f.replace("/", "_")}', errors='replace').read()
+def text(side, f): return open(f'{res}/{run}/{side}.{f.replace("/", "_")}', errors='replace').read()
 def fails(side, f):
     """{test name: its failure text}"""
     out, name, prev = {}, None, ''
