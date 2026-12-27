@@ -1,0 +1,148 @@
+       1  at 236999989 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 19:28:00.315 Vulti Blood[52279:74847360] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	153.06
+[vulti] 15:28:00.404 auto browser ready
+[vulti] 15:28:00.404 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+     184  ok   wait locked  50 ms    [locked]
+     723  ok   axout AXEnhancedUserInterface  539 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     724  ok   waitfile u2.png  0 ms    [locked]
+    1026  ok   sleep 0.3  302 ms    [locked]
+    1044  ok   drop u2.png  19 ms    [working]
+[vulti] 15:28:01.328 browser ready
+[vulti] 15:28:01.388 auto: not one of this device's hosts
+[vulti] 15:28:01.388 auto: locked: connection dropped: closed
+[vulti] 15:28:01.434 trying Test Mac Blood, 115 ms
+[vulti] 15:28:01.453 connected to Test Mac Blood, 135 ms
+[vulti] 15:28:01.454 <- unlock_request, 203 bytes
+[vulti] 15:28:01.454 browser cancelled
+[vulti] 15:28:01.455 -> partial, 1328 bytes
+[vulti] 15:28:01.459 auto: locked: connection dropped: POSIXErrorCode(rawValue: 54): Connection reset by peer
+[vulti] 15:28:01.461 <- partial, 1304 bytes
+[vulti] 15:28:01.481 <- summary, 420 bytes
+[vulti] 15:28:01.482 <- scan_ask_end, 64 bytes
+[vulti] 15:28:01.482 unlock: files levelled, 15 ms
+[vulti] 15:28:01.483 unlock: inbox taken in, 0 ms
+[vulti] 15:28:01.486 unlock start: vault opened, 3 ms
+[vulti] 15:28:01.486 unlock start: quick memo loaded, 0 ms
+[vulti] 15:28:01.496 unlock start: link attached, 10 ms
+[vulti] 15:28:01.496 -> summary, 420 bytes
+[vulti] 15:28:01.496 -> delta, 60 bytes
+[vulti] 15:28:01.502 auto browser cancelled
+[vulti] 15:28:01.504 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:01.513 unlock: device started, 30 ms
+[vulti] 15:28:01.513 auto browser ready
+[vulti] 15:28:01.540 <- changed, 15 bytes
+[vulti] 15:28:01.541 -> summary, 420 bytes
+[vulti] 15:28:01.541 <- delta, 11556 bytes
+[vulti] 15:28:01.640 <- changed, 15 bytes
+[vulti] 15:28:01.640 <- delta, 15432 bytes
+    1505  ok   wait unlocked  461 ms    [unlocked]
+[vulti] 15:28:01.861 -> delta, 15432 bytes
+[vulti] 15:28:01.982 -> summary, 688 bytes
+[vulti] 15:28:01.987 <- delta, 3940 bytes
+[vulti] 15:28:02.714 auto: not one of this device's hosts
+[vulti] 15:28:02.715 auto: connection dropped: closed
+[vulti] 15:28:02.725 reader stopped: closed
+[vulti] 15:28:02.725 mailbox failed: closed
+[vulti] 15:28:02.725 auto: closed
+[vulti] 15:28:02.729 mailbox failed: closed
+[vulti] 15:28:02.729 reader stopped: cancelled
+[vulti] 15:28:06.126 <- changed, 15 bytes
+[vulti] 15:28:06.126 -> summary, 780 bytes
+[vulti] 15:28:06.158 <- delta, 21064 bytes
+[vulti] 15:28:06.696 <- scan_ask, 108 bytes
+[vulti] 15:28:06.697 auto browser cancelled
+[vulti] 15:28:06.697 <- bye, 11 bytes
+[vulti] 15:28:06.697 mailbox failed: closed
+[vulti] 15:28:06.700 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:06.702 reader stopped: closed
+[vulti] 15:28:06.702 mailbox failed: closed
+[vulti] 15:28:06.708 auto browser ready
+[vulti] 15:28:06.709 scan ask: camera opened for export
+    6509  ok   wait scanning  5004 ms    [scanning]
+    6509  ok   state   0 ms  screen scanning, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [scanning]
+    6509  ok   waitfile u3.png  0 ms    [scanning]
+    6889  ok   sleep 0.3  380 ms    [scanning]
+    6903  ok   drop u3.png  14 ms    [working]
+[vulti] 15:28:07.203 browser ready
+[vulti] 15:28:07.858 auto: not one of this device's hosts
+[vulti] 15:28:07.859 auto: locked: connection dropped: closed
+[vulti] 15:28:07.917 trying Test Mac Blood, 722 ms
+[vulti] 15:28:07.945 connected to Test Mac Blood, 749 ms
+[vulti] 15:28:07.945 <- emergency_request, 196 bytes
+[vulti] 15:28:07.945 browser cancelled
+[vulti] 15:28:07.945 -> emergency_ready, 23 bytes
+[vulti] 15:28:07.951 <- emergency_deal, 1938 bytes
+[vulti] 15:28:07.953 -> dealing, 1797 bytes
+[vulti] 15:28:07.960 <- dealings, 2369 bytes
+[vulti] 15:28:07.963 reader stopped: closed
+[vulti] 15:28:07.963 mailbox failed: closed
+[vulti] 15:28:07.963 auto: locked: closed
+[vulti] 15:28:07.969 -> ready, 160 bytes
+[vulti] 15:28:07.980 <- emergency_commit, 236 bytes
+[vulti] 15:28:08.004 -> saved, 1302 bytes
+[vulti] 15:28:08.063 <- done, 1342 bytes
+[vulti] 15:28:08.115 unlock: files levelled, 17 ms
+[vulti] 15:28:08.116 unlock: inbox taken in, 0 ms
+[vulti] 15:28:08.150 unlock start: vault opened, 31 ms
+[vulti] 15:28:08.150 unlock start: quick memo loaded, 0 ms
+[vulti] 15:28:08.174 <- sync_hello, 83 bytes
+[vulti] 15:28:08.174 -> sync_none, 17 bytes
+[vulti] 15:28:08.216 reader stopped: closed
+[vulti] 15:28:08.216 mailbox failed: closed
+[vulti] 15:28:08.275 auto browser cancelled
+[vulti] 15:28:08.276 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:08.286 unlock: device started, 170 ms
+[vulti] 15:28:08.286 auto browser ready
+    8052  ok   wait emergencypicture  1149 ms    [emergencypicture]
+[vulti] 15:28:09.428 auto: not one of this device's hosts
+[vulti] 15:28:09.428 auto: connection dropped: closed
+[vulti] 15:28:11.627 <- picture_made, 42 bytes
+[vulti] 15:28:11.628 <- sync_hello, 83 bytes
+[vulti] 15:28:11.629 -> summary, 868 bytes
+[vulti] 15:28:11.629 mailbox failed: closed
+[vulti] 15:28:11.629 reader stopped: cancelled
+[vulti] 15:28:11.630 <- picture, 349602 bytes
+[vulti] 15:28:11.633 <- picture, 349602 bytes
+[vulti] 15:28:11.636 <- scan_ask_end, 64 bytes
+[vulti] 15:28:11.636 <- summary, 868 bytes
+[vulti] 15:28:11.636 <- delta, 60 bytes
+[vulti] 15:28:11.636 -> delta, 60 bytes
+[vulti] 15:28:11.638 <- picture, 349602 bytes
+   11379  ok   expect Made on  3326 ms    [picturemadeon]
+   11379  ok   state   0 ms  screen picturemadeon, hasMain true, noVault false, entries 1, linked Test Mac Blood (local), error -, checkError -, identity ok, oneDevice false, two true  [picturemadeon]
+[vulti] 15:28:11.640 <- picture, 349602 bytes
+[vulti] 15:28:11.645 <- picture, 349602 bytes
+[vulti] 15:28:11.647 <- picture, 349602 bytes
+[vulti] 15:28:11.685 <- picture, 349602 bytes
+[vulti] 15:28:11.688 <- picture, 349602 bytes
+[vulti] 15:28:11.709 <- picture, 349602 bytes
+[vulti] 15:28:11.711 <- picture, 349602 bytes
+[vulti] 15:28:11.713 <- picture, 349603 bytes
+[vulti] 15:28:11.715 <- picture, 349603 bytes
+[vulti] 15:28:11.717 <- picture, 349603 bytes
+[vulti] 15:28:11.721 <- picture, 349603 bytes
+[vulti] 15:28:11.724 <- picture, 349603 bytes
+[vulti] 15:28:11.726 <- picture, 349603 bytes
+[vulti] 15:28:11.730 <- picture, 349603 bytes
+[vulti] 15:28:11.731 <- picture, 191802 bytes
+[vulti] 15:28:11.888 -> picture_got, 47 bytes
+[vulti] 15:28:11.894 <- picture_everywhere, 54 bytes
+[vulti] 15:28:12.121 <- key_checked, 41 bytes
+   11880  ok   expect Checked on  502 ms    [finished]
+[vulti] 15:28:12.143 reader stopped: closed
+[vulti] 15:28:12.143 mailbox failed: closed
+   12074  ok   press Done  193 ms  AXButton Done  [unlocked]
+   12074  ok   wait unlocked  0 ms    [unlocked]
+   12074  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 1, linked Test Mac Blood (local), error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+[vulti] 15:28:12.340 auto browser cancelled
+[vulti] 15:28:12.342 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:12.353 auto browser ready
+[vulti] 15:28:12.353 -> bye, 11 bytes
+[vulti] 15:28:12.353 mailbox failed: closed
+[vulti] 15:28:12.387 reader stopped: closed
+[vulti] 15:28:12.387 mailbox failed: closed
+   12250  ok   press Lock  176 ms  AXButton Lock  [locked]
+   12250  ok   wait locked  0 ms    [locked]
+   12250  DONE
+exit 0

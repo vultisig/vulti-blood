@@ -1438,6 +1438,25 @@ report names what it lacks. **To the screens' author in the cloud: to keep the t
 LOOK of `blood/ui_app/screens/` and `look.blood` (sizes, places, colours, icons, button forms) to this branch until
 it is merged, or say which files you must touch; behaviour and wipes are yours as before.**
 
+**84, 85** (Mac, 27 Dec 15:18 to 15:56 UTC, main `cde53782`, toolkit `4b4cde86`, fresh folders): `baseline-mac-2.md`,
+`road-mac-4.md` and folders.
+84/85(a), medians of 5, ms, Swift (a real window) / Blood (no window), at 1,000 and at 10,000. OPEN A LOGIN: (a)
+drawn 98 / 0.8 and 229 / 2.6; (b) last main-thread work of 8 ms or more 286 / none and **2,985 / none**; (c) CPU of
+the whole process, click to idle **549 / 67 and 5,380 / 297**; until idle 388 / 165 and 2,985 / 386. Opened AGAIN
+about 11 s later: (c) 150 / 12 and 192 / 44. SAVE: (a) the new row in the list 210 / 77 and 826 / 170; (b) 329 /
+none and 2,605 / 9; (c) **758 / 73 and 5,246 / 353**; until idle 428 / 151 and 2,759 / 396.
+**`baseline-mac.md` was wrong that we lose on opening a login**: its Swift clock stopped at the first 0.4 s without
+main-thread work; at 10,000 the Swift app then works about 2.8 s more. (b), (c) and idle were taken the same way for
+both by a sampler outside the process (`proc_pid_rusage` and the first thread's run state, about every 0.3 ms).
+`compare.sh` cannot give (b), (c), (d): its walk runs jobs on the first thread; the Blood figures are from a scratch
+build of the same commit with the app's two job threads (diff in the folder). `compare.sh`, settled, this afternoon
+then now: at 1,000: unlock 2 1,208 then 502; login opened 270 then 156; new login saved 309 then 133; lock 96 then
+14; at 10,000: 2,689 then 1,255; 696 then 384; 826 then 396; 227 then 36. Do not compare "unlock 1+2" (it now adds
+the drawn time).
+85(b): **yes, 3 of 3**: with Blood as host the Swift device opens its Scan page by itself 5 to 70 ms after Export
+(`scan_ask` before `bye`); 0 FAIL; the new key opens the vault on both. 85(c): **trio 169 and 0 in all 5 runs**; 9 of
+15 vaults at 66 ms or less (shortest 56), none hung. Not run: our app in a real window with a large vault (a hand).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

@@ -1,0 +1,9 @@
+== SCRATCH/mac3/e84/ek/s/old.blood
+ok   wait locked    [locked]  @1798385298680
+ok   drop picture.png    [emergencyopen]  @1798385298826
+ok   wait emergencyopen    [emergencyopen]  @1798385298826
+ok   type Vault name    [emergencyopen]  @1798385298826
+ok   press Open    [failed]  @1798385298827
+ok   wait failed    [failed]  @1798385298827
+ok   state   screen failed, hasMain true, entries 0, error -, checkError -  [failed]  @1798385298827
+ok   end     [failed]  @1798385298827

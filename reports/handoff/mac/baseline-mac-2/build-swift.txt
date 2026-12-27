@@ -1,0 +1,5 @@
+patched
+app: SCRATCH/mac3/e84/baseline-time/r1/bin/Vulti Baseline.app (com.vulti.baselinetime)
+patched
+harness: SCRATCH/mac3/e84/baseline-time/r1/bin/bench-harness
+nice -n 19 bt/build.sh DEV/Vulti/worktrees/mac/baseline-time   292.52s user 8.13s system 173% cpu 2:53.57 total

@@ -1,0 +1,125 @@
+1	swift	10000	rest	cpu ms a second	0.40
+1	swift	10000	login: opened	drawn	115.18
+1	swift	10000	login: opened	settled	205.32
+1	swift	10000	login: opened	main	3072.98
+1	swift	10000	login: opened	mainms	754.72
+1	swift	10000	login: opened	longest	206.42
+1	swift	10000	login: opened	turns	7.00
+1	swift	10000	login: opened	cpu	5530.79
+1	swift	10000	login: opened	idle	3072.98
+1	swift	10000	login: opened again	drawn	162.20
+1	swift	10000	login: opened again	settled	162.20
+1	swift	10000	login: opened again	main	161.99
+1	swift	10000	login: opened again	mainms	163.67
+1	swift	10000	login: opened again	longest	161.74
+1	swift	10000	login: opened again	turns	1.00
+1	swift	10000	login: opened again	cpu	180.80
+1	swift	10000	login: opened again	idle	175.36
+1	swift	10000	login: a new one saved	drawn	838.95
+1	swift	10000	login: a new one saved	settled	866.03
+1	swift	10000	login: a new one saved	main	2725.70
+1	swift	10000	login: a new one saved	mainms	671.48
+1	swift	10000	login: a new one saved	longest	194.36
+1	swift	10000	login: a new one saved	turns	6.00
+1	swift	10000	login: a new one saved	cpu	5514.80
+1	swift	10000	login: a new one saved	idle	2846.55
+2	swift	10000	rest	cpu ms a second	0.31
+2	swift	10000	login: opened	drawn	209.16
+2	swift	10000	login: opened	settled	209.16
+2	swift	10000	login: opened	main	4311.47
+2	swift	10000	login: opened	mainms	729.37
+2	swift	10000	login: opened	longest	208.89
+2	swift	10000	login: opened	turns	6.00
+2	swift	10000	login: opened	cpu	5581.88
+2	swift	10000	login: opened	idle	4311.85
+2	swift	10000	login: opened again	drawn	149.88
+2	swift	10000	login: opened again	settled	149.88
+2	swift	10000	login: opened again	main	151.43
+2	swift	10000	login: opened again	mainms	151.79
+2	swift	10000	login: opened again	longest	151.39
+2	swift	10000	login: opened again	turns	1.00
+2	swift	10000	login: opened again	cpu	168.23
+2	swift	10000	login: opened again	idle	183.08
+2	swift	10000	login: a new one saved	drawn	876.49
+2	swift	10000	login: a new one saved	settled	876.49
+2	swift	10000	login: a new one saved	main	2720.41
+2	swift	10000	login: a new one saved	mainms	670.34
+2	swift	10000	login: a new one saved	longest	219.65
+2	swift	10000	login: a new one saved	turns	6.00
+2	swift	10000	login: a new one saved	cpu	5539.60
+2	swift	10000	login: a new one saved	idle	2890.25
+3	swift	10000	rest	cpu ms a second	0.31
+3	swift	10000	login: opened	drawn	110.36
+3	swift	10000	login: opened	settled	196.21
+3	swift	10000	login: opened	main	3002.39
+3	swift	10000	login: opened	mainms	703.32
+3	swift	10000	login: opened	longest	197.48
+3	swift	10000	login: opened	turns	7.00
+3	swift	10000	login: opened	cpu	5379.82
+3	swift	10000	login: opened	idle	3002.39
+3	swift	10000	login: opened again	drawn	155.09
+3	swift	10000	login: opened again	settled	155.09
+3	swift	10000	login: opened again	main	154.97
+3	swift	10000	login: opened again	mainms	156.99
+3	swift	10000	login: opened again	longest	154.79
+3	swift	10000	login: opened again	turns	1.00
+3	swift	10000	login: opened again	cpu	173.30
+3	swift	10000	login: opened again	idle	194.12
+3	swift	10000	login: a new one saved	drawn	837.82
+3	swift	10000	login: a new one saved	settled	837.82
+3	swift	10000	login: a new one saved	main	2580.08
+3	swift	10000	login: a new one saved	mainms	627.88
+3	swift	10000	login: a new one saved	longest	205.79
+3	swift	10000	login: a new one saved	turns	5.00
+3	swift	10000	login: a new one saved	cpu	5227.05
+3	swift	10000	login: a new one saved	idle	2728.21
+4	swift	10000	rest	cpu ms a second	0.32
+4	swift	10000	login: opened	drawn	221.86
+4	swift	10000	login: opened	settled	221.86
+4	swift	10000	login: opened	main	2993.79
+4	swift	10000	login: opened	mainms	723.21
+4	swift	10000	login: opened	longest	228.36
+4	swift	10000	login: opened	turns	7.00
+4	swift	10000	login: opened	cpu	5356.72
+4	swift	10000	login: opened	idle	2994.18
+4	swift	10000	login: opened again	drawn	181.42
+4	swift	10000	login: opened again	settled	181.42
+4	swift	10000	login: opened again	main	181.49
+4	swift	10000	login: opened again	mainms	186.60
+4	swift	10000	login: opened again	longest	181.29
+4	swift	10000	login: opened again	turns	1.00
+4	swift	10000	login: opened again	cpu	208.13
+4	swift	10000	login: opened again	idle	686.47
+4	swift	10000	login: a new one saved	drawn	850.61
+4	swift	10000	login: a new one saved	settled	872.66
+4	swift	10000	login: a new one saved	main	2621.72
+4	swift	10000	login: a new one saved	mainms	631.20
+4	swift	10000	login: a new one saved	longest	185.72
+4	swift	10000	login: a new one saved	turns	7.00
+4	swift	10000	login: a new one saved	cpu	5293.72
+4	swift	10000	login: a new one saved	idle	2792.44
+5	swift	10000	rest	cpu ms a second	0.32
+5	swift	10000	login: opened	drawn	211.91
+5	swift	10000	login: opened	settled	211.91
+5	swift	10000	login: opened	main	2986.86
+5	swift	10000	login: opened	mainms	743.64
+5	swift	10000	login: opened	longest	211.52
+5	swift	10000	login: opened	turns	7.00
+5	swift	10000	login: opened	cpu	5426.30
+5	swift	10000	login: opened	idle	2987.24
+5	swift	10000	login: opened again	drawn	154.49
+5	swift	10000	login: opened again	settled	154.49
+5	swift	10000	login: opened again	main	154.29
+5	swift	10000	login: opened again	mainms	156.74
+5	swift	10000	login: opened again	longest	154.07
+5	swift	10000	login: opened again	turns	1.00
+5	swift	10000	login: opened again	cpu	174.03
+5	swift	10000	login: opened again	idle	181.32
+5	swift	10000	login: a new one saved	drawn	871.16
+5	swift	10000	login: a new one saved	settled	871.16
+5	swift	10000	login: a new one saved	main	2602.09
+5	swift	10000	login: a new one saved	mainms	672.11
+5	swift	10000	login: a new one saved	longest	216.09
+5	swift	10000	login: a new one saved	turns	5.00
+5	swift	10000	login: a new one saved	cpu	5354.25
+5	swift	10000	login: a new one saved	idle	2805.80
