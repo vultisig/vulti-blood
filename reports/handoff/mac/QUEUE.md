@@ -1331,6 +1331,30 @@ text fields, button placement, icons and the like". The Mac has begun: the Blood
 element (position, size, type, colour, radius, icon), then with input (focus, typing, hover, pressed, menus, sheets,
 alerts); text fields, button placement and icons first. To come: `ui/parity-mac.md` with `parity-mac/differences.tsv`.
 
+**75(c, d, e, f), 76(c), 68's times** (Mac, 27 Dec evening, main `9953eae2`, fresh folders): `relay-again-3.md` and folder.
+TO MEND: (1) **`Tailcat.swift.patch` does not compile against the Blood library** (`CTailcatNearest`):
+`Tailcat.swift:586:37: error: cannot find 'relayMapURL' in scope`; `Tailcat.relayMapURL` there compiles and links
+(`relay-again-3/swift/Tailcat-with-the-Blood-library.diff`; compiled, never run). With Go's library it compiles, and
+so do `harness-type` and `Link-no-wait`; all three apply at 3f6bfc16. (2) **TLS 1.2: the library names the cause, the
+APP does not**: `tc_info` `relay_error`: "the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing
+older is spoken here"; the app's host stays at "Scan with the new device / Waiting to join" (60 s watched), the guest
+"Finding your device" then "Connection lost", its error field empty: neither `blood/net/road` nor `blood/ui_app`
+names `relay_error`; if the relay hangs up without a TLS alert `relay_error` is empty too. Retries pause: 17 or 18
+tries in about 20 s. Go's library comes through on TLS 1.2.
+The `strings` count is BLIND in Release (0 even for the unpatched source): the machine code was searched instead:
+patched `_vulti._tcp` 0, `_vbharness._tcp` 4; unpatched 4 and 0. First sync of 1,000 logins over Bonjour, 15 a side
+in turn, median (least to most) ms, before / after `Link-no-wait`: linked 1033 (990 to 1075) / 1026 (987 to 1160);
+all logins on the other device 1636 (1559 to 3161) / 1627 (1572 to 1950); both the same 1775 (1694 to 3313) / 1770
+(1710 to 2127); one save 313 / 303. The median does not move; the slow runs go (4 of 15 at about 3.1 s before, none
+after; after, 7 of 15 in a middle group of 1.78 to 1.95 s).
+75(c) proxy: YES: `HTTPS_PROXY` set: 23 CONNECT lines for 23 relay connections; with `NO_PROXY` the relay: 0; with
+`NO_PROXY` another host: 23; no proxy: 0. Each case `pair.sh` 184 and 1 (the known `keepA` race), sync 28 and 0.
+68, New York, ONE run a side, ms, Blood / Go (this morning): 25 kB in the app 679 / 608 (703 / 641); library to
+library 674 / 613; 250 kB library to library 3879 / 2084 (3065 / 3526: it changed sides, single runs do not settle
+it); pairing 7954 / 8091; unlock, open on B 4806 / 4963. 18 public connections.
+Needs the owner: sleep and wake; Wi-Fi off and on; the local-network permission refused; IPv6 alone; direct IPv6
+(this Mac has no global IPv6 address now).
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

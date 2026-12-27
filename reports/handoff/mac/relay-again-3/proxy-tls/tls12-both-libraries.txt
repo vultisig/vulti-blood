@@ -1,0 +1,50 @@
+== relay held to TLS 1.2, blood
+tailcat: the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here
+blood server, tc_info relay_error: 'the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here'
+tailcat: the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here
+blood client: status 3: context deadline exceeded: the relay, or a filter on the way to it, speaks no TLS 1.3, and nothing older is spoken here after 10.0 s
+connections asked of the proxy: 28
+== relay held to TLS 1.2, go
+2026/12/27 19:14:00 tshttpproxy: using proxy "http://127.0.0.1:50957" for URL: "https://controlplane.tailscale.com/"
+go server, tc_info relay_error: ''
+go client: came through, True after 1.0 s
+connections asked of the proxy: 3
+== relay up to TLS 1.3, blood
+blood server, tc_info relay_error: ''
+blood client: came through, True after 0.0 s
+connections asked of the proxy: 2
+== relay up to TLS 1.3, go
+2026/12/27 19:14:07 tshttpproxy: using proxy "http://127.0.0.1:50957" for URL: "https://controlplane.tailscale.com/"
+go server, tc_info relay_error: ''
+go client: came through, True after 1.0 s
+connections asked of the proxy: 3
+== the app's own server on the 1.2 relay, by the proxy, 20 s of 'Add device'
+== s.txt
+ok   wait locked    [locked]  @1798384451279
+ok   press Unlock    [keyopen]  @1798384451280
+ok   wait keyopen    [keyopen]  @1798384451280
+ok   sleep 0.3    [keyopen]  @1798384451583
+ok   drop picture.png    [emergencyopen]  @1798384451741
+ok   wait emergencyopen    [emergencyopen]  @1798384451741
+ok   sleep 0.4    [emergencyopen]  @1798384452144
+ok   type Vault name    [emergencyopen]  @1798384452144
+ok   press Open    [unlocked]  @1798384452344
+ok   wait unlocked    [unlocked]  @1798384452344
+ok   sleep 0.6    [unlocked]  @1798384452946
+ok   press Add device    [showqr]  @1798384453067
+ok   wait showqr    [showqr]  @1798384453069
+ok   sleep 20    [showqr]  @1798384473073
+ok   state   screen showqr, hasMain true, entries 0, error -, checkError -  [showqr]  @1798384473075
+ok   tree   
+    AXStaticText software key
+    AXStaticText Step 2 of 2
+    AXStaticText Step 1 of 2, Mac A, Joined
+    AXStaticText Step 2 of 2, New device, Waiting to join
+    AXHeading Scan with the new device
+    AXImage Vulti code
+    AXButton Cancel  [showqr]  @1798384473077
+ok   end     [showqr]  @1798384473080
+      17
+   3 TLS1.2 TLSv1.2
+  45 TLS1.2 no TLS: UNSUPPORTED_PROTOCOL
+   5 TLS1.3 TLSv1.3

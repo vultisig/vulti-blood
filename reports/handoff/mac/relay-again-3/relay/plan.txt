@@ -1,0 +1,4 @@
+Written 2026-12-27 18:54:27 before the first public connection of this task. A connection = one TCP connection from a program of mine to a public host (watch.py, the system's list, ten times a second). One relay, New York.
+library to library (25 kB, 250 kB): one run a side, 2 each expected                  4   a run that passes 3 is ended
+25 kB in the app: one run a side, 7 each expected (relay-again-2)                   14   a run that passes 7 is ended
+Expected 18. Never over 20. No run is repeated.

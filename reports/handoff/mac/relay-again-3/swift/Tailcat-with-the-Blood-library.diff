@@ -1,0 +1,4 @@
+586c586
+<         guard let url = URL(string: relayMapURL) else { return [:] }
+---
+>         guard let url = URL(string: Tailcat.relayMapURL) else { return [:] }

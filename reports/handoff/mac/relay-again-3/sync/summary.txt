@@ -1,0 +1,8 @@
+Bonjour: host starts to linked | before | n 15 | median 1033 | 990 to 1075 | quarters 1007, 1044 | 990 991 994 1007 1010 1013 1028 1033 1039 1042 1044 1044 1063 1069 1075 | load 1.69 to 2.99
+Bonjour: host starts to linked | after | n 15 | median 1026 | 987 to 1160 | quarters 1009, 1050 | 987 990 1003 1009 1020 1024 1024 1026 1028 1037 1038 1050 1065 1065 1160 | load 1.75 to 3.17
+Bonjour: host starts to all logins on the other device | before | n 15 | median 1636 | 1559 to 3161 | quarters 1595, 3099 | 1559 1577 1594 1595 1595 1613 1628 1636 1638 1649 1666 3099 3137 3146 3161 | load 1.69 to 2.99
+Bonjour: host starts to all logins on the other device | after | n 15 | median 1627 | 1572 to 1950 | quarters 1599, 1840 | 1572 1575 1576 1599 1620 1620 1622 1627 1779 1829 1837 1840 1854 1856 1950 | load 1.75 to 3.17
+Bonjour: host starts to both devices the same | before | n 15 | median 1775 | 1694 to 3313 | quarters 1732, 3255 | 1694 1714 1731 1732 1733 1749 1764 1775 1779 1786 1803 3255 3289 3305 3313 | load 1.69 to 2.99
+Bonjour: host starts to both devices the same | after | n 15 | median 1770 | 1710 to 2127 | quarters 1736, 2002 | 1710 1710 1716 1736 1759 1760 1769 1770 1916 1987 1995 2002 2008 2012 2127 | load 1.75 to 3.17
+Bonjour: one save to the other device, link open | before | n 15 | median 313 | 298 to 321 | quarters 308, 316 | 298 301 305 308 310 312 312 313 314 314 315 316 317 317 321 | load 1.69 to 2.99
+Bonjour: one save to the other device, link open | after | n 15 | median 303 | 294 to 320 | quarters 297, 311 | 294 295 296 297 299 300 302 303 304 307 310 311 313 314 320 | load 1.75 to 3.17

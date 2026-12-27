@@ -1,0 +1,35 @@
+19:01:33 quiet: load 1.69, idle 122 s
+19:01  up 3 days, 12:28, 4 users, load averages: 1.69 2.09 2.49
+before-1 19:01:33 load { 1.69 2.09 2.49 } idle 122
+after-1 19:01:43 load { 1.89 2.12 2.49 } idle 133
+after-2 19:01:54 load { 1.75 2.08 2.47 } idle 143
+before-2 19:02:05 load { 1.71 2.06 2.46 } idle 154
+before-3 19:02:15 load { 2.16 2.15 2.49 } idle 165
+after-3 19:02:27 load { 2.62 2.25 2.52 } idle 177
+after-4 19:02:38 load { 3.17 2.38 2.56 } idle 187
+before-4 19:02:49 load { 2.99 2.36 2.55 } idle 4
+before-5 19:03:01 load { 2.46 2.28 2.52 } idle 16
+after-5 19:03:11 load { 2.39 2.27 2.51 } idle 26
+after-6 19:03:22 load { 2.10 2.21 2.49 } idle 37
+before-6 19:03:33 load { 2.40 2.27 2.50 } idle 1
+before-7 19:03:43 load { 2.26 2.24 2.49 } idle 2
+after-7 19:03:54 load { 1.99 2.18 2.47 } idle 7
+after-8 19:04:04 load { 1.99 2.18 2.46 } idle 1
+before-8 19:04:15 load { 1.91 2.15 2.45 } idle 2
+before-9 19:04:25 load { 2.25 2.22 2.47 } idle 3
+after-9 19:04:36 load { 2.04 2.17 2.45 } idle 6
+after-10 19:04:46 load { 1.88 2.13 2.43 } idle 6
+before-10 19:04:57 load { 1.75 2.09 2.41 } idle 10
+before-11 19:05:08 load { 2.02 2.14 2.43 } idle 9
+after-11 19:05:20 load { 2.40 2.22 2.45 } idle 1
+after-12 19:05:31 load { 2.63 2.28 2.47 } idle 1
+before-12 19:05:41 load { 2.43 2.25 2.45 } idle 12
+before-13 19:05:52 load { 2.28 2.22 2.44 } idle 3
+after-13 19:06:04 load { 2.46 2.26 2.45 } idle 15
+after-14 19:06:14 load { 2.40 2.25 2.45 } idle 9
+before-14 19:06:24 load { 2.50 2.28 2.45 } idle 8
+before-15 19:06:35 load { 2.65 2.32 2.46 } idle 19
+after-15 19:06:45 load { 2.47 2.29 2.45 } idle 29
+19:06  up 3 days, 12:34, 4 users, load averages: 2.30 2.26 2.44
+
+[exited with code 0]

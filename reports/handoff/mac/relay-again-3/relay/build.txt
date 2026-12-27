@@ -1,0 +1,2 @@
+ok: built libtailcat -> SCRATCH/mac3/e75/tc-rel/libtailcat.a
+build: 26 functions, 3743712 bytes

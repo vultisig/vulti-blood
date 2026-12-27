@@ -1,0 +1,8 @@
+     |                                     `- error: cannot find 'relayMapURL' in scope
+SCRATCH/mac3/e75/a/allblood/apple/Shared/Core/Tailcat.swift:586:37: error: cannot find 'relayMapURL' in scope
+
+before: ** BUILD SUCCEEDED **, strings _vulti._tcp 0, in the code VultiHarness {'_vulti._tcp': 0, '_vbharness._tcp': 4}
+after: ** BUILD SUCCEEDED **, strings _vulti._tcp 0, in the code VultiHarness {'_vulti._tcp': 0, '_vbharness._tcp': 4}
+allgo: ** BUILD SUCCEEDED **, strings _vulti._tcp 0, in the code VultiHarness {'_vulti._tcp': 0, '_vbharness._tcp': 4}
+allblood: ** BUILD SUCCEEDED **, strings _vulti._tcp 0, in the code VultiHarness {'_vulti._tcp': 0, '_vbharness._tcp': 4}
+control: ** BUILD SUCCEEDED **, strings _vulti._tcp 0, in the code VultiHarness {'_vulti._tcp': 4, '_vbharness._tcp': 0}
