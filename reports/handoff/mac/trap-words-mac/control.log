@@ -1,0 +1,14 @@
+control: main.swift of dd023d1d with VBRuntime.swift of its parent, in a copy
+compile exit 0
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's words are shown
+FAIL a trap's description
+swift: 7006 checks, 11 failed

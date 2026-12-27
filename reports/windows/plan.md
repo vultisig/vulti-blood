@@ -2,19 +2,25 @@
 
 2026-12-27. Decision 60: the released Windows desktop app is the bar for features and speed. Decision 61: the look is the Blood Mac app's. An EXPERIMENT for test vaults: nothing ships, no cryptographer has read the ports.
 
-**Nothing here has run on Windows.** This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
+**What ran on a real Windows, and what did not: `needs-windows.md`.** The core's cases, the app's scripts, the installer and the toolkit's test have, on GitHub's runner. All else below was seen under Wine alone. This machine is Linux. "Under Wine" means Wine 9.0 from Ubuntu, which is another program's idea of Windows: it says that our code links, starts and calls what it should; it says nothing about Windows Hello, a TPM, the clipboard history, real drawing or speed. What needs a real machine: `needs-windows.md`.
 The released app says the same of itself: "nothing in platform/windows has run on Windows yet" (`WindowsPlatform.kt`), and its checklist for a real machine (`desktop/PLATFORM-TESTING.md`) has no results in it.
 
 ## Where it stands
 
 | | |
 |---|---|
-| The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | **links**, the screens unchanged; 15.2 MB as a development build |
+| The whole of `blood/ui_app` (screens, core, network, tailcat) as one `vulti.exe` for windows-x64 | **links**, the screens unchanged; 15.2 MB, not yet made small |
 | The app's own scripts without a window (`walk.sh`), under Wine | **489 lines went well, 0 did not** |
-| The first window under Wine | **drawn**, by Direct3D 12 and DirectWrite: `screens/first-window-wine.png` |
-| The core's cases against the Rust, under Wine | running; `core.md` will hold the counts |
-| Keys, Windows Hello, dialogs, the system's events, the helpers' door | stand-ins, as on Linux; see below |
-| Installer | not begun |
+| The window under Wine | **drawn**, by Direct3D 12 and DirectWrite, and driven by clicks and keys: first page, scan, passphrase and name typed into secret fields, the vault's list. `screens/` |
+| The core's cases against the Rust, under Wine | **3,559,236 cases, 0 wrong, 0 traps**: `core.md` |
+| Started from the Start menu | one of it for each account, in its own folder, with the keys below. With `VULTI_TEST_KEYS=1` software keys in a file and nobody asked, for machines without Hello: **test vaults alone**; the app never falls back to them by itself |
+| Windows' file dialogs, links, the Recycle Bin, dates, sizes, names, the person's languages; locking with the session, at sleep, at sign-out | written: `host_win.blood`, `watched.blood`, `c/system.c`. **Seen under Wine:** a picture chosen in the dialog opens the vault, and the message that Win+L sends locks it (`screens/`). The rest compiles and was not seen |
+| Keys and Windows Hello | **written**: `keys_win.blood`, `c/keys.c`, the released app's calls in its order, each key tried against Blood's own arithmetic when it is opened. `checks/windows/keys/` tries the port on the runner's software store: not run yet. **The TPM and Hello have never run**: they need a PC with a person. Names and folder are the experiment's own |
+| Copying a password | by the toolkit. **Seen under Wine:** another program reads the password with the three marks beside it, and nothing once the app is closed. That it goes after its time: the toolkit's own test, not seen in the app |
+| Files dropped on the window | **seen under Wine**: a file and a folder dragged by OLE from another program; the folder came into the vault with the one inside it (`screens/dropped-wine.png`). An unlocked vault and its files' list alone; the other screens that take a drop were not tried |
+| The daily reminder | the tray message, once a day after 10:00. **When it shows: 120,000 made-up times in six time zones as the released app's own `Reminder.kt`, 0 wrong; 6 broken copies of 6 caught** (`checks/windows/reminder.sh`). Seen under Wine from the app itself (`screens/reminder-wine.png`), and in a program of its own that a click on the message brings the window back. It says "on this Mac": below |
+| Helpers' door, browsers, accounts, camera, codes in photos, PDF, Wi-Fi | not begun |
+| Installer, by NSIS, 5.5 MB, unsigned | `windows/pkg/`; under Wine 26 checks of 26: on, over itself, over an older one, off, the vault's folder untouched; it does not replace an app that runs |
 | arm64 | not begun; the target is upstream's, cross-compile only |
 
 ## The bar: the released Windows app against the 221 rows
@@ -36,24 +42,25 @@ It has **no** updater, no start at sign-in, no tray item but the reminder's, no 
 | | State |
 |---|---|
 | Compiler, `std`, runtime on Win32 | targets `windows-x64` ("experimental; tested in CI") and `windows-arm64` (cross-compile only). Files, network, processes, threads, traps with a backtrace: seen working under Wine |
-| Static library | our fork's (`reports/fork/staticlib.md`). The core's 354 functions build with it |
-| `@scrub`, wipes at a fault | our fork's; **on Windows not yet looked at** in the finished code |
+| Static library | our fork's (`reports/fork/staticlib.md`). The core's 335 functions build with it |
+| `@scrub`, wipes at a fault | our fork's; **no port uses either**, so there is nothing of them in the Windows code. What the code leaves in memory was searched for instead: `core.md`. As on every system, an object that a call had in hand when it trapped stays unwiped until the process ends (`reports/mac/status.md`, open for a cryptographer) |
 | Linking for Windows on Linux | upstream asks for Visual Studio's folders. `windows/pkg/toolchain/` does it with clang, lld, Microsoft's SDK packages and 100 lines of start-up code |
 | Window, Direct3D 12, DirectWrite, input methods, DPI for each monitor, UI Automation, hotkeys, keeping out of screen pictures | upstream's `pkg/ui/win`, 9,800 lines of C. Its own smoke test under Wine: 7 of 9 groups pass on the toolkit as it is; the 2 others ask for Windows' fonts and its window manager |
 
 ## What the toolkit's Windows host lacks
 
-Branch `vulti/ui-windows`, from the app's pinned `a350b25c`. Not pushed yet.
+Branch `vulti/ui-windows`, from the app's pinned `a350b25c`.
 
 | Piece | State there | Plan |
 |---|---|---|
 | Waking the window from another thread | `blood_ui_watch_fd` did nothing | **done**: an event of the kernel's, no polling. Under Wine: signalled at 150 ms, heard at 152 |
 | Copying a secret | refused | **done**: the released app's three formats, gone after its time unless something else was copied, and at the program's end; the block is wiped |
-| Symbols | Apple's names give a dot | the shapes that Android has (`symbols.py`), drawn by the host |
-| Dark or light, reduced motion, idle time | not told to the app | next: the registry, `SPI_GETCLIENTAREAANIMATION`, `GetLastInputInfo` |
-| Files dropped on the window; a file dragged out | none | `IDropTarget`, `IDropSource` |
+| Symbols | Apple's names give a dot | **done**: `symbols.otf` beside the program, the shapes that Android and Linux have. One that a help sheet asks for is missing (the fingerprint) |
+| Dark or light, reduced motion, contrast, idle time | not told to the app | **done**: the registry and `SystemParametersInfo`; idle time by what is done in the app's own windows. A change to dark and back while it runs: **seen under Wine** (`screens/dark-wine.png`) |
+| Files dropped on the window | none | **done**: `IDropTarget`. Files alone, as the released app; copied, never moved. Under Wine OLE carries ten drags in the smoke test |
+| A file dragged out | none | not planned: the released app has none here |
 | Menus at a point, a menu bar | none | the screens draw their own menus. The bar's keys (Ctrl+N, F, L, comma) in the app |
-| A revealed secret in the renderer's caches | as on Android: not looked at | before any real vault |
+| A revealed secret in the renderer's caches | it stayed whole in the cache of shaped text, and its beginnings by the caret's measuring | **done**: a secret is never cached, the shared buffers are wiped after it, and Lock wipes the caches of every window. The smoke test searches the process's memory: none left but in dead stack frames; the same text as an ordinary run is found. **Not covered:** DirectWrite's own memory, the glyphs' places in the buffers for the graphics card, the caret in a line from right to left |
 | Pictures from bytes, date field, note's text view | the Mac's are AppKit's | the drawn forms the walks use; to be looked at one by one |
 | Glass | Mica and Acrylic by the window manager | decision 61 asks for the Mac's look; after the rows |
 
@@ -67,7 +74,7 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`. Not pushed yet.
 | ML-DSA seed, provider's name | a file each, sealed by DPAPI with `vulti/secret/v1` and the name as entropy | the same |
 | "Is it you?" | Windows Hello over the window (`IUserConsentVerifierInterop`), then a short window for the key, held in the program | the same |
 | Lock | session messages, sleep, shutdown | the same |
-| Dialogs | `FileDialog`, Swing's folder chooser | the toolkit's `IFileOpenDialog`, `IFileSaveDialog` |
+| Dialogs | `FileDialog`, Swing's folder chooser | `IFileOpenDialog` and `IFileSaveDialog`, each on a thread of its own, so that the window goes on. One that is open when the vault locks stays until the person closes it, and what they choose goes nowhere |
 | Links | `ShellExecute` after a check of the target | the same |
 | Reminder | a tray message | the same |
 | Helpers' door | AF_UNIX socket in `%LOCALAPPDATA%\Vulti`, the caller checked by its process and file | the same |
@@ -76,11 +83,11 @@ Branch `vulti/ui-windows`, from the app's pinned `a350b25c`. Not pushed yet.
 | Camera, codes and text in pictures | Media Foundation; ZXing | Media Foundation; the packages session's ports |
 | Wi-Fi Join | WLAN API | the same |
 | Random bytes | the Rust's `getrandom` 0.4.3: `ProcessPrng` | the same call (`c/posix.c`), since Windows has no `getentropy`. **For the cryptographer to see** |
-| No dumps (decision 63) | nothing | the program tells Windows' error reporting to leave it out |
+| No dumps (decision 63) | nothing | **done**: a fault ends the program before Windows' error reporting hears of it, and `abort` asks for no report. Under Wine a write to nowhere and a bad instruction reach the debugger without this and not with it (`checks/windows/fault.c`); on a real Windows with dumps switched on it left none, where the control left one each time. Not the list of programs that error reporting leaves out: it goes by name, and the released app has the same name. A person's own dump from Task Manager is not prevented |
 
 ## The installer
 
-The released one is jpackage's: an MSI and an EXE, for one user, into `%LOCALAPPDATA%\Programs\Vulti`, with a Start-menu entry and a shortcut, data apart in `%LOCALAPPDATA%\Vulti` and never touched. Here: an MSI by `wixl` or an EXE by NSIS, both of which run on Linux; one program of some 7 MB in place of a Java runtime. Tried under Wine: install, again, over an older one, remove, data still there.
+The released one is jpackage's: an MSI and an EXE, for one user, into `%LOCALAPPDATA%\Programs\Vulti`, with a Start-menu entry and a shortcut, data apart in `%LOCALAPPDATA%\Vulti` and never touched. Here: an MSI by `wixl` or an EXE by NSIS, both of which run on Linux; one program in place of a Java runtime. Tried under Wine: install, again, over an older one, remove, data still there.
 **No signing without the owner.** Unsigned, SmartScreen warns each person who downloads it. A certificate is the owner's to buy.
 
 ## For the owners of `core/` and `ui_shell`
@@ -91,8 +98,15 @@ Nothing there was changed. The Windows workspace replaces these on its way; a se
 
 ## Order
 
-1. Done: tools, links, walks, first window, core's cases.
-2. The toolkit: appearance, idle, symbols, drops. The app: keys, Hello, lock, dialogs, reminder, settings.
-3. The installer. Then the helpers' door, browsers, accounts, camera, Wi-Fi.
+1. Done: tools, links, walks, first window, core's cases, installer.
+2. Done: drops, what a secret leaves in the renderer, the reminder. Written: keys and Hello.
+3. The helpers' door, browsers, accounts, camera, Wi-Fi.
 4. The table of rows, each with how it was seen; the released app beside it needs a real Windows.
 5. arm64.
+
+## Seen, and not mended
+
+- Labels inside the help drawings lie too low, as on Android: the screens', not Windows'.
+- The Settings of the app are files in its folder, as on Linux: nothing in the registry.
+- The help for filling says "System Settings › General › AutoFill & Passwords", which is the Mac's. The words for Windows are in the released app's `Help.kt`; it needs a seam in the shared screens. The reminder's "saved on this Mac", where the released app says "on this computer", needs the same.
+- Under Wine there is no Segoe UI, so the pictures show another letter.

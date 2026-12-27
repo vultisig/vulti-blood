@@ -82,16 +82,16 @@ fn cover(mut l: Line, roots: str, host: str) needs { std.sys.Fs, std.sys.Random,
     l.host = host.clone()
     if roots.is_empty() { return }
     let pem = try { std.sys.Fs.read_text(roots)? } catch { std.sys.IoError { path, kind } => fail std.sys.IoError { path, kind }, std.Malformed { .. } => fail Oops { why: "TLS: the roots are no text" } }
-    let seed: [u8; 32] = [0; 32]
-    defer std.mem.volatile_zero(mut seed)
-    let r = std.sys.Random.bytes(32)?
-    let _ = std.slice.copy_bytes(mut seed, r)
+    let random: [u8; 96] = [0; 96]
+    defer std.mem.volatile_zero_slice(mut random)
+    let r = std.sys.Random.bytes(96)?
+    let _ = std.slice.copy_bytes(mut random, r)
     std.Vec.zeroize(mut r)
     let store = try { tls.TrustStore.from_pem(pem)? } catch { e => {
         let _: tls.Error = e
         fail Oops { why: "TLS: no roots in the file" }
     } }
-    let c = try { secure.Channel.new(host, "", false, move store, seed, std.sys.Clock.wall())? } catch { e => fail Oops { why: "TLS: $e" } }
+    let c = try { secure.Channel.new(host, "", false, move store, random, std.sys.Clock.wall())? } catch { e => fail Oops { why: "TLS: $e" } }
     l.cover.push_linear(c)
     try { l.cover[0].start(mut l.wire)? } catch { e => fail Oops { why: "TLS: $e" } }
 }

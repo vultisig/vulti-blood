@@ -398,6 +398,12 @@ fn emergency_key_open_(scanned: [u8], passphrase: [u8], mut out: [u8]) -> i32 {
 /// 0 for a hidden one, which carries none.
 @export("vb_mac_emergency_key_epoch")
 pub fn vb_mac_emergency_key_epoch(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    emergency_key_epoch_(h, mut out)
+}
+
+@inline(never)
+fn emergency_key_epoch_(h: u64, mut out: [u8]) -> i32 {
     match std.hot.try_with_box<Opened, u32>(h, |o| { match o { .Share { key } => key.epoch, .Hidden { .. } => 0 } }) {
         .Some(n) => number(n, mut out),
         .None => mac.held.CLOSED,
@@ -406,6 +412,12 @@ pub fn vb_mac_emergency_key_epoch(h: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_emergency_key_is_hidden")
 pub fn vb_mac_emergency_key_is_hidden(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    emergency_key_is_hidden_(h, mut out)
+}
+
+@inline(never)
+fn emergency_key_is_hidden_(h: u64, mut out: [u8]) -> i32 {
     match std.hot.try_with_box<Opened, u8>(h, |o| { match o { .Share { .. } => 0, .Hidden { .. } => 1 } }) {
         .Some(n) => mac.key.tag(n, mut out),
         .None => mac.held.CLOSED,
@@ -414,6 +426,12 @@ pub fn vb_mac_emergency_key_is_hidden(h: u64, mut out: [u8]) -> i32 {
 
 @export("vb_mac_emergency_key_is_key_of")
 pub fn vb_mac_emergency_key_is_key_of(h: u64, picture: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    emergency_key_is_key_of_(h, picture, mut out)
+}
+
+@inline(never)
+fn emergency_key_is_key_of_(h: u64, picture: u64, mut out: [u8]) -> i32 {
     // 2: no such picture.
     let same = std.hot.try_with_box<Opened, u8>(h, |o| {
         let n = std.hot.try_with_box<Picture, u8>(picture, |p| {

@@ -522,9 +522,9 @@ pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bo
     }
     // A locked form makes no key (ItemViews.swift:190).
     if !id.is_empty() || !s.open.there() { return false }
-    app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
+    if s.words.os.agent() { app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
         app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
-    }
+    } }
     if s.system.ssh.can_two {
         app.titled(mut v, "two", "", s.t("No device holds this key: two of your devices sign with it together, and each asks you first."), c) { mut v =>
             app.do_row(s, mut v, "make", "key.horizontal", s.t("New key for two devices"), app.look.BODY, c, .System { msg: .SshNew { two: true } })
@@ -540,6 +540,7 @@ fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.p
 
 /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
 pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if !s.words.os.agent() { return }
     app.look.section(mut v, "ssh", s.t("SSH agent"), c) { mut v =>
         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.word, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         if !s.system.ssh.on { return }

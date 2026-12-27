@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
+index 37c6e85f..015e51ce 100644
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -289,7 +289,7 @@ fn folder_of(e: vault.entry.Entry) -> Option<str> {
+ fn placed(e: vault.entry.Entry, folder: str, now: u64) -> vault.entry.Entry {
+     let x = e.twin()
+     x.updated_at = std.num.max(now, e.updated_at + 1)
+-    if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = folder.clone(); x.file = .Some(g) }
++    if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = ""; x.file = .Some(g) }
+     else if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; if j.kind == item.NOTE { j.folder = folder.clone() }; x.item = .Some(j) }
+     x
+ }

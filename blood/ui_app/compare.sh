@@ -4,9 +4,12 @@
 # Then the table:   python3 reports/handoff/mac/baseline-time/summary.py <new folder>/results.tsv
 # What it times: the app's own work, its layout and drawing lists too, up to where a window would take them. NOT in it: a window, the graphics card,
 # the keychain, Touch ID. The other device answers over a folder, looked at each 5 ms. "drawn" is the first drawing after the step, "settled" is when
-# nothing of it is left to do. Each run is a new program on fresh copies of the vaults. Vaults and keys of its own alone; nothing of a person's is read.
+# nothing of it is left to do, on any thread: the jobs run on two threads beside this one, as in the app. "window" is when the window's own thread
+# was last at one piece of work for 8 ms or more, which is what "settled" says of the Swift app; "longest" is the longest such piece. With INLINE=1
+# every job runs on the one thread, one after another, as it was measured until 2026-12-27, and there are neither of the two. Each run is a new program on fresh copies of the vaults. Vaults and keys of its own alone; nothing of a person's is read.
 set -eu
 app=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); S=$(cd "$(dirname "$0")" && pwd)/scripts/compare
+[ -n "${INLINE:-}" ] || export VULTI_THREADS=1
 runs=${3:-5}; sizes=${4:-1000 10000}
 mkdir "$2"; cd "$2"; out=$PWD/results.tsv; : > "$out"
 load() { uptime | sed 's/.*average[s]*: *//; s/[ ,].*//'; }
@@ -32,6 +35,7 @@ for n in $sizes; do
             $2 == "launched" { say("launch: home screen ready, no window", $5 - began); next }
             $2 ~ /^unlock 2/ { two = $5 + $3 - answered; say($2 ", drawn", two); say("unlock 1+2", one + two); say($2 ", settled", $6 - answered); next }
             { say($2 ", drawn", $3); say($2 ", settled", $4) }
+            NF > 6 { say($2 ", window", $7); say($2 ", longest", $8) }
             $2 ~ /^unlock 1/ { one = $4 }' "$d/A.log" >> "$out"
         rm -rf "$d/A" "$d/B" "$d/link" "$d/x"
         r=$((r + 1))

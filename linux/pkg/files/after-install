@@ -1,0 +1,14 @@
+#!/bin/sh
+# The .deb's postinst and the .rpm's %post. Idempotent; what it is called with is not asked.
+# The folder that the computer's accounts share: every account can put something there, and only its owner can take it away (1777, as /tmp).
+set -e
+for d in /var/lib/vulti-blood /var/lib/vulti-blood/shared; do
+    if [ -L "$d" ]; then echo "vulti-blood: $d is a symbolic link; not using it" >&2; exit 1; fi
+done
+install -d -o root -g root -m 0755 /var/lib/vulti-blood
+install -d -o root -g root -m 1777 /var/lib/vulti-blood/shared
+# For every account, from its next login on. Nothing where there is no systemd.
+if command -v systemctl >/dev/null 2>&1; then systemctl --global enable vulti-blood-remind.timer >/dev/null 2>&1 || true; fi
+if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database -q /usr/share/applications || true; fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true; fi
+exit 0

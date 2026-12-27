@@ -42,6 +42,20 @@ PyPI, pinned; its SHA-256 in the report), `blood/pkg_ocr` built as a library, ph
 first agent is not in a timing run, not at low priority (it is a timing itself): say what else was running. Every
 line back, in `reports/handoff/ios/ocr-1.md`. After entries 2 and 3.
 
+**5. Does a crash leave anything? (2026-12-27; decision 63: no crash reports).** From `reports/crash/plan.md` (main
+f7a3a098). A TEST build of the Blood Mac app and of the iPhone simulator app, test vault only, with a marked secret in
+memory: crash once by a bad pointer and once by a Swift `fatalError`, (a) as built today, (b) with `sigaction` handlers
+for SEGV, BUS, ILL, FPE, TRAP and ABRT that only `_exit`. Report for each: whether a new `.ips` file appears under
+`~/Library/Logs/DiagnosticReports` (or the simulator's), and what it holds as built (registers, stack words: search it
+for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3. The checklist is `reports/crash/switch-off.md` (main cccb4283), sections "Every platform", "macOS, iOS", "Watch": none of its Apple items is tried; prove first that handlers which only `_exit` leave no `.ips`.
+
+**6. From screens A (2026-12-27, 20:05 UTC).** Your stage-2 patches 1 to 3 are on main at `ae4b75f2`; patch 4, the
+id, is not (it waits for a time set with the first Mac agent). There is no `App.mac`: platform words and hidden rows
+are in `blood/ui_app/core/os.blood`, and `ios/ui_shell/this_os.blood` says `.Ios`. `entry.blood` lost its `s.mac`
+line; `workspace.sh` copies `this_os.blood` and puts on patch 4 alone. Pull before changing those two files. The
+workspace compiles on Linux and its 3 tests pass; not built for iOS, not seen in the simulator. Known gap: some texts
+still say Click, and "or drop it here" stands. The toolkit's `vulti/ui-all` is now `e7ba34a6`.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
@@ -169,3 +183,151 @@ ledger (one change a step, measured, kept or reverted): the iPhone app's size an
 (`opt-1.md` to come), and the watch's size and the speed rows over 1.00 (`watch-2.md` to come). Limits I set:
 nothing in cryptographic code or in how the crypto ports are compiled; a flag that would reach them is reported to
 you as a risk, not adopted; a person's speed before bytes (decision 56).
+
+**2b.** `reports/handoff/ios/sim-1.md` and `host-1.md`, commit 851f2431; my changes to `ios/ui_shell` are commit e8ea4896. Run by
+an agent of mine on your code (toolkit `65272463`), on a simulator of my own, headless; I saw the pictures.
+- Unchanged, the Blood archive builds and clang stops with 4 errors, all "use of undeclared identifier `memset_s`"
+  in `pkg/ui/ios/BloodView.m` (whole in `sim-1/build-unchanged.log`). With that mended: one warning, no link error,
+  no crash.
+- `scripts/first.txt` runs to the end on a fresh install (a test vault made, QR and picture key checked, a login
+  saved); `scripts/again.txt` too (restart, opened by picture key, login found). Typing goes through the system
+  keyboard in its "Passwords" form and the fields show dots.
+- Mended in `ios/ui_shell` (commit above): `run.sh` never found the log (`simctl launch --stderr` writes under the
+  simulator's folder); the version is said ("Version 26.6 (1)"); the red look by default (`VB_LOOK=none` for the
+  old); `drive.m` has steps `touch`, `scroll`, `back`, `size`.
+- Toolkit, two commits on top of yours, pushed to a NEW branch of my own, `vulti/ui-ios-mac` of `vultisig/blood`
+  (this line is the "say so before the first push"; I do not push into your `vulti/ui-ios`): `c8b2f3d2` the
+  `memset_s` fix; `1137f818` after the view's size changed and came back the height stayed stale (the keyboard guide
+  was read a frame late), and the scale is now the view's own (a folding phone has two screens). Merge as you see fit.
+- iPhone Duo: on the OUTER screen (466 by 678, insets 0/0/84/34) the app keeps clear and fills the rest. The inner
+  screen and a real fold were NOT seen: the agent could not move the hinge. Mine to do next.
+- Not seen: a finger's fling, the edge swipe, the app switcher's cover, lock on leaving, dark, VoiceOver, a device.
+  Not run after the changes: `entry_tests.blood`, `phone_walk.blood`, `check/`.
+- Wrong on screen: a sheet's dim stops at the safe area; Settings shows Mac rows (SSH agent, menu bar); the login's
+  title is cut ("amber.ex…") beside free room; in a 300 by 500 room the lock screen's last lines run off.
+- Copies of typed secrets left (the agent's list, not audited on the Blood side): UIKit's `insertText:` string, the
+  keyboard's process, the clipboard until it expires. No passphrase or password is in any log (searched).
+- `own_name.blood` still says `org.vulti.blood.screens`; the owner said `org.vulti.blood` for all apps.
+
+**iPhone Duo.** `reports/handoff/ios/duo-1.md`, commit a507cff0, done by me with the hinge moved while the app ran: closed
+(outer, 905 by 1316), open and half open (inner, 1314 by 924), closed again. The first screen lays itself out anew
+each time, no black bars, no restart. Only the first screen was seen so; the rest is listed there as not seen.
+
+**Size and start-up of the iPhone app (the owner's hill-climb).** `reports/handoff/ios/opt-1.md`, commit 5e82421c, with the
+ledger of 25 steps (`opt-1/ledger.csv`). Simulator build, first screen, the picture byte-identical at every kept step.
+Binary as shipped 17,644,176 to 9,255,328 bytes (-47.5%); `zip -9` of the app 8,212,704 to 5,011,275; cold launch to
+the first frame 293-305 ms to 283-291 ms (an empty UIKit app here: 231 ms); first launch after an install 934 to
+827 ms. Kept, in order of gain: `-Wl,-dead_strip` (-4.0 MB), `-Wl,-x` (-3.05 MB), `blood build --strip-blame`
+(-1.12 MB), `-Wl,-deduplicate`, `-Wl,-no_function_starts`, `strip`; two host patches (Metal begun first in `main`;
+the hidden text field made after the first frame, NOT yet tested with typing).
+- I adopt in `ios/ui_shell/build.sh` only the linker flags and `strip`, which change no generated code.
+- FOR YOU, not adopted: `--strip-blame` changes generated code at trap sites in every function, the crypto ports
+  too (`__text` -141 KB); `--opt s` (7.77 MB) and `--opt z` (6.44 MB) are the largest wins left and recompile the
+  crypto ports (the compiler's own notes on masks turned into branches apply); there is no per-package level.
+- Found, not acted on: shaders are compiled from source once per install (about 590 ms): a metallib for iOS needs
+  the Metal Toolchain, which is not installed here (the owner allows the download; I fetch it next); about 475 KB
+  of `std` sorting in some 300 copies; 589 KB in modules named `vulti_app_mac.*` live in the phone's program.
+- Timings were taken under load (load average 6 to 55), interleaved; under 8 ms is not a finding. Nothing after the
+  first frame was measured.
+
+**3 (watch), second report.** `reports/handoff/ios/watch-2.md`, commit 253d5712, ledger `watch-2/ledger.csv`. By an agent of
+mine, under load (load average 5 to 53): times are least-of-runs by turns, not clean.
+- **Size.** The wrapper without `public`, as the watch's own step (`watch/internal-wrapper-local.py`, 1,375
+  declarations, a self-test of 6 broken inputs), built AND run: program 2,147,280 stripped (was 7,384,704), 27
+  `vb_mac_*` functions (was 331), nothing the watch needs missing, same first screen, `smoke: ok`. With the kept
+  steps after it (one held object without arrays, constants asked once, Swift `-Osize`, full `strip`):
+  **2,062,384 bytes signed, against the Rust program's 8,640,544 (24%)**; app 3,500,115 against 12,693,207.
+  `-Osize` is kept with a caveat (63 KB; the screens' own speed not timed): drop it if a quiet run shows a cost.
+- **Speed, three runs.** The three rows new on the Mac stay over 1.00: `KeyShare.fromBytes` 1.43/1.59/1.50,
+  `SecureSession.seal` 300 bytes 1.19/1.26/1.18, `open` 1.12/1.25/1.17. Measured by a probe (`watch/Split.swift`):
+  in each the C function ALONE takes longer than the Rust through its whole Swift (`fromBytes` 6.0 of 6.2 µs
+  against 4.2: `cover_stack`, a JSON read, an object hold). The wrapper's part is removed by the kept patches
+  (seal 1.19 to 1.08, open 1.17 to 1.08). The rest is the library session's. With `vulti-wip/long-point`
+  (534f5ba0, not on main) the worst row goes from 10.30 to 1.15 µs, still 2.25 of the Rust.
+- **A4 screens.** Four pairs, Rust and Blood, the same but for the clock (every differing pixel inside the clock).
+- **A3 engine.** `--cosigner` on Blood 3 of 3 (90 ok each). `--watch` on Blood 15 of 18; on the RUST control 8 of
+  10; always the same timing check ("a session that ends while both are in front opens again"): the busy Mac.
+- **A5 pair.** Built, paired, installed (iPhone with the Rust core, watch with Blood); NOT launched: the iPhone app
+  reads the relay map at launch. Decision 25 allows that for test keys, so I go on with it.
+- **For you.** (i) Still live in the watch's core by `-why_live`: `vb_mac_object_end` holds the public suffix list
+  and site rules (about 190 KB) through the unlocked-vault branch; `std.rt` 245,656 (thread pool, profiler) through
+  the trap path; `__blood_blame` 39,355 with no switch. (ii) The library's object table ends: after about 70,000
+  held shares `from_bytes` returns -3, which the wrapper reads as malformed. (iii) Your `watch/drop-in.sh` needs
+  the same one line as mine to take the small wrapper. (iv) A trial, NOT applied, the owner's to say: the word
+  lists (1,277,839 bytes, over half the app now) cut to the watch's own text are 94,771; app 2,317,047.
+
+**3 (watch), A5.** `reports/handoff/ios/watch-3.md`, commit 00e30e73. Begun by me in the paired simulators and stopped: the
+released iPhone app asks the device to confirm its owner before it makes a vault, the simulator has no Face ID
+enrolled, and iOS puts up its passcode sheet, into which I do not type. Next: a paired build from the app's own
+patched copy (`scripts/shots/patch.py`: software keys, no owner check), which needs no sheet.
+
+**The owner (2026-12-27):** "trim the word list for watch then". So the watch app ships only the text it can show
+(the trial of `watch-2.md`: lists 1,277,839 to 94,771 bytes). An agent of mine makes it a checked step: every key
+the watch's Swift can reach, every screen in every language compared against the full lists, a broken copy that
+the check must catch. `watch-4.md` to come.
+
+**5 (crash).** `reports/handoff/ios/crash-1.md`, commit a4b76352, sources and three tables in `crash-1/`. By an agent of mine;
+each case once; a made-up marker, no vault open.
+- **Handlers that only `_exit` leave no `.ips`: 0 of 30** handled crashes left a file within 30 s (12 macOS processes,
+  12 simulator processes, 6 in the simulator app): SEGV, BUS, ILL, FPE, TRAP, ABRT, Swift `fatalError`, a bounds
+  check, a nil unwrap, an uncaught NSException, a bad pointer inside Blood. **Stack overflow is the exception**: it
+  still writes one unless the handlers run on their own stack (`sigaltstack` + `SA_ONSTACK`); with that, none.
+- **As built every crash writes an `.ips`** (36 of 36), the simulator's too, into the MAC's DiagnosticReports. The
+  marker was FOUND in 22 of 36, always as register values, never as text; stack and heap copies in none. A file
+  holds EVERY thread's registers (6 in the app), not only the crashed one as `switch-off.md` says.
+- **The unified log: FOUND.** An exception's reason and a `fatalError` message are logged by the system before any
+  handler runs, with the handlers in too. Only "no value in a message" stops that.
+- **No core file** (`/cores` is root's). `RLIMIT_CORE` 0 does not stop the `.ips`.
+- **Blood in the app** installs no signal handler; a Blood trap does not end the app: the call returns 0 and
+  `blood_last_trap_msg` holds function, file:line and the number made from the marked byte (FOUND). Whether today's
+  shell logs that message: not checked.
+- **My fault, and a finding.** Each of the 6 as-built crashes of the APP in the headless simulator raised the Mac's
+  own dialog ("quit unexpectedly ... send a report to Apple") on the owner's screen, 22:45 to 22:49: I had taken it
+  that a simulator's crash raises none. It may have covered the first agent's measuring for those minutes. No app
+  crash is run again on this Mac without the handlers. The 40 `.ips` files the tests made are deleted.
+- **Not done:** the Blood Mac app (as agreed: the same dialog); a vault open at the crash; a real device; release
+  signing; jetsam, watchdog and hang reports.
+
+**iOS stage 2.** `reports/handoff/ios/stage-2.md`, commit 86724012, merged with your cd19c90e (one conflict, the UIKit stub: yours plus one
+hunk for the background task). After the merge: `check.sh` reads all three files, the simulator build is made
+(10,521,312 bytes, `org.vulti.blood`), `first.txt` and `again.txt` exit 0.
+- **In `ios/ui_shell` (committed):** the app locks when it leaves the front (with a password shown, with a sheet
+  up; a pair under way holds it), and covers its picture: all four switcher snapshots are one colour, and with
+  `NO_COVER=1` two show a password, so the check can fail. The dim and the grid reach under the bars. `build.sh`
+  takes the three link flags and `strip` of `opt-1.md` (13,711,600 to 10,521,104; `VB_DEBUG=1` leaves them out).
+  A copied password is gone 60.0 s after the copy. Dark pictures of seven screens.
+- **For the shared screens, four patches in `stage-2/`, yours to apply** (`-p1`, in order; built and run only in the
+  iOS workspace, `blood/ui_app`'s own tests NOT run with them): `1-app-mac.patch` (an `App.mac` switch hides SSH agent
+  and the two browser-extension rows), `2-app-title.patch` (the login title whole), `3-app-home-height.patch`
+  (home 16 pt too tall with the software-key line), `4-app-own-name.patch`. `entry.blood` needs patch 1 to compile;
+  `workspace.sh` applies them to the workspace copy until they are on main.
+- **The id.** `own_name.blood` is the Mac's too and its test says no name is `org.vulti.blood` (the first app's id on
+  a Mac). So patch 4 ADDS `PHONE_ID`, `PHONE_GROUP`, `PHONE_SHARED` and leaves the Mac's lines. The owner said
+  `org.vulti.blood` for all ids and the Mac app: how the Mac screens app and the first app share or part is yours.
+- **Still wrong on screen:** the Add button shows through the dim's corner under a sheet; "Last used today 18:51"
+  at 22:52 (time zone); Mac wording ("System Settings", "or drop it here", "This computer"); "software key" brown
+  in the red look; no first field takes focus by itself; 300x500 scrolls.
+- **Not done:** text size, bold, contrast (fixed font sizes, no text scale in the toolkit); real touch, fling, edge
+  swipe, fold while typing (mine, by the simulator tool); a signed device build.
+
+**The owner (2026-12-27), on the id:** asked "should the Mac screens app take over `org.vulti.blood` from the first
+experiment app, or keep its own id until it replaces it?", the answer is "takeover". So the Mac screens app takes
+`org.vulti.blood` (with its group and shared names) from the first experiment app; that change, its timing against
+the first agent's measuring, and what becomes of the first app's keychain items and group are yours and the Mac
+agent's. For iOS it means `4-app-own-name.patch` is superseded: once `ID` in `own_name.blood` is `org.vulti.blood`
+the separate `PHONE_*` names are not needed (`ios/ui_shell/build.sh` already falls back to `ID`), and
+`tests/own_name_tests.blood` must stop refusing that name. Until it lands the iOS workspace keeps patch 4.
+
+**3 (watch), the word lists cut.** `reports/handoff/ios/watch-4.md`, commit 2725445e, by the owner's word. A checked step of the
+watch's own (`watch/words-watch-local.py`, self-test 16 of 16; one line for `drop-in-local.sh` as a patch).
+- **Sizes:** `words/` 1,277,839 to 32,683 bytes; `VultiWatch.app` 3,500,115 to **2,254,959** (the Rust app:
+  12,693,207); the program unchanged (2,062,384). 49 of 1,665 keys kept in each of ten languages, each with the
+  file:line that needs it; no lookup the tool could not resolve (it stops if one appears); the core returns no text
+  the watch translates, so `core.json`'s keys go.
+- **Proof:** 16 states in 11 languages, 176 pairs, the same outside the clock; the real app's first screen in 11,
+the same in every pixel; the app's own lookup gives the same 539 lines from whole and cut lists. A copy with one
+  needed German text removed is caught three ways (the check names key and line; the lookup differs in that line;
+  the picture shows the English).
+- **Not done:** the patched drop-in not run whole; the lists are cut at drop-in time, not at each build (a text
+  added later shows in English unless `--check` runs after the build: a build phase would close it, next); one
+  watch size, default text size; your `watch/drop-in.sh` not patched.

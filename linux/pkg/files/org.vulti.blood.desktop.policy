@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  The user check (linux/ui_shell/shell/person.blood), as the released app has it: auth_self asks for this account's own password, or a finger where PAM allows,
+  and keeps nothing: every check asks again. Only an active local session may ask. The words are fixed here, for polkit takes none from an ordinary program: the
+  window says what is approved.
+-->
+<policyconfig>
+  <vendor>Vulti Blood</vendor>
+  <icon_name>vulti-blood</icon_name>
+
+  <action id="org.vulti.blood.desktop.verify">
+    <description>Confirm it is you to use Vulti</description>
+    <message>Vulti needs to confirm it is you. The Vulti window shows what you are approving.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

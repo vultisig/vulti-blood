@@ -235,6 +235,7 @@ fn others_here(s: app.App, state: mac.sharing.State) -> Vec<app.accounts.Card> {
 
 /// In Sharing, under "Shared with".
 pub fn accounts_section(s: app.App, mut v: ui.View<app.Msg>, state: mac.sharing.State, c: app.look.Ink) {
+    if !s.words.os.computer() { return }
     let all = others_here(s, state)
     app.look.section(mut v, "accounts", s.t("Other accounts on this computer"), c) { mut v =>
         for i in 0..all.len() {

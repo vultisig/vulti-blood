@@ -185,3 +185,19 @@ rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.it
 rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
 rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
 rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
+opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share() { all.push(e.clone()) }//~opening and saving: the page is drawn
+reach: no Card in the + menu, which every test but this makes by a message~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.CARD \&\& k.kind != item.NOTE/~every row of cards
+reach: no Secret key in the locked home's + menu~app/screens/locked_forms.blood~s/k.kind != item.NOTE .. k.kind != item.CARD { kind_item/k.kind != item.NOTE \&\& k.kind != item.CARD \&\& k.kind != item.SECRET { kind_item/~every row of cards
+reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
+opening: the vault from before a save is let go of at the next event~app/work.blood~s/ .. s.old_waits()//~opening and saving: the page is drawn
+reach: no Secret key in an open vault's + menu, as it was~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.SECRET \&\& k.kind != item.NOTE/~every row of cards
+past: an older one is copied as the newest~app/state.blood~s/own(e.password_history.n..password)/own(e.password_history[0].password)/~past passwords
+setup key: the first ten bytes cut without a look at the characters~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~a setup key with a character
+scanned code: the same in the import~app/screens/scan.blood~s/} else if is_setup_link(t) {/} else if t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/" {/~the same in the import
+code: Copy gives the one before~app/state.blood~s/return if code_now(t, s.now) is/return if code_now(t, std.u64.saturating_sub(s.now, 30)) is/~a login's code
+code: Remove code and Save leave it~app/work.blood~s/if s.totp is .Some(t) { .Some(t.twin()) } else { .None }) is/if s.totp is .Some(t) { .Some(t.twin()) } else if before.totp is .Some(t) { .Some(t.twin()) } else { .None }) is/~a login's code
+note: Move to changes its time alone~app/work_items.blood~s/j.folder = folder.clone() }; x.item/j.title = j.title.clone() }; x.item/~a note goes where
+login: Restore leaves it retired~app/work.blood~s/e.retired_at = if on { s.now } else { 0 }/e.retired_at = s.now/~a note goes where
+note: one that is open at Lock is not wiped~app/screens/d_note.blood~/^    defer n.wipe()$/d~a note that is open at Lock
+cut: a setup link at its eighth byte~app/screens/add_code.blood~s/link\[0..link.floor_char_boundary(8)\]/link[0..8]/~in every code, link and file
+cut: a one-time code of a form at its tenth~app/screens/scan.blood~s/let link = is_setup_link(t)/let link = t.len() >= 10 \&\& t[0..10] == "otpauth:\/\/"/~in every code, link and file

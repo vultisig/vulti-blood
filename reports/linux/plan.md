@@ -2,7 +2,22 @@
 
 2026-12-27. Decision 60: the released Linux desktop app is the bar for features and speed. Decision 61: the look is the Blood Mac app's, not the released Linux app's. An EXPERIMENT for test vaults: nothing ships, no cryptographer has read the ports.
 
-**State: planned, begun. No row of the Linux app is done yet.** The screens and the core run on Linux today only as the test platform, with stand-ins (below).
+**State, 2026-12-27: the app runs from its package; most rows are still owed.** In a clean Ubuntu 24.04 the `.deb` installs, and the installed app makes a one-device vault, opens it, keeps a login and copies it, driven by hand-like clicks and keys in a software-drawn window. Of the 197 owed rows 24 have been looked at in the running app: 13 work, 11 in part (`rows.tsv`, each with its test and what stood in for a real desktop). The other rows are the shared screens' and have not been tried here.
+
+| Check, all in `checks/linux/` | Result |
+|---|---|
+| `vault.py`: a vault made and used by hand | 21 of 21 on each of X11 and Wayland; 6 of 6 of one scene from the installed package |
+| `once.py`: one app for an account, links handed over | 10 of 10, X11 |
+| `reminder.py`: the daily reminder | 11 of 11, X11 |
+| `doors.py`: who may come in by the helpers' sockets | 7 of 7, X11. "Started by a browser" is only tried where no browser started it |
+| `host.py`: the toolkit's window: secret copies, drops, idle time | 27 of 27 on each of X11 and Wayland (there with sanitizers) |
+| `a11y.py`: screen readers | 25 of 25; 11 of 11 copies broken on purpose are seen |
+| The toolkit's own `linux_shell_tests` | 57 of 58; the one that fails does so on `vulti/ui-all` 93b6799b too |
+| `services.py`: keyring, session, notices, portal | 33 of 33, by an earlier build |
+| `package-deb.sh`, `package-rpm.sh` | 14 of 14 and 10 of 10. The .rpm by rpm on Ubuntu, without its dependencies: Fedora's servers are out of this machine's reach |
+
+**Not done, and not to be read as done:** the comparison with the released app in time, memory and disk (nothing measured yet; packages here: 7.6 MB against 80.2 MB); broken copies for every check but `a11y.py`; a real polkit question, real logind, a real portal dialog, a real graphics card.
+**Owed in the app:** TPM keys (the keyring alone today); the network's identity in the keyring (a file of the app's folder today); other pictures than the app's own PNG, photos of codes, camera; PDF; the web (help pages, breach check); browsers' registration; accounts of one computer; Wi-Fi Join; the keys Ctrl+N, F, L and comma; the words "Touch ID", "this Mac" and Safari's rows (the shared seam for platform words); the crash switches of `reports/crash/switch-off.md`, which must not hide a helper's program file from the check at the sockets.
 
 ## The bar: the released Linux app against the 221 rows
 
@@ -62,15 +77,15 @@ It ships as .deb and .rpm. It has no AppImage, no Flatpak, no tray item (but for
 | Files by dialog, notifications, keyring | not a toolkit's | the app, over D-Bus |
 | Screen readers (AT-SPI) | off | decision 57: names, roles, keyboard, no crash. After the rest |
 
-"Written" means it compiles with every warning an error. **None of it has run yet.** Branch `vulti/ui-linux`, not pushed.
+Since this table was written: copying, drops, idle time, the dark setting, a second start and screen readers run and are tested (above). The input method's protocol for Wayland is in, not tested. Branch `vulti/ui-linux` of vultisig/blood.
 
 ## How it is built
 
 `linux/ui_shell/workspace.sh` makes `blood/ui_app`'s workspace and puts the Linux files in the places the Mac's go (`blood/ui_app/on_mac`): the program's start, the keys, the host, the watch for locking, the helpers' door. `blood/ui_app` and `blood/ui_shell` are not changed; what must change there goes as a patch to the coordinating session.
-D-Bus: a Blood package of its own, `blood/pkg_dbus`, if the coordinating session gives it to me; no libdbus in the app's own calls.
+D-Bus: a Blood package of its own, `linux/ui_shell/dbus`; not compared with dbus-java yet, the released app's library. The toolkit's part for screen readers links the system's libdbus-1.
 The keyring by the Secret Service over D-Bus, the TPM by its device file: no libsecret, no tpm2-tss. **Key handling is not changed**: the same keys, kept as the released app keeps them. Whether the Blood app may read what the released app stored is the owner's question; until it is answered the app uses names and folders of its own, as the Mac's does.
 
-**One foreign library would ship:** `libwgpu_native.so`, 6.0 MB stripped, which the toolkit draws through. Asked, not answered.
+**One foreign library ships:** `libwgpu_native.so`, 6.0 MB stripped, which the toolkit draws through (decision 62; MIT or Apache-2.0, its crates' licences in `linux/pkg/files/copyright`). Still to be costed: a renderer of our own over Vulkan, and a smaller build of this one (it has Vulkan and OpenGL in it).
 
 ## Packages
 
@@ -99,3 +114,8 @@ The keyring by the Secret Service over D-Bus, the TPM by its device file: no lib
 | clang 23.1.8 | apt.llvm.org, noble | signed by its key 6084F3CF...AF4F7421 | apt's check |
 | Headers of Wayland, xcb, xkbcommon, HarfBuzz, Fontconfig, D-Bus; Mesa's software Vulkan; Weston, Sway, xdotool, wl-clipboard, GNOME Keyring, polkit, swtpm, python3-dbusmock, IBus | Ubuntu 24.04 | the archive's | apt's check |
 | The crates its lock file pins; Rust 1.93.1 | crates.io, rustup | locked | cargo's check |
+| fonttools, skia-pathops: the symbols' font | PyPI | 4.61.1, 0.9.0 | `64102ca8...`, `6a844c95...` |
+| wayland-protocols-wlr, for a test's pointer | crates.io | 0.3.9 | `efd94963...` |
+| wayland-protocols, at-spi2, tesseract, patchelf, rpm, debootstrap, wmctrl, xterm | Ubuntu 24.04 | the archive's | apt's check |
+| A clean Ubuntu 24.04, by debootstrap | archive.ubuntu.com | noble | the archive's keys |
+| What the released app's build asks for | Maven Central by Google's mirror, Google's Maven | its own lock | gradle's |

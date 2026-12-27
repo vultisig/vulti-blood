@@ -714,3 +714,35 @@ armeabi-v7a through the fork, following upstream's work on that
 target). Its Kotlin screens may stay, as the Apple Watch's Swift ones
 (decision 58). Decision 54's bar holds: faster than the Rust for the
 same target.
+
+## 66. iroh back in every app (2026-12-27)
+
+The owner: "make sure iroh option is put back in all apps". So decision
+58's "remove iroh" holds only until the Blood port (decision 64) is
+proven: then iroh returns as the second way beside tailcat in every
+app that had it (Mac, iOS, Android, Linux, Windows), with what the
+released app shows of it (the joined address, Settings' switch). No
+Rust iroh comes back: the Blood port or nothing. Lost meanwhile: as
+`reports/net/without-iroh.md` says.
+
+## 67. The bar is the released apps, not the pin alone (2026-12-27)
+
+Found by the upgrade session: the port's reference commit 3f6bfc16
+(decision 19) branched off before 26.7, and every released app since
+26.7 keeps its store under `homes/0`; the Blood app looked at the root
+only and did not find such a vault (nothing was destroyed). The owner's
+rule "Nothing a released version stored may become unreadable" and
+decision 55 (do as the released app does) settle it without asking:
+the Blood apps must open, and leave readable for the released app,
+what v26.7 to v26.9 store on each platform, and must offer what those
+versions offer. The differences are listed in
+`reports/upgrade/pin-to-released.md` and worked off; the core stays
+compared against the Rust of the version whose format it reads.
+
+## 68. A Windows runner for the Windows app (2026-12-27)
+
+Asked: may the Windows session add a GitHub Actions workflow file to
+this repository. The owner: "yes". Limits set by the coordinator: this
+repository only; no secrets, signing, publishing or release; actions
+pinned by commit id; read-only permissions; test vaults only. The TPM
+and Windows Hello still need a real PC.

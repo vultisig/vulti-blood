@@ -1,0 +1,9 @@
+// Adds to the vault key's curve (blood/shares, which is not edited), whose
+// point is private to its namespace: only its long form.
+namespace key_shares.c384
+
+/// The point as X9.63 has it, from the coordinates it holds: the short form read
+/// again would cost a square root.
+pub fn put_long(p: Public, mut out: [u8; 97]) {
+    try { let _ = key_shares.p384.encode(p.a, false, mut out)? } catch { _ => {} }
+}

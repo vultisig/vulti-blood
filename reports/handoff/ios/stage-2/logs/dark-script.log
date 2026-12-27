@@ -1,0 +1,27 @@
+drive: wait 1500: done
+drive: shot 1-home: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: shot 2-key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: shot 3-name: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: shot 4-list: done
+drive: press amber.example, lamp: done
+drive: until Copy password: done
+drive: shot 5-login: done
+drive: back: done
+drive: wait 600: done
+drive: touch 372 104: done
+drive: wait 900: done
+drive: shot 6-settings: done
+drive: back: done
+drive: wait 600: done
+drive: press Add: done
+drive: wait 600: done
+drive: shot 7-add: done
+drive: end

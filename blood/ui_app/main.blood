@@ -41,7 +41,8 @@ fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env, app.host.Host } {
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }
 
-fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
+/// `threads`: the jobs are run beside this, which waits for them.
+fn walk(folder: str, scripts: [str], threads: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Clock } {
     let bad = false
     for path in scripts {
         // Each script is a launch of its own.
@@ -52,6 +53,7 @@ fn walk(folder: str, scripts: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.
         let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
         w.stops = std.sys.Env.var("VULTI_STOPS").is_some()
+        w.threads = threads
         say("== $path")
         // Each line as it is done, with the time of day in ms behind it: for several programs at once, whose logs are read side by side.
         if std.sys.Env.var("VULTI_STAMPS").is_some() {
@@ -179,9 +181,6 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
     }
     s.load()
     s.real = true
-    let inside = app.host.Host.now(.Tongue).text()
-    let at = inside[0..inside.find("\n") ?? inside.len()].strip_suffix("/Resources") ?? ""
-    if !at.is_empty() { s.helper = "$at/MacOS/vulti-mcp" }
     while r.next(mut s, { s, mut sh =>
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.
@@ -287,7 +286,9 @@ pub fn main() -> u8 {
                 let way = provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } }
                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
                 if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
-                let code = provide { app.link.Real(way, held, store) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Real(way, held, store, logged) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
                 way.close()
                 code
             }
@@ -296,9 +297,25 @@ pub fn main() -> u8 {
 }
 
 fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
-    if walks {
+    if walks && std.sys.Env.var("VULTI_THREADS").is_some() {
+        // As `beside`, without the window: for compare.sh, whose times are to be those of the app.
+        let jobs = std.sync.Channel.new<(u64, Job)>(0)
+        let answers = std.sync.Channel.new<(u64, Answer)>(0)
+        let code: u8 = 0
+        scope {
+            let one = fork { provide { app.host.Quiet } { serve(jobs, answers, .None) } }
+            let two = fork { provide { app.host.Quiet } { serve(jobs, answers, .None) } }
+            code = provide { app.Threads(jobs, answers) } { walk(folder, scripts, true) }
+            std.sync.Channel.close(jobs)
+            std.tasks.Task.join_ok(move one)
+            std.tasks.Task.join_ok(move two)
+        }
+        std.sync.Channel.release(move jobs)
+        std.sync.Channel.release(move answers)
+        code
+    } else if walks {
         let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
         defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
-        provide { app.Inline(waiting) } { walk(folder, scripts) }
+        provide { app.Inline(waiting) } { walk(folder, scripts, false) }
     } else if given == 2 { beside(folder, bell) } else { 2 }
 }

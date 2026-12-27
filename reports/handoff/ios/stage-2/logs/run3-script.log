@@ -1,0 +1,38 @@
+drive: wait 1500: done
+drive:   the view is 300 by 500
+drive: size 300 500: done
+drive: wait 800: done
+drive: shot small-1: done
+drive: scroll 200 150 300: done
+drive: shot small-2: done
+drive:   the view is 402 by 874
+drive: size 0 0: done
+drive: wait 500: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: shot key-open: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: touch 372 104: done
+drive: wait 900: done
+drive: shot settings: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   8 153 386 612 "Settings"
+drive:   56 168 60 18 "Settings"
+drive:   38 221 326 36 "Remind me about unsynced passwords" button
+drive:   38 287 48 16 "AutoFill"
+drive:   38 313 326 64 "Safari and apps, Turn on Vulti in System Settings › General › AutoFill & Passwords." button
+drive:   38 406 104 16 "Password health"
+drive:   38 432 326 36 "Check for breached passwords" button
+drive:   38 478 326 39 "Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."
+drive:   38 547 326 51 "Sharing, Off" button
+drive:   38 628 40 16 "Decoy"
+drive:   38 654 326 50 "Use retired logins as decoy, The decoy vault also shows every retired login." button
+drive:   308 723 66 24 "Done" button
+drive: tree: done
+drive: end

@@ -39,7 +39,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             match move (try open_road(move o)) {
                 .Ok(way) => {
                     let r = move way
-                    let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }
+                    let logged = std.sync.Shared.new_mutex<str>("")
+                    defer std.sync.Shared.release_mutex<str>(move logged)
+                    let code = provide { app.link.Real(r, held, store, logged) } { on_threads(own, bell, all) }
                     r.close()
                     code
                 }

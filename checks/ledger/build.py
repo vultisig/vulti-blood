@@ -27,8 +27,7 @@ PLATFORMS = {"mac": "Mac app", "ios": "iOS app", "android": "Android app", "watc
              "linux": "Linux desktop", "windows": "Windows desktop"}
 RANK = {"no": 0, "part": 1, "yes": 2}
 # Rows of the Mac's list that are not owed on the Mac.
-MAC_NA = {16: "the released Mac app does not offer it", 174: "the released Mac app does not offer it",
-          214: "iroh is removed (decision 58)"}
+MAC_NA = {16: "the released Mac app does not offer it", 174: "the released Mac app does not offer it"}
 
 
 def git(*a):
@@ -105,6 +104,16 @@ for i, l in enumerate(lines(PLAN)):
         n = int(m[1] or m[2])
         claims.setdefault(("mac", str(n), "built"), []).append((part, PLAN, *commit(PLAN, i), ""))
 
+# The web demo's own table of the 221 (made by web-demo/rows.py): its built and tested-on-Linux columns.
+DEMO = "reports/web/demo.md"
+for i, l in enumerate(lines(DEMO)):
+    if m := re.match(r"^\| (\d+) \| .*? \| (works|works, not walked|stand-in|stand-in, not walked|not possible|not in the app) \| ", l):
+        state, at = m[2], commit(DEMO, i)
+        built = "yes" if state.startswith("works") else "part" if state.startswith("stand-in") else "no"
+        claims.setdefault(("web", m[1], "built"), []).append((built, DEMO, *at, state))
+        if state in ("works", "stand-in"):
+            claims.setdefault(("web", m[1], "linux"), []).append(("yes" if state == "works" else "part", DEMO, *at, "walked"))
+
 for plat, row, col, value, path, anchor, note in (r[:7] for r in inputs("evidence.tsv", 7)):
     assert plat in PLATFORMS and col in COLS and value in RANK, (plat, row, col, value)
     c = cite(path, anchor) if anchor else None
@@ -128,6 +137,15 @@ def verdict(key):
 presence = {}
 for row, plat, value, path, note in (r[:5] for r in inputs("presence.tsv", 5)):
     presence[(plat, int(row))] = (value, path)
+# The Linux and Windows sessions' own reading of the released desktop app replaces ours.
+for plat in ("linux", "windows"):
+    page = lines(f"reports/{plat}/released-rows.tsv")[1:]
+    if page:
+        presence = {k: v for k, v in presence.items() if k[0] != plat}
+    for l in page:
+        f = l.split("\t")
+        if len(f) > 2 and f[0].isdigit() and f[2] in ("has", "differs"):
+            presence[(plat, int(f[0]))] = ("yes", f"reports/{plat}/released-rows.tsv")
 extras = {}
 for plat, ident, name, path in (r[:4] for r in inputs("extras.tsv", 4)):
     extras.setdefault(plat, []).append((ident, name, path))
@@ -142,7 +160,7 @@ def rows_of(plat):
         for n, (name, _) in features.items():
             # The web demo is ours, no released app: it is held against the whole list.
             if plat == "web":
-                yield str(n), name, "n/a: iroh is removed (decision 58)" if n == 214 else "demo"
+                yield str(n), name, "demo"
             elif (plat, n) in presence:
                 yield str(n), name, presence[(plat, n)][0]
     for ident, name, path in extras.get(plat, []):
@@ -193,6 +211,8 @@ md = ["# The ledger: how far each platform is", "",
       "**Looks right** (decision 61): on the Mac, looks like the released Mac app; on every other platform, draws as the "
       "Blood Mac app does, not as that platform's released app. **Faster** is against the released app of the platform. "
       "Linux desktop: the cloud machines are the target (decision 60). Windows: a run under Wine is not a run on Windows.", "",
+      "**The bar is the released apps** (decision 67), and they differ from the pin `3f6bfc16` the rows were read at. Only "
+      "differences a session has written down are counted (so far rows 72-114 and 208-212, `reports/ui/screens-b.md`).", "",
       "## Counts (yes, +part)", "",
       "| Platform | Rows in scope | " + " | ".join(HEAD[c] for c in COLS) + " | Fully evidenced |",
       "|---|--:|" + "--:|" * 6]

@@ -24,14 +24,16 @@ fn say_button(s: App, mut v: ui.View<Msg>, key: str, en: str, face: app.look.Fac
 
 /// How high the window's own bar is on a screen without tools: what SwiftUI lays out begins under it.
 const TITLE_BAR: f32 = 32.0
+/// Of it, what a line that stands over every screen leaves (`fit_height`).
+fn App.title_bar(s: App) -> f32 { std.num.max(TITLE_BAR - (s.tall - s.h), 0.0) }
 
 fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let gets = s.gets()
     if gets && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
     lattice(s, mut v, c)
-    // As high as the window, and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
-    let high = v.vp().h
-    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: high, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: TITLE_BAR + 44.0, right: 16.0, bottom: 6.0 } }) { mut v =>
+    // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls. RootView.swift:752 to 940: 16 round it, 28 over the mark, 24 under the foot.
+    let high = s.h
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: high, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: s.title_bar() + 44.0, right: 16.0, bottom: 6.0 } }) { mut v =>
         brand(s, mut v, c)
         v.spacer("top", .Fixed { pt: 1.0 }, .Fill)
         if gets { v.col("block", ui.Box { gap: 12.0, align: .Center }) { mut v => synced_line(s, mut v, c); get_field(s, mut v, c) } }
@@ -154,9 +156,9 @@ fn plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// Get in use: all but the field steps aside (`usingGet`). The field stays in the middle, and goes to the top for what it found.
 fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
     // In the same boxes as on the home screen: the field is the same one, and keeps the cursor.
-    let high = v.vp().h
+    let high = s.h
     let found = if s.got is .Some(all) { !all.is_empty() } else { false }
-    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { h: .Fixed { pt: high }, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: TITLE_BAR + 16.0, right: 16.0, bottom: 16.0 } }) { mut v =>
+    v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { h: .Fixed { pt: high }, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: s.title_bar() + 16.0, right: 16.0, bottom: 16.0 } }) { mut v =>
         v.spacer("top", .Fixed { pt: 1.0 }, if found { .Fixed { pt: 0.0 } } else { .Fill })
         v.col("block", ui.Box { h: if found { .Fill } else { .Hug }, gap: 12.0, align: .Center }) { mut v =>
             get_field(s, mut v, c)
@@ -512,7 +514,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 14.0, align: .Center, pad: ui.Insets { left: 24.0, top: TITLE_BAR + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
+    v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 14.0, align: .Center, pad: ui.Insets { left: 24.0, top: s.title_bar() + 13.5, right: 24.0, bottom: 24.0 } }) { mut v =>
         let made = s.picture.is_some()
         let more = s.on_shared_key()
         let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if !more { s.t("Your spare, for when the QR code is lost") } else if s.sharing.pics.from.is_empty() { "" } else { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) }

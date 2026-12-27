@@ -1,0 +1,17 @@
+call	least	median	calls a run
+constants: the app's name	0.069	0.082	20000
+constants: VBMac	0.068	0.070	20000
+constants: C alone	0.042	0.042	20000
+fromBytes: the app's name (with the object's end)	6.204	6.596	3044
+fromBytes: VBMac, and objectEnd	5.889	6.861	3388
+fromBytes: C alone, and object_end	5.999	6.199	3110
+deviceId, epoch, vaultPublicKey: the app's names	12.601	14.441	1589
+vaultPublicKey: VBMac	11.266	11.927	1745
+vaultPublicKey: C alone	11.096	12.248	1773
+deviceId: C alone	0.192	0.199	20000
+seal 300: the app's name	2.124	2.395	7384
+seal 300: VBMac	2.096	2.540	9114
+seal 300: C alone	1.813	1.914	10746
+newPqIdentitySeed: the app's name	2.302	2.516	7538
+newPqIdentitySeed: C alone	2.502	2.683	8000
+done

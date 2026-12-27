@@ -1,0 +1,23 @@
+--- a/mac/swift/App/Core.swift
++++ b/mac/swift/App/Core.swift
+@@ -196,8 +196,20 @@
+     }
+ 
+     deinit { close() }
++}
++
++// MARK: constants
++
++/// The library's two constants, asked of it once: they are the same for the life of the process.
++private enum Constant {
++    static let cosignerFirstId: UInt8 = Blood.must("cosignerFirstId") { try VBMac.cosignerFirstId() }
++    static let cosignerLastId: UInt8 = Blood.must("cosignerLastId") { try VBMac.cosignerLastId() }
+ }
+ 
++public func cosignerFirstId() -> UInt8 { Constant.cosignerFirstId }
++
++public func cosignerLastId() -> UInt8 { Constant.cosignerLastId }
++
+ // MARK: calls whose parameters differ
+ 
+ private extension VBMac.HealthEntry {

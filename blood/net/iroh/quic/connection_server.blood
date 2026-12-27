@@ -1,0 +1,174 @@
+/// What a server is made from, and how one of its connections starts.
+namespace bquic
+
+/// When a server answers a client's first packet with a Retry (RFC 9000 section 8.1.2), which costs an honest
+/// client a round trip. It has to come back with a token, and so be where it says. Until then the server keeps
+/// nothing of it.
+@derive(Copy, Eq, Show)
+pub enum RetryPolicy {
+    /// While half of the places for handshakes are taken: `ServerConfig.max_handshakes`, or what
+    /// `max_connections` leaves. The other half is then only for clients that came back, so that a flood of
+    /// packets with forged addresses can't have it. If there is only one place, that is always for those. An
+    /// address that has a lot of connections already is asked in any case: `ServerConfig.max_handshakes_per_address`.
+    WhenBusy
+    /// Every time. No key exchange or signature is ever computed for a forged address.
+    Always
+    /// Not at all. Whoever forges `max_handshakes` addresses in every `handshake_timeout` keeps others out, and
+    /// so does one machine with a single address: `ServerConfig.max_handshakes_per_address` does nothing.
+    Never
+}
+
+/// What a server needs to know to answer clients.
+///
+/// The limits are for the whole server, however many parts `Endpoint.split` makes of it: they count together, so a
+/// client gets a place as long as there is one anywhere. Only `max_growth` is split evenly.
+pub struct ServerConfig {
+    /// Certificates and their keys, from `tls.ServerIdentity.from_pem`. One alone is used whatever name a
+    /// client asks for. Of several, each needs the `names` it is for, and a client that asks for another
+    /// name or for none is refused.
+    pub identities: Vec<tls.ServerIdentity>
+    /// Application protocols, most preferred first. There must be at least one.
+    pub alpn: Vec<str>
+    /// VULTI: raw public keys in place of certificates, on both sides: see `bquic.tls.ServerConfig`. There are no tickets then,
+    /// whatever `ticket_lifetime` says.
+    ///
+    /// Each connection then takes 64 bytes of the system's randomness: see `Endpoint.add_random`.
+    pub raw_keys: bool = false
+    /// How long nothing may arrive before a connection ends, at least 1 ms. The client can shorten it, and
+    /// it is never less than three probe timeouts (RFC 9000 section 10.1).
+    pub idle_timeout: std.time.Duration = std.time.Duration { ns: 30_000_000_000 }
+    /// How long a client has to complete the handshake, more than 0.
+    pub handshake_timeout: std.time.Duration = std.time.Duration { ns: 10_000_000_000 }
+    /// What each client may send and open.
+    pub limits: Limits = Limits {}
+    /// The largest datagram to send. See `ClientConfig.max_datagram`. On a `bquic.io.Server` it is 1200 if the system
+    /// may split datagrams, whatever this says.
+    pub max_datagram: u64 = 1452
+    /// The most connections at once, counting those that have ended until late packets are dealt with.
+    /// More clients are refused. This and the limits below must be at least 1.
+    pub max_connections: u64 = 10_000
+    /// The most of them that may still be in the handshake. While there are as many, first packets of new
+    /// clients are ignored, and they try again.
+    pub max_handshakes: u64 = 1000
+    /// The most handshakes at once from one address, which is an IPv4 address or the /64 of an IPv6 one. An
+    /// eighth of them can be begun just so. After that its clients are sent a Retry, and those that come back with
+    /// the token can have the rest. More are ignored, and try again. So nobody is shut out because someone else
+    /// forges their address: that takes away the eighth at most.
+    ///
+    /// Thousands of people can share an IPv4 address, but each needs a place for only a round trip or two. With
+    /// 64, and 100 ms for each, over 500 can connect every second. A machine that never finishes has them for
+    /// `handshake_timeout`. Raise it to `max_handshakes` behind a proxy that makes all clients look like one, and
+    /// lower it along with `max_handshakes` or `max_connections`, or one machine can have all of a small server.
+    ///
+    /// With `retry` set to `.Never` this does nothing, since nobody can tell which handshakes are forged.
+    pub max_handshakes_per_address: u64 = 64
+    /// The most connections at once from one address, or `.None` for no such limit. More clients are refused, once
+    /// they have shown that they are there. A connection counts until late packets are dealt with, and
+    /// for the address it started from even if it moves. Handshakes whose client hasn't shown that yet don't count.
+    ///
+    /// It is off because behind a proxy or load balancer all clients can have the same address, and because
+    /// many people do behind a carrier's NAT.
+    pub max_connections_per_address: Option<u64> = .None
+    /// When clients have to show that they are at the address they give. It is no protection from those who
+    /// have many addresses. For each there are the two limits above.
+    pub retry: RetryPolicy = .WhenBusy
+    /// How much all connections together may hold beyond what `limits` start them with, as their windows and
+    /// send buffers grow. When it is used up, the others keep the size they have, and with 0 all do.
+    /// Each part of a server that is split has the same share of it for its own connections.
+    pub max_growth: u64 = 268_435_456
+    /// How long a client can come back without being sent the certificates again (RFC 8446 section 2.2), at most 7
+    /// days. That saves the server a signature, over a third of its work for a handshake, and more with an RSA key. 0 turns it
+    /// off. See `bquic.tls.Session` for the client's side.
+    ///
+    /// It is safe to leave on. Each connection still has a key exchange of its own, so whoever learns the server's
+    /// secrets later can't read it, and nothing is accepted before the handshake is complete, so nobody can repeat what
+    /// a client sent. The server keeps nothing for it: the client brings a ticket, which only this server can read, and
+    /// which works only for the same certificate, server name and protocol. After a restart, or on another machine, the
+    /// handshake is a full one.
+    ///
+    /// The time counts from the last handshake with certificates, however often the client came back since.
+    pub ticket_lifetime: std.time.Duration = std.time.Duration { ns: 86_400_000_000_000 }
+}
+
+/// Without the identities, which have private keys.
+impl std.Show for ServerConfig {
+    fn show(x: Self, mut s: str) {
+        s.push("ServerConfig { alpn: ${x.alpn}, idle_timeout: ${x.idle_timeout}, handshake_timeout: ${x.handshake_timeout}, limits: ${x.limits}, max_datagram: ${x.max_datagram}, ")
+        s.push("max_connections: ${x.max_connections}, max_handshakes: ${x.max_handshakes}, max_handshakes_per_address: ${x.max_handshakes_per_address}, ")
+        s.push("max_connections_per_address: ${x.max_connections_per_address}, retry: ${x.retry}, max_growth: ${x.max_growth}, ticket_lifetime: ${x.ticket_lifetime}, .. }")
+    }
+}
+
+/// The Initial that a connection starts with, as far as it can be read by anyone.
+priv struct FirstPacket {
+    pub address: std.sys.SocketAddr
+    /// The ID that the client made up for us, or the one that our Retry chose.
+    pub dcid: bquic.tls.ConnectionId
+    /// What its token says, if it came back after a Retry.
+    pub claim: Option<TokenClaim> = .None
+}
+
+/// The parts of a connection that its server makes up.
+priv struct ServerSecrets {
+    pub id: bquic.tls.ConnectionId
+    pub reset_token: [u8; 16]
+    pub seed: [u8; 32]
+    /// VULTI: with raw public keys, ML-KEM's 32 random bytes.
+    pub fresh: Vec<u8> = []
+}
+
+/// A connection for a client that is yet to be heard. Hand it the datagram that `first` is from: if there
+/// was a good Initial in it, `is_begun`.
+///
+/// `parameters` are from `server_parameters`, and `keys` go with `first.dcid`.
+priv fn server_connection(
+    config: bquic.tls.SharedServerConfig,
+    parameters: bquic.tls.TransportParameters,
+    limits: Limits,
+    max_datagram: u64,
+    connect_by: std.time.Instant,
+    first: FirstPacket,
+    move secrets: ServerSecrets,
+    move keys: FirstKeys,
+    now: std.time.Instant,
+) -> Connection fails { bquic.tls.ParameterError } {
+    let original = first.dcid
+    let retry_id: Option<bquic.tls.ConnectionId> = .None
+    let is_proven = false
+    if first.claim is .Some(claim) {
+        original = claim.original
+        retry_id = .Some(first.dcid)
+        is_proven = claim.is_good
+    }
+    let own = bquic.tls.TransportParameters {
+        // RFC 9000 section 7.3.
+        original_destination_connection_id: .Some(original),
+        retry_source_connection_id: retry_id,
+        stateless_reset_token: .Some(secrets.reset_token),
+        // One connection ID is all a client gets, and it must not use that on two paths (RFC 9000 section
+        // 9.5).
+        disable_active_migration: true,
+        initial_source_connection_id: secrets.id,
+        ..parameters
+    }
+    defer std.mem.volatile_zero(mut secrets.seed)
+    defer std.mem.volatile_zero_slice(mut secrets.fresh)
+    let tls_seed: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut tls_seed)
+    tls.hkdf_expand(.Sha256, secrets.seed, "tls", mut tls_seed)
+    let is_raw = bquic.tls.has_raw_keys(config)
+    let handshake = bquic.tls.ServerHandshake.new(config, own, tls_seed, std.mem.replace(mut secrets.fresh, [])) catch { fault => {
+        wipe_first_keys(move keys)
+        fail fault
+    } }
+    let idle_timeout = std.time.millis(parameters.max_idle_timeout_ms.to_i64())
+    let c = new_connection(.Server, Path { address: first.address, validated: is_proven }, server_handshake(move handshake), complete_keys(move keys), secrets.id, first.dcid, limits, idle_timeout, max_datagram, now)
+    if is_raw { time_as_iroh(mut c) }
+    c.connect_by = .Some(connect_by)
+    tls.hkdf_expand(.Sha256, secrets.seed, "path", mut c.challenge_secret)
+    heed_limit(mut c)
+    c
+}
+
+/// Whether an authentic Initial has come.
+priv fn is_begun(c: Connection) -> bool { c.peer_id is .Some(_) }

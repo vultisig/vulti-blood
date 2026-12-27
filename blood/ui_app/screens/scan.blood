@@ -170,11 +170,20 @@ fn wifi_scanned(mut s: App, text: str) {
     wipe_item(move it)
 }
 
+/// Whether it begins as an otpauth link, in whatever case. Byte by byte: byte 10 of any other text may lie inside a character,
+/// where a cut ends the app, and what is cut off is a copy of a secret that nobody wipes.
+fn is_setup_link(t: str) -> bool {
+    let head: str = "otpauth://"
+    if t.len() < head.len() { return false }
+    for i in 0..head.len() { let b = t.byte(i); if (if b >= 'A' && b <= 'Z' { b + 32 } else { b }) != head.byte(i) { return false } }
+    true
+}
+
 /// A setup key, or an otpauth link (`TotpInput.parse`). SECRET.
 fn setup_code(s: App, text: str) -> Option<vault.entry.Totp> {
     // Lent: `text.trim()` is a copy that nobody wipes.
     let t = vault.text.trim(text)
-    let link = t.len() >= 10 && t[0..10].lower() == "otpauth://"
+    let link = is_setup_link(t)
     let r = try {
         if link { app.call.checked(512, |mut out| mac.vb_mac_parse_otpauth(t, mut out))? }
         else { app.call.checked(512, |mut out| mac.vb_mac_totp_from_secret(t, s.fields[SITE].value.trim(), s.fields[USER].value.trim(), mut out))? }
@@ -212,7 +221,7 @@ fn transfer_scanned(mut s: App, text: str) {
             if !known { s.items.codes.batches.push((got.2, got.1, [got.0])) }
         }
         for x in none { s.items.codes.skipped.push(Skipped { issuer: x.issuer.clone(), account: x.account.clone(), reason: x.reason }) }
-    } else if t.len() >= 10 && t[0..10].lower() == "otpauth://" {
+    } else if is_setup_link(t) {
         if move setup_code(s, t) is .Some(code) { fresh.push(move code) } else { s.items.scan_note = s.t("That one-time-code link can't be read."); return }
     } else { s.items.scan_note = s.t("That QR isn't a one-time code."); return }
     s.items.codes.done = .None

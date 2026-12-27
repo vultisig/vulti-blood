@@ -336,3 +336,37 @@ test "a key's check has the camera on a page of its own: Cancel and Escape go ba
         w.s.close()
     }
 }
+
+test "a Wi-Fi code held up to the camera, and its form given up: nothing of the password stays in memory" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        if app.wipe_copies_tests.no_search() { return }
+        let w = app.items_tests.opened()?
+        app.work(mut w.s)
+        w.send(.AddItem { kind: item.WIFI })
+        camera(table)
+        w.send(.Items { msg: .Scan { what: .Wifi } })
+        for _ in 0..3 { app.work(mut w.s) }
+        assert w.s.items.eye.camera.is_some()
+        let word = app.wipes_tests.secret(1)
+        let code = std.text.with_capacity(1000)
+        code.push("WIFI:T:WPA;S:Attic;P:")
+        code.push(word)
+        code.push(";;")
+        held(table, code)
+        std.text.zeroize(mut word)
+        std.text.zeroize(mut code)
+        for _ in 0..3 { app.work(mut w.s) }
+        let in_form = app.wipe_copies_tests.marks(1)
+        assert w.s.items.eye.camera.is_none() && in_form >= 55 && in_form < 60 + app.wipes_tests.BLOCK
+        w.send(.Cancel)
+        w.settle()
+        let after = app.wipe_copies_tests.marks(1)
+        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("given up: $after") }
+        assert w.s.sheet == .None && after < app.wipes_tests.BLOCK
+        w.s.close()
+    }
+}

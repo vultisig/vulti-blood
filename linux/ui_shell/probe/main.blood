@@ -2,20 +2,20 @@ namespace linux_probe
 fn say(t: str) needs { std.sys.Stdio } { let _ = try std.sys.Stdio.write_out("$t\n") }
 
 fn keyring(a: [str]) needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
-    let .Some(r) = move linux_shell.keyring.open("vulti-test") else { say("no keyring"); return }
+    let .Some(r) = move linux_shell.keyring.open(linux_shell.ask.buses(), "vulti-test") else { say("no keyring"); return }
     if a[1] == "put" { say(if r.write(a[2], std.bytes.of_str(a[3])) { "kept" } else { "not kept" }) }
     else if a[1] == "drop" { say(if r.remove(a[2]) { "gone" } else { "still there" }) }
     else { match move r.read(a[2]) { .There { bytes } => say("there ${std.text.from_utf8_lossy(bytes)}"), .Missing => say("missing"), .Unavailable => say("unavailable") } }
     r.close()
 }
 fn lock(which: str) needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
-    let .Some((b, mine)) = move linux_shell.session.listen(if which == "system" { .System } else { .Session }) else { say("no bus"); return }
+    let .Some((b, mine)) = move linux_shell.session.listen(linux_shell.ask.buses(), if which == "system" { .System } else { .Session }) else { say("no bus"); return }
     say("listening $mine")
     loop { match move try b.next(60_000) { .Ok(m) => if m is .Some(x) { if linux_shell.session.meaning(x, mine) is .Some(e) { say("$e") } }, .Err(_) => { say("bus gone"); break } } }
     b.close()
 }
 fn notice(words: str) needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
-    let .Some(b) = move linux_shell.ask.bus(.Session) else { say("no bus"); return }
+    let .Some(b) = move linux_shell.ask.bus(linux_shell.ask.buses(), .Session) else { say("no bus"); return }
     let _ = linux_shell.notice.listen(mut b)
     let first = linux_shell.notice.show(mut b, 0, "vulti-blood", "Vulti", words, "Open Vulti")
     let n = linux_shell.notice.show(mut b, first, "vulti-blood", "Vulti", "$words again", "Open Vulti")
@@ -31,12 +31,12 @@ pub fn main() -> u8 {
         if a.len() == 0 { return 2 }
         match a[0] {
             "keyring" => keyring(a)
-            "person" => say("${linux_shell.person.ask(a[1])}")
+            "person" => say("${linux_shell.person.ask(linux_shell.ask.buses(), a[1])}")
             "lock" => lock(a[1])
             "notice" => notice(a[1])
-            "open" => chosen(linux_shell.portal.open("", "Choose", a[1] == "many", a[1] == "folder", [("Images", ["*.png", "*.jpg"])]))
-            "save" => chosen(linux_shell.portal.save("", "Save", a[1]))
-            "dark" => { if move linux_shell.ask.bus(.Session) is .Some(b) { let c = move b; say(match linux_shell.portal.dark(mut c) { .Some(d) => if d { "dark" } else { "light" }, .None => "nobody says" }); c.close() } }
+            "open" => chosen(linux_shell.portal.open(linux_shell.ask.buses(), "", "Choose", a[1] == "many", a[1] == "folder", [("Images", ["*.png", "*.jpg"])]))
+            "save" => chosen(linux_shell.portal.save(linux_shell.ask.buses(), "", "Save", a[1]))
+            "dark" => { if move linux_shell.ask.bus(linux_shell.ask.buses(), .Session) is .Some(b) { let c = move b; say(match linux_shell.portal.dark(mut c) { .Some(d) => if d { "dark" } else { "light" }, .None => "nobody says" }); c.close() } }
             _ => return 2
         }
         0

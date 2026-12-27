@@ -1,0 +1,18 @@
+vulti-blood
+Copyright 2026 The Vulti contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except for
+the third-party material below, which keeps its own licence.
+
+- blood/net/tls: from Blood's tls package, Copyright (c) 2026 Anomaly.
+  MIT License (blood/net/tls/LICENSE).
+- blood/psl/list.blood, blood/psl/table.blood: Mozilla's Public Suffix
+  List (https://publicsuffix.org). Mozilla Public License 2.0.
+- blood/net/libtailcat/letsencrypt.blood: root certificates as built into
+  Tailscale (tailscale.com/net/bakedroots). BSD-3-Clause.
+- checks/net/wireguard/harness/hooks/zz_vulti_hooks.go: Copyright (C)
+  2017-2023 WireGuard LLC. MIT License.
+- checks/linux/wlr-virtual-pointer-unstable-v1.xml: Copyright (c) 2019
+  Josef Gajdusek. Licence in the file.
+- web-demo/page: the built demo holds parts of Blood. See
+  web-demo/page/LICENSES.txt.

@@ -1,0 +1,296 @@
+/// The receiving half of a `Connection`: datagrams, packets and frames.
+namespace bquic
+
+/// The most packets kept until their keys come, which is more than either side's first flight.
+priv const MAX_EARLY_PACKETS: u64 = 16
+
+/// The longest of them. Longer packets are dropped, and the peer sends them again.
+priv const MAX_EARLY_LEN: u64 = 2048
+
+/// The most PATH_CHALLENGE frames answered in one go.
+priv const MAX_CHALLENGES: u64 = 4
+
+/// How many packets that answer PATH_CHALLENGE frames may await acknowledgment before more of those
+/// are ignored. Each is one more packet to remember, for as long as the peer likes. Others don't
+/// count, or a busy sender would stop answering.
+priv const MAX_UNACKED_FOR_CHALLENGES: u64 = 64
+
+/// A packet that came before its keys, alone in a batch.
+priv struct EarlyPacket {
+    priv batch: Batch
+    priv at: std.time.Instant
+}
+
+/// Takes in datagrams, wherever they came from. Header protection is removed in place, so what is left of the
+/// bytes is of no use, and `batch` is empty afterwards.
+pub fn Connection.receive(mut c: Connection, mut batch: Batch, now: std.time.Instant) {
+    read_arrivals(mut c, mut batch, now)
+    batch.clear()
+}
+
+/// `receive`, but leaves in `batch` what other connections have yet to read.
+priv fn read_arrivals(mut c: Connection, mut batch: Batch, now: std.time.Instant) {
+    advance_clock(mut c, now)
+    read_batch(mut c, mut batch, c.clock, true)
+    while c.keys_came {
+        c.keys_came = false
+        // Those still without keys go back in.
+        let early = std.mem.replace(mut c.early, [])
+        for e in mut early { read_batch(mut c, mut e.batch, e.at, false) }
+    }
+}
+
+/// Reads datagrams that arrived at `at`. `is_new` is false for early packets, which were counted when they
+/// came.
+priv fn read_batch(mut c: Connection, mut batch: Batch, at: std.time.Instant, is_new: bool) {
+    let reader = std.mem.replace(mut c.work.reader, PacketReader {})
+    reader.packets.clear()
+    // A client may only move once the handshake is confirmed (RFC 9000 section 9).
+    let may_move = is_server(c) && c.confirmed
+    for d in 0..batch.items.len() {
+        if may_move || batch.items[d].peer == c.path.address { find_packets(mut reader, batch, d, LOCAL_ID_LEN) }
+    }
+    let i: u64 = 0
+    for d in 0..batch.items.len() {
+        let is_here = batch.items[d].peer == c.path.address
+        if !is_here && !may_move { continue }
+        if is_here && is_new {
+            // Whatever is in it (RFC 9000 section 8.1).
+            note_arrival(mut c.path, batch.items[d].len)
+            heed_limit(mut c)
+        }
+        if is_new { c.datagrams_received += 1 }
+        let good = false
+        while i < reader.packets.len() && reader.packets[i].datagram == d {
+            if read_packet(mut c, mut reader, mut batch, i, at) { good = true }
+            i += 1
+        }
+        if !good && is_here { check_stateless_reset(mut c, datagram_bytes(batch, d)) }
+    }
+    c.work.reader = move reader
+}
+
+/// Reads one packet. Returns whether it is known to come from the peer.
+priv fn read_packet(mut c: Connection, mut reader: PacketReader, mut batch: Batch, i: u64, at: std.time.Instant) -> bool {
+    if c.phase is .Draining(_) | .Over { return true }
+    let d = reader.packets[i].datagram
+    let packet = reader.packets[i].packet.clone()
+    let p = match packet {
+        .Protected(p) => p
+        .Retry { dcid, scid, token } => return take_retry(mut c, datagram_bytes(batch, d), dcid, scid, token)
+        .VersionNegotiation { dcid, scid, versions } => {
+            return take_version_negotiation(mut c, datagram_bytes(batch, d), dcid, scid, versions)
+        }
+        .UnknownVersion { .. } => return false
+    }
+    let .Some(space) = received_space(p.kind) else { return false }
+    let s = space_index(space)
+    if is_server(c) {
+        // A client uses the ID it made up, or the one from a Retry, until it knows ours (RFC 9000 section 7.2).
+        // The endpoint has dealt with any token.
+        if p.dcid != c.local_id && !(s == 0 && p.dcid == c.original_id) { return false }
+        // RFC 9000 section 14.1.
+        if s == 0 && batch.items[d].len < MIN_INITIAL_DATAGRAM { return false }
+    } else {
+        // Only a client sends tokens (RFC 9000 section 17.2.2).
+        if p.dcid != c.local_id || p.token.len != 0 { return false }
+    }
+    if !(p.kind is .OneRtt) && c.peer_id is .Some(id) && p.scid != id { return false }
+    if !can_open(c, s) {
+        keep_early(mut c, space, datagram_bytes(batch, d)[p.start..p.end], at)
+        return false
+    }
+    let .Some(number) = open_received(mut c, mut reader, mut batch, i, s, at) else { return false }
+
+    // It has read our Initial, so it is where it says, and needs no more of those (RFC 9000 section 8.1,
+    // RFC 9001 section 4.9.1). After a Retry only the second is news.
+    if is_server(c) && s == 1 && c.keys[0] is .Some(_) {
+        c.path.validated = true
+        heed_limit(mut c)
+        discard_keys(mut c, .Initial, at)
+    }
+    c.is_stray = batch.items[d].peer != c.path.address
+    if c.phase is .Closing(_) {
+        // Nothing goes to an address we don't know (RFC 9000 section 10.2.1).
+        if !c.is_stray { answer_while_closing(mut c, p.kind) }
+        return true
+    }
+    if !(c.phase is .Open) || !is_new_number(c.seen[s], number) { return true }
+    if c.is_stray && !heed_stray(mut c, number, batch.items[d]) { return true }
+    // The peer's first Initial settles which ID we send to (RFC 9000 section 7.2).
+    if c.peer_id is .None {
+        c.peer_id = .Some(p.scid)
+        c.peer_ids.active[0].id = p.scid
+    }
+    let payload = std.mem.replace(mut c.work.payload, std.bytes.Bytes.new())
+    let eliciting = try { take_frames(mut c, payload, p.kind, space, at)? } catch {
+        FrameError { error, frame_type } => {
+            close_for(mut c, error, frame_type)
+            false
+        }
+        error => {
+            refuse_handshake(mut c, error)
+            false
+        }
+    }
+    c.work.payload = move payload
+    if c.phase is .Open {
+        // Unless it made its own keys obsolete.
+        if can_open(c, s) { record_received(mut c.seen[s], number, eliciting, at) }
+        c.active_at = std.num.max<std.time.Instant>(c.active_at, at)
+        c.asked = false
+        c.beat_from = std.num.max<std.time.Instant>(c.beat_from, at)
+    }
+    true
+}
+
+/// Whether there are keys to read packets in the space with this index.
+priv fn can_open(c: Connection, s: u64) -> bool { c.keys[s] is .Some(keys) && keys.open is .Some(_) }
+
+/// Keeps a packet whose keys haven't come yet, if it is reasonable to (RFC 9001 section 5.7).
+priv fn keep_early(mut c: Connection, space: Space, bytes: [u8], at: std.time.Instant) {
+    let expected = match space {
+        .Initial => false
+        .Handshake => !c.recovery.has_handshake_keys
+        .Application => !c.connected
+    }
+    if !(c.phase is .Open) || !expected { return }
+    if c.early.len() == MAX_EARLY_PACKETS || bytes.len() > MAX_EARLY_LEN { return }
+    let batch = Batch.new()
+    batch.push(bytes, c.path.address)
+    c.early.push(EarlyPacket { batch, at })
+}
+
+/// Decrypts packet `i` into `c.work.payload` and returns its number. `.None` means drop it.
+priv fn open_received(mut c: Connection, mut reader: PacketReader, mut batch: Batch, i: u64, s: u64, at: std.time.Instant) -> Option<u64> {
+    let .Some(keys) = c.keys[s] else { return .None }
+    let limit = integrity_limit(keys.suite)
+    if c.forged > limit { return .None }
+    let .Some(open) = keys.open else { return .None }
+    let .Some(open_header) = keys.open_header else { return .None }
+    let h = uncover_packet(mut reader, mut batch, i, open_header, c.seen[s].largest)?
+    let choice: KeyChoice = if s == 2 { choose_key(c.updates, h.key_phase, h.number) } else { .Current }
+    try {
+        open_with_choice(c.updates, open, choice, reader, batch, i, h, mut c.work.payload)?
+        if choice is .Next {
+            follow_peer(mut c, h.number, at)?
+        } else if s == 2 {
+            packet_opened(mut c.updates, choice, h.number)?
+        }
+        return .Some(h.number)
+    } catch {
+        OpenFailed {} => {
+            c.forged += 1
+            if c.forged > limit { close_for(mut c, .AeadLimitReached, 0) }
+        }
+        error => close_for(mut c, error, 0)
+    }
+    .None
+}
+
+/// Follows a key update, given the number of its first packet to arrive.
+priv fn follow_peer(mut c: Connection, number: u64, at: std.time.Instant) fails { TransportError } {
+    let .Some(keys) = std.mem.replace(mut c.keys[2], .None) else { return }
+    let before = c.updates.sealing
+    let followed = try follow_update(mut keys, mut c.updates, number, c.recovery.spaces[2].next_number, at, three_ptos(c))
+    wipe_keys(std.mem.replace(mut c.keys[2], .Some(move keys)))
+    if c.updates.sealing != before { restart_seal_count(mut c) }
+    followed?
+}
+
+/// Processes the frames of a packet, and returns whether it is ack-eliciting (RFC 9002 section 2).
+priv fn take_frames(mut c: Connection, payload: [u8], kind: PacketKind, space: Space, at: std.time.Instant) -> bool
+    fails { FrameError, bquic.tls.HandshakeError } {
+    let eliciting = false
+    let next: u64 = 0
+    // A CONNECTION_CLOSE ends it all.
+    while c.phase is .Open {
+        let start = next
+        let .Some(frame) = next_frame(payload, mut next, kind)? else { break }
+        if !(frame is .Padding(_) | .Ack { .. }) { eliciting = true }
+        // The type is one byte: `next_frame` checks that.
+        take_frame(mut c, payload, frame, payload[start].to_u64(), next - start, space, at)?
+    }
+    eliciting
+}
+
+/// `size` is how many bytes the frame has.
+priv fn take_frame(mut c: Connection, payload: [u8], frame: Frame, frame_type: u64, size: u64, space: Space, at: std.time.Instant)
+    fails { FrameError, bquic.tls.HandshakeError } {
+    match frame {
+        .Padding(_) | .Ping => {}
+        .Ack { largest, delay, ranges, .. } => {
+            ack_received(mut c.recovery, space, payload, largest, delay, ranges, at) catch { error => fail FrameError { error, frame_type } }
+            apply_recovery(mut c, space)
+            if space is .Application { ack_taken(mut c.updates, largest, at) catch { error => fail FrameError { error, frame_type } } }
+        }
+        .Crypto { offset, data } => take_crypto(mut c, space, offset, chunk_bytes(payload, data))?
+        // Only a server sends these (RFC 9000 sections 19.7 and 19.20).
+        .NewToken(_) | .HandshakeDone if is_server(c) => fail FrameError { error: .ProtocolViolation, frame_type }
+        // Tokens for later connections. We don't keep any, and need not (RFC 9000 section 8.1.3).
+        .NewToken(_) => {}
+        // Lower limits than before mean nothing (RFC 9000 sections 4.1 and 4.6).
+        .MaxData(max) => c.streams.send_limit = std.num.max<u64>(c.streams.send_limit, max)
+        .MaxStreams { dir, max } => {
+            let kind = kind_of(c.streams.role, dir)
+            c.streams.kinds[kind].limit = std.num.max<u64>(c.streams.kinds[kind].limit, max)
+            announce_streams(mut c.streams, mut c.events)
+        }
+        // The limits follow what is read, not what the peer would like (RFC 9000 section 4.2).
+        .DataBlocked(_) => {}
+        .StreamsBlocked { dir, limit } => offer_streams(mut c.streams, dir, limit)
+        .Stream { .. } | .ResetStream { .. } | .StopSending { .. } | .MaxStreamData { .. } | .StreamDataBlocked { .. } => {
+            take_stream_frame(mut c, payload, frame) catch { error => fail FrameError { error, frame_type } }
+        }
+        .Message(data) => take_message(mut c, chunk_bytes(payload, data), size) catch { error => fail FrameError { error, frame_type } }
+        .NewConnectionId { sequence, retire_prior_to, id, reset_token } => {
+            add_peer_id(mut c.peer_ids, PeerId { sequence, id, reset_token: .Some(reset_token) }, retire_prior_to) catch {
+                error => fail FrameError { error, frame_type }
+            }
+        }
+        // We issue one ID, which the packet with this frame was sent to (RFC 9000 section 19.16).
+        .RetireConnectionId(_) => fail FrameError { error: .ProtocolViolation, frame_type }
+        // One that is left out can be asked again (RFC 9000 section 8.2.2). The answer has to go where the
+        // question came from.
+        .PathChallenge(data) => if !c.is_stray {
+            // Any older ones are acknowledged or lost by now, or soon will be.
+            let known = c.recovery.spaces[2].largest_acked
+            c.answers.retain { number => !(known is .Some(top) && number <= top) }
+            let is_flood = c.challenges.len() == MAX_CHALLENGES || c.answers.len() >= MAX_UNACKED_FOR_CHALLENGES
+            if !is_flood { c.challenges.push(data) }
+        }
+        .PathResponse(data) => take_path_response(mut c, data)
+        .Close { error, reason, .. } => {
+            start_draining(mut c, .Transport { error, reason: kept_reason(chunk_bytes(payload, reason)), by_peer: true })
+        }
+        .ApplicationClose { code, reason } => {
+            start_draining(mut c, .Application { code, reason: kept_reason(chunk_bytes(payload, reason)) })
+        }
+        .HandshakeDone => confirm(mut c, at)
+    }
+}
+
+/// Processes a frame about one stream.
+priv fn take_stream_frame(mut c: Connection, payload: [u8], frame: Frame) fails { TransportError } {
+    match frame {
+        .Stream { stream, offset, data, fin } => {
+            take_stream_data(mut c.streams, mut c.events, stream, offset, chunk_bytes(payload, data), fin)?
+            note_first_data(mut c.streams, stream, c.clock)
+        }
+        .ResetStream { stream, code, final_size } => take_stream_reset(mut c.streams, mut c.events, stream, code, final_size)?
+        .StopSending { stream, code } => take_stop(mut c.streams, mut c.events, stream, code)?
+        .MaxStreamData { stream, max } => take_stream_limit(mut c.streams, mut c.events, stream, max)?
+        // It can be the first word of a stream (RFC 9000 section 3.2).
+        .StreamDataBlocked { stream, .. } => { let _ = stream_for_frame(mut c.streams, mut c.events, stream, false)? }
+        _ => {}
+    }
+}
+
+/// Ends the connection if this datagram, in which nothing could be read, is a Stateless Reset (RFC
+/// 9000 section 10.3.1). Removing header protection leaves the token alone.
+priv fn check_stateless_reset(mut c: Connection, datagram: [u8]) {
+    if datagram.len() < 21 { return }
+    // Only the ID in use counts, not those unused or retired.
+    let .Some(token) = c.peer_ids.active[0].reset_token else { return }
+    if std.crypto.ct_eq_fixed(token, datagram[datagram.len() - 16..]) { start_draining(mut c, .StatelessReset) }
+}

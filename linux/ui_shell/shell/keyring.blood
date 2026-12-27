@@ -17,8 +17,8 @@ pub enum Found { Missing, Unavailable, There { bytes: Vec<u8> } }
 /// `app`: the attribute that keeps this app's items apart from the released app's.
 pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str }
 
-pub fn open(app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } {
-    let b = linux_shell.ask.bus(.Session)?
+pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let b = linux_shell.ask.bus(at, .Session)?
     match move try b.call(linux_shell.ask.to(NAME, ROOT, "$SERVICE.OpenSession", [dbus.wire.text("plain"), dbus.wire.variant(dbus.wire.text(""))]), 25_000) {
         .Ok(r) => { let s = if r.at(1) is .Some(v) { v.text() } else { "" }; if s.is_empty() { b.close(); .None } else { .Some(Ring { bus: move b, session: s, app: app.clone() }) } }
         .Err(_) => { b.close(); .None }

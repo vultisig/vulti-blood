@@ -1,0 +1,58 @@
+{
+ "s04": [
+  {
+   "host: main entered": 206.19,
+   "host: scene connecting": 241.61,
+   "host: window up": 270.95,
+   "host: before blood_ios_open": 275.66,
+   "host: blood_ios_open done": 302.55,
+   "Metal: the device": 303.89,
+   "Metal: the queue": 304.43,
+   "host: before first event": 884.28,
+   "the first font": 891.5,
+   "first frame: laid out": 897.65,
+   "first frame: its letters": 914.2,
+   "first frame: a picture to draw into": 915.56,
+   "first frame: the other pipelines": 920.83,
+   "first frame: handed over": 920.98,
+   "host: first event returned": 921.08,
+   "first frame: drawn by the GPU": 932.8
+  },
+  {
+   "host: main entered": 206.58,
+   "host: scene connecting": 239.68,
+   "host: window up": 267.83,
+   "host: before blood_ios_open": 273.08,
+   "host: blood_ios_open done": 296.97,
+   "Metal: the device": 297.6,
+   "Metal: the queue": 297.99,
+   "host: before first event": 887.72,
+   "the first font": 895.14,
+   "first frame: laid out": 901.59,
+   "first frame: its letters": 920.12,
+   "first frame: a picture to draw into": 921.57,
+   "first frame: the other pipelines": 927.09,
+   "first frame: handed over": 927.25,
+   "host: first event returned": 927.37,
+   "first frame: drawn by the GPU": 938.82
+  },
+  {
+   "host: main entered": 204.25,
+   "host: scene connecting": 236.94,
+   "host: window up": 264.27,
+   "host: before blood_ios_open": 269.32,
+   "host: blood_ios_open done": 292.39,
+   "Metal: the device": 292.98,
+   "Metal: the queue": 293.31,
+   "host: before first event": 844.28,
+   "the first font": 851.37,
+   "first frame: laid out": 857.45,
+   "first frame: its letters": 875.94,
+   "first frame: a picture to draw into": 877.48,
+   "first frame: the other pipelines": 882.94,
+   "first frame: handed over": 883.12,
+   "host: first event returned": 883.22,
+   "first frame: drawn by the GPU": 895.69
+  }
+ ]
+}

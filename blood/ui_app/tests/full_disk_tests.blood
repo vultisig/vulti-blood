@@ -1,0 +1,127 @@
+// A disk that is full, refuses or does not answer: a save is not tried in a circle, and the vault locks all the same, however the lock comes.
+// The first two are the walks' (checks/walks, seed 36): RED at 4a9a1206.
+namespace app.full_disk_tests
+
+const T0: u64 = 1766700000
+
+/// How the vault comes to be locked.
+@derive(Copy, Eq, Show) enum Way { No, Pressed, Idle, Sleep, Quit }
+
+fn lock(mut w: app.walk.Walk, way: Way) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    match way {
+        .No => ()
+        .Pressed => w.send(.Lock)
+        .Idle => { w.s.synced_at = 0; w.s.check_idle(app.autolock.AFTER + 1) }
+        .Sleep => {
+            let told = std.sync.Shared.new_mutex<app.jobs_tests.Told>(app.jobs_tests.Told { events: [ui_shell.lock_on.Event.Sleep] })
+            defer std.sync.Shared.release_mutex<app.jobs_tests.Told>(move told)
+            let unlocked = w.s.open.unlocked
+            provide { app.jobs_tests.Mac(told, unlocked) } { w.s.heed() }
+        }
+        .Quit => w.s.end_app()
+    }
+}
+
+/// A login was used, and one is saved, on a disk that refuses. How many jobs 200 turns had then, and whether the vault is open after `way`.
+fn go(way: Way) -> (u64, bool) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = provide { app.device.Memory(b.files), app.Inline(b.waiting) } {
+            let w = app.items_tests.opened()?
+            // One login is opened, which is a use of it; and retired.
+            w.send(.Open { id: app.items_tests.id_of(w.s, "same1.example") })
+            w.settle()
+            assert w.press("Retire") == ""
+            w.settle()
+            w.send(.PageDone)
+            w.settle()
+            w
+        }
+        let jobs = w.s.last_job
+        let keys = [w.s.open.unlocked, w.s.open.stored.share, w.s.open.stored.vault, w.s.open.stored.log]
+        provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
+            w.send(.Add)
+            assert w.type_into("Site", "new.example") == "" && w.type_into("Password", "Test-1!new") == "" && w.press("Save") == ""
+            for _ in 0..200 { app.work(mut w.s); w.send(.Now { at: w.s.now }) }
+        }
+        let more = w.s.last_job - jobs
+        // What was refused is said in the form, which has what was typed.
+        assert w.s.sheet is .Login { .. } && !w.s.error.is_empty() && w.s.fields[app.SITE].value == "new.example"
+        provide { app.screens_tests.Full(b.files), app.Inline(b.waiting) } {
+            lock(mut w, way)
+            if way != .No && way != .Quit { for _ in 0..4 { app.work(mut w.s) } }
+        }
+        let open = w.s.open.there()
+        if way != .No { for h in keys { assert mac.patient.state(h) == .Gone }; assert w.s.fields[app.SITE].value.is_empty() && w.s.typed[app.PASSWORD].is_empty() }
+        provide { app.device.Memory(b.files), app.Inline(b.waiting) } { w.s.end_app() }
+        (more, open)
+    }
+}
+
+test "a disk that refuses: a save is not tried again and again" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { let (jobs, _) = go(.No)?; std.sys.Stdio.eprintln("$jobs jobs in 200 turns"); assert jobs < 20 }
+}
+
+test "a disk that refuses: the vault locks and is wiped, by Lock, by time, as the Mac sleeps and as the app quits" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Pressed, .Idle, .Sleep, .Quit] { let (_, open) = go(way)?; assert !open } }
+}
+
+/// What the slots' files hold.
+fn slots() -> Vec<u8> needs { app.device.Disk } { let out: Vec<u8> = []; for f in app.device.Disk.names("slots") { if app.device.Disk.read("slots/$f") is .Some(b) { for x in b { out.push(x) } } }; out }
+
+/// A login is changed and the disk does not answer: the job is out, and stays out.
+fn hangs(way: Way) needs { std.sys.Stdio, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = provide { app.device.Fixed(T0 + 100), app.Inline(b.waiting) } { app.items_tests.opened()? }
+        let keys = [w.s.open.unlocked, w.s.open.stored.share, w.s.open.stored.vault, w.s.open.stored.log]
+        let before = slots()
+        provide { app.device.Fixed(T0 + 100), app.checks_tests.Held(b.waiting) } {
+            w.send(.Add)
+            assert w.type_into("Site", "slow.example") == "" && w.type_into("Password", "Test-1!slow") == "" && w.press("Save") == ""
+            for _ in 0..3 { app.work(mut w.s) }
+            assert w.s.saving() && w.s.open.there()
+            lock(mut w, way)
+            for _ in 0..3 { app.work(mut w.s) }
+            // Pressed, it waits its turn, and the window goes on; asked by the Mac, it has waited already.
+            assert w.s.open.there() == (way != .Sleep)
+        }
+        provide { app.device.Fixed(T0 + 102), app.checks_tests.Held(b.waiting) } { app.work(mut w.s); assert w.s.open.there() == (way != .Sleep) }
+        provide { app.device.Fixed(T0 + 103), app.checks_tests.Held(b.waiting) } { app.work(mut w.s) }
+        assert !w.s.is_running("close") && !w.s.open.there() && w.s.screen == .Locked && w.s.open.contents.entries.is_empty() && w.s.fields[app.SITE].value.is_empty() && w.s.typed[app.PASSWORD].is_empty()
+        // It answers at last. The save is there, what came back is wiped, and nothing of the vault is left in the core.
+        provide { app.device.Fixed(T0 + 200), app.Inline(b.waiting) } {
+            for _ in 0..4 { app.work(mut w.s) }
+            assert !w.s.saving() && !w.s.open.there() && w.s.error.is_empty()
+            for h in keys { assert mac.patient.state(h) == .Gone }
+            assert slots() != before
+            w.s.end_app()
+        }
+    }
+}
+
+test "a disk that does not answer: Lock comes over the save after three seconds, by hand, by time and as the Mac sleeps; the save ends by itself" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { for way in [Way.Pressed, .Idle, .Sleep] { hangs(way)? } }
+}
+
+test "while a Lock waits for a save no other save begins: it comes in the turn after" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let b = app.items_tests.bench()?
+        defer b.end()
+        provide { app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+            let w = app.items_tests.opened()?
+            // What this device used waits to be shared, and is due again after each save.
+            w.send(.Open { id: app.items_tests.id_of(w.s, "same1.example") })
+            w.s.change([], .Nothing)
+            w.s.own_uses = app.uses.Mine {}
+            w.send(.Lock)
+            app.work(mut w.s)
+            assert w.s.open.there() && !w.s.saving() && w.s.uses_due()
+            app.work(mut w.s)
+            assert !w.s.open.there()
+            w.s.end_app()
+        }
+    }
+}

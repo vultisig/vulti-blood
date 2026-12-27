@@ -1,0 +1,17 @@
+# A pair under way when the app goes to the background: it does not lock (midFlow).
+wait 1500
+press Unlock
+until Choose your key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+press Open
+until amber.example, lamp
+press Add device
+wait 2500
+shot 1-adding
+tree
+out 2-away
+shot 3-back
+tree

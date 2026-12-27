@@ -1,0 +1,71 @@
+// The app as a person starts it on Linux, in the place of blood/ui_app/core/real_app.blood in the Linux app's workspace: its files in $XDG_DATA_HOME/vulti-blood,
+// its keys in the system's keyring behind polkit, other devices by the network. All of its names are app.host_linux's: the released app's files, keyring items and
+// polkit action are not touched. `vulti-ui window FOLDER` stays the same app over a test folder with test keys.
+namespace app
+
+const USAGE: str = "vulti-blood [otpauth link] | walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+
+fn real_app() -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    let at = app.host_linux.places()
+    if !at.own.starts_with("/") || at.home.is_empty() { say("no home folder"); return 3 }
+    // For this account alone, whatever its rights were.
+    let _ = try std.sys.Fs.make_dir_all(std.path.parent(at.own) ?? "")
+    let _ = try std.sys.Fs.create_dir_mode(at.own, 0o700)
+    if !(try { std.sys.Fs.stat(at.own)?.mode & 0o777 == 0o700 } catch { _ => false }) { say("the app's folder is not this account's alone: ${at.own}"); return 3 }
+    let words = std.os.args()
+    let link: str = if words.is_empty() { "" } else { words[0].clone() }
+    let sockets = app.doors_linux.socket_folder(std.sys.Env.var("XDG_RUNTIME_DIR") ?? "", at.own)
+    if link == "--remind" { app.remind_linux.once(at.own, sockets, at.buses); return 0 }
+    if !(provide { app.once_linux.Again, app.doors_linux.Kernel, std.sys.Threads.Live } { app.once_linux.first(sockets, link) }) { return 0 }
+    let bell = ui_shell.bell.Bell.new()
+    let all = std.sync.Shared.new_mutex<app.keys_linux.All>(app.keys_linux.All {})
+    defer std.sync.Shared.release_mutex<app.keys_linux.All>(move all)
+    defer std.sync.Shared.with_mutex<app.keys_linux.All, ()>(all, |mut a: app.keys_linux.All| a.wipe())
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { app.device.Folder(at.own.clone()), app.device.Nowhere, app.device.Png, app.device.Untouched, app.device.Wall, app.host.Desk(at.own.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System } {
+        let called = "${std.sys.Env.var("USER") ?? "user"}@${try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "PC" }}"
+        // The network's identity: STAND-IN, a file of the app's folder; the released app has it in the keyring.
+        provide { app.net_identity.Paper(at.own.clone()) } {
+            let store = app.net_identity.test_store()
+            let held = app.net_identity.read(store)
+            defer held.wipe()
+            let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+            app.by_proxy(mut o)
+            match move (try open_road(move o)) {
+                .Ok(way) => {
+                    let r = move way
+                    let logged = std.sync.Shared.new_mutex<str>("")
+                    defer std.sync.Shared.release_mutex<str>(move logged)
+                    let code = provide { app.link.Real(r, held, store, logged) } { on_threads(at.own, at.buses, bell, all) }
+                    r.close()
+                    code
+                }
+                // It opens all the same, with no other device in reach.
+                .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(at.own, at.buses, bell, all) } }
+            }
+        }
+    }
+}
+
+/// `beside`, with this device's keys: each thread has the person's checks of its own.
+fn on_threads(own: str, buses: linux_shell.ask.Buses, bell: Option<ui_shell.bell.Bell>, all: std.sync.Shared<std.sync.Mutex<app.keys_linux.All>>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Net, app.device.Disk, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let jobs = std.sync.Channel.new<(u64, Job)>(0)
+    let answers = std.sync.Channel.new<(u64, Answer)>(0)
+    let (first, second, drawn) = (std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false), std.sync.Shared.new_mutex<bool>(false))
+    let code: u8 = 0
+    scope {
+        let one = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, first) } { serve(jobs, answers, bell) } }
+        let two = fork { provide { app.host.Quiet, app.keys_linux.Real(buses.clone(), all, second) } { serve(jobs, answers, bell) } }
+        code = provide { app.keys_linux.Real(buses.clone(), all, drawn), app.Threads(jobs, answers) } { watched(bell, own) }
+        std.sync.Channel.close(jobs)
+        std.tasks.Task.join_ok(move one)
+        std.tasks.Task.join_ok(move two)
+    }
+    std.sync.Channel.release(move jobs)
+    std.sync.Channel.release(move answers)
+    std.sync.Shared.release_mutex<bool>(move first)
+    std.sync.Shared.release_mutex<bool>(move second)
+    std.sync.Shared.release_mutex<bool>(move drawn)
+    code
+}

@@ -918,6 +918,32 @@ two languages besides English, the time to load one), and "Secret key" in an ope
 on this Mac" and "two devices"). Merge main into `vulti-wip/mac-parity` when it suits you. One more look point from
 screens B: the Files + menu's order (Swift: New Note, File, Choose from Photos, New Folder; ours begins with File).
 
+**98. WITHDRAWN (the fork session has the patch: `reports/fork/armv7.md`). Was: Fetch one upstream patch (reading only) (2026-12-27).** The owner said yes to this in the coordinating
+session. From `anomalyco/blood`, issue 8869 ("Android armv7 target", opened 27 Dec by another user): save the issue's
+text and the patch it carries, unchanged, as `reports/fork/upstream-8869/issue.md` and `armv7.patch` (plus any linked
+branch's commit id and its licence line), with the URL and the time fetched. Read only: post nothing, comment nothing.
+The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it between other work.
+
+**99. Compile and run the trap-words test (2026-12-27).** From the library session: branch `vulti-wip/trap-words`
+(dd023d1d; it comes to main through D's gate, use main once it is there): a trap's message no longer goes into
+`VBTrap.description`. The Swift was written without a compiler. Run `bindgen/run-tests.sh`; wanted: that
+`bindgen/runtime/VBRuntime.swift` and `bindgen/tests/swift` compile and that `trapWords` fails nothing. If the whole
+does not run, at least `swiftc -typecheck bindgen/runtime/VBRuntime.swift`. Any error whole, in the report. Small.
+
+**100. Main for the next bundle (2026-12-27, 20:00 UTC).** Use main at `ae4b75f2` or later (B's setup-key mend and
+the fork's `joined-1` with the packed log of entry 87 land next; then secure's onlooker patch and the upgrade patches).
+New since entry 97, none seen on a Mac: a crash on a site's page with several accounts (choose a letter, press the
+site; needs more entries than the short list has lines): mended; Lock on a full or silent disk (locks over the save
+after 3 s; also idle and sleep); the picture key page's gallery fills by itself; platform words (`core/os.blood`; the
+Mac's texts must be unchanged: say if one moved); Apple Passwords' "Export to app" (rows 116, 118: `Exchange.swift`
+must compile, `workspace.sh` does it; do NOT build with `--exports` until the owner says so: it puts the app into the
+person's Passwords menu). Please check on the bundle: the site page's rows (box, corners, arrow) beside the released
+app; Lock with the disk full (a small disk image). Entry 99 is done, thank you. From the second agent's `crash-1.md`:
+crash handlers must run on their own stack, and no value may go into an exception's reason or a fatalError message
+(the unified log keeps them): for the shell's list. The id takeover (`reports/handoff/ui/own-name-takeover.patch`,
+all six names) is NOT applied: say when your measuring allows it and what should become of the first app's keychain
+items and group.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1525,6 +1551,65 @@ nowhere, and some pulls inside Files were lost (files moved of 30 a run: 18, 26,
 
 **The owner by hand on the new bundle (main `183e155f` + `93b6799b`), 27 Dec about 17:00 UTC, his words: "drag works
 thanks".** So the key or a code dragged OUT works for him now (row 127).
+
+**99** (Mac, 27 Dec about 19:00 UTC; `dd023d1d` in a scratch clone, nothing mended): `trap-words-mac.md` and folder.
+**The Swift compiles, `trapWords` fails nothing, `bindgen/run-tests.sh` ran whole, exit 0.** `VBRuntime.swift` and
+`tests/swift/main.swift` build with warnings as errors in Swift 6 mode; the app-form wrappers typecheck in Swift 5
+mode. Checks and failed: Swift static over Blood 7,006 and 0; Swift dynamic over Blood 7,006 and 0; over the Rust
+reference 7,005 and 0; Kotlin JNA over Blood 7,006 and 0, over Rust 7,005 and 0; Kotlin JNI over Blood 7,006 and 0.
+Control: the same test against the parent commit's `VBRuntime.swift` fails 11 of 7,006, all `trapWords` checks (of
+12): the test catches the old fault. Compiler: the fork 0.0.23 for every Blood step (`VB_BLOOD=0.0.23`,
+`BLOOD_STD_STORE` set, a scratch HOME so that the static step took it too); the pinned 0.0.22 was not used. Not run:
+Android (no NDK set), `bench`; `mac/swift/DropIn/vulti_ffi.swift` and `mac/swift/Sources/VultiBlood/VBRuntime.swift`
+are changed by the commit but not built by this script.
+
+**94, 97, 93** (Mac, 27 Dec night; main `274ccd4a`): `ui/system-mac-10.md`, `i18n-mac.md`, `size-mac.md` and folders.
+94: **YES, move ui-all to `e7ba34a6`.** `sysprobe check` on it: 74 ok, 0 failed, twice. With a helper of the Mac's own
+that really takes the keys (120 pulls, 200 clicks a toolkit): `93b6799b` lost 39 pulls and 8 clicks, EVERY one with a
+`windowDidResignKey:` between press and release, none without; `e7ba34a6` lost 0 and 0 (30 pulls and 10 clicks kept
+through a resign). With only the resign and become-key messages sent: old lost 42 pulls and 26 clicks, new kept 43
+and 22, lost none. With nothing taking the keys: pulls lost 2 of 120 (old) and 1 of 120 (new), clicks 0 of 200 each:
+the stand-in's fault (macOS gave its posted events another place). One loss unexplained: a pull on `e7ba34a6`, no
+resign, program stalled at a load of 108, not seen again in 360 pulls. Events were posted by the program, not a hand.
+97: **`bundle.sh --screens` works, no mend.** Bundle 16,609,547 bytes in 8 files (was 17,620,896; 1,011,349 less);
+`words.pack` 217,540 where ten JSON files were 1,292,540. On screen in German and Japanese (locked home, Settings,
+plurals right; pictures in the folder), set by `AppleLanguages` in the scratch copy's own settings. Load of one
+language 224 to 248 microseconds from the pack, 263 to 286 from JSON (load 9.3). `checks/i18n/run.sh` exit 0, five
+broken copies caught. Not covered: the app's own call for the language list; the other eight languages on screen.
+93: the program is 15,757,286 bytes; `__TEXT` 15,424,108. By part: the app 5,050,121 (32.6 %: state and work
+3,189,053, screens 1,720,546, the walk's test driver 75,326); the core's ports 3,064,903 (19.8 %); Blood's std
+2,701,756 (17.4 %; cryptography 362,823); `pkg/ui` 1,657,505 (10.7 %: Blood 1,111,599, the Mac's C with Metal and text
+545,906); network 838,464 (5.4 %: tailcat 701,204, near by 137,260); Blood's runtime 794,702 (5.1 %); `pkg/image`
+609,566 (3.9 %); `ui_shell`, cbor, `ui_keys` 248,593; linker, trap records, padding 544,670. By kind: code 12,042,252;
+unwind 1,164,788; trap records 1,305,881; data 997,359. Tables 703,702 (suffix list 216,311, shaders 166,446, curves
+and ciphers 107,432, word lists 52,736). Generic copies: 1,103 names with several bodies, 2,627,668 bytes beyond the
+largest of each (a ceiling; std's sort 654,408 in 684 bodies). No iroh symbols. `vulti-mcp` 355,216 and
+`vulti-native-host` 338,352: 94 and 96 % Blood's runtime and std. The 20 largest symbols are in the report.
+**The owner (27 Dec about 19:10 UTC): "spool up an agent and hillclimb a binary size optimisation for mac app".** Begun
+on branch `vulti-wip/mac-size` (the Mac pushes it as it grows): build and link settings, stripping, dead code, tables,
+duplicate code; no cryptography, behaviour or look changed; a step that slows the owner's paths by over 3 % is not
+kept; toolkit and compiler steps come as measured diffs.
+
+**87, 88** (Mac, 27 Dec evening and night, ON A BUSY MAC: load up to 160, the two idle minutes mostly not kept: trust
+the ratios more than the milliseconds): `speed-mac-6.md`, `ui/render-mac-7.md` and folders.
+87, the library at `ede56c9a` through a local clone, no patches (331 functions, 9,261,968 bytes); main is `d01d1af4`
+measured again tonight. MEMORY at 10,000, MB of footprint over the start, medians of 3, Rust / main / branch: at rest
+122 / 139 / **109**; after a save's reconcile 180 / 214 / **162**; locked 180 / 212 / **160**; peak of the first
+reconcile 193 / 212 / **155**. After a reconcile and when locked the footprint follows what is HELD (locking frees
+21 MB on the branch, the footprint falls 1.5); at rest between the two; with `MallocLargeCache=0` it follows what is
+IN USE: branch 57 / 58 / 37, Rust 62 / 77 / 42. In use less the start: branch 63 / 63 / 42, main 81 / 92 / 59, Rust
+56 / 71 / 34. TIMES, main ms / branch ms / branch over Rust: unlock and first reconcile 166 / 161 / 0.04; one save
+102 / 103 / 0.32; `entryIndex` of the new list 9.6 / 5.7 / **0.65** (main 1.15); `EntryIndex.init` 14.0 / 11.9 /
+**0.80** (main 1.05); `VaultLog.fromBytes` 3.3 / **4.7** / 0.96; `VaultLog.toBytes` 4.0 / 4.6 / 0.36; lock 1.13 /
+1.29 / 0.75. **`memory-size.md` says "No call on the log is slower": `fromBytes`, `toBytes` and the end of a session
+ARE slower than main** (still under the Rust). Over 1.05 of the Rust, 2 of 89: `newLogin` 1.23 (main 1.22),
+`HiddenPicture.hide` 1.10 (main 1.08); neither from this branch.
+88, toolkit `3406e069`: compiles with no error or warning, `mac_smoke_tests` 9 of 9. **GOOD for ui-all.** (1) the
+swiped page stays solid: 0 of 160 stills in 4 films (old 25 and 28 of 40). (2) the badge on the way back: NOT GOOD to
+the letter: still cut at the left by 2 to 4 of about 40 points for about 0.07 s in three whole ways back (was 5 to 18
+points for twice as long); the new unit test allows 11.9 points and does not catch it. (3) `pause` counts right:
+10 / 11 / 11 twice, as counted from the frames. Late frames: `sheet` 6 and `lock` 6 in three of four undisturbed
+runs (10 and 6 in the fourth); the 150-odd slow hand-overs of `4c2c2f58` are gone.
 
 ## Needs the owner
 

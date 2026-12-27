@@ -1,0 +1,12 @@
+diff --git a/blood/ui_app/screens/d_note.blood b/blood/ui_app/screens/d_note.blood
+index 092aef6c..5ff6b678 100644
+--- a/blood/ui_app/screens/d_note.blood
++++ b/blood/ui_app/screens/d_note.blood
+@@ -229,7 +229,6 @@ fn left_note(mut s: App, move note: Note) needs { app.device.Disk, key_shares.Vc
+     let gone_: Vec<str> = []
+     for x in n.added { if !shown.contains(x) { gone_.push(x.clone()) } }
+     let all = unused_pictures(s, gone_, n.id)
+-    if note_entry(mut s, mut n)? is .Some(e) { all.push(e) }
+     if !all.is_empty() { s.change(move all, .Nothing) }
+ }
+ 

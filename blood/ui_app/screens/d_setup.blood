@@ -1,0 +1,161 @@
+/// Password health, "Let an agent change them" (HealthViews.swift 220 to 244): which agent, and the text that sets Vulti up in it
+/// (`AgentMCP.Setup`, AgentMCP.swift 208 to 281). The text is for the agent, in English in every language, as in the Swift.
+/// Not here: a part of the text cannot be selected with the pointer, as in the Swift; Copy prompt takes all of it.
+namespace app.system
+
+/// On this Mac by vulti-mcp, and the extension fills; `Remote`: a bot on its own server, by vulti-agent.
+@derive(Copy, Eq) pub enum Setup { Claude, Codex, Other, Remote }
+const SETUPS: [Setup; 4] = [Setup.Claude, Setup.Codex, Setup.Other, Setup.Remote]
+
+/// What the page keeps. `helper`: where this copy of the app has its vulti-mcp, the one the app accepts.
+pub struct AgentSetup { which: Setup = .Claude, helper: str = "" }
+
+const COPIED: str = "agent/prompt"
+
+fn Setup.name(k: Setup) -> str { match k { .Claude => "Claude Code", .Codex => "Codex", .Other => "Other", .Remote => "Grok bot / remote" } }
+fn download(arch: str) -> str { "https://github.com/vultisig/vulti/releases/latest/download/vulti-agent-linux-$arch.tar.gz" }
+
+/// How the agent starts Vulti's MCP server.
+fn Setup.snippet(k: Setup, helper: str) -> str {
+    match k {
+        .Claude => "claude mcp add --scope user vulti -- ${if helper.contains(" ") { "'$helper'" } else { helper.clone() }}"
+        .Codex => "[mcp_servers.vulti]\ncommand = \"$helper\""
+        .Other | .Remote => {
+            let b = std.bytes.Bytes.new()
+            b.push_str("{\"mcpServers\":{\"vulti\":{")
+            if k == .Remote { b.push_str("\"args\":[\"mcp\"],") }
+            b.push_str("\"command\":")
+            std.json.push_str(mut b, helper)
+            b.push_str("}}}")
+            b.into_str_lossy()
+        }
+    }
+}
+
+/// What the person copies to the agent: install Vulti, then do the job.
+pub fn Setup.prompt(k: Setup, helper: str) -> str {
+    if k == .Remote {
+        let all: Vec<str> = [
+            "Install Vulti's agent, join the logins I share with you, then change their weak and reused passwords.\n\n1. Install it once on your server. Java is included. Keep the extracted folder together.\ncurl -fsSL ${download("x64")} | tar xz\nOn an ARM server: ${download("arm64")}\n\n"
+            "2. I will send you a share code. Run this as soon as you get it, while I keep the code on my screen, with your own name and the code:\nvulti-agent/bin/vulti-agent --name \"YOUR NAME\" join 'CODE'\nVulti asks me whether to share with you.\n\n"
+            "3. Add this local (stdio) MCP server, with the full path to the vulti-agent folder:\n${k.snippet("/full/path/vulti-agent/bin/vulti-agent")}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n"
+            "4. vulti_list shows each login and the health of its password. Pick the ones to change, and ask for all of them at once with vulti_need_logins, purpose \"change\"; I allow it in Vulti. Then for each: sign in with vulti_get, make a new password with vulti_generate_password, save it with vulti_edit BEFORE you submit it on the site, then submit it. When a site asks for a 2FA code, get it with vulti_need_code. Tell me which passwords you changed."
+        ]
+        return std.text.join(all, "")
+    }
+    let install = match k { .Claude => "Run this in Terminal: ", .Codex => "Add this to ~/.codex/config.toml:\n", _ => "Add this local (stdio) MCP server to your MCP settings:\n" }
+    let all: Vec<str> = [
+        "Install Vulti's MCP server, then change my weak and reused passwords.\n\n1. Install it (once). $install${k.snippet(helper)}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n"
+        "2. Use my Chrome with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n"
+        "3. Vulti is unlocked. Use the vulti tools to change my weak and reused passwords. Vulti asks me which logins you may change."
+    ]
+    std.text.join(all, "")
+}
+
+/// Once, when the page is on: the bundle this app runs from.
+fn setup_turn(mut s: app.App) needs { app.host.Host } {
+    if !s.system.setup.helper.is_empty() || !s.path.contains(.Health) { return }
+    let t = app.host.Host.now(.Tongue).text()
+    let inside = t[0..t.find("\n") ?? t.len()]
+    // Outside a bundle there is none: its bare name.
+    s.system.setup.helper = if inside.ends_with("/Resources") { "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" } else { "vulti-mcp" }
+    s.version += 1
+}
+
+fn choose_setup(mut s: app.App, k: Setup) {
+    if s.system.setup.which == k { return }
+    s.system.setup.which = k
+    // Another text: this one is not copied.
+    if s.copied == COPIED { s.copied = "" }
+}
+fn copy_prompt(mut s: app.App, mut c: ui.Cmds<app.Msg>) {
+    if s.system.setup.helper.is_empty() { return }
+    s.todo.push(.CopyPlain { text: s.system.setup.which.prompt(s.system.setup.helper) })
+    s.copied = COPIED
+    s.copies += 1
+    c.after(std.time.Duration { ns: app.COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
+}
+
+pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    // The helper that an agent runs is a computer's.
+    if !s.words.os.computer() { return }
+    let k = s.system.setup.which
+    let far = k == .Remote
+    app.titled_over(mut v, "agents", s.t("Let an agent change them"), s.t(if far { "A bot on its own server gets the passwords and notes of the logins you allow it, for the time you pick or always, and nothing else. It never holds a 2FA secret: it asks your devices for a code, which you send or decline. Remove it under Sharing to stop it." } else { "For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it." }), 0.0, c) { mut v =>
+        let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+        let widest: f32 = 0.0
+        for n in SETUPS { widest = std.num.max(widest, v.measure_text(n.name(), font)) }
+        let label = v.measure_text(s.t("Agent"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
+        let each = std.f32.ceil(widest * 2.0) / 2.0 + 21.0
+        // Where there is no room for the four beside the word they stand under it, over the whole row.
+        let under = each * 4.0 + label + 10.0 > s.room(0.0)
+        let wides: Vec<f32> = [each, each, each, each]
+        if under { wides = shares(mut v, s, font) }
+        if under {
+            v.col("which", ui.Box { gap: 8.0, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word); agent_pick(s, mut v, wides, c) }
+        } else {
+            v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+                app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                agent_pick(s, mut v, wides, c)
+            }
+        }
+        app.row_rule(mut v, "r1", c)
+        step(mut v, "one", "1", s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
+        app.row_rule(mut v, "r2", c)
+        v.col("prompt", ui.Box { gap: 8.0, align: .End, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
+            v.row("box", ui.Box { style: v.style(ui.Style { bg: .Some(app.look.mixed(c.box, c.primary, if s.dark { 0.06 } else { 0.07 })), radius: 8.0, pad: ui.Insets.all(12.0) }) }) { mut v => app.look.wrap(mut v, "t", k.prompt(s.system.setup.helper), app.look.CALLOUT, c.word) }
+            let done = s.copied == COPIED
+            app.look.button(mut v, "copy", s.t(if done { "Copied" } else { "Copy prompt" }), .Filled, true, if done { app.look.Ink { primary: c.green, ..c } } else { c }, .System { msg: .CopyPrompt }, if done { "checkmark" } else { "doc.on.doc" })
+        }
+        app.row_rule(mut v, "r3", c)
+        step(mut v, "two", "2", s.t(if far { "Share the logins it may change: mark them Shared, or turn on Logins in Sharing. A new bot is on Ask first: it sees which passwords need changing, never the passwords, until you allow it. Then Show share code, Copy code, and send the code to the bot. Keep the code open, and Share when Vulti asks." } else { "Keep Vulti unlocked. When Vulti asks which logins the agent may change, pick them, and Allow." }), c)
+        if far {
+            app.row_rule(mut v, "r4", c)
+            step(mut v, "three", "3", s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
+        }
+    }
+}
+
+/// The four of `Picker` with `.segmented`.
+fn agent_pick(s: app.App, mut v: ui.View<app.Msg>, wides: [f32], c: app.look.Ink) {
+    let all: f32 = 0.0
+    let now: u64 = 0
+    for i in 0..SETUPS.len() { if SETUPS[i] == s.system.setup.which { now = i } }
+    for w in wides { all += w }
+    v.row("pick", ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: all }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..wides.len() {
+        let name = SETUPS[i].name()
+        let on = i == now
+        app.segment(mut v, i, wides[i], name, on, i > 0 && !on && now + 1 != i, c, .System { msg: .Setup { which: SETUPS[i] } }) { mut v =>
+            app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wides[i] - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
+            v.decorative()
+        }
+    } }
+}
+
+/// How AppKit shares a row among segments that are not all as wide as the widest: each has its words and 10 on both sides, and those that need less than
+/// an even share of the rest have that share.
+fn shares(mut v: ui.View<app.Msg>, s: app.App, font: ui.Font) -> Vec<f32> {
+    let wants: Vec<f32> = []
+    for n in SETUPS { wants.push(std.f32.ceil(v.measure_text(n.name(), font) * 2.0) / 2.0 + 20.0) }
+    let own: Vec<bool> = [false, false, false, false]
+    let rest = s.room(0.0)
+    let left: f32 = 4.0
+    for _ in 0..4u64 {
+        let even = rest / std.num.max(left, 1.0)
+        let more = false
+        for i in 0..4u64 { if !own[i] && wants[i] > even && left > 1.0 { own[i] = true; rest -= wants[i]; left -= 1.0; more = true; break } }
+        if !more { break }
+    }
+    let out: Vec<f32> = []
+    for i in 0..4u64 { out.push(if own[i] { wants[i] } else { std.num.max(rest / left, 24.0) }) }
+    out
+}
+
+/// A `Label` with a number for its sign.
+fn step(mut v: ui.View<app.Msg>, key: str, n: str, text: str, c: app.look.Ink) {
+    v.row(key, ui.Box { min_h: app.PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
+        v.row("n", ui.Box { w: .Fixed { pt: 16.0 }, align: .Center, justify: .Center }) { mut v => app.look.say(mut v, "t", n, app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary) }
+        v.col("words", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, c.word) }
+    }
+}

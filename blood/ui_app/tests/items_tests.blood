@@ -600,3 +600,79 @@ test "every form of an item says what it is: its kind for a new one, Edit and it
         w.s.close()
     }
 }
+
+/// The secret that Copy put into its own store: this one.
+fn copied(s: app.App, what: str) -> bool { if s.clip is .Some(x) { x.with_bytes(|b: [u8]| -> bool { std.bytes.eq(b, std.bytes.of_str(what)) }) ?? false } else { false } }
+
+test "past passwords: Copy and Reveal of each give that one, and of one that is not there nothing" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let id = id_of(w.s, "alone.example")
+        let i = w.s.entry(id) ?? 0
+        let old = ["newest of the past", "one before it", "the first of all"]
+        for n in 0..3 { w.s.open.contents.entries[i].password_history.push(vault.entry.PastPassword { password: old[n].clone(), replaced_at: T0 - n }) }
+        w.send(.Open { id: id.clone() })
+        for n in 0..3 {
+            w.send(.Copy { id: id.clone(), key: "past:$n" })
+            assert copied(w.s, old[n])
+            w.send(.Reveal { key: "past:$n" })
+            assert app.screens_tests.holds(w.s.seen, old[n])
+        }
+        // What is not there is no other: the last copy stays.
+        w.send(.Copy { id: id.clone(), key: "past:3" })
+        assert copied(w.s, old[2]) && w.s.value(w.s.open.contents.entries[i], "past:3") == ""
+        w.s.close()
+    }
+}
+
+/// Copy of a code is the one of its moment, at the start and at the end of its half minute; what Remove code and Save took is gone from the vault.
+test "a login's code: Copy gives the one of this second; Remove code and Save take it out of the vault" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        let id = id_of(w.s, "alone.example")
+        let e = w.s.open.contents.entries[w.s.entry(id) ?? 0].twin()
+        e.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: false, fixed: false })
+        w.s.open.save_all([e.twin()], T0 + 50)?
+        w.s.fill()
+        w.send(.Open { id: id.clone() })
+        for at in [T0 + 119, T0 + 120, T0 + 149, T0 + 150] {
+            w.s.now = at
+            w.send(.Copy { id: id.clone(), key: "code" })
+            assert copied(w.s, if e.totp is .Some(t) { (app.code_now(t, at) ?? app.Code { text: "none", period: 0, left: 0 }).text } else { "none" })
+        }
+        w.s.now = T0 + 160
+        assert w.press("Edit") == "" && w.press("Remove code") == "" && w.press("Save") == ""
+        w.settle()
+        let now = w.s.open.contents.entries[w.s.entry(id) ?? 0]
+        assert w.s.sheet == .None && w.s.error.is_empty() && now.totp.is_none() && now.host == "alone.example"
+        w.s.close()
+    }
+}
+
+test "a note goes where Move to says, with its text; Retire takes a login out of the list, and Restore brings it back" {
+    let b = bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = opened()?
+        for to in ["Taxes/2025", "", "Taxes"] {
+            w.send(.Items { msg: .MoveTo { id: "0b0b0b04", folder: to.clone() } })
+            w.settle()
+            let e = w.s.open.contents.entries[w.s.entry("0b0b0b04") ?? 0]
+            assert w.s.error.is_empty() && e.notes == "# Trip\nbags" && if e.item is .Some(it) { it.folder == to && it.title == "Trip" } else { false }
+        }
+        let id = id_of(w.s, "alone.example")
+        w.send(.Open { id: id.clone() })
+        assert w.press("Retire") == ""
+        w.settle()
+        assert w.s.open.contents.entries[w.s.entry(id) ?? 0].retired_at == T0 + 100
+        w.send(.Open { id: id.clone() })
+        assert w.press("Restore") == ""
+        w.settle()
+        assert w.s.open.contents.entries[w.s.entry(id) ?? 0].retired_at == 0
+        w.s.close()
+    }
+}

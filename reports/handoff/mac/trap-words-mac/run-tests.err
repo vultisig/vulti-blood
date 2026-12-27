@@ -1,0 +1,206 @@
++ set -eu
+++ dirname bindgen/run-tests.sh
++ cd bindgen
+++ cd ..
+++ pwd
++ root=SCRATCH/mac3/e99/vb
+++ pwd
++ b=SCRATCH/mac3/e99/vb/bindgen/build
++ modules='genpass usage login_page code_import'
++ JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home
++ export JAVA_HOME
++ JNA=HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar
++ rm -rf SCRATCH/mac3/e99/vb/bindgen/build
++ mkdir -p SCRATCH/mac3/e99/vb/bindgen/build/blood SCRATCH/mac3/e99/vb/bindgen/build/rust SCRATCH/mac3/e99/vb/bindgen/build/jni
++ for m in '$modules'
++ ./vbgen check schema/genpass.toml SCRATCH/mac3/e99/vb/seam/genpass.h
++ '[' -f SCRATCH/mac3/e99/vb/target/blood/libvb_genpass.dylib ']'
++ SCRATCH/mac3/e99/vb/scripts/build-blood.sh genpass
+blood: SCRATCH/mac3/e99/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
++ ./vbgen check schema/genpass.toml SCRATCH/mac3/e99/vb/target/blood/vb_genpass.h
++ cp SCRATCH/mac3/e99/vb/target/blood/libvb_genpass.dylib SCRATCH/mac3/e99/vb/bindgen/build/blood/
++ ./vbgen swift schema/genpass.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift --codec all
++ ./vbgen kotlin schema/genpass.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin --codec all
++ ./vbgen swift schema/genpass.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift-app
++ ./vbgen kotlin schema/genpass.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app --native jna
++ for m in '$modules'
++ ./vbgen check schema/usage.toml SCRATCH/mac3/e99/vb/seam/usage.h
++ '[' -f SCRATCH/mac3/e99/vb/target/blood/libvb_usage.dylib ']'
++ SCRATCH/mac3/e99/vb/scripts/build-blood.sh usage
+blood: SCRATCH/mac3/e99/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
++ ./vbgen check schema/usage.toml SCRATCH/mac3/e99/vb/target/blood/vb_usage.h
++ cp SCRATCH/mac3/e99/vb/target/blood/libvb_usage.dylib SCRATCH/mac3/e99/vb/bindgen/build/blood/
++ ./vbgen swift schema/usage.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift --codec all
++ ./vbgen kotlin schema/usage.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin --codec all
++ ./vbgen swift schema/usage.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift-app
++ ./vbgen kotlin schema/usage.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app --native jna
++ for m in '$modules'
++ ./vbgen check schema/login_page.toml SCRATCH/mac3/e99/vb/seam/login_page.h
++ '[' -f SCRATCH/mac3/e99/vb/target/blood/libvb_login_page.dylib ']'
++ SCRATCH/mac3/e99/vb/scripts/build-blood.sh login_page
+blood: SCRATCH/mac3/e99/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
++ ./vbgen check schema/login_page.toml SCRATCH/mac3/e99/vb/target/blood/vb_login_page.h
++ cp SCRATCH/mac3/e99/vb/target/blood/libvb_login_page.dylib SCRATCH/mac3/e99/vb/bindgen/build/blood/
++ ./vbgen swift schema/login_page.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift --codec all
++ ./vbgen kotlin schema/login_page.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin --codec all
++ ./vbgen swift schema/login_page.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift-app
++ ./vbgen kotlin schema/login_page.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app --native jna
++ for m in '$modules'
++ ./vbgen check schema/code_import.toml SCRATCH/mac3/e99/vb/seam/code_import.h
++ '[' -f SCRATCH/mac3/e99/vb/target/blood/libvb_code_import.dylib ']'
++ SCRATCH/mac3/e99/vb/scripts/build-blood.sh code_import
+blood: SCRATCH/mac3/e99/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
++ ./vbgen check schema/code_import.toml SCRATCH/mac3/e99/vb/target/blood/vb_code_import.h
++ cp SCRATCH/mac3/e99/vb/target/blood/libvb_code_import.dylib SCRATCH/mac3/e99/vb/bindgen/build/blood/
++ ./vbgen swift schema/code_import.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift --codec all
++ ./vbgen kotlin schema/code_import.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin --codec all
++ ./vbgen swift schema/code_import.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift-app
++ ./vbgen kotlin schema/code_import.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app --native jna
++ ./vbgen swift tests/echo.toml -o SCRATCH/mac3/e99/vb/bindgen/build/swift --codec all
++ ./vbgen kotlin tests/echo.toml -o SCRATCH/mac3/e99/vb/bindgen/build/kotlin --codec all
++ clang -O2 -Wall -Wextra -Werror -dynamiclib -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho tests/echo.c -install_name @rpath/libvb_echo.dylib -o SCRATCH/mac3/e99/vb/bindgen/build/blood/libvb_echo.dylib
++ cp SCRATCH/mac3/e99/vb/bindgen/build/blood/libvb_echo.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/
++ python3 tests/cases.py
++ CARGO_TARGET_DIR=SCRATCH/mac3/e99/vb/target/m-bindgen
++ export CARGO_TARGET_DIR
++ for m in '$modules'
++ case $m in
++ f=genpass
++ p=vb-genpass
++ cd SCRATCH/mac3/e99/vb
++ cargo build -q --release --offline --locked -p vb-genpass
++ cp SCRATCH/mac3/e99/vb/target/m-bindgen/release/libvb_genpass.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_genpass.dylib
++ install_name_tool -id @rpath/libvb_genpass.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_genpass.dylib
++ codesign -f -s - SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_genpass.dylib
++ for m in '$modules'
++ case $m in
++ f=harness
++ p=vb-harness
++ cd SCRATCH/mac3/e99/vb
++ cargo build -q --release --offline --locked -p vb-harness
++ cp SCRATCH/mac3/e99/vb/target/m-bindgen/release/libvb_harness.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_usage.dylib
++ install_name_tool -id @rpath/libvb_usage.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_usage.dylib
++ codesign -f -s - SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_usage.dylib
++ for m in '$modules'
++ case $m in
++ f=login_page
++ p=vb-login-page
++ cd SCRATCH/mac3/e99/vb
++ cargo build -q --release --offline --locked -p vb-login-page
++ cp SCRATCH/mac3/e99/vb/target/m-bindgen/release/libvb_login_page.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_login_page.dylib
++ install_name_tool -id @rpath/libvb_login_page.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_login_page.dylib
++ codesign -f -s - SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_login_page.dylib
++ for m in '$modules'
++ case $m in
++ f=code_import
++ p=vb-code-import
++ cd SCRATCH/mac3/e99/vb
++ cargo build -q --release --offline --locked -p vb-code-import
++ cp SCRATCH/mac3/e99/vb/target/m-bindgen/release/libvb_code_import.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_code_import.dylib
++ install_name_tool -id @rpath/libvb_code_import.dylib SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_code_import.dylib
++ codesign -f -s - SCRATCH/mac3/e99/vb/bindgen/build/rust/libvb_code_import.dylib
++ includes=
++ libs=
++ for d in '"$b"/swift/CVb*'
++ includes=' -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport'
++ for d in '"$b"/swift/CVb*'
++ includes=' -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho'
++ for d in '"$b"/swift/CVb*'
++ includes=' -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbGenpass'
++ for d in '"$b"/swift/CVb*'
++ includes=' -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbLoginPage'
++ for d in '"$b"/swift/CVb*'
++ includes=' -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbLoginPage -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbUsage'
++ for m in '$modules' echo
++ libs=' -lvb_genpass'
++ for m in '$modules' echo
++ libs=' -lvb_genpass -lvb_usage'
++ for m in '$modules' echo
++ libs=' -lvb_genpass -lvb_usage -lvb_login_page'
++ for m in '$modules' echo
++ libs=' -lvb_genpass -lvb_usage -lvb_login_page -lvb_code_import'
++ for m in '$modules' echo
++ libs=' -lvb_genpass -lvb_usage -lvb_login_page -lvb_code_import -lvb_echo'
++ swiftc -O -swift-version 6 -warnings-as-errors -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbLoginPage -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbUsage SCRATCH/mac3/e99/vb/bindgen/build/swift/VBRuntime.swift SCRATCH/mac3/e99/vb/bindgen/build/swift/VbCodeImport.swift SCRATCH/mac3/e99/vb/bindgen/build/swift/VbEcho.swift SCRATCH/mac3/e99/vb/bindgen/build/swift/VbGenpass.swift SCRATCH/mac3/e99/vb/bindgen/build/swift/VbLoginPage.swift SCRATCH/mac3/e99/vb/bindgen/build/swift/VbUsage.swift tests/swift/main.swift -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_genpass -lvb_usage -lvb_login_page -lvb_code_import -lvb_echo -Xlinker -rpath -Xlinker SCRATCH/mac3/e99/vb/bindgen/build/blood -o SCRATCH/mac3/e99/vb/bindgen/build/swift-test
++ swiftc -swift-version 5 -warnings-as-errors -typecheck -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbLoginPage -I SCRATCH/mac3/e99/vb/bindgen/build/swift/CVbUsage SCRATCH/mac3/e99/vb/bindgen/build/swift-app/VBRuntime.swift SCRATCH/mac3/e99/vb/bindgen/build/swift-app/VbCodeImport.swift SCRATCH/mac3/e99/vb/bindgen/build/swift-app/VbGenpass.swift SCRATCH/mac3/e99/vb/bindgen/build/swift-app/VbLoginPage.swift SCRATCH/mac3/e99/vb/bindgen/build/swift-app/VbUsage.swift
++ kotlinc -cp HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbCodeImport.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbCodeImportJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbGenpass.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbGenpassJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbLoginPage.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbLoginPageJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbRuntime.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbUsage.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app/VbUsageJna.kt -d SCRATCH/mac3/e99/vb/bindgen/build/kotlin-app.jar
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
++ kotlinc -nowarn -cp HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbCodeImport.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbCodeImportJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbCodeImportJni.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbEcho.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbEchoJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbEchoJni.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbGenpass.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbGenpassJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbGenpassJni.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbLoginPage.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbLoginPageJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbLoginPageJni.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbRuntime.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbUsage.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbUsageJna.kt SCRATCH/mac3/e99/vb/bindgen/build/kotlin/VbUsageJni.kt tests/kotlin/Main.kt -d SCRATCH/mac3/e99/vb/bindgen/build/kotlin-test.jar
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
++ for m in '$modules' echo
++ clang -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -dynamiclib -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include/darwin SCRATCH/mac3/e99/vb/bindgen/build/kotlin/jni/vb_genpass_jni.c -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_genpass -Wl,-rpath,SCRATCH/mac3/e99/vb/bindgen/build/blood -Wl,-U,_blood_thread_enter,-U,_blood_last_trap_code,-U,_blood_last_trap_msg -o SCRATCH/mac3/e99/vb/bindgen/build/jni/libvb_genpass_jni.dylib
++ for m in '$modules' echo
++ clang -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -dynamiclib -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include/darwin SCRATCH/mac3/e99/vb/bindgen/build/kotlin/jni/vb_usage_jni.c -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_usage -Wl,-rpath,SCRATCH/mac3/e99/vb/bindgen/build/blood -Wl,-U,_blood_thread_enter,-U,_blood_last_trap_code,-U,_blood_last_trap_msg -o SCRATCH/mac3/e99/vb/bindgen/build/jni/libvb_usage_jni.dylib
++ for m in '$modules' echo
++ clang -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -dynamiclib -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include/darwin SCRATCH/mac3/e99/vb/bindgen/build/kotlin/jni/vb_login_page_jni.c -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_login_page -Wl,-rpath,SCRATCH/mac3/e99/vb/bindgen/build/blood -Wl,-U,_blood_thread_enter,-U,_blood_last_trap_code,-U,_blood_last_trap_msg -o SCRATCH/mac3/e99/vb/bindgen/build/jni/libvb_login_page_jni.dylib
++ for m in '$modules' echo
++ clang -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -dynamiclib -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include/darwin SCRATCH/mac3/e99/vb/bindgen/build/kotlin/jni/vb_code_import_jni.c -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_code_import -Wl,-rpath,SCRATCH/mac3/e99/vb/bindgen/build/blood -Wl,-U,_blood_thread_enter,-U,_blood_last_trap_code,-U,_blood_last_trap_msg -o SCRATCH/mac3/e99/vb/bindgen/build/jni/libvb_code_import_jni.dylib
++ for m in '$modules' echo
++ clang -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function -dynamiclib -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include -I /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/include/darwin SCRATCH/mac3/e99/vb/bindgen/build/kotlin/jni/vb_echo_jni.c -L SCRATCH/mac3/e99/vb/bindgen/build/blood -lvb_echo -Wl,-rpath,SCRATCH/mac3/e99/vb/bindgen/build/blood -Wl,-U,_blood_thread_enter,-U,_blood_last_trap_code,-U,_blood_last_trap_msg -o SCRATCH/mac3/e99/vb/bindgen/build/jni/libvb_echo_jni.dylib
++++++ command -v kotlinc
+++++ realpath /opt/homebrew/bin/kotlinc
++++ dirname /opt/homebrew/Cellar/kotlin/2.4.21/bin/kotlinc
+++ ls /opt/homebrew/Cellar/kotlin/2.4.21/bin/../libexec/lib/kotlin-stdlib.jar
++ STDLIB=/opt/homebrew/Cellar/kotlin/2.4.21/bin/../libexec/lib/kotlin-stdlib.jar
++ what=SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ rc=0
++ '[' SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv '!=' bench ']'
++ PATH=SCRATCH/mac3/e99/home/.blood/bin:SCRATCH/mac3/e99/bin:HOME/.claude/rm-guard/0b34ca0d949feb1aa2f71a3d98b19bbf:HOME/.blood/bin:/opt/homebrew/bin:/opt/homebrew/sbin:HOME/.local/bin:HOME/.grok/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:HOME/.cargo/bin
++ mkdir -p SCRATCH/mac3/e99/vb/bindgen/build/static
++ inc=
++ arch=
++ for m in '$modules'
++ cp -R SCRATCH/mac3/e99/vb/blood/genpass SCRATCH/mac3/e99/vb/bindgen/build/static/genpass
++ cd SCRATCH/mac3/e99/vb/bindgen/build/static/genpass
++ blood build genpass --release --emit staticlib --rt-prefix vb_genpass -o SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a
++ ./vbgen swift schema/genpass.toml -o SCRATCH/mac3/e99/vb/bindgen/build/static/swift --codec all --link static
++ arch=' SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a'
++ for m in '$modules'
++ cp -R SCRATCH/mac3/e99/vb/blood/usage SCRATCH/mac3/e99/vb/bindgen/build/static/usage
++ cd SCRATCH/mac3/e99/vb/bindgen/build/static/usage
++ blood build usage --release --emit staticlib --rt-prefix vb_usage -o SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a
++ ./vbgen swift schema/usage.toml -o SCRATCH/mac3/e99/vb/bindgen/build/static/swift --codec all --link static
++ arch=' SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a'
++ for m in '$modules'
++ cp -R SCRATCH/mac3/e99/vb/blood/login_page SCRATCH/mac3/e99/vb/bindgen/build/static/login_page
++ cd SCRATCH/mac3/e99/vb/bindgen/build/static/login_page
++ blood build login_page --release --emit staticlib --rt-prefix vb_login_page -o SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_login_page.a
++ ./vbgen swift schema/login_page.toml -o SCRATCH/mac3/e99/vb/bindgen/build/static/swift --codec all --link static
++ arch=' SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_login_page.a'
++ for m in '$modules'
++ cp -R SCRATCH/mac3/e99/vb/blood/code_import SCRATCH/mac3/e99/vb/bindgen/build/static/code_import
++ cd SCRATCH/mac3/e99/vb/bindgen/build/static/code_import
++ blood build code_import --release --emit staticlib --rt-prefix vb_code_import -o SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_code_import.a
++ ./vbgen swift schema/code_import.toml -o SCRATCH/mac3/e99/vb/bindgen/build/static/swift --codec all --link static
++ arch=' SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_login_page.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_code_import.a'
++ ./vbgen swift tests/echo.toml -o SCRATCH/mac3/e99/vb/bindgen/build/static/swift --codec all --link static
++ clang -O2 -c -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho tests/echo.c -o SCRATCH/mac3/e99/vb/bindgen/build/static/echo.o
++ arch=' SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_login_page.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_code_import.a SCRATCH/mac3/e99/vb/bindgen/build/static/echo.o'
++ for d in '"$b"/static/swift/CVb*'
++ inc=' -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport'
++ for d in '"$b"/static/swift/CVb*'
++ inc=' -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho'
++ for d in '"$b"/static/swift/CVb*'
++ inc=' -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbGenpass'
++ for d in '"$b"/static/swift/CVb*'
++ inc=' -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbLoginPage'
++ for d in '"$b"/static/swift/CVb*'
++ inc=' -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbLoginPage -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbUsage'
++ swiftc -O -swift-version 6 -warnings-as-errors -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbCodeImport -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbEcho -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbGenpass -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbLoginPage -I SCRATCH/mac3/e99/vb/bindgen/build/static/swift/CVbUsage SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VBRuntime.swift SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VbCodeImport.swift SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VbEcho.swift SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VbGenpass.swift SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VbLoginPage.swift SCRATCH/mac3/e99/vb/bindgen/build/static/swift/VbUsage.swift tests/swift/main.swift SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_genpass.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_usage.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_login_page.a SCRATCH/mac3/e99/vb/bindgen/build/static/libvb_code_import.a SCRATCH/mac3/e99/vb/bindgen/build/static/echo.o -Xlinker -dead_strip -o SCRATCH/mac3/e99/vb/bindgen/build/swift-static
++ '[' -n '' ']'
++ echo '-- linked statically'
++ SCRATCH/mac3/e99/vb/bindgen/build/swift-static SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ echo '-- dynamic libraries'
++ SCRATCH/mac3/e99/vb/bindgen/build/swift-test SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ DYLD_LIBRARY_PATH=SCRATCH/mac3/e99/vb/bindgen/build/rust
++ SCRATCH/mac3/e99/vb/bindgen/build/swift-test SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ run_kotlin -Djna.library.path=SCRATCH/mac3/e99/vb/bindgen/build/blood com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin/java --enable-native-access=ALL-UNNAMED -cp SCRATCH/mac3/e99/vb/bindgen/build/kotlin-test.jar:/opt/homebrew/Cellar/kotlin/2.4.21/bin/../libexec/lib/kotlin-stdlib.jar:HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar -Djna.library.path=SCRATCH/mac3/e99/vb/bindgen/build/blood com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
++ run_kotlin -Djna.library.path=SCRATCH/mac3/e99/vb/bindgen/build/rust com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin/java --enable-native-access=ALL-UNNAMED -cp SCRATCH/mac3/e99/vb/bindgen/build/kotlin-test.jar:/opt/homebrew/Cellar/kotlin/2.4.21/bin/../libexec/lib/kotlin-stdlib.jar:HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar -Djna.library.path=SCRATCH/mac3/e99/vb/bindgen/build/rust com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
++ run_kotlin -Djava.library.path=SCRATCH/mac3/e99/vb/bindgen/build/jni -Dvb.test.native=jni com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
++ /opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin/java --enable-native-access=ALL-UNNAMED -cp SCRATCH/mac3/e99/vb/bindgen/build/kotlin-test.jar:/opt/homebrew/Cellar/kotlin/2.4.21/bin/../libexec/lib/kotlin-stdlib.jar:HOME/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar -Djava.library.path=SCRATCH/mac3/e99/vb/bindgen/build/jni -Dvb.test.native=jni com.vulti.blood.MainKt SCRATCH/mac3/e99/vb/bindgen/build/cases.tsv
+Picked up JAVA_TOOL_OPTIONS: -Duser.home=SCRATCH/mac3/e99/home
++ exit 0

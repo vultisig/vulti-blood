@@ -1,0 +1,117 @@
+== mem-new-1.txt (new = branch, old = main)
+20:24  up 3 days, 13:51, 4 users, load averages: 2.40 3.82 4.84
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 22.6 | 22.6 | 22.6 | rss 54.2 |
+| unlocked | 22.8 | 22.8 | 22.8 | rss 55.3 |
+| the first reconcile, its answer held | 106.1 | 155.1 | 106.1 | rss 198.8 |
+| the list's index | 109.5 | 109.5 | 109.5 | rss 202.4 |
+| at rest: the answer let go | 109.5 | 109.5 | 109.5 | rss 202.4 |
+| a reconcile again, its answer let go | 162.5 | 162.5 | 162.5 | rss 256.8 |
+| locked: the session ended | 161.0 | 163.7 | 161.0 | rss 258.0 |
+| the log and the vault ended | 30.2 | 161.0 | 30.2 | rss 171.8 |
+== mem-new-2.txt (new = branch, old = main)
+20:24  up 3 days, 13:52, 4 users, load averages: 3.19 3.91 4.85
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 22.6 | 22.6 | 22.6 | rss 54.2 |
+| unlocked | 22.8 | 22.8 | 22.8 | rss 55.3 |
+| the first reconcile, its answer held | 105.1 | 155.7 | 105.1 | rss 198.7 |
+| the list's index | 109.1 | 109.1 | 109.1 | rss 202.8 |
+| at rest: the answer let go | 109.1 | 109.1 | 109.1 | rss 202.8 |
+| a reconcile again, its answer let go | 160.1 | 160.1 | 160.1 | rss 255.3 |
+| locked: the session ended | 158.9 | 161.7 | 158.9 | rss 256.9 |
+| the log and the vault ended | 30.1 | 158.9 | 30.1 | rss 170.7 |
+== mem-new-3.txt (new = branch, old = main)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.23 3.88 4.82
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 22.6 | 22.6 | 22.6 | rss 54.2 |
+| unlocked | 22.8 | 22.8 | 22.8 | rss 55.3 |
+| the first reconcile, its answer held | 105.5 | 155.3 | 105.5 | rss 198.3 |
+| the list's index | 109.2 | 109.2 | 109.2 | rss 202.2 |
+| at rest: the answer let go | 109.2 | 109.2 | 109.2 | rss 202.2 |
+| a reconcile again, its answer let go | 161.5 | 161.5 | 161.5 | rss 256.0 |
+| locked: the session ended | 160.3 | 163.0 | 160.3 | rss 257.5 |
+| the log and the vault ended | 30.0 | 160.3 | 30.0 | rss 171.3 |
+== mem-old-1.txt (new = branch, old = main)
+20:24  up 3 days, 13:51, 4 users, load averages: 2.36 3.79 4.82
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 44.9 | 44.9 | 44.9 | rss 76.5 |
+| unlocked | 45.0 | 45.0 | 45.0 | rss 77.5 |
+| the first reconcile, its answer held | 135.8 | 211.6 | 135.8 | rss 254.7 |
+| the list's index | 139.0 | 139.0 | 139.0 | rss 258.1 |
+| at rest: the answer let go | 139.0 | 139.0 | 139.0 | rss 258.1 |
+| a reconcile again, its answer let go | 213.8 | 214.8 | 213.8 | rss 335.7 |
+| locked: the session ended | 211.7 | 215.0 | 211.7 | rss 336.9 |
+| the log and the vault ended | 43.8 | 211.7 | 43.8 | rss 227.9 |
+== mem-old-2.txt (new = branch, old = main)
+20:24  up 3 days, 13:52, 4 users, load averages: 3.19 3.91 4.85
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 44.9 | 44.9 | 44.9 | rss 76.5 |
+| unlocked | 45.0 | 45.0 | 45.0 | rss 77.5 |
+| the first reconcile, its answer held | 135.8 | 211.6 | 135.8 | rss 254.7 |
+| the list's index | 139.0 | 139.0 | 139.0 | rss 258.1 |
+| at rest: the answer let go | 139.0 | 139.0 | 139.0 | rss 258.1 |
+| a reconcile again, its answer let go | 213.7 | 214.7 | 213.7 | rss 335.7 |
+| locked: the session ended | 211.6 | 214.9 | 211.6 | rss 336.9 |
+| the log and the vault ended | 43.7 | 211.6 | 43.7 | rss 227.8 |
+== mem-old-3.txt (new = branch, old = main)
+20:25  up 3 days, 13:52, 4 users, load averages: 3.53 3.93 4.83
+| blood, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 44.9 | 44.9 | 44.9 | rss 76.5 |
+| unlocked | 45.0 | 45.0 | 45.0 | rss 77.5 |
+| the first reconcile, its answer held | 135.3 | 211.8 | 135.3 | rss 254.7 |
+| the list's index | 138.9 | 138.9 | 138.9 | rss 258.5 |
+| at rest: the answer let go | 138.9 | 138.9 | 138.9 | rss 258.5 |
+| a reconcile again, its answer let go | 214.1 | 215.0 | 214.1 | rss 336.5 |
+| locked: the session ended | 212.0 | 215.4 | 212.0 | rss 337.8 |
+| the log and the vault ended | 43.7 | 212.0 | 43.7 | rss 228.8 |
+== mem-rust-1.txt (new = branch, old = main)
+20:24  up 3 days, 13:51, 4 users, load averages: 2.27 3.84 4.86
+| rust, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 63.5 | 63.5 | 63.5 | rss 94.6 |
+| unlocked | 63.7 | 63.7 | 63.7 | rss 95.7 |
+| the first reconcile, its answer held | 119.7 | 192.5 | 119.7 | rss 204.8 |
+| the list's index | 121.2 | 121.2 | 121.2 | rss 206.3 |
+| at rest: the answer let go | 121.2 | 121.2 | 121.2 | rss 206.3 |
+| a reconcile again, its answer let go | 178.8 | 178.8 | 178.8 | rss 264.0 |
+| locked: the session ended | 178.8 | 178.8 | 178.8 | rss 264.0 |
+| the log and the vault ended | 34.6 | 178.8 | 34.6 | rss 192.9 |
+== mem-rust-2.txt (new = branch, old = main)
+20:24  up 3 days, 13:51, 4 users, load averages: 2.36 3.79 4.82
+| rust, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 63.5 | 63.5 | 63.5 | rss 94.6 |
+| unlocked | 63.7 | 63.7 | 63.7 | rss 95.7 |
+| the first reconcile, its answer held | 120.5 | 193.0 | 120.5 | rss 205.6 |
+| the list's index | 122.0 | 122.0 | 122.0 | rss 207.2 |
+| at rest: the answer let go | 122.0 | 122.0 | 122.0 | rss 207.2 |
+| a reconcile again, its answer let go | 179.5 | 179.5 | 179.5 | rss 264.7 |
+| locked: the session ended | 179.5 | 179.5 | 179.5 | rss 264.7 |
+| the log and the vault ended | 35.2 | 179.5 | 35.2 | rss 193.6 |
+== mem-rust-3.txt (new = branch, old = main)
+20:24  up 3 days, 13:52, 4 users, load averages: 3.01 3.86 4.82
+| rust, MB more than at the start | now | the most in this step | now, with free memory given back (TRIM=1) |
+|---|--:|--:|--:|
+| start: the slot's bytes are in memory | 0.0 | 0.0 | 0.0 | rss 30.7 |
+| the log read | 63.5 | 63.5 | 63.5 | rss 94.6 |
+| unlocked | 63.7 | 63.7 | 63.7 | rss 95.7 |
+| the first reconcile, its answer held | 120.1 | 193.0 | 120.1 | rss 205.2 |
+| the list's index | 121.6 | 121.6 | 121.6 | rss 206.8 |
+| at rest: the answer let go | 121.6 | 121.6 | 121.6 | rss 206.8 |
+| a reconcile again, its answer let go | 179.8 | 179.8 | 179.8 | rss 265.0 |
+| locked: the session ended | 179.8 | 179.8 | 179.8 | rss 265.0 |
+| the log and the vault ended | 35.5 | 179.8 | 35.5 | rss 193.9 |

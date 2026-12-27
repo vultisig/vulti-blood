@@ -57,9 +57,6 @@ pub enum Msg {
     Page { page: Page }
     Retire { id: str }
     ChangeOn { id: str }
-    /// Which agent is to change the passwords; and what to say to it, copied.
-    Agent { which: u64 }
-    CopyPrompt
     // An item's form.
     /// A secret key's kind: one of its types, or SSH key.
     Tab { name: str }
@@ -245,8 +242,6 @@ pub struct State {
     scan_note: str = ""
     scan_turn: u64 = 0
     typing: Option<u64> = .None
-    /// Password health's agent (core/agent_words.blood).
-    agent: u64 = 0
     /// Get is pressed; and which press it is.
     pressing: bool = false
     press: u64 = 0
@@ -370,13 +365,6 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         }
         .Retire { id } => s.todo.push(.Items { work: .Retire { id } }),
         .ChangeOn { id } => s.todo.push(.Items { work: .OpenSite { id } }),
-        .Agent { which } => { s.items.agent = which; if s.copied == "agent/prompt" { s.copied = "" } }
-        .CopyPrompt => {
-            s.todo.push(.CopyPlain { text: app.agent_words.prompt(s.items.agent, s.helper) })
-            s.copied = "agent/prompt"
-            s.copies += 1
-            c.after(std.time.Duration { ns: 2000000000 }, .CopiedOver { n: s.copies })
-        }
         .Tab { name } => app.pick_tab(mut s, name),
         .Date { at } => app.open_date(mut s, at),
         .Turn { at, part, up } => app.turn_date(mut s, at, part, up),

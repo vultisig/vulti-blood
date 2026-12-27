@@ -1,0 +1,229 @@
+/// One connection to a relay, from its first byte on: the WebSocket's upgrade, the login, then QUIC packets both ways. It does no
+/// I/O: what the socket brought goes into `receive`, and `tx` collects what goes out, by TLS where the URL says https.
+///
+/// The relay learns who talks to whom and when. It can drop, delay or make up packets; QUIC notices.
+namespace iroh_relay
+
+@derive(Eq, Show)
+pub enum Error {
+    /// It doesn't speak iroh's relay protocol, in any version we know.
+    NotARelay
+    /// It said no to the upgrade. 426 means that it knows none of our versions.
+    Refused { status: u64 }
+    /// It said no to our id.
+    Denied { why: str }
+    /// It broke the rules of the WebSocket or of the relay's frames.
+    BadFrame
+    /// It closed the connection.
+    Closed
+}
+
+pub enum Event {
+    /// Logged in: `send` works from here on.
+    Up { version: Version }
+    /// QUIC packets from the endpoint `from`, each `segment` bytes long but the last, or a single one if that is 0. Never empty.
+    Packets { from: [u8; 32], ecn: u8, segment: u64, bytes: Vec<u8> }
+    /// An endpoint that sent us something has left the relay.
+    Gone { id: [u8; 32] }
+    Pong { data: [u8; 8] }
+    /// Something other than well, in the relay's own words (version 1).
+    Unwell { text: str }
+    /// The relay will hang up. Come back after `wait_ms`, and keep trying for `try_ms`.
+    Restarting { wait_ms: u32, try_ms: u32 }
+    /// All is well again.
+    Healthy
+    /// Another connection took our id over: nothing comes here any more.
+    Replaced
+    /// Packets were dropped because we send too fast.
+    TooFast
+}
+
+@derive(Copy, Eq, Show)
+priv enum Phase { Upgrade, Login { version: Version }, Up, Over }
+
+pub linear struct Client {
+    priv phase: Phase
+    priv url: RelayUrl
+    priv key: std.crypto.Secret<[u8; 32]>
+    priv id: [u8; 32]
+    priv nonce: str
+    priv masks: Masks
+    priv rx: std.bytes.Bytes
+    /// The pieces of a message that came in several.
+    priv message: std.bytes.Bytes
+    priv in_pieces: bool
+}
+
+/// `key` is the endpoint's Ed25519 private key: the caller wipes its own copy. `seed` is 32 random bytes for this alone.
+pub fn Client.new(url: RelayUrl, key: [u8; 32], seed: [u8; 32]) -> Client {
+    let nonce: [u8; 16] = [0; 16]
+    let masks: [u8; 32] = [0; 32]
+    let both = std.hash.blake3_keyed(seed, "nonce")
+    let _ = std.slice.copy_bytes(mut nonce, both[..16])
+    masks = std.hash.blake3_keyed(seed, "masks")
+    Client {
+        phase: .Upgrade, url: url.clone(), key: std.crypto.Secret.new(key), id: std.crypto.ed25519_public(key),
+        nonce: std.enc.base64_str(nonce, .Standard), masks: Masks { key: masks },
+        rx: std.bytes.Bytes.new(), message: std.bytes.Bytes.new(), in_pieces: false,
+    }
+}
+
+pub fn Client.close(move c: Client) {
+    let Client { key, .. } = c
+    key.wipe()
+}
+
+pub fn Client.id(c: Client) -> [u8; 32] { c.id }
+
+pub fn Client.is_up(c: Client) -> bool { c.phase is .Up }
+
+/// What TLS exports for the login: 32 bytes for this label, with the client's id as the context.
+pub const LOGIN_LABEL: str = "iroh-relay handshake v1"
+
+/// Appends the request. Nothing else may be sent until the relay answers.
+///
+/// `exported` is what TLS exports for `LOGIN_LABEL` and `Client.id`, `.None` without TLS. The request then has the login already: a
+/// signature of the first half, and the second half, by which the relay sees that both have the same (iroh-relay, `handshake.rs`).
+/// A relay that can't use it sends its challenge as always, and is answered.
+pub fn Client.start(c: Client, mut tx: std.bytes.Bytes, exported: Option<[u8; 32]> = .None) {
+    let .Some(both) = exported else { return push_upgrade(c.url, c.nonce, "", mut tx) }
+    // Postcard: the id as it is, the signature after its length, the rest as it is.
+    let login = std.bytes.Bytes.with_capacity(113)
+    login.push_bytes(c.id)
+    login.push_byte(64)
+    login.push_bytes(c.key.ed25519_sign_bytes(both[..16]))
+    login.push_bytes(both[16..])
+    push_upgrade(c.url, c.nonce, std.enc.base64_str(login.view_of(), .UrlNoPad), mut tx)
+}
+
+/// Takes in what came, cut anywhere. After an error the connection is over.
+pub fn Client.receive(mut c: Client, data: [u8], mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    if c.phase is .Over { fail .Closed }
+    c.rx.push_bytes(data)
+    try { read_all(mut c, mut tx, mut events)? } catch {
+        e => {
+            c.phase = .Over
+            c.rx.clear()
+            c.message.clear()
+            fail e
+        }
+    }
+}
+
+priv fn read_all(mut c: Client, mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    if c.phase is .Upgrade {
+        let end = std.bytes.find(c.rx.view_of(), 0, c.rx.len(), "\r\n\r\n")
+        if end == c.rx.len() {
+            if c.rx.len() > MAX_HEAD { fail .NotARelay }
+            return
+        }
+        if end > MAX_HEAD { fail .NotARelay }
+        let version = read_upgrade(c.rx.view_of()[..end], c.nonce)?
+        c.rx.consume(end + 4)
+        c.phase = .Login { version }
+    }
+    while next_part(c.rx.view_of())? is .Some(part) {
+        take_part(mut c, part, mut tx, mut events)?
+        c.rx.consume(part.end)
+    }
+}
+
+priv fn take_part(mut c: Client, part: Part, mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    match part.opcode {
+        PING => {
+            let copy = std.slice.to_vec(c.rx.view_of()[part.at..part.end])
+            put(mut c.masks, PONG, copy.view_of(), mut tx)
+        }
+        PONG => {}
+        CLOSE => fail .Closed
+        TEXT => fail .BadFrame
+        opcode => {
+            if (opcode == MORE) != c.in_pieces { fail .BadFrame }
+            if part.fin && !c.in_pieces {
+                // Most come whole, and are read where they are.
+                let whole = std.slice.to_vec(c.rx.view_of()[part.at..part.end])
+                return take_message(mut c, move whole, mut tx, mut events)?
+            }
+            if c.message.len() + (part.end - part.at) > MAX_PAYLOAD { fail .BadFrame }
+            c.message.push_bytes(c.rx.view_of()[part.at..part.end])
+            c.in_pieces = !part.fin
+            if part.fin {
+                let whole = std.mem.replace(mut c.message, std.bytes.Bytes.new()).into_vec()
+                take_message(mut c, move whole, mut tx, mut events)?
+            }
+        }
+    }
+}
+
+priv fn take_message(mut c: Client, move message: Vec<u8>, mut tx: std.bytes.Bytes, mut events: Vec<Event>) fails { Error } {
+    let frame = read_frame(message.view_of()) catch { BadFrame {} => fail .BadFrame }
+    let is_up = c.phase is .Up
+    match frame {
+        .Challenge(challenge) => {
+            let .Login { version } = c.phase else { fail .BadFrame }
+            let bound: Option<str> = if version is .V3 { .Some(c.url.canonical()) } else { .None }
+            let signature = c.key.ed25519_sign_bytes(login_text(challenge, bound))
+            let answer = std.bytes.Bytes.with_capacity(98)
+            push_login(c.id, signature, mut answer)
+            put(mut c.masks, BINARY, answer.view_of(), mut tx)
+        }
+        .Confirmed => {
+            let .Login { version } = c.phase else { fail .BadFrame }
+            c.phase = .Up
+            events.push(.Up { version })
+        }
+        .Denied { why } => fail if is_up { Error.BadFrame } else { Error.Denied { why: why.clone() } }
+        // Nothing else comes before the relay has let us in.
+        _ if !is_up => fail .BadFrame
+        .Packets { from, ecn, segment, at } => {
+            if at < message.len() {
+                message.drop_front(at)
+                events.push(.Packets { from, ecn, segment, bytes: message })
+            }
+        }
+        .Gone(id) => events.push(.Gone { id })
+        .Ping(data) => {
+            let answer = std.bytes.Bytes.with_capacity(9)
+            push_eight(10, data, mut answer)
+            put(mut c.masks, BINARY, answer.view_of(), mut tx)
+        }
+        .Pong(data) => events.push(.Pong { data })
+        .Health { text } => events.push(if text.is_empty() { .Healthy } else { .Unwell { text: text.clone() } })
+        .Restarting { wait_ms, try_ms } => events.push(.Restarting { wait_ms, try_ms })
+        .Status { code } => match code {
+            0 => events.push(.Healthy)
+            1 => events.push(.Replaced)
+            2 => events.push(.TooFast)
+            _ => {}
+        }
+    }
+}
+
+/// Appends a whole message.
+priv fn put(mut masks: Masks, opcode: u8, payload: [u8], mut tx: std.bytes.Bytes) {
+    let mask = next_mask(mut masks)
+    push_part_head(opcode, payload.len(), mask, mut tx)
+    let start = tx.len()
+    tx.push_bytes(payload)
+    mask_from(mut tx, start, mask)
+}
+
+/// Appends one QUIC packet for the endpoint `to`. False if it isn't sent: we aren't logged in, or it is empty or over `MAX_PACKET`.
+pub fn Client.send(mut c: Client, to: [u8; 32], packet: [u8], mut tx: std.bytes.Bytes, ecn: u8 = 0) -> bool {
+    if !(c.phase is .Up) || packet.is_empty() || packet.len() > MAX_PACKET { return false }
+    let mask = next_mask(mut c.masks)
+    push_part_head(BINARY, PACKET_HEAD + packet.len(), mask, mut tx)
+    let start = tx.len()
+    push_packet_head(to, ecn & 3, mut tx)
+    tx.push_bytes(packet)
+    mask_from(mut tx, start, mask)
+    true
+}
+
+/// Asks the relay for a `Pong` with `data`. iroh does so every 15 seconds.
+pub fn Client.ping(mut c: Client, data: [u8; 8], mut tx: std.bytes.Bytes) {
+    if !(c.phase is .Up) { return }
+    let message = std.bytes.Bytes.with_capacity(9)
+    push_eight(9, data, mut message)
+    put(mut c.masks, BINARY, message.view_of(), mut tx)
+}

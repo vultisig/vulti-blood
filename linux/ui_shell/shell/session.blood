@@ -21,9 +21,9 @@ pub fn meaning(m: dbus.wire.Message, mine: str) -> Option<Event> {
 }
 
 /// This session's place at logind: by XDG_SESSION_ID, else the one it finds for the caller, else by this process.
-fn own(mut b: dbus.bus.Bus) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } {
+fn own(mut b: dbus.bus.Bus, login: str) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
     let ways: Vec<dbus.wire.Message> = []
-    if std.sys.Env.var("XDG_SESSION_ID") is .Some(id) { if !id.is_empty() { ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSession", [dbus.wire.text(id)])) } }
+    if !login.is_empty() { ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSession", [dbus.wire.text(login)])) }
     ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSession", [dbus.wire.text("auto")]))
     ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSessionByPID", [.U32 { v: std.os.current_pid() }]))
     for w in move ways { match move try b.call(move w, 3000) { .Ok(r) => if r.at(0) is .Some(v) { return v.text() }, .Err(_) => () } }
@@ -31,12 +31,12 @@ fn own(mut b: dbus.bus.Bus) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clo
 }
 
 /// Ears on a bus. None where there is no such bus.
-pub fn listen(w: linux_shell.ask.Which) -> Option<(dbus.bus.Bus, str)> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Env } {
-    let b = linux_shell.ask.bus(w)?
+pub fn listen(at: linux_shell.ask.Buses, w: linux_shell.ask.Which) -> Option<(dbus.bus.Bus, str)> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let b = linux_shell.ask.bus(at, w)?
     let mine: str = ""
     let ok = try {
         if w == .System {
-            mine = own(mut b)
+            mine = own(mut b, at.login)
             b.listen("type='signal',sender='$LOGIN',interface='$LOGIN.Manager',member='PrepareForSleep'")?
             if !mine.is_empty() { b.listen("type='signal',sender='$LOGIN',path='$mine'")? }
         } else { for i in ["org.freedesktop.ScreenSaver", "org.gnome.ScreenSaver"] { b.listen("type='signal',interface='$i',member='ActiveChanged'")? } }

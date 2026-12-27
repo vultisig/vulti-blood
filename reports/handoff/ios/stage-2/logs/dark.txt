@@ -1,0 +1,26 @@
+wait 1500
+shot 1-home
+press Unlock
+until Choose your key
+shot 2-key
+choose Picture.png
+until Open
+press Vault name
+type phone one
+shot 3-name
+press Open
+until amber.example, lamp
+shot 4-list
+press amber.example, lamp
+until Copy password
+shot 5-login
+back
+wait 600
+touch 372 104
+wait 900
+shot 6-settings
+back
+wait 600
+press Add
+wait 600
+shot 7-add

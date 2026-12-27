@@ -1,0 +1,20 @@
+--- main.m (first-screen-1 stand-in host)
++++ main.m (opt-1: Metal begun early)
+@@ -2,6 +2,8 @@
+ // The iOS 27 SDK refuses to launch an app without the UIScene life cycle, so the window is made by a scene delegate.
+ #import <UIKit/UIKit.h>
+ #import "BloodViewController.h"
++#include <stdlib.h>
++void ui_metal_begin_early(void); // pkg/ui/mac/ui_abi.h
+ 
+ @interface AppScene : UIResponder <UIWindowSceneDelegate>
+ @property(nonatomic) UIWindow *window;
+@@ -39,5 +41,8 @@
+ }
+ @end
+ int main(int argc, char **argv) {
++    // OPT-1 PROPOSAL: Metal device, shader library and first pipelines on another thread while UIKit starts.
++    setenv("BLOOD_UI_METAL_EARLY", "1", 1);
++    ui_metal_begin_early();
+     @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class)); }
+ }

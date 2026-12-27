@@ -9,6 +9,7 @@ if [ ! -d "$W/app" ] || [ -z "${KEEP:-}" ]; then "$here/../blood/ui_app/workspac
 rm -rf "$W/page" "$W/app/web"
 cp -R "$here/blood/page" "$W/page"
 cp -R "$here/blood/web" "$W/app/web"
+cp "$here"/blood/shell/*.blood "$W/shell/ui_shell/"
 python3 - "$W" <<'P'
 import sys
 from pathlib import Path

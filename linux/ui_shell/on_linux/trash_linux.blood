@@ -1,0 +1,53 @@
+// The Trash of the XDG desktops (Trash specification 1.0): the file goes to `files`, and a note of where it was to `info`. In the person's own
+// Trash alone; a file of another disk, which cannot be moved there without a copy of it staying behind, is not taken: the person is told that it is there still.
+namespace app.trash_linux
+
+/// The path as the note has it: each byte but letters, digits and -_.~/ as %XX.
+pub fn escaped(path: str) -> str {
+    let b = std.bytes.Bytes.new()
+    for x in std.bytes.of_str(path) {
+        if (x >= 'a' && x <= 'z') || (x >= 'A' && x <= 'Z') || (x >= '0' && x <= '9') || x == '-' || x == '_' || x == '.' || x == '~' || x == '/' { b.push_byte(x) }
+        else { b.push_byte('%'); b.push_hex(x.to_u64(), 2, .Upper) }
+    }
+    b.to_str() ?? ""
+}
+fn two(n: i64) -> str { let t = "${n + 100}"; t[1..].clone() }
+/// "2026-12-27T17:05:09", of the seconds of a clock on the wall here.
+pub fn stamp(s: i64) -> str {
+    let (days, t) = (s / 86400, s % 86400)
+    // Howard Hinnant's days to a date.
+    let z = days + 719468
+    let era = z / 146097
+    let doe = z % 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
+    "$y-${two(m)}-${two(doy - (153 * mp + 2) / 5 + 1)}T${two(t / 3600)}:${two(t / 60 % 60)}:${two(t % 60)}"
+}
+
+/// `data`: $XDG_DATA_HOME.
+pub fn put(data: str, path: str) -> bool needs { std.sys.Fs, std.os.Libc, std.sys.Clock } {
+    if !path.starts_with("/") || !data.starts_with("/") { return false }
+    let (files, info) = ("$data/Trash/files", "$data/Trash/info")
+    let name = path[(path.rfind("/") ?? 0) + 1..].clone()
+    let now = std.sys.Clock.wall()
+    let note = "[Trash Info]\nPath=${escaped(path)}\nDeletionDate=${stamp(now.ns / 1000000000 + app.host_linux.offset(now.ns / 1000000000))}\n"
+    try {
+        std.sys.Fs.make_dir_all(files)?
+        std.sys.Fs.make_dir_all(info)?
+        for n in 0u64..1000 {
+            let to = if n == 0 { name.clone() } else { "$name.$n" }
+            // The note is made first and by one program alone: that is what takes the name.
+            let fd = match move try std.os.open("$info/$to.trashinfo", std.os.O_WRONLY | std.os.O_CREAT | std.os.O_EXCL, 384) { .Ok(f) => f, .Err(e) => { if e.code == std.os.EEXIST { continue }; return false } }
+            let ok = try { std.os.write_all(fd, std.bytes.of_str(note))?; true } catch { _ => false }
+            std.os.close_quiet(move fd)
+            let clear = try { !std.sys.Fs.exists("$files/$to")? } catch { _ => false }
+            if ok && clear && try { std.os.rename(path, "$files/$to")?; true } catch { _ => false } { return true }
+            std.os.unlink_quiet("$info/$to.trashinfo")
+            if clear { return false }
+        }
+        false
+    } catch { _ => false }
+}

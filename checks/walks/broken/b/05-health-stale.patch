@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
+index 37c6e85f..71e51f3a 100644
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -201,7 +201,7 @@ fn kept_number(key: str) -> Option<u64> needs { app.host.Host } {
+ // ------------------------------------------------------------------ health
+ 
+ /// Whether the report is of the vault's entries as they are.
+-fn App.report_is_new(s: App) -> bool { s.health.is_some() && s.items.report_of == s.open.contents.list }
++fn App.report_is_new(s: App) -> bool { s.health.is_some() }
+ 
+ /// The report is asked for whenever the entries changed: beside the window, one at a time.
+ /// In a turn of its own: with ten thousand logins their copy alone takes two milliseconds, as the list does before it.

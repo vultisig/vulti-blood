@@ -1,0 +1,612 @@
+/// Everything a server does on one socket: many connections, and the packets that belong to none.
+///
+/// Drive it like a `Connection`:
+///
+/// 1. Pass datagrams that arrived to `receive`.
+/// 2. When `deadline` has come, call `expire`.
+/// 3. Take what `event` returns. `with` gives access to the connection it is about.
+/// 4. Call `transmit`, send the batch, and say how much of it went with `sent`, until `transmit` returns
+///    false. If the socket was blocked, call `sent` with 0 before trying again.
+///
+/// **Cost.** Only connections that something happened to are looked at. The others have a place in
+/// `Timers` and two in the table of connection IDs, however many there are.
+///
+/// **Turns.** Connections with something to send stand in line, and each adds up to `DATAGRAMS_PER_TURN`
+/// at a time, or more if it is alone. So do those with events, for one event.
+///
+/// **Strangers.** What someone can do who never completes a handshake:
+///
+/// - Take up half of the connections that may be in the handshake, `ServerConfig.max_handshakes`. From then
+///   on first packets are answered with a Retry, and only a client that comes back with its token gets one of
+///   the others. So whoever forges addresses has no more than half of that many handshakes begun in each
+///   `handshake_timeout`, and those are all the keys and signatures there are to compute.
+/// - Do so in the name of someone else, whose first packets are then answered with a Retry even while there is
+///   room. That is all: nobody is turned away for what a forger sends.
+/// - With an address of their own, take up most of `ServerConfig.max_handshakes_per_address` of those others. So
+///   with the defaults it takes 9 addresses to have them all. Past the limit first packets are dropped, unread but
+///   for the header and token.
+/// - Have a token opened, or made, for each datagram of 1200 bytes. That leaves nothing either.
+/// - Have us try an Initial that turns out not to be one. That takes half of the keys, to try it with, and leaves
+///   nothing.
+/// - Have each of those send three times what it received, and then nothing.
+/// - Have up to `MAX_LOOSE` short answers wait to be sent, none longer than what it answers.
+/// - On a server that runs on several cores, have datagrams go from one part to another. A made-up connection ID
+///   does that with a chance of one in 256 for each other part, and one that it got from a connection of its own
+///   always, from an address that leads elsewhere. That takes two copies and a hash for each, and never more than
+///   `MAX_STRAYS` datagrams or `MAX_STRAY_BYTES` at a time. More are dropped, and with them perhaps those of
+///   clients whose address has changed, who send them again.
+///
+/// The work is split up by file: `endpoint_receive`, `endpoint_send`, `endpoint_stray`, which is about servers of
+/// several parts, and `endpoint_address`, which counts what each address has.
+namespace bquic
+
+/// The name of a connection of an `Endpoint`. It is never used for another.
+@derive(Copy, Eq, Hash)
+pub struct ConnId {
+    priv slot: u64
+    /// Which of the connections of the endpoint it is, counting from 1.
+    priv serial: u64
+}
+
+impl std.Show for ConnId { fn show(x: Self, mut s: str) { s.push("connection ${x.serial}") } }
+
+/// A place for a connection.
+priv linear struct Slot {
+    /// One or none. That is what lets it be changed in place.
+    priv connection: Vec<Connection>
+    priv serial: u64 = 0
+    /// What it has of `Endpoint.growth_left`.
+    priv growth: u64 = 0
+    /// Its handshake isn't complete, so it counts towards `max_handshakes` and isn't spoken of.
+    priv is_new: bool = false
+    /// Where its client was at first, and whether it has shown that it was there.
+    priv origin: Origin = Origin { bytes: [0; 16] }
+    priv is_proven: bool = false
+    /// It got through the handshake, but its address had no connection left.
+    priv is_refused: bool = false
+    /// Whether the slot is in these lines, which may outlast the connection.
+    priv is_sending: bool = false
+    priv is_speaking: bool = false
+    priv is_done: bool = false
+    /// While `receive` sorts what arrived: where in `Endpoint.arrived` the last is for this one.
+    priv last_arrived: Option<u64> = .None
+}
+
+/// What an endpoint derives from its seed.
+priv struct EndpointKeys {
+    /// For connection IDs, the seeds of connections and the noise in a Stateless Reset.
+    /// VULTI: not the seeds with raw public keys. Those are `Endpoint.random`.
+    priv making: [u8; 32] = [0; 32]
+    /// For Stateless Reset tokens (RFC 9000 section 10.3.2).
+    priv resets: [u8; 32] = [0; 32]
+    /// For the tokens in Retry packets (RFC 9000 section 8.1.4).
+    priv retries: [u8; 32] = [0; 32]
+    /// For what connection IDs say of the part that made them: see `endpoint_stray`.
+    priv cores: [u8; 16] = [0; 16]
+    /// For the tags of Retry packets, which everybody knows (RFC 9001 section 5.8).
+    priv retry_tags: std.crypto.AesGcmKey = expand_retry_key()
+}
+
+/// A run of datagrams in a batch.
+@derive(Copy)
+priv struct Run {
+    /// `.None` if they belong to no connection.
+    priv of: Option<ConnId>
+    priv count: u64
+}
+
+/// The server side of any number of connections. The compiler refuses to copy or drop one: `wipe` is the
+/// only way to be rid of it.
+pub linear struct Endpoint {
+    priv tls: bquic.tls.SharedServerConfig
+    /// For every connection, but for its IDs and reset token.
+    priv parameters: bquic.tls.TransportParameters
+    priv limits: Limits
+    priv max_datagram: u64
+    priv handshake_timeout: std.time.Duration
+    priv max_connections: u64
+    priv max_handshakes: u64
+    priv max_handshakes_per_address: u64
+    priv max_connections_per_address: Option<u64>
+    priv retry: RetryPolicy
+    /// How many Retry packets were made.
+    priv retries: u64 = 0
+    /// How often a client was turned away for what its address has already.
+    priv turned_away: u64 = 0
+    /// How much the windows and send buffers of all connections may still grow.
+    priv growth_left: u64
+    priv keys: EndpointKeys
+    /// How many things were made with `EndpointKeys.making`.
+    priv made: u64 = 0
+    priv is_accepting: bool = true
+    /// Which part of a server it is, and how many parts there are: see `Endpoint.split`.
+    priv core: u64
+    priv cores: u64
+
+    priv slots: Vec<Slot>
+    priv free: Vec<u64> = []
+    /// How many connections there have been.
+    priv begun: u64 = 0
+    /// Slots by the connection ID we gave, and by the one the client made up, which it uses at first.
+    /// Both stay until late packets can no longer be mistaken for new ones.
+    priv routes: std.SecureMap<bquic.tls.ConnectionId, u64>
+    /// What all parts of the server count together.
+    priv places: Places
+    priv timers: Timers = Timers {}
+    /// Slots with something to send, with events, and with a connection that is over.
+    priv sending: Queue<u64> = Queue {}
+    priv speaking: Queue<u64> = Queue {}
+    priv done: Vec<u64> = []
+    /// Datagrams that belong to no connection.
+    priv loose: Batch
+    /// Whose datagrams the batch holds that `transmit` filled.
+    priv runs: Vec<Run> = []
+    /// For `receive`: which slot each datagram is for, and those of one slot.
+    priv arrived: Vec<Arrived> = []
+    /// Where in `arrived` the first is for each slot that has any.
+    priv firsts: Vec<u64> = []
+    priv group: Batch
+    /// A copy of a stranger's datagram, to see whether it can be opened.
+    priv trial: Batch
+    /// Datagrams for other parts, and which part each is for.
+    priv strays: Batch
+    priv stray_cores: Vec<u64> = []
+    /// Lent to the connection that reads or builds packets, so that the others don't each need one.
+    priv lent: LentBuffers = LentBuffers {}
+    /// VULTI: random bytes from the system, taken from the end and zeroed as they go.
+    priv random: Vec<u8> = []
+}
+
+/// The most parts that `Endpoint.split` makes.
+pub const MAX_CORES: u64 = 256
+
+/// One of the endpoints that `Endpoint.split` makes, before it is started. It can go to another thread, through a
+/// `std.sync.Channel`, which an `Endpoint` can't. The compiler refuses to copy or drop one: `start` or `release` it.
+pub linear struct EndpointPart {
+    priv tls: bquic.tls.SharedServerConfig
+    priv parameters: bquic.tls.TransportParameters
+    priv limits: Limits
+    priv max_datagram: u64
+    priv handshake_timeout: std.time.Duration
+    priv max_connections: u64
+    priv max_handshakes: u64
+    priv max_handshakes_per_address: u64
+    priv max_connections_per_address: Option<u64>
+    priv retry: RetryPolicy
+    priv places: Places
+    /// Its share of `ServerConfig.max_growth`.
+    priv growth: u64
+    /// The same for all parts.
+    priv seed: [u8; 32]
+    /// Which part it is, counting from 0, and how many there are.
+    priv core: u64 = 0
+    priv cores: u64 = 1
+}
+
+/// Starts a server without any connections.
+///
+/// `seed` must be 32 bytes from a cryptographic random source, never used again.
+pub fn Endpoint.new(move config: ServerConfig, seed: [u8; 32]) -> Endpoint fails { BadServerConfig } { first_part(move config, seed)?.start() }
+
+/// Makes one server of `cores` endpoints, from 1 to `MAX_CORES`, each for a thread of its own. They accept each other's
+/// Retry tokens and session tickets, and each has its own copy of the private keys, so that none waits while another signs.
+///
+/// If the parts share a port, a client whose address changes can reach another part than before. So call
+/// `Endpoint.stray` after `receive`, and give what it has to the part that it names.
+///
+/// The limits in `config` are for all of them together. They share one count of connections, and divide `max_growth`.
+///
+/// `seed` is as for `Endpoint.new`.
+pub fn Endpoint.split(move config: ServerConfig, seed: [u8; 32], cores: u64) -> Vec<EndpointPart> fails { BadServerConfig } {
+    // This also wipes the private keys if it fails.
+    let first = first_part(move config, seed)?
+    if cores == 0 || cores > MAX_CORES {
+        first.release()
+        fail .Cores
+    }
+    let share = first.growth / cores
+    first.cores = cores
+    // With what can't be divided.
+    first.growth -= share * (cores - 1)
+    let parts: Vec<EndpointPart> = Vec.new_linear()
+    parts.push_linear(move first)
+    for core in 1..cores {
+        let next = another_part(parts[0], core, share)
+        parts.push_linear(move next)
+    }
+    parts
+}
+
+priv fn another_part(p: EndpointPart, core: u64, growth: u64) -> EndpointPart {
+    EndpointPart {
+        tls: p.tls.duplicate(),
+        parameters: p.parameters.clone(),
+        limits: p.limits,
+        max_datagram: p.max_datagram,
+        handshake_timeout: p.handshake_timeout,
+        max_connections: p.max_connections,
+        max_handshakes: p.max_handshakes,
+        max_handshakes_per_address: p.max_handshakes_per_address,
+        max_connections_per_address: p.max_connections_per_address,
+        retry: p.retry,
+        places: share_places(p.places),
+        growth,
+        seed: p.seed,
+        core,
+        cores: p.cores,
+    }
+}
+
+/// Checks `config`, and makes the only part of a server. This also wipes the private keys if it fails.
+priv fn first_part(move config: ServerConfig, seed: [u8; 32]) -> EndpointPart fails { BadServerConfig } {
+    let checked: Result<bquic.tls.TransportParameters, BadLimit> = try server_parameters(config)
+    let ServerConfig { identities, alpn, handshake_timeout, limits, max_datagram, max_connections, max_handshakes, max_handshakes_per_address, max_connections_per_address, retry, max_growth, ticket_lifetime, raw_keys, .. } = config
+    let ticket_secret: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut ticket_secret)
+    // The same for all parts.
+    tls.hkdf_expand(.Sha256, seed, "tickets", mut ticket_secret)
+    let tickets: Option<bquic.tls.Tickets> = .None
+    // One that can't be is found in `checked`.
+    if checked.is_ok() && ticket_lifetime.ns > 0 && !raw_keys { tickets = .Some(bquic.tls.Tickets { secret: ticket_secret, lifetime: ticket_lifetime }) }
+    let shared = bquic.tls.ServerConfig { identities, alpn, tickets, raw_keys }.share() catch { fault => fail .Tls(fault) }
+    let parameters = match move checked {
+        .Ok(parameters) => parameters
+        .Err(fault) => {
+            shared.release()
+            fail .Limits(fault)
+        }
+    }
+    let crowd_key: [u8; 16] = [0; 16]
+    tls.hkdf_expand(.Sha256, seed, "crowds", mut crowd_key)
+    EndpointPart {
+        tls: move shared,
+        parameters,
+        limits,
+        max_datagram,
+        handshake_timeout,
+        max_connections,
+        max_handshakes,
+        max_handshakes_per_address,
+        max_connections_per_address,
+        retry,
+        places: new_places(std.crypto.SipKey.from_bytes(crowd_key)),
+        growth: max_growth,
+        seed,
+    }
+}
+
+/// Makes an endpoint without any connections, which stays on this thread.
+pub fn EndpointPart.start(move p: EndpointPart) -> Endpoint {
+    let keys = EndpointKeys {}
+    tls.hkdf_expand(.Sha256, p.seed, "cores", mut keys.cores)
+    tls.hkdf_expand(.Sha256, p.seed, "resets", mut keys.resets)
+    tls.hkdf_expand(.Sha256, p.seed, "retries", mut keys.retries)
+    // No two parts may make the same connection ID or secret.
+    tls.hkdf_expand(.Sha256, p.seed, "making ${p.core}", mut keys.making)
+    let route_key: [u8; 16] = [0; 16]
+    tls.hkdf_expand(.Sha256, p.seed, "routes ${p.core}", mut route_key)
+    std.mem.volatile_zero(mut p.seed)
+    let EndpointPart { tls: shared, parameters, limits, max_datagram, handshake_timeout, max_connections, max_handshakes, max_handshakes_per_address, max_connections_per_address, retry, places, growth, core, cores, .. } = p
+    Endpoint {
+        tls: move shared,
+        parameters,
+        limits,
+        max_datagram,
+        handshake_timeout,
+        max_connections,
+        max_handshakes,
+        max_handshakes_per_address,
+        max_connections_per_address,
+        retry,
+        growth_left: growth,
+        keys,
+        core,
+        cores,
+        slots: Vec.new_linear(),
+        routes: std.SecureMap.with_key(std.crypto.SipKey.from_bytes(route_key)),
+        places: move places,
+        loose: Batch.new(),
+        group: Batch.new(),
+        trial: Batch.new(),
+        strays: Batch.new(),
+    }
+}
+
+/// Zeroes the keys of a part that is never started.
+pub fn EndpointPart.release(move p: EndpointPart) {
+    std.mem.volatile_zero(mut p.seed)
+    let EndpointPart { tls: shared, places, .. } = p
+    release_places(move places)
+    shared.release()
+}
+
+/// A `ServerConfig` that no server can use.
+@derive(Copy, Eq)
+pub enum BadServerConfig {
+    /// Something about the certificates or protocols.
+    Tls { fault: bquic.tls.BadServerConfig }
+    /// A limit or timeout.
+    Limits { fault: BadLimit }
+    /// A server was to have no part, or more than `MAX_CORES`.
+    Cores
+}
+
+impl std.Show for BadServerConfig {
+    fn show(x: Self, mut s: str) {
+        match x {
+            .Tls(fault) => s.push("$fault")
+            .Limits(fault) => s.push("$fault")
+            .Cores => s.push("a server must have 1 to $MAX_CORES cores")
+        }
+    }
+}
+
+/// The next event, and the connection it is about, or `.None` if nothing more has happened. Connections
+/// with events take turns.
+///
+/// A connection is first spoken of with `Connected`, and last with `Closed`. Until the next call here or
+/// to `receive`, `transmit` or `expire`, what it had received can still be read.
+pub fn Endpoint.event(mut e: Endpoint) -> Option<(ConnId, Event)> {
+    sweep(mut e)
+    while next_in_line(mut e.speaking) is .Some(i) {
+        e.slots[i].is_speaking = false
+        if e.slots[i].connection.is_empty() { continue }
+        let event = e.slots[i].connection[0].event()
+        note_events(mut e, i)
+        if event is .Some(event) { return .Some((ConnId { slot: i, serial: e.slots[i].serial }, event.clone())) }
+    }
+    .None
+}
+
+/// Whether `event` may have something to return. That can also come of `transmit`: see `Connection.has_events`.
+pub fn Endpoint.has_events(e: Endpoint) -> bool { queue_len(e.speaking) > 0 }
+
+/// Has `f` do something with a connection. `.None` if it is gone.
+///
+/// `f` is for streams, `disconnect`, `ping` and what else an application does. It must leave `receive`, `transmit`,
+/// `sent`, `expire` and `event` alone, which the endpoint calls itself: it would lose count of datagrams and events.
+pub fn Endpoint.with<R>(mut e: Endpoint, id: ConnId, f: (mut Connection) -> R fails E) -> Option<R> fails E {
+    let i = find_connection(e, id)?
+    defer note_touch(mut e, i)
+    e.slots[i].connection[0].streams.allowance = e.growth_left
+    .Some(f(mut e.slots[i].connection[0])?)
+}
+
+/// Looks at a connection. `.None` if it is gone.
+pub fn Endpoint.connection(e: Endpoint, id: ConnId) -> Option<view Connection> {
+    let i = find_connection(e, id)?
+    .Some(connection_at(e, i))
+}
+
+/// The connections that `event` has spoken of or is about to, and that haven't ended.
+pub fn Endpoint.open_connections(e: Endpoint) -> Vec<ConnId> {
+    let out: Vec<ConnId> = []
+    for i in 0..e.slots.len() {
+        if e.slots[i].connection.is_empty() || e.slots[i].is_new || !(e.slots[i].connection[0].phase is .Open) { continue }
+        out.push(ConnId { slot: i, serial: e.slots[i].serial })
+    }
+    out
+}
+
+/// How many connections there are, counting those in the handshake, and those that have ended until late
+/// packets are dealt with. Of a server in several parts, this is about this one alone.
+pub fn Endpoint.connection_count(e: Endpoint) -> u64 { e.slots.len() - e.free.len() }
+
+/// Whether any new client would now be sent a Retry, to show that it is where it says. See
+/// `ServerConfig.retry`. All parts of a server say the same. If this is false, clients still are whose address has a lot of connections already.
+pub fn Endpoint.wants_retry(e: Endpoint) -> bool { asks_everyone(e, taken_places(e.places)) }
+
+priv fn asks_everyone(e: Endpoint, taken: Taken) -> bool {
+    match e.retry {
+        .Always => true
+        .Never => false
+        .WhenBusy => {
+            // Connections past the handshake can leave less room than `max_handshakes`.
+            let settled = taken.connections.saturating_sub(taken.handshakes)
+            let places = std.num.min<u64>(e.max_handshakes, e.max_connections.saturating_sub(settled))
+            taken.handshakes >= places / 2
+        }
+    }
+}
+
+/// How many Retry packets were sent, by this part of the server. If that grows, clients are being asked to show where they are.
+pub fn Endpoint.retry_count(e: Endpoint) -> u64 { e.retries }
+
+/// How often a client was turned away because its address had all that it may have: see
+/// `ServerConfig.max_handshakes_per_address` and `max_connections_per_address`. One that is ignored tries
+/// again, and counts each time. The limits are for the whole server, but this counts the clients of this part.
+pub fn Endpoint.turned_away_count(e: Endpoint) -> u64 { e.turned_away }
+
+/// Refuses new clients from now on, and gives up on those in the handshake.
+pub fn Endpoint.stop_accepting(mut e: Endpoint, now: std.time.Instant) {
+    e.is_accepting = false
+    for i in 0..e.slots.len() {
+        if e.slots[i].connection.is_empty() || !e.slots[i].is_new { continue }
+        advance_clock(mut e.slots[i].connection[0], now)
+        close_for(mut e.slots[i].connection[0], .ConnectionRefused, 0)
+        note_touch(mut e, i)
+    }
+}
+
+/// When to call `expire`, if nothing else happens first. `.None` if there are no connections.
+///
+/// It doesn't cover what `transmit` could send already, so call that first.
+pub fn Endpoint.deadline(e: Endpoint) -> Option<std.time.Instant> {
+    let timer = earliest_timer(e.timers)?
+    .Some(timer.at)
+}
+
+/// Runs the timers that are due. Then call `transmit`.
+pub fn Endpoint.expire(mut e: Endpoint, now: std.time.Instant) {
+    sweep(mut e)
+    let due: Vec<u64> = []
+    while earliest_timer(e.timers) is .Some(timer) && timer.at <= now {
+        set_timer(mut e.timers, timer.slot, .None)
+        due.push(timer.slot)
+    }
+    for i in due {
+        lend_buffers(mut e.slots[i].connection[0], mut e.lent)
+        e.slots[i].connection[0].expire(now)
+        lend_buffers(mut e.slots[i].connection[0], mut e.lent)
+        note_touch(mut e, i)
+    }
+}
+
+/// Zeroes every key and secret, and frees everything. Nothing is sent: close the connections first and
+/// `transmit`, or the clients have to wait for their idle timeout.
+pub fn Endpoint.wipe(move e: Endpoint) {
+    std.mem.volatile_zero(mut e.keys.making)
+    std.mem.volatile_zero(mut e.keys.resets)
+    std.mem.volatile_zero(mut e.keys.retries)
+    std.mem.volatile_zero(mut e.keys.cores)
+    std.mem.volatile_zero_slice(mut e.random)
+    for i in 0..e.slots.len() { if !e.slots[i].connection.is_empty() { leave_slot(e, i) } }
+    let Endpoint { tls: shared, slots, places, .. } = e
+    release_places(move places)
+    shared.release()
+    slots.drain_with { move slot =>
+        let Slot { connection, .. } = slot
+        connection.drain_with { move c => c.wipe() }
+    }
+}
+
+priv fn connection_at(e: Endpoint, i: u64) -> view Connection from { e } {
+    let slots = e.slots.view_linear()
+    let one = slots[i].connection.view_linear()
+    one[0]
+}
+
+priv fn find_connection(e: Endpoint, id: ConnId) -> Option<u64> {
+    if id.slot >= e.slots.len() || e.slots[id.slot].serial != id.serial || e.slots[id.slot].connection.is_empty() { return .None }
+    .Some(id.slot)
+}
+
+priv fn next_in_line(mut line: Queue<u64>) -> Option<u64> {
+    if queue_len(line) == 0 { return .None }
+    let first = line.items[line.head]
+    drop_queued(mut line, 1)
+    .Some(first)
+}
+
+priv fn line_up_to_send(mut e: Endpoint, i: u64) {
+    if e.slots[i].is_sending { return }
+    e.slots[i].is_sending = true
+    e.sending.items.push(i)
+}
+
+/// `heed`, for what may also have given the connection something to send.
+priv fn note_touch(mut e: Endpoint, i: u64) {
+    line_up_to_send(mut e, i)
+    heed(mut e, i)
+}
+
+/// Takes note of what changed about a connection. Call this after anything was done to it.
+priv fn heed(mut e: Endpoint, i: u64) {
+    if e.slots[i].is_new && !e.slots[i].is_refused && e.slots[i].connection[0].connected { settle_connection(mut e, i) }
+    set_timer(mut e.timers, i, e.slots[i].connection[0].deadline())
+    note_events(mut e, i)
+}
+
+/// `heed`, for what can't have changed its deadline.
+priv fn note_events(mut e: Endpoint, i: u64) {
+    let taken = growth(e.slots[i].connection[0].streams)
+    e.growth_left = e.growth_left + e.slots[i].growth - taken
+    e.slots[i].growth = taken
+    // Nobody heard of one that didn't get through the handshake, so nobody hears how it ended.
+    let has_events = !e.slots[i].is_new && event_count(e.slots[i].connection[0].events) > 0
+    if has_events && !e.slots[i].is_speaking {
+        e.slots[i].is_speaking = true
+        e.speaking.items.push(i)
+    }
+    if e.slots[i].connection[0].phase is .Over && !has_events && !e.slots[i].is_done {
+        e.slots[i].is_done = true
+        e.done.push(i)
+    }
+}
+
+/// Frees connections that are over, of which there is nothing more to say.
+priv fn sweep(mut e: Endpoint) {
+    while e.done.try_pop() is .Some(i) {
+        e.slots[i].is_done = false
+        remove_connection(mut e, i)
+    }
+}
+
+/// Gives back the place of the connection in a slot.
+priv fn leave_slot(e: Endpoint, i: u64) { leave_place(e, e.slots[i].origin, e.slots[i].is_proven, e.slots[i].is_new) }
+
+/// `take_place` has counted it already, for the same origin.
+priv fn add_connection(mut e: Endpoint, move c: Connection, origin: Origin, is_proven: bool) -> u64 {
+    let i = e.slots.len()
+    if e.free.try_pop() is .Some(old) { i = old } else { e.slots.push_linear(Slot { connection: Vec.with_capacity(1) }) }
+    e.begun += 1
+    e.routes.insert(c.local_id, i)
+    e.routes.insert(c.original_id, i)
+    e.slots[i].serial = e.begun
+    e.slots[i].is_new = true
+    e.slots[i].origin = origin
+    e.slots[i].is_proven = is_proven
+    e.slots[i].connection.push_linear(move c)
+    i
+}
+
+priv fn remove_connection(mut e: Endpoint, i: u64) {
+    match move (try e.slots[i].connection.pop_linear()) {
+        .Ok(c) => {
+            let _ = e.routes.remove(c.local_id)
+            let _ = e.routes.remove(c.original_id)
+            c.wipe()
+        }
+        .Err(_) => return
+    }
+    leave_slot(e, i)
+    e.slots[i].is_new = false
+    e.slots[i].is_refused = false
+    e.growth_left += e.slots[i].growth
+    e.slots[i].growth = 0
+    set_timer(mut e.timers, i, .None)
+    e.free.push(i)
+}
+
+/// Bytes that nobody can guess without the seed, different each time.
+/// VULTI: how many bytes of the system's randomness each connection takes with `ServerConfig.raw_keys`: half for its seed, half
+/// for ML-KEM.
+priv const RANDOM_EACH: u64 = 64
+
+/// VULTI: how many bytes `add_random` should bring before the next `receive`, so that all clients in a batch can be taken. 0
+/// without raw public keys.
+///
+/// Without raw keys the seeds of connections all come from the endpoint's own seed, which stays for as long as it runs: whoever
+/// got hold of it could work out the keys of every connection that there was. iroh draws new ones for each, and so it is here.
+pub fn Endpoint.wants_random(e: Endpoint) -> u64 {
+    if !bquic.tls.has_raw_keys(e.tls) { return 0 }
+    (64 * RANDOM_EACH).saturating_sub(e.random.len())
+}
+
+/// VULTI: brings random bytes from the system. The caller wipes its own copy. A client for whom there are none left is ignored, and
+/// tries again.
+pub fn Endpoint.add_random(mut e: Endpoint, bytes: [u8]) {
+    // In a new buffer, or a growing one would leave a copy behind.
+    let all: Vec<u8> = Vec.with_capacity(e.random.len() + bytes.len())
+    for b in e.random { all.push(b) }
+    for b in bytes { all.push(b) }
+    std.mem.volatile_zero_slice(mut e.random)
+    e.random = all
+}
+
+/// Takes 32 of them into `out`. False if there aren't as many.
+priv fn take_random(mut e: Endpoint, mut out: [u8]) -> bool requires out.len == 32 {
+    if e.random.len() < 32 { return false }
+    let at = e.random.len() - 32
+    let _ = std.slice.copy_bytes(mut out, e.random.view_of()[at..])
+    std.mem.volatile_zero_slice(mut e.random[at..at + 32])
+    e.random.truncate(at)
+    true
+}
+
+priv fn make_secret(mut e: Endpoint) -> [u8; 32] {
+    e.made += 1
+    let count: [u8; 8] = [0; 8]
+    std.bytes.store_u64_be_slice(mut count, 0, e.made)
+    std.crypto.hmac_sha256(e.keys.making, count)
+}

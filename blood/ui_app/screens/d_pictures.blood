@@ -2,8 +2,6 @@
 // numbers, on the grid of 320 by 150.
 namespace app.sketch
 
-const TOUCH: str = "Touch ID"
-
 @derive(Copy, Eq) pub enum Picture { ThreeDevices, TwoOfThree, QuickUnlock, UnlockSteps, LinkedOpen, GetLocked, AddLocked, AutofillSwitch, FillField, ChromeAdd, ChromeFill, ChromeSave, ExportToApp, CsvImport, LostDevice, BringIn, OldRevoked, DecoyRows, DecoyOpens, DecoyGet, SharedRows, ShareLimits, ShareScan }
 
 pub fn Picture.drawn(p: Picture, w: app.words.Words, c: app.look.Ink, dark: bool) -> Sketch {
@@ -78,7 +76,7 @@ fn quick_unlock(mut s: Sketch, w: app.words.Words) {
     s.check(264.0, 66.0, 22.0, "faceid")
     s.disc(296.0, 98.0, 12.0, s.gold)
     s.symbol("lock.open.fill", box(289.0, 91.0, 14.0, 14.0), s.paper)
-    s.labels([(w.t("One shows"), 69.0), (w.t("Other scans"), 185.0), ("Face ID", 264.0)], 134.0)
+    s.labels([(w.t("One shows"), 69.0), (w.t("Other scans"), 185.0), (if w.os.apple() { "Face ID" } else { w.t("Touch ID") }, 264.0)], 134.0)
 }
 
 // 2. Unlocking
@@ -90,7 +88,7 @@ fn unlock_steps(mut s: Sketch, w: app.words.Words) {
     s.step(208.0, 230.0, 71.0)
     s.rect(box(238.0, 36.0, 70.0, 70.0), 10.0, s.paper)
     s.qr(250.0, 48.0, 46.0)
-    s.labels([(w.t("Vault name"), 66.0), (TOUCH.clone(), 178.0), (w.t("Code"), 273.0)], 128.0)
+    s.labels([(w.t("Vault name"), 66.0), (w.t("Touch ID"), 178.0), (w.t("Code"), 273.0)], 128.0)
 }
 
 fn linked_open(mut s: Sketch, w: app.words.Words) {
@@ -115,7 +113,7 @@ fn get_locked(mut s: Sketch, w: app.words.Words) {
     s.text("northbank.com.au", 234.0, 52.0, 8.0, s.gold, true, true)
     s.text("aj@mail", 234.0, 70.0, 9.5, s.ink, false, true)
     for i in 0..6 { s.disc(237.0 + i.to_f32() * 8.0, 88.0, 2.5, s.gold) }
-    s.labels([(w.t("Get"), 64.0), (TOUCH.clone(), 174.0), (w.t("Found"), 270.0)], 128.0)
+    s.labels([(w.t("Get"), 64.0), (w.t("Touch ID"), 174.0), (w.t("Found"), 270.0)], 128.0)
 }
 
 fn add_locked(mut s: Sketch, w: app.words.Words) {
@@ -156,7 +154,7 @@ fn fill_field(mut s: Sketch, w: app.words.Words) {
     s.text("aj@mail", 242.0, 61.0, 10.0, s.ink, false, true)
     s.card(box(234.0, 80.0, 76.0, 22.0), 6.0, s.paper, s.gold, 2.0)
     for i in 0..5 { s.disc(246.0 + i.to_f32() * 10.0, 91.0, 3.0, s.gold) }
-    s.labels([(w.t("Tap the field"), 66.0), (TOUCH.clone(), 178.0), (w.t("Filled"), 272.0)], 130.0)
+    s.labels([(w.t("Tap the field"), 66.0), (w.t("Touch ID"), 178.0), (w.t("Filled"), 272.0)], 130.0)
 }
 
 // 4b. Vulti in Chrome
@@ -189,8 +187,8 @@ fn chrome_fill(mut s: Sketch, w: app.words.Words) {
     for i in 0..6 { s.disc(p.x + 28.0 + i.to_f32() * 9.0, p.y + 47.0, 2.6, s.gold) }
     s.step(168.0, 196.0, 70.0)
     s.touch(228.0, 70.0, 26.0)
-    s.text("⌘⇧L", 182.0, 56.0, 10.0, s.gold, true, false)
-    s.labels([(w.t("Click or ⌘⇧L"), 85.0), (TOUCH.clone(), 228.0)], 136.0)
+    s.text(w.os.keys("⌘⇧L"), 182.0, 56.0, 10.0, s.gold, true, false)
+    s.labels([(w.t("Click or ⌘⇧L"), 85.0), (w.t("Touch ID"), 228.0)], 136.0)
 }
 
 fn chrome_save(mut s: Sketch, w: app.words.Words) {

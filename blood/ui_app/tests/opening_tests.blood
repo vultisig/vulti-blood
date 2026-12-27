@@ -1,0 +1,83 @@
+/// How much is done for a login that is opened and one that is saved: counted, since a time says nothing on a busy machine.
+/// At 10,000 logins each save is some 0.4 s of the disk's and the core's work, and each making of Get's store 0.2 to 0.4 s.
+namespace app.opening_tests
+
+const T0: u64 = 1766700000
+
+/// The jobs that were started, by name, each run at once as `app.Inline` does.
+layer Counted(waiting: std.sync.Shared<std.sync.Mutex<Vec<(u64, app.Job)>>>, said: std.sync.Shared<std.sync.Mutex<Vec<str>>>): app.Worker needs { app.device.Disk, app.device.Keys, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    fn start(id: u64, move job: app.Job) {
+        let what = job.what()
+        std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut w: Vec<str>| w.push(what))
+        std.sync.Shared.with_mutex<Vec<(u64, app.Job)>, ()>(waiting, |mut w: Vec<(u64, app.Job)>| w.push((id, move job)))
+    }
+    fn take() -> Option<(u64, app.Answer)> { provide { app.Inline(waiting) } { app.Worker.take() } }
+}
+
+/// What was started since the last look, but for what only lets go of things.
+fn since(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str {
+    let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut w: Vec<str>| -> Vec<str> { move std.mem.replace(mut w, []) })
+    all.retain { x => x == "save" || x == "quick" }
+    std.text.join(all, " ")
+}
+
+test "opening and saving: the page is drawn before any job; one save for each, the use with the entry; Get's store is looked at once, after it" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        provide { Counted(b.waiting, said) } {
+            let w = app.items_tests.opened()?
+            let _ = since(said)
+            let (one, two) = (app.items_tests.id_of(w.s, "weak.example"), app.items_tests.id_of(w.s, "alone.example"))
+            // The page is there, with its password's row, and nothing was asked for yet.
+            w.send(.Open { id: one.clone() })
+            w.draw()
+            let t = app.screens_tests.seen(mut w)
+            assert t.contains("Copy password") && w.s.jobs.is_empty() && w.s.running.is_empty() && since(said).is_empty()
+            // Its use goes into the vault, and Get's store is looked at once, after that.
+            w.settle()
+            assert since(said) == "save quick"
+            // Again within the hour: no save. The store's job runs, for the order in which the files lie on the disk (`app.places.AFTER`).
+            w.s.path = []
+            w.send(.Open { id: one.clone() })
+            w.settle()
+            assert since(said) == "quick"
+            // An hour later: its use again.
+            w.s.path = []
+            w.s.open.note_used(one, T0 + 100 + 7200)
+            w.settle()
+            assert since(said) == "save quick"
+            // The copy that the save made for the store went with its job.
+            assert w.s.frames.quick.is_empty()
+            // And what the vault held before it is wiped. In the decoy no job for the store follows a save: the loop comes again for this alone.
+            assert w.s.old.contents.is_empty() && !w.s.waits() && !w.s.polls()
+            w.s.old.contents.push(app.session.Contents {})
+            assert w.s.waits() && w.s.polls()
+            w.settle()
+            assert w.s.old.contents.is_empty() && !w.s.waits()
+            // An edit: the entry and its use in one save, and the store once.
+            w.s.path = [.Entry { id: two.clone() }]
+            w.settle()
+            let _ = since(said)
+            assert w.press("Edit") == ""
+            app.screens_tests.write(mut w, "Username", "new name")
+            assert w.press("Save") == ""
+            w.settle()
+            let i = w.s.entry(two) ?? { assert false; return }
+            assert w.s.open.contents.entries[i].username.contains("new name") && since(said) == "save quick"
+            // The use is in the vault with it.
+            let there = false
+            for u in w.s.open.contents.recent { if u.0 == two { there = true } }
+            assert there
+            // Another edit of it: it is in Recent, and the store has another name to find.
+            assert w.press("Edit") == ""
+            app.screens_tests.write(mut w, "Username", "newer name")
+            assert w.press("Save") == ""
+            w.settle()
+            assert since(said) == "save quick"
+            w.s.close()
+        }
+    }
+}

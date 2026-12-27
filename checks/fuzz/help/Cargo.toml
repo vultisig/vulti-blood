@@ -1,0 +1,20 @@
+# The Rust side of the helpers' fuzzer (checks/fuzz/README.md): harness-helpers' made-up core for the agent, serde_json beside the relays' reader.
+[package]
+name = "vb-fuzz-help"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+vb-helpers = { path = "../../../harness-helpers" }
+vb-kit = { path = "../../../harness-kit" }
+serde_json = { version = "1", features = ["raw_value"] }
+serde = "1"
+
+[profile.release]
+debug = 1

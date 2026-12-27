@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 207 are built, 9 in part, 0 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 212 are built, 6 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -23,10 +23,10 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 85 | 3 | 0 | 1 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 43 | 5 | 0 | 0 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 1 | 0 | 3 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 0 | 1 | 42 |
-| **All** | **207** | **9** | **0** | **5** | **221** |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 48 | 0 | 0 | 0 | 48 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 3 | 0 | 1 | 42 |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 1 | 0 | 42 |
+| **All** | **212** | **6** | **1** | **2** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -38,16 +38,14 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 ## Not to be built here
 
 - **16** Unlock by a co-signer (Apple Watch) near by. Needs Bluetooth and a watch.
-- **116** Import while locked. In the Swift app what waits is only the token of Apple Passwords' "Export to app" (AppModel.swift 2640 to 2670), so it goes with 118; a CSV opened while locked is a file there, and here.
-- **118** Take logins from Apple Passwords' "Export to app". The plan has it as Swift only.
 - **174** Add a co-signer (Apple Watch). Needs Bluetooth and a watch.
-- **214** On trial: "Use iroh as well as tailcat", with counts of each. Only with iroh.
 
 
 ## Not begun, and who is proposed
 
 | # | Feature | Proposed |
 |---|---|---|
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | "waits for iroh (decision 66)" |
 
 ## In part, and what is missing
 
@@ -56,12 +54,9 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 62 | A | Retire a login, and restore it | no "retired" tag in the list's row; a reader is told of it |
 | 65 | A | Label, from the list or "Your own" | no label of one's own ("Your own…"); the Mac's look branch adds it |
-| 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
-| 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
-| 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
-| 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
+| 116 | C | Import while locked | "with 118" |
+| 118 | C | Take logins from Apple Passwords' "Export to app" | "written whole and tested on Linux; its one Swift file has met no compiler, and nothing of it has run on a Mac" |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
-| 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
 
 ## Every row
 
@@ -78,9 +73,9 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | One-time codes | 11 | 0 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
 | Passkeys | 3 | 0 | 0 | 0 | 86 b, 87 b, 88 b |
 | Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
-| Files, pictures and notes | 9 | 4 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 b |
+| Files, pictures and notes | 13 | 0 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 b, 108 b, 109 b, 110 b, 111 b |
 | Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
-| Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
+| Import and export | 3 | 2 | 0 | 0 | 115 b, 116 p, 117 b, 118 p, 119 b |
 | Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
 | Emergency key | 13 | 0 | 0 | 0 | 125 b, 126 b, 127 b, 128 b, 129 b, 130 b, 131 b, 132 b, 133 b, 134 b, 135 b, 136 b, 137 b |
 | Decoy vault | 5 | 0 | 0 | 0 | 138 b, 139 b, 140 b, 141 b, 142 b |
@@ -94,8 +89,8 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
 | AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
-| Activity | 0 | 1 | 0 | 0 | 212 p |
-| Settings, help and the app itself | 8 | 0 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
+| Activity | 1 | 0 | 0 | 0 | 212 b |
+| Settings, help and the app itself | 8 | 0 | 1 | 0 | 213 b, 214 –, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
 
 ## Built
 
@@ -203,6 +198,10 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | 104 | B | Drop files on the list, a folder, or the Dock icon; "Open With" |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera |
 | 106 | B | Look through pictures: arrows, Left and Right, Esc |
+| 107 | B | New note, saved as you type; an empty one goes |
+| 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table |
+| 109 | B | Tick a box and open a link in a note |
+| 110 | B | Pictures inside a note |
 | 111 | B | A note's menu: move, show in decoy, shared, delete |
 | 112 | B | Make, rename and delete a folder |
 | 113 | B | Go in and out of folders |
@@ -300,6 +299,7 @@ Put back to "in part" on 27 December, since the code says so: 62 and 65. So were
 | 209 | B | Not used in six months, with Retire |
 | 210 | B | Change password on the site |
 | 211 | B | Check passwords against known breaches |
+| 212 | B | Last 100 events of this vault |
 | 213 | D | Settings page |
 | 215 | D | Help topics, and (?) buttons that go after "Got it" |
 | 216 | D | Vulti Help window (Command-?) |

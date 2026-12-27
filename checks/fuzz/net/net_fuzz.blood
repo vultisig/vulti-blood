@@ -202,15 +202,18 @@ fn node(d: [u8]) -> i32 needs { std.sys.Random } {
             if !any { break }
         }
         while s.accept(tailcat.QR_PORT) is .Some(i) { let b = std.bytes.Bytes.new(); let _ = s.read(i, mut b, 65536) }
-        if s.next() is .Some(t) { if t + 60_000 < now { return 3 } }
+        // What was due is done: a caller that sleeps until `next` does not go round and round.
+        s.poll(now, wall(now), mut ws.up)
+        c.poll(now, wall(now), mut wc.up)
+        if s.next() is .Some(t) { if t <= now { return 3 } }
+        if c.next() is .Some(t) { if t <= now { return 4 } }
         now = now + 5
     }
     1
 }
 
-/// The client's disco private key, as tailcat.disco_public makes the public one: not told by the package, so a stand-in of
-/// the harness's own is used where the two do not agree, and the message is then refused.
-fn disco_key() -> [u8; 32] { [0x33; 32] }
+/// The client's key for finding paths, as tailcat derives it (tailcat/node.blood, `disco_private`).
+fn disco_key() -> [u8; 32] { std.crypto.hmac_sha256([0x33u8; 32], "github.com/tailscale/tailcat disco key v1") }
 
 fn disco_sealed(private: [u8; 32], me: [u8; 32], to: [u8; 32], plain: [u8]) -> Vec<u8> {
     let out: Vec<u8> = []
@@ -275,6 +278,26 @@ fn wireguarded(d: [u8]) -> i32 needs { std.sys.Random } {
     1
 }
 
+/// The packet made ours, with a checksum that is right: so that what is wrong in it is looked at.
+fn mended(b: [u8], me: [u8; 16]) -> Vec<u8> {
+    let p = b.to_vec()
+    if p.len() < 60 { return p }
+    let n = p.len() - 40
+    p[0] = 0x60 | p[0] & 15
+    p[4] = (n >> 8).to_u8()
+    p[5] = n.to_u8()
+    p[6] = 6
+    for i in 0..16u64 { p[24 + i] = me[i] }
+    p[56] = 0
+    p[57] = 0
+    let sum: u64 = n + 6
+    for i in 8..p.len() { sum = sum + (p[i].to_u64() << if i % 2 == 0 { 8 } else { 0 }) }
+    while sum > 65535 { sum = (sum & 65535) + (sum >> 16) }
+    p[56] = ((65535 - sum) >> 8).to_u8()
+    p[57] = (65535 - sum).to_u8()
+    p
+}
+
 @export("fz_tcp")
 pub fn fz_tcp(d: [u8]) -> i32 { provide { std.sys.Random.Live } { tcp(d) } }
 
@@ -291,7 +314,7 @@ fn tcp(d: [u8]) -> i32 needs { std.sys.Random } {
     let steps = Steps { d, at: 0 }
     while steps.next() is .Some(x) {
         match x.kind & 7 {
-            0 => s.receive(x.b, now),
+            0 => { s.receive(x.b, now); s.receive(mended(x.b, here), now) },
             1 | 2 | 3 => if x.b.len() >= 6 {
                 // Flags, port, two small steps from where it fits, the window; options and then data.
                 let o = std.num.min((x.kind >> 3).to_u64() / 2 * 4, x.b.len() - 6)
@@ -310,7 +333,10 @@ fn tcp(d: [u8]) -> i32 needs { std.sys.Random } {
         }
         for p in s.poll(now) {
             if p.len() > 1280 { return 3 }
-            let .Some(g) = tcp6.parse(p, there) else { return 4 }
+            // To whom it says it is for: a mended packet has a sender of its own.
+            let to: [u8; 16] = [0; 16]
+            let _ = std.slice.copy_bytes(mut to, p[24..40])
+            let .Some(g) = tcp6.parse(p, to) else { return 4 }
             ack = g.seq.wrapping_add(if g.flags & 2 != 0 { 1 } else { 0 })
         }
         if s.memory() > 4_000_000 { return 5 }
@@ -485,4 +511,152 @@ fn answer(hello: [u8], mut rx: std.bytes.Bytes) -> tls.HalfConn {
     ks.derive("s hs traffic", h.finish(), mut secret)
     ks.wipe()
     tls.HalfConn.from_secret(.Aes128GcmSha256, secret)
+}
+
+// ------------------------------------------------------------- the local network's frames and the plain hello; a proxy; D-Bus
+// frames.blood, hello.blood, proxy.blood, wire.blood, sjson.blood: made by build.sh out of the packages' own files.
+
+@export("fz_frames")
+pub fn fz_frames(d: [u8]) -> i32 {
+    let t = net_fuzz.frames.Tcp { dialing: [], out: std.bytes.Bytes.new(), into: std.bytes.Bytes.new(), ended: 0 }
+    let got: std.VecDeque<Vec<u8>> = std.VecDeque.new<Vec<u8>>()
+    let at: u64 = 0
+    let taken: u64 = 0
+    while at < d.len() {
+        let n = std.num.min(1 + d[at].to_u64(), d.len() - at)
+        t.into.push_bytes(d[at..at + n])
+        at = at + n
+        if !net_fuzz.frames.frames(mut t, mut got, 4) { return 1 }
+        while got.pop_front() is .Some(f) {
+            taken = taken + 4 + f.len()
+            if taken > at || f.len() > 1 << 20 { return 2 }
+            let _ = hello(f)
+        }
+    }
+    1
+}
+
+@export("fz_hello")
+pub fn fz_hello(d: [u8]) -> i32 { hello(d) }
+
+/// Read as the link does, written, and read again: the same.
+fn hello(d: [u8]) -> i32 {
+    let m = try { net_fuzz.hello.read(d)? } catch { _ => return 1 }
+    let a = m.whole()
+    let n = try { net_fuzz.hello.read(a)? } catch { _ => return 2 }
+    if !std.bytes.eq(n.whole(), a) { return 3 }
+    1
+}
+
+@export("fz_proxy")
+pub fn fz_proxy(d: [u8]) -> i32 {
+    let _ = net_fuzz.proxy.tunnel_there(d)
+    let at = std.bytes.find(d, 0, d.len(), "\n")
+    let (a, z) = (std.text.from_utf8_lossy(d[0..at]), std.text.from_utf8_lossy(d[at..]))
+    if net_fuzz.proxy.proxy_for(a, z, "derp1.example.com", 443) is .Some(p) {
+        if net_fuzz.proxy.connect_text(p, "derp1.example.com", 443) is .Some(t) {
+            // Nothing of the setting begins a line of its own.
+            let lines: u64 = 0
+            for c in t { if c == '\n' { lines = lines + 1 } }
+            if lines != if p.auth.is_empty() { 3 } else { 4 } { return 2 }
+        }
+    }
+    let _ = net_fuzz.proxy.past_proxy(a, z, 443)
+    1
+}
+
+@export("fz_dbus")
+pub fn fz_dbus(d: [u8]) -> i32 {
+    let _ = try { let _ = net_fuzz.wire.length(d)?; true } catch { _ => false }
+    let m = try { net_fuzz.wire.unpack(d)? } catch { _ => return 1 }
+    // A path that is none, or was sent as a plain text, is read, and cannot be written: reports/fuzz/status.md.
+    if !m.path.is_empty() && !net_fuzz.wire.good_path(m.path) { return 1 }
+    let a = net_fuzz.wire.pack(m)
+    let n = try { net_fuzz.wire.unpack(a)? } catch { _ => return 2 }
+    if !std.bytes.eq(net_fuzz.wire.pack(n), a) { return 3 }
+    1
+}
+
+// ------------------------------------------------------------- beside the originals (twin/twin.go): what was read, as one text; -1 for a refusal
+
+fn put(b: [u8], mut out: [u8]) -> i64 { std.slice.copy_bytes(mut out, b).to_i64() }
+
+fn regions(all: [tcaddr.Region], sorted: bool) -> std.bytes.Bytes {
+    let texts: Vec<str> = []
+    for r in all {
+        let b = std.bytes.Bytes.new()
+        b.push_str("region ${r.id}|${r.code}|${r.name}\n")
+        for n in r.nodes {
+            let x: u64 = if n.insecure { 1 } else { 0 }
+            b.push_str("node ${n.name}|${n.region_id}|${n.host}|${n.cert}|${n.v4}|${n.v6}|${n.stun_port}|${n.derp_port}|$x\n")
+        }
+        texts.push(b.to_str() ?? "")
+    }
+    if sorted { texts.sort_by(|a, b| std.text.cmp(a, b)) }
+    let out = std.bytes.Bytes.new()
+    for t in texts { out.push_str(t) }
+    out
+}
+
+@export("fz_twin_tcaddr")
+pub fn fz_twin_tcaddr(d: [u8], mut out: [u8]) -> i64 {
+    let a = try { tcaddr.decode(d)? } catch { _ => return -1 }
+    let b = std.bytes.Bytes.new()
+    for k in [a.server, a.disco, a.psk] { b.push_bytes(k) }
+    b.push_str("${a.region_id}\n")
+    b.push_bytes(regions(a.regions, false))
+    put(b, mut out)
+}
+
+@export("fz_twin_stun")
+pub fn fz_twin_stun(d: [u8], mut out: [u8]) -> i64 {
+    let .Some((tx, e)) = disco.stun_answer(d) else { return -1 }
+    put(std.bytes.of_str("${std.enc.hex_str(tx)} ${std.enc.hex_str(e.ip)} ${e.port}"), mut out)
+}
+
+@export("fz_twin_disco")
+pub fn fz_twin_disco(d: [u8], mut out: [u8]) -> i64 {
+    let me = std.crypto.x25519_public([0x44; 32])
+    let .Some(k) = disco.shared([0x45; 32], me) else { return -2 }
+    let .Some(m) = disco.open(k, disco_sealed([0x44; 32], me, std.crypto.x25519_public([0x45; 32]), d)) else { return -1 }
+    let s = match m {
+        .Ping { tx, node } => "ping ${std.enc.hex_str(tx)} ${std.enc.hex_str(node)}",
+        .Pong { tx, from } => "pong ${std.enc.hex_str(tx)} ${std.enc.hex_str(from.ip)} ${from.port}",
+        .CallMeMaybe { ends } => { let t: str = "call"; for e in ends { t.push(" ${std.enc.hex_str(e.ip)} ${e.port}") }; t },
+    }
+    put(std.bytes.of_str(s), mut out)
+}
+
+@export("fz_twin_relaymap")
+pub fn fz_twin_relaymap(d: [u8], mut out: [u8]) -> i64 {
+    let all = try { relaymap.parse(d)? } catch { _ => return -1 }
+    put(regions(all, true), mut out)
+}
+
+@export("fz_twin_fetch")
+pub fn fz_twin_fetch(d: [u8], mut out: [u8]) -> i64 {
+    let tx = std.bytes.Bytes.new()
+    let f = relaymap.Fetch.new("a.example", "/map")
+    f.start(mut tx)
+    f.receive(d)
+    f.ended()
+    let .Some(b) = f.body() else { return -1 }
+    put(b, mut out)
+}
+
+/// Three lines: the host, HTTPS_PROXY, NO_PROXY.
+@export("fz_twin_proxy")
+pub fn fz_twin_proxy(d: [u8], mut out: [u8]) -> i64 {
+    let one = std.bytes.find(d, 0, d.len(), "\n")
+    if one == d.len() { return -1 }
+    let two = std.bytes.find(d, one + 1, d.len(), "\n")
+    let no = if two < d.len() { std.text.from_utf8_lossy(d[two + 1..]) } else { "" }
+    let .Some(p) = net_fuzz.proxy.proxy_for(std.text.from_utf8_lossy(d[one + 1..two]), no, std.text.from_utf8_lossy(d[0..one]), 443) else { return -1 }
+    put(std.bytes.of_str(p.host), mut out)
+}
+
+@export("fz_twin_cert")
+pub fn fz_twin_cert(d: [u8], mut out: [u8]) -> i64 {
+    let c = try { tls.Cert.parse(d)? } catch { _ => return -1 }
+    put(std.bytes.of_str("${c.not_before} ${c.not_after} ${c.ca}"), mut out)
 }

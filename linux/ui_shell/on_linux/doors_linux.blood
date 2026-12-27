@@ -1,0 +1,134 @@
+// The thread of the helpers' sockets on Linux: the browser's, the agents' and, while it is on, the SSH agent's (`app.doors`). Who is on a socket is asked of the
+// kernel (SO_PEERCRED) and of /proc, by the rules of the released app: `PeerCheck` and `BrowserParent` of desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt.
+// As there, a program of the same account could still change the helper's own process or files; this keeps out other accounts and programs that merely connect.
+namespace app.doors_linux
+
+const SOL_SOCKET: i32 = 1
+const SO_PEERCRED: i32 = 17
+const SHORT_NAMES: u64 = 15
+
+/// `BrowserParent.names`.
+const BROWSERS: [str; 9] = ["chrome", "chromium", "chromium-browser", "brave", "brave-browser", "msedge", "firefox", "firefox-bin", "firefox-esr"]
+
+/// `struct ucred`.
+@derive(Copy)
+@repr(C) struct Cred { pid: i32, uid: u32, gid: u32 }
+
+shareable extern service Kernel {
+    priv fn getsockopt(fd: i32, level: i32, name: i32, mut value: Cred, mut len: u32) -> i32 = "getsockopt"
+    priv fn getuid() -> u32 = "getuid"
+    priv fn statx(folder: i32, @ptr path: [u8], flags: i32, mask: u32, mut into: Statx) -> i32 = "statx"
+}
+/// `struct statx`, 256 bytes: the owner is its sixth 32-bit word.
+@derive(Copy)
+@repr(C) struct Statx { words: [u32; 64] }
+const AT_FDCWD: i32 = -100
+const STATX_UID: u32 = 8
+
+/// Whose file it is.
+fn owner(path: str) -> Option<u32> needs { Kernel } {
+    let p = std.bytes.Bytes.new()
+    p.push_str(path)
+    p.push_byte(0)
+    let s = Statx { words: [0; 64] }
+    if Kernel.statx(AT_FDCWD, p.view_of(), 0, STATX_UID, mut s) == 0 && s.words[0] & STATX_UID != 0 { .Some(s.words[5]) } else { .None }
+}
+
+fn on(fd: i32) -> Option<Cred> needs { Kernel } {
+    let c = Cred { pid: 0, uid: 4294967295, gid: 4294967295 }
+    let n: u32 = 12
+    if Kernel.getsockopt(fd, SOL_SOCKET, SO_PEERCRED, mut c, mut n) == 0 && n == 12 && c.pid > 0 { .Some(c) } else { .None }
+}
+
+/// The program's name as the kernel has it, and its parent: "pid (comm) state ppid ...", where comm may hold spaces and brackets.
+fn stat_of(text: str) -> Option<(str, i32)> {
+    let open = text.find("(") catch { _ => return .None }
+    let shut = text.rfind(")") catch { _ => return .None }
+    if shut <= open { return .None }
+    let rest = text[shut + 1..].trim().split(" ")
+    if rest.len() < 2 { return .None }
+    let p = try { std.text.parse_u64(rest[1])? } catch { _ => return .None }
+    if p > 2147483647 { return .None }
+    .Some((text[open + 1..shut].clone(), p.to_i32()))
+}
+fn process(pid: i32) -> Option<(str, i32)> needs { std.sys.Fs } { stat_of(try { std.sys.Fs.read_text("/proc/$pid/stat")? } catch { _ => return .None }) }
+
+/// The file that runs; none when it was taken away or put in another's place since (the kernel says " (deleted)").
+fn program(pid: i32) -> Option<str> needs { std.sys.Fs } {
+    let at = try { std.sys.Fs.read_link("/proc/$pid/exe")? } catch { _ => return .None }
+    if at.starts_with("/") && !at.ends_with(" (deleted)") { .Some(at) } else { .None }
+}
+fn is_browser(name: str) -> bool { for b in BROWSERS { if name == b { return true } }; false }
+
+/// The answers of Linux to what `ui_shell.peer` asks of macOS: no program is signed, so its file is what counts.
+layer Code: ui_shell.peer.Code needs { Kernel, std.sys.Fs } {
+    fn token(fd: i32) -> Option<ui_shell.peer.Token> {
+        let .Some(c) = on(fd) else { return .None }
+        if c.uid == Kernel.getuid() { .Some(ui_shell.peer.Token.of_process(c.pid)) } else { .None }
+    }
+    fn valid_at(token: ui_shell.peer.Token, _requirement: str) -> Option<str> { program(token.process()) }
+    /// Both are whole paths with no link in them: the kernel's name of the running file, and a file beside this program's own (`std.os.self_path`).
+    fn same(path: str, executable: str) -> bool {
+        path == executable
+    }
+    fn parent(pid: i32) -> Option<i32> { if process(pid) is .Some(x) { .Some(x.1) } else { .None } }
+    /// Asked of the helper's parent alone, for a browser: named as one is, and root's, so that a copy of an interpreter named "chrome" in a home folder is none.
+    fn valid_process(pid: i32, _requirement: str) -> bool {
+        let .Some(at) = program(pid) else { return false }
+        is_browser(std.path.file_name(at) ?? "") && (owner(at) ?? 4294967295) == 0
+    }
+    fn own_team() -> Option<str> { .None }
+}
+
+layer Processes: ui_shell.asker.Processes needs { Kernel, std.sys.Fs } {
+    fn on(fd: i32) -> Option<i32> { if on(fd) is .Some(c) { .Some(c.pid) } else { .None } }
+    /// The kernel keeps 15 bytes of a name: a longer one is taken from its file.
+    fn about(pid: i32) -> Option<(str, i32)> {
+        let .Some((name, parent)) = process(pid) else { return .None }
+        if name.len() < SHORT_NAMES { return .Some((name, parent)) }
+        let whole = std.path.file_name(program(pid) ?? "") ?? ""
+        .Some((if whole.starts_with(name) { whole.clone() } else { name }, parent))
+    }
+}
+
+layer Account: ui_shell.account_door.Account needs { Kernel } {
+    fn of(fd: std.os.Fd) -> Option<u32> { if on(fd.borrow().raw_fd()) is .Some(c) { .Some(c.uid) } else { .None } }
+    fn mine() -> u32 { Kernel.getuid() }
+}
+
+/// `$XDG_RUNTIME_DIR/vulti-blood/<file>`, else in the app's folder, as `LinuxPlatform.browserSocket`. The helpers look there too (linux/ui_shell/helpers/place.blood).
+pub fn socket_folder(runtime: str, own: str) -> str { if runtime.starts_with("/") { "$runtime/${app.host_linux.ENTRY}" } else { own.clone() } }
+
+/// `programs`: where the helpers lie, beside the app's own program.
+pub fn places(folder: str, programs: str) -> Vec<app.doors.Place> {
+    if !folder.starts_with("/") || !programs.starts_with("/") { return [] }
+    [
+        app.doors.Place { from: .Browser, path: "$folder/browser.sock", executable: "$programs/vulti-native-host", identifier: "" }
+        app.doors.Place { from: .Agent, path: "$folder/agent.sock", executable: "$programs/vulti-mcp", identifier: "" }
+    ]
+}
+
+pub struct Post { d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, places: Vec<app.doors.Place>, ended: std.sync.Shared<std.sync.Mutex<bool>> }
+
+/// Until `app.doors.stop`: on a thread of its own, since it waits.
+pub fn run(move p: Post) needs { std.sys.Fs, std.os.Libc, std.sys.Poll, Kernel } {
+    let Post { d, places, ended } = move p
+    provide { Code, Processes, Account } { let _ = app.doors.run(d, places) }
+    std.sync.Shared.with_mutex<bool, ()>(ended, |mut e: bool| { e = true })
+    let_go(move d, move ended)
+}
+pub fn let_go(move d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, move ended: std.sync.Shared<std.sync.Mutex<bool>>) {
+    std.sync.Shared.release_mutex_with<app.doors.Table>(move d) { move t => app.doors.drop_table(move t) }
+    std.sync.Shared.release_mutex<bool>(move ended)
+}
+
+test "a process by its line in /proc" {
+    let (n, p) = stat_of("77 (a (b) c) S 12 77 77 0") ?? ("", 0)
+    assert n == "a (b) c" && p == 12
+    assert stat_of("77 (x").is_none() && stat_of("77 (x) S").is_none() && stat_of("").is_none() && stat_of(") 1 ( S 2").is_none()
+}
+test "the sockets' folder" {
+    assert socket_folder("/run/user/7", "/home/a/.local/share/vulti-blood") == "/run/user/7/vulti-blood"
+    assert socket_folder("", "/home/a/.local/share/vulti-blood") == "/home/a/.local/share/vulti-blood" && socket_folder("run", "/o") == "/o"
+    assert places("", "/p").is_empty() && places("/f", "p").is_empty() && places("/f", "/p").len() == 2
+}

@@ -1,0 +1,32 @@
+platform,program,kind,modes,process,status,output_bytes,output_marker,report_appeared,report_after_s,report_where,report_marker,report_forms,report_registers,exception,asi
+mac,C/ObjC,segv,plain,vbm-segv-p,-11,0,NOT FOUND,yes,3.2,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BAD_ACCESS SIGSEGV,no
+mac,C/ObjC,segv,handlers,vbm-segv-h,11,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,bus,plain,vbm-bus-p,-10,0,NOT FOUND,yes,2.9,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BAD_ACCESS SIGBUS,no
+mac,C/ObjC,bus,handlers,vbm-bus-h,10,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,ill,plain,vbm-ill-p,-4,0,NOT FOUND,yes,2.7,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BAD_INSTRUCTION SIGILL,no
+mac,C/ObjC,ill,handlers,vbm-ill-h,4,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,trap,plain,vbm-trap-p,-5,0,NOT FOUND,yes,2.5,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BREAKPOINT SIGTRAP,no
+mac,C/ObjC,trap,handlers,vbm-trap-h,5,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,fpe,plain,vbm-fpe-p,-8,0,NOT FOUND,yes,2.3,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x10=word1 x11=word2 x12=word3 x22=word3,EXC_CRASH SIGFPE,no
+mac,C/ObjC,fpe,handlers,vbm-fpe-h,8,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,fpe2,plain,vbm-fpe2-p,-4,0,NOT FOUND,yes,2.1,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BAD_INSTRUCTION SIGILL,no
+mac,C/ObjC,fpe2,handlers,vbm-fpe2-h,4,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,abrt,plain,vbm-abrt-p,-6,0,NOT FOUND,yes,1.9,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x22=word3,EXC_CRASH SIGABRT,yes
+mac,C/ObjC,abrt,handlers,vbm-abrt-h,6,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,stack,plain,vbm-stack-p,-11,0,NOT FOUND,yes,1.7,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BAD_ACCESS SIGSEGV,no
+mac,C/ObjC,stack,handlers,vbm-stack-h,-11,0,NOT FOUND,yes,1.6,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BAD_ACCESS SIGSEGV,no
+mac,C/ObjC,exc,plain,vbm-exc-p,-6,599,FOUND,yes,1.5,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_CRASH SIGABRT,yes
+mac,C/ObjC,exc,handlers,vbm-exc-h,6,599,FOUND,no,,,,,,,
+mac,C/ObjC,stack,altstack,vbm-stack-a,11,0,NOT FOUND,no,,,,,,,
+mac,C/ObjC,exc,exchandler,vbm-exc-e,70,530,FOUND,no,,,,,,,
+mac,C/ObjC,exc,"plain,nostderr",vbm-exc-pn,-6,0,NOT FOUND,yes,1.1,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_CRASH SIGABRT,yes
+mac,C/ObjC,segv,"plain,nocore",vbm-segv-pc,-11,0,NOT FOUND,yes,1.0,~/Library/Logs/DiagnosticReports,FOUND,little-decimal,x8=word0 x10=word1 x11=word2 x12=word3 x19=word0 x20=word1 x21=word2 x22=word3,EXC_BAD_ACCESS SIGSEGV,no
+mac,C/ObjC,none,plain,vbm-none-p,0,0,NOT FOUND,no,,,,,,,
+mac,Swift,fatal,plain,vbm-fatal-p,-5,55,NOT FOUND,yes,0.8,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BREAKPOINT SIGTRAP,no
+mac,Swift,fatal,handlers,vbm-fatal-h,5,55,NOT FOUND,no,,,,,,,
+mac,Swift,fatalmsg,plain,vbm-fatalmsg-p,-5,85,FOUND,yes,0.6,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BREAKPOINT SIGTRAP,no
+mac,Swift,fatalmsg,handlers,vbm-fatalmsg-h,5,85,FOUND,no,,,,,,,
+mac,Swift,oob,plain,vbm-oob-p,-5,0,NOT FOUND,yes,0.4,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BREAKPOINT SIGTRAP,no
+mac,Swift,oob,handlers,vbm-oob-h,5,0,NOT FOUND,no,,,,,,,
+mac,Swift,nil,plain,vbm-nil-p,-5,0,NOT FOUND,yes,0.7,~/Library/Logs/DiagnosticReports,NOT FOUND,,,EXC_BREAKPOINT SIGTRAP,no
+mac,Swift,nil,handlers,vbm-nil-h,5,0,NOT FOUND,no,,,,,,,

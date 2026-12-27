@@ -1,0 +1,4 @@
+# target|file in the stage|edit (sed): as ../broken.txt
+qrtext|pkg_zxing/qr.blood|s/if v >= 45 { fail zxing.bits.No.Nothing }; //
+pdftext|pkg_zxing/pdf_text.blood|s/if i >= w.len() { fail zxing.bits.No.Broken }; //
+mend|pkg_zxing/gf.blood|s/{ 2 \* degree(r) >= checks }/{ 2 * degree(r) > checks }/

@@ -1,0 +1,17 @@
+# opt-1: recommended build of the iOS simulator app. Each line is one measured, kept change (see ledger.csv).
+# 1. Blood archive: add --strip-blame (trap codes stay; function names and file:line of traps go). No change to --opt or --lto.
+nice -n 15 blood build vulti_app --target ios-sim-arm64 --emit staticlib --emit-header BloodApp.h --strip-blame -o app.a
+
+# 2. Link: add these four flags to the clang line that links host + renderer + archive.
+#    -Wl,-deduplicate is needed only while the host is compiled at -O0/-O1 (clang then passes -no_deduplicate); at -O2/-Os it is already on.
+-Wl,-dead_strip -Wl,-x -Wl,-deduplicate -Wl,-no_function_starts
+
+# 3. After the link, before codesign:
+strip <App>.app/<binary>
+
+# 4. Host source (patches/): 
+#    host-main-early-metal.patch   : setenv("BLOOD_UI_METAL_EARLY","1",1); ui_metal_begin_early(); as the first lines of main()
+#    host-lazy-text-field.patch    : the hidden UITextField is made after the first frame (or when a field first wants the keyboard)
+
+# Not to adopt without a decision: --opt 2|s|z, --lto thin|full (crypto), -Wl,-no_compact_unwind.
+# Not for a shipped build: patches/measurement-only-marks.patch (timing marks used for this report).

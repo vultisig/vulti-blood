@@ -1,0 +1,163 @@
+/// VULTI: raw public keys in place of certificates (RFC 7250), on both sides and Ed25519 alone, as iroh 1.7.0 has them
+/// (reports/net/iroh-wire.md, section 1). Not from bquic.
+///
+/// A client knows the server's key beforehand and takes no other. A server takes any key that the client proves it has, and
+/// tells it: `ClientInfo.key`. There is no way to leave either check out.
+namespace bquic.tls
+
+/// More of ExtensionType (RFC 7250 section 3).
+priv const EXT_CLIENT_CERTIFICATE_TYPE: u16 = 19
+priv const EXT_SERVER_CERTIFICATE_TYPE: u16 = 20
+/// CertificateType: RawPublicKey.
+priv const RAW_PUBLIC_KEY: u8 = 2
+
+/// A SubjectPublicKeyInfo of Ed25519 up to the key (RFC 8410 section 4).
+priv const SPKI_HEAD: [u8; 12] = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]
+priv const SPKI_LEN: u64 = 44
+
+/// A peer's Ed25519 public key.
+@derive(Copy, Eq)
+pub struct RawKey { pub bytes: [u8; 32] }
+
+impl std.Show for RawKey { fn show(x: Self, mut s: str) { s.push(std.enc.hex_32(x.bytes)) } }
+
+/// The 44 bytes that stand for `key` where a certificate would.
+priv fn spki_of(key: [u8; 32]) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(SPKI_LEN)
+    out.push_bytes(SPKI_HEAD)
+    out.push_bytes(key)
+    out.into_vec()
+}
+
+/// The key in them, if that is what they are. Whether it is one shows when a signature is checked with it.
+priv fn spki_key(der: [u8]) -> Option<[u8; 32]> {
+    if der.len() != SPKI_LEN || !std.bytes.eq(der[..12], SPKI_HEAD) { return .None }
+    let key: [u8; 32] = [0; 32]
+    let _ = std.slice.copy_bytes(mut key, der[12..])
+    .Some(key)
+}
+
+/// Where the key is in them, as `tls` wants to be told.
+priv fn spki_range() -> tls.PublicKey { .Ed25519 { key: std.bytes.Span { off: 12, len: 32 } } }
+
+/// The suites in iroh's order. Its server takes the client's first, and so does ours.
+priv const RAW_SUITES: [tls.CipherSuite; 3] = [.Aes256GcmSha384, .Aes128GcmSha256, .ChaCha20Poly1305Sha256]
+
+priv fn first_suite(msg: [u8], offered: Reader) -> tls.CipherSuite fails { HandshakeError } {
+    for i in 0..left(offered) / 2 {
+        if tls.CipherSuite.from_code(std.bytes.load_u16_be(msg, offered.at + 2 * i)) is .Some(suite) { return suite }
+    }
+    fail broken(.NoCommonSuite)
+}
+
+/// What a client with raw public keys needs: its own private key, and the server's public one.
+pub linear struct RawClient {
+    priv key: tls.ServerKey
+    priv public: [u8; 32]
+    priv server: [u8; 32]
+    /// ML-KEM's 64 random bytes, until the server has answered.
+    priv fresh: Vec<u8>
+}
+
+/// `seed` is the client's Ed25519 private key; the caller wipes its own copy. `server` is the only key the server may have.
+/// `fresh` is 64 bytes from the system's random source for this connection alone, and not derived from anything: ML-KEM's key is
+/// made of them. The caller wipes its own copy.
+pub fn RawClient.new(seed: [u8; 32], server: [u8; 32], fresh: [u8]) -> RawClient requires fresh.len == 64 {
+    RawClient { fresh: fresh.to_vec(), key: tls.ServerKey.ed25519(seed), public: std.crypto.ed25519_public(seed), server }
+}
+
+pub fn RawClient.wipe(move r: RawClient) {
+    std.mem.volatile_zero_slice(mut r.fresh)
+    let RawClient { key, .. } = r
+    key.wipe()
+}
+
+/// For the errors of whoever was given one.
+priv fn drop_raw(move raw: Option<RawClient>) {
+    match move raw {
+        .Some(r) => r.wipe()
+        .None => {}
+    }
+}
+
+/// What a server with `ServerConfig.raw_keys` has for its only identity. `seed` is its Ed25519 private key; the caller wipes
+/// its own copy.
+pub fn raw_identity(seed: [u8; 32]) -> tls.ServerIdentity {
+    tls.ServerIdentity { chain: [spki_of(std.crypto.ed25519_public(seed))], key: tls.ServerKey.ed25519(seed), names: [] }
+}
+
+priv fn check_raw_identity(identities: Vec<tls.ServerIdentity>, has_tickets: bool) fails { BadServerConfig } {
+    if identities.is_empty() { fail .NoIdentity }
+    if has_tickets || identities.len() != 1 || identities[0].chain.len() != 1 || !identities[0].names.is_empty() { fail .BadRawKeys }
+    if spki_key(identities[0].chain[0]) is .None { fail .BadRawKeys }
+    if !identities[0].key.matches(spki_range(), identities[0].chain[0]) { fail .BadIdentity { index: 0, fault: .KeyMismatch } }
+}
+
+/// Appends both extensions: as lists of one in a ClientHello, and as the choice in EncryptedExtensions.
+priv fn push_certificate_types(is_offer: bool, mut out: std.bytes.Bytes) {
+    for ty in [EXT_CLIENT_CERTIFICATE_TYPE, EXT_SERVER_CERTIFICATE_TYPE] {
+        let ext = open_extension(mut out, ty)
+        if is_offer { out.push_byte(1) }
+        out.push_byte(RAW_PUBLIC_KEY)
+        close_len(mut out, ext, 2)
+    }
+}
+
+/// Whether a ClientHello's list has raw public keys. One that doesn't parse has nothing: only a server that wants raw keys
+/// looks, and it refuses then.
+priv fn offers_raw(msg: [u8], body: Option<Reader>) -> bool {
+    let .Some(r) = body else { return false }
+    if left(r) < 2 || msg[r.at].to_u64() != left(r) - 1 { return false }
+    for i in r.at + 1..r.end { if msg[i] == RAW_PUBLIC_KEY { return true } }
+    false
+}
+
+/// Whether EncryptedExtensions chose raw public keys.
+priv fn chose_raw(msg: [u8], body: Option<Reader>) -> bool { body is .Some(r) && left(r) == 1 && msg[r.at] == RAW_PUBLIC_KEY }
+
+/// Reads a Certificate message that has to be one raw public key. `.None` if there is nothing in it, which is how a client
+/// says that it has none (RFC 8446 section 4.4.2).
+priv fn read_raw_key(msg: [u8]) -> Option<[u8; 32]> fails { HandshakeError } {
+    if std.bytes.eq(msg, [CERTIFICATE, 0, 0, 4, 0, 0, 0, 0]) { return .None }
+    let entries = read_certificates(msg)?
+    // RFC 7250 section 3: one key and no chain.
+    if entries.len() != 1 { fail broken(.IllegalParameter) }
+    let at = entries[0].off.to_u64()
+    let key = spki_key(msg[at..at + entries[0].len.to_u64()]) ?? fail .Certificate { fault: .UnsupportedKey, depth: 0 }
+    .Some(key)
+}
+
+/// Checks a CertificateVerify of `side` with its raw key, over `transcript`.
+priv fn verify_raw(msg: [u8], key: [u8; 32], transcript: tls.Sha2, side: str) -> tls.SigScheme fails { HandshakeError } {
+    let scheme = verify_certificate_verify(msg, spki_range(), spki_of(key), transcript, side)?
+    // iroh refuses an R of small order. With a key of the prime-order group, and `std` takes no other, only the identity
+    // passes the equation.
+    let r = msg[8..40]
+    let sum: u8 = r[0] ^ 1
+    for i in 1..32 { sum = sum | r[i] }
+    if sum == 0 { fail broken(.BadCertificateVerify) }
+    scheme
+}
+
+/// Appends a server's CertificateRequest: a signature by Ed25519 (RFC 8446 section 4.3.2).
+priv fn push_certificate_request(mut out: std.bytes.Bytes) {
+    out.push_byte(CERTIFICATE_REQUEST)
+    let body = open_len(mut out, 3)
+    out.push_byte(0)
+    let extensions = open_len(mut out, 2)
+    let ext = open_extension(mut out, EXT_SIGNATURE_ALGORITHMS)
+    let list = open_len(mut out, 2)
+    out.push_u16_be(tls.SigScheme.Ed25519.code())
+    close_len(mut out, list, 2)
+    close_len(mut out, ext, 2)
+    close_len(mut out, extensions, 2)
+    close_len(mut out, body, 3)
+}
+
+/// Appends the client's Certificate and CertificateVerify, and adds both to `transcript`.
+priv fn push_raw_proof(raw: RawClient, mut transcript: tls.Sha2, mut out: std.bytes.Bytes) fails { HandshakeError } {
+    let certificate = std.bytes.Bytes.new()
+    push_certificate([spki_of(raw.public)], mut certificate)
+    // Ed25519 takes no salt.
+    push_signed(raw.key, certificate, .Ed25519, [0; 32], "client", mut transcript, mut out)?
+}

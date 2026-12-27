@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/screens/d_note.blood b/blood/ui_app/screens/d_note.blood
+index 092aef6c..67e2bcb1 100644
+--- a/blood/ui_app/screens/d_note.blood
++++ b/blood/ui_app/screens/d_note.blood
+@@ -256,7 +256,7 @@ fn note_entry(mut s: App, mut n: Note) -> Option<vault.entry.Entry> needs { key_
+     }
+     if n.there || no_words(t) { std.text.zeroize(mut t); return .None }
+     if n.id.is_empty() { n.id = new_id()? }
+-    let e = vault.entry.Entry { id: n.id.clone(), notes: t.clone(), created_at: s.now, updated_at: s.now, item: .Some(vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: n.folder.clone() }) }
++    let e = vault.entry.Entry { id: new_id()?, notes: t.clone(), created_at: s.now, updated_at: s.now, item: .Some(vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: n.folder.clone() }) }
+     s.open.note_used(n.id, s.now)
+     std.text.zeroize(mut n.saved)
+     n.saved = t

@@ -171,6 +171,17 @@ fun grows() {
     println("  a result of $bytes bytes past a buffer of ${VbLibrary.FIRST_CAPACITY}: right")
 }
 
+/** The library's words about a trap can have a secret in them: nothing that prints the exception shows them. */
+fun trapWords() {
+    val secret = "MARKED-SECRET-7c1f"
+    val t = VbTrap("f", 3, "index 9 of $secret")
+    val outer = RuntimeException("outside", t)
+    for (said in listOf(t.message, t.localizedMessage, "$t", t.stackTraceToString(), outer.stackTraceToString(), RuntimeException(t).message, "${Result.failure<Int>(t)}")) {
+        expect(said != null && secret !in said) { "a trap's words are shown" }
+    }
+    expect(t.message == "f: trap 3") { "a trap's message" }
+}
+
 fun traps() {
     val blood = VbUsage.library.native.reportsTraps
     fun call(what: String, body: (VbUsageNative, java.nio.ByteBuffer, Long) -> Int) {
@@ -351,6 +362,7 @@ fun main(args: Array<String>) {
     vectors(args[0])
     byHand()
     grows()
+    trapWords()
     traps()
     wiped()
     echo()

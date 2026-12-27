@@ -37,7 +37,8 @@ fn over(s: App, mut v: ui.View<Msg>, title: str, c: app.look.Ink, tools: |mut ui
         v.row("top", ui.Box { style: bar, h: .Fixed { pt: if sheet { SHEET_TOP } else { 52.0 } }, gap: if sheet { 8.0 } else { 12.0 }, align: .Center, pad: ui.Insets { left: if sheet { if s.path.len() > 1 { 10.0 } else { 48.0 } } else { s.bar_left() }, top: if sheet { 1.5 } else { 0.0 }, right: if sheet { 16.0 } else { 8.0 }, bottom: 0.0 } }) { mut v =>
             if !sheet { bar_button(s, mut v, "back", s.t("Back"), "chevron.left", bar_ink(s, c), c, .Up) } else if s.path.len() > 1 { v.row("up", ui.Box { w: .Hug, h: .Hug, pad: ui.Insets { left: 0.0, top: 1.0, right: 0.0, bottom: 0.0 } }) { mut v => app.look.round(mut v, "back", s.t("Back"), "chevron.left", c, .Up) } }
             let pt: f32 = if sheet { app.look.BODY } else { 15.0 }
-            let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - if sheet { 110.0 } else { 270.0 }, 14.0))
+            // Beside the name a computer's page has its tools in words; a phone's has the way back and two signs.
+            let short = app.look.fit(mut v, title, app.look.font(pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }), std.num.max(s.page_wide() - if sheet { 110.0 } else if s.words.os.phone() { 190.0 } else { 270.0 }, 14.0))
             app.look.say(mut v, "name", short, pt, if sheet { ui.FACE_BOLD } else { ui.FACE_SEMIBOLD }, if sheet { sheet_ink(s, c) } else { bar_ink(s, c) })
             v.describe_heading()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -371,7 +372,9 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 fn login_sheet(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
-    sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, 612.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+    // Over the locked home it has the fields alone, and is as high as they are.
+    let high: f32 = if s.open.there() { 612.0 } else if s.edits_found() { 356.0 } else { 332.0 }
+    sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, high, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
 }
 
 fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {

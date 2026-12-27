@@ -1,0 +1,24 @@
+// In the place of core/watched.blood: the window, with what Windows tells and what it is asked for.
+namespace app
+
+fn watched(bell: Option<ui_shell.bell.Bell>, folder: str) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    let raw = if bell is .Some(b) { b.raw() } else { 0 }
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    let panels = std.sync.Shared.new_mutex<app.host.Panels>(app.host.Panels.new())
+    defer std.sync.Shared.release_mutex<app.host.Panels>(move panels)
+    defer std.sync.Shared.with_mutex<app.host.Panels, ()>(panels, |mut p: app.host.Panels| p.wipe())
+    provide { app.host.Win32 } {
+        let told = app.host.Win32.lock_watch(raw) == 1
+        let code = provide { app.host.Windows(folder.clone(), table, panels, raw) } {
+            if told { provide { Session } { window(bell, .None, "") } } else { provide { app.notices.Silent } { window(bell, .None, "") } }
+        }
+        app.host.Win32.lock_end()
+        code
+    }
+}
+
+/// The session locks, another account comes, the computer sleeps: c/system.c. Windows waits with the last until this is asked again and finds nothing more.
+layer Session: app.notices.Notices needs { app.host.Win32 } {
+    fn next() -> Option<ui_shell.lock_on.Event> { match app.host.Win32.lock_next() { 1 => .Some(.Sleep), 2 => .Some(.OtherAccount), 3 => .Some(.ScreenLocked), _ => .None } }
+}

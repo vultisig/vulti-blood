@@ -50,6 +50,12 @@ Microseconds, one cloud machine with nothing else running, own back end, the med
 
 `talk speed` times the C interface alone. There a message of 300 bytes is 1.15 to 1.27 of the Rust's time, for the same wipe (about 2 µs); through Swift the Rust's way costs more, and Blood is at 0.6.
 
+## After the Mac's lists (`../handoff/ios/watch-2.md`, `watch-3.md`)
+
+- **`from_bytes` says -3: a limit, no leak.** The library holds 65,535 objects at once (`mac/blood-ffi/held.blood`, whose comment says 65,536). `watch-talk held 200000`, both back ends: 200,000 shares made and ended and 200,000 refused lose no place; the 65,536th held at once is told -3, the others still answer, one ended lets one in. A watch holds one share for each vault. The wrapper calls -3 "malformed": a wrong word, not a wrong answer.
+- **The wrapper without `public`** is in `watch/drop-in.sh` now. The engine over it on Linux: 540 checks, 0 wrong. The script itself was not run again on a Mac.
+- **The three speed rows** (`fromBytes`, the 300-byte `seal` and `open`) are under 1.00 here and were over it on a busy Mac: open, for a quiet Mac.
+
 ## Tools fetched (decision 59)
 
 | | Source | SHA-256 or commit |

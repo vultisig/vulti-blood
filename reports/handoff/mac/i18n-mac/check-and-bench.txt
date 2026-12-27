@@ -1,0 +1,51 @@
+real: passes
+languages 11, texts 16020, plural forms 1260, calls compared 43380
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+stored: passes
+languages 11, texts 16020, plural forms 1260, calls compared 43380
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+rtl: passes
+languages 11, texts 16053, plural forms 1282, calls compared 43644
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+wrong-value: caught: ko texts differs at: (no username)
+wrong-plural: caught: pl plural forms differs at: Add {0} files|few
+missing-key: caught: ja texts differs at: (no username)
+swapped-language: caught: es texts differs at: (no username)
+missing-language: caught: nl: the pack has no table
+run rc 0
+language from     load_us   mem_kB  t_call_ns
+de       json         284        0         13
+de       pack         236        0         13
+de       stored       207        0         13
+es       json         280        0         12
+es       pack         234        0         13
+es       stored       210        0         13
+fr       json         286        0         13
+fr       pack         246        0         13
+fr       stored       220        0         13
+it       json         281        0         13
+it       pack         232        0         13
+it       stored       204        0         13
+ja       json         286        0         14
+ja       pack         248        0         14
+ja       stored       223        0         14
+ko       json         282        0         13
+ko       pack         241        0         13
+ko       stored       219        0         13
+nl       json         263        0         12
+nl       pack         224        0         12
+nl       stored       203        0         12
+pl       json         284        0         12
+pl       pack         245        0         12
+pl       stored       218        0         12
+pt-BR    json         278        0         12
+pt-BR    pack         239        0         13
+pt-BR    stored       209        0         12
+zh-Hans  json         264        0         12
+zh-Hans  pack         230        0         12
+zh-Hans  stored       202        0         12
+en       json          50        0          0
+en       pack         110        0          0
+en       stored       103        0          0
+bench rc 0
+22:25  up 3 days, 15:52, 4 users, load averages: 9.29 10.44 17.42

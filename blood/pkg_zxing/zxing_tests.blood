@@ -1,0 +1,86 @@
+// The app's own tests of the licence reader (Pdf417Test.kt) and one of each
+// kind of code, drawn from modules ZXing 3.5.3 made; the rest is compared
+// with ZXing itself in checks/packages/zxing.
+namespace zxing.tests
+
+const QR: [str; 21] = ["fefbf8", "82e208", "baeae8", "bab2e8", "babae8", "821a08", "feabf8", "008800", "6b42f8", "39ad20", "d30f20", "9d5df8", "b6b768", "00aa20", "feb8d8", "820a78", "baf2c8", "ba7570", "baf708", "82fdc0", "fe1728"]
+const STACK: [str; 5] = ["ff547abc351810dc6f5787f452", "ff547ea732e11d730fd5c7f452", "ff54757e3e5d18f92ea7e7f452", "ff54579e22c610882af3c7f452", "ff5475c63f749f158eb987f452"]
+
+fn black(row: str, x: u64) -> bool {
+    let b: [u8] = row
+    let c = b[x / 4].to_u32()
+    ((if c >= 97 { c - 87 } else { c - 48 }) >> (3 - x % 4).to_u32()) & 1 != 0
+}
+
+/// Rows of modules, `size` pixels wide and `tall` high each, with a margin of four modules.
+fn drawn(rows: [str], n: u64, size: u64, tall: u64) -> (Vec<u8>, u64, u64) {
+    let (w, h) = ((n + 8) * size, rows.len() * tall + 8 * size)
+    let px: Vec<u8> = std.Vec.filled(4 * w * h, 255)
+    for y in 0..rows.len() * tall { for x in 0..n * size {
+        if black(rows[y / tall], x / size) { for c in 0..3 { px[4 * ((y + 4 * size) * w + x + 4 * size) + c] = 0 } }
+    } }
+    (move px, w, h)
+}
+
+/// Turned a quarter clockwise.
+fn turned(px: [u8], w: u64, h: u64) -> Vec<u8> {
+    let o: Vec<u8> = std.Vec.filled(4 * w * h, 0)
+    for y in 0..h { for x in 0..w { for c in 0..4 { o[4 * (x * h + h - 1 - y) + c] = px[4 * (y * w + x) + c] } } }
+    o
+}
+
+test "a QR code, by each call" {
+    let (px, w, h) = drawn(QR, 21, 5, 5)
+    let r = zxing.Reader.new()
+    assert r.picture(px, w, h) == .Some("297807954")
+    assert r.desktop(px, w, h) == .Some("297807954")
+    assert r.key(px, w, h) == .Some("297807954")
+    assert r.licence(px, w, h).is_none()
+    let all = r.all(px, w, h)
+    assert all.len() == 1 && all[0] == "297807954"
+    let grey: Vec<u8> = std.Vec.filled((w + 3) * h, 77)
+    for y in 0..h { for x in 0..w { grey[y * (w + 3) + x] = px[4 * (y * w + x) + 1] } }
+    assert r.camera(grey, w + 3, w, h) == .Some("297807954")
+}
+
+test "a licence's barcode, upright and sideways" {
+    let (px, w, h) = drawn(STACK, 103, 3, 24)
+    let r = zxing.Reader.new()
+    assert r.licence(px, w, h) == .Some("282114")
+    assert r.licence(turned(px, w, h), h, w) == .Some("282114")
+    assert r.picture(px, w, h) == .Some("282114")
+    assert r.desktop(px, w, h).is_none()
+}
+
+test "no barcode reads nothing, nor do sizes that lie" {
+    let r = zxing.Reader.new()
+    let white: Vec<u8> = std.Vec.filled(4 * 300 * 200, 255)
+    assert r.licence(white, 300, 200).is_none()
+    assert r.licence([], 0, 0).is_none()
+    assert r.licence(white, 300, 201).is_none()
+    assert r.camera(white, std.u64.MAX, 300, 200).is_none()
+    assert r.camera(white, 299, 300, 200).is_none()
+    assert r.all(white, 300, 200).is_empty()
+}
+
+test "bytes that do not name their set, as ZXing guesses" {
+    assert zxing.text.guess(b"plain") == .Latin1
+    let greek: [u8] = "αβγ"
+    assert zxing.text.guess(greek) == .Utf8
+    let o = zxing.text.room(8)
+    zxing.text.add(mut o, [0x93, 0xfa, 0x96, 0x7b, 0xb1], .Kanji)
+    assert o == "日本ｱ"
+}
+
+test "a code drawn and read again, an emoji too" {
+    let r = zxing.Reader.new()
+    for level in [zxing.write.Level.M, .L, .H, .Q] { for text in ["HTTPS://VULTI.ORG/C#VULTI1:0123456789ABCDEF", "WIFI:S:café 漢字;P:pass word;;", "WIFI:T:WPA;S:Café 😀;P:🔑123456 ABC𝄞;;", "7"] {
+        let .Some(c) = zxing.write.compact(text, level) else { assert false; return }
+        let w = (c.n + 8) * 4
+        let grey: Vec<u8> = std.Vec.filled(w * w, 255)
+        for y in 0..c.n * 4 { for x in 0..c.n * 4 { if c.at(x / 4, y / 4) { grey[(y + 16) * w + x + 16] = 0 } } }
+        assert r.camera(grey, w, w, w) == .Some(text.clone())
+    } }
+    assert zxing.write.compact("", .M).is_none()
+    assert zxing.write.plain("a smile 😀", .M).is_some()
+}

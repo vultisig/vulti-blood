@@ -321,7 +321,7 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             }
         }, .None, Edge { side: std.num.max(s.side() - 10.0, 0.0) }),
         .Tiles => draw_tiles(s, mut v, i, c),
-        .Entry { row, recent } => draw_entry_row(s, mut v, i, true, row, recent, c),
+        .Entry { row, recent } => draw_entry_row(s, mut v, i, true, row, recent, c, s.edge(i)),
         .Site { name, logins } => {
             let n = s.words.count(logins.len(), "{0} accounts", [])
             pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }, { mut v => two_lines(mut v, name, n, s.column() - 60.0, c); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }, .None, s.edge(i))
@@ -388,7 +388,8 @@ fn decoy_section(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
 
 fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
 
-fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink) {
+/// `row`: its place among the vault's entries, which is no line of the list. `e`: where it stands in its box, which whoever draws the box knows.
+fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink, edge: Edge) {
     if row >= s.open.contents.entries.len() { return }
     let e = s.open.contents.entries[row]
     let (one, two) = if e.item is .Some(it) { app.listing.item_title(it, s.words) } else if e.file is .Some(f) { (f.label.clone(), f.name.clone()) } else { (app.listing.site_name(e.host), e.username.clone()) }
@@ -410,7 +411,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
         if s.has_passkey(row) { v.row("passkey", ui.Box { w: .Hug }) { mut v => app.look.symbol(mut v, "s", "person.badge.key.fill", app.look.BODY, c.dim) } }
         if s.is_shared(e.id) && !item { tag(s, mut v, "shared", s.t("shared"), "", c.green); v.decorative() }
         if s.is_decoy(e.id) { tag(s, mut v, "decoy", s.t("decoy"), "", c.decoy); v.decorative() }
-    }, .Some(.Entry { id: e.id.clone() }), s.edge(i))
+    }, .Some(.Entry { id: e.id.clone() }), edge)
 }
 
 /// `DecoyLabel`: a word in its colour on a pale capsule of the same.

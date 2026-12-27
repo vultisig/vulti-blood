@@ -1,0 +1,34 @@
+--- a/blood/ui_app/screens/d_browsers.blood	2026-12-27 22:36:02
++++ b/blood/ui_app/screens/d_browsers.blood	2026-12-27 22:36:32
+@@ -85,6 +85,8 @@
+             told_press(mut v, "in", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, .None, c, .System { msg: .AutofillSettings })
+             help_button(s, mut v, .Autofill, c)
+         }
++        // `if model.isMac { BrowserExtensionRows() }` (VaultViews.swift 1834).
++        if !s.mac { return }
+         let on = s.system.browsers.safari == .Some(true)
+         told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.text, c) { mut v =>
+             app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
+--- a/blood/ui_app/screens/d_ssh.blood	2026-12-27 22:36:02
++++ b/blood/ui_app/screens/d_ssh.blood	2026-12-27 22:36:32
+@@ -540,6 +540,8 @@
+ 
+ /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
+ pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
++    // `#if os(macOS) SshAgentSection()` (VaultViews.swift 1837).
++    if !s.mac { return }
+     app.look.section(mut v, "ssh", s.t("SSH agent"), c) { mut v =>
+         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.text, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
+         if !s.system.ssh.on { return }
+--- a/blood/ui_app/state.blood	2026-12-27 22:36:02
++++ b/blood/ui_app/state.blood	2026-12-27 22:36:32
+@@ -280,6 +280,9 @@
+ pub struct App {
+     words: app.words.Words
+     dark: bool = false
++    /// The one switch for what differs on a phone (`isMac`, PlatformInfo): a phone has no browser extension, no SSH agent and no menu bar.
++    /// The phone's entry says false (ios/ui_shell, android/ui_shell).
++    mac: bool = true
+     now: u64 = 0
+     w: f32 = 1000.0
+     /// What a screen has: all of the window but the line over it (`fit_height`).

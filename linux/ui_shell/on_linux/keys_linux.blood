@@ -1,0 +1,114 @@
+// This device's keys on Linux where there is no TPM: software keys in the system's keyring, each use of the quick key after the person's check by polkit, as
+// the released app keeps them (LinuxPlatform.kt `software`, SoftKeys.kt). In the Linux app's workspace alone. The TPM, which the released app takes first, is
+// NOT here yet: reports/linux/plan.md.
+//
+// Nothing about a key is new here: they are drawn by the core's own `SoftwareDeviceKey.generate` from the system's randomness and used by `app.device.Soft`.
+// Named as the experiment's own (app.host_linux.RING): what the released app keeps is neither read nor written.
+namespace app.keys_linux
+
+const QUICK: str = "soft.device.v1"
+const IDENTITY: str = "soft.identity.v1"
+const SEED: str = "soft.identity.pq.v1"
+
+/// SECRET. `kept`: the check that opened the vault, which holds for every thread until it is locked.
+pub struct All { soft: Option<app.device.Soft> = .None, kept: bool = false }
+pub fn All.wipe(mut a: All) {
+    if move std.mem.replace(mut a.soft, .None) is .Some(s) { let x = s; x.key.wipe(); x.ec.zeroize(); x.seed.zeroize() }
+}
+
+/// Bytes from the keyring, which are wiped whatever comes of them.
+enum Had { There { b: Vec<u8> }, Missing, Unavailable }
+fn read(mut r: linux_shell.keyring.Ring, name: str) -> Had needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    match move r.read(name) {
+        .There { bytes } => { let b = move bytes; if b.len() == 32 { .There { b: move b } } else { b.zeroize(); .Unavailable } }
+        .Missing => .Missing
+        .Unavailable => .Unavailable
+    }
+}
+/// A new one, kept before it is used. None: the keyring did not take it.
+fn make(mut r: linux_shell.keyring.Ring, name: str, p256: bool) -> Option<Vec<u8>> needs { std.os.Libc, std.sys.Net, std.sys.Clock, key_shares.Vc } {
+    let out: Vec<u8> = std.Vec.zeroed_u8(32)
+    let raw: [u8; 256] = [0; 256]
+    defer std.mem.volatile_zero_slice(mut raw)
+    try { key_shares.fill_bytes(mut raw)? } catch { _ => return .None }
+    if p256 {
+        let from = quick.Rng.of(raw)
+        let k = try { quick.SoftwareDeviceKey.generate(mut from)? } catch { _ => return .None }
+        defer k.wipe()
+        let d: [u8; 32] = [0; 32]
+        defer std.mem.volatile_zero_slice(mut d)
+        k.to_bytes(mut d)
+        let _ = std.slice.copy_bytes(mut out, d)
+    } else { let _ = std.slice.copy_bytes(mut out, raw[0..32]) }
+    if !r.write(name, out) { out.zeroize(); return .None }
+    .Some(move out)
+}
+
+/// The three of them. The identity is never made anew where a vault's other devices know it by the one that is gone.
+fn load(at: linux_shell.ask.Buses, vault_here: bool) -> Result<app.device.Soft, app.device.Loaded> needs { std.os.Libc, std.sys.Net, std.sys.Clock, key_shares.Vc } {
+    let .Some(r) = move linux_shell.keyring.open(at, app.host_linux.RING) else { return .Err(.Unavailable { status: 0 }) }
+    let names = [QUICK, IDENTITY, SEED]
+    let missing: Vec<str> = []
+    let silent = false
+    let got: Vec<Vec<u8>> = [[], [], []]
+    for i in 0u64..3 { match move read(mut r, names[i]) { .There { b } => { got[i] = move b }, .Missing => missing.push(names[i].clone()), .Unavailable => silent = true } }
+    let lost = missing.contains(IDENTITY) || missing.contains(SEED)
+    let said: Option<app.device.Loaded> = if silent { .Some(.Unavailable { status: 0 }) } else if vault_here && lost { missing.retain { m => m != QUICK }; .Some(.Lost { missing: missing.clone() }) } else { .None }
+    if said.is_none() {
+        // Both halves of the identity go together: a new one beside an old one would be a third identity.
+        for i in 0u64..3 {
+            if !got[i].is_empty() && !(lost && i > 0) { continue }
+            match move make(mut r, names[i], i < 2) { .Some(b) => { got[i].zeroize(); got[i] = move b }, .None => { said = .Some(.Unavailable { status: 1 }); break } }
+        }
+    }
+    r.close()
+    defer { got[0].zeroize(); got[1].zeroize(); got[2].zeroize() }
+    if said is .Some(why) { return .Err(why) }
+    let q: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero_slice(mut q)
+    let _ = std.slice.copy_bytes(mut q, got[0])
+    match move try app.device.Soft.of(q, got[1], got[2]) { .Ok(s) => .Ok(move s), .Err(_) => .Err(.Unavailable { status: 2 }) }
+}
+
+/// `mine`: one for each thread, whether its own check stands.
+pub layer Real(move at: linux_shell.ask.Buses, all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>): app.device.Keys needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Fs, key_shares.Vc } {
+    fn begin(vault_here: bool) -> app.device.Loaded {
+        if std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.soft.is_some() }) { return .Ready }
+        match move load(at, vault_here) {
+            .Err(why) => why
+            .Ok(s) => { let one: Option<app.device.Soft> = .Some(move s); std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { if a.soft.is_none() { a.soft = std.mem.replace(mut one, .None) } }); if move one is .Some(x) { let y = x; y.key.wipe(); y.ec.zeroize(); y.seed.zeroize() }; .Ready }
+        }
+    }
+    fn person(_reason: str) -> bool {
+        // Outside of any lock: it waits for the person.
+        let yes = linux_shell.person.ask(at, app.host_linux.ACTION) == .Yes
+        std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = yes })
+        yes
+    }
+    fn done() { std.sync.Shared.with_mutex<bool, ()>(mine, |mut m: bool| { m = false }) }
+    fn keep() { if std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { std.mem.replace(mut m, false) }) { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = true }) } }
+    fn let_go() { std.sync.Shared.with_mutex<All, ()>(all, |mut a: All| { a.kept = false }) }
+    fn ecdh(peer: [u8], mut out: [u8]) -> bool {
+        let x = if stands(all, mine) { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.shared_with(peer), .None => [] } }) } else { [] }
+        defer x.zeroize()
+        if x.len() != 32 || out.len() < 32 { return false }
+        std.slice.copy_bytes(mut out, x) == 32
+    }
+    fn identity() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.identity.clone(), .None => [] } }) }
+    fn public() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.public.clone(), .None => [] } }) }
+    fn identity_key() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => point(s), .None => [] } }) }
+    fn sign(message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.signed(message), .None => [] } }) }
+    fn seed() -> Vec<u8> { std.sync.Shared.with_mutex<All, Vec<u8>>(all, |mut a: All| -> Vec<u8> { match a.soft { .Some(s) => s.seed.clone(), .None => [] } }) }
+    fn enclave() -> bool { false }
+    // An SSH key of this computer's own: the released Linux app makes none.
+    fn ssh_make() -> Vec<u8> { [] }
+    fn ssh_sign(_blob: [u8], _message: [u8]) -> Vec<u8> { [] }
+    fn ssh_drop(_blob: [u8]) -> bool { false }
+}
+
+fn point(s: app.device.Soft) -> Vec<u8> { try { app.device.point_of(s.ec)? } catch { _ => [] } }
+
+/// Whether a check stands: this thread's own, or the open vault's.
+fn stands(all: std.sync.Shared<std.sync.Mutex<All>>, mine: std.sync.Shared<std.sync.Mutex<bool>>) -> bool {
+    std.sync.Shared.with_mutex<bool, bool>(mine, |mut m: bool| -> bool { m }) || std.sync.Shared.with_mutex<All, bool>(all, |mut a: All| -> bool { a.kept })
+}

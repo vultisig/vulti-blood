@@ -37,6 +37,7 @@ static inline CGRect CGRectMake(CGFloat x, CGFloat y, CGFloat w, CGFloat h) { CG
 CGFloat CGRectGetMaxY(CGRect); bool CGRectEqualToRect(CGRect, CGRect); bool CGSizeEqualToSize(CGSize, CGSize);
 @protocol NSObject
 - (BOOL)isEqual:(id)o;
+- (BOOL)isKindOfClass:(Class)c;
 - (Class)class;
 @end
 __attribute__((objc_root_class))
@@ -125,7 +126,7 @@ extern NSRunLoopMode const NSRunLoopCommonModes;
 @end
 @interface NSRunLoop : NSObject @property(class, readonly) NSRunLoop *mainRunLoop; @end
 @interface NSLocale : NSObject @property(class, readonly) NSArray<NSString *> *preferredLanguages; @end
-@interface NSBundle : NSObject @property(class, readonly) NSBundle *mainBundle; @property(readonly) NSString *resourcePath; @property(readonly) NSString *bundleIdentifier; @end
+@interface NSBundle : NSObject @property(class, readonly) NSBundle *mainBundle; @property(readonly) NSString *resourcePath; @property(readonly) NSString *bundleIdentifier; @property(readonly) NSDictionary<NSString *, id> *infoDictionary; @end
 NSString *NSHomeDirectory(void);
 void NSLog(NSString *f, ...);
 int memset_s(void *p, size_t n, int c, size_t k);

@@ -1,0 +1,5 @@
+de-far.png: DIFFERENT: 11592 pixels in 47,139..367,363 of 416x496
+de-ready.png: same
+state far: 1 different pictures over 1 languages
+state ready: 1 different pictures over 1 languages
+2 pairs: 1 the same in every pixel, 0 the same outside the clock, 1 DIFFERENT

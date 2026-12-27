@@ -3,6 +3,7 @@
 //! ("rust") beside it with the same inputs. In the order of Cosigner.swift and CosignWatch.swift.
 //!
 //!     watch-talk talk <rounds>       every check counted; ends with 1 when one fails
+//!     watch-talk held <turns>        the library's places for objects: none is lost, and what the 65,536th is told
 //!     watch-talk speed               each call the watch makes, both cores by turns, microseconds
 //!
 //! All vaults are made here. Nothing secret is printed.
@@ -381,9 +382,43 @@ fn speed() {
     println!("\n{over} over 1.00");
 }
 
+/// How many objects the library can hold at once, and that an ended one gives its place back.
+fn held(turns: u64) {
+    let (mut b, key) = (C::new(), Part::new());
+    let (k, own) = (setup(), key.point());
+    let open: Vec<Bytes> = parts(&k, 6, &own).iter().map(|x| b.open_part(&key, &own, x).unwrap()).collect();
+    let public = k[0].public_shares().unwrap();
+    let first = b.enroll(6, &public, &open).unwrap();
+    let kept = b.share_bytes(first).unwrap();
+    b.end(first);
+    // Made and ended, one after another; and refused ones, which hold nothing.
+    for n in 0..turns { let h = b.share_from(&kept).unwrap_or_else(|e| panic!("turn {n}: {e}")); b.end(h); }
+    for _ in 0..turns { assert!(b.share_from(&kept[..kept.len() / 2]).is_err()); }
+    println!("{turns} shares made and ended, {turns} refused: no place lost");
+    // Held, until the library says no.
+    let op = b.find("key_share_from_bytes");
+    let mut out = [0u8; 64];
+    let mut all = vec![];
+    let said = loop {
+        let got = unsafe { blood_call(op, [kept.as_ptr()].as_ptr(), [kept.len()].as_ptr(), std::ptr::null(), out.as_mut_ptr(), 64) };
+        if got != 9 || out[0] != 0 { break got; }
+        all.push(u64::from_le_bytes(out[1..9].try_into().unwrap()));
+        assert!(all.len() <= 1 << 20);
+    };
+    println!("{} held at once, then the answer {said}", all.len());
+    assert_eq!((all.len(), said), (65_535, -3));
+    assert!(all.iter().step_by(4096).all(|h| b.share_bytes(*h).unwrap() == kept));
+    b.end(all.pop().unwrap());
+    all.push(b.share_from(&kept).expect("one ended, one more fits"));
+    for h in all { b.end(h); }
+    let h = b.share_from(&kept).unwrap(); b.end(h);
+    println!("all of them answer; one ended lets one in; all ended: as at the start");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args[0] == "speed" { return speed(); }
+    if args[0] == "held" { return held(args[1].parse().unwrap()); }
     let rounds: u64 = args[1].parse().unwrap();
     let mut wrong = 0;
     for (name, mut w) in [("rust", Box::new(Rust::default()) as Box<dyn Watch>), ("blood", Box::new(C::new()))] {

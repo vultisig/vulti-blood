@@ -25,7 +25,7 @@ static size_t site_count;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static __thread int inside;
 static char exe[1024], to[1024];
-static uintptr_t base, text_from, text_to, *stack_top;
+static uintptr_t base, text_from, text_to;
 
 static void start(void) {
     if (real_free) return;
@@ -49,10 +49,6 @@ __attribute__((constructor)) static void begin(void) {
     // Blood keeps small blocks for itself otherwise, and never frees them.
     setenv("BLOOD_RT_NOCACHE", "1", 1);
     dl_iterate_phdr(own_text, NULL);
-    pthread_attr_t a;
-    void *low;
-    size_t size;
-    if (pthread_getattr_np(pthread_self(), &a) == 0 && pthread_attr_getstack(&a, &low, &size) == 0) stack_top = (uintptr_t *)((char *)low + size);
     if (getenv("FREED_PIECE")) PIECE = strtoul(getenv("FREED_PIECE"), NULL, 10);
     size_t len = strlen(w) / 2u;
     for (size_t i = 0; i < len && i < sizeof word; i++) word[i] = (uint8_t)(nibble(w[2 * i]) << 4 | nibble(w[2 * i + 1]));
@@ -88,18 +84,35 @@ static void keep_program(void) {
     if (in >= 0) close(in);
     if (out >= 0) close(out);
 }
-static void look(uint8_t *p) {
+// Where this thread's stack ends.
+static __thread uintptr_t *stack_top;
+static uintptr_t *stack_end(void) {
+    pthread_attr_t a;
+    void *low;
+    size_t size;
+    if (!stack_top && pthread_getattr_np(pthread_self(), &a) == 0) {
+        if (pthread_attr_getstack(&a, &low, &size) == 0) stack_top = (uintptr_t *)((char *)low + size);
+        pthread_attr_destroy(&a);
+    }
+    return stack_top ? stack_top : (uintptr_t *)__builtin_frame_address(0);
+}
+static void look(uint8_t *p, void *caller) {
     if (!p || inside || !word_len) return;
     size_t n = malloc_usable_size(p);
     int kind = holds(p, n);
     if (!kind) return;
     inside = 1;
-    // Blood's functions have no tables to unwind by: every word on the stack that a call left there.
+    // Blood's functions keep the frame pointer: each frame holds the one before it and where it returns to. A function without a frame (the runtime's own
+    // C, a leaf) is skipped, but for the one that called free.
     void *at[DEEP];
     int d = 0;
-    uintptr_t *sp = __builtin_frame_address(0), *top = sp + 4096;
-    if (top > stack_top) top = stack_top;
-    for (; sp < top && d < DEEP; sp++) if (*sp >= text_from + 5u && *sp < text_to && (((uint8_t *)*sp)[-5] == 0xE8 || ((uint8_t *)*sp)[-2] == 0xFF || ((uint8_t *)*sp)[-3] == 0xFF)) at[d++] = (void *)*sp;
+    if ((uintptr_t)caller >= text_from && (uintptr_t)caller < text_to) at[d++] = caller;
+    for (uintptr_t *f = __builtin_frame_address(0), *top = stack_end(); f < top - 1 && d < DEEP; ) {
+        if (f[1] >= text_from && f[1] < text_to && (!d || at[d - 1] != (void *)f[1])) at[d++] = (void *)f[1];
+        uintptr_t *up = (uintptr_t *)f[0];
+        if (up <= f || ((uintptr_t)up & 7u)) break;
+        f = up;
+    }
     uint64_t key = 14695981039346656037uLL;
     for (int i = 0; i < d; i++) key = (key ^ (uint64_t)(uintptr_t)at[i]) * 1099511628211uLL;
     pthread_mutex_lock(&mu);
@@ -121,17 +134,17 @@ static void look(uint8_t *p) {
     __asm__ volatile("" : : "r"(p) : "memory");
     inside = 0;
 }
-void free(void *p) { start(); look(p); real_free(p); }
+void free(void *p) { start(); look(p, __builtin_return_address(0)); real_free(p); }
 // The old block of a realloc that moves goes back as it is. Here it always moves, so that it is looked at.
 void *realloc(void *p, size_t n) {
     start();
     if (!p) return real_malloc(n);
-    if (!n) { free(p); return NULL; }
+    if (!n) { look(p, __builtin_return_address(0)); real_free(p); return NULL; }
     void *q = real_malloc(n);
     if (!q) return NULL;
     size_t old = malloc_usable_size(p);
     memcpy(q, p, old < n ? old : n);
-    look(p);
+    look(p, __builtin_return_address(0));
     real_free(p);
     return q;
 }

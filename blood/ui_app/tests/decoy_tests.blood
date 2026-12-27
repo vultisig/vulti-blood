@@ -116,3 +116,43 @@ test "Show in decoy: on a page and in a row's menu, the decoy has it or not; a r
         }
     }
 }
+
+test "what is put in the decoy and taken out again leaves no copy of a password in memory" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        if app.wipe_copies_tests.no_search() { return }
+        let w = app.items_tests.opened()?
+        let given: Vec<vault.entry.Entry> = [app.core_tests.login("secret.example", "ada", app.wipes_tests.secret(1), "", T0 + 5)?]
+        w.s.open.save_all(given, T0 + 6)?
+        app.session.wipe_entries(mut given)
+        w.settle()
+        let id = id_of(w.s, "secret.example")
+        w.s.change([], .Nothing)
+        w.settle()
+        let before = app.wipe_copies_tests.marks(1)
+        // The vault holds it, and the search sees that.
+        assert before >= 60
+        for on in [true, false, true, false] {
+            w.send(.Decoy { id: id.clone(), on })
+            w.settle()
+            assert w.s.is_decoy(id) == on
+            // The save made the entries' frame for the health report, which no switch of the decoy asks for: it is held until the
+            // next save or the lock. Without it there is no copy more than before.
+            assert !w.s.frames.report.is_empty()
+            w.s.frames.wipe()
+            let now = app.wipe_copies_tests.marks(1)
+            if now >= before + app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("on $on: $before before, $now now") }
+            assert now < before + app.wipes_tests.BLOCK
+        }
+        // And the lock wipes that frame too.
+        w.send(.Decoy { id: id.clone(), on: true })
+        w.settle()
+        assert !w.s.frames.report.is_empty()
+        w.s.close()
+        w.settle()
+        let after = app.wipe_copies_tests.marks(1)
+        if after >= app.wipes_tests.BLOCK { std.sys.Stdio.eprintln("shut: $after") }
+        assert after < app.wipes_tests.BLOCK
+    }
+}

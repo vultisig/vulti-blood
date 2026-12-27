@@ -913,6 +913,8 @@ priv struct ServerFlight {
     priv client_hs_secret: [u8; 48]
     priv read_secret: [u8; 48]
     priv write_secret: [u8; 48]
+    /// VULTI PATCH: exporter.blood.
+    priv exporter: [u8; 48]
     priv alpn: Option<str>
     priv early_data: bool
     priv early_left: u64
@@ -958,8 +960,6 @@ pub struct ClientConfig {
     /// its use, and has to sign the handshake; `PeerInfo.certs` then has the chain, and THE CALLER HAS TO
     /// have it judged before it uses the session for anything.
     pub judged_outside: bool = false
-    /// VULTI PATCH: X25519MLKEM768 is offered first (hybrid.blood).
-    pub hybrid: bool = false
     /// VULTI PATCH: `PeerInfo.certs` is wanted, also without `judged_outside`.
     pub keep_certs: bool = false
 }

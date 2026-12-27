@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/state.blood b/blood/ui_app/state.blood
+index b7d4bac7..95444cd3 100644
+--- a/blood/ui_app/state.blood
++++ b/blood/ui_app/state.blood
+@@ -850,7 +850,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
+     if key == "site" { return e.host.clone() }
+     if key == "code" {
+         let .Some(t) = e.totp else { return "" }
+-        return if code_now(t, s.now) is .Some(c) { c.text } else { "" }
++        return if code_now(t, std.u64.saturating_sub(s.now, 30)) is .Some(c) { c.text } else { "" }
+     }
+     if key.starts_with("past:") {
+         let n = std.num.parse_u64(key[5..]) ?? 0

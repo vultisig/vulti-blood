@@ -169,5 +169,153 @@ async fn plain() -> Any<()> {
     Ok(())
 }
 
+/// A private key is one byte 32 times, as for the Blood program (`tool`).
+fn key(byte: &str) -> Any<SecretKey> { Ok(SecretKey::from_bytes(&[byte.parse::<u8>()?; 32])) }
+
+/// `serve KEY PORT WHO`: the real iroh, or with `plain` in the end the plain peer, echoes for one connection of WHO's.
+async fn serve(k: SecretKey, port: u16, who: iroh::PublicKey, is_plain: bool) -> Any<()> {
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    if is_plain {
+        let ep = noq::Endpoint::server(plain_server(&k)?, at)?;
+        println!("listening");
+        let c = ep.accept().await.ok_or("closed")?.await?;
+        answer!(c);
+        ep.wait_idle().await;
+    } else {
+        let ep = match std::env::var("RELAY") {
+            Ok(url) => relayed(k, &url).await?,
+            Err(_) => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr(at)?
+                .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?,
+        };
+        println!("listening");
+        let c = ep.accept().await.ok_or("closed")?.await?;
+        assert_eq!(c.remote_id(), who, "iroh sees the peer's key");
+        answer!(c);
+        println!("iroh accepted {}, {} path(s)", c.remote_id(), c.paths().iter().count());
+        ep.close().await;
+    }
+    Ok(())
+}
+
+/// `dial KEY SERVER PORT`: the same as a client, 16 MiB there and back.
+async fn dial(k: SecretKey, server: iroh::PublicKey, port: u16, is_plain: bool) -> Any<()> {
+    let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let start = std::time::Instant::now();
+    if is_plain {
+        let ep = noq::Endpoint::client(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        let c = ep.connect_with(plain_client(&k, server)?, at, "x.invalid")?.await?;
+        println!("connected in {} us", start.elapsed().as_micros());
+        dial!(c);
+        c.close(0u32.into(), b"done");
+        ep.wait_idle().await;
+    } else {
+        let (ep, to) = match std::env::var("RELAY") {
+            Ok(url) => (relayed(k, &url).await?, EndpointAddr::new(server).with_relay_url(url.parse()?)),
+            Err(_) => (real(&k).await?, EndpointAddr::new(server).with_ip_addr(at)),
+        };
+        let start = std::time::Instant::now();
+        let c = ep.connect(to, ALPN).await?;
+        let up = std::time::Instant::now();
+        println!("iroh connected to {} in {} us", c.remote_id(), (up - start).as_micros());
+        dial!(c);
+        println!("{MANY} bytes there and back in {} us", up.elapsed().as_micros());
+        c.close(0u32.into(), b"done");
+        ep.close().await;
+    }
+    Ok(())
+}
+
+/// `beat KEY SERVER N`: N bytes one by one through the relay, the next 100 ms after the last came back. Tells the longest wait.
+async fn beat(k: SecretKey, server: iroh::PublicKey, n: usize) -> Any<()> {
+    let url = std::env::var("RELAY")?;
+    let ep = relayed(k, &url).await?;
+    let c = ep.connect(EndpointAddr::new(server).with_relay_url(url.parse()?), ALPN).await?;
+    println!("connected");
+    let (mut s, mut r) = c.open_bi().await?;
+    s.write_all(&[0x56]).await?;
+    let mut longest = 0;
+    for i in 0..n {
+        let start = std::time::Instant::now();
+        s.write_all(&[byte(i)]).await?;
+        let mut b = [0u8; 1];
+        r.read_exact(&mut b).await?;
+        assert_eq!(b[0], byte(i));
+        longest = longest.max(start.elapsed().as_millis());
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    println!("longest wait {longest} ms");
+    s.finish()?;
+    r.read_to_end(1).await?;
+    c.close(0u32.into(), b"done");
+    ep.close().await;
+    Ok(())
+}
+
+/// The real iroh with a relay and no other way: `RELAY` in the environment is its URL, `CA` the only roots its certificate may
+/// come from.
+async fn relayed(k: SecretKey, url: &str) -> Any<Endpoint> {
+    let map = iroh::RelayMap::from_iter([iroh::RelayConfig::from(url.parse::<iroh::RelayUrl>()?)]);
+    let mut b = Endpoint::builder(presets::Minimal).clear_ip_transports().relay_mode(RelayMode::Custom(map))
+        .secret_key(k).alpns(vec![ALPN.to_vec()]);
+    if let Ok(pem) = std::env::var("CA") {
+        use rustls::pki_types::pem::PemObject;
+        let ca = CertificateDer::pem_file_iter(pem)?.collect::<Result<Vec<_>, _>>()?;
+        b = b.ca_tls_config(iroh::tls::CaTlsConfig::custom_roots(ca));
+    }
+    let ep = b.bind().await?;
+    tokio::time::timeout(std::time::Duration::from_secs(5), ep.online()).await.map_err(|_| "no relay lets us in")?;
+    Ok(ep)
+}
+
+/// The secrets that rustls tells for debugging; here only the exporter's, of test connections.
+#[derive(Debug)]
+struct Tells;
+impl rustls::KeyLog for Tells {
+    fn log(&self, label: &str, _: &[u8], secret: &[u8]) { if label == "EXPORTER_SECRET" { println!("master {}", hex(secret)); } }
+}
+fn hex(b: &[u8]) -> String { b.iter().map(|b| format!("{b:02x}")).collect() }
+
+/// `export PORT CERT KEY SUITE`: as exporter/main.go, with rustls and one suite of its three. Also prints it all.
+fn export(a: &[String]) -> Any<()> {
+    use rustls::pki_types::{pem::PemObject, PrivateKeyDer};
+    use std::io::Write;
+    let mut p = rustls::crypto::ring::default_provider();
+    p.cipher_suites = vec![p.cipher_suites[a[4].parse::<usize>()?]];
+    let certs = CertificateDer::pem_file_iter(&a[2])?.collect::<Result<Vec<_>, _>>()?;
+    let mut c = rustls::ServerConfig::builder_with_provider(Arc::new(p)).with_protocol_versions(&[&rustls::version::TLS13])?
+        .with_no_client_auth().with_single_cert(certs, PrivateKeyDer::from_pem_file(&a[3])?)?;
+    c.key_log = Arc::new(Tells);
+    let l = std::net::TcpListener::bind(("127.0.0.1", a[1].parse::<u16>()?))?;
+    println!("listening");
+    let count: Vec<u8> = (0..300).map(|i| i as u8).collect();
+    for s in l.incoming() {
+        let mut s = rustls::StreamOwned::new(rustls::ServerConnection::new(Arc::new(c.clone()))?, s?);
+        while s.conn.is_handshaking() { s.conn.complete_io(&mut s.sock)?; }
+        let mut out = format!("{:?}\n", s.conn.negotiated_cipher_suite().unwrap().suite());
+        let x = "x".repeat(249);
+        let cases: [(&str, Option<&[u8]>, usize); 6] = [("EXPORTER-test", None, 32), ("EXPORTER-test", Some(b""), 32),
+            ("iroh-relay handshake v1", Some(&count[..32]), 32), ("a", Some(&count), 1), (&x, Some(b"ctx"), 500), ("EXPORTER-long", None, 8160)];
+        for (label, context, n) in cases { out += &(hex(&s.conn.export_keying_material(vec![0u8; n], label.as_bytes(), context)?) + "\n"); }
+        print!("{out}");
+        s.write_all(out.as_bytes())?;
+        s.conn.send_close_notify();
+        s.flush()?;
+    }
+    Ok(())
+}
+
+async fn run() -> Any<()> {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let is_plain = a.last().is_some_and(|x| x == "plain");
+    match a.first().map(String::as_str) {
+        None => plain().await,
+        Some("serve") => serve(key(&a[1])?, a[2].parse()?, key(&a[3])?.public(), is_plain).await,
+        Some("dial") => dial(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?, is_plain).await,
+        Some("export") => export(&a),
+        Some("beat") => beat(key(&a[1])?, key(&a[2])?.public(), a[3].parse()?).await,
+        _ => Err("beat KEY SERVER N | serve KEY PORT WHO [plain] | dial KEY SERVER PORT [plain] | nothing".into()),
+    }
+}
+
 #[tokio::main]
-async fn main() -> Any<()> { tokio::time::timeout(std::time::Duration::from_secs(50), plain()).await? }
+async fn main() -> Any<()> { tokio::time::timeout(std::time::Duration::from_secs(50), run()).await? }

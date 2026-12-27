@@ -16,6 +16,11 @@ What was wrong by it or has changed since: `loginsCsv` was 1.25, not 1.01 (names
 - **`step7/names-points.patch`,** waiting for the ports' session (it touches `blood/quick`): the memo keeps in memory the point of each site's name (HashToCurve, no key in it), so a rebuild with nothing new hashes nothing. 10,000 logins with a memo of all: **0.24 to 0.30 of the Rust's time, not 0.70** (115 to 147 ms, not 285 to 310); with none yet 0.84 to 1.00, as before. Same bytes out.
   For the owner: site names are private, and the Rust's memo does not hold them. They are never in the sealed memo; they are wiped at a clear, at a lock and when their block grows (the search of memory finds one copy while the memo lives and none after). They are found by comparing bytes, whose time depends on them; an open vault compares the same names in its list and its log already.
 
+## A key share's public parts (2026-12-27)
+
+`KeyShare.vaultPublicKey` no longer reads the short form of the key again, which cost a square root (the watch session's patch): id, epoch and vault key together 0.59 µs, clang 0.68, where they took 21. The Rust takes 1.3 as the app calls it, by UniFFI, in that session's timing, and 0.10 called straight.
+A part of that is a wipe of 8 KB of the stack that each of these calls has now: clang's code puts the whole share on the stack while it is lent, also to read a number of it, and `epoch`, `deviceId`, `members` and five more left two copies of its secret scalars there. This library's own back end left none. `residue_key.c` looks after each of the ten now; sixteen calls that lend another object with secrets in it (co-signing, pairing, a new vault's session, the emergency key, a slot, an SSH signature) have a wipe too, by reading, not because a copy was found.
+
 ## Calls that wipe what they were given (2026-12-27)
 
 µs, Linux, own back end / clang. `totpFromSecret` 0.94 to 0.95 / 0.85 to 0.89 of the Rust's time, `normalizeVaultName` 0.69 to 0.78 / 0.75 to 0.78, `newLogin` 0.76 / 0.76, `parseOtpauth` 0.80 / 0.77. `siteLabels`, once 1.11, is 0.93 to 0.94 / 0.85 to 0.88: a site in ASCII is made small once, not twice.

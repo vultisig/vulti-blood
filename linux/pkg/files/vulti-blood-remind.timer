@@ -1,0 +1,10 @@
+# 10:00 here, every day. A missed one is caught up by the app at its next start.
+[Unit]
+Description=Vulti Blood: daily reminder about passwords not synced yet
+
+[Timer]
+OnCalendar=*-*-* 10:00:00
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

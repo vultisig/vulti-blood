@@ -1,0 +1,76 @@
+/// How many connections each address has, so that one machine can't take every place.
+///
+/// Anyone can write someone else's address on a packet. So clients are only turned away for connections whose
+/// client has shown that it is at the address: with the token of a Retry, or by completing the handshake. For
+/// that it has to receive what we send there. An eighth of `ServerConfig.max_handshakes_per_address` is for the
+/// others, and then the next clients from there are sent a Retry. That eighth is all that a forger can take. So
+/// it costs whoever has the address a round trip, and a crowd of them an eighth of what they may have at once.
+///
+/// A connection counts for the address it started from until it is gone, wherever it moves.
+namespace bquic
+
+/// What counts as one address: that of an IPv4 host, or the first 64 bits of an IPv6 one, since a machine
+/// usually has all that start with those. The port doesn't matter. A link-local address (`fe80::`) only means
+/// something on one link, so there the link counts too.
+@derive(Copy, Eq)
+priv struct Origin {
+    /// With IPv4 as `::ffff:a.b.c.d`, which is also how some systems report it.
+    /// Otherwise 8 bytes of the address, and the scope, which is 0 but for link-local ones.
+    priv bytes: [u8; 16]
+}
+
+/// Clients choose where they come from.
+impl std.SipHash for Origin {
+    fn sip_hash(x: Self, key: std.crypto.SipKey) -> u64 { key.hash13(x.bytes) }
+}
+
+/// The connections that started from one address.
+@derive(Copy, Eq)
+priv struct Crowd {
+    /// Those whose client has shown that it is there, and how many of them are still in the handshake.
+    priv proven: u64 = 0
+    priv proven_handshakes: u64 = 0
+    /// The others, which are all in the handshake.
+    priv unproven: u64 = 0
+}
+
+priv fn origin_of(a: std.sys.SocketAddr) -> Origin {
+    let whole = address_bytes(a)
+    let is_v4 = whole[10] == 0xff && whole[11] == 0xff
+    for i in 0..10 { if whole[i] != 0 { is_v4 = false } }
+    let bytes: [u8; 16] = [0; 16]
+    for i in 0..(if is_v4 { 16u64 } else { 8 }) { bytes[i] = whole[i] }
+    if !is_v4 { std.bytes.store_u32_be_slice(mut bytes, 12, a.scope_id()) }
+    Origin { bytes }
+}
+
+/// How many handshakes an address may have whose clients haven't shown that they are there. The rest of
+/// `max_handshakes_per_address` is for those who have.
+priv fn most_unproven(e: Endpoint) -> u64 {
+    let all = e.max_handshakes_per_address
+    std.num.min<u64>(std.num.max<u64>(all / 8, 1), all / 2)
+}
+
+/// Whether an address has all the handshakes that clients with a good token may have.
+priv fn is_busy(e: Endpoint, there: Crowd) -> bool { there.proven_handshakes >= e.max_handshakes_per_address.saturating_sub(most_unproven(e)) }
+
+/// Whether clients at such an address have to show that they are there, however idle the server is.
+priv fn is_proof_due(e: Endpoint, there: Crowd) -> bool {
+    !(e.retry is .Never) && (there.unproven >= most_unproven(e) || is_crowded(e, there))
+}
+
+/// Whether an address has all the connections it may have.
+priv fn is_crowded(e: Endpoint, there: Crowd) -> bool { e.max_connections_per_address is .Some(most) && there.proven >= most }
+
+/// Deals with a handshake that was completed. If its address has no connection left for it, it is refused after all, and
+/// the application never hears of it.
+priv fn settle_connection(mut e: Endpoint, i: u64) {
+    if !settle_place(e, e.slots[i].origin, e.slots[i].is_proven) {
+        e.slots[i].is_refused = true
+        e.turned_away += 1
+        close_for(mut e.slots[i].connection[0], .ConnectionRefused, 0)
+        return
+    }
+    e.slots[i].is_new = false
+    e.slots[i].is_proven = true
+}

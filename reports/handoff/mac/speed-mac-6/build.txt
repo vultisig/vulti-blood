@@ -1,0 +1,9 @@
+Sun Dec 27 20:00:05 +04 2026
+20:00  up 3 days, 13:27, 4 users, load averages: 14.13 5.10 3.35
+build: SCRATCH/mac3/e27/bin/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+gathered 182 files, 225 copies left out
+ok: check
+ok: built vulti_mac -> SCRATCH/mac3/e87/lib/libvulti_blood.a
+SCRATCH/mac3/e87/lib/vb_mac.h: the same 331 functions
+built 331 functions, 9261968 bytes, sha256 83e56c868695190b
+nice -n 19 vb/mac/blood-ffi/build.sh -o $PWD/lib  69.01s user 2.52s system 614% cpu 11.646 total

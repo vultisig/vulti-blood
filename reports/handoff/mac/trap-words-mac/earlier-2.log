@@ -1,0 +1,92 @@
+SCRATCH/mac3/e99/vb/seam/genpass.h: the same 6 functions
+blood: DEV/blood-out/all-0.0.23/blood, blood 0.0.23 (#a6b7e1c4, store vintage #ce5d0f30)
+[load] rejected unbound_name: std.test.Asserts (genpass.blood) at genpass.blood:44:13
+  --> genpass.blood:44:13
+   |
+44 |             assert len > 0
+  hint: `assert` resolves through the `std.test.Asserts` service. Inside a `test "..." { ... }` block the wiring is automatic, so this name is unbound only while the std library is missing from the store — finish a `blood load .` against the std store and re-run; outside a test, declare `needs { std.test.Asserts }` on the body that asserts
+[load] rejected unbound_name: Eq (genpass.blood) at genpass.blood:58:15
+  --> genpass.blood:58:15
+   |
+58 | @derive(Copy, Eq)
+[load] rejected unbound_name: std.u32.MAX (genpass.blood) at genpass.blood:77:26
+  --> genpass.blood:77:26
+   |
+77 | fn zone(n: u32) -> u32 { std.u32.MAX - (std.u32.MAX % n) }
+[load] rejected unbound_name: std.bytes.Bytes (genpass.blood) at genpass.blood:91:41
+  --> genpass.blood:91:41
+   |
+91 | pub linear struct Password { priv text: std.bytes.Bytes }
+[load] rejected unbound_name: std.bytes.Bytes (genpass.blood) at genpass.blood:105:15
+   --> genpass.blood:105:15
+    |
+105 |     let out = std.bytes.Bytes.with_capacity(style.words.to_u64() * LONGEST_WORD + 4)
+[load] rejected unbound_name: std.os.Errno (genpass.blood) at genpass.blood:136:111
+   --> genpass.blood:136:111
+    |
+136 | pub fn generate_password_system(style: PasswordStyle) -> Password needs { std.sys.Random } fails { Malformed, std.os.Errno } {
+[load] rejected unbound_name: std.f64 (genpass.blood) at genpass.blood:151:24
+   --> genpass.blood:151:24
+    |
+151 | const WORD_BITS: f64 = std.f64.log2(WORD_COUNT.to_f64())
+[load] rejected unbound_name: std.f64 (genpass.blood) at genpass.blood:152:26
+   --> genpass.blood:152:26
+    |
+152 | const DIGITS_BITS: f64 = std.f64.log2(1000.0)
+[load] rejected unbound_name: std.f64 (genpass.blood) at genpass.blood:153:27
+   --> genpass.blood:153:27
+    |
+153 | const SPECIAL_BITS: f64 = std.f64.log2(SPECIALS.len().to_f64())
+[load] rejected unbound_name: std.f64 (genpass.blood) at genpass.blood:160:5
+   --> genpass.blood:160:5
+    |
+160 |     std.f64.floor(bits).to_u32()
+[load] rejected unbound_name: std.f64 (genpass.blood) at genpass.blood:223:8
+   --> genpass.blood:223:8
+    |
+223 |     if std.f64.is_nan(secs) || secs < 1.0 { return "under a second" }
+[load] rejected unbound_name: std.Show.show (genpass.blood) at genpass.blood:261:27
+   --> genpass.blood:261:27
+    |
+261 |     if v >= 10.0 { return "${std.f64.round(v).to_u64()}" }
+[load] rejected unbound_name: std.Show.show (genpass.blood) at genpass.blood:271:5
+   --> genpass.blood:271:5
+    |
+271 |     "Takes $about$d to guess."
+[load] rejected unbound_name: std.bytes.Reader (rng.blood) at rng.blood:13:39
+  --> rng.blood:13:39
+   |
+13 | pub linear struct ByteRng { priv src: std.bytes.Reader }
+[load] rejected unbound_name: std.bytes.Reader (rng.blood) at rng.blood:16:20
+  --> rng.blood:16:20
+   |
+16 |     ByteRng { src: std.bytes.Reader.new(src) }
+[load] rejected unbound_name: Option (seam.blood) at seam.blood:10:52
+  --> seam.blood:10:52
+   |
+10 | fn style(words: u64, digits: u64, special: u64) -> Option<genpass.PasswordStyle> {
+[load] rejected unbound_name: std.slice (seam.blood) at seam.blood:18:5
+  --> seam.blood:18:5
+   |
+18 |     std.slice.copy_bytes(mut out, b).to_i32()
+[load] rejected unbound_name: Option (seam.blood) at seam.blood:28:22
+  --> seam.blood:28:22
+   |
+28 |     let made = try { Option.Some(genpass.generate_password(st, mut rng)?) } catch {
+[load] rejected unbound_name: std.sys.Random.Live (seam.blood) at seam.blood:50:26
+  --> seam.blood:50:26
+   |
+50 |     let made = provide { std.sys.Random.Live } {
+[load] rejected unbound_name: std.bytes.Bytes (seam.blood) at seam.blood:65:13
+  --> seam.blood:65:13
+   |
+65 |     let b = std.bytes.Bytes.new()
+[load] rejected unbound_name: std.bytes.Bytes (seam.blood) at seam.blood:75:13
+  --> seam.blood:75:13
+   |
+75 |     let b = std.bytes.Bytes.new()
+[load] rejected unbound_name: std.f64 (seam.blood) at seam.blood:84:32
+  --> seam.blood:84:32
+   |
+84 |     put(genpass.human_duration(std.f64.from_bits(secs_bits)), mut out)
+exit 1

@@ -1,0 +1,743 @@
+// The PDF417 of a driver's licence, found and read row by row, after ZXing
+// 3.5.3's pdf417.detector.Detector and PDF417ScanningDecoder with what they
+// use. Its many small rules are kept as they are, for "none found" has to
+// agree as well as a text.
+namespace zxing.pdf
+
+@derive(Copy)
+struct Point { x: i64, y: i64 }
+
+/// Left, right of the start pattern, top row and bottom row; the same of the
+/// stop pattern.
+@derive(Copy)
+struct Guard { tl: Point, tr: Point, bl: Point, br: Point }
+
+const START: [i64; 9] = [8, 1, 1, 1, 1, 1, 1, 3, 0]
+const STOP: [i64; 9] = [7, 1, 1, 3, 1, 1, 1, 2, 1]
+
+/// How far the runs in `c` are from the pattern's; far when one is too far.
+fn off(c: [i64; 9], pattern: [i64; 9], n: u64) -> f32 {
+    let (all, want) = (0i64, 0i64)
+    for i in 0..n { all = all + c[i]; want = want + pattern[i] }
+    if all < want { return std.f32.INFINITY }
+    let unit = all.to_f32() / want.to_f32()
+    let most = 0.8 * unit
+    let sum: f32 = 0.0
+    for i in 0..n {
+        let v = c[i].to_f32()
+        let p = pattern[i].to_f32() * unit
+        let d = if v > p { v - p } else { p - v }
+        if d > most { return std.f32.INFINITY }
+        sum = sum + d
+    }
+    sum / all.to_f32()
+}
+
+/// The pattern's first place in a row from `column` on: from where to where.
+fn guard_in(m: zxing.bits.Matrix, column: i64, row: i64, pattern: [i64; 9], n: u64) -> Option<(i64, i64)> fails { zxing.bits.No } {
+    let c: [i64; 9] = [0; 9]
+    let from = column
+    let drift: i64 = 0
+    while m.at(from, row)? && from > 0 && drift < 3 { drift = drift + 1; from = from - 1 }
+    let x = from
+    let k: u64 = 0
+    let black = true
+    // The run that `x` is in belongs to counter `k`; at first it may be empty.
+    while x < m.w {
+        let end = m.run_end(x, row, black)
+        c[k] = c[k] + end - x
+        x = end
+        if x >= m.w { break }
+        if k == n - 1 {
+            if off(c, pattern, n) < 0.42 { return .Some((from, x)) }
+            from = from + c[0] + c[1]
+            for i in 2..n { c[i - 2] = c[i] }
+            c[n - 2] = 0
+            c[n - 1] = 0
+            k = k - 1
+        } else { k = k + 1 }
+        c[k] = 1
+        black = !black
+        x = x + 1
+    }
+    if k == n - 1 && off(c, pattern, n) < 0.42 { return .Some((from, x - 1)) }
+    .None
+}
+
+fn abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
+
+/// The rows that have the pattern, from `row` and `column` on.
+fn guard(m: zxing.bits.Matrix, row: i64, column: i64, least: i64, pattern: [i64; 9], n: u64) -> Option<Guard> fails { zxing.bits.No } {
+    let top = row
+    let first: Option<(i64, i64)> = .None
+    while top < m.h {
+        if guard_in(m, column, top, pattern, n)? is .Some(p) {
+            let at = p
+            while top > 0 {
+                top = top - 1
+                if guard_in(m, column, top, pattern, n)? is .Some(q) { at = q } else { top = top + 1; break }
+            }
+            first = .Some(at)
+            break
+        }
+        top = top + 5
+    }
+    let .Some(head) = first else { return .None }
+    let low = top + 1
+    let skipped: i64 = 0
+    let last = head
+    while low < m.h {
+        let same = false
+        if guard_in(m, last.0, low, pattern, n)? is .Some(p) { if abs(last.0 - p.0) < 5 && abs(last.1 - p.1) < 5 { last = p; same = true } }
+        if same { skipped = 0 } else if skipped > 25 { break } else { skipped = skipped + 1 }
+        low = low + 1
+    }
+    low = low - skipped - 1
+    if low - top < least { return .None }
+    .Some(Guard { tl: Point { x: head.0, y: top }, tr: Point { x: head.1, y: top }, bl: Point { x: last.0, y: low }, br: Point { x: last.1, y: low } })
+}
+
+/// The start and the stop pattern of the first code.
+fn ends(m: zxing.bits.Matrix) -> (Option<Guard>, Option<Guard>) fails { zxing.bits.No } {
+    let start = guard(m, 0, 0, 10, START, 8)?
+    let (row, column, least) = (0i64, 0i64, 10i64)
+    if start is .Some(g) {
+        column = g.tr.x
+        row = g.tr.y
+        least = std.num.max(((g.br.y - row).to_f32() * 0.5).to_i64(), 10)
+    }
+    (start, guard(m, row, column, least, STOP, 9)?)
+}
+
+/// Where the code's rows lie.
+@derive(Copy)
+struct Frame { tl: Point, bl: Point, tr: Point, br: Point, x0: i64, x1: i64, y0: i64, y1: i64 }
+
+fn framed(m: zxing.bits.Matrix, left: Option<(Point, Point)>, right: Option<(Point, Point)>) -> Frame fails { zxing.bits.No } {
+    let (tl, bl, tr, br) = match (left, right) {
+        (.Some(l), .Some(r)) => (l.0, l.1, r.0, r.1),
+        (.None, .Some(r)) => (Point { x: 0, y: r.0.y }, Point { x: 0, y: r.1.y }, r.0, r.1),
+        (.Some(l), .None) => (l.0, l.1, Point { x: m.w - 1, y: l.0.y }, Point { x: m.w - 1, y: l.1.y }),
+        (.None, .None) => { fail zxing.bits.No.Nothing }
+    }
+    frame(tl, bl, tr, br)
+}
+
+fn frame(tl: Point, bl: Point, tr: Point, br: Point) -> Frame {
+    Frame { tl, bl, tr, br, x0: std.num.min(tl.x, bl.x), x1: std.num.max(tr.x, br.x), y0: std.num.min(tl.y, tr.y), y1: std.num.max(bl.y, br.y) }
+}
+
+/// A symbol: from where to where, its cluster, what it says, its row (-1:
+/// not known).
+@derive(Copy)
+struct Sign { x0: i64, x1: i64, bucket: i64, value: i64, row: i64 }
+
+/// A sign as one number, 0 for none: a plain one, so that it can be wiped.
+/// Places lie within some of 16384, values are under 929, rows under 128.
+fn pack(v: Option<Sign>) -> u64 {
+    let .Some(s) = v else { return 0 }
+    (1u64 << 63) | ((s.x0 + 0x40000).to_u64() << 43) | ((s.x1 + 0x40000).to_u64() << 23) | (s.bucket.to_u64() << 18) | (s.value.to_u64() << 8) | (s.row + 1).to_u64()
+}
+
+@inline
+fn open(v: u64) -> Option<Sign> {
+    if v == 0 { return .None }
+    .Some(Sign { x0: ((v >> 43) & 0xfffff).to_i64() - 0x40000, x1: ((v >> 23) & 0xfffff).to_i64() - 0x40000, bucket: ((v >> 18) & 31).to_i64(), value: ((v >> 8) & 1023).to_i64(), row: (v & 255).to_i64() - 1 })
+}
+
+fn Sign.fits(s: Sign, row: i64) -> bool { row != -1 && s.bucket == row % 3 * 3 }
+fn Sign.placed(s: Sign) -> bool { s.fits(s.row) }
+
+/// One column of symbols, a place for each row of the picture.
+struct Column { f: Frame, s: Vec<u64>, left: bool }
+
+fn Column.new(f: Frame, left: bool) -> Column { Column { f, s: std.Vec.filled((f.y1 - f.y0 + 1).to_u64(), 0), left } }
+
+/// Zero where an array would be read outside itself.
+fn index(i: i64, n: u64) -> u64 fails { zxing.bits.No } { if i < 0 || i.to_u64() >= n { fail zxing.bits.No.Broken }; i.to_u64() }
+
+fn Column.near(c: Column, y: i64) -> Option<Sign> fails { zxing.bits.No } {
+    let at = index(y - c.f.y0, c.s.len())?.to_i64()
+    if c.s[at.to_u64()] != 0 { return open(c.s[at.to_u64()]) }
+    for i in 1i64..5 {
+        if at - i >= 0 { if c.s[(at - i).to_u64()] != 0 { return open(c.s[(at - i).to_u64()]) } }
+        if at + i < c.s.len().to_i64() { if c.s[(at + i).to_u64()] != 0 { return open(c.s[(at + i).to_u64()]) } }
+    }
+    .None
+}
+
+/// Votes for a value. ZXing keeps them in Java's HashMap, and among equals
+/// the first in the map's own order wins, so that order is made here too:
+/// by the key's last bits, as many as the map's size has, then as they came.
+struct Votes { v: Vec<i64>, n: Vec<i64>, cap: i64 }
+
+fn Votes.new() -> Votes { Votes { v: [], n: [], cap: 16 } }
+
+fn Votes.add(mut t: Votes, value: i64) {
+    for i in 0..t.v.len() { if t.v[i] == value { t.n[i] = t.n[i] + 1; return } }
+    let same: u64 = 0
+    for p in t.v { if p % t.cap == value % t.cap { same = same + 1 } }
+    if t.v.len() == t.v.cap() { t.grow() }
+    t.v.push(value)
+    t.n.push(1)
+    // Eight in one place make a small map grow, as being three quarters full does.
+    if same >= 8 && t.cap < 64 { t.cap = 2 * t.cap }
+    if t.v.len().to_i64() > t.cap / 4 * 3 { t.cap = 2 * t.cap }
+}
+
+/// Twice the room, the old values wiped.
+fn Votes.grow(mut t: Votes) {
+    let v: Vec<i64> = Vec.with_capacity(2 * t.v.len() + 4)
+    for x in t.v { v.push(x) }
+    std.mem.volatile_zero_slice(mut t.v)
+    t.v = move v
+}
+
+/// Those with the most votes, in the map's order.
+fn Votes.most(t: Votes) -> Vec<i64> {
+    let top: i64 = 0
+    for p in t.n { top = std.num.max(top, p) }
+    let c: Vec<(i64, i64)> = []
+    for i in 0..t.v.len() { if t.n[i] == top { c.push((t.v[i] % t.cap, i.to_i64())) } }
+    c.sort_by({ (a: (i64, i64), b: (i64, i64)) -> Ordering => if a.0 != b.0 { a.0.cmp(b.0) } else { a.1.cmp(b.1) } })
+    let out: Vec<i64> = Vec.with_capacity(c.len())
+    for x in c { out.push(t.v[x.1.to_u64()]) }
+    out
+}
+
+/// What the row numbers beside the code say of it.
+@derive(Copy)
+struct About { columns: i64, upper: i64, lower: i64, level: i64 }
+
+fn About.rows(a: About) -> i64 { a.upper + a.lower }
+
+fn Column.number(mut c: Column) { for s in mut c.s { if open(s) is .Some(v) { s = pack(.Some(Sign { row: v.value / 30 * 3 + v.bucket / 3, ..v })) } } }
+
+fn Column.about(mut c: Column) -> Option<About> {
+    let (columns, upper, lower, level) = (Votes.new(), Votes.new(), Votes.new(), Votes.new())
+    c.number()
+    for s in c.s { if open(s) is .Some(v) {
+        let n = v.value % 30
+        match (v.row + (if c.left { 0 } else { 2 })) % 3 {
+            0 => { upper.add(n * 3 + 1) }
+            1 => { level.add(n / 3); lower.add(n % 3) }
+            _ => { columns.add(n + 1) }
+        }
+    } }
+    if columns.v.is_empty() || upper.v.is_empty() || lower.v.is_empty() || level.v.is_empty() { return .None }
+    let a = About { columns: columns.most()[0], upper: upper.most()[0], lower: lower.most()[0], level: level.most()[0] }
+    if a.columns < 1 || a.rows() < 3 || a.rows() > 90 { return .None }
+    c.drop_wrong(a)
+    .Some(a)
+}
+
+/// Takes out the row numbers that say something else.
+fn Column.drop_wrong(mut c: Column, a: About) {
+    for i in 0..c.s.len() {
+        let .Some(v) = open(c.s[i]) else { continue }
+        let n = v.value % 30
+        let good = v.row <= a.rows() && match (v.row + (if c.left { 0 } else { 2 })) % 3 {
+            0 => n * 3 + 1 == a.upper,
+            1 => n / 3 == a.level && n % 3 == a.lower,
+            _ => n + 1 == a.columns,
+        }
+        if !good { c.s[i] = 0 }
+    }
+}
+
+/// How many of the picture's rows each of the code's has.
+fn Column.heights(mut c: Column) -> Option<Vec<i64>> {
+    let .Some(a) = c.about() else { return .None }
+    let (first, last) = c.span()
+    let row: i64 = -1
+    for i in first..last {
+        let .Some(v) = open(c.s[i]) else { continue }
+        let v = Sign { row: v.value / 30 * 3 + v.bucket / 3, ..v }
+        c.s[i] = pack(.Some(v))
+        let d = v.row - row
+        if d == 0 { continue }
+        if d != 1 && v.row >= a.rows() { c.s[i] = 0 } else { row = v.row }
+    }
+    let out: Vec<i64> = std.Vec.filled(a.rows().to_u64(), 0)
+    for s in c.s { if open(s) is .Some(v) { if v.row < a.rows() { out[v.row.to_u64()] = out[v.row.to_u64()] + 1 } } }
+    .Some(out)
+}
+
+/// The picture's rows from this side's top corner to its bottom one.
+fn Column.span(c: Column) -> (u64, u64) {
+    let (top, low) = if c.left { (c.f.tl, c.f.bl) } else { (c.f.tr, c.f.br) }
+    ((top.y - c.f.y0).to_u64(), std.num.max(low.y - c.f.y0, 0).to_u64())
+}
+
+/// Row numbers that jump are taken out.
+fn Column.settle(mut c: Column, a: About) {
+    c.number()
+    c.drop_wrong(a)
+    let (first, last) = c.span()
+    let (row, tallest, height) = (-1i64, 1i64, 0i64)
+    for i in first..last {
+        let .Some(v) = open(c.s[i]) else { continue }
+        let d = v.row - row
+        if d == 0 { height = height + 1 }
+        else if d == 1 { tallest = std.num.max(tallest, height); height = 1; row = v.row }
+        else if d < 0 || v.row >= a.rows() || d > i.to_i64() { c.s[i] = 0 }
+        else {
+            let back = if tallest > 2 { (tallest - 2) * d } else { d }
+            let close = back >= i.to_i64()
+            let k: i64 = 1
+            while k <= back && !close { close = c.s[i - k.to_u64()] != 0; k = k + 1 }
+            if close { c.s[i] = 0 } else { row = v.row; height = 1 }
+        }
+    }
+}
+
+/// This side's corners moved out by the rows that seem to be missing.
+fn adjusted(m: zxing.bits.Matrix, mut side: Option<Column>) -> Option<Frame> fails { zxing.bits.No } {
+    let .Some(c) = std.mem.replace(mut side, .None) else { return .None }
+    let heights = c.heights()
+    let s: Vec<bool> = Vec.with_capacity(c.s.len())
+    for v in c.s { s.push(v != 0) }
+    let (f, left) = (c.f, c.left)
+    side = .Some(move c)
+    let .Some(h) = heights else { return .None }
+    let most: i64 = -1
+    for v in h { most = std.num.max(most, v) }
+    let before: i64 = 0
+    for v in h { before = before + most - v; if v > 0 { break } }
+    let i: i64 = 0
+    while before > 0 && !s[index(i, s.len())?] { before = before - 1; i = i + 1 }
+    let after: i64 = 0
+    for k in 0..h.len() { let v = h[h.len() - 1 - k]; after = after + most - v; if v > 0 { break } }
+    i = s.len().to_i64() - 1
+    while after > 0 && !s[index(i, s.len())?] { after = after - 1; i = i - 1 }
+    let (top, low) = if left { (f.tl, f.bl) } else { (f.tr, f.br) }
+    if before > 0 { top = Point { x: top.x, y: std.num.max(top.y - before, 0) } }
+    if after > 0 { low = Point { x: low.x, y: std.num.min(low.y + after, m.h - 1) } }
+    .Some(if left { frame(top, low, f.tr, f.br) } else { frame(f.tl, f.bl, top, low) })
+}
+
+/// The runs of one symbol from `x` on, at most eight; `.None` when there are
+/// fewer.
+fn runs(m: zxing.bits.Matrix, x0: i64, x1: i64, right: bool, x: i64, y: i64) -> Option<[i64; 8]> fails { zxing.bits.No } {
+    let c: [i64; 8] = [0; 8]
+    let k: u64 = 0
+    let step: i64 = if right { 1 } else { -1 }
+    let black = right
+    let at = x
+    while (if right { at < x1 } else { at >= x0 }) && k < 8 {
+        if m.at(at, y)? == black { c[k] = c[k] + 1; at = at + step } else { k = k + 1; black = !black }
+    }
+    if k == 8 || (at == (if right { x1 } else { x0 }) && k == 7) { .Some(c) } else { .None }
+}
+
+/// Moves a symbol's first pixel to where the colour changes, by two at most.
+fn aligned(m: zxing.bits.Matrix, x0: i64, x1: i64, right: bool, x: i64, y: i64) -> i64 fails { zxing.bits.No } {
+    let at = x
+    let way = right
+    let step: i64 = if right { -1 } else { 1 }
+    for _ in 0..2 {
+        while (if way { at >= x0 } else { at < x1 }) && way == m.at(at, y)? {
+            if abs(x - at) > 2 { return x }
+            at = at + step
+        }
+        step = -step
+        way = !way
+    }
+    at
+}
+
+/// How wide each of a symbol's eight bars is, for the nearest one: by bar,
+/// all symbols side by side.
+pub struct Shapes { by: Vec<f32> }
+
+pub fn Shapes.new() -> Shapes {
+    let n = zxing.tables.SYMBOLS.len()
+    let by: Vec<f32> = std.Vec.filled(8 * WIDE, 9.0)
+    for i in 0..n {
+        let v = zxing.tables.SYMBOLS[i]
+        for j in 0..8 {
+            let bit = v & 1
+            let size: f32 = 0.0
+            while v & 1 == bit && size < 17.0 { size = size + 1.0; v = v >> 1 }
+            by[(7 - j) * WIDE + i] = size / 17.0
+        }
+    }
+    Shapes { by }
+}
+
+/// The symbols' number, filled up to eights with ones that nothing is near.
+const WIDE: u64 = 2792
+
+/// The place of the symbol whose bars are like these; the first of equals.
+fn Shapes.nearest(s: Shapes, c: [i64; 8], all: i64) -> Option<u64> {
+    if all <= 1 { return s.like([0.0; 8]) }
+    let r: [f32; 8] = [0.0; 8]
+    for i in 0..8 { r[i] = c[i].to_f32() / all.to_f32() }
+    s.like(r)
+}
+
+fn Shapes.like(s: Shapes, r: [f32; 8]) -> Option<u64> {
+    let (least, best) = (std.f32.MAX, 0u64)
+    let i: u64 = 0
+    while i < WIDE {
+        let e = std.simd.f32x8.splat(0.0)
+        for k in 0..8 {
+            let d = std.simd.f32x8.sub(std.simd.f32x8.load_slice(s.by, k * WIDE + i), std.simd.f32x8.splat(r[k]))
+            e = std.simd.f32x8.add(e, std.simd.f32x8.mul(d, d))
+        }
+        if std.simd.f32x8.reduce_min(e) < least {
+            let a = std.simd.f32x8.to_array(e)
+            for k in 0..8 { if a[k] < least { least = a[k]; best = i + k } }
+        }
+        i = i + 8
+    }
+    if best < zxing.tables.SYMBOLS.len() { .Some(best) } else { .None }
+}
+
+/// The place of a symbol among all, by its seventeen modules.
+fn place(v: u32) -> Option<u64> {
+    let (lo, hi) = (0u64, zxing.tables.SYMBOLS.len())
+    while lo < hi {
+        let i = (lo + hi) / 2
+        if zxing.tables.SYMBOLS[i] < v { lo = i + 1 } else { hi = i }
+    }
+    if lo < zxing.tables.SYMBOLS.len() && zxing.tables.SYMBOLS[lo] == v { .Some(lo) } else { .None }
+}
+
+/// The symbol these runs are: sampled at seventeen places, or else the
+/// nearest.
+fn symbol(s: Shapes, c: [i64; 8]) -> Option<u64> fails { zxing.bits.No } {
+    let all: i64 = 0
+    for v in c { all = all + v }
+    let (v, k, past) = (0u32, 0u64, 0i64)
+    let sum = all.to_f32()
+    for i in 0..17 {
+        if sum / 34.0 + i.to_f32() * sum / 17.0 >= (past + c[k]).to_f32() {
+            past = past + c[k]
+            k = k + 1
+            if k == 8 { fail zxing.bits.No.Broken }
+        }
+        v = (v << 1) | (if k % 2 == 0 { 1 } else { 0 })
+    }
+    if place(v) is .Some(p) { .Some(p) } else { s.nearest(c, all) }
+}
+
+fn sign(m: zxing.bits.Matrix, s: Shapes, x0: i64, x1: i64, right: bool, x: i64, y: i64, least: i64, most: i64) -> Option<Sign> fails { zxing.bits.No } {
+    let from = aligned(m, x0, x1, right, x, y)?
+    let .Some(c) = runs(m, x0, x1, right, from, y)? else { return .None }
+    let all: i64 = 0
+    for v in c { all = all + v }
+    let to = from + all
+    if !right {
+        c = [c[7], c[6], c[5], c[4], c[3], c[2], c[1], c[0]]
+        to = from
+        from = to - all
+    }
+    if !(least - 2 <= all && all <= most + 2) { return .None }
+    let .Some(p) = symbol(s, c)? else { return .None }
+    let v = zxing.tables.SYMBOLS[p]
+    // The bars of the symbol itself say its cluster.
+    let b: [i64; 8] = [0; 8]
+    let i: u64 = 7
+    let last: u32 = 0
+    loop {
+        if v & 1 != last { last = v & 1; if i == 0 { break }; i = i - 1 }
+        b[i] = b[i] + 1
+        v = v >> 1
+    }
+    .Some(Sign { x0: from, x1: to, bucket: (b[0] - b[2] + b[4] - b[6] + 9) % 9, value: (zxing.tables.CODEWORDS[p].to_i64() - 1) % 929, row: -1 })
+}
+
+/// The column of row numbers on one side, from the start's corner down and up.
+fn side(m: zxing.bits.Matrix, s: Shapes, f: Frame, from: Point, right: bool, least: i64, most: i64) -> Column fails { zxing.bits.No } {
+    let c = Column.new(f, right)
+    for step in [1i64, -1] {
+        let x = from.x
+        let y = from.y
+        while y <= f.y1 && y >= f.y0 {
+            if sign(m, s, 0, m.w, right, x, y, least, most)? is .Some(v) {
+                c.s[(y - f.y0).to_u64()] = pack(.Some(v))
+                x = if right { v.x0 } else { v.x1 }
+            }
+            y = y + step
+        }
+    }
+    c
+}
+
+fn about_of(mut side: Option<Column>) -> Option<About> {
+    let .Some(c) = std.mem.replace(mut side, .None) else { return .None }
+    let a = c.about()
+    side = .Some(move c)
+    a
+}
+
+/// What both sides say, and the frame they make together.
+fn merged(m: zxing.bits.Matrix, mut left: Option<Column>, mut right: Option<Column>) -> (About, Option<Frame>) fails { zxing.bits.No } {
+    let a = about_of(mut left)
+    let what = if a is .Some(l) {
+        // As in ZXing the other side is asked, which takes out its wrong ones.
+        if about_of(mut right) is .Some(r) { if l.columns != r.columns && l.level != r.level && l.rows() != r.rows() { fail zxing.bits.No.Nothing } }
+        l
+    } else if about_of(mut right) is .Some(r) { r } else { fail zxing.bits.No.Nothing }
+    let l = adjusted(m, mut left)?
+    let r = adjusted(m, mut right)?
+    let f: Option<Frame> = match (l, r) { (.None, x) => x, (x, .None) => x, (.Some(p), .Some(q)) => .Some(frame(p.tl, p.bl, q.tr, q.br)) }
+    (what, f)
+}
+
+fn both(m: zxing.bits.Matrix, mut c: Vec<Option<Column>>) -> (About, Option<Frame>) fails { zxing.bits.No } {
+    let left = std.mem.replace(mut c[0], .None)
+    let right = std.mem.replace(mut c[1], .None)
+    let r = try { Option.Some(merged(m, mut left, mut right)?) } catch { e => { wipe(mut left); wipe(mut right); fail e } }
+    c[0] = move left
+    c[1] = move right
+    let .Some(v) = r else { fail zxing.bits.No.Nothing }
+    v
+}
+
+/// The text of the code in `m`, one way up.
+fn read(m: zxing.bits.Matrix, start: Option<Guard>, stop: Option<Guard>, s: Shapes, f: zxing.gf.Field) -> str fails { zxing.bits.No } {
+    // How wide a symbol may be, by the patterns' own widths. Where one is
+    // missing the largest number stands for it, and overflows as it does in Java.
+    let most: i64 = 0
+    let least: i64 = 0x7fff_ffff
+    if start is .Some(g) {
+        for w in [abs(g.tl.x - g.tr.x), abs(g.bl.x - g.br.x)] { most = std.num.max(most, w); least = std.num.min(least, w) }
+    }
+    if stop is .Some(g) {
+        for w in [abs(g.tl.x - g.tr.x) * 17 / 18, abs(g.bl.x - g.br.x) * 17 / 18] { most = std.num.max(most, w); least = std.num.min(least, w) }
+    } else { least = std.num.min(least, 0x7fff_ffefi64 / 18) }
+    let l: Option<(Point, Point)> = if start is .Some(g) { .Some((g.tr, g.br)) } else { .None }
+    let r: Option<(Point, Point)> = if stop is .Some(g) { .Some((g.tl, g.bl)) } else { .None }
+    let box = framed(m, l, r)?
+    let c: Vec<Option<Column>> = [.None, .None]
+    defer wipe_all(mut c)
+    columns(m, s, f, mut c, l, r, box, least, most)?
+}
+
+fn wipe(mut c: Option<Column>) {
+    let .Some(k) = std.mem.replace(mut c, .None) else { return }
+    std.mem.volatile_zero_slice(mut k.s)
+}
+
+/// The sides first, then the columns between them, into `c`: the text.
+fn columns(m: zxing.bits.Matrix, s: Shapes, f: zxing.gf.Field, mut c: Vec<Option<Column>>, l: Option<(Point, Point)>, r: Option<(Point, Point)>, box: Frame, least: i64, most: i64) -> str fails { zxing.bits.No } {
+    let (box, least, most) = (box, least, most)
+    let first = true
+    let a = loop {
+        if l is .Some(p) { wipe(mut c[0]); c[0] = .Some(side(m, s, box, p.0, true, least, most)?) }
+        if r is .Some(p) { wipe(mut c[1]); c[1] = .Some(side(m, s, box, p.0, false, least, most)?) }
+        let (a, g) = both(m, mut c)?
+        if first { if g is .Some(q) { if q.y0 < box.y0 || q.y1 > box.y1 { box = q; first = false; continue } } }
+        break a
+    }
+    let n = a.columns.to_u64() + 1
+    let to_right = c[0].is_some()
+    let right = std.mem.replace(mut c[1], .None)
+    for _ in 2..n { c.push(.None) }
+    c.push(move right)
+    // Each finished column's topmost symbol, which `begin` asks for often.
+    let tops: Vec<Option<Sign>> = Vec.with_capacity(n + 1)
+    for x in c { tops.push(top_of(x)) }
+    for k in 1..n + 1 {
+        let i = if to_right { k } else { n - k }
+        if c[i].is_some() { continue }
+        c[i] = .Some(Column.new(box, i == 0))
+        let before: i64 = -1
+        for y in box.y0..box.y1 + 1 {
+            let x = begin(box, c, tops, i, y, to_right)?
+            if x < 0 || x > box.x1 { if before == -1 { continue }; x = before }
+            if sign(m, s, box.x0, box.x1, to_right, x, y, least, most)? is .Some(v) {
+                put(mut c[i], (y - box.y0).to_u64(), v)
+                before = x
+                least = std.num.min(least, v.x1 - v.x0)
+                most = std.num.max(most, v.x1 - v.x0)
+            }
+        }
+        tops[i] = top_of(c[i])
+    }
+    decode(mut c, a, f)?
+}
+
+fn top_of(c: Option<Column>) -> Option<Sign> {
+    if c is .Some(k) { for s in k.s { if s != 0 { return open(s) } } }
+    .None
+}
+
+fn put(mut c: Option<Column>, i: u64, v: Sign) { if c is .Some(_) { set(mut c, i, pack(.Some(v))) } }
+fn set(mut c: Option<Column>, i: u64, v: u64) {
+    let .Some(k) = std.mem.replace(mut c, .None) else { return }
+    k.s[i] = v
+    c = .Some(move k)
+}
+
+fn sign_at(c: [Option<Column>], i: u64, y: i64) -> Option<Sign> fails { zxing.bits.No } {
+    let .Some(k) = c[i] else { fail zxing.bits.No.Broken }
+    open(k.s[index(y - k.f.y0, k.s.len())?])
+}
+
+fn sign_near(c: [Option<Column>], i: u64, y: i64) -> Option<Sign> fails { zxing.bits.No } {
+    let .Some(k) = c[i] else { fail zxing.bits.No.Broken }
+    k.near(y)?
+}
+
+/// Where a symbol of column `i` should begin in row `y`: by its neighbour in
+/// the column before, or those near it.
+fn begin(box: Frame, c: [Option<Column>], tops: [Option<Sign>], i: u64, y: i64, right: bool) -> i64 fails { zxing.bits.No } {
+    let back = if right { i.to_i64() - 1 } else { i.to_i64() + 1 }
+    let there = back >= 0 && back < c.len().to_i64()
+    if there { if sign_at(c, back.to_u64(), y)? is .Some(v) { return if right { v.x1 } else { v.x0 } } }
+    if sign_near(c, i, y)? is .Some(v) { return if right { v.x0 } else { v.x1 } }
+    if there { if sign_near(c, back.to_u64(), y)? is .Some(v) { return if right { v.x1 } else { v.x0 } } }
+    let passed: i64 = 0
+    while back >= 0 && back < c.len().to_i64() {
+        if c[back.to_u64()].is_none() { fail zxing.bits.No.Broken }
+        if tops[back.to_u64()] is .Some(v) {
+            let more = passed * (v.x1 - v.x0)
+            return if right { v.x1 + more } else { v.x0 - more }
+        }
+        passed = passed + 1
+        back = if right { back - 1 } else { back + 1 }
+    }
+    if right { box.x0 } else { box.x1 }
+}
+
+/// Every symbol by column and picture row, while their rows in the code are
+/// worked out.
+struct Grid { g: Vec<Vec<u64>>, columns: u64 }
+
+/// The sides' row numbers given to the symbols between them, until no more
+/// find theirs.
+fn Grid.place(mut t: Grid) {
+    let left: u64 = 928
+    loop {
+        let before = left
+        left = t.once()
+        if left == 0 || left >= before { return }
+    }
+}
+
+fn Grid.once(mut t: Grid) -> u64 {
+    let end = t.columns + 1
+    for y in 0..t.g[0].len() {
+        let .Some(a) = open(t.g[0][y]) else { continue }
+        let .Some(b) = open(t.g[end][y]) else { continue }
+        if a.row != b.row { continue }
+        for i in 1..end { if open(t.g[i][y]) is .Some(v) { t.g[i][y] = if v.fits(a.row) { pack(.Some(Sign { row: a.row, ..v })) } else { 0 } } }
+    }
+    let left: u64 = 0
+    for y in 0..t.g[0].len() { if open(t.g[0][y]) is .Some(a) { left = left + t.along(y, a.row, 1, end, true) } }
+    for y in 0..t.g[end].len() { if open(t.g[end][y]) is .Some(a) { left = left + t.along(y, a.row, 1, end + 1, false) } }
+    if left == 0 { return 0 }
+    for i in 1..end { for y in 0..t.g[i].len() { if open(t.g[i][y]) is .Some(v) { if !v.placed() { t.by_neighbour(i, y, v) } } } }
+    left
+}
+
+/// One row, from one side, until two in a row do not fit; how many are still
+/// without a place.
+fn Grid.along(mut t: Grid, y: u64, row: i64, from: u64, to: u64, right: bool) -> u64 {
+    let (wrong, left) = (0u64, 0u64)
+    for k in from..to {
+        if wrong >= 2 { break }
+        let i = if right { k } else { to + from - 1 - k }
+        let .Some(v) = open(t.g[i][y]) else { continue }
+        if !v.placed() {
+            if v.fits(row) { v.row = row; t.g[i][y] = pack(.Some(v)); wrong = 0 } else { wrong = wrong + 1 }
+        }
+        if !v.placed() { left = left + 1 }
+    }
+    left
+}
+
+/// By the fourteen around it, in ZXing's order.
+fn Grid.by_neighbour(mut t: Grid, i: u64, y: u64, v: Sign) {
+    let around: [(i64, i64); 14] = [(0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1), (0, -2), (0, 2), (-1, -2), (1, -2), (-1, 2), (1, 2)]
+    for a in around {
+        let r = y.to_i64() + a.1
+        if r < 0 || r >= t.g[i].len().to_i64() { continue }
+        if open(t.g[(i.to_i64() + a.0).to_u64()][r.to_u64()]) is .Some(o) {
+            if o.placed() && o.bucket == v.bucket { t.g[i][y] = pack(.Some(Sign { row: o.row, ..v })); return }
+        }
+    }
+}
+
+fn wipe_all(mut c: [Option<Column>]) { for x in mut c { wipe(mut x) } }
+fn forget(mut votes: [Votes]) { for v in mut votes { std.mem.volatile_zero_slice(mut v.v) } }
+fn forget_open(mut o: [(u64, Vec<i64>, u64)]) { for x in mut o { std.mem.volatile_zero_slice(mut x.1) } }
+
+fn checks_of(level: i64) -> u64 { let v: u64 = 2; for _ in 0..level { v = 2 * v }; v }
+
+/// The symbols put in the code's rows by vote, mended, and read.
+fn decode(mut c: Vec<Option<Column>>, a: About, f: zxing.gf.Field) -> str fails { zxing.bits.No } {
+    let columns = a.columns.to_u64()
+    let t = Grid { g: [], columns }
+    let last = c.len() - 1
+    for i in 0..c.len() {
+        let .Some(k) = std.mem.replace(mut c[i], .None) else { fail zxing.bits.No.Broken }
+        if i == 0 || i == last { k.settle(a) }
+        let Column { s, .. } = move k
+        t.g.push(move s)
+    }
+    t.place()
+    let rows = a.rows().to_u64()
+    let votes: Vec<Votes> = Vec.with_capacity(rows * columns)
+    for _ in 0..rows * columns { votes.push(Votes.new()) }
+    defer forget(mut votes)
+    for i in 1..columns + 1 { for s in t.g[i] { if open(s) is .Some(v) { if v.row >= 0 && v.row.to_u64() < rows { votes[v.row.to_u64() * columns + i - 1].add(v.value) } } } }
+    for g in mut t.g { std.mem.volatile_zero_slice(mut g) }
+    // The first says how many there are; the sides say it too.
+    let count = (a.columns * a.rows()) - checks_of(a.level).to_i64()
+    let said = votes[0].most()
+    if said.is_empty() {
+        if count < 1 || count > 928 { fail zxing.bits.No.Nothing }
+        votes[0].add(count)
+    } else if said[0] != count && count >= 1 && count <= 928 { votes[0].add(count) }
+    let w: Vec<u32> = std.Vec.filled(rows * columns, 0)
+    defer std.mem.volatile_zero_slice(mut w)
+    let missing: Vec<u64> = []
+    let open: Vec<(u64, Vec<i64>, u64)> = []
+    defer forget_open(mut open)
+    for i in 0..votes.len() {
+        let v = votes[i].most()
+        if v.is_empty() { missing.push(i) } else if v.len() == 1 { w[i] = v[0].to_u32(); std.mem.volatile_zero_slice(mut v) } else { open.push((i, move v, 0)) }
+    }
+    let checks = checks_of(a.level)
+    // Where the vote is even each choice is tried, a hundred at most.
+    for _ in 0..100 {
+        for o in open { w[o.0] = o.1[o.2].to_u32() }
+        if missing.len() > checks / 2 + 3 || checks > 512 { if open.is_empty() { fail zxing.bits.No.Checksum } }
+        else {
+            let ok = try { zxing.gf.mend(f, mut w, checks, missing)?; true } catch { e => { if e != .Checksum { fail e }; false } }
+            if ok { return zxing.pdf_text.read(mut w, checks)? }
+            if open.is_empty() { fail zxing.bits.No.Checksum }
+        }
+        let i: u64 = 0
+        while i < open.len() {
+            if open[i].2 + 1 < open[i].1.len() { open[i].2 = open[i].2 + 1; break }
+            open[i].2 = 0
+            i = i + 1
+        }
+        if i == open.len() { fail zxing.bits.No.Checksum }
+    }
+    fail zxing.bits.No.Checksum
+}
+
+/// The first PDF417 in the picture: upright, upside down, or on either side.
+pub fn find(m: zxing.bits.Matrix, s: Shapes, f: zxing.gf.Field) -> str fails { zxing.bits.No } {
+    let (a, b) = ends(m)?
+    if a.is_some() || b.is_some() { return read(m, a, b, s, f)? }
+    let over = m.over()
+    defer over.wipe()
+    let (a, b) = ends(over)?
+    if a.is_some() || b.is_some() { return read(over, a, b, s, f)? }
+    let turned = m.turned()
+    defer turned.wipe()
+    let back = turned.over()
+    defer back.wipe()
+    let (a, b) = ends(back)?
+    if a.is_some() || b.is_some() { return read(back, a, b, s, f)? }
+    let (a, b) = ends(turned)?
+    if a.is_some() || b.is_some() { return read(turned, a, b, s, f)? }
+    fail zxing.bits.No.Nothing
+}

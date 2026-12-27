@@ -5,7 +5,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); ui=${1:?pkg/ui of the toolkit}; shift
 [ $# -gt 0 ] || set -- "$ui/ios/BloodView.m" "$here/../main.m" "$here/../drive.m"
 for f in "$@"; do
-    ${CLANG:-clang} -x objective-c -std=c23 -fobjc-arc -fblocks -ffreestanding -target arm64-apple-ios17.4 -Wall -Wextra -Werror -DVB_DRIVE -nostdlibinc \
+    ${CLANG:-clang} -x objective-c -std=c23 -fobjc-arc -fblocks -ffreestanding -target arm64-apple-ios17.4 -Wall -Wextra -Werror -Wno-incompatible-sysroot -DVB_DRIVE -nostdlibinc \
         -I"$here/stubs" -I"$here" -I"$ui/ios" -I"$ui/mac" -I"$ui" -fsyntax-only "$f"
     echo "read: $(basename "$f")"
 done

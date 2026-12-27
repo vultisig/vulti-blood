@@ -9,9 +9,22 @@ export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_CC="$here/../f
 case "$(blood --version)" in "blood 0.0.23"*) ;; *) echo "net/build: needs blood 0.0.23, not $(blood --version)" >&2; exit 1 ;; esac
 stage=$out/$name-stage; mkdir -p "$out"; "$root/checks/net/tailcat/stage.sh" "$stage"
 rm -rf "${stage:?}/net_fuzz"; mkdir "$stage/net_fuzz"; rm "$stage"/blood/net/bonjour/tool.blood "$stage"/blood/net/derp/tool.blood "$stage"/blood/net/tcp6/tool.blood; cp "$here/package.blood" "$here/net_fuzz.blood" "$stage/net_fuzz/"
+# Files of packages that would bring sockets or a window with them: their own text, under another name.
+as() { sed -E "s/^namespace .*/namespace net_fuzz.$1/; s/dbus\.wire\./net_fuzz.wire./g; s/key_shares\.sjson\./net_fuzz.sjson./g; s/^sjson\./net_fuzz.sjson./" > "$stage/net_fuzz/$1.blood"; }
+part() { awk -v from="$2" 'index($0, from) == 1 { on = 1 } on { print } on && (/^}/ || /^[^ ].*}$/) { exit }' "$root/$1"; }
+{ cat "$root/blood/net/libtailcat/proxy.blood"; part blood/net/libtailcat/text.blood "fn digit("; } | as proxy; as wire < "$root/linux/ui_shell/dbus/wire.blood"; as sjson < "$root/blood/sjson/sjson.blood"
+{ echo "namespace x"; echo "const MAX_FRAME: u64 = 1 << 20"; part blood/net/road/pipe.blood "struct Tcp {"; part blood/net/road/pipe.blood "fn frames("; } | as frames
+{ echo "namespace x"; echo "pub struct Bad {}"; echo "fn bad(_s: str) -> Bad { Bad {} }"; L=blood/ui_app/core/link.blood; part $L "pub struct In"; part $L "pub fn read("; part $L "pub fn In.whole"; } | sed 's/app.call.Fault/Bad/' | as hello
 echo 'Workspace { members: ["blood/xchacha", "blood/mlkem", "blood/net/*", "net_fuzz"] }' > "$stage/workspace.blood"
 if [ -n "${FZ_EDIT:-}" ]; then cp "$stage/$FZ_FILE" "$stage/before"; sed -i "$FZ_EDIT" "$stage/$FZ_FILE"; ! cmp -s "$stage/before" "$stage/$FZ_FILE" || { echo "the edit changed nothing"; exit 1; }; fi
 cd "$stage/net_fuzz"; (cd "$stage" && blood pkg fetch > "$out/$name.log" 2>&1) || { cat "$out/$name.log"; exit 1; }
 blood build net_fuzz --release --emit staticlib ${san:+--asan} -o "$out/$name.a" >> "$out/$name.log" 2>&1 || { head -60 "$out/$name.log"; exit 1; }
 clang -O2 -g -fsanitize=${san}fuzzer "$here/net.c" "$out/$name.a" -o "$out/$name" -lm -lpthread -ldl
 echo "built $out/$name"
+[ -z "${FZ_TWIN:-}" ] || {
+    # The originals in Go, pinned by twin/go.mod: tailcat v0.8.0's clone (FZ_TWIN), the rest from the module proxy, checked against go.sum.
+    rm -rf "$stage/twin"; cp -r "$here/twin" "$stage/twin"; sed -i "s|=> ../src|=> $FZ_TWIN|" "$stage/twin/go.mod"
+    (cd "$stage/twin" && go build -tags "$(cat "$FZ_TWIN/build-tags.txt")" -buildmode=c-archive -o "$out/twin.a" .) > "$out/twin.log" 2>&1 || { tail -20 "$out/twin.log"; exit 1; }
+    clang -O2 -g -DTWIN -fsanitize=fuzzer "$here/net.c" "$out/$name.a" "$out/twin.a" -o "$out/twin" -lm -lpthread -ldl -lresolv
+    echo "built $out/twin"
+}

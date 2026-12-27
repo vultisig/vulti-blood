@@ -520,6 +520,12 @@ fn share_cosign(h: u64, key_id: [u8], data: [u8], asker: u64, commitment: [u8], 
 
 @export("vb_mac_ssh_sign_session_commitment")
 pub fn vb_mac_ssh_sign_session_commitment(h: u64, mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    ssh_sign_session_commitment_(h, mut out)
+}
+
+@inline(never)
+fn ssh_sign_session_commitment_(h: u64, mut out: [u8]) -> i32 {
     let .Some(c) = std.hot.try_with_box<Session, [u8; 64]>(h, |s| s.commitment) else { return mac.held.CLOSED }
     give(c, mut out)
 }

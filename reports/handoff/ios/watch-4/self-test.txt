@@ -1,0 +1,18 @@
+self-test: the key used is 'Add again on {0}'
+  caught: a tr whose key is a variable: exit 3: apple/Watch/WatchModel.swift:219: `tr(...)` whose key is not one plain string literal
+  caught: a tr whose key has a value written into it: exit 3: apple/Watch/WatchModel.swift:219: `tr(...)` whose key is not one plain string literal
+  caught: a tr whose key is two literals joined: exit 3: apple/Watch/WatchModel.swift:219: `tr(...)` whose key is not one plain string literal
+  caught: a trn whose key is a variable: exit 3: apple/Watch/WatchModel.swift:219: `trn(...)` whose key is not one plain string literal
+  caught: tr used as a value: exit 3: apple/Watch/WatchModel.swift:219: `tr` is used as a value, not called: the key is not known here
+  caught: the table reached from outside Words.swift: exit 3: apple/Watch/WatchModel.swift:219: reaches the table itself (Words.current.text): the key is not known here
+  caught: a tr of a text no list has: exit 1: de: 'A text that is in no list' is missing (apple/Watch/WatchModel.swift:219: tr(...))
+  caught: a trn of a text that is no plural: exit 1: de: 'Add again on {0}' has no plural forms (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: a needed key gone from the Polish list: exit 1: pl: 'Add again on {0}' is missing (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: a needed key empty in the Japanese list: exit 1: ja: 'Add again on {0}' is empty (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: a needed key a plural in the German list: exit 1: de: 'Add again on {0}' is a plural, and the code has no count (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: shipped lists without one needed key (ko): exit 1: ko: 'Add again on {0}' is not shipped; the watch would show it in English (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: shipped lists with one value changed (fr): exit 1: fr: 'Add again on {0}' is shipped with another value than the whole list has (apple/Watch/WatchModel.swift:181: tr(...))
+  caught: shipped lists without a language (it): exit 1: it: /var/folders/h4/jkjpcpq54g1fc8tcj58j1mw40000gn/T/tmpeesvzwjt/words/it.json is not there
+  passes, as it should: a literal handed to a function that is no lookup
+  passes, as it should: the cut lists as written
+self-test: 16 of 16 as expected

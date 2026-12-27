@@ -1,0 +1,30 @@
+# Walks: the whole app, by machine
+
+A walker presses, types, pastes, resizes, locks, kills and restarts the app as a person could, on one, two and three devices in one program, with a
+stand-in network, and with faults of disk, clock and network. Beside it a small plain model (`walker/model.blood`) holds the app to what a person was
+shown to have. Linux, no window. Test vaults alone.
+
+| File | What |
+|---|---|
+| `walker/world.blood` | the disk, the clock, the worker, the random bytes and the network, each of which can be told to fail |
+| `walker/dev.blood` | one device and the steps on it |
+| `walker/model.blood` | what must hold after each step |
+| `walker/choose.blood` | what comes next, by lot |
+| `walker/run.blood`, `main.blood` | the walk, and the program |
+| `walks.py` | many walks on all cores, the tally, and the shrinking of a fault to its shortest walk |
+| `faults/` | what was found, each as a test of its own that needs nothing of the walker: red before |
+| `mends/` | a mend for each that is not on main yet, so that walks go on past it. Proposals, not decisions |
+
+```sh
+. <env of Blood 0.0.23, with BLOOD_SRC and BLOOD_STD_STORE as blood/ui_app/CONTRIBUTING.md says>
+checks/walks/build.sh $W $OUT                    # two minutes; --debug: one
+checks/walks/walks.py run $OUT $FOLDER --minutes 60 --from 1
+checks/walks/walks.py shrink $OUT $FOLDER/fault-001.walk
+$OUT again FILE                                  # the lines of a walk, each said
+```
+
+A walk is its seed: every random byte of the app, every time of day and every choice comes out of it, and the same program does the same again.
+A fault's test: copy it from `faults/` to `<workspace>/app/tests/`, then `blood test app -k "<its name>"`.
+
+What a walk cannot reach: what macOS draws itself (panels, the Trash, Quick Look, Photos, Touch ID, the camera, the menu bar and a row's right button),
+the real network, the browser's extension and AutoFill's sheet as programs, and time as a person feels it. The panels are answered by a stand-in.

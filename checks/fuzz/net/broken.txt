@@ -1,0 +1,9 @@
+# target|file in the stage|edit (sed): as ../broken.txt
+dns|blood/net/bonjour/dns.blood|s/if window <= before || n > 32 || at + 2 + n > end {/if window <= before || n > 32 {/
+dns|blood/net/bonjour/dns.blood|s/if to >= p { fail std.Malformed { at: p } }/if to > p + 2 { fail std.Malformed { at: p } }/
+disco|blood/net/disco/disco.blood|s/if d.len() < 30 { return .None }/if d.len() < 12 { return .None }/
+disco|blood/net/disco/stun.blood|s/^    if n > b.len() - 20 { return .None }$//
+tcp|blood/net/tcp6/wire.blood|s/if head < 20 || head > len { return .None }/if head < 20 { return .None }/
+twin:proxy|net_fuzz/proxy.blood|s/if a.len() != b.len() || bits > a.len() \* 8 { return false }//
+dbus|net_fuzz/wire.blood|s/^    if d.len() - r.at < size { fail Bad {} }$//
+cert|blood/net/tls/x509/verify.blood|s/if !(std.crypto.ed25519_verify_bytes(array32(key), msg, sig) is std.crypto.SignatureCheck.Valid) { fail BadSignature {} }/let _ = sig.len/

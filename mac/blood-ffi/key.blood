@@ -120,9 +120,14 @@ pub fn public_json(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
 
 /// What `body` puts in a frame of the share `h`. The frame is in `out` when the
 /// object is lent no more, and wiped: `room` for all of it at once when it holds
-/// secrets.
-@inline(never)
+/// secrets. Clang's code has the share on the stack while it is lent, whatever is read of it.
 fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    of_key_(h, body, mut out)
+}
+
+@inline(never)
+fn of_key_(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Key, bool>(h, |k| { body(k, mut b); true })
     let n = if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
@@ -260,12 +265,6 @@ pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
 /// X9.63: 97 bytes, the point uncompressed.
 @export("vb_mac_key_share_vault_public_key")
 pub fn vb_mac_key_share_vault_public_key(h: u64, mut out: [u8]) -> i32 {
-    defer unlock.cover_stack()
-    vault_public_key_(h, mut out)
-}
-
-@inline(never)
-fn vault_public_key_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         let long: [u8; 97] = [0; 97]
         long_point(k.share.public.group_public, mut long)
@@ -275,7 +274,5 @@ fn vault_public_key_(h: u64, mut out: [u8]) -> i32 {
 
 /// A public key as X9.63 has it.
 pub fn long_point(p: key_shares.c384.Public, mut out: [u8; 97]) {
-    let short: [u8; 49] = [0; 49]
-    key_shares.c384.encode(p, mut short)
-    try { let _ = key_shares.p384.encode(key_shares.p384.decode_key(short)?, false, mut out)? } catch { _ => {} }
+    key_shares.c384.put_long(p, mut out)
 }
