@@ -281,9 +281,11 @@ test "the line that asks for a backup is whole, with its buttons, before anyone 
         for (x, y) in app.layout.windows() { for z in app.layout.zooms() {
             app.layout.size(mut t.w, x / z, y / z)
             let .Some(b) = app.layout.place(t.w, "Not now") else { assert false; return }
-            let foot = t.w.s.bar_high() + t.w.s.top_high()
-            if b.h < 10.0 || b.y + b.h > foot { std.sys.Stdio.eprintln("$x by $y at $z: the button ends at ${b.y + b.h}, the lines at $foot") }
-            assert b.h >= 10.0 && b.y + b.h <= foot
+            let .Some(a) = app.layout.place(t.w, "No backup yet. Your keys don't hold your passwords; a backup does.") else { assert false; return }
+            // Ten over the text and ten under the buttons, and the eight to what comes next: that is the room the list leaves.
+            let (needs, has) = (b.y + b.h - a.y + 28.0, t.w.s.banners_height())
+            if b.h < 10.0 || a.h < 10.0 || needs > has + 0.5 { std.sys.Stdio.eprintln("$x by $y at $z: the lines are $needs high, their room $has") }
+            assert b.h >= 10.0 && a.h >= 10.0 && needs <= has + 0.5
         } }
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }

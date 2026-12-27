@@ -121,6 +121,30 @@ test "a link says every 20 s that it is there, and is lost after 50 s in which n
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "a device that a code was not meant for is told so, in the clear, and gets nothing else; the code is used up" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let (k, j, other) = (app.core_tests.soft_of(1)?, app.core_tests.soft_of(2)?, app.core_tests.soft_of(3)?)
+        let meant = provide { app.device.Software(other) } { app.device.Keys.identity() }
+        let host = provide { app.device.Software(k), app.link.Wire(wire, "A") } { app.pair.offer(app.pair.ADD, NAME)? }
+        let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
+        let guest = provide { app.device.Software(j), app.link.Wire(wire, "B") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+        let said = provide { app.device.Software(k), app.link.Wire(wire, "A") } {
+            let came = host.ch.next()?
+            let .Some(m) = move came else { assert false; return }
+            try { host.hello(m, app.pair.allowed(.Some([meant.clone()])))?; "a session" } catch { e => "${e.tag}" }
+        }
+        assert said == "8" && !host.open()
+        let got = std.text.from_utf8_lossy(std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(wire, |mut f: app.device.Files| -> Option<Vec<u8>> { f.get("${host.ch.sid}.host.0") }) ?? [])
+        assert got == "{\"t\":\"error\",\"reason\":\"unknown device\"}"
+        let why = provide { app.device.Software(j), app.link.Wire(wire, "B") } { try { let _ = guest.ch.next()?; "nothing" } catch { e => e.why.clone() } }
+        assert why == "Other device: unknown device"
+        host.end()
+        guest.end()
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
 test "a message of a newer app is passed over, inside and outside; one that is known and out of turn still ends a run" {
     provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
         let wire = files()

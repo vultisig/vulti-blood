@@ -13,11 +13,11 @@ backup: a blob is not looked at~app/core/backup.blood~s/if (std.text.from_utf8_s
 backup: a cut file is said to be whole~app/core/backup.blood~s/if x.1 > file.len() - at { return (n, true) }/if x.1 > file.len() - at { return (n, false) }/~a backup: made
 backup: asked for each day~app/core/backup.blood~s/now - m.at >= REMIND_AFTER/now - m.at >= 86400/~when a backup is asked for
 backup: the folder is forgotten~app/core/backup.blood~s/^    k.auto = auto_of(d)$//~when a backup is asked for
-backup: the mark is not kept~app/screens/backup.blood~s/^    k.mark = .Some(app.backup.Mark { at, newest, count })$//~the list asks for a backup
-backup: a panel that was closed counts as saved~app/screens/backup.blood~s/^        .Cancelled => (),$/        .Cancelled => s.backed_up(s.now)?,/~the list asks for a backup
+backup: the mark is not kept~app/screens/backup.blood~s/^    k.mark = .Some(mark)$//~the list asks for a backup
+backup: a panel that was closed counts as saved~app/groups/sharing.blood~s/.Cancelled => { s.sharing.said = more.clone(); s.lay_out() }/.Cancelled => s.backed_up(mark)?/~the list asks for a backup
 backup: Not now for good~app/groups/sharing.blood~s/s.sharing = State { left: move left,/s.sharing = State { not_now: s.sharing.not_now, left: move left,/~Not now hides
 backup: automatic, with no wait~app/groups/sharing.blood~s/s.now + AUTO_AFTER/s.now/~the page: a backup
-backup: a failure is not said~app/screens/backup.blood~s/catch { app.call.Fault { .. } => true }/catch { app.call.Fault { .. } => false }/~the page: a backup
+backup: a failure is not said~app/groups/sharing.blood~s/s.sharing.auto_failed = !good || (try { s.backed_up(mark)?; false } catch { app.call.Fault { .. } => true })/s.sharing.auto_failed = false/~the page: a backup
 csv: written without a word~app/groups/sharing.blood~s/s.sheet = .Sharing { sheet: .AskCsv }/s.sheet = .Sharing { sheet: .AskCsv }; s.todo.push(.Sharing { work: .Csv })/~the CSV: asked first
 csv: a Trash that refuses is not told~app/groups/sharing.blood~s/when you are done with it.", \[f.0\]); fail unwritten() }/when you are done with it.", [f.0]) }/~the CSV: asked first
 import: a password is listed~app/core/bring.blood~s/p.listed.push((j.text() ?? "", j.secret() ?? ""))/p.listed.push((j.text() ?? "", "${j.secret() ?? ""} Fresh-7"))/~import: the sheet
@@ -44,7 +44,7 @@ adding: the other device is not asked~app/core/adding.blood~s/if loses_root(a.st
 adding: what was saved meanwhile is lost~app/core/adding.blood~s/^    if !a.keyed { return }$/    return/~opened with its key
 adding: the old share does not answer~app/flow.blood~s/if old != 0 \&\& app.stored.share_epoch(old)?.to_u64() == theirs { s.flow.old = old } else { app.call.end(old) }/app.call.end(old)/~does not say it saved
 adding: nor when it shows the code~app/flow.blood~s/let old = if e.tag == STALE { s.flow.stored.prev_share() } else { 0 }/let old = 0u64/~does not say it saved
-adding: a stranger is not told~app/core/pair.blood~s/^            try { ch.send_open(move m)? } catch { app.call.Fault { .. } => () }$//~a lost device
+adding: a stranger is not told~app/core/pair.blood~s/^            try { ch.send_open(move m)? } catch { app.call.Fault { .. } => () }$//~a device that a code was not meant for
 adding: one left behind is refused~app/core/adding.blood~s/if app.keys.public_key(a.share)? != app.keys.public_key(a.stored.share)? || app.stored.share_epoch(a.share)? <= a.stored.epoch()? { a.refused = true }/a.refused = true/~a lost device
 replace: a used-up key is said to be another's~app/screens/adding.blood~s/if e.tag == 10 {/if e.tag == 99 {/~Replace device with
 rename: the others write before all are there~app/core/renaming.blood~s/if r.sides.len() + 1 < r.stored.roster.len() {/if false {/~three devices rename
@@ -77,13 +77,11 @@ inbox page: opened though the person said no~app/core/inbox.blood~s/^    if !app
 inbox page: the oldest are listed, the newest counted~app/core/inbox.blood~s/let x = all\[all.len() - 1 - i\]/let x = all[i]/~one look opens fifty
 inbox page: no end to the notes~app/core/inbox.blood~s/ || out.len() >= LISTED { continue }/ { continue }/~one look opens fifty
 inbox page: a shared login's save counts as the vault's~app/core/inbox.blood~s/y.shared = x.shared; //~one look opens fifty
-inbox page: a row stays after its save has joined~app/screens/inbox.blood~s/^        i.rows.retain { r => names.contains(r.name) }$//~the Inbox of a locked
-inbox page: Escape empties the home~app/groups/sharing.blood~s/{ app.close_inbox(mut s); return false }/app.close_inbox(mut s)/~the Inbox of a locked
+inbox page: a row stays after its save has joined~app/screens/inbox.blood~s/i.rows.retain { r => r.name.is_empty() || names.contains(r.name) }//~the Inbox of a locked
 inbox page: it opens over another screen~app/screens/inbox.blood~s/ || !(s.screen == .Locked || s.screen == .Unlocked) { x.wipe/ { x.wipe/; s/if locked { .Run } else { .Vault }/.App/~the Inbox of a locked
 inbox page: this device's own uses are listed~app/core/inbox.blood~s/^        if device is .Some(d) { if d.0 == me \&\& me != 0 { continue } }$//~the Inbox of an open
 inbox page: uses of any age~app/core/inbox.blood~s/if now > REACH { now - REACH } else { 0 }/0/~the Inbox of an open
 inbox page: a history's first device wins~app/core/inbox.blood~s/if at > had { last.insert/if had == 0 { last.insert/~the Inbox of an open
-inbox page: the count stays after the unlock~app/groups/sharing.blood~s/^        s.count_unsynced()$//~the Inbox of an open
 reminder: what is held for others counts~app/core/inbox.blood~s/if i.carried || i.shared { continue }/if i.shared { continue }/~the reminder: asked once
 reminder: from the newest save~app/core/inbox.blood~s/i.when < oldest/i.when > oldest/~the reminder: asked once
 reminder: not taken back~app/screens/inbox.blood~s/if n > 0 { .Some(oldest.to_i64()) } else { .None }/.Some(oldest.to_i64())/~the reminder: asked once
@@ -92,14 +90,14 @@ reminder: the switch does nothing~app/core/inbox.blood~s/if !reminds() || app.de
 reminder: nothing at launch~app/work.blood~s/^    s.todo.push(.Sharing { work: .Unsynced })$//~the reminder: asked once
 beside: a save does not say that all was seen~app/core/beside.blood~s/^    m.set_num("seen", now)$//~the roster beside the vault
 beside: what others keep there is lost~app/core/beside.blood~s/"members", "codeLogins", "cosigners", /"codeLogins", /~the roster beside the vault
-beside: an older count that was passed on counts~app/core/beside.blood~s/if !direct \&\& at <= had { return false }//~the roster beside the vault
-beside: a list for another time of this device~app/core/beside.blood~s/if number(m, "seen") != seen || seen == 0 { return false }//~the roster beside the vault
-beside: its own locked saves are not noted~app/core/inbox.blood~s/^    app.beside.note_mine(mine)$//~the roster beside the vault
+beside: an older count that was passed on counts~app/core/beside.blood~s/ || (!direct \&\& at <= had) { return false }/ { return false }/~the roster beside the vault
+beside: a list for another time of this device~app/core/beside.blood~s/if number(m, "seen") != seen || seen == 0 || /if /~the roster beside the vault
+beside: its own locked saves are not noted~app/core/inbox.blood~s/if base == "main" { app.beside.note_mine(mine) }//~the roster beside the vault
 beside: records wait for ever~app/core/keys.blood~s/let came = app.beside.merge_inbox_log(o.stored)/let came = Option<Vec<u8>>.None/~records that come while
 beside: records that came meanwhile are dropped~app/core/beside.blood~s/if std.bytes.eq(b, merged) {/if b.len() > 0 {/~records that come while
 beside: the old vault's files stay~app/core/stored.blood~s/^        app.beside.clear()$//~another vault becomes
 beside: the decoy is written there~app/core/beside.blood~s/^    if s.decoy { return false }$/    if s.decoy { return true }/~another vault becomes
-auto: a stranger is spoken to~app/core/auto.blood~s/if x.purpose != SYNC || id_of(o, x.pin) == 0 { r.again = .None; over(mut r); return }//; s/app.pair.responder(qr, others(o))/app.pair.responder(qr, app.pair.allowed(.None))/~nobody else
+auto: a stranger is spoken to~app/core/auto.blood~s/(id_of(o, x.pin) == 0 \&\& !owner)/false/; s/} else { others(o) })?/} else { app.pair.allowed(.None) })?/~nobody else
 auto: another vault is served~app/core/auto.blood~s/^    if (m.maybe("mark") ?? "") != o.mark { none(mut r); return }$//~nobody else
 auto: silence never ends it~app/core/auto.blood~s/ \&\& s.now >= r.until \&\& r.step != .Yield { fail/ \&\& s.now >= r.until + 9999 { fail/~nobody else
 auto: it comes in beside a code~app/core/auto.blood~s/let there = !busy(s) \&\& /let there = /~nobody else

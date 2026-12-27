@@ -76,7 +76,7 @@ test "three devices by their screens: the codes, the steps, every size; each end
         assert c.seen().contains("AXStaticText Nothing here yet") && !c.seen().contains("Your emergency key is not saved")
         c.w.send(.Settings)
         let z = c.seen()
-        assert z.contains("AXGroup Mac A, Not synced yet") && z.contains("AXGroup Phone B, Not synced yet") && z.contains("AXGroup Phone C, This device") && z.contains("Replaces a lost device.")
+        assert z.contains("AXStaticText Mac A, Not synced yet") && z.contains("AXStaticText Phone B, Not synced yet") && z.contains("AXStaticText Phone C, This device") && z.contains("Replaces a lost device.")
         a.end()
         b.end()
         c.end()

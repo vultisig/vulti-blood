@@ -46,7 +46,8 @@ pub fn settings_devices(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.say(mut v, "value", when, app.look.BODY, ui.FACE_REGULAR, c.soft)
                 v.decorative()
             }
-            v.describe(0, "${d.name}, $when")
+            v.describe_combined()
+            v.describe_name("${d.name}, $when")
             for l in lost { if l.id == d.id { lost_card(s, mut v, l, c) } }
         }
         app.system.cosigner_rows(s, mut v, c)
