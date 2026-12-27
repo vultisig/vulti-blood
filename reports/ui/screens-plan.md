@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 137 are built, 50 in part, 34 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 147 are built, 50 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 44 | 27 | 18 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 31 | 8 | 9 | 48 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 49 | 25 | 15 | 89 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 29 | 7 | 6 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 33 | 8 | 1 | 42 |
-| **All** | **137** | **50** | **34** | **221** |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
+| **All** | **147** | **50** | **24** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -46,7 +46,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 
 | # | Feature | Proposed |
 |---|---|---|
-| 12 | "Software key" mark when the Mac has no Secure Enclave key | A |
 | 19 | The camera opens by itself when another device shows a code to scan | A, on the shell's camera view |
 | 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
 | 21 | Show this vault's code again to link one more device while unlocked | C |
@@ -57,21 +56,12 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 49 | "2FA by kind" | A |
 | 53 | A row's menu: share, decoy, move | A |
 | 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | A |
-| 71 | Two devices changed one login: Update, Keep both or Discard | A, FIRST: without it an edit made while locked cannot be approved |
-| 80 | Get a split code: the other device sends its half | B |
-| 81 | See the code or the card's CVV here instead ("Show code") | B |
-| 82 | Ask the vault's owner for a code (as a member) | B, with C's members |
 | 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | B |
-| 107 | New note, saved as you type; an empty one goes | B; the text view: system |
-| 108 | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | B; the text view: system |
-| 109 | Tick a box and open a link in a note | B; the text view: system |
-| 110 | Pictures inside a note | B; the text view: system |
 | 111 | A note's menu: move, show in decoy, shared, delete | B |
 | 130 | A new key picture goes to the other device | C |
 | 131 | Make a new code and key (one-device vault); the old key stops working | A |
 | 137 | In the decoy, making an emergency key looks the same, but the key is for show | A |
 | 139 | Use retired logins as decoys (on by default) | A |
-| 142 | Delete vault from the decoy deletes everything on this Mac | A, being built now (decision 42) |
 | 149 | Share with another account on this Mac; "Use" or "Not now" there | C |
 | 157 | "‹name› will refresh its key" question | C |
 
@@ -83,13 +73,11 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 5 | A | Make a two-device vault with an emergency key | the picture key on every device; a code is offered instead (130) |
 | 8 | A | Join as a new device by scanning the code of the first | no camera view: an image alone |
 | 10 | A | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) | no "Create one with that name?" |
-| 11 | A | Identity problem banner, "Make a new key" | the keys' layer tells a lost identity; no screen, and `Keys.begin` is not called |
 | 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
 | 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | "Choose your key" is there and cannot be pressed; no camera view |
 | 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
 | 18 | A | "Not a Vulti code" for any other code; a note for a passkey sign-in code | no line for a passkey sign-in code |
 | 32 | A | A copied secret leaves the clipboard after 60 s, and at quit | cleared after 60 s by the toolkit; at quit not checked |
-| 34 | A | Edit a login while locked | the edit is kept for approval, and the screen that approves it (71) is not there |
 | 35 | A | Get a card, an ID, a Wi-Fi network or a secret key | the CVV of a card |
 | 37 | A | A found file: "Unlock to open"; a file shared with me: Open, Save | the file's name alone: no "Unlock to open"; a shared file: 153 |
 | 38 | A | See the one-time code of a found login, with its countdown | a code that needs two devices (80) |
@@ -99,11 +87,15 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 68 | A | When and where it was used | the uses in the vault are read; this device's own are not checked to be written and shown |
 | 70 | A | Other two-factor way (text message, email, app, key) and where it goes | shown, not edited |
 | 76 | B | Add a code with the camera or a picture of the QR | no camera view: an image alone |
-| 79 | B | Keep the code split over two devices, or whole on one ("Code on one device") | the switch is there; this device's half is not in the locked store yet (B has it) |
+| 82 | B | Ask the vault's owner for a code (as a member) | the owner is asked; the rest is C's members |
 | 84 | B | Import codes: Google Authenticator by camera or picture | no camera view: an image alone |
 | 93 | B | Add a Wi-Fi network, by hand or from its code | no camera view: an image alone |
 | 102 | B | A file not on this Mac yet says so and is fetched from another device | the page says so; that it is fetched is not shown |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera | no Continuity Camera |
+| 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
+| 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
+| 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
+| 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
 | 116 | C | Import while locked: the file waits for the unlock | a file opened with the app (Open With) is not taken |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
@@ -126,9 +118,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
 | 213 | D | Settings page | the decoy's switch (139) |
 | 215 | D | Help topics, and (?) buttons that go after "Got it" | screenshots are not shown |
-| 216 | D | Vulti Help window (Command-?) | screenshots are not shown |
 | 219 | D | Eleven languages, light and dark | dates in UTC, "2 hours ago" in English alone; the menus' words are provisional |
-| 221 | D | Keys: Return for the main button, Esc for Cancel, note shortcuts | a note's shortcuts, with the notes |
 
 ## Every row
 
@@ -136,22 +126,22 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 
 | Section | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| First run and setup | 6 | 5 | 1 | 1 b, 2 b, 3 b, 4 p, 5 p, 6 b, 7 b, 8 p, 9 b, 10 p, 11 p, 12 – |
+| First run and setup | 8 | 4 | 0 | 1 b, 2 b, 3 b, 4 p, 5 p, 6 b, 7 b, 8 p, 9 b, 10 p, 11 b, 12 b |
 | Unlock and lock | 6 | 4 | 5 | 13 b, 14 p, 15 p, 16 –, 17 p, 18 p, 19 –, 20 –, 21 –, 22 b, 23 b, 24 b, 25 b, 26 –, 27 b |
-| Locked home and Get | 6 | 6 | 4 | 28 b, 29 b, 30 –, 31 b, 32 p, 33 b, 34 p, 35 p, 36 –, 37 p, 38 p, 39 p, 40 –, 41 b, 42 b, 43 – |
+| Locked home and Get | 8 | 5 | 3 | 28 b, 29 b, 30 –, 31 b, 32 p, 33 b, 34 b, 35 p, 36 –, 37 p, 38 p, 39 p, 40 –, 41 b, 42 b, 43 b |
 | The list and search | 9 | 2 | 3 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 –, 50 b, 51 b, 52 b, 53 –, 54 p, 55 b, 56 –, 57 p |
-| Logins and editing | 11 | 2 | 1 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 p, 69 b, 70 p, 71 – |
+| Logins and editing | 12 | 2 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 p, 69 b, 70 p, 71 b |
 | Passwords and generator | 3 | 0 | 0 | 72 b, 73 b, 74 b |
-| One-time codes | 5 | 3 | 3 | 75 b, 76 p, 77 b, 78 b, 79 p, 80 –, 81 –, 82 –, 83 b, 84 p, 85 b |
+| One-time codes | 8 | 3 | 0 | 75 b, 76 p, 77 b, 78 b, 79 b, 80 b, 81 b, 82 p, 83 b, 84 p, 85 b |
 | Passkeys | 3 | 0 | 0 | 86 b, 87 b, 88 b |
 | Cards, IDs, Wi-Fi and secrets | 9 | 1 | 0 | 89 b, 90 b, 91 b, 92 b, 93 p, 94 b, 95 b, 96 b, 97 b, 98 b |
-| Files, pictures and notes | 5 | 2 | 6 | 99 b, 100 b, 101 b, 102 p, 103 b, 104 –, 105 p, 106 b, 107 –, 108 –, 109 –, 110 –, 111 – |
+| Files, pictures and notes | 5 | 6 | 2 | 99 b, 100 b, 101 b, 102 p, 103 b, 104 –, 105 p, 106 b, 107 p, 108 p, 109 p, 110 p, 111 – |
 | Folders | 2 | 1 | 0 | 112 b, 113 b, 114 p |
-| Import and export | 0 | 4 | 1 | 115 p, 116 p, 117 p, 118 –, 119 p |
-| Backup | 1 | 4 | 0 | 120 p, 121 p, 122 p, 123 b, 124 p |
+| Import and export | 3 | 1 | 1 | 115 b, 116 p, 117 b, 118 –, 119 b |
+| Backup | 5 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
 | Emergency key | 3 | 7 | 3 | 125 p, 126 p, 127 p, 128 p, 129 b, 130 –, 131 –, 132 p, 133 p, 134 p, 135 b, 136 b, 137 – |
-| Decoy vault | 2 | 1 | 2 | 138 p, 139 –, 140 b, 141 b, 142 – |
-| Sharing | 5 | 3 | 3 | 143 b, 144 p, 145 p, 146 b, 147 b, 148 –, 149 –, 150 b, 151 b, 152 p, 153 – |
+| Decoy vault | 3 | 1 | 1 | 138 p, 139 –, 140 b, 141 b, 142 b |
+| Sharing | 9 | 1 | 1 | 143 b, 144 p, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
 | Devices and joining | 7 | 1 | 1 | 154 b, 155 b, 156 p, 157 –, 158 b, 159 b, 160 b, 161 b, 162 b |
 | Sync | 3 | 3 | 0 | 163 b, 164 b, 165 p, 166 b, 167 p, 168 p |
 | Inbox and reminders | 2 | 1 | 0 | 169 p, 170 b, 171 b |
@@ -162,24 +152,20 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | AI agent tools | 10 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
 | Activity | 0 | 1 | 0 | 212 p |
-| Settings, help and the app itself | 3 | 5 | 1 | 213 p, 214 –, 215 p, 216 p, 217 b, 218 b, 219 p, 220 b, 221 p |
+| Settings, help and the app itself | 5 | 3 | 1 | 213 p, 214 –, 215 p, 216 b, 217 b, 218 b, 219 p, 220 b, 221 b |
 
 ## Built
 
 | # | Group | Feature |
 |---|---|---|
 | 1 | A | "How Vulti works" sheet on the first start |
-| 115 | C | Import passwords from a CSV file |
-| 117 | C | Move the CSV to the Trash afterwards |
-| 119 | C | Export everything as CSV |
-| 120 | C | Save an encrypted backup |
-| 121 | C | Restore from a backup into the open vault |
-| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop |
 | 2 | A | Choose how many devices the vault gets: one, two or three (three recommended) |
 | 3 | A | Name the vault, typed twice, with a warning that the name can't be recovered |
 | 6 | A | Make a three-device vault |
 | 7 | A | See each step of joining, with the device names |
 | 9 | A | Cancel a setup or any other run half way |
+| 11 | A | Identity problem banner, "Make a new key" |
+| 12 | A | "Software key" mark when the Mac has no Secure Enclave key |
 | 13 | A | Unlock with another device: this Mac shows the code |
 | 22 | A | Lock button |
 | 23 | A | Locks after 15 idle minutes (10 more while a question waits, not during a run) |
@@ -190,6 +176,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 29 | A | Get finds nothing: "None found", Add, or "Try the full site" |
 | 31 | A | Reveal and copy from a found card |
 | 33 | A | Get slows down after many misses or many hits |
+| 34 | A | Edit a login while locked |
 | 41 | A | Scan, Unlock and Add vault buttons; the version at the foot |
 | 42 | A | Several vaults on one Mac: each opened by its typed name, none of them listed |
 | 43 | A | Leave a shared vault from the locked home |
@@ -213,12 +200,16 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 66 | A | Quick access on or off for one login |
 | 67 | A | Password history |
 | 69 | A | Open the site |
+| 71 | A | Two devices changed one login: Update, Keep both or Discard |
 | 72 | B | Generate a password |
 | 73 | B | Choose words (2 to 5), numbers and special characters |
 | 74 | B | Strength of a password |
 | 75 | B | See and copy a login's code, with its countdown |
 | 77 | B | Add a code by typing the setup key |
 | 78 | B | Remove a code |
+| 79 | B | Keep the code split over two devices, or whole on one ("Code on one device") |
+| 80 | B | Get a split code: the other device sends its half |
+| 81 | B | See the code or the card's CVV here instead ("Show code") |
 | 83 | B | Add a code from an otpauth link opened on the Mac |
 | 85 | B | Import codes from an Aegis, 2FAS or otpauth file |
 | 86 | B | Create a passkey on a site |
@@ -240,6 +231,12 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 106 | B | Look through pictures: arrows, Left and Right, Esc |
 | 112 | B | Make, rename and delete a folder |
 | 113 | B | Go in and out of folders |
+| 115 | C | Import passwords from a CSV file |
+| 117 | C | Move the CSV to the Trash afterwards |
+| 119 | C | Export everything as CSV |
+| 120 | C | Save an encrypted backup |
+| 121 | C | Restore from a backup into the open vault |
+| 122 | C | Automatic backup to a folder (one-device vault): change folder, include files, stop |
 | 123 | C | "No backup yet" banner, with Back up and "Not now" |
 | 124 | C | Restore on a new device from a backup and the emergency key or another device |
 | 129 | A | "Saved on my other device", and "not saved" banner until checked |
@@ -247,6 +244,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 136 | A | Replace a lost device with the emergency key |
 | 140 | A | Any other valid name opens the decoy vault; it looks like a real one |
 | 141 | A | What is done in the decoy goes in its own activity |
+| 142 | A | Delete vault from the decoy deletes everything on this Mac |
 | 143 | C | Choose what is shared: everything, or by kind |
 | 145 | C | Show a share code (QR, Copy code, Send code) |
 | 146 | C | "Share with ‹name›?" Share or Don't |
@@ -302,9 +300,11 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 209 | B | Not used in six months, with Retire |
 | 210 | B | Change password on the site |
 | 211 | B | Check passwords against known breaches |
+| 216 | D | Vulti Help window (Command-?) |
 | 217 | D | Docs, Privacy, Terms and Version |
 | 218 | D | Error message in one alert |
 | 220 | D | Window at least 460 by 600; no "New" menu item |
+| 221 | D | Keys: Return for the main button, Esc for Cancel, note shortcuts |
 
 ## OUT OF DATE: the plan of 2026-12-26
 
