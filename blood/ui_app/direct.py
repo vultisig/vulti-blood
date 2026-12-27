@@ -89,9 +89,9 @@ for f in sorted(Path(sys.argv[1]).glob("*.blood")):
         if "key_shares.Os" in out: sys.exit(f"direct: key_shares.Os is used in another way in {f}")
     if "@export" in out: sys.exit(f"direct: an export is left in {f}")
     f.write_text(out)
-# Every kind of object, as objects.blood lists them.
+# Every kind of object, as objects.blood lists them: one that it ends ahead of the others stands there twice.
 listed = (Path(sys.argv[1]) / "objects.blood").read_text()
-kinds = re.findall(r"mac\.held\.end<([A-Za-z_.0-9]+)>\(h,", listed)
+kinds = list(dict.fromkeys(re.findall(r"mac\.held\.end<([A-Za-z_.0-9]+)>\(h,", listed)))
 index = re.search(r"fn end_index\(.*?\{.*?mac\.held\.end<([A-Za-z_.0-9]+)>", (Path(sys.argv[1]) / "list.blood").read_text(), re.S)
 if len(kinds) + 1 != len(re.findall(r"^    (?:\|\| |    \|\| )?mac\.", listed, re.M)) or not index: sys.exit("direct: objects.blood lists its kinds in another way")
 (Path(sys.argv[1]) / "patient.blood").write_text("""// Written by direct.py: whether an object that was refused is in use, or no more.
