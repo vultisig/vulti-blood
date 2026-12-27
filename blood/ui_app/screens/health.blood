@@ -137,7 +137,9 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
             let (sign, text, serious) = lines[n]
             let ink = if serious { c.error } else { c.soft }
             if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }, SAME); continue }
-            v.row("l$n", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v =>
+            // Where the words take a second line the sign stands beside the first.
+            let long = v.measure_text(text, app.look.font(app.look.CALLOUT, ui.FACE_REGULAR)) > s.room(0.0) + 4.0 - app.look.row_sign_wide(sign, app.look.CALLOUT)
+            v.row("l$n", ui.Box { min_h: PLAIN_ROW, align: if long { .Start } else { .Center }, pad: ui.Insets.xy(0.0, if long { 10.0 } else { 0.0 }) }) { mut v =>
                 app.look.row_sign(mut v, sign, app.look.CALLOUT, ink)
                 app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)
             }
