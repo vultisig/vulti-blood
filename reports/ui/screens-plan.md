@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 150 are built, 47 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 156 are built, 41 in part, 24 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 52 | 22 | 15 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 55 | 19 | 15 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 32 | 4 | 6 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
-| **All** | **150** | **47** | **24** | **221** |
+| **All** | **156** | **41** | **24** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -72,7 +72,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 4 | A | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | no camera view |
 | 5 | A | Make a two-device vault with an emergency key | the picture key on every device; a code is offered instead (130) |
 | 8 | A | Join as a new device by scanning the code of the first | no camera view: an image alone |
-| 10 | A | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) | no "Create one with that name?" |
 | 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
 | 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | no camera view |
 | 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
@@ -84,8 +83,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
 | 54 | A | The pill: this vault, shared, decoy, and "with me" | "decoy" and "shared" stand on the rows; the pill over the list does not |
 | 57 | A | How the devices are linked (local, direct or relay), at the foot | the way (local, relay) is said in the Inbox, not at the foot of the list |
-| 68 | A | When and where it was used | the uses in the vault are read; this device's own are not checked to be written and shown |
-| 70 | A | Other two-factor way (text message, email, app, key) and where it goes | shown, not edited |
 | 76 | B | Add a code with the camera or a picture of the QR | no camera view: an image alone |
 | 82 | B | Ask the vault's owner for a code (as a member) | the owner is asked; the rest is C's members |
 | 84 | B | Import codes: Google Authenticator by camera or picture | no camera view: an image alone |
@@ -120,11 +117,11 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 
 | Section | Built | In part | Not begun | Rows |
 |---|---|---|---|---|
-| First run and setup | 8 | 4 | 0 | 1 b, 2 b, 3 b, 4 p, 5 p, 6 b, 7 b, 8 p, 9 b, 10 p, 11 b, 12 b |
+| First run and setup | 9 | 3 | 0 | 1 b, 2 b, 3 b, 4 p, 5 p, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
 | Unlock and lock | 6 | 4 | 5 | 13 b, 14 p, 15 p, 16 –, 17 p, 18 p, 19 –, 20 –, 21 –, 22 b, 23 b, 24 b, 25 b, 26 –, 27 b |
 | Locked home and Get | 8 | 5 | 3 | 28 b, 29 b, 30 –, 31 b, 32 p, 33 b, 34 b, 35 p, 36 –, 37 p, 38 p, 39 p, 40 –, 41 b, 42 b, 43 b |
 | The list and search | 9 | 2 | 3 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 –, 50 b, 51 b, 52 b, 53 –, 54 p, 55 b, 56 –, 57 p |
-| Logins and editing | 12 | 2 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 p, 69 b, 70 p, 71 b |
+| Logins and editing | 14 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
 | Passwords and generator | 3 | 0 | 0 | 72 b, 73 b, 74 b |
 | One-time codes | 8 | 3 | 0 | 75 b, 76 p, 77 b, 78 b, 79 b, 80 b, 81 b, 82 p, 83 b, 84 p, 85 b |
 | Passkeys | 3 | 0 | 0 | 86 b, 87 b, 88 b |
@@ -137,8 +134,8 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | Decoy vault | 3 | 1 | 1 | 138 p, 139 –, 140 b, 141 b, 142 b |
 | Sharing | 9 | 1 | 1 | 143 b, 144 p, 145 b, 146 b, 147 b, 148 b, 149 –, 150 b, 151 b, 152 b, 153 b |
 | Devices and joining | 7 | 1 | 1 | 154 b, 155 b, 156 p, 157 –, 158 b, 159 b, 160 b, 161 b, 162 b |
-| Sync | 3 | 3 | 0 | 163 b, 164 b, 165 p, 166 b, 167 p, 168 p |
-| Inbox and reminders | 2 | 1 | 0 | 169 p, 170 b, 171 b |
+| Sync | 5 | 1 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
+| Inbox and reminders | 3 | 0 | 0 | 169 b, 170 b, 171 b |
 | Co-signers | 0 | 0 | 3 | 172 –, 173 –, 174 – |
 | SSH agent | 6 | 1 | 0 | 175 b, 176 b, 177 p, 178 b, 179 b, 180 b, 181 b |
 | Browser extension | 11 | 1 | 0 | 182 b, 183 b, 184 b, 185 b, 186 b, 187 b, 188 b, 189 p, 190 b, 191 b, 192 b, 193 b |
@@ -158,6 +155,7 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 6 | A | Make a three-device vault |
 | 7 | A | See each step of joining, with the device names |
 | 9 | A | Cancel a setup or any other run half way |
+| 10 | A | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) |
 | 11 | A | Identity problem banner, "Make a new key" |
 | 12 | A | "Software key" mark when the Mac has no Secure Enclave key |
 | 13 | A | Unlock with another device: this Mac shows the code |
@@ -193,7 +191,9 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 65 | A | Label, from the list or "Your own" |
 | 66 | A | Quick access on or off for one login |
 | 67 | A | Password history |
+| 68 | A | When and where it was used |
 | 69 | A | Open the site |
+| 70 | A | Other two-factor way (text message, email, app, key) and where it goes |
 | 71 | A | Two devices changed one login: Update, Keep both or Discard |
 | 72 | B | Generate a password |
 | 73 | B | Choose words (2 to 5), numbers and special characters |
