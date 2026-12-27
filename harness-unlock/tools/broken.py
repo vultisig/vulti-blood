@@ -21,7 +21,7 @@ M=[ # name, file glob, regex, replacement
 ('co-signers not known','unlock_*',r'public\.verification_share\(p\.id\)','public.verification_shares.get(p.id)'),
 ]
 k,n=map(int,sys.argv[2].split('/'))
-env=dict(os.environ,PATH=os.path.expanduser('~/.blood/bin:')+os.environ['PATH'],BLOOD_TOOLCHAIN_AUTO='0',BLOOD_OFFLINE='1',CARGO_TARGET_DIR=f'{R}/target/m-unlock-broken{k}')
+env=dict(os.environ,PATH=os.environ['PATH']+':'+os.path.expanduser('~/.blood/bin'),BLOOD_TOOLCHAIN_AUTO='0',BLOOD_OFFLINE='1',CARGO_TARGET_DIR=f'{R}/target/m-unlock-broken{k}')
 for j,(name,g,a,b) in enumerate(M):
     if j%n!=k: continue
     d=f'{S}/broken/un{j}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)

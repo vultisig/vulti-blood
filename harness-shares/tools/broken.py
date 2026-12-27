@@ -24,7 +24,7 @@ M=[ # name, file glob, regex, replacement
 ('parts: the share of k left out','sharing_*',r'if pq is \.Some\(x\) \{ k = \(move k\)\.with_pq\(x\) \}','if pq is .Some(x) && x.is_zero() == 1 { k = (move k).with_pq(x) }'),
 ]
 k,n=map(int,sys.argv[2].split('/'))
-env=dict(os.environ,PATH=os.path.expanduser('~/.blood/bin:')+os.environ['PATH'],BLOOD_TOOLCHAIN_AUTO='0',BLOOD_OFFLINE='1',CARGO_TARGET_DIR=f'{R}/target/m-shares-broken{k}')
+env=dict(os.environ,PATH=os.environ['PATH']+':'+os.path.expanduser('~/.blood/bin'),BLOOD_TOOLCHAIN_AUTO='0',BLOOD_OFFLINE='1',CARGO_TARGET_DIR=f'{R}/target/m-shares-broken{k}')
 for j,(name,g,a,b) in enumerate(M):
     if j%n!=k: continue
     d=f'{S}/broken/sh{j}'; shutil.rmtree(d,ignore_errors=True); os.makedirs(d)

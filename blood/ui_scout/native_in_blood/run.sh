@@ -11,8 +11,9 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 out=${NIB_OUT:-/private/tmp/native_in_blood}
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 GIT_ALLOW_PROTOCOL=file GIT_NO_LAZY_FETCH=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 mkdir -p "$out"
 
 build() {

@@ -7,7 +7,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$1/w"
 out="$(cd "$1" && pwd)"
-export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 MACOSX_DEPLOYMENT_TARGET=14.0
+export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 MACOSX_DEPLOYMENT_TARGET=14.0
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 export VB_AGENT_LIB="$out/libvb_agent.a" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$here/../target/m-agentblood}"
 if command -v rsync > /dev/null; then
   rsync -a --delete --exclude .blood "$here/../blood/helpers/agent/" "$out/w/agent/"

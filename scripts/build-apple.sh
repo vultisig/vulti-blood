@@ -23,8 +23,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$(pwd)
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 # Blood's own floor is 15.0; this is its documented way below it.
 export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-14.0}
 prefix=vulti_blood

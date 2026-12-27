@@ -66,7 +66,7 @@ work = os.path.abspath(sys.argv[1])
 percent = sys.argv[2] if len(sys.argv) > 2 else "5"
 only = sys.argv[3:]
 todo = [b for b in BROKEN if not only or b[0] in only]
-env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin:") + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1", VPR_PERCENT=percent)
+env = dict(os.environ, PATH=os.environ["PATH"] + ":" + os.path.expanduser("~/.blood/bin"), BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1", VPR_PERCENT=percent)
 
 def run(cmd, cwd, **more):
     return subprocess.run(cmd, cwd=cwd, env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")

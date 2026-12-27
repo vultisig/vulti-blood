@@ -8,7 +8,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="$1" rust="$2"
 mkdir -p "$out"
-export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CPU=generic
+export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1 BLOOD_CPU=generic
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 export BLOOD_LLVM_BIN="${BLOOD_LLVM_BIN:-$(ls -d /opt/homebrew/share/android-commandlinetools/ndk/*/toolchains/llvm/prebuilt/*/bin | tail -1)}"
 export ZIG_GLOBAL_CACHE_DIR="$out/zig" ZIG_LOCAL_CACHE_DIR="$out/zig"
 echo 'int vb_agentnet_main(void); int main(void) { int r = vb_agentnet_main(); return r ? r - 1 : 134; }' > "$out/main.c"

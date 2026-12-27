@@ -12,8 +12,9 @@ mkdir -p "$2"
 out=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
 root=$(pwd)
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 src=${VB_SRC:-blood/$m}
 rm -rf "$out/src-$m"
 mkdir -p "$out/src-$m/$m"

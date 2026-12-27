@@ -6,8 +6,9 @@
 # The package is assembled under target/m-keys/pkg-blob.
 set -eu
 cd "$(dirname "$0")/.."
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 root=$(pwd)
 pkg=$root/target/m-keys/pkg-blob
 mkdir -p "$pkg"

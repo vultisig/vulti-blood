@@ -5,12 +5,16 @@
 # harness's self-test), VQ_OUT where its library goes.
 set -eu
 cd "$(dirname "$0")/.."
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 # The build hash differs per platform; version and store vintage must match.
 want=$(sed 's/(#[0-9a-f]*, /(/' BLOOD_VERSION)
 have=$(blood --version | sed 's/(#[0-9a-f]*, /(/')
-[ "$want" = "$have" ] || { echo "installed '$have', pinned '$want'" >&2; exit 1; }
+[ "$want" = "$have" ] || case "$have" in
+    "blood ${VB_BLOOD:-none} "*) ;;
+    *) echo "this is '$have', pinned is '$want': VB_BLOOD=<version> to build with it" >&2; exit 1 ;;
+esac
 out=${VQ_OUT:-$(pwd)/target/m-p384/blood}
 src=${VQ_SRC:-$(pwd)/blood/p384}
 mkdir -p "$out"

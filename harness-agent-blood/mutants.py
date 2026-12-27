@@ -43,7 +43,7 @@ M = [
     ("an arm never runs out", "desk.blood", "r.armed_until > now", "true", "the access and an arm run out"),
 ]
 
-env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin") + ":" + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1", MACOSX_DEPLOYMENT_TARGET="14.0")
+env = dict(os.environ, PATH=os.environ["PATH"] + ":" + os.path.expanduser("~/.blood/bin"), BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1", MACOSX_DEPLOYMENT_TARGET="14.0")
 
 
 def run(name, file, old, new):

@@ -11,7 +11,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(dirname "$here")
 port=$1; mkdir -p "$2"; work=$(cd "$2" && pwd); shift 2
 accept=; [ "${1:-}" = --accept ] && { accept=--accept; shift; }
-PATH="$HOME/.blood/bin:$PATH"; export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+PATH="$PATH:$HOME/.blood/bin"; export PATH BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 case $port in p256) l=vp_p256;; p384) l=vq_p384;; mlkem) l=vb_mlkem;; mldsa) l=vd_mldsa;; frost) l=vf_frost;; keys) l=vk_keys_test;; esac
 if [ $port = keys ]; then
     sh "$root/harness-keys/build-blood.sh" >"$work/keys-build.log" 2>&1 || { tail -5 "$work/keys-build.log"; exit 1; }

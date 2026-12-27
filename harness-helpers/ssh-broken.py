@@ -25,7 +25,7 @@ COPIES = {
     "count_of_keys": ("agent.blood", "out.push_u32_be(keys.len().to_u32())", "out.push_u32_be(1)"),
 }
 out = Path(sys.argv[1]).resolve()
-env = dict(os.environ, PATH=f"{Path.home()}/.blood/bin:{Path.home()}/.cargo/bin:{os.environ['PATH']}")
+env = dict(os.environ, PATH=f"{Path.home()}/.cargo/bin:{os.environ['PATH']}:{Path.home()}/.blood/bin")
 missed = 0
 for name in sys.argv[2:] or COPIES:
     edit, at = COPIES[name], out / name

@@ -36,7 +36,7 @@ for name in sys.argv[3:] or FAULTS:
     assert text.count(old) == 1, f'{name}: {text.count(old)} places'
     open(path, 'w').write(text.replace(old, new))
     lib = os.path.join(scratch, name + '.so')
-    env = dict(os.environ, PATH=os.path.expanduser('~/.blood/bin:') + os.environ['PATH'])
+    env = dict(os.environ, PATH=os.environ['PATH']+':'+os.path.expanduser('~/.blood/bin'))
     subprocess.run(['blood', 'build', 'totp', '--release', '--emit', 'cdylib', '-o', lib], cwd=pkg, env=env, check=True, capture_output=True)
     run = subprocess.run(['cargo', 'test', '--offline', '--release', '-p', 'vb-totp', '--test', 'totp', '--no-fail-fast', '--', '--nocapture', '--test-threads', '1', 'blood_'],
                          cwd=workspace, env=dict(env, VB_BLOOD_LIB_TOTP=lib), capture_output=True, text=True)

@@ -8,8 +8,9 @@
 #   VB_BLOOD_LIB_<MODULE>=<out.so>      the harness then loads it
 set -eu
 out=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
-PATH="$HOME/.blood/bin:$PATH"
+PATH="$PATH:$HOME/.blood/bin"
 export PATH
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 unset BLOOD_RELEASE_CC BLOOD_CC
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

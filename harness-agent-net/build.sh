@@ -5,7 +5,8 @@
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 lib=${2:-$here/target/release/libvb_agent_net.a}
-export PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+export PATH="$PATH:$HOME/.blood/bin" BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
+echo "blood: $(command -v blood), $(blood --version)" >&2   # the caller's, else the installed one; the hash tells the fork from upstream's
 if [ "$(uname -s)" != Darwin ]; then
   # package.blood names no library for Linux, and the package agent names a core
   # (vh_agent_*) that this one never calls. So as build-linux.sh does it, with

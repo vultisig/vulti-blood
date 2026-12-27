@@ -53,7 +53,7 @@ M = [
     ("a list is taken for an object after one in it", "object = nodes[open].kind == .Object", ""),
 ]
 M = [m for m in M if len(sys.argv) < 3 or m[0] in sys.argv[2:]]
-env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin") + ":" + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1")
+env = dict(os.environ, PATH=os.environ["PATH"] + ":" + os.path.expanduser("~/.blood/bin"), BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1")
 one_at_a_time = threading.Lock()
 ext = "dylib" if sys.platform == "darwin" else "so"
 

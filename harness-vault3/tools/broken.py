@@ -40,7 +40,7 @@ BROKEN = [
 work = os.path.abspath(sys.argv[1])
 rest = sys.argv[2:]
 k, n = map(int, rest.pop(0).split("/")) if rest and "/" in rest[0] else (0, 1)
-env = dict(os.environ, PATH=os.path.expanduser("~/.blood/bin:") + os.environ["PATH"], BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1",
+env = dict(os.environ, PATH=os.environ["PATH"] + ":" + os.path.expanduser("~/.blood/bin"), BLOOD_TOOLCHAIN_AUTO="0", BLOOD_OFFLINE="1",
            CARGO_PROFILE_RELEASE_LTO="off", CARGO_TARGET_DIR=f"{ROOT}/target/m-vault3-broken{k}")
 
 def run(cmd, cwd, **more):
