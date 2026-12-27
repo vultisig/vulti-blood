@@ -1090,6 +1090,12 @@ note whole right after a sheet; `***both***` still drawn wrong. Run 4's findings
 8; first letter after a rest late by 5.0, 6.6, 6.1 ms; old text in a film not seen in 2 films (nor in the old build
 today). Not run: Reduce Motion (a system setting), secure part 9, input methods.
 
+**77, where (the owner to the Mac session, 27 Dec about 12:30 UTC, his words):** "Drag and drop files in the file list /
+Drag off the key or code / Drag it them on / Drag on files". Read by the Mac as four places: (1) files dragged about
+inside the file list (row 114); (2) the key's picture or the code dragged OUT of the app (row 127: not built in the
+Blood app); (3) the key or code dragged ONTO the app (rows 17, 133, 40); (4) files dragged ONTO the app (rows 40, 104).
+He has not yet said in WHICH app (the Blood one or the released Swift one): asked.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
