@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**13 faults on 119 screens** at 1e34086a (2026-12-27); 36 of the screens are new to the check. By group: **A 1, B 5, C 1 (seen on two screens), D 5**; the lists are below.
+**5 faults on 121 screens** at 9af4f6ec (2026-12-27), 2 once the pin is at 4b4cde86 or later (run with it). It was 13 on 119 in the morning.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -14,18 +14,17 @@ blood/ui_app/a11y.sh <workspace> known              # after mending: the list of
 `test.sh` runs it too. It fails only for a fault that is **not** in `tests/a11y_known.blood`; mended ones it names, and their lines go. A new screen: one line in `SCREENS`
 and one in `bring` (`tests/a11y_tests.blood`), and its names in `tests/a11y_spec.blood`. In a test of your own: `app.a11y.faults(mut w, ["the secret"])`.
 
-## The fault lists of 2026-12-27
-
-The older 83 screens, A's grouped column among them, had one fault, a known one. The rest comes from the new screens and from two new questions of the check.
+## What is left, by owner
 
 | Who | Where | What | How |
 |---|---|---|---|
-| **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | known |
+| **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | the button |
 | **B** | a note's menu | "Show in decoy" is not there (NoteEditor 1230) | comes with the branch `helper/decoy` |
-| **C** | Settings, `devices.blood` 49 | a device's row is a group with a value and no name | `v.describe_combined()` and `v.describe_name("${d.name}, $when")`, as `joining.blood` has it |
-| **D** | Settings, `d_cosign.blood` 75 | a co-signer's row: the same | the same |
-| **D** | Export emergency key, a code | after "QR code" is pressed the cursor is not in "Passphrase" (EmergencyViews 52) | a line in `App.first_field`, or focus on `KeyKind` |
-| **D** | Export emergency key; a bot's ask (3 lines of the list) | "Picture", "QR code", "1 day" are buttons and not radio buttons | **nothing: mended in the toolkit** (`ui.kit.segments`); goes when the pin moves |
+| **C** | - | nothing | |
+| **D** | Export emergency key ("Picture", "QR code"); a bot's ask ("1 day") | buttons and not radio buttons | **nothing: mended in the toolkit**, goes with the pin |
+| **whoever pushes under `blood/ui_app` next** | `tests/a11y_known.blood` | the two "Settings" lines with "Mac A, This device" are mended | take them out, and the count from 7 to 5; with the pin the three of D too, and 2 |
+
+Mended since the morning: C's device rows, D's co-signer rows, D's cursor in "Passphrase" after "QR code".
 
 **Good as they are:** D's code and progress pages for a new key, the bots' pages, B's notes page and its twelve tools, the pages of reused and weak passwords, C's pages for sharing with a person, and the helper's Scan
 page but for the camera's name. Tab, Return, Escape and the secrets hold on all of them. Escape closes the camera and leaves the form.
