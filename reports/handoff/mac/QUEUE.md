@@ -918,7 +918,7 @@ two languages besides English, the time to load one), and "Secret key" in an ope
 on this Mac" and "two devices"). Merge main into `vulti-wip/mac-parity` when it suits you. One more look point from
 screens B: the Files + menu's order (Swift: New Note, File, Choose from Photos, New Folder; ours begins with File).
 
-**98. Fetch one upstream patch (reading only) (2026-12-27).** The owner said yes to this in the coordinating
+**98. WITHDRAWN (the fork session has the patch: `reports/fork/armv7.md`). Was: Fetch one upstream patch (reading only) (2026-12-27).** The owner said yes to this in the coordinating
 session. From `anomalyco/blood`, issue 8869 ("Android armv7 target", opened 27 Dec by another user): save the issue's
 text and the patch it carries, unchanged, as `reports/fork/upstream-8869/issue.md` and `armv7.patch` (plus any linked
 branch's commit id and its licence line), with the URL and the time fetched. Read only: post nothing, comment nothing.
