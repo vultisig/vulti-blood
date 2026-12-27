@@ -43,6 +43,8 @@ pub layer Bad(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, t: std.s
     fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { provide { app.device.Memory(files) } { app.device.Disk.given_bytes(path, most) } }
 }
 
+fn is_dead(t: std.sync.Shared<std.sync.Mutex<Trouble>>) -> bool { std.sync.Shared.with_mutex<Trouble, bool>(t, |mut x: Trouble| -> bool { x.mode == DEAD && x.left == 0 }) }
+
 pub layer Hands(t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.device.Now {
     fn seconds() -> u64 { std.sync.Shared.with_mutex<Trouble, u64>(t, |mut x: Trouble| -> u64 { x.now }) }
 }
@@ -171,11 +173,13 @@ pub fn Net.gone(mut n: Net, name: str, told: bool) {
 /// How many frames are on their way.
 pub fn Net.waiting(n: Net) -> u64 { let k: u64 = 0; for s in n.streams { if !n.is_over(s.key[..s.key.rfind(".") ?? 0]) { k += s.frames.len() } }; k }
 
-pub layer Air(net: std.sync.Shared<std.sync.Mutex<Net>>, move called: str): app.link.Link {
+/// `t`: once nothing reaches the disk the program is dead, and says and hears nothing: else it would tell the others that it has what it never kept.
+pub layer Air(net: std.sync.Shared<std.sync.Mutex<Net>>, move called: str, t: std.sync.Shared<std.sync.Mutex<Trouble>>): app.link.Link {
     fn name() -> str { called.clone() }
-    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { let _ = n; std.sync.Shared.with_mutex<Net, bool>(net, |mut x: Net| -> bool { x.put(sid, host, frame) }) }
+    fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool { let _ = n; if is_dead(t) { return true }; std.sync.Shared.with_mutex<Net, bool>(net, |mut x: Net| -> bool { x.put(sid, host, frame) }) }
     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
         let _ = n
+        if is_dead(t) { return .None }
         std.sync.Shared.with_mutex<Net, Option<Vec<u8>>>(net, |mut x: Net| -> Option<Vec<u8>> {
             let i = x.stream("$sid.${if host { "guest" } else { "host" }}")
             if x.streams[i].frames.is_empty() { return .None }

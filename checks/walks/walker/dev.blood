@@ -26,6 +26,8 @@ pub struct Dev {
     /// It was open, vault or decoy, when it was last looked at.
     was_open: bool = false
     noted: bool = false
+    /// How many writes were refused when the walk last drew by it (choose.blood).
+    refusals: u64 = 0
     /// A write was refused, or the program killed, since then: what was on its way may be there or not.
     loose: bool = false
     /// This session is the vault itself, not its decoy.
@@ -254,6 +256,8 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { ap
                 if r.is_empty() { "" } else { w.send(.Cancel); "Save: $r" }
             }
         }
+        // So many logins in one save, two and three of some sites: as an import does it.
+        "many" => many(mut w, std.num.min(std.num.parse_u64(at(a, 1)) ?? 1, 2000))
         // Opens one of the entries, whatever it is.
         "look" => {
             if w.s.screen != .Unlocked || w.s.sheet != .None || w.s.open.contents.entries.is_empty() { "nothing to open" } else {
@@ -277,6 +281,25 @@ fn step(mut w: app.walk.Walk, a: [str], with: str, held: bool) -> str needs { ap
     if !go(mut w, held) { return "FAULT it does not come to rest: ${what_goes_on(w.s)}, vault version ${w.s.open.version}" }
     said
 }
+
+fn many(mut w: app.walk.Walk, n: u64) -> str needs { app.device.Disk, key_shares.Vc, std.sys.Random, std.tasks.Tasks } {
+    if w.s.screen != .Unlocked || w.s.saving() { return "no list" }
+    let all: Vec<vault.entry.Entry> = []
+    let r = try {
+        for i in 0..n {
+            let site = i * 3 / 5
+            let b = app.call.answer(4096, |mut out| mac.imports.vb_mac_new_login("${BENCH[site % 12]}$site.example", "user$i", "${MARK}m$i-lamp", "", 1, [0], "", w.s.now, mut out))?
+            let r = mac.wire.In.new(b)
+            if r.entry() is .Some(e) { all.push(e) }
+            b.zeroize()
+        }
+        w.s.open.save_all(all, w.s.now)?
+        ""
+    } catch { e => "refused: ${e.why}" }
+    w.s.fill()
+    r
+}
+const BENCH: [str; 12] = ["amber", "bridge", "copper", "delta", "ember", "falcon", "garnet", "harbor", "island", "zephyr", "élan", "9lives"]
 
 /// Whatever lies over the home or the list is closed, as a person closes it.
 fn home(mut w: app.walk.Walk) {
@@ -310,7 +333,7 @@ fn end_in(mut d: Dev, bye: bool) needs { app.device.Disk, app.device.Keys, app.d
 /// The step on this device, with all it stands on.
 pub fn Dev.act(mut d: Dev, a: [str], with: str, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) -> str needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     let held = d.holds()
-    provide { Lot(dice), Lots(dice), app.filer.Clerk(d.files), Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone()), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+    provide { Lot(dice), Lots(dice), app.filer.Clerk(d.files), Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         step_in(mut d, a, with, held)
     }
 }
@@ -334,7 +357,7 @@ pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
     // What jobs were out is ended, so that this program does not grow: a real one ends with its memory.
     d.w.s.close()
-    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, "nobody"), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, "nobody", d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, false)
     }
     d.up = false
@@ -343,7 +366,7 @@ pub fn Dev.kill(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std
 /// The app is told to end, as by Quit.
 pub fn Dev.quit(mut d: Dev, net: std.sync.Shared<std.sync.Mutex<Net>>, dice: std.sync.Shared<std.sync.Mutex<Dice>>) needs { std.sys.Fs, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.hold(false)
-    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone()), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
+    provide { Lot(dice), Lots(dice), app.host.Quiet, Bad(d.files, d.t), app.device.Guarded(d.keys), app.device.Scrap(d.paper), Air(net, d.name.clone(), d.t), app.device.Png, app.device.Tray("none"), Hands(d.t) } {
         end_in(mut d, true)
     }
     std.sync.Shared.with_mutex<Net, ()>(net, |mut n: Net| n.gone(d.name, true))
