@@ -81,18 +81,18 @@ fn agent_section(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let widest: f32 = 0.0
         for n in app.agent_words.NAMES { widest = std.num.max(widest, v.measure_text(s.t(n), font)) }
         let label = v.measure_text(s.t("Agent"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
-        // Where there is no room for the four beside each other they are as wide as they can be.
-        let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.0, (s.room(0.0) - label - 10.0) / 4.0)
-        v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
-            app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-            segments(mut v, "pick", each, 4, c) { mut v, i, wide =>
-                let name = s.t(app.agent_words.NAMES[i])
-                let on = s.items.agent == i
-                segment(mut v, i, wide, name, on, i > 0 && !on && s.items.agent + 1 != i, c, .Items { msg: .Agent { which: i } }) { mut v =>
-                    app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wide - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
-                    v.decorative()
-                }
+        let each = std.f32.ceil(widest * 2.0) / 2.0 + 21.0
+        // Where there is no room for the four beside the word they stand under it, over the whole row.
+        let under = each * 4.0 + label + 10.0 > s.room(0.0)
+        let wides: Vec<f32> = [each, each, each, each]
+        if under { wides = shares(mut v, s, font) }
+        if under {
+            v.col("which", ui.Box { gap: 8.0, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word); agent_pick(s, mut v, wides, c) }
+        } else {
+            v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
+                app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
+                v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                agent_pick(s, mut v, wides, c)
             }
         }
         row_rule(mut v, "r1", c)
@@ -110,6 +110,39 @@ fn agent_section(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             step(mut v, "three", "3", s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
         }
     }
+}
+
+/// The four of `Picker` with `.segmented`.
+fn agent_pick(s: App, mut v: ui.View<Msg>, wides: [f32], c: app.look.Ink) {
+    let all: f32 = 0.0
+    for w in wides { all += w }
+    v.row("pick", ui.Box { style: v.style(ui.Style { bg: .Some(c.track), radius: 6.0 }), w: .Fixed { pt: all }, h: .Fixed { pt: 24.0 } }) { mut v => for i in 0..wides.len() {
+        let name = s.t(app.agent_words.NAMES[i])
+        let on = s.items.agent == i
+        segment(mut v, i, wides[i], name, on, i > 0 && !on && s.items.agent + 1 != i, c, .Items { msg: .Agent { which: i } }) { mut v =>
+            app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), wides[i] - 6.0), app.look.BODY, ui.FACE_REGULAR, if on { c.on_picked } else { c.word })
+            v.decorative()
+        }
+    } }
+}
+
+/// How AppKit shares a row among segments that are not all as wide as the widest: each has its words and 10 on both sides, and those that need less than
+/// an even share of the rest have that share.
+fn shares(mut v: ui.View<Msg>, s: App, font: ui.Font) -> Vec<f32> {
+    let wants: Vec<f32> = []
+    for n in app.agent_words.NAMES { wants.push(std.f32.ceil(v.measure_text(s.t(n), font) * 2.0) / 2.0 + 20.0) }
+    let own: Vec<bool> = [false, false, false, false]
+    let rest = s.room(0.0)
+    let left: f32 = 4.0
+    for _ in 0..4u64 {
+        let even = rest / std.num.max(left, 1.0)
+        let more = false
+        for i in 0..4u64 { if !own[i] && wants[i] > even && left > 1.0 { own[i] = true; rest -= wants[i]; left -= 1.0; more = true; break } }
+        if !more { break }
+    }
+    let out: Vec<f32> = []
+    for i in 0..4u64 { out.push(if own[i] { wants[i] } else { std.num.max(rest / left, 24.0) }) }
+    out
 }
 
 /// A `Label` with a number for its sign.
@@ -183,7 +216,7 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
             if n > 0 { row_rule(mut v, "r$n", c) }
             let (sign, text, serious) = lines[n]
             let ink = if serious { c.error } else { c.soft }
-            if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }); continue }
+            if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }, SAME); continue }
             v.row("l$n", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v =>
                 app.look.row_sign(mut v, sign, app.look.CALLOUT, ink)
                 app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)

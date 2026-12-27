@@ -33,9 +33,10 @@ fn press_apart(mut v: ui.View<Msg>, key: str, said: str, h: f32, gap: f32, c: ap
 }
 
 /// `NavigationLink`: a label, a value at the end and a chevron.
-fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg) {
-    press_row(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 36.0, c, move msg) { mut v =>
-        let short = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(if value.is_empty() { 24.0 } else { 220.0 }))
+fn link_row(s: App, mut v: ui.View<Msg>, key: str, label: str, value: str, ink: ui.Color, c: app.look.Ink, move msg: Msg, sign: str = "") {
+    press_apart(mut v, key, if value.is_empty() { label.clone() } else { "$label, $value" }, 36.0, if sign.is_empty() { 10.0 } else { 0.0 }, c, move msg) { mut v =>
+        if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, ink) }
+        let short = app.look.fit(mut v, label, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(if value.is_empty() { if sign.is_empty() { 24.0 } else { 48.0 } } else { 220.0 }))
         app.look.say(mut v, "label", short, app.look.BODY, ui.FACE_REGULAR, ink)
         v.decorative()
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -50,7 +51,26 @@ fn login_row(s: App, mut v: ui.View<Msg>, i: u64, line: str, c: app.look.Ink, h:
     let e = s.open.contents.entries[i]
     let site = app.listing.site_name(e.host)
     let under = if e.username.is_empty() { line.clone() } else if line.is_empty() { e.username.clone() } else { "${e.username} · $line" }
-    press_row(mut v, "open", if under.is_empty() { site.clone() } else { "$site, $under" }, h, c, .Open { id: e.id.clone() }) { mut v =>
+    let said = if under.is_empty() { site.clone() } else { "$site, $under" }
+    let room = s.room(24.0)
+    // What does not fit on its line goes on under it, and the row is higher.
+    if h < app.ROW && v.measure_text(under, app.look.font(app.look.SMALL, ui.FACE_REGULAR)) > room {
+        v.stack("open", ui.Box { min_h: h }) { mut v =>
+            let clear = ui.Color.clear()
+            v.button_box("do", said, .Fill, .Fill, v.style(ui.Style { radius: 6.0, bg: .Some(clear), color: .Some(clear), hover_bg: .Some(clear), pressed_bg: .Some(app.look.row_press(c)) }), .Open { id: e.id.clone() })
+            v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 4.0) }) { mut v =>
+                v.col("text", ui.Box { w: .Fill, gap: 2.0 }) { mut v =>
+                    app.look.say(mut v, "one", app.look.fit(mut v, site, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, c.word)
+                    v.decorative()
+                    app.look.wrap(mut v, "two", under, app.look.SMALL, c.dim)
+                    v.decorative()
+                }
+                app.look.go(mut v, c)
+            }
+        }
+        return
+    }
+    press_row(mut v, "open", said, h, c, .Open { id: e.id.clone() }) { mut v =>
         two_lines(mut v, site, under, s.room(24.0), c)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         app.look.go(mut v, c)
