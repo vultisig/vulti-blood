@@ -52,7 +52,7 @@ fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.section(mut v, "rows", "", c) { mut v =>
             let t = s.items.tree
             if t.folders.is_empty() && t.files.is_empty() {
-                plain_row(mut v, "none", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), "", c)
+                v.row("none", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.say(mut v, "label", s.t(if t.found { "None found" } else if s.items.folder.is_empty() { "No files yet" } else { "This folder is empty" }), app.look.BODY, ui.FACE_REGULAR, c.dim) }
             }
             for n in 0..std.num.min(t.folders.len(), FILES_MOST) {
                 if n > 0 { row_rule(mut v, "over-folder-${t.folders[n].0}", c) }
@@ -76,7 +76,7 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             sign_at(mut v, "folder.fill", 22.0, c.primary)
             let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
-            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.word)
+            app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.say(mut v, "count", count, app.look.SMALL, ui.FACE_REGULAR, c.dim)
