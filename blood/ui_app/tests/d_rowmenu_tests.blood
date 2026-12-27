@@ -92,13 +92,13 @@ test "a row's menu: Move to with the folder it is in shut, Share when others may
         let id = app.items_tests.id_of(w.s, "weak.example")
         row(mut w, .Open { of: .Entry { id: id.clone() }, x: 1.0, y: 1.0 })
         let m = menu(w.s)
-        assert m == "Share" || m.is_empty()
-        if m == "Share" {
+        assert m == "Share · Add to decoy" || m == "Add to decoy"
+        if m.starts_with("Share") {
             assert choose(mut w, "Share", "")
             w.settle()
             assert app.shares.state(w.s.open).ids.contains(id)
             row(mut w, .Open { of: .Entry { id: id.clone() }, x: 1.0, y: 1.0 })
-            assert menu(w.s) == "Stop sharing" && choose(mut w, "Stop sharing", "")
+            assert menu(w.s) == "Stop sharing · Add to decoy" && choose(mut w, "Stop sharing", "")
             w.settle()
             assert !app.shares.state(w.s.open).ids.contains(id)
         }

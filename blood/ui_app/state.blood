@@ -197,6 +197,9 @@ pub enum Msg {
     Rang
     Sys { ev: ui.SystemEvent }
     Retire { on: bool }
+    /// Show in decoy, by the switch or a row's menu.
+    Decoy { id: str, on: bool }
+    DecoyRetired { on: bool }
     AskDelete
     Delete
     OpenSite
@@ -231,6 +234,8 @@ pub enum Do {
     SaveLogin
     SaveItem
     Retire { id: str, on: bool }
+    Decoy { id: str, on: bool }
+    DecoyRetired { on: bool }
     Delete { id: str }
     DeleteVault
     /// What is no secret: a user name, a found login's notes.
@@ -979,6 +984,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             c.after(std.time.Duration { ns: COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
         }
         .CopiedOver { n } => if n == s.copies { s.copied = "" },
+        .Decoy { id, on } => { s.menu = 0; s.todo.push(.Decoy { id, on }) }
+        .DecoyRetired { on } => s.todo.push(.DecoyRetired { on }),
         .Retire { on } => { if s.page_entry() is .Some(i) { s.todo.push(.Retire { id: s.open.contents.entries[i].id.clone(), on }); if on { s.up() } } }
         .AskDelete => { if s.page_entry() is .Some(i) { s.sheet = .AskDelete { id: s.open.contents.entries[i].id.clone() } } }
         .Delete => { if s.sheet is .AskDelete { id } { let i = id.clone(); s.todo.push(.Delete { id: i }); s.sheet = .None; s.up() } }

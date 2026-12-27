@@ -271,6 +271,13 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             e.retired_at = if on { s.now } else { 0 }
             s.change_one(e.clone(), .Nothing)
         }
+        .Decoy { id, on } => {
+            let .Some(i) = s.entry(id) else { return }
+            // Never a file; of a retired login Settings decides (`setDecoy`, `decoyFixed`, AppModel.swift:3185, 3233).
+            if s.open.contents.entries[i].file.is_some() || s.decoy_fixed(i) { return }
+            if s.open.decoy_toggled(id, on)? is .Some(e) { s.change_one(move e, .Decoy) }
+        }
+        .DecoyRetired { on } => if s.open.there() { if s.open.decoy_retired(on, s.now)? is .Some(e) { s.change_one(move e, .Decoy) } }
         .Delete { id } => { let key = app.system.ssh_here(s, id); delete_entry(mut s, id, .Gone { key }) }
         .DeleteVault => {
             // Both slots' files go and filler takes their places (`VaultStore.delete`).

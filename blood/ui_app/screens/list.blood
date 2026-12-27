@@ -212,6 +212,27 @@ fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }
 }
 
+/// A retired login while "Use retired logins as decoy" is on.
+fn App.decoy_fixed(s: App, i: u64) -> bool { s.open.contents.entries[i].retired_at != 0 && s.decoy_retired() }
+fn App.decoy_retired(s: App) -> bool { if s.open.contents.decoy is .Some(d) { d.retired } else { false } }
+
+/// Settings, Decoy: the same in the decoy, on its own record (VaultViews.swift:1853 to 1859).
+fn settings_decoy(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let on = s.decoy_retired()
+    app.look.section(mut v, "decoy", s.t("Decoy"), c) { mut v =>
+        switch_row(s, mut v, "retired", s.t("Use retired logins as decoy"), s.t("The decoy vault also shows every retired login."), on, true, c, .DecoyRetired { on: !on })
+    }
+}
+
+/// "Show in decoy", on a login's page and an item's (VaultViews.swift:1039 to 1047, ItemViews.swift:789 to 795).
+fn decoy_section(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+    let id = s.open.contents.entries[i].id
+    let on = s.is_decoy(id)
+    titled(mut v, "decoy", "", s.t("The decoy vault opens when any other vault name is typed."), c) { mut v =>
+        switch_row(s, mut v, "on", s.t("Show in decoy"), "", on, !s.decoy_fixed(i), c, .Decoy { id: id.clone(), on: !on })
+    }
+}
+
 fn App.is_decoy(s: App, id: str) -> bool { if s.open.contents.decoy is .Some(d) { d.shown.contains(id) } else { false } }
 
 fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, recent: bool, c: app.look.Ink) {

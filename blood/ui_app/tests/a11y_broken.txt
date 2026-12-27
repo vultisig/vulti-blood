@@ -47,3 +47,8 @@ another two-factor way stays for the next form~app/state.blood~s/^    s.factor =
 no vault here: the name is forgotten~app/flow.blood~/^        let _ = s.typed\[NAME\].set(n)$/d~Unlock finds no vault
 no vault here: no cursor in the name again~app/state.blood~/(8, AGAIN)/d~Unlock finds no vault
 no vault here: created without a setup~app/state.blood~s/=> s.devices != 0 \&\& s.name_ok/=> s.name_ok/~no vault here
+Show in decoy: nothing in the activity~app/saves.blood~s/^        .Decoy => .*/        .Decoy => ()/~Show in decoy
+Show in decoy: a retired login can be taken out~app/screens/list.blood~s/^fn App.decoy_fixed.*/fn App.decoy_fixed(_s: App, _i: u64) -> bool { false }/~Show in decoy
+Show in decoy: the decoy has no switch that works~app/core/session.blood~/^        if o.contents.decoy.is_none() { o.save/d~Show in decoy
+Show in decoy: what was there goes~app/core/session.blood~s/^    let ids = d.ids.clone()$/    let ids: Vec<str> = []/~Show in decoy
+Use retired logins as decoy: what was marked goes~app/core/session.blood~s/ids: d.ids.clone(), created_at: d.created_at, updated_at: std/ids: [], created_at: d.created_at, updated_at: std/~Show in decoy

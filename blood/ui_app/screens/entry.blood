@@ -90,6 +90,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
             }
         }
         shared_section(s, mut v, e.id, c)
+        decoy_section(s, mut v, i, c)
         v.row("end", ui.Box { gap: 16.0 }) { mut v =>
             if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }) }
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })

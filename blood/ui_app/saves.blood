@@ -15,6 +15,8 @@ namespace app
 pub enum Then {
     /// The list alone.
     Nothing
+    /// What the decoy shows was changed: how many it shows goes into the activity.
+    Decoy
     /// Several of `Choose from Photos`, with how many.
     Photos { n: u64 }
     /// Files that were dropped, with how many; how many were not, why, and how many were too many.
@@ -116,6 +118,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             s.items.codes.done = .Some(n)
         }
         .Told { n } => app.system.saved(mut s, n, fault)
+        .Decoy => if fault.is_none() { s.note([app.shares.Done { kind: actlog.activity.DECOY.clone(), count: s.open.contents.decoy_count() }]) }
         .Sharing { then } => app.sharing.saved(mut s, then.clone(), fault.is_none())
     }
     s.fill()

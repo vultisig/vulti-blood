@@ -929,6 +929,7 @@ pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { ap
 /// The group's rows in Settings.
 pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.settings_share(s, mut v, c)
+    app.settings_decoy(s, mut v, c)
     app.settings_devices(s, mut v, c)
     app.settings_backup(s, mut v, c)
 }
