@@ -880,6 +880,14 @@ ONE layout for rest, typed and found keeps the Get field from jumping. A's own d
 way_in.blood, fields.blood, state.blood; 505/505 on Linux) comes as branch `vulti-wip/look-a`: take from it what
 measures right.
 
+**93. Where the program's 15.5 MB lie (2026-12-27; the owner asks what to make smaller; not urgent, after 90 and
+the look).** Link the Blood app with a link map (`-Wl,-map,`) on current main and sum it as `baseline-linkmap.py` did
+for the Swift app: bytes by part (the core's ports each, `blood/net` with tailcat, the Rust iroh shim if it is in,
+`pkg/ui` with its Metal host and text, the screens, Blood's runtime and std, generic copies made more than once), the
+20 largest symbols, `__TEXT` against `__DATA` and what is tables (curve tables, word lists, translations, fonts). The
+same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
+76,400). Page `reports/handoff/mac/size-mac.md`.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
