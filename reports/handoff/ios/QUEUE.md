@@ -222,3 +222,29 @@ the hidden text field made after the first frame, NOT yet tested with typing).
   of `std` sorting in some 300 copies; 589 KB in modules named `vulti_app_mac.*` live in the phone's program.
 - Timings were taken under load (load average 6 to 55), interleaved; under 8 ms is not a finding. Nothing after the
   first frame was measured.
+
+**3 (watch), second report.** `reports/handoff/ios/watch-2.md`, commit 253d5712, ledger `watch-2/ledger.csv`. By an agent of
+mine, under load (load average 5 to 53): times are least-of-runs by turns, not clean.
+- **Size.** The wrapper without `public`, as the watch's own step (`watch/internal-wrapper-local.py`, 1,375
+  declarations, a self-test of 6 broken inputs), built AND run: program 2,147,280 stripped (was 7,384,704), 27
+  `vb_mac_*` functions (was 331), nothing the watch needs missing, same first screen, `smoke: ok`. With the kept
+  steps after it (one held object without arrays, constants asked once, Swift `-Osize`, full `strip`):
+  **2,062,384 bytes signed, against the Rust program's 8,640,544 (24%)**; app 3,500,115 against 12,693,207.
+  `-Osize` is kept with a caveat (63 KB; the screens' own speed not timed): drop it if a quiet run shows a cost.
+- **Speed, three runs.** The three rows new on the Mac stay over 1.00: `KeyShare.fromBytes` 1.43/1.59/1.50,
+  `SecureSession.seal` 300 bytes 1.19/1.26/1.18, `open` 1.12/1.25/1.17. Measured by a probe (`watch/Split.swift`):
+  in each the C function ALONE takes longer than the Rust through its whole Swift (`fromBytes` 6.0 of 6.2 µs
+  against 4.2: `cover_stack`, a JSON read, an object hold). The wrapper's part is removed by the kept patches
+  (seal 1.19 to 1.08, open 1.17 to 1.08). The rest is the library session's. With `vulti-wip/long-point`
+  (534f5ba0, not on main) the worst row goes from 10.30 to 1.15 µs, still 2.25 of the Rust.
+- **A4 screens.** Four pairs, Rust and Blood, the same but for the clock (every differing pixel inside the clock).
+- **A3 engine.** `--cosigner` on Blood 3 of 3 (90 ok each). `--watch` on Blood 15 of 18; on the RUST control 8 of
+  10; always the same timing check ("a session that ends while both are in front opens again"): the busy Mac.
+- **A5 pair.** Built, paired, installed (iPhone with the Rust core, watch with Blood); NOT launched: the iPhone app
+  reads the relay map at launch. Decision 25 allows that for test keys, so I go on with it.
+- **For you.** (i) Still live in the watch's core by `-why_live`: `vb_mac_object_end` holds the public suffix list
+  and site rules (about 190 KB) through the unlocked-vault branch; `std.rt` 245,656 (thread pool, profiler) through
+  the trap path; `__blood_blame` 39,355 with no switch. (ii) The library's object table ends: after about 70,000
+  held shares `from_bytes` returns -3, which the wrapper reads as malformed. (iii) Your `watch/drop-in.sh` needs
+  the same one line as mine to take the small wrapper. (iv) A trial, NOT applied, the owner's to say: the word
+  lists (1,277,839 bytes, over half the app now) cut to the watch's own text are 94,771; app 2,317,047.
