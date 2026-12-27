@@ -12,6 +12,9 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
     let _ = try std.sys.Fs.make_dir_all(std.path.parent(at.own) ?? "")
     let _ = try std.sys.Fs.create_dir_mode(at.own, 0o700)
     if !(try { std.sys.Fs.stat(at.own)?.mode & 0o777 == 0o700 } catch { _ => false }) { say("the app's folder is not this account's alone: ${at.own}"); return 3 }
+    let words = std.os.args()
+    let link: str = if words.is_empty() { "" } else { words[0].clone() }
+    if !(provide { app.once_linux.Again, app.doors_linux.Kernel, std.sys.Threads.Live } { app.once_linux.first(app.doors_linux.socket_folder(std.sys.Env.var("XDG_RUNTIME_DIR") ?? "", at.own), link) }) { return 0 }
     let bell = ui_shell.bell.Bell.new()
     let all = std.sync.Shared.new_mutex<app.keys_linux.All>(app.keys_linux.All {})
     defer std.sync.Shared.release_mutex<app.keys_linux.All>(move all)

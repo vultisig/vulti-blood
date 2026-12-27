@@ -1,0 +1,94 @@
+// One app for an account (core/SingleInstance.kt of the released app): a later start, by a second click, by a helper or by an otpauth: link, finds the first one,
+// hands its link over and ends; the first comes to the front. The released app does it by a port and a word in a file; here it is a socket for this account alone,
+// beside the helpers' (ui_shell.account_door: a living app keeps it, a dead one's is taken over).
+namespace app.once_linux
+
+pub shareable extern service Again { priv fn started_again(link: [u8], token: [u8]) -> u64 = "blood_linux_started_again" }
+
+const LINK_MOST: u64 = 60000
+const TOKEN_MOST: u64 = 4000
+/// How long the other side has, in hundredths of a second.
+const PATIENCE: u64 = 500
+
+/// Whether this is the first start: then it hears the later ones from now on, and has its own link. False: another one runs, and was told, or did not answer; this
+/// one ends. Where no socket can be had the app runs without. `link`: "" for the window alone.
+pub fn first(folder: str, link: str) -> bool needs { std.os.Libc, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Threads, app.doors_linux.Kernel, Again } {
+    let at = "$folder/app.sock"
+    match move try ui_shell.account_door.open(at) {
+        .Ok(d) => listen(move d)
+        .Err(e) => if e.code == std.os.EADDRINUSE { let _ = tell(at, link); return false }
+    }
+    if is_link(link) { let _ = Again.started_again(std.bytes.of_str(link), []) }
+    true
+}
+
+/// `link`, a line, and what the desktop gave this start to come to the front with, a line.
+fn tell(at: str, link: str) -> bool needs { std.os.Libc, std.sys.Env, std.sys.Clock } {
+    let fd = std.os.unix_connect(at) catch { std.os.Errno { .. } => return false }
+    defer std.os.close_quiet(move fd)
+    let token = std.sys.Env.var("XDG_ACTIVATION_TOKEN") ?? std.sys.Env.var("DESKTOP_STARTUP_ID") ?? ""
+    let b = std.bytes.Bytes.new()
+    defer b.zeroize()
+    if link.len() <= LINK_MOST && !link.contains("\n") { b.push_str(link) }
+    b.push_byte(10)
+    if token.len() <= TOKEN_MOST && !token.contains("\n") { b.push_str(token) }
+    b.push_byte(10)
+    try { std.os.send_all(fd, b.view_of())?; std.os.set_nonblocking(fd)? } catch { _ => return false }
+    let said = std.bytes.Bytes.new()
+    lines(fd, mut said, 1)
+}
+
+/// Reads until that many lines are there. False: they did not come in time, or are too long.
+fn lines(fd: std.os.Fd, mut to: std.bytes.Bytes, want: u64) -> bool needs { std.os.Libc, std.sys.Clock } {
+    for _ in 0..PATIENCE {
+        let more = try to.read_from_fd_upto(fd, 65536)
+        let n: u64 = 0
+        for c in to.view_of() { if c == 10 { n += 1 } }
+        if n >= want { return true }
+        if more is .Ok(k) { if k == 0 { return false } else { if to.len() > LINK_MOST + TOKEN_MOST + 2 { return false }; continue } }
+        if more is .Err(e) { if e.code != std.os.EAGAIN && e.code != std.os.EINTR { return false } }
+        std.sys.Clock.sleep(std.time.Duration { ns: 10000000 })
+    }
+    false
+}
+
+/// A link is taken only where it is one for a code: a later start's words are any program's of this account.
+fn is_link(s: str) -> bool { s.len() >= 8 && s[0..s.floor_char_boundary(8)].lower() == "otpauth:" }
+
+/// On a thread of its own, which nobody waits for.
+fn listen(move door: ui_shell.account_door.AccountDoor) needs { std.os.Libc, std.sys.Fs, std.sys.Clock, std.sys.Threads, app.doors_linux.Kernel, Again } {
+    match move std.sys.Thread.spawn(Post { door: move door }, std.sys.Thread.Options { name: .Some("vulti-once") }, { move p => hear(move p) }) {
+        .Ok(t) => app.host_linux.on_its_own(move t)
+        .Err(bad) => { let std.sys.Thread.SpawnError { arg, .. } = move bad; let Post { door } = move arg; door.close() }
+    }
+}
+
+linear struct Post { door: ui_shell.account_door.AccountDoor }
+
+/// The later starts, one after another, for as long as the app runs.
+fn hear(move p: Post) needs { std.os.Libc, std.sys.Fs, std.sys.Clock, app.doors_linux.Kernel, Again } {
+    let Post { door } = move p
+    provide { app.doors_linux.Account, app.doors_linux.Processes } {
+        loop {
+            match move try door.one() {
+                .Err(_) => break
+                .Ok(who) => if move who is .Some(x) {
+                    let b = std.bytes.Bytes.new()
+                    let well = try { std.os.set_nonblocking(x.lend())?; lines(x.lend(), mut b, 2) } catch { _ => false }
+                    if well {
+                        let all = (std.text.from_utf8_slice(b.view_of()) ?? "\n\n").split("\n")
+                        let _ = Again.started_again(std.bytes.of_str(if is_link(all[0]) { all[0] } else { "" }), std.bytes.of_str(all[1]))
+                        let _ = try std.os.send_all(x.lend(), std.bytes.of_str("ok\n"))
+                    }
+                    b.zeroize()
+                    x.close()
+                }
+            }
+        }
+    }
+    door.close()
+}
+
+test "a link for a code, and nothing else" {
+    assert is_link("otpauth://totp/a?secret=JBSWY3DPEHPK3PXP") && is_link("OTPAUTH://x") && !is_link("https://a.example") && !is_link("") && !is_link("--remind") && !is_link("otpauth")
+}
