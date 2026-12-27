@@ -157,6 +157,8 @@ export async function start(module, copy) {
         const [screen, ...rest] = dec.decode(new Uint8Array(e.memory.buffer, block('tree', 1), n)).split('\n')
         return { screen, nodes: lines(rest).map(l => { const p = l.split('\t'); return { role: +p[0], flags: +p[1], x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]), name: p[7], value: p[8], text: !p[7] || p[7] === p[8] ? p[8] : p[8] ? p[7] + ' / ' + p[8] : p[7] } }), fields: rest.filter(l => l.startsWith('200\t')).map(l => l.split('\t')).map(p => ({ x: +p[2], y: +p[3], w: +p[4], h: +p[5], id: BigInt(p[6]) })) }
       },
+      /// It is taken away: the caller has locked it and let it finish.
+      remove() { d.stop(); if (!e.vd_remove(world, id)) throw Error('that device cannot be taken away') },
       stop() { alive = false; clearTimeout(timer); cancelAnimationFrame(raf); pictures.clear(); c.clearRect(0, 0, canvas.width, canvas.height) },
     })
   }

@@ -19,31 +19,45 @@ function push(d) {
 }
 
 // It is there from the start, so that nothing is asked of the network later.
-let given = 0
+// It does one job after the other and answers in their order, so `out` holds whose they are.
+let out = []
 function away(d, memory, world) {
-  const no = ++given
-  helper.onmessage = e => { if (no === given && devs[d.key] === d) d.hidden(e.data.id, e.data.width, e.data.height, e.data.rgba) }
-  helper.onerror = e => { e.preventDefault?.(); if (no === given && devs[d.key] === d) d.hidden(0, 0, 0, null) }
+  const back = (id, w, h, rgba) => { const d = out.shift(); if (d && devs[d.key] === d) d.hidden(id, w, h, rgba) }
+  out.push(d)
+  helper.onmessage = e => back(e.data.id, e.data.width, e.data.height, e.data.rgba)
+  helper.onerror = e => { e.preventDefault?.(); back(0, 0, 0, null) }
   helper.postMessage({ module, memory, world, dev: d.id }, [memory])
+}
+
+let looks = null
+function add(key, name, size, canvas) {
+  const d = name ? machine.device(name, canvas, ...size, looks.dark, looks.still) : machine.watch(canvas)
+  devs[key] = Object.assign(d, {
+    key, soon: 0,
+    onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onaway: (m, w) => away(d, m, w),
+    onstep: () => { d.soon ||= setTimeout(() => push(d), 60) },
+  })
 }
 
 const DO = {
   /// A second time: what was there is closed, and the module begins anew with a memory of its own.
   async open({ dark, still, sizes, canvases }) {
     if (!helper) { helper = new Worker('helper.js', { type: 'module' }); await new Promise(r => { helper.onmessage = helper.onerror = r }) }
-    given++
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null
     module ||= await WebAssembly.compileStreaming(fetch('demo.wasm'))
     machine = await start(module)
-    for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) {
-      const [w, h] = sizes[key], d = name ? machine.device(name, canvases[key], w, h, dark, still) : machine.watch(canvases[key])
-      devs[key] = Object.assign(d, {
-        key, soon: 0,
-        onclip: (text, ms) => say('clip', { key, text, ms }), ontouch: () => say('touch', { key }), onaway: (m, w) => away(d, m, w),
-        onstep: () => { d.soon ||= setTimeout(() => push(d), 60) },
-      })
-    }
+    looks = { dark, still }
+    for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
+  },
+  /// One more app beside the others, on the same bus.
+  add({ key, name, size, canvas }) { if (devs[key]) throw Error('it is there already'); add(key, name, size, canvas) },
+  /// Locked first, and its last jobs done, so that its sessions end as the app ends them.
+  async remove({ key }) {
+    const d = devs[key]
+    d.lock()
+    for (let i = 0; i < 40 && d.flags & 16; i++) d.step()
+    d.remove(); clearTimeout(d.soon); delete devs[key]; delete pushed[key]
   },
   info: () => ({ memory: machine.bytes, reached: [...machine.reached], missing: [...machine.missing] }),
   /// For measure.cjs: `all` views made and drawn anew, `n` times; or at each refresh for `ms`; or what is done at rest.

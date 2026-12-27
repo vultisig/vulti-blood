@@ -29,6 +29,16 @@ pub fn vd_add(w: u64, name: [u8], width: f32, height: f32, dark: u32, still: u32
     if ok { (n - 1).to_i32() } else { -1 }
 }
 
+/// The device `dev` is taken away; only the one that came last can be. 1: it is gone.
+@export("vd_remove")
+pub fn vd_remove(w: u64, dev: u32) -> u32 {
+    let .Some(x) = move std.hot.try_box_take<World>(w) else { return 0 }
+    let ok = x.devs.len() > 1 && dev.to_u64() == x.devs.len() - 1
+    if ok { provide { page.Page } { x.take_away() } }
+    std.hot.box_put<World>(w, move x)
+    if ok { 1 } else { 0 }
+}
+
 /// 32 words of the frame: see `HEAD` in demo.js.
 @export("vd_step")
 pub fn vd_step(w: u64, dev: u32, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, mut head: [u32]) -> i32 {

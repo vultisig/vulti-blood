@@ -1,6 +1,6 @@
 // The page, by a mouse and a keyboard in Chromium: each press is a point on a canvas, each letter a key.
 //   BROWSER=webkit or firefox for another one; without Chromium there is no swipe and no clipboard check, and Firefox has no phone.
-//   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]
+//   NODE_PATH=<where playwright is> node web-demo/test.cjs [folder for pictures]; ONLY=three,later for some visits
 // Counts every request the page makes, and says how long things take. Exit 1 if anything is not as it should be.
 const fs = require('fs'), http = require('http'), path = require('path'), playwright = require('playwright')
 const HERE = path.join(__dirname, 'page'), OUT = process.argv[2]
@@ -24,7 +24,7 @@ async function visit(browser, base, name, options, walk) {
       const m = n.find(q => q.text === text) || n.find(q => q.text.startsWith(text))
       if (!m) return null
       const r = x.screen.getBoundingClientRect(), z = r.width / x.width
-      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 < x.height - 60 && m.y > 0]
+      return [r.x + (m.x + m.w / 2) * z, r.y + (m.y + m.h / 2) * z, m.y + m.h / 2 > x.height ? m.y + m.h / 2 - x.height / 2 : 0]
     }, [d, text, PRESSED]),
     async click(d, text) {
       const end = Date.now() + 15000
@@ -33,7 +33,9 @@ async function visit(browser, base, name, options, walk) {
           // Into the window first, as a person scrolls there.
           await p.evaluate(y => { if (y > innerHeight - 20 || y < 20) scrollBy(0, y - innerHeight / 2) }, (await t.spot(d, text))?.[1] ?? 100)
           await p.waitForTimeout(350)
-          const s = await t.spot(d, text)
+          let s = await t.spot(d, text)
+          // Further down in the app's own page: the wheel over it.
+          if (s?.[2] && !options.hasTouch) { const b = await p.locator(`#${d} .screen`).boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.wheel(0, s[2]); await p.waitForTimeout(600); s = await t.spot(d, text) }
           if (s) { options.hasTouch ? await p.touchscreen.tap(s[0], s[1]) : await p.mouse.click(s[0], s[1]); await p.waitForTimeout(100); return }
         }
         await p.waitForTimeout(80)
@@ -178,6 +180,96 @@ async function byReader(t) {
   check('the steps say which are done', await p.locator('#dots li[aria-current=step]').count() === 1 && /, done/.test(await p.textContent('#dots')))
 }
 
+const holdUp = (p, d) => p.click(`#${d} .under button`)
+/// Two of the three open the vault; the third stays locked. `a` shows the code.
+async function pair(t, a, b, name) {
+  const { p, click, type, until, dev } = t
+  for (const d of ['laptop', 'phone', 'phone2']) if (await dev(d, 'open')) { await click(d, 'Lock'); await until(d, 'locked | ') }
+  await p.waitForTimeout(1300)
+  await click(a, 'Unlock'); if (!(await dev(a, 'code'))) { await click(a, 'Vault name'); await type(name); await click(a, 'Unlock') }
+  await p.waitForFunction(a => demo.all[a].code, a)
+  await holdUp(p, b); await until(a, 'unlocked | '); await until(b, 'unlocked | ')
+  const third = ['laptop', 'phone', 'phone2'].find(d => d !== a && d !== b)
+  check(`${a} and ${b} open the vault, ${third} stays locked`, !(await dev(third, 'open')) && (await dev(a, 'entries')) === (await dev(b, 'entries')) && await dev(a, 'entries') > 0, `${await dev(a, 'entries')} entries`)
+}
+async function save(t, d, site) {
+  const { click, type } = t
+  await click(d, 'Add'); await click(d, 'Login'); await click(d, 'Site'); await type(site); await click(d, 'Username'); await type('ada'); await click(d, 'Password'); await type('Made-up 1!'); await click(d, 'Save')
+}
+
+/// A vault made on three devices at once: laptop, Phone, and a phone that was added on the page.
+async function three(t) {
+  const { p, click, type, until, dev, shot } = t
+  const requests = async () => (await p.evaluate(() => performance.getEntriesByType('resource').length))
+  const before = await requests()
+  await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  check('Add a phone: a second one, with the app\'s first page', (await dev('phone2', 'text')).includes('Add vault') && await p.textContent('#more') === 'Remove Phone 2')
+  await p.waitForTimeout(300); check('it is told', /Phone 2 is there/.test(await p.textContent('#news')), await p.textContent('#news'))
+  check('all are whole in the window\'s width', await p.evaluate(() => [...document.querySelectorAll('.device')].every(d => { const r = d.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth })))
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer and two phones')
+  await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Vault name again'); await type('Trio'); await click('laptop', 'Create vault')
+  await until('laptop', 'setup2 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await holdUp(p, 'phone')
+  await until('laptop', 'setup3 | '); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(400)
+  check('the phone that has joined is not asked again', await p.evaluate(() => !document.querySelector('#phone .under button')))
+  await shot('second-code')
+  const f = await p.locator('#phone2 .shell').boundingBox(), l = await p.locator('#laptop').boundingBox()
+  await p.mouse.move(f.x + 4, f.y + 200); await p.mouse.down(); await p.mouse.move(l.x + l.width / 2, l.y + 200, { steps: 8 }); await p.mouse.up()
+  for (const d of ['laptop', 'phone', 'phone2']) await until(d, 'unlocked | ', 30000)
+  check('made on three devices at once, open on all', true)
+  await until('laptop', 'Linked to Phone, Phone 2', 20000); await until('phone2', 'Linked to Laptop, Phone', 20000); check('each is linked to both others', true)
+  await save(t, 'laptop', 'copper.example'); await until('phone', 'copper.example', 20000); await until('phone2', 'copper.example', 20000)
+  check('a login of the laptop arrives on both phones', true)
+  await save(t, 'phone2', 'delta.example'); await until('laptop', 'delta.example', 20000); await until('phone', 'delta.example', 20000)
+  check('one of Phone 2 arrives on the others', true)
+  await p.waitForTimeout(600); await shot('login-on-all')
+  await pair(t, 'laptop', 'phone', 'Trio'); await pair(t, 'laptop', 'phone2', 'Trio'); await pair(t, 'phone', 'phone2', 'Trio'); await pair(t, 'phone2', 'laptop', 'Trio')
+  // The vault's third part is lost with the phone; the two others go on.
+  const gone = p.waitForFunction(() => document.getElementById('news').textContent.includes('Phone 2 is gone'), null, { timeout: 8000 }).then(() => true, () => false)
+  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2)
+  check('Remove: the phone is gone, and it is told', await gone && await p.evaluate(() => document.getElementById('phone2').hidden) && await p.textContent('#more') === 'Add a phone')
+  await p.waitForFunction(() => !demo.all.laptop.said.nodes.some(n => /Linked to.*Phone 2/.test(n.text)), null, { timeout: 15000 }); check('the laptop no longer says it is linked to it', true)
+  await click('laptop', 'Lock'); await until('laptop', 'locked | '); await p.waitForTimeout(1300)
+  await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Trio'); await click('laptop', 'Unlock') }
+  await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | '); check('the two that are left still open it', await dev('laptop', 'entries') === 2)
+  await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  check('Add again: a new phone, which knows nothing of the vault', !(await dev('phone2', 'vault')) && (await dev('phone2', 'text')).includes('Add vault'))
+  await p.click('#restart'); await p.waitForFunction(() => demo.ready && demo.all.phone.said.screen)
+  check('Restart demo: one phone again', await p.evaluate(() => !demo.all.phone2 && document.getElementById('phone2').hidden))
+  check('a phone more asks nothing of the network', await requests() === before, `${before} before and after`)
+}
+
+/// A vault on two devices gets its third, by Settings, from who has the buttons and the keyboard alone.
+async function later(t) {
+  const { p, click, type, until, dev, shot } = t
+  await click('laptop', 'Add vault'); await click('laptop', 'This computer, a phone'); await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Vault name again'); await type('Duo'); await click('laptop', 'Create vault')
+  await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('phone', 'emergency key')
+  for (const d of ['phone', 'laptop']) { await click(d, 'Saved on my other device'); await until(d, 'Nothing here yet') }
+  await save(t, 'laptop', 'ember.example'); await until('phone', 'ember.example')
+  await p.locator('#more').focus(); await p.keyboard.press('Enter'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  check('added by the keyboard, and the focus stays on the button', await p.evaluate(() => document.activeElement.id === 'more'))
+  await p.waitForTimeout(400)
+  const names = await p.evaluate(() => [document.getElementById('phone2').getAttribute('aria-label'), document.querySelector('#phone2 .reader').getAttribute('aria-label'), document.querySelector('#phone2 input').getAttribute('aria-label')])
+  check('its names, for a screen reader', names.join() === 'Phone 2,phone 2 screen,Keys for Phone 2' || /^Phone 2,phone 2 screen,.*phone 2$/.test(names.join()), names.join(' / '))
+  await click('laptop', 'Settings'); await click('laptop', 'Add device'); await until('laptop', 'Scan with your other device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
+  check('the phone of the vault is asked, not the new one', await p.evaluate(() => /Lock it and hold/.test(document.querySelector('#phone .under button')?.textContent) && !document.querySelector('#phone2 .under button')))
+  await holdUp(p, 'phone'); await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForTimeout(500)
+  check('then the new one', await p.evaluate(() => !document.querySelector('#phone .under button') && !!document.querySelector('#phone2 .under button'))); await shot('new-device')
+  await holdUp(p, 'phone2'); for (const d of ['laptop', 'phone', 'phone2']) await until(d, 'unlocked | ', 30000)
+  check('the third device has the vault and its login', await dev('phone2', 'entries') === 1)
+  await until('phone2', 'Linked to', 20000); await save(t, 'phone', 'fjord.example'); await until('phone2', 'fjord.example', 20000); await until('laptop', 'fjord.example', 20000); check('a new login arrives on both others', true)
+  await pair(t, 'laptop', 'phone', 'Duo'); await pair(t, 'laptop', 'phone2', 'Duo'); await pair(t, 'phone2', 'phone', 'Duo')
+  // Phone 2 is lost, and a new one takes its place.
+  await p.click('#more'); await p.waitForFunction(() => !demo.all.phone2); await p.click('#more'); await p.waitForFunction(() => demo.all.phone2?.said.screen === 'locked')
+  await click('phone', 'Lock'); await until('phone', 'locked | '); await p.waitForTimeout(1300); await click('laptop', 'Unlock'); if (!(await dev('laptop', 'code'))) { await click('laptop', 'Vault name'); await type('Duo'); await click('laptop', 'Unlock') }
+  await p.waitForFunction(() => demo.all.laptop.code); await holdUp(p, 'phone'); await until('laptop', 'unlocked | ')
+  await click('laptop', 'Settings'); await until('laptop', 'Replaces a lost device'); await click('laptop', 'Add device'); await p.waitForTimeout(800); console.log('     replace:', (await dev('laptop', 'text')).slice(0, 400))
+  if (!(await dev('laptop', 'code'))) await click('laptop', 'Phone 2')
+  await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone')
+  await until('laptop', 'Now scan with the new device'); await p.waitForFunction(() => demo.all.laptop.code); await p.waitForSelector('#phone2 .under button'); await p.waitForTimeout(500); await holdUp(p, 'phone2')
+  for (const d of ['laptop', 'phone', 'phone2']) await until(d, 'unlocked | ', 30000)
+  check('a new phone takes the lost one\'s place, with both logins', await dev('phone2', 'entries') === 2)
+}
+
 /// The long one: a key hidden in a picture. The page and the app go on meanwhile.
 async function picture(t) {
   const { p, click, until, dev, shot } = t
@@ -210,13 +302,14 @@ async function clip(t) {
 async function guided(t) {
   const { p, shot } = t
   await shot('start')
-  for (let i = 1; i <= 9; i++) {
+  for (let i = 1; i <= 10; i++) {
     const was = await p.textContent('#title')
     await p.click('#show')
     await p.waitForFunction(x => (document.getElementById('title').textContent !== x && !document.getElementById('show').disabled) || document.getElementById('say').textContent.startsWith('That did not'), was, { timeout: 30000 })
     check(`step ${i}, "${was}", by Show me`, await p.textContent('#title') !== was)
-    if ([2, 5, 8].includes(i)) { await p.waitForTimeout(200); await shot('step-' + i) }
+    if ([2, 5, 8, 10].includes(i)) { await p.waitForTimeout(200); await shot('step-' + i) }
   }
+  check('the path is done', await p.textContent('#count') === 'Done')
   if (t.phone) check('one device at a time', await p.evaluate(() => [...document.querySelectorAll('.device')].filter(d => d.offsetWidth).length) === 1)
 }
 
@@ -232,9 +325,12 @@ async function guided(t) {
     () => visit(browser, base, 'hand', { ...wide, colorScheme: 'light' }, byHand),
     () => visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, guided),
     () => visit(browser, base, 'reader', { ...wide, reducedMotion: 'reduce' }, byReader),
+    () => visit(browser, base, 'three', { ...wide, colorScheme: 'light', reducedMotion: 'reduce' }, three),
+    () => visit(browser, base, 'later', { ...wide, colorScheme: 'dark', reducedMotion: 'reduce' }, later),
     ...NAME === 'firefox' ? [] : [() => visit(browser, base, 'guide-phone', touch, t => guided({ ...t, phone: true })),
     () => visit(browser, base, 'finger', touch, byFinger)],
   ]
+  if (process.env.ONLY) all.splice(0, all.length, ...all.filter(x => process.env.ONLY.split(',').some(n => String(x).includes(`'${n}'`))))
   if (process.env.LONG !== 'only') await Promise.all(all.map(x => x()))
   // The long ones, a minute each, only when asked for: LONG=1, or LONG=only for these alone.
   if (process.env.LONG) await Promise.all([

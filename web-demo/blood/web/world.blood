@@ -1,4 +1,4 @@
-// DEMO (web-demo): the three devices of the page, each a whole app (`app.App`) with a window of the toolkit that is drawn by
+// DEMO (web-demo): the devices of the page, each a whole app (`app.App`) with a window of the toolkit that is drawn by
 // the page. Laptop, phone and watch are in one wasm module; what they say to one another goes through `air`, sealed as on a network.
 namespace app.web
 
@@ -146,6 +146,18 @@ fn Kit.close(move d: Kit) {
     std.sync.Shared.release_mutex<app.device.Paper>(move paper)
     std.sync.Shared.release_mutex<app.host.Table>(move table)
     std.sync.Shared.release_mutex<Queue>(move waiting)
+}
+/// The device that came last is taken away, as if it were lost: a vault it had a part of still counts it.
+fn World.take_away(mut w: World) needs { page.Page } {
+    let me = w.kits.len() - 1
+    let now = (page.Page.seconds() * 1000.0).to_u64()
+    std.sync.Shared.with_mutex<Air, ()>(w.air, |mut a: Air| a.forget(me, now))
+    try {
+        let d = w.devs.pop()?
+        d.text.zeroize()
+        std.text.zeroize(mut d.clip)
+        Kit.close(w.kits.pop()?)
+    } catch { _ => () }
 }
 pub fn World.close(move w: World) {
     let World { kits, air, made, .. } = move w

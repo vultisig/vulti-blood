@@ -1,4 +1,4 @@
-// The page: three frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
+// The page: the devices' frames, the visitor's fingers and keys, and a path of a few steps that nobody has to take.
 const EV = { move: 3, down: 4, up: 5, scroll: 6, key: 7, blur: 12 }
 
 const $ = id => document.getElementById(id)
@@ -6,7 +6,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const small = matchMedia('(max-width: 820px)'), still = matchMedia('(prefers-reduced-motion: reduce)')
 const PRESS = new Set([7, 9, 12, 64, 65, 66, 69, 73]), FIELD = new Set([8, 72])
 // The size of each screen in the app's points: as a window of the app, a phone and a watch have them.
-const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], watch: () => [198, 242] }
+const NAME = { laptop: 'Laptop', phone: 'Phone', phone2: 'Phone 2', watch: 'Watch' }, low = d => NAME[d.key].toLowerCase()
+// Their numbers in the module. Whichever has no app is not among them.
+const APPS = { laptop: 0, phone: 1, phone2: 2 }
+const apps = () => Object.keys(APPS).filter(k => all[k]).map(k => all[k])
+const SIZE = { laptop: small => small ? [460, 660] : [820, 620], phone: () => [390, 760], phone2: () => [390, 760], watch: () => [198, 242] }
 
 let worker = null, all = {}, run = 0, guiding = true, seen = {}, busy = false
 const marks = window.demoMarks = {}
@@ -22,7 +26,8 @@ const STEADY = ['step', 'resize', 'point', 'type', 'scan', 'drop', 'lock', 'act'
 /// A device as the page knows it: what its screen says was sent by the worker; what is asked of it is done there, in order.
 function remote(key) {
   const box = $(key), d = { key, box, screen: box.querySelector('.screen'), told: null, said: { screen: '', nodes: [], fields: [] }, tree: () => d.said, frames: 0 }
-  for (const call of STEADY) d[call] = (...args) => ask(key, call, args).catch(stopped)
+  // A device that was taken away is asked nothing more.
+  for (const call of STEADY) d[call] = (...args) => all[key] && all[key] !== d ? Promise.resolve() : all[key] ? ask(key, call, args).catch(stopped) : Promise.resolve()
   return d
 }
 let dead = false
@@ -32,6 +37,14 @@ function stopped(e) {
   console.error(e)
   $('loading').hidden = false
   $('loading').textContent = 'The demo stopped. Press Restart demo.'
+}
+
+/// A canvas is given to a worker once: each run, and each phone that is added, has a new one.
+function fresh(id) {
+  const c = document.createElement('canvas'), [width, height] = SIZE[id](small.matches)
+  $(id).querySelector('canvas').replaceWith(c)
+  all[id] = Object.assign(remote(id), { width, height })
+  return c.transferControlToOffscreen()
 }
 
 async function open() {
@@ -50,18 +63,15 @@ async function open() {
     }
     const sizes = {}, canvases = {}
     for (const id of ['laptop', 'phone', 'watch']) {
-      // A canvas is given to a worker once: each run has new ones.
-      const old = $(id).querySelector('canvas'), c = document.createElement('canvas')
-      old.replaceWith(c)
-      canvases[id] = c.transferControlToOffscreen()
+      canvases[id] = fresh(id)
       sizes[id] = SIZE[id](small.matches)
-      all[id] = Object.assign(remote(id), { width: sizes[id][0], height: sizes[id][1] })
     }
     await ask(null, 'open', { dark: matchMedia('(prefers-color-scheme: dark)').matches, still: still.matches, sizes, canvases }, Object.values(canvases))
     if (mine !== run) return
     marks.started ||= performance.now()
     for (const id in all) { all[id].box.hidden = false; hands(all[id]) }
     $('loading').hidden = true
+    $('more').hidden = false
     $('guide').hidden = !guiding
     seen = {}
     await fit()
@@ -77,10 +87,49 @@ async function open() {
   }
 }
 
+// ---- a second phone: another instance of the app beside the others; two phones at most
+
+let moving = false
+/// It comes, or it goes as if it were lost: a vault that has it still counts it.
+async function second(come) {
+  if (moving || !window.demo.ready || !!all.phone2 === come) return
+  const mine = run
+  moving = true
+  try {
+    if (come) {
+      const canvas = fresh('phone2')
+      await ask(null, 'add', { key: 'phone2', name: NAME.phone2, size: SIZE.phone2(), canvas }, [canvas])
+      if (mine !== run) return
+      all.phone2.box.hidden = false
+      hands(all.phone2)
+      if (small.matches) front('phone2')
+    } else {
+      const d = all.phone2
+      await ask(null, 'remove', { key: 'phone2' })
+      if (mine !== run) return
+      delete all.phone2
+      clear(d)
+      if (d.box.classList.contains('front')) front('laptop')
+    }
+    tabs()
+    tell(come ? 'Phone 2 is there' : 'Phone 2 is gone')
+    await fit()
+    look()
+  } catch (e) { stopped(e) } finally { moving = false }
+}
+function tabs() {
+  $('tabs').querySelector('[data-to=phone2]').hidden = !all.phone2
+  $('more').textContent = all.phone2 ? 'Remove Phone 2' : 'Add a phone'
+}
+function clear(d) { d.box.hidden = true; under(d).replaceChildren(); d.box.querySelector('.reader')?.remove(); d.box.classList.remove('lift') }
+$('more').onclick = () => second(!all.phone2)
+
 function fit() {
   if (!all.watch || !worker) return
   const wide = $('stage').clientWidth, high = Math.max(420, innerHeight - $('stage').getBoundingClientRect().top - scrollY - 110)
-  const k = Math.min(1.1, (wide - 34 * 2 - 100) / (820 + 390 + 198), high / 800)
+  // All in a row; if they were too small so, the laptop and a phone, and the rest below.
+  const row = (...w) => (wide - 34 * (w.length - 1) - 40 - 30 * w.length) / w.reduce((a, b) => a + b), four = row(820, 390, 390, 198)
+  const k = Math.min(1.1, !all.phone2 ? row(820, 390, 198) : four >= .6 ? four : row(820, 390), high / 800)
   return Promise.all(Object.keys(all).map(id => {
     const d = all[id], [w, h] = SIZE[id](small.matches)
     const z = small.matches ? Math.min(id === 'watch' ? 1.3 : 1.1, (wide - 24) / w) : Math.max(.5, k)
@@ -115,7 +164,7 @@ function hands(d) {
     if (composing || d.key === 'watch') return
     // The app's cursor is on a field, or on a button that Tab came to: either way the box is called what the app has there.
     const n = d.focus && d.said.nodes.find(n => n.id === d.focus.id && n.text), field = n && FIELD.has(n.role), type = n?.role === 72 ? 'password' : 'text'
-    const label = n ? `${n.name || n.value}, ${d.key}` : `Keys for the ${d.key}`, value = field && n.name ? n.value : ''
+    const label = n ? `${n.name || n.value}, ${low(d)}` : `Keys for ${d.key === 'phone2' ? '' : 'the '}${low(d).replace('phone 2', 'Phone 2')}`, value = field && n.name ? n.value : ''
     // A reader does not tell that a name has changed under the focus: it is told.
     if (n && d.on !== undefined && d.on !== n.id && document.activeElement === pen && !d.pressed) tell(`${n.name || n.value}, ${kind(n)}`)
     d.on = n ? n.id : null
@@ -234,7 +283,7 @@ function note(d, text, ms, picture) {
   d.box.querySelector('span.note')?.remove()
   const n = document.createElement('span')
   n.className = 'note'
-  tell(`${d.key[0].toUpperCase() + d.key.slice(1)}: ${text}`)
+  tell(`${NAME[d.key]}: ${text}`)
   if (picture) n.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${picture}</svg>`
   n.append(text)
   under(d).append(n)
@@ -244,37 +293,59 @@ function note(d, text, ms, picture) {
 
 // ---- the camera: a code on one screen, and another device held up to it
 
-const pairOf = () => { for (const [a, b] of [['laptop', 'phone'], ['phone', 'laptop']]) if (all[a]?.code && all[b] && !all[b].code && !all[b].open) return [all[a], all[b]]; return null }
-async function hold([shows, reads]) { const ok = await reads.scan(shows.key === 'laptop' ? 0 : 1); note(reads, ok ? 'Code seen' : 'No code there', 1200); front(reads.key); look(); return ok }
+const words = d => d.tree().nodes.map(n => n.text).join('\n')
+/// Whose code `d` could be held up to now; null: nobody's.
+function codeFor(d) {
+  if (!d || d.code) return null
+  for (const s of apps()) {
+    if (s === d || !s.code) continue
+    const at = s.tree().screen, vault = at === 'hosting' || (at === 'showqr' && s.vault && /can with your (other|third) device/.test(words(s)))
+    // The app reads a code only where it is locked. A device of the vault that is open locks first.
+    if (d.open && !(d.vault && vault)) continue
+    if (!d.open && !['locked', 'scanning'].includes(d.tree().screen)) continue
+    // An unlock, and "your other device", are for one that has the vault; "the new device" is for one that has none.
+    if (vault && !d.vault) continue
+    if (d.vault && at === 'showqr' && has(s, 'the new device')) continue
+    return s
+  }
+  return null
+}
+async function hold([shows, reads]) {
+  if (reads.open) { await reads.lock(); await until(() => reads.tree().screen === 'locked') }
+  const ok = await reads.scan(APPS[shows.key])
+  note(reads, ok ? 'Code seen' : 'No code there', 1200); front(reads.key); look()
+  return ok
+}
+const held = (s, d) => hold([s, d]).catch(e => { if (e.message !== 'restarted') note(d, 'That did not go through', 1800) })
 
-$('phone').onpointerdown = e => {
-  const box = $('phone'), pair = pairOf()
-  if (!pair || pair[1].key !== 'phone' || e.target.closest('.screen, .under')) return
+for (const id of ['phone', 'phone2']) $(id).onpointerdown = e => {
+  const box = $(id), d = all[id]
+  if (!codeFor(d) || e.target.closest('.screen, .under')) return
   e.preventDefault()
   const from = [e.clientX, e.clientY]
   box.setPointerCapture(e.pointerId); box.classList.add('held')
   box.onpointermove = m => { box.style.transform = `translate(${m.clientX - from[0]}px,${m.clientY - from[1]}px) rotate(-2deg)` }
   box.onpointerup = box.onpointercancel = () => {
-    const a = $('laptop').getBoundingClientRect(), b = box.getBoundingClientRect()
+    const s = codeFor(d), a = s?.box.getBoundingClientRect(), b = box.getBoundingClientRect()
     box.onpointermove = box.onpointerup = box.onpointercancel = null
     box.classList.remove('held'); box.style.transform = ''
-    if (b.left < a.right - 60 && b.right > a.left && pairOf()) hold(pairOf())
+    if (s && all[id] === d && b.left < a.right - 60 && b.right > a.left + 60 && b.top < a.bottom - 60 && b.bottom > a.top + 60) held(s, d)
   }
 }
 
 function camera() {
-  const pair = pairOf()
-  for (const id of ['laptop', 'phone']) {
-    const want = pair && pair[1].key === id && !busy, had = $(id).querySelector('button.note')
-    if (want && !had) {
+  for (const d of apps()) {
+    const s = busy ? null : codeFor(d), had = d.box.querySelector('button.note'), text = s && `${d.open ? 'Lock it and hold' : 'Hold'} up to ${s.key === 'phone2' ? 'Phone 2' : 'the ' + low(s)}'s code`
+    if (s && !had) {
       const b = document.createElement('button')
-      b.type = 'button'; b.className = 'note'; b.textContent = `Hold up to the ${pair[0].key}'s code`
+      b.type = 'button'; b.className = 'note'; b.textContent = text
       b.onpointerdown = e => e.stopPropagation()
-      b.onclick = () => { const p = pairOf(); if (p) hold(p) }
-      $(id).querySelector('.under').append(b)
-    } else if (!want) had?.remove()
+      b.onclick = () => { const s = codeFor(d); if (s) held(s, d) }
+      under(d).append(b)
+    } else if (!s) had?.remove()
+    else if (had.textContent !== text) had.textContent = text
+    if (d.key !== 'laptop') d.box.classList.toggle('lift', !!s)
   }
-  $('phone').classList.toggle('lift', !!pair && pair[1].key === 'phone')
 }
 
 // ---- the path
@@ -292,7 +363,7 @@ async function press(d, text, most = 12000) {
     if (mine !== run) throw Error('restarted')
     const n = named(d, text, PRESS)
     if (n) { await sleep(still.matches ? 40 : 380); await d.act(named(d, text, PRESS)?.id ?? n.id, false); return sleep(60) }
-    if (performance.now() > until) throw Error(`no "${text}" on the ${d.key}`)
+    if (performance.now() > until) throw Error(`no "${text}" on the ${low(d)}`)
     await sleep(60)
   }
 }
@@ -300,7 +371,7 @@ async function write(d, field, text) {
   const end = performance.now() + 4000
   let n
   while (!(n = named(d, field, FIELD)) && performance.now() < end) await sleep(60)
-  if (!n) throw Error(`no field "${field}" on the ${d.key}`)
+  if (!n) throw Error(`no field "${field}" on the ${low(d)}`)
   await d.act(n.id, true)
   for (const c of text) { await d.type(c); if (!still.matches) await sleep(24) }
 }
@@ -351,6 +422,18 @@ const STEPS = [
       if (f && !named(l, 'Unlock', PRESS)) { await l.act(f.id, true); await l.step(EV.key, 1, 97); await l.step(EV.key, 0, 127) }
       await press(l, 'Unlock'); await write(l, 'Vault name', 'Demo'); await press(l, 'Unlock'); await until(() => l.code); await sleep(600); await hold([l, p]); await until(() => l.open)
     } },
+  { title: 'Add a third device', optional: true, at: 'laptop', say: 'If you like: press <b>Add a phone</b>, below the devices. On the laptop: the gear, <b>Settings</b>, then <b>Add device</b>. Hold up the first phone to its code, then Phone 2 to the next one. After that any two open the vault.',
+    done: s => s.third,
+    async show(l, p) {
+      if (!all.phone2) await second(true)
+      const n = all.phone2
+      while (named(l, 'Back', PRESS)) await press(l, 'Back')
+      if (!named(l, 'Add device', PRESS)) await press(l, 'Settings')
+      await press(l, 'Add device'); await until(() => l.code && has(l, 'Scan with your other device'))
+      if (p.open) { await p.lock(); await until(() => p.tree().screen === 'locked') }
+      await sleep(600); await hold([l, p]); await until(() => l.code && has(l, 'Now scan with the new device'))
+      await sleep(600); await hold([l, n]); await until(() => seen.third && p.open)
+    } },
 ]
 const DONE = { title: 'That is the path', say: 'Go on as you like: notes, cards, files, <b>Password health</b>, <b>Settings</b>. Restart demo begins anew with nothing kept.' }
 
@@ -365,13 +448,14 @@ function learn() {
   // The vault is open on both, and its list is what they show.
   if (l.at === 'unlocked' && p.at === 'unlocked') seen.opened = true
   if (w.open) seen.watch = true
-  for (const d of [l, p]) { if (d.entries > (d.heard || 0)) tell(`${d.key === 'phone' ? 'Phone' : 'Laptop'}: ${d.entries} ${d.entries === 1 ? 'entry' : 'entries'}`); d.heard = d.entries }
+  for (const d of apps()) { if (d.entries > (d.heard || 0)) tell(`${NAME[d.key]}: ${d.entries} ${d.entries === 1 ? 'entry' : 'entries'}`); d.heard = d.entries }
   seen.logins = Math.max(seen.logins || 0, l.entries, p.entries)
   if (/Search \/ ./.test(ls + '\n' + ps)) seen.searched = true
   if (seen.logins && !l.open && /Copy password/.test(ls) && lt.screen === 'locked') seen.got = true
   if (seen.got && /seconds left|Copy code/.test(ps) && /2FA|One-time code/.test(ps)) seen.code = true
   if (was.shut && l.open) seen.again = true
-  if (seen.logins && !l.open && l.vault) seen.shut = true
+  if (seen.logins && l.at === 'locked' && l.vault) seen.shut = true
+  if (l.open && all.phone2?.open && all.phone2.tree().screen === 'unlocked') seen.third = true
   // The sketch of a watch hears what the phone did.
   if (seen.opened && !was.opened) w.told(1)
   if (was.pshut && p.open) w.told(2)
@@ -387,7 +471,7 @@ function look() {
   const key = i + ' ' + busy
   if (key !== drawn) {
     drawn = key
-    $('count').textContent = i < STEPS.length ? `Step ${i + 1} of ${STEPS.length}` : 'Done'
+    $('count').textContent = i < STEPS.length ? s.optional ? 'One more, if you like' : `Step ${i + 1} of ${STEPS.filter(x => !x.optional).length}` : 'Done'
     $('dots').replaceChildren(...STEPS.map((x, n) => { const l = document.createElement('li'); l.className = n < i ? 'done' : n === i ? 'now' : ''; l.title = x.title; l.append(Object.assign(document.createElement('span'), { className: 'heard', textContent: x.title + (n < i ? ', done' : '') })); if (n === i) l.setAttribute('aria-current', 'step'); return l }))
     $('title').textContent = s.title
     $('say').innerHTML = s.say
@@ -404,7 +488,7 @@ const soon = () => { waits ||= setTimeout(() => { waits = 0; look() }, 250) }
 
 function front(id) {
   for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.to === id); b.setAttribute('aria-pressed', b.dataset.to === id) }
-  for (const x of ['laptop', 'phone', 'watch']) $(x).classList.toggle('front', x === id)
+  for (const x in SIZE) $(x).classList.toggle('front', x === id)
 }
 /// What the screens say, for who cannot see them: each device's controls as real ones, beside its picture, with their states.
 function read() {
@@ -415,7 +499,7 @@ function read() {
     if (d.read === key && box.childNodes.length) continue
     d.read = key
     const had = box.contains(document.activeElement)
-    box.setAttribute('role', 'group'); box.setAttribute('aria-label', id + ' screen')
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', low(d) + ' screen')
     // Each part stays the element it was, and only what is new in it changes: who is reading keeps the place while a code ticks.
     const old = new Map([...box.children].map(e => [e.dataset.node, e])), want = []
     for (const n of nodes) {
@@ -477,8 +561,8 @@ $('restart').onclick = () => {
   if (dead || asked.size > 200) { worker?.terminate(); worker = null; dead = false }
   for (const [, not] of asked.values()) not(Error('restarted'))
   asked.clear()
-  for (const id in all) { all[id].box.hidden = true; under(all[id]).replaceChildren(); all[id].box.querySelector('.reader')?.remove() }
-  all = {}; busy = false; drawn = ''; guiding = true; window.demo.ready = false
+  for (const id in all) clear(all[id])
+  all = {}; busy = false; moving = false; tabs(); $('more').hidden = true; drawn = ''; guiding = true; window.demo.ready = false
   $('loading').hidden = false; $('loading').textContent = 'Starting anew…'
   front('laptop'); open()
 }

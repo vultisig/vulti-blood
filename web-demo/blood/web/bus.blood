@@ -40,6 +40,19 @@ fn Air.hang_up(mut a: Air, sid: str, now: u64, again: Option<u64>) {
     }
 }
 
+/// The last device is gone, with all that was its own: who was tied to it hears that the other side hung up. Another may have its number later.
+fn Air.forget(mut a: Air, me: u64, now: u64) {
+    let ties: Vec<str> = []
+    for t in a.ties { if !t.over && (t.host == me || t.guest == me) { ties.push(t.sid.clone()) } }
+    for sid in ties { a.hang_up(sid, now, .None) }
+    for t in mut a.ties {
+        if t.host == me { t.host_told = true }
+        if t.guest == me { t.guest_told = true }
+    }
+    a.rests.retain { r => r.host != me && r.guest != me }
+    if me < a.offers.len() { a.offers.truncate(me) }
+}
+
 fn Air.waits(a: Air, start: str) -> bool { a.frames.any({ f => f.0.starts_with(start) }) }
 fn Air.take(mut a: Air, name: str) -> Option<Vec<u8>> {
     for i in 0..a.frames.len() { if a.frames[i].0 == name { return try { let (_, b) = a.frames.remove(i)?; .Some(move b) } catch { _ => .None } } }

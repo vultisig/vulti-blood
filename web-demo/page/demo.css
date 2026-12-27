@@ -26,9 +26,10 @@ main { flex: 1; padding: 0 20px; }
 #dots li.now { border-color: var(--gold); }
 #acts { display: flex; gap: 8px; }
 #tabs { display: none; }
-#stage { display: flex; justify-content: center; align-items: center; gap: 34px; padding: 22px 0 6px; min-height: 420px; position: relative; }
+#stage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 34px; padding: 22px 0 6px; min-height: 420px; position: relative; }
 #loading { color: var(--muted); }
 .device { position: relative; flex: none; }
+#side { display: flex; flex-direction: column; align-items: center; gap: 22px; }
 figcaption { text-align: center; font-size: 13px; color: var(--muted); }
 figcaption em { font-style: normal; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
 .screen { position: relative; overflow: hidden; touch-action: none; }
@@ -40,8 +41,8 @@ figcaption em { font-style: normal; border: 1px solid var(--line); border-radius
 .lights { position: absolute; left: 14px; top: 34px; width: 11px; height: 11px; border-radius: 50%; background: #b9ad9d; box-shadow: 18px 0 #b9ad9d, 36px 0 #b9ad9d; transform-origin: 0 0; pointer-events: none; }
 .shell { background: #17130f; padding: 9px; border-radius: 38px; }
 .shell .screen { border-radius: 30px; }
-#phone.lift .shell { cursor: grab; touch-action: none; }
-#phone.held { z-index: 5; cursor: grabbing; }
+.lift .shell { cursor: grab; touch-action: none; }
+.held { z-index: 5; cursor: grabbing; }
 .case { background: #17130f; padding: 9px; border-radius: 34px; }
 .case .screen { border-radius: 26px; background: #000; }
 .strap { height: 46px; margin: 0 16%; background: #3b3026; }
@@ -69,7 +70,7 @@ footer { padding: 14px 20px 22px; max-width: 900px; margin: 0 auto; font-size: 1
   #tabs button { flex: 1; background: none; color: var(--muted); border-color: var(--line); position: relative; }
   #tabs button.on { background: var(--gold-bg); color: var(--text); border-color: var(--gold); }
   #tabs button.calls::after { content: ""; position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
-  #stage { padding-top: 14px; align-items: flex-start; }
+  #stage { padding-top: 14px; align-items: center; flex-flow: column; justify-content: flex-start; gap: 14px; }
   .device:not(.front) { display: none; }
   .base { margin: 0 -8px; }
 }

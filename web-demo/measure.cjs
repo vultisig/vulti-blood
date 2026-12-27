@@ -20,17 +20,24 @@ const mid = a => a.sort((x, y) => x - y)[a.length >> 1], at = (a, q) => a.sort((
   }
   console.log('from the start of the page to the first picture of three devices, ms:', first.map(Math.round).join(' '), '; the module loaded and started after', mid(load) | 0)
   for (let i = 0; i < 5; i++) { const was = await p.textContent('#title'); await p.click('#show'); await p.waitForFunction(x => document.getElementById('title').textContent !== x && !document.getElementById('show').disabled, was, { timeout: 30000 }) }
-  await p.waitForTimeout(4000)
-  const r = await p.evaluate(async () => {
-    const ask = x => demo.ask('bench', x), all = Object.values(demo.all), three = (await ask({ n: 200 })).out.sort((a, b) => a - b)
-    const go = await ask({ ms: 3000 }), gaps = go.out.sort((a, b) => a - b)
-    await new Promise(r => setTimeout(r, 1500))
-    const rest = await ask({ ms: 5000, rest: true })
-    return { three: [three[100], three[190], three[199]], gaps: [1000 * gaps.length / gaps.reduce((s, g) => s + g, 0), gaps[gaps.length >> 1], gaps[gaps.length * .99 | 0]], drawn: go.frames, rest: { drawn: rest.frames, busy: rest.busy }, memory: (await demo.ask('info')).memory }
-  })
-  console.log('three devices drawn anew, ms: median', r.three[0].toFixed(1), '95 %', r.three[1].toFixed(1), 'worst', r.three[2].toFixed(1))
-  console.log('all three anew at each refresh for 3 s: frames a second', r.gaps[0].toFixed(0), 'median gap', r.gaps[1].toFixed(1), '99 %', r.gaps[2].toFixed(1), 'drawn by device', r.drawn.join('/'))
-  console.log('at rest, 5 s: frames drawn', r.rest.drawn.join('/'), 'module and drawing busy', (r.rest.busy * 100).toFixed(2) + ' %')
-  console.log("the module's memory:", (r.memory / 1048576).toFixed(0), 'MiB')
+  const measure = async who => {
+    await p.waitForTimeout(4000)
+    const r = await p.evaluate(async () => {
+      const ask = x => demo.ask('bench', x), all = Object.values(demo.all), three = (await ask({ n: 200 })).out.sort((a, b) => a - b)
+      const go = await ask({ ms: 3000 }), gaps = go.out.sort((a, b) => a - b)
+      await new Promise(r => setTimeout(r, 1500))
+      const rest = await ask({ ms: 5000, rest: true })
+      return { three: [three[100], three[190], three[199]], gaps: [1000 * gaps.length / gaps.reduce((s, g) => s + g, 0), gaps[gaps.length >> 1], gaps[gaps.length * .99 | 0]], drawn: go.frames, rest: { drawn: rest.frames, busy: rest.busy }, memory: (await demo.ask('info')).memory }
+    })
+    console.log(who, 'drawn anew, ms: median', r.three[0].toFixed(1), '95 %', r.three[1].toFixed(1), 'worst', r.three[2].toFixed(1))
+    console.log('all anew at each refresh for 3 s: frames a second', r.gaps[0].toFixed(0), 'median gap', r.gaps[1].toFixed(1), '99 %', r.gaps[2].toFixed(1), 'drawn by device', r.drawn.join('/'))
+    console.log('at rest, 5 s: frames drawn', r.rest.drawn.join('/'), 'module and drawing busy', (r.rest.busy * 100).toFixed(2) + ' %')
+    console.log("the module's memory:", (r.memory / 1048576).toFixed(0), 'MiB')
+  }
+  await measure('laptop, phone, watch:')
+  // The rest of the path: the last step adds the second phone.
+  for (let i = 0; i < 5; i++) { const was = await p.textContent('#title'); await p.click('#show'); await p.waitForFunction(x => document.getElementById('title').textContent !== x && !document.getElementById('show').disabled, was, { timeout: 30000 }) }
+  if (await p.textContent('#count') !== 'Done') throw Error('the path did not end')
+  await measure('laptop, two phones, watch, one vault on three:')
   await b.close(); s.close()
 })()
