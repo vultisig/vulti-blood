@@ -709,17 +709,23 @@ fn plain_json(text: [u8], mut out: std.bytes.Bytes) {
 /// given twice the last. One walk for all of them. Not `there`: none.
 fn members_of(v: code_import.sjson.Val, there: bool, names: [str]) -> Vec<Option<code_import.sjson.Val>> from { v } {
     let out: Vec<Option<code_import.sjson.Val>> = Vec.with_capacity(names.len())
-    for _ in 0..names.len() { out.push(.None) }
-    if !there { return out }
-    let it = v.members()
-    while it.next(v) is .Some(m) {
-        for i in 0..names.len() {
-            if m.name.is(names[i]) {
-                out[i] = .Some(m.value)
-                break
+    // The values found, and for each name which of them it is, from 1. Not put
+    // in `out` as they come: Blood 0.0.25 takes that for a view kept too long.
+    let found: Vec<code_import.sjson.Val> = Vec.with_capacity(names.len())
+    let which: Vec<u64> = std.Vec.filled(names.len(), 0)
+    if there {
+        let it = v.members()
+        while it.next(v) is .Some(m) {
+            for i in 0..names.len() {
+                if m.name.is(names[i]) {
+                    found.push(m.value)
+                    which[i] = found.len()
+                    break
+                }
             }
         }
     }
+    for n in which { if n == 0 { out.push(.None) } else { out.push(.Some(found[n - 1])) } }
     out
 }
 
