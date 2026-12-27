@@ -314,6 +314,8 @@ pub struct App {
     notice: str = ""
     /// The device key's answers, for the quick store.
     memo: u64 = 0
+    /// How often a vault was opened (`entered`).
+    openings: u64 = 0
     /// The version of the vault the quick store is of.
     quick_of: u64 = 0
 
@@ -420,6 +422,9 @@ pub fn App.new(move words: app.words.Words) -> App {
     for _ in 0..FIELDS { s.fields.push(ui.TextField {}) }
     s
 }
+
+/// The run ends in an opening: its check is the open vault's from here on.
+fn App.keep_check(mut s: App) { s.let_key = false }
 
 pub fn App.t(s: App, en: str) -> str { s.words.t(en) }
 

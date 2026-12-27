@@ -288,6 +288,12 @@ the key's file has a telling name~app/work.blood~s/name: "Picture.png"/name: "Em
 what is no picture is not told~app/images.blood~s/s.picture_error = "That file isn't a picture"/s.picture_error = ""/~a picture of one
 the backup's page stays after a backup~app/state.blood~s/if s.screen == .KeepBackup { s.screen = .SecondDevice } }$/}/~an image without a key
 Lock does not end a rebuild~app/core/quick.blood~s/if unlocked != 0 \&\& mac.patient.state(unlocked) == .Gone {/if false {/~Lock ends a rebuild
+the last run's end takes the new run's check~app/flow.blood~s/^    s.let_key = went is .Err(_)$/    s.let_key = true/~a check that comes at once
+the check goes a turn too late~app/work.blood~/^    \/\/ Before a job may ask for the next one.$/,+1d~a check that comes at once
+the check stays after Cancel~app/work.blood~s/if std.mem.replace(mut s.let_key, false) \&\& !s.open.there()/if false/~a check that comes at once
+an opening has the numbers of the last~app/work.blood~/^    s.open.version += s.openings << 32$/d~a vault is shown before it is written
+what was opened is not written~app/work.blood~s/^    s.change(\[\], .First { came })$//~a vault is shown before it is written
+the link reads before the vault is open~app/flow.blood~s/^    if s.flow.turn == .Entering { return false }$/    if s.flow.turn == .Entering { fail app.call.Fault { tag: app.call.OTHER, why: "early" } }/~a second device: added
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told

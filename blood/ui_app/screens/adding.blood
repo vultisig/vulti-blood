@@ -243,8 +243,8 @@ fn App.add_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, ap
     }
     let u = std.mem.replace(mut a.unlocked, 0)
     let stored = std.mem.replace(mut a.stored, app.stored.Stored.empty())
-    s.open = app.keys.enter(move stored, u, s.now)?
-    s.by_key = false
-    if key != 0 { s.new_key(key) } else { s.fill(); s.screen = .Unlocked }
+    s.screen = .Working { title: s.t("Unlocking") }
+    s.keep_check()
+    let _ = s.start(.Run, .Enter { stored: move stored, unlocked: u, now: s.now, then: .Made { key } })
     true
 }

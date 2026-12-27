@@ -50,7 +50,7 @@ fn Side.go(mut x: Side, at: u64) needs { key_shares.Vc, std.sys.Random, std.task
     defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
     let wire = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
     defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
-    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(x.disk), Asked(x.keys, x.person), app.device.Scrap(paper), app.link.Wire(wire, x.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(at) } { for _ in 0..3 { app.work(mut x.s) } }
+    provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(x.disk), Asked(x.keys, x.person), app.device.Scrap(paper), app.link.Wire(wire, x.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(at) } { for _ in 0..3 { app.work(mut x.s) }; for _ in 0..12 { if x.s.out == 0 { break }; app.work(mut x.s) } }
 }
 fn Side.does(mut x: Side, at: u64, move m: app.Msg) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
     let c = ui.Cmds.new<app.Msg>()

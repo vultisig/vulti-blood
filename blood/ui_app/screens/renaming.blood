@@ -69,9 +69,8 @@ fn App.rename_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys,
         return true
     }
     let u = std.mem.replace(mut r.unlocked, 0)
-    s.open = app.keys.enter(std.mem.replace(mut r.stored, app.stored.Stored.empty()), u, s.now)?
-    s.by_key = false
-    s.fill()
-    s.screen = .Unlocked
+    s.screen = .Working { title: s.t("Unlocking") }
+    s.keep_check()
+    let _ = s.start(.Run, .Enter { stored: std.mem.replace(mut r.stored, app.stored.Stored.empty()), unlocked: u, now: s.now, then: .Made { key: 0 } })
     true
 }

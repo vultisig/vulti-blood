@@ -205,6 +205,18 @@ pub fn unlock_with(s: app.stored.Stored, key: u64) -> (u64, u64) needs { key_sha
     (u, share)
 }
 
+/// The first half of `enter`: read, and not written yet. What came for it while it was locked, for `App.first_save`.
+pub fn enter_shown(move s: app.stored.Stored, unlocked: u64, now: u64) -> (app.session.Open, Vec<u8>) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let o = app.session.Open { stored: move s, unlocked }
+    errdefer o.end()
+    o.stored.set_main()?
+    // What the other devices sent while it was locked, before the first reading.
+    let came = app.beside.merge_inbox_log(o.stored) ?? []
+    app.addresses.take_locked(mut o.stored)
+    o.read(now)?
+    (move o, came)
+}
+
 /// `enterUnlocked` for a vault that was locked here.
 pub fn enter(move s: app.stored.Stored, unlocked: u64, now: u64) -> app.session.Open needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let o = app.session.Open { stored: move s, unlocked }

@@ -168,3 +168,34 @@ test "Lock ends a rebuild of the quick store that is under way, and nothing of i
         assert (try app.quick.made(w.entries.view_of(), w.recent.view_of(), m, w.unlocked)) is .Err(_)
     }
 }
+
+test "a vault is shown before it is written; a disk that refuses is told and the vault stays open; what is changed meanwhile waits" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let (w, code) = provide { app.Inline(b.waiting) } { vault()? }
+        provide { app.Inline(b.waiting) } { w.send(.Lock); w.settle() }
+        assert !w.s.open.there()
+        let was = w.s.open.version
+        let _ = w.s.start(.Run, .Open { key: code, text: "", passphrase: "", name: NAME, reason: "", now: T0 + 100 })
+        // Of the jobs the opening alone is done; its writing is behind it.
+        for _ in 0..40 {
+            if w.s.open.there() { break }
+            provide { app.locked_tests.Later(b.waiting) } { app.work(mut w.s) }
+            let n = b.waiting.with_mutex { mut x => x.len() }
+            if n > 0 { provide { app.Inline(b.waiting) } { app.work(mut w.s) } }
+        }
+        assert w.s.open.there() && w.s.screen == .Unlocked && w.s.open.contents.entries.len() >= 2 && w.s.saving() && w.s.open.version > was + 1000
+        let ada = row(w.s, "amber.example") ?? { assert false; return }
+        assert has(seen(mut w), "AXButton amber.example, ada@mail.example")
+        w.s.todo.push(.Retire { id: ada.id.clone(), on: true })
+        provide { app.screens_tests.Full(b.files) } { provide { app.Inline(b.waiting) } { app.work(mut w.s) } }
+        assert w.s.open.there() && w.s.screen == .Unlocked && !w.s.error.is_empty()
+        w.s.error = ""
+        provide { app.Inline(b.waiting) } {
+            w.settle()
+            assert w.s.error.is_empty() && !w.s.saving() && (row(w.s, "amber.example") ?? { assert false; return }).retired_at == T0 + 100
+            w.s.end_app()
+        }
+    }
+}

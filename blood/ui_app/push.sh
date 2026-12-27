@@ -16,7 +16,7 @@ export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@u
 tested= commit= short=
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
-out=$(mktemp); trap 'rm -f "$out" "$out.fill"' EXIT
+out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices"' EXIT
 # The files of both workspaces, this system's and a Mac's, as one number.
 files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done; find "$fill" -type f -exec cat {} +) | sha256sum; }
 # The tests in the files that changed on either side since both began, by their names.
@@ -59,8 +59,12 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     good=1
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
+    # Two and three devices, as programs of their own: on 2026-12-27 a fault of theirs that no test here has was pushed.
+    rm -rf "$ws.devices"; walks=
+    if [ $good = 1 ]; then "$here/devices.sh" "$ws/built" "$ws.devices" > "$out.devices" 2>&1 & walks=$!; fi
     if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
     if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
+    if [ -n "$walks" ]; then wait $walks || { cat "$out.devices" >&2; echo "push: two or three devices fail (devices.sh); nothing is pushed" >&2; good=0; }; fi
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     rm -rf "$ws.mac" "$ws.fill"

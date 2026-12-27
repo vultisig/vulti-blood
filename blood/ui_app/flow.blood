@@ -18,6 +18,8 @@ namespace app
     Finish
     // An unlock: the device that showed the code, and the other.
     Partial, Request, Theirs
+    /// This device has the vault open, and reads it (`Job.Enter`). What comes meanwhile waits in the link.
+    Entering
     /// Both are open.
     Linked
 }
@@ -302,6 +304,13 @@ pub fn App.after_check(mut s: App, yes: bool, move then: app.sharing.Then) needs
     if s.open.there() { s.rest() }
     // The name that was typed stays for another try.
     if !yes { if !(then is .Rename { .. }) { s.stop() }; s.rest(); app.sharing.drop_then(move then); return }
+    let went: Result<(), app.call.Fault> = try s.run_after(move then)
+    // What the run began with (`stop`) let go of the last one's check, not of this. A run that did not begin has no use for it.
+    s.let_key = went is .Err(_)
+    if went is .Err(e) { fail e.clone() }
+}
+
+fn App.run_after(mut s: App, move then: app.sharing.Then) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     match move then {
         .AddDevice { name, decoy } => { let n = move name; defer std.text.zeroize(mut n); s.add_go_on(n, move decoy)? }
         .AddWithKey { key } => s.add_with_key_go_on(key)?,
@@ -410,12 +419,13 @@ fn App.version_up(mut s: App) { s.version += 1 }
 
 /// One message. False: none has come.
 fn App.step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.flow.turn == .Entering { return false }
     let came = s.flow.ch.next()?
     let .Some(got) = move came else { return false }
     let m = move got
     defer m.wipe()
     match s.flow.turn {
-        .None => return false,
+        .None | .Entering => return false,
         .Hello => {
             s.hello(m)?
             s.request()?
@@ -574,11 +584,12 @@ fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.link.Lin
     s.flow.old = 0
     let w = std.mem.replace(mut s.flow.where_, "")
     if !st.decoy { app.addresses.learned(mut st, s.flow.peer, w, s.now) }
-    s.open = app.keys.enter(move st, u, s.now)?
-    s.by_key = false
-    s.has_main = s.has_main || !s.open.stored.decoy
-    s.fill()
-    s.screen = .Unlocked
+    s.flow.turn = .Entering
+    let _ = s.start(.Run, .Enter { stored: move st, unlocked: u, now: s.now, then: .Other })
+}
+
+/// Open, with another device on the link.
+fn App.link_up(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     s.flow.turn = .Linked
     // Each side's summary brings it all the other has.
     s.flow.told = s.log_version()

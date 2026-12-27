@@ -172,7 +172,7 @@ fn beside(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) needs { app.devic
     x.s.close()
 
     // Open: the pill, the check, the names alone; what is typed in Search is looked for in them.
-    app.opened(mut w.s, move o, 0)
+    try { app.entered(mut w.s, move o, [], .Key { share: 0 })? } catch { _ => { assert false } }
     w.settle()
     assert w.s.open.there() && has(seen(mut w), "AXButton with me") && say(app.layout.everywhere(mut w))
     yes(k, false)

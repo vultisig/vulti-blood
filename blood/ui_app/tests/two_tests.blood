@@ -18,7 +18,7 @@ fn turn(mut s: app.App, disk: std.sync.Shared<std.sync.Mutex<app.device.Files>>,
     provide { app.host.Quiet, app.Inline(waiting), app.device.Memory(disk), app.device.Guarded(keys), app.device.Scrap(paper), app.link.Wire(wire, called.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 50) } {
         app.work(mut s)
         // What it began at its end: these jobs are this turn's alone.
-        for _ in 0..3 { if s.out == 0 { break }; app.work(mut s) }
+        for _ in 0..12 { if s.out == 0 { break }; app.work(mut s) }
     }
 }
 

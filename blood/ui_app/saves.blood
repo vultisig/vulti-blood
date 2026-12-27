@@ -25,6 +25,8 @@ pub enum Then {
     Gone { key: Option<Vec<u8>> }
     /// `Import codes`, with how many.
     Codes { turn: u64, n: u64 }
+    /// It was just opened, with what came for it while it was locked.
+    First { came: Vec<u8> }
     /// A save that waited is settled (`PendingList`).
     Held { record: str, how: app.session.Settled }
     /// A helper asked for it, and is told what became of it (`app.system.saved`); the person is not. 0: nobody is.
@@ -74,6 +76,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
     let (o, x) = (move open, move all)
     let went: Result<(), app.call.Fault> = if then is .Held { record, how } { try o.settle(record, how, now) } else if !notes.is_empty() { try { if app.shares.note(mut o, notes, now) { o.keep_decoy(now)? } } } else if x.is_empty() { try { o.reconcile(now)?; o.keep_decoy(now)? } } else { try o.save_all(x, now) }
     app.session.wipe_entries(mut x)
+    if then is .First { came } { if went is .Ok(_) && !came.is_empty() { app.beside.drop_inbox_log(came) } }
     // None: it could not be read. The change may be in the log all the same.
     let read = o.index != 0
     let (contents, index) = o.show(app.session.Contents {}, 0)
@@ -96,7 +99,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
         s.frames = x
     } else { s.open.behind = true; s.behind_at = s.now }
     match then {
-        .Nothing | .Held { .. } => ()
+        .Nothing | .Held { .. } | .First { .. } => ()
         .Form { turn, id, opens } => {
             let here = turn == s.items.scan_turn
             if fault.is_some() { if here { now_an_edit(mut s, id) } }

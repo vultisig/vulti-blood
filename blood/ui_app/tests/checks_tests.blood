@@ -121,3 +121,39 @@ test "the user check of Add vault: Cancel and no make none, yes goes on with the
         a.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
+
+test "a check that comes at once is not taken for the last run's: the keys work for the new run, and no more once it is over" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    b.keys.with_mutex { mut k => k.strict = true }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let s = app.App.new(app.words.Words.english())
+        s.screen = .Locked
+        // The last run ends and the next begins in one turn, and its person has answered before the turn after it.
+        s.stop()
+        s.devices = 1
+        let _ = s.typed[app.NAME].set(NAME)
+        s.todo.push(.Create)
+        provide { app.Inline(b.waiting) } { app.work(mut s); assert b.keys.with_mutex { mut k => k.kept }; app.work(mut s); app.work(mut s) }
+        assert s.error.is_empty() && s.screen == .EmergencyForm && b.keys.with_mutex { mut k => k.kept }
+        // Cancel: in that turn.
+        s.stop()
+        s.rest()
+        provide { app.Inline(b.waiting) } { app.work(mut s) }
+        assert !b.keys.with_mutex { mut k => k.kept }
+        // It clears its screens and asks in one turn; the person answers while that turn still goes on.
+        let _ = s.typed[app.NAME].set(NAME)
+        s.todo.push(.ShowCode)
+        provide { AtOnce(b.keys) } { app.work(mut s) }
+        assert s.is_running("sharing") && b.keys.with_mutex { mut k => k.kept }
+        provide { app.locked_tests.Later(b.waiting) } { app.work(mut s) }
+        assert b.keys.with_mutex { mut k => k.kept }
+        s.close()
+    }
+}
+
+/// The person says yes the moment they are asked, and the answer is not here yet.
+layer AtOnce(keys: std.sync.Shared<std.sync.Mutex<app.device.Soft>>): app.Worker {
+    fn start(_id: u64, move job: app.Job) { if job is .Sharing { .. } { keys.with_mutex { mut k => k.kept = true } } }
+    fn take() -> Option<(u64, app.Answer)> { .None }
+}
