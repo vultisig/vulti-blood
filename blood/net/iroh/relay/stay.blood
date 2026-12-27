@@ -1,0 +1,167 @@
+/// When to dial a relay, to ask whether it is still there and to give a connection up. The rules and times are iroh 1.7.0's
+/// (`relay/actor.rs` and `ping_tracker.rs`). It does no I/O and reads no clock: `turn` says what to do, `next` when to ask again.
+namespace iroh_relay
+
+/// For the name's lookup, the connection, TLS, the upgrade and the login together.
+priv const DIAL_NS: i64 = 10_000_000_000
+priv const PING_EVERY_NS: i64 = 15_000_000_000
+/// An answer may take three times what the last one took, within these two. The first may take the longest.
+priv const PONG_MIN_NS: i64 = 500_000_000
+priv const PONG_MAX_NS: i64 = 5_000_000_000
+/// What waits to be sent has to be gone after this.
+priv const SEND_NS: i64 = 15_000_000_000
+priv const DELAY_MIN_NS: i64 = 10_000_000
+priv const DELAY_MAX_NS: i64 = 16_000_000_000
+
+@derive(Eq, Show, Copy)
+pub enum Turn {
+    /// Dial. Then call `up` or `lost`.
+    Dial
+    /// `Client.ping` with this.
+    Ping { data: [u8; 8] }
+    /// The relay doesn't answer. Close the connection, or stop dialling; `lost` is not to be called for it.
+    GiveUp
+}
+
+@derive(Eq, Show, Copy)
+priv enum Stage { Waiting, Dialling, Up }
+
+@derive(Copy)
+priv struct Asked { data: [u8; 8], at: i64, until: i64 }
+
+pub struct Stay {
+    priv stage: Stage = .Waiting
+    /// When to dial, or to stop dialling.
+    priv until: i64
+    /// The last delay, before chance was added. 0 before the first.
+    priv delay: i64 = 0
+    priv ping_at: i64 = 0
+    priv asked: Option<Asked> = .None
+    /// How long the last answer took on this connection.
+    priv took: Option<i64> = .None
+    /// The relay has answered a ping on this connection.
+    priv proven: bool = false
+    /// How much must be sent by when.
+    priv mark: Option<(u64, i64)> = .None
+    priv seed: [u8; 32]
+    priv drawn: u64 = 0
+}
+
+/// To be dialled at once. `seed` is 32 random bytes for this alone.
+pub fn Stay.new(seed: [u8; 32], now: std.time.Instant) -> Stay { Stay { until: ns_of(now), seed } }
+
+priv fn ns_of(t: std.time.Instant) -> i64 { t.ns.cast_signed() }
+
+pub fn Stay.is_up(s: Stay) -> bool { s.stage is .Up }
+
+/// When the dial that is under way began.
+pub fn Stay.dialling_since(s: Stay) -> Option<std.time.Instant> { if s.stage is .Dialling { .Some(std.time.Instant { ns: (s.until - DIAL_NS).cast_unsigned() }) } else { .None } }
+
+/// When `turn` has something to say, if nothing else happens.
+pub fn Stay.next(s: Stay) -> std.time.Instant {
+    let at = s.until
+    if s.stage is .Up {
+        at = s.ping_at
+        if s.asked is .Some(a) { at = std.num.min<i64>(at, a.until) }
+        if s.mark is .Some((_, by)) { at = std.num.min<i64>(at, by) }
+    }
+    std.time.Instant { ns: at.cast_unsigned() }
+}
+
+/// What is due now, one thing at a time: call it until it says `.None`.
+pub fn Stay.turn(mut s: Stay, now: std.time.Instant) -> Option<Turn> {
+    let t = ns_of(now)
+    match s.stage {
+        .Waiting => {
+            if t < s.until { return .None }
+            s.stage = .Dialling
+            s.until = t + DIAL_NS
+            .Some(.Dial)
+        }
+        .Dialling => {
+            if t < s.until { return .None }
+            s.lost(now)
+            .Some(.GiveUp)
+        }
+        .Up => {
+            let silent = s.asked is .Some(a) && t >= a.until
+            let stuck = s.mark is .Some((_, by)) && t >= by
+            if silent || stuck {
+                s.lost(now)
+                return .Some(.GiveUp)
+            }
+            if t < s.ping_at { return .None }
+            s.ping_at = t + PING_EVERY_NS
+            .Some(.Ping { data: ask(mut s, t) })
+        }
+    }
+}
+
+priv fn ask(mut s: Stay, t: i64) -> [u8; 8] {
+    let drawn = draw(mut s)
+    let data: [u8; 8] = [0; 8]
+    let _ = std.slice.copy_bytes(mut data, drawn[..8])
+    let most = if s.took is .Some(took) { std.num.min<i64>(std.num.max<i64>(took * 3, PONG_MIN_NS), PONG_MAX_NS) } else { PONG_MAX_NS }
+    // Only the last one counts: an answer to one before is ignored.
+    s.asked = .Some(Asked { data, at: t, until: t + most })
+    data
+}
+
+priv fn draw(mut s: Stay) -> [u8; 32] {
+    s.drawn += 1
+    let count: [u8; 8] = [0; 8]
+    std.bytes.store_u64_be_slice(mut count, 0, s.drawn)
+    std.hash.blake3_keyed(s.seed, count)
+}
+
+/// The relay let us in (`Event.Up`). A ping is due at once.
+pub fn Stay.up(mut s: Stay, now: std.time.Instant) {
+    s.stage = .Up
+    s.ping_at = ns_of(now)
+    s.asked = .None
+    s.took = .None
+    s.proven = false
+    s.mark = .None
+}
+
+/// Anything came from the relay.
+pub fn Stay.heard(mut s: Stay, now: std.time.Instant) { if s.stage is .Up { s.ping_at = ns_of(now) + PING_EVERY_NS } }
+
+/// `Event.Pong`.
+pub fn Stay.pong(mut s: Stay, data: [u8; 8], now: std.time.Instant) {
+    if !(s.stage is .Up) { return }
+    // Any answer shows that it is there, also a late one.
+    s.proven = true
+    if s.asked is .Some(a) && a.data == data {
+        s.took = .Some(ns_of(now) - a.at)
+        s.asked = .None
+    }
+}
+
+/// How many bytes there ever were to send on this connection, and how many of them are gone.
+pub fn Stay.sending(mut s: Stay, all: u64, gone: u64, now: std.time.Instant) {
+    if s.mark is .Some((upto, _)) && gone < upto { return }
+    s.mark = if gone < all { .Some((all, ns_of(now) + SEND_NS)) } else { .None }
+}
+
+/// The network may be another, but we still have the address that the connection is from: asks at once. Without that address the
+/// connection is dead, and `lost` is right.
+pub fn Stay.check(mut s: Stay, now: std.time.Instant) -> Option<[u8; 8]> { if s.stage is .Up { .Some(ask(mut s, ns_of(now))) } else { .None } }
+
+/// The connection ended, or none came about. After one on which the relay had answered it is dialled at once, else after a delay,
+/// which doubles each time and has up to as much again added by chance.
+pub fn Stay.lost(mut s: Stay, now: std.time.Instant) {
+    let t = ns_of(now)
+    if s.stage is .Up && s.proven {
+        s.delay = 0
+        s.until = t
+    } else {
+        s.delay = if s.delay == 0 { DELAY_MIN_NS } else { std.num.min<i64>(s.delay * 2, DELAY_MAX_NS) }
+        let drawn = draw(mut s)
+        s.until = t + s.delay + (std.bytes.load_u64_be(drawn, 0) % s.delay.cast_unsigned()).cast_signed()
+    }
+    s.stage = .Waiting
+    s.asked = .None
+    s.mark = .None
+    s.proven = false
+}

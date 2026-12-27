@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """broken.py BLOOD DB W [TEXT]: breaks the raw-key handshake and the relay's client in the workspace W (stage.sh) one way at a time, and
-wants the tests of raw_key_tests.blood or relay_tests.blood to fail each time. W is put back after each.
+wants its tests (PARTS) to fail each time, each in one of four copies of W, W.0 to W.3.
 With TEXT only the copies with it in their name."""
-import pathlib, subprocess, sys
+import concurrent.futures, os, pathlib, queue, shutil, subprocess, sys
 blood, db, w = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
 ONLY = sys.argv[4] if len(sys.argv) > 4 else ""
-PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood"}
+PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood", "relay/stay": "relay/stay_tests.blood", "link": "link/link_tests.blood"}
 RANDOM = [
     ("a connection's seed comes from the endpoint's", "endpoint_receive.blood", "if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh))", "secrets.seed = make_secret(mut e)\n    if is_raw && !take_random(mut e, mut secrets.fresh)"),
     ("a client is taken without any", "endpoint.blood", "    if e.random.len() < 32 { return false }\n", "    if e.random.len() < 32 { return true }\n"),
@@ -48,27 +48,64 @@ CASES = [
     ("another order of suites", "raw_key.blood", "[.Aes256GcmSha384, .Aes128GcmSha256,", "[.Aes128GcmSha256, .Aes256GcmSha384,"),
     ("a key that isn't the identity's", "raw_key.blood", "if !identities[0].key.matches(spki_range(), identities[0].chain[0])", "if false"),
 ]
-def run(part):
-    r = subprocess.run([blood, "--db", db, "test", "--release", PARTS[part]], cwd=w, capture_output=True, text=True, timeout=200)
+STAY = [
+    ("a relay is dialled for ever", "stay.blood", "s.until = t + DIAL_NS", "s.until = t + DIAL_NS * 10"),
+    ("the delay never doubles", "stay.blood", "s.delay * 2,", "s.delay,"),
+    ("the delay has no end", "stay.blood", "std.num.min<i64>(s.delay * 2, DELAY_MAX_NS)", "(s.delay * 2)"),
+    ("no chance in the delay", "stay.blood", "s.until = t + s.delay + (", "s.until = t + s.delay + 0 * ("),
+    ("a relay that never answered is dialled at once", "stay.blood", "if s.stage is .Up && s.proven {", "if s.stage is .Up {"),
+    ("a relay that had answered waits", "stay.blood", "if s.stage is .Up && s.proven {", "if false {"),
+    ("a silent relay is kept", "stay.blood", "if silent || stuck {", "if stuck {"),
+    ("a stuck connection is kept", "stay.blood", "if silent || stuck {", "if silent {"),
+    ("every pong counts", "stay.blood", "if s.asked is .Some(a) && a.data == data {", "if s.asked is .Some(a) {"),
+    ("what is heard puts no ping off", "stay.blood", "{ if s.stage is .Up { s.ping_at = ns_of(now) + PING_EVERY_NS } }", "{ if s.stage is .Up { s.took = s.took } }"),
+    ("one time for every pong", "stay.blood", "if s.took is .Some(took) {", "if s.took is .Some(took) && took < 0 {"),
+    ("packets wait for ever", "held.blood", "if times > h.emptied { h.packets.clear() }", ""),
+    ("any number of packets waits", "held.blood", "if h.packets.len() < HELD_MOST {", "if true {"),
+]
+LINK = [
+    ("http to anywhere", "link.blood", "if !url.is_local() { fail .NoTls }", ""),
+    ("the client's bytes for TLS too", "link.blood", "random[32..])", "random[..96])"),
+    ("TLS's bytes for the client too", "link.blood", "random[..32])", "random[32..64])"),
+    ("words before the verdict", "link.blood", "if l.cover[0].ready() && !l.begun {", "if !l.begun {"),
+    ("the certificate for any host", "link.blood", 'secure.Channel.shared(url.name(), "",', 'secure.Channel.shared("example.test", "",'),
+    ("any verdict is a yes", "link.blood", "l.cover[0].verdict(yes,", "l.cover[0].verdict(true,"),
+]
+TIMERS = [
+    ("no end to the time between probes", "recovery.blood", "    if r.idle is .Some(idle) { return capped", "    if r.idle is .Some(idle) && idle.ns < 0 { return capped"),
+    ("one step for all", "iroh_timers.blood", "{ PROBE_FAST_NS } else { PROBE_NS }", "{ PROBE_NS } else { PROBE_NS }"),
+    ("a slow way is probed as any", "iroh_timers.blood", "if rtt.smoothed.ns > SLOW_RTT_NS {", "if false {"),
+    ("no heartbeat", "iroh_timers.blood", "if !c.is_iroh || !c.connected { return .None }", "if !c.is_iroh || c.connected { return .None }"),
+    ("a heartbeat before there is a connection", "iroh_timers.blood", "if !c.is_iroh || !c.connected {", "if !c.is_iroh {"),
+]
+def run(part, w, db):
+    r = subprocess.run([blood, "--db", db, "test", "--release", PARTS[part]], cwd=w, capture_output=True, text=True, timeout=200, env=dict(os.environ, BLOOD_JOBS="1", BLOOD_CACHE_DIR=db + ".cache"))
     out = r.stdout + r.stderr
     return r.returncode, out
-missed = total = 0
-for part, cases in (("bquic/tls", CASES), ("bquic", RANDOM), ("relay", RELAY)):
-    code, out = run(part)
-    if code: sys.exit("the whole copy fails:\n" + out[-2000:])
-    print(f"{part}, whole:", out.strip().splitlines()[-1])
-    for name, file, old, new in cases:
-        if ONLY not in name: continue
-        total += 1
-        p = w / part / file; s = p.read_text()
-        if old not in s: sys.exit(f"{name}: not found in {file}")
+copies = queue.Queue()
+for i in range(4):
+    c = f"{w}.{i}"
+    shutil.rmtree(c, ignore_errors=True); shutil.copytree(w, c); copies.put((pathlib.Path(c), f"{db}.{i}"))
+def one(part, name, file, old, new):
+    c, d = copies.get()
+    try:
+        p = c / part.split("/stay")[0] / (file or "")
+        if name is None:
+            code, out = run(part, c, d)
+            return (not code, f"{part}, whole: {out.strip().splitlines()[-1]}")
+        s = p.read_text()
+        if old not in s: return (False, f"NOT FOUND: {name} in {file}")
         p.write_text(s.replace(old, new))
-        try: code, out = run(part)
+        try: code, out = run(part, c, d)
         finally: p.write_text(s)
-        last = out.strip().splitlines()[-1][:110]
         # A copy that doesn't compile shows nothing.
         ran = "executed=" in out and "refused=0" in out
-        if code and ran: print(f"caught: {name}: {last}")
-        else: missed += 1; print(f"{'MISSED' if ran else 'NOT BUILT'}: {name}: {last}")
-print(f"{total - missed} of {total}")
-sys.exit(missed != 0)
+        return (code and ran, f"{'caught' if code and ran else 'MISSED' if ran else 'NOT BUILT'}: {name}: {out.strip().splitlines()[-1][:110]}")
+    finally: copies.put((c, d))
+ALL = (("bquic/tls", CASES), ("bquic", RANDOM + TIMERS), ("relay", RELAY), ("relay/stay", STAY), ("link", LINK))
+work = [(p, None, None, None, None) for p, _ in ALL] + [(p, *c) for p, cs in ALL for c in cs if ONLY in c[0]]
+with concurrent.futures.ThreadPoolExecutor(4) as pool: got = list(pool.map(lambda a: one(*a), work))
+for _, text in got: print(text)
+whole, broken = got[:len(ALL)], got[len(ALL):]
+print(f"{sum(bool(g) for g, _ in broken)} of {len(broken)}" + ("" if all(g for g, _ in whole) else ", AND A WHOLE COPY FAILS"))
+sys.exit(not all(g for g, _ in got))

@@ -81,3 +81,52 @@ test "what an endpoint keeps doesn't lead to a connection's keys" {
     assert first[0].len() >= 38 && first[1].len() == first[0].len() && std.bytes.eq(first[0].view_of()[..6], first[1].view_of()[..6])
     assert !std.bytes.eq(first[0].view_of()[6..38], first[1].view_of()[6..38])
 }
+
+test "probes come no more than 2 seconds further apart each time, as in iroh" {
+    // 26 ms doubled seven times; then two seconds more, or one where a quiet connection ends early.
+    let waits: Vec<i64> = []
+    let fast: Vec<i64> = []
+    for count in 0..11 {
+        waits.push(capped_probe(26, count, 2000).ns)
+        fast.push(capped_probe(26, count, 1000).ns)
+    }
+    assert waits == [26, 52, 104, 208, 416, 832, 1664, 3328, 5328, 7328, 9328] && fast == [26, 52, 104, 208, 416, 832, 1664, 2664, 3664, 4664, 5664]
+    assert capped_probe(1, 40, 1_000_000).ns == 65_536 && capped_probe(26_000_000, 1000, PROBE_NS).ns < 2_000_000_000_000
+    let rtt = RttEstimator { smoothed: std.time.millis(1000) }
+    assert probe_step(rtt, std.time.seconds(30)) == PROBE_NS && probe_step(rtt, std.time.seconds(25)) == PROBE_FAST_NS && probe_step(rtt, std.time.seconds(0)) == PROBE_NS
+    assert probe_step(RttEstimator { smoothed: std.time.millis(2000) }, std.time.seconds(20)) == 3_000_000_000
+    let r = Recovery { role: .Client, pto_count: 20 }
+    let free = backed_off(r, .Application)
+    r.idle = .Some(std.time.seconds(30))
+    assert backed_off(r, .Application).ns < 60_000_000_000 && free.ns > 1_000_000_000_000
+}
+
+test "a quiet connection says something every 5 seconds, and lives" {
+    let e = raw_endpoint()?
+    defer e.wipe()
+    e.add_random(Vec.filled(4096, 9u8).view_of())
+    let c = raw_connection(1)?
+    defer c.wipe()
+    // Not before the connection stands.
+    assert beat_due(c) is .None
+    talk(mut c, mut e, 5001, 0)
+    talk(mut c, mut e, 5001, 100)
+    assert c.connected && c.recovery.idle is .Some(_) && beat_due(c) is .Some(_)
+    let (ms, sent): (u64, u64) = (100, c.stats().datagrams_sent)
+    let times: Vec<u64> = []
+    while ms < 100_000 {
+        let next = std.num.min<std.time.Instant>(c.deadline() ?? at_ms(200_000), e.deadline() ?? at_ms(200_000))
+        ms = std.num.max<u64>(ms, (next.ns.saturating_sub(at_ms(0).ns) + 999_999) / 1_000_000)
+        c.expire(at_ms(ms))
+        e.expire(at_ms(ms))
+        talk(mut c, mut e, 5001, ms)
+        if c.stats().datagrams_sent > sent {
+            sent = c.stats().datagrams_sent
+            times.push(ms)
+        }
+    }
+    assert c.close_cause() is .None && e.connection_count() == 1
+    // Each side's counts for the other: no more than one every 5 seconds or so, and its acknowledgment.
+    assert times.len() >= 19 && times.len() <= 60
+    for i in 1..times.len() { assert times[i] - times[i - 1] <= 5_100 }
+}

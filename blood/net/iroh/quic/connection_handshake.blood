@@ -198,6 +198,7 @@ priv fn accept_parameters(mut c: Connection) fails { TransportError } {
     let ours = c.idle_timeout.ns.to_u64() / 1_000_000
     if p.max_idle_timeout_ms != 0 && p.max_idle_timeout_ms < ours {
         c.idle_timeout = std.time.Duration { ns: p.max_idle_timeout_ms.to_i64() * 1_000_000 }
+        if c.is_iroh { c.recovery.idle = .Some(c.idle_timeout) }
     }
     set_peer_ack_delay(mut c.recovery, p.ack_delay_exponent, std.time.Duration { ns: p.max_ack_delay_ms.to_i64() * 1_000_000 })
     // A hard limit (RFC 9000 section 18.2), and never less than 1200.

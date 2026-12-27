@@ -156,12 +156,14 @@ priv fn server_connection(
     let tls_seed: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut tls_seed)
     tls.hkdf_expand(.Sha256, secrets.seed, "tls", mut tls_seed)
+    let is_raw = bquic.tls.has_raw_keys(config)
     let handshake = bquic.tls.ServerHandshake.new(config, own, tls_seed, std.mem.replace(mut secrets.fresh, [])) catch { fault => {
         wipe_first_keys(move keys)
         fail fault
     } }
     let idle_timeout = std.time.millis(parameters.max_idle_timeout_ms.to_i64())
     let c = new_connection(.Server, Path { address: first.address, validated: is_proven }, server_handshake(move handshake), complete_keys(move keys), secrets.id, first.dcid, limits, idle_timeout, max_datagram, now)
+    if is_raw { time_as_iroh(mut c) }
     c.connect_by = .Some(connect_by)
     tls.hkdf_expand(.Sha256, secrets.seed, "path", mut c.challenge_secret)
     heed_limit(mut c)
