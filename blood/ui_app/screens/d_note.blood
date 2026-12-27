@@ -124,7 +124,7 @@ fn note_locks(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
     let rest: Vec<Do> = []
     for d in move std.mem.replace(mut s.todo, []) {
         match move d {
-            .Items { work } => match move work { .LeaveNote { note } => { let _ = try left_note(mut s, move note); s.settle() }, w => rest.push(.Items { work: move w }) }
+            .Items { work } => match move work { .LeaveNote { note } => { let _ = try left_note(mut s, move note); s.settle_on() }, w => rest.push(.Items { work: move w }) }
             x => rest.push(move x)
         }
     }

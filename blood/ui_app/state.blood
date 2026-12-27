@@ -408,6 +408,10 @@ pub struct App {
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
+    /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
+    lock_from: u64 = 0
+    /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
+    patience: u64 = 0
     touched_at: u64 = 0
     /// The vault was locked: the toolkit is to forget the pictures it holds.
     forget_pictures: bool = false
@@ -539,6 +543,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.lock_from = 0
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true

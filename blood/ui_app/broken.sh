@@ -89,6 +89,10 @@ an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"ag
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
 the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOTE { menu_item/k.kind != item.NOTE \&\& k.kind != item.SECRET { menu_item/~a key made on this Mac goes with its item
+full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
+full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
+full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
+full disk: the vault goes on loan twice~app/work.blood~s/^    if !s.saving() {$/    if true {/~a disk that does not answer
 systems: the Mac's words on each of them~app/core/words.blood~s/if w.os != .Mac {/if false {/~as a screen reader and the Tab key have them
 systems: Linux has an SSH agent in the menu bar~app/screens/d_ssh.blood~s/^    if !s.words.os.agent() { return }$//~as a screen reader and the Tab key have them
 systems: Windows has Safari's extension~app/screens/d_browsers.blood~s/if os.apple() { told_row/if true { told_row/~as a screen reader and the Tab key have them
