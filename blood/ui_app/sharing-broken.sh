@@ -108,21 +108,21 @@ auto: a lock leaves the session~app/core/auto.blood~s/if r.open != now_open { ap
 auto: the saves go before they are taken~app/core/auto.blood~s/let late = m.has("took") \&\& app.beside.number(m, "took") < r.batches/let late = true/~an open device and a locked one
 auto: Get does not read the package~app/jobs.blood~s/^            let _ = app.brought.refresh()$//~an open device and a locked one
 auto: later saves wait for the next session~app/core/auto.blood~s/else if r.answered \&\& r.batch.is_none() { send_more(s, mut r)? }//~an open device and a locked one
-auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version {/if false {/~an open device and a locked one
+auto: a change here is not brought~app/core/auto.blood~s/if r.version != s.open.version || r.kept_n != s.sharing.kept_n {/if false {/~an open device and a locked one
 auto: the other's saves are not carried~app/core/auto.blood~s/^    let want = copies(mut s, mut r, m)$/    let want: Vec<str> = []/~two locked devices carry
 auto: a copy counts as this device's own~app/core/inbox.blood~s/if d.root().get("carried") is .Some(c) { c.as_bool() ?? false } else { false }/false/~two locked devices carry
 auto: the keys are not remembered~app/core/auto.blood~s/^    app.inbox.remember_keys(keys, own)$//~two locked devices carry
 auto: what is in the vault stays carried~app/core/auto.blood~s/^    app.inbox.done(done)$//~two locked devices carry
 auto: records are not passed between locked ones~app/core/auto.blood~s/if app.beside.take_records(delta) > 0 { s.sharing.auto.held = .None }/()/~two locked devices carry
 auto: the news are not told~app/core/auto.blood~s/^        m.num("news", n.0)$//~what changed elsewhere
-auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return }//~files: of a save
+auto: a file that is not what it says~app/core/auto.blood~s/if std.enc.hex_str(std.crypto.sha256(c.data)) != id { return .None }//~files: of a save
 auto: a gap in a file~app/core/auto.blood~s/, to, seq + 1) }/, to, seq + 2) }/~files: of a save
 auto: a member's save joins by itself~app/core/inbox.blood~s/if !member.is_empty() { meta.push/if false { meta.push/~a disk with no room
 auto: a copy that was not written counts as kept~app/core/inbox.blood~s/if !app.device.Disk.write("$at.bin", c.item) { return .Failed }/let _ = app.device.Disk.write("$at.bin", c.item)/~a disk with no room
 auto: what a device had is not asked~app/core/auto.blood~s/if !(if a.from > 0 { e.updated_at > a.from/if !(if false { e.updated_at > a.from/~a disk with no room
 auto: how it goes is not said~app/core/link.blood~s/if way == "direct" .. way == "relay" { m.raw/if false { m.raw/~a message of a newer app
 auto: it is said again and again~app/core/link.blood~s/^    told = way$/    told = ""/~how it goes is said
-auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; over(mut r); return }/{ over(mut r); return }/~nobody else
+auto: a stranger is looked at again~app/core/auto.blood~s/{ r.again = .None; r.tried = .Refused; over(mut r); return }/{ r.tried = .Refused; over(mut r); return }/~nobody else
 auto: the same name after a lock~app/core/auto.blood~s/^        s.sharing.auto.round += 1$//~how it goes is said
 addresses: an old one undoes a newer one~app/core/addresses.blood~s/ \&\& h <= b.stamp(t.0)) { continue }/ \&\& false) { continue }/~addresses: a newer one wins
 addresses: its own is kept as another's~app/core/addresses.blood~s/if r.0 == t.0 \&\& r.0 != mine {/if r.0 == t.0 {/~addresses: a newer one wins
@@ -159,8 +159,8 @@ owner: nobody is asked~app/core/share.blood~s/^                let .Some(yes) = 
 owner: any file is given~app/core/share.blood~s/h.may.contains(h.going\[0\].0))?/true)?/~a new person
 owner: up to date before it said so~app/core/share.blood~s/^        "share_progress" => {$/        "share_progress" => { done(mut s, mut h)?; return/~a new person
 owner: the code is not the offer alone~app/core/share.blood~s/^    side.qr = if address.is_empty() { vault.text.own(side.bare) }/    side.qr = if address.is_empty() { "x${side.bare}" }/~a new person
-owner: a save of what it may not change~app/core/share.blood~s/^    if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*$//; s/^        if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*$//~a member again
-owner: what it saved is not its own~app/core/share.blood~s/let next = if h.ids.is_empty()/let next = if true/~a member again
+owner: a save of what it may not change~app/core/share.blood~s/^    if app.call.flag(|mut out| mac.grants.vb_mac_unlocked_vault_member_save_allowed.*{$/    if true {/~a member again
+owner: what it saved is not its own~app/core/share.blood~s/let next = if t.ids.is_empty()/let next = if true/~a member again
 owner: the number it holds~app/core/share.blood~s/if h.joined { 0 } else { h.held }/0/~a member again
 owner: the old key~app/core/share.blood~s/^    h.member.key = key$//~a member again
 owner: a member by its id alone~app/core/share.blood~s/app.pair.same(x.identity, h.side.pin) \&\& (x.key/(x.key/~a member again
@@ -174,7 +174,7 @@ share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: mov
 share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
 saves: what was taken goes before it is on the disk~app/groups/sharing.blood~s/^        .Taken { taken } => { if good { taken.gone();/        .Taken { taken } => { taken.gone(); if good {/~a refused save at an unlock
 saves: a refused import is done~app/groups/sharing.blood~s/^            if !good { return }$//~an import that the disk refuses
-member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { if r.step == .Kept \&\& r.role != .Member { try/for r in mut s.sharing.auto.runs { if r.step == .Kept { try/~a member at an open device
+member: the vault's own messages go to it~app/core/auto.blood~s/for r in mut s.sharing.auto.runs { if r.step == .Kept \&\& !elsewhere(r) { try/for r in mut s.sharing.auto.runs { if r.step == .Kept { try/~a member at an open device
 member: it is heard as a device of the vault~app/core/auto.blood~s/^    if r.role == .Member { member_says(mut s, mut r, m)?; return }$//~a member at an open device
 member: its saves are not looked at~app/core/auto.blood~s/if c.member.is_empty() { app.session.add(s.open.stored.log, c.item\[8..\])? } else { theirs.*$/app.session.add(s.open.stored.log, c.item[8..])?/~a member at a locked device
 member: at an unlock its saves wait on~app/groups/sharing.blood~s/^            app.inbox.of_members(s.open, mut t, mut theirs.saves)?$//~a member at a locked device
@@ -184,7 +184,7 @@ member: any key, open~app/core/auto.blood~s/x.id == id \&\& x.key == key }/x.id 
 member: whoever comes is let in~app/core/auto.blood~s/m.bytes("response")?, who_may(s, o))?/m.bytes("response")?, app.pair.allowed(.None))?/~a member at an open device
 member: a package at any change~app/core/auto.blood~s/^    if digest == r.digest { return }$//~a member at an open device
 member: removed, and it stays~app/core/auto.blood~s/^    if !still { r.ch.send.*$//~a member at an open device
-member: up to date without a package~app/core/auto.blood~s/^            if r.waiting.is_empty() { return }$/            if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device
+member: up to date without a package~app/core/auto.blood~s/if r.waiting.is_empty() || !s.open.there() { return }/if !s.open.there() { return }; if r.waiting.is_empty() { r.waiting.push(("x", 9)) }/~a member at an open device
 member: a name is kept beside the vault~app/core/auto.blood~s/{."id.":."\${m.id}/&${m.name}/~a member at a locked device
 saves: a refused restore is told as done~app/screens/backup.blood~s/^    if !good { s.sharing.busy = false; return }$//~a restored backup that the disk refuses
 panel: a closed panel is a fault~app/core/filer.blood~s/^        .Cancelled => .None$/        .Cancelled => fail large.clone()/~Choose image
