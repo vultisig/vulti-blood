@@ -11,7 +11,7 @@ const SECURE: u8 = 72
 const POPUP: u8 = 73
 const ITEM: u8 = 69
 
-pub const SPEC: [Want; 98] = [
+pub const SPEC: [Want; 108] = [
     // RootView.swift, the way in
     Want { screen: "home", role: BUTTON, name: "Scan", at: "RootView 744" },
     Want { screen: "home", role: BUTTON, name: "Add vault", at: "RootView 744" },
@@ -105,6 +105,16 @@ pub const SPEC: [Want; 98] = [
     Want { screen: "Settings", role: BUTTON, name: "Backup and export{}", at: "VaultViews 2000" },
     Want { screen: "Settings", role: BUTTON, name: "Delete vault", at: "VaultViews 1937" },
     Want { screen: "Backup and export", role: HEADING, name: "Backup and export", at: "VaultViews 2022" },
+    Want { screen: "Settings", role: BUTTON, name: "Sharing, {}", at: "VaultViews 1840" },
+    Want { screen: "Sharing", role: HEADING, name: "Sharing", at: "VaultViews 2210" },
+    Want { screen: "Sharing", role: HEADING, name: "Shared with", at: "VaultViews 2187" },
+    Want { screen: "Sharing", role: BUTTON, name: "Eve's phone, {}", at: "VaultViews 2267" },
+    Want { screen: "Sharing", role: HEADING, name: "What they get", at: "VaultViews 2206" },
+    Want { screen: "Sharing", role: BUTTON, name: "Logins, {}", at: "VaultViews 2310" },
+    Want { screen: "a kind to share", role: HEADING, name: "Logins", at: "VaultViews 2248" },
+    Want { screen: "a member", role: HEADING, name: "Eve's phone", at: "VaultViews 2363" },
+    Want { screen: "a member", role: BUTTON, name: "Remove", at: "VaultViews 2356" },
+    Want { screen: "Stop sharing", role: BUTTON, name: "Remove", at: "VaultViews 2365" },
     Want { screen: "Backup and export", role: BUTTON, name: "Save encrypted backup…", at: "BackupViews 191" },
     Want { screen: "Import passwords", role: HEADING, name: "Import passwords", at: "ImportViews 58" },
     Want { screen: "Rename vault", role: SECURE, name: "New name", at: "VaultViews 2075" },

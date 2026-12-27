@@ -1,0 +1,226 @@
+// Sharing in the owner's vault: Settings' row, its pane, the list of a kind, a member's page and "Stop sharing with
+// <name>?" (VaultViews.swift 1840-1852 and 2159-2380, SharingModel.swift 238-340); the "Shared" switch on an entry's page
+// and "shared" on its row. The same in the decoy vault, on what it holds.
+//
+// Not here yet: Show share code, the other accounts on this Mac, and what this device does as a member.
+namespace app
+
+/// A row of a kind's page: a login's site and username, or a title.
+pub struct ShareRow { id: str, one: str, two: str }
+/// A row of it, and the line over the first one while the whole kind is on.
+const SHARE_ROW: f32 = 42.0
+
+pub fn member_of(s: App, id: str) -> Option<mac.sharing.Member> {
+    let all = s.open.contents.shared?
+    let k = all.place(id)?
+    .Some(all.members[k].clone())
+}
+/// What that member gets, or by default ("").
+fn App.share_state(s: App, member: str) -> mac.sharing.State { let x = app.shares.state(s.open); if !member.is_empty() { x.for_member(member) }; x }
+
+/// It is reckoned anew, on another thread, whenever the vault changed.
+pub fn reckon_shares(mut s: App) {
+    if !s.open.there() || s.sharing.reckoning { return }
+    if s.sharing.given is .Some(g) { if g.version == s.open.version { return } }
+    s.sharing.reckoning = true
+    let _ = s.start(.Vault, .Sharing { job: .Reckon { version: s.open.version, state: app.shares.state(s.open), entries: app.shares.entries_frame(s.open.contents.entries) } })
+}
+
+/// The rows of the page of a kind that is open. `anew`: from the first one.
+pub fn share_rows(mut s: App, anew: bool) {
+    if s.path.is_empty() { return }
+    let .Sharing { page } = s.path[s.path.len() - 1] else { return }
+    let .ShareKind { kind, .. } = page else { return }
+    let rows: Vec<(str, ShareRow)> = []
+    if s.sharing.given is .Some(g) {
+        for e in s.open.contents.entries {
+            if g.kinds.lookup(e.id) != .Some(kind.clone()) { continue }
+            let (one, two) = if e.item is .Some(it) { (app.listing.item_title(it, s.words).0, "") } else if e.file is .Some(f) { (f.label.clone(), "") } else { (app.listing.site_name(e.host), e.username.clone()) }
+            rows.push(("${list_model.text.key(one)}\u{0}${e.username}", ShareRow { id: e.id.clone(), one, two }))
+        }
+    }
+    std.slice.sort_by(mut rows, |a, b| a.0.cmp(b.0))
+    s.sharing.share_rows = []
+    for r in rows { s.sharing.share_rows.push(r.1.clone()) }
+    share_fit(mut s, anew)
+}
+/// Its place in the window as that is now.
+pub fn share_fit(mut s: App, anew: bool) {
+    if s.sharing.share_rows.is_empty() { s.sharing.share_list = .None; return }
+    let was = if anew { 0i64 } else if s.sharing.share_list is .Some(l) { l.offset() } else { 0i64 }
+    let heights: Vec<i64> = [ui.engine.units(SHARE_ROW) for _r in s.sharing.share_rows]
+    let heads: Vec<bool> = [false for _r in s.sharing.share_rows]
+    let l = ui.VList.from(std.num.max(s.sharing.share_rows.len(), 1), 0, heights, heads, s.share_high(), 96.0)
+    let _ = l.scroll_to(was)
+    s.sharing.share_list = .Some(move l)
+}
+/// Between the window's top row and its foot, less the margins and the section's own.
+fn App.share_high(s: App) -> f32 { std.num.max(s.h - 52.0 - 36.0 - 4.0 - 44.0, 2.0 * SHARE_ROW) }
+
+// ------------------------------------------------------------- the rows
+
+/// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
+fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
+    v.stack(key, ui.Box { h: .Fixed { pt: SHARE_ROW } }) { mut v =>
+        let said = if two.is_empty() { one.clone() } else { "$one, $two" }
+        v.row("words", ui.Box { h: .Fill, align: .Center }) { mut v => v.decorative(); two_lines_or_one(mut v, one, two, s.room(70.0), if live { c.text } else { c.soft }, c) }
+        share_switch(s, mut v, said, on, live, move msg)
+    }
+}
+fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.Color, c: app.look.Ink) {
+    v.col("text", ui.Box { gap: 2.0 }) { mut v =>
+        app.look.say(mut v, "one", app.look.fit(mut v, one, app.look.font(app.look.BODY, ui.FACE_REGULAR), room), app.look.BODY, ui.FACE_REGULAR, ink)
+        v.decorative()
+        if !two.is_empty() { app.look.say(mut v, "two", app.look.fit(mut v, two, app.look.font(app.look.SMALL, ui.FACE_REGULAR), room), app.look.SMALL, ui.FACE_REGULAR, c.soft); v.decorative() }
+    }
+}
+
+/// The toolkit's switch, whose label is only heard: the row says it. One that cannot be turned is drawn paler, and a
+/// press does nothing.
+fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg) {
+    let quiet = v.style(ui.Style { color: .Some(ui.Color.clear()), opacity: if live { 1.0 } else { 0.4 } })
+    v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: quiet }) { mut v =>
+        if !live { v.describe(ui.DISABLED, "") }
+        ui.kit.switch_compact(mut v, "on", said, on, if live { move msg } else { .Tick }, app.look.theme(s.dark))
+    }
+}
+
+/// "Device · Own choice · Up to date · Last connected 2 hours ago" (`SharedWithRows.detail`).
+pub fn App.member_line(s: App, m: mac.sharing.Member) -> str {
+    let digest = if s.sharing.given is .Some(g) { g.digest(m.id) } else { "" }
+    let kind = s.t(if m.kind == "mac" { "Account here" } else if m.agent { "Bot" } else { "Device" })
+    let status = if m.synced.is_empty() { s.t("Nothing received yet") } else if digest.is_empty() { "" } else { s.t(if m.synced == digest { "Up to date" } else { "Update waiting" }) }
+    let seen = if m.last_seen == 0 { s.t("Never connected") } else { s.words.with("Last connected {0}", [app.devices.ago(s.words, m.last_seen, s.now)]) }
+    let out = kind
+    if m.own { out.push(" · ${s.t("Own choice")}") }
+    // Not known for a moment, while it is being reckoned: nothing is said rather than something wrong.
+    if !status.is_empty() { out.push(" · $status") }
+    out.push(" · $seen")
+    out
+}
+
+/// "Off", or "2 people · 41 shared".
+fn App.share_summary(s: App) -> str {
+    let n = if s.open.contents.shared is .Some(x) { x.members.len() } else { 0 }
+    if n == 0 { return s.t("Off") }
+    s.words.count(n, "{0} people · {1} shared", ["${if s.sharing.given is .Some(g) { g.all.len() } else { 0 }}"])
+}
+
+pub fn settings_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.section(mut v, "share", "", c) { mut v => opens(mut v, "open", "person.2", s.t("Sharing"), s.share_summary(), c, .Sharing { msg: .Page { page: .Share } }) }
+}
+
+// ------------------------------------------------------------- the pages
+
+/// "What they get": Everything, and a switch for each kind with "<n> of <m> shared", each row opening that kind's list.
+fn share_choice(s: App, mut v: ui.View<Msg>, member: str, title: str, live: bool, c: app.look.Ink) {
+    let state = s.share_state(member)
+    v.col("choice", ui.Box { gap: 6.0 }) { mut v =>
+        app.look.section(mut v, "s", title, c) { mut v =>
+            let all = app.shares.everything(state)
+            switch_row(s, mut v, "all", s.t("Everything"), "", all, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Everything { on: !all } } })
+            for k in app.shares.kinds() {
+                let (n, m): (u64, u64) = (0, 0)
+                if s.sharing.given is .Some(g) { g.kinds.for_each { (id: str, kind: str) -> () => if kind == k.kind { m += 1; if g.gets(member, id) { n += 1 } } } }
+                let count = if s.sharing.given.is_none() { "" } else if m == 0 { s.t("None yet") } else { s.words.with("{0} of {1} shared", ["$n", "$m"]) }
+                let on = app.shares.is_on(state, k.kind)
+                app.look.rule(mut v, "r${k.kind}", c)
+                v.row(k.kind, ui.Box { h: .Fixed { pt: 46.0 }, align: .Center }) { mut v =>
+                    v.col("open", ui.Box {}) { mut v => opens(mut v, "in", "", s.t(k.many), count, c, .Sharing { msg: .Page { page: .ShareKind { kind: k.kind.clone(), member: member.clone() } } }) }
+                    v.col("turn", ui.Box { w: .Fixed { pt: 62.0 } }) { mut v => share_switch(s, mut v, s.t(k.many), on, live, .Sharing { msg: .Give { member: member.clone(), give: .Kind { kind: k.kind.clone(), on: !on } } }) }
+                }
+            }
+        }
+        footer(mut v, "without", s.t("Cards go without their CVV and PIN, and SSH keys without the private key. One-time codes stay with you. Photos on a card or ID are not shared."), c)
+        footer(mut v, "can", s.t("They can look up, update and add to logins and notes, and only look at the rest. They can't unlock or see anything else."), c)
+    }
+}
+
+pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let state = app.shares.state(s.open)
+    let own = false
+    for m in state.members { if m.own { own = true } }
+    over(s, mut v, s.t("Sharing"), c, { mut v => app.system.help_button(s, mut v, .Sharing, c) }) { mut v =>
+        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        app.look.section(mut v, "with", s.t("Shared with"), c) { mut v =>
+            if state.members.is_empty() { plain_row(mut v, "none", s.t("Not shared with anyone yet"), "", c) }
+            for i in 0..state.members.len() {
+                let m = state.members[i]
+                v.col_ix(i, ui.Box {}) { mut v => opens(mut v, "m", "", m.name, s.member_line(m), c, .Sharing { msg: .Page { page: .Member { id: m.id.clone() } } }) }
+            }
+        }
+        share_choice(s, mut v, "", s.t(if own { "What they get by default" } else { "What they get" }), true, c)
+    }
+}
+
+/// One kind: every entry of it that can be shared, with its switch (`ShareKindList`).
+pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: app.look.Ink) {
+    let title = kind.clone()
+    for k in app.shares.kinds() { if k.kind == kind { title = s.t(k.many) } }
+    let state = s.share_state(member)
+    let whole = app.shares.is_on(state, kind)
+    let live = member.is_empty() || (if member_of(s, member) is .Some(m) { m.own } else { false })
+    over(s, mut v, title, c, { _v => () }) { mut v =>
+        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        let all = s.sharing.share_rows
+        if whole && live && !all.is_empty() { footer(mut v, "off", s.words.with("Turn off {0} to choose one by one", [title.clone()]), c) }
+        app.look.section(mut v, "rows", "", c) { mut v =>
+            if all.is_empty() { plain_row(mut v, "none", s.t("None yet"), "", c); return }
+            let .Some(l) = s.sharing.share_list else { return }
+            let at = l.shown()
+            let h = std.num.min(s.share_high(), all.len().to_f32() * SHARE_ROW)
+            v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
+                v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
+                    for i in at.first..std.num.min(at.end, all.len()) {
+                        let on = whole || state.ids.contains(all[i].id)
+                        v.row_ix(i, ui.Box { h: .Fixed { pt: SHARE_ROW } }) { mut v =>
+                            switch_row(s, mut v, "r", all[i].one, all[i].two, on, live && !whole, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: all[i].id.clone(), on: !on } } })
+                        }
+                    }
+                }
+            }
+            v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Sharing { msg: .ShareWheel { dy } }), .RevealRow { row } => ui.Reply.Send(.Sharing { msg: .ShareRow { row } }), _ => ui.Reply.Pass } }
+            v.no_tab_stop()
+        }
+    }
+}
+
+/// One member (`MemberSharePage`).
+pub fn draw_member(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let .Some(m) = member_of(s, id) else {
+        over(s, mut v, s.t("Sharing"), c, { _v => () }) { mut v => app.look.section(mut v, "gone", "", c) { mut v => plain_row(mut v, "t", s.t("No longer shared with"), "", c) } }
+        return
+    }
+    over(s, mut v, m.name, c, { _v => () }) { mut v =>
+        if !s.error.is_empty() { app.look.wrap(mut v, "error", s.error, app.look.CALLOUT, c.error) }
+        titled(mut v, "same", "", s.member_line(m), c) { mut v =>
+            switch_row(s, mut v, "own", s.t("Same as everyone else"), s.words.with(if m.own { "Off: {0} gets only what you choose here" } else { "{0} gets what Sharing chooses by default" }, [m.name.clone()]), !m.own, true, c, .Sharing { msg: .Give { member: id.clone(), give: .Own { on: !m.own } } })
+        }
+        share_choice(s, mut v, id, s.words.with("What {0} gets", [m.name.clone()]), m.own, c)
+        app.system.draw_bot(s, mut v, id, c)
+        app.look.section(mut v, "end", "", c) { mut v => row_button(s, mut v, "remove", "Remove", .Danger, true, c, .Sharing { msg: .AskRemove { id: id.clone() } }) }
+    }
+}
+
+pub fn draw_ask_remove(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let name = if member_of(s, id) is .Some(m) { m.name.clone() } else { "" }
+    sheet(mut v, 420.0, c) { mut v =>
+        app.look.guide(mut v, s.words.with("Stop sharing with {0}?", [name]), s.t("Their device deletes what you shared next time it connects to an unlocked device of yours. Anything they copied or saved stays, files too, so change those passwords if it matters."), c)
+        sheet_buttons(s, mut v, "Remove", .Danger, true, c, .Sharing { msg: .Remove })
+    }
+}
+
+// ------------------------------------------------- on an entry's page and row
+
+/// "Shared" on the page of an entry that can be shared: on for good while its whole kind is (`SharedSwitch`).
+pub fn shared_section(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    let .Some(g) = s.sharing.given else { return }
+    let .Some(kind) = g.kinds.lookup(id) else { return }
+    let state = app.shares.state(s.open)
+    let whole = app.shares.is_on(state, kind)
+    let on = whole || state.ids.contains(id)
+    app.look.section(mut v, "shared", "", c) { mut v => switch_row(s, mut v, "on", s.t("Shared"), "", on, !whole, c, .Sharing { msg: .Give { member: "", give: .Entry { id: id.clone(), on: !on } } }) }
+}
+
+/// Others get it: "shared" on its row.
+pub fn App.is_shared(s: App, id: str) -> bool { if s.sharing.given is .Some(g) { g.all.contains(id) } else { false } }

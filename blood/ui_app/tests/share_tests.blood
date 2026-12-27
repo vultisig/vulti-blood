@@ -1,0 +1,158 @@
+/// Sharing in the owner's vault, by its pages: what is shared by default, a kind at a time or one by one, a member's own
+/// choice, Remove. The members are put into the vault as a scan will (`app.shares`).
+namespace app.share_tests
+
+const T0: u64 = 1766700000
+
+fn has(tree: str, line: str) -> bool { tree.contains("$line\n") }
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+pub fn member(id: str, name: str) -> mac.sharing.Member { mac.sharing.Member { id: id.clone(), name: name.clone(), kind: "phone", key: [4, 1, 2], identity: [1, 2, 3], added_at: T0 } }
+
+/// Two logins, a note and a card, open.
+fn stock(mut t: app.backup_tests.Stage) -> bool needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } {
+        t.w.s.open.save_all([app.core_tests.login("zebra.example", "ada", "Test-1!amber lamp", "", T0 + 1)?, app.core_tests.login("ant.example", "bob", "Test-1!amber lamp", "", T0 + 1)?, app.a11y_tests.item_of("00c0ffe1", "note", "A made-up note", []), app.a11y_tests.item_of("00c0ffe2", "card", "Test card", [])], T0 + 2)?
+    } }
+    t.w.s.fill()
+    t.turn(100)
+    went is .Ok(_)
+}
+fn state(t: app.backup_tests.Stage) -> mac.sharing.State { app.shares.state(t.w.s.open) }
+fn join(mut t: app.backup_tests.Stage, all: Vec<mac.sharing.Member>) -> bool needs { key_shares.Vc } {
+    let s = state(t)
+    for m in all { s.members.push(m.clone()) }
+    let went: Result<(), app.call.Fault> = try { provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { app.shares.change(mut t.w.s.open, s, t.w.s.now)? } }
+    t.w.s.fill()
+    went is .Ok(_)
+}
+fn id_of(t: app.backup_tests.Stage, host: str) -> str { for e in t.w.s.open.contents.entries { if e.host == host { return e.id.clone() } }; "" }
+
+test "Sharing: a kind at once, one by one, Everything and back; what was chosen one by one is still shared once the kind is off" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        assert stock(mut t)
+        t.w.send(.Settings)
+        assert has(app.backup_tests.seen(mut t.w), "AXButton Sharing, Off") && t.w.press("Sharing, Off") == ""
+        let x = app.backup_tests.seen(mut t.w)
+        assert has(x, "AXHeading Sharing") && has(x, "AXHeading Shared with") && x.contains("Not shared with anyone yet") && has(x, "AXHeading What they get")
+        let logins = t.w.s.sharing.given
+        assert logins.is_some() && x.contains("Notes, 0 of 1 shared") && x.contains("Cards, 0 of 2 shared") && x.contains("SSH keys, None yet") && x.contains("One-time codes stay with you.")
+        assert say(app.layout.everywhere(mut t.w))
+        // A kind's list: A to Z, one of them marked.
+        t.w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } })
+        let l = app.backup_tests.seen(mut t.w)
+        assert has(l, "AXHeading Logins") && (l.find("ant.example, bob") ?? 9999) < (l.find("zebra.example, ada") ?? 0) && !l.contains("Turn off Logins") && !l.contains("Test-1!")
+        assert say(app.layout.everywhere(mut t.w))
+        assert t.w.press("ant.example, bob") == ""
+        t.turn(101)
+        assert state(t).ids == [id_of(t, "ant.example")] && t.w.s.is_shared(id_of(t, "ant.example")) && !t.w.s.is_shared(id_of(t, "zebra.example"))
+        // The whole kind: all of them, and no switch of one can be turned.
+        t.w.send(.Up)
+        assert t.w.press("Logins") == ""
+        t.turn(102)
+        assert state(t).all && t.w.s.is_shared(id_of(t, "zebra.example"))
+        t.w.send(.Sharing { msg: .Page { page: .ShareKind { kind: "login", member: "" } } })
+        assert app.backup_tests.seen(mut t.w).contains("Turn off Logins to choose one by one")
+        assert say(app.layout.everywhere(mut t.w))
+        assert t.w.press("zebra.example, ada") == "disabled"
+        t.turn(103)
+        assert state(t).ids.len() == 1
+        // Everything on, and off again: the one is shared still, the rest is not.
+        t.w.send(.Up)
+        for on in [true, false] {
+            assert t.w.press("Everything") == ""
+            t.turn(104)
+            assert app.shares.everything(state(t)) == on && t.w.s.is_shared("00c0ffe2") == on && t.w.s.is_shared(id_of(t, "zebra.example")) == on && t.w.s.is_shared(id_of(t, "ant.example"))
+        }
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "a member: its line and page, a choice of its own that changes nothing for the others, and Remove" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        assert stock(mut t)
+        assert join(mut t, [member("a1", "Eve's phone"), member("b2", "Bob's tablet, with quite a long name for a small window")])
+        t.turn(100)
+        t.w.send(.Settings)
+        assert app.backup_tests.seen(mut t.w).contains("AXButton Sharing, 2 people · 0 shared")
+        t.w.send(.Sharing { msg: .Page { page: .Share } })
+        assert has(app.backup_tests.seen(mut t.w), "AXButton Eve's phone, Device · Nothing received yet · Never connected")
+        assert t.w.press("Eve's phone, Device · Nothing received yet · Never connected") == ""
+        let x = app.backup_tests.seen(mut t.w)
+        assert has(x, "AXHeading Eve's phone") && x.contains("Eve's phone gets what Sharing chooses by default") && has(x, "AXHeading What Eve's phone gets")
+        assert say(app.layout.everywhere(mut t.w))
+        // On the default nothing of it can be turned here.
+        assert t.w.press("Notes") == "disabled" && t.w.press("Everything") == "disabled"
+        t.turn(101)
+        assert state(t).kinds.is_empty() && !state(t).members[0].own
+        // Its own choice begins as the default, and is its own from then on.
+        t.w.send(.Sharing { msg: .Give { member: "", give: .Kind { kind: "card", on: true } } })
+        t.turn(102)
+        t.w.send(.Sharing { msg: .Give { member: "a1", give: .Own { on: true } } })
+        t.turn(103)
+        assert app.backup_tests.seen(mut t.w).contains("Off: Eve's phone gets only what you choose here")
+        assert t.w.press("Notes") == ""
+        t.turn(104)
+        let s = state(t)
+        assert s.kinds == ["card"] && s.members[0].own && s.members[0].own_kinds.contains("card") && s.members[0].own_kinds.contains("note") && !s.members[1].own
+        assert t.w.s.sharing.given is .Some(g) && g.gets("a1", "00c0ffe1") && !g.gets("b2", "00c0ffe1") && g.gets("b2", "00c0ffe2") && g.digest("a1") != g.digest("b2")
+        t.w.send(.Up)
+        let p = app.backup_tests.seen(mut t.w)
+        assert p.contains("Eve's phone, Device · Own choice · Nothing received yet") && has(p, "AXHeading What they get by default") && say(app.layout.everywhere(mut t.w))
+        // Remove asks first; Cancel leaves it.
+        t.w.send(.Sharing { msg: .Page { page: .Member { id: "a1" } } })
+        assert t.w.press("Remove") == ""
+        assert has(app.backup_tests.seen(mut t.w), "AXHeading Stop sharing with Eve's phone?") && say(app.layout.everywhere(mut t.w)) && t.w.press("Cancel") == "" && state(t).members.len() == 2
+        assert t.w.press("Remove") == ""
+        t.w.send(.Sharing { msg: .Remove })
+        t.turn(105)
+        assert state(t).members.len() == 1 && state(t).members[0].id == "b2" && t.w.s.path.len() == 2
+        let told = false
+        for a in t.w.s.open.contents.activity { if a.kind == "unshared" && a.name == "Eve's phone" { told = true } }
+        assert told
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "the switch on an entry's page; what cannot be shared has none; messages out of place change nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.backup_tests.stage()?
+        assert stock(mut t)
+        t.w.send(.Open { id: id_of(t, "ant.example") })
+        assert t.w.press("Shared") == ""
+        t.turn(101)
+        assert state(t).ids.len() == 1
+        t.w.send(.Up)
+        assert app.backup_tests.seen(mut t.w).contains("ant.example, bob, Shared") && say(app.layout.everywhere(mut t.w))
+        // A passkey alone is never shared.
+        provide { app.device.Memory(t.f), app.device.Guarded(t.k) } { assert try { t.w.s.open.save_all([app.items_tests.passkey("0b0b0b01", "pass.example")], T0 + 9)?; true } catch { app.call.Fault { .. } => false } }
+        t.w.s.fill()
+        t.turn(102)
+        t.w.send(.Open { id: "0b0b0b01" })
+        assert !has(app.backup_tests.seen(mut t.w), "AXCheckBox Shared") && !app.backup_tests.seen(mut t.w).contains("AXSwitch Shared")
+        let before = state(t)
+        let odd: Vec<app.sharing.Msg> = [
+            .Give { member: "nobody", give: .Everything { on: true } }, .Give { member: "", give: .Kind { kind: "no kind", on: true } }, .Give { member: "", give: .Entry { id: "none", on: false } }
+            .Give { member: "", give: .Own { on: true } }, .AskRemove { id: "nobody" }, .Remove, .ShareRow { row: 1 << 62 }, .ShareWheel { dy: 1.0e30 }
+        ]
+        for m in move odd { t.w.send(.Sharing { msg: move m }); t.turn(103) }
+        t.w.s.path = [.Sharing { page: .ShareKind { kind: "no kind", member: "nobody" } }]
+        t.w.send(.Sharing { msg: .ShareRow { row: 1 << 62 } })
+        t.w.s.path = [.Sharing { page: .Member { id: "nobody" } }]
+        assert app.backup_tests.seen(mut t.w).contains("No longer shared with")
+        assert state(t).ids == before.ids && state(t).kinds == before.kinds && state(t).all == before.all && t.w.s.sheet == .None
+        // From the list, where no switch is.
+        t.w.s.path = []
+        t.w.send(.Sharing { msg: .Give { member: "", give: .Everything { on: true } } })
+        t.turn(104)
+        assert !state(t).all
+        // Locked, nothing of it stays.
+        t.w.send(.Lock)
+        t.turn(105)
+        assert t.w.s.sharing.given.is_none() && t.w.s.sharing.share_rows.is_empty()
+        t.end()
+    } catch { e => why(e) } }
+}

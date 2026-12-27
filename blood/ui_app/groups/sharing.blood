@@ -84,6 +84,13 @@ pub struct State {
     news: u64 = 0
     /// Links beside `App.flow`: with three devices open each has two.
     links: Vec<app.Flow> = []
+    // Sharing (screens/sharing.blood).
+    /// What the pages and the list say of it, as reckoned last; and whether that is under way.
+    given: Option<app.shares.Given> = .None
+    reckoning: bool = false
+    /// The page of a kind: its entries, A to Z, and where it is scrolled to.
+    share_rows: Vec<app.ShareRow> = []
+    share_list: Option<ui.VList> = .None
     /// Automatic sync (core/auto.blood).
     auto: app.auto.Auto = app.auto.Auto {}
 }
@@ -92,8 +99,14 @@ pub struct State {
     /// Settings, Backup and export.
     Backup
     Rename
+    /// Settings, Sharing; a kind's entries, and a member's page. `member` "": what everybody gets by default.
+    Share
+    ShareKind { kind: str, member: str }
+    Member { id: str }
 }
 @derive(Eq) pub enum Sheet {
+    /// "Stop sharing with <name>?"
+    AskRemove { id: str }
     /// "Export every password in plain text?"
     AskCsv
     /// "CSV saved": to the Trash, or kept.
@@ -140,6 +153,12 @@ pub enum Msg {
     Rename
     /// "SSH keys for two devices will stop working": Continue. Cancel is `Done`.
     GoOn
+    // Sharing.
+    Give { member: str, give: app.shares.Give }
+    AskRemove { id: str }
+    Remove
+    ShareWheel { dy: f32 }
+    ShareRow { row: u64 }
     ReplaceCancel
     // The Inbox: opened, closed, all of Recent Activity, and the home's own Unlock and Scan.
     Inbox
@@ -153,7 +172,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet }
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, Removed { id: str, name: str } }
 
 /// Work beside the window. It has all it needs in itself, and never the app's state.
 pub enum Job {
@@ -170,6 +189,8 @@ pub enum Job {
     Renew { reason: str, restoring: Restoring, other: u64, now: u64 }
     /// The notes of the saves that wait, after the user check. They go to the list of what was used elsewhere, `used`.
     Inbox { reason: str, used: Vec<app.inbox.Row>, locked: bool }
+    /// What is shared with whom, for the pages. SECRET: the vault's entries.
+    Reckon { version: u64, state: mac.sharing.State, entries: std.bytes.Bytes }
     /// The user check: it waits for a finger, so never on the thread that draws.
     Person { reason: str, then: Then }
     /// What the vault's other devices have not seen, sealed to each. It has sites and usernames.
@@ -214,6 +235,7 @@ pub enum Answer {
     /// None: the person said no.
     Inbox { inbox: Option<app.Inbox>, locked: bool }
     Person { yes: bool, then: Then }
+    Reckoned { given: app.shares.Given }
     Lists { lists: Vec<app.relay.List> }
     /// SECRET: sites and usernames.
     Boxes { unlocked: u64, events: Vec<std.bytes.Bytes> }
@@ -244,6 +266,8 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .Page { page } => {
             // From Settings: that page stays under this one.
             s.path.push(.Sharing { page: page.clone() })
+            if page is .ShareKind { .. } { app.share_rows(mut s, true) }
+            if page is .Member { id } { app.system.bot_page(mut s, id) }
             if page == .Backup { s.sharing.said = ""; begin(mut s, .Count) }
             if page == .Rename { s.error = ""; for at in [app.NAME, app.AGAIN] { s.typed[at].wipe() }; c.focus(s.field_id(app.NAME)) }
         }
@@ -262,10 +286,28 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
         .RestoreFile | .RestoreCancel | .GoOn | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
+        // Only from its page, and only a member there is.
+        .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
+        .AskRemove { id } => if s.path.contains(.Sharing { page: .Member { id: id.clone() } }) && app.member_of(s, id).is_some() { s.sheet = .Sharing { sheet: .AskRemove { id } } },
+        .Remove => if s.sheet is .Sharing { sheet } { if sheet is .AskRemove { id } {
+            let gone = id.clone()
+            s.sheet = .None
+            // Back to the pane, as after `dismiss`.
+            s.path.retain { p => p != (app.Page.Sharing { page: .Member { id: gone.clone() } }) }
+            begin(mut s, .Remove { id: gone })
+        } }
+        .ShareWheel { dy } => if move std.mem.replace(mut s.sharing.share_list, .None) is .Some(l) { let x = move l; let _ = x.scroll_by(dy); s.sharing.share_list = .Some(move x) },
+        .ShareRow { row } => if move std.mem.replace(mut s.sharing.share_list, .None) is .Some(l) { let x = move l; let _ = x.reveal(row); s.sharing.share_list = .Some(move x) },
         .StillHave { id } => begin(mut s, .StillHave { id }),
         .Replace { id } => s.replace(id),
         .Rename => if s.path.contains(.Sharing { page: .Rename }) && s.name_ok(app.NAME) && s.names_same() { begin(mut s, .Rename) },
     }
+}
+
+/// Where a switch of Sharing is: its pages, and an entry's own.
+fn on_share_page(s: app.App) -> bool {
+    if s.path.is_empty() { return false }
+    match s.path[s.path.len() - 1] { .Entry { .. } => true, .Sharing { page } => page == .Share || (page is .ShareKind { .. }) || (page is .Member { .. }), _ => false }
 }
 
 fn keep_csv(mut s: app.App) {
@@ -278,7 +320,7 @@ pub fn cancelled(mut s: app.App, t: Sheet) -> bool {
         // While it is saving the sheet stays (`interactiveDismissDisabled`).
         .Import => { if s.sharing.busy { return false }; drop_plan(mut s) }
         .CsvSaved => { if s.sharing.busy { return false }; keep_csv(mut s) }
-        .AskCsv => (),
+        .AskCsv | .AskRemove { .. } => (),
         // The locked home stays as it is under it, what is typed there too.
         .Inbox => { app.close_inbox(mut s); return false }
     }
@@ -393,6 +435,14 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
         .Rename => {
             s.rename()?
         }
+        .Give { member, give } => if app.shares.with(app.shares.state(s.open), member, give)? is .Some(next) { s.change_one(app.shares.record(next, s.now)?, .Nothing) }
+        .Remove { id } => if app.shares.without(app.shares.state(s.open), id) is .Some(x) {
+            s.change_one(app.shares.record(x.0, s.now)?, .Nothing)
+            // Its turn comes once that is saved.
+            s.todo.push(.Sharing { work: .Removed { id, name: x.1.clone() } })
+        }
+        // Only what the vault holds: a save that was refused removed nobody.
+        .Removed { id, name } => if app.shares.state(s.open).place(id).is_none() { if app.shares.note(mut s.open, [app.shares.Done { kind: "unshared", name }], s.now) { s.fill() } }
     }
     false
 }
@@ -433,6 +483,11 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
                 }
                 .None => { for r in mut u { r.wipe() }; .Inbox { inbox: .None, locked } }
             }
+        }
+        .Reckon { version, state, entries } => {
+            let b = move entries
+            defer b.zeroize()
+            .Reckoned { given: app.shares.reckon(version, state, b)? }
         }
         .Person { reason, then } => .Person { yes: app.device.Keys.person(reason), then: move then }
         .Lists { plans, at } => {
@@ -481,6 +536,7 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
         }
         return
     }
+    if a is .Reckoned { .. } { if move a is .Reckoned { given } { s.sharing.reckoning = false; s.sharing.given = .Some(move given); app.share_rows(mut s, false); s.version += 1 }; return }
     let auto = a is .Read { auto: true, .. }
     if !auto { s.sharing.busy = false }
     let done: Result<(), app.call.Fault> = try landed(mut s, move a)
@@ -519,7 +575,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } => (),
     }
 }
 
@@ -536,7 +592,7 @@ pub fn drop_answer(move a: Answer) {
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
-        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } => (),
+        .Read { .. } | .Counted { .. } | .Files { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } => (),
     }
 }
 
@@ -602,6 +658,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
         s.version += 1
     }
     s.after_restore()
+    app.reckon_shares(mut s)
     if s.sharing.auto_at is .Some(at) {
         if s.now >= at && !s.sharing.auto_on {
             s.sharing.auto_at = .None
@@ -614,9 +671,9 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
 /// Whether the loop has to come back by itself.
 pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || app.auto.moves(s) }
 
-pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c) } }
+pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
-    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c) }
+    match t { .AskCsv => app.draw_ask_csv(s, mut v, c), .CsvSaved => app.draw_csv_saved(s, mut v, c), .Import => if s.sharing.plan is .Some(p) { app.draw_import(s, mut v, p, c) }, .Inbox => app.draw_inbox(s, mut v, c), .AskRemove { id } => app.draw_ask_remove(s, mut v, id, c) }
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
@@ -628,6 +685,7 @@ pub fn settings_first(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) { ap
 
 /// The group's rows in Settings.
 pub fn settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    app.settings_share(s, mut v, c)
     app.settings_devices(s, mut v, c)
     app.settings_backup(s, mut v, c)
 }

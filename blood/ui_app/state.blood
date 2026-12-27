@@ -583,6 +583,7 @@ fn App.lay_out(mut s: App) {
     s.list_high = s.list_height()
     s.list = ui.VList.from(std.num.max(s.lines.len(), 1), 0, heights, heads, s.list_high, 96.0)
     let _ = s.list.scroll_to(at)
+    share_fit(mut s, false)
     s.version += 1
 }
 

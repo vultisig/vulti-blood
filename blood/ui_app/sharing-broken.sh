@@ -151,6 +151,15 @@ boxes: an older one is kept~app/core/boxes.blood~s/had.id == x.id \&\& had.seq >
 boxes: its own keeps its number~app/core/boxes.blood~s/^    if !same {$/    if f.own.is_none() {/~boxes: only of a device
 boxes: not read into the vault~app/core/auto.blood~s/if now_open { keep_lists(mut s); read_boxes(mut s) }/if now_open { keep_lists(mut s) }/~what was done on a locked device
 boxes: not passed on~app/core/auto.blood~s/"activity" => box_came(mut s, m)/"activity" => ()/~what was done on a locked device
+share: a member's choice is the default's~app/core/shares.blood~s/^    if member.is_empty() { return .Some(next) }$/    return .Some(next)/~a member: its line
+share: a kind that is off forgets what was marked~app/core/shares.blood~s/^    if kind == "login" { s.all = on; return }$/    if !on { s.ids = [] }; if kind == "login" { s.all = on; return }/~Sharing: a kind at once
+share: a switch from any page~app/groups/sharing.blood~s/^        .Give { member, give } => if on_share_page(s) {/        .Give { member, give } => if true {/~the switch on an entry
+share: one entry can be turned while its kind is on~app/screens/sharing.blood~s/on, live \&\& !whole, c/on, live, c/~Sharing: a kind at once
+share: a member on the default can be turned~app/screens/sharing.blood~s/\[m.name.clone()\]), m.own, c)/[m.name.clone()]), true, c)/~a member: its line
+share: Remove is not in the activity~app/groups/sharing.blood~s/^        .Removed { id, name } => if .*$/        .Removed { .. } => ()/~a member: its line
+share: up to date with what it does not have~app/core/shares.blood~s/^        t.for_member(m.id)$//~a member: its line
+share: what was reckoned stays after a lock~app/groups/sharing.blood~s/auto: move auto, news: s.sharing.news }/auto: move auto, news: s.sharing.news, given: std.mem.replace(mut s.sharing.given, .None) }/~the switch on an entry
+share: nothing on the row~app/screens/list.blood~s/^    if s.is_shared(e.id) { said.push.*$//~the switch on an entry
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

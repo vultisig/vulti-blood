@@ -358,15 +358,15 @@ have no letter headings, and "Weak." is a sentence of its own. Its lock file, wh
 
 | # | Feature | Now | Toolkit has | Waits for, or left |
 |---|---|---|---|---|
-| 143 | Choose what is shared: everything, or by kind | not yet | all | a phase of its own; shell: transport, second account |
-| 144 | Share or stop sharing one entry | not yet | all | a phase of its own; shell: transport, second account |
+| 143 | Choose what is shared: everything, or by kind | **built** | all | the pages; nobody can join yet (145) |
+| 144 | Share or stop sharing one entry | part | all | on its page and in the pane; not in the row's menu |
 | 145 | Show a share code (QR, Copy code, Send code) | not yet | all | a phase of its own; shell: transport, second account |
 | 146 | "Share with ‹name›?" Share or Don't | not yet | all | a phase of its own; shell: transport, second account |
 | 147 | Progress of a share, files after | not yet | all | a phase of its own; shell: transport, second account |
 | 148 | Take shared logins by scanning someone's code | not yet | all | a phase of its own; shell: transport, second account |
 | 149 | Share with another account on this Mac; "Use" or "Not now" there | not yet | all | a phase of its own; shell: transport, second account |
-| 150 | What a member may see and change: one page per member | not yet | all | a phase of its own; shell: transport, second account |
-| 151 | Remove a member | not yet | all | a phase of its own; shell: transport, second account |
+| 150 | What a member may see and change: one page per member | **built** | all | the pages; nobody can join yet (145) |
+| 151 | Remove a member | **built** | all | the pages; nobody can join yet (145) |
 | 152 | A member's edits and new logins come back to the owner | not yet | all | a phase of its own; shell: transport, second account |
 | 153 | A member edits a shared note, or opens a shared file | not yet | all | a phase of its own; shell: transport, second account |
 

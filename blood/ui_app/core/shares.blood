@@ -20,14 +20,16 @@ pub fn entries_frame(all: [vault.entry.Entry]) -> std.bytes.Bytes {
 
 /// Saves `new`, which must come from `state` with its `base` kept: what differs from that is recorded as changed now, so that
 /// a change made on another device at the same time is merged with it and not lost.
-pub fn change(mut o: app.session.Open, new: mac.sharing.State, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+pub fn change(mut o: app.session.Open, new: mac.sharing.State, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { o.save(record(new, now)?, now)? }
+
+/// The entry that holds it, for `App.change_one`: saved beside the window.
+pub fn record(new: mac.sharing.State, now: u64) -> vault.entry.Entry fails { app.call.Fault } {
     let s = new.clone()
     if s.created_at == 0 { s.created_at = now; s.updated_at = now } else { s.updated_at = std.num.max(now, s.updated_at + 1) }
     let f = state_frame(s)
     let b = app.call.answer(4096 + 2 * f.len(), |mut out| mac.sharing.vb_mac_shared_entry(f, mut out))?
     let i = mac.wire.In.new(b)
-    let e = i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "sharing" } }
-    o.save(e, now)?
+    i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "sharing" } }
 }
 
 /// The ids of what the member `id` is given: what is shared with it, and its secret keys (`ShareOps.ids`).
@@ -62,4 +64,114 @@ pub fn note(mut o: app.session.Open, all: [Done], now: u64) -> bool needs { app.
         o.reconcile(now)?
         true
     } catch { _ => false }
+}
+
+// ----------------------------------------------------------- what is shared (`ShareOps`)
+
+/// A kind that can be shared, as the core lists them: "login", and its names in English.
+@derive(Eq) pub struct Kind { kind: str, one: str, many: str }
+pub fn kinds() -> Vec<Kind> {
+    let out: Vec<Kind> = []
+    let b = try { app.call.answer(2048, |mut out| mac.grants.vb_mac_share_kinds(mut out))? } catch { app.call.Fault { .. } => return out }
+    let i = mac.wire.In.new(b)
+    let n = i.u32() ?? 0
+    for _ in 0..n { out.push(Kind { kind: i.text() ?? { return out }, one: i.text() ?? { return out }, many: i.text() ?? { return out } }) }
+    out
+}
+
+/// One switch or mark (`setShared`, `setShareKind`, `setShareEverything`, `setOwnChoice`).
+pub enum Give { Everything { on: bool }, Kind { kind: str, on: bool }, Entry { id: str, on: bool }, Own { on: bool } }
+
+pub fn is_on(s: mac.sharing.State, kind: str) -> bool { if kind == "login" { s.all } else { s.kinds.contains(kind) } }
+/// On when every kind's switch is.
+pub fn everything(s: mac.sharing.State) -> bool { for k in kinds() { if !is_on(s, k.kind) { return false } }; true }
+fn switch(mut s: mac.sharing.State, kind: str, on: bool) {
+    if kind == "login" { s.all = on; return }
+    if is_on(s, kind) == on { return }
+    // What was marked one by one stays marked, and is shared again once the switch goes off.
+    if on { s.kinds.push(kind.clone()) } else { s.kinds.retain { k => k != kind } }
+}
+
+fn state_out(f: |mut [u8]| -> i32, room: u64) -> mac.sharing.State fails { app.call.Fault } {
+    let b = app.call.answer(room, f)?
+    mac.sharing.state_whole(b) ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "sharing" } }
+}
+
+/// The state with `give` in it: for everybody who has no choice of their own, or (`member`) in that one's own choice, which
+/// begins as a copy of the default. None: nothing would change.
+pub fn with(s: mac.sharing.State, member: str, give: Give) -> Option<mac.sharing.State> fails { app.call.Fault } {
+    if !member.is_empty() && s.place(member).is_none() { return .None }
+    let f = state_frame(s)
+    let room = 4096 + 3 * f.len()
+    let id = std.bytes.of_str(member)
+    if give is .Own { on } {
+        let next = state_out(|mut out| mac.sharing.vb_mac_share_own_choice(f, id, if on { 1 } else { 0 }, mut out), room)?
+        return if next == s { .None } else { .Some(next) }
+    }
+    let mine = s.clone()
+    if !member.is_empty() { mine.for_member(member) }
+    let next = mine.clone()
+    match give {
+        .Everything { on } => for k in kinds() { switch(mut next, k.kind, on) },
+        .Kind { kind, on } => { let known = false; for k in kinds() { if k.kind == kind { known = true } }; if known { switch(mut next, kind, on) } }
+        .Entry { id, on } => { next.ids.retain { x => x != id }; if on { next.ids.push(id.clone()) } else if !mine.ids.contains(id) { return .None } }
+        .Own { .. } => ()
+    }
+    if next == mine { return .None }
+    if member.is_empty() { return .Some(next) }
+    let g = state_frame(next)
+    .Some(state_out(|mut out| mac.sharing.vb_mac_set_member_share(f, id, g, mut out), room + 2 * g.len())?)
+}
+
+/// What the pages say of it, reckoned beside the window whenever the vault changed.
+pub struct Given {
+    /// The vault's version it is of.
+    version: u64 = 0
+    /// Every entry that can be shared, with its kind (`shareableKinds`).
+    kinds: std.Map<str, str>
+    /// What everybody without a choice of their own gets.
+    all: std.Set<str>
+    /// Each member: its id, what `synced` is when it is up to date, and what it gets when that is its own choice.
+    members: Vec<(str, str, Option<std.Set<str>>)> = []
+}
+pub fn nothing() -> Given { Given { kinds: std.Map.new(), all: std.Set.new() } }
+
+pub fn Given.digest(g: Given, member: str) -> str { for m in g.members { if m.0 == member { return m.1.clone() } }; "" }
+/// `member` "": the default.
+pub fn Given.gets(g: Given, member: str, id: str) -> bool { for m in g.members { if m.0 == member { if m.2 is .Some(own) { return own.contains(id) } } }; g.all.contains(id) }
+
+fn ids_of(state: [u8], entries: [u8]) -> std.Set<str> fails { app.call.Fault } {
+    let b = app.call.answer(4096 + entries.len(), |mut out| mac.grants.vb_mac_shared_ids(state, entries, mut out))?
+    let i = mac.wire.In.new(b)
+    let out: std.Set<str> = std.Set.new()
+    for x in i.texts() ?? [] { let _ = out.insert(x.clone()) }
+    out
+}
+/// `entries`: `entries_frame`'s. For any thread: it has all it needs.
+pub fn reckon(version: u64, s: mac.sharing.State, entries: [u8]) -> Given fails { app.call.Fault } {
+    let g = nothing()
+    g.version = version
+    let b = app.call.answer(4096 + entries.len(), |mut out| mac.grants.vb_mac_shareable_kinds(entries, mut out))?
+    let i = mac.wire.In.new(b)
+    let n = i.u32() ?? 0
+    for _ in 0..n { let id = i.text() ?? { break }; g.kinds.insert(id, i.text() ?? { break }) }
+    let f = state_frame(s)
+    g.all = ids_of(f, entries)?
+    for m in s.members {
+        let t = s.clone()
+        t.for_member(m.id)
+        let own = state_frame(t)
+        let j = mac.wire.In.new(app.call.answer(256, |mut out| mac.grants.vb_mac_shared_digest(own, entries, mut out))?)
+        let d = j.text() ?? ""
+        g.members.push((m.id.clone(), d, if m.own { .Some(ids_of(own, entries)?) } else { .None }))
+    }
+    g
+}
+
+/// The state without that member (`removeMember`), who is told at the next contact; and the name. None: there is none.
+pub fn without(s: mac.sharing.State, id: str) -> Option<(mac.sharing.State, str)> {
+    let k = s.place(id)?
+    let next = s.clone()
+    next.members.retain { m => m.id != id }
+    .Some((next, s.members[k].name.clone()))
 }

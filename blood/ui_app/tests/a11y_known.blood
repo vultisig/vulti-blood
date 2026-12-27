@@ -1,8 +1,7 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 10] = [
-    ("home of a vault", "swift: pop-up button 'Add' is not there [RootView 824]")
+pub const KNOWN: [(str, str); 9] = [
     ("the QR code", "swift: image 'Vulti code' (Shows it full screen) is a image with no hint here [Common 108, EmergencyViews 783]")
     ("the picture key", "swift: button 'Choose another picture' is not there [EmergencyViews 275]")
     ("the list", "swift: button '{}Not linked{}' (Shows the code your other device scans to open) is a text with no hint here [VaultViews 616]")

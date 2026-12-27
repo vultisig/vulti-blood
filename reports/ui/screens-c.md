@@ -14,7 +14,8 @@ Group C's rows of `screens-plan.md`. Everything here RAN on Linux with no window
 | 169 Inbox | built: the tray with its count on the locked home and over the list; the page with Recent Activity, Pending Items and Connection. What changed on the other devices is counted and listed. Also what a locked device tells of a login used on it. Missing: the devices tried in vain with their last try |
 | 170 The daily reminder | built: the switch in Settings, the one question, the times. The notification itself is `ui_shell.reminder`'s |
 | 34, 39, 171 Saves while locked | `core/inbox.blood`: `add`, `take` at each unlock. The row that waits is built. The line "Saved. Joins the vault at next unlock." comes with the locked forms (34, 39): whoever saves there calls `app.inbox.add`, then puts `.Sharing { work: .Unsynced }` on `todo` |
-| 143-153 Sharing, 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
+| 143, 144, 150, 151 Sharing, the owner's pages | built: Settings' row, the pane with Everything and each kind, a kind's list, a member's page with its own choice, Remove; "Shared" on an entry's page and row. Missing: the share code and the session (145-148), other accounts on this Mac (149), a member's saves (152), what this device does as a member (153), the row's menu and the "shared" pill over the list |
+| 172-174 Co-signers | not begun. 174 needs Bluetooth and a watch |
 | The way there (Bonjour, tailcat) | joined: `app.link.Real` over `blood/net/road`, asked for with `VULTI_NET` (`l` the local network, `t` tailcat, `lt` both). `pair.sh` 185 of 185 and `trio.sh` 169 of 169 over the local network, in a namespace with loopback alone, RAN here; by tailcat the networking session ran them. Without `VULTI_NET` the program has the folder. Automatic sync goes over the road too (networking's patch); networking ran it, 26 of 26 lines each in four ways |
 
 ## How it is made
@@ -42,13 +43,15 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 
 | | |
 |---|---|
-| App tests, all groups | 255 of 255 fast, with this change; the 6 slow ones on `5c8e7405`: 5, and the sixth over its 90 s beside other work, twice well alone (89 and 98 s); its limit is 180 s now |
+| App tests, all groups | 282 of 282 fast on `e8a8b71f`, and the 6 slow ones, each alone in a release build: 25 to 97 s with the compiling. Restoring a vault takes less than before: its pictures are 256 wide now, not 512 |
 | Three devices as three programs (`trio.sh`): made on three, two and a third, renamed; an unlock after each | 169 lines, 0 wrong |
-| `walk.sh`, `pair.sh` | 487 good and the 3 known; 185 of 185 |
+| `walk.sh`, `pair.sh`, `trio.sh` | on `e8a8b71f`: 488 good and the 2 known; 185 of 185; 169 of 169. Pair and trio over the local network too (loopback alone) |
 | Broken copies (`sharing-broken.sh`) | 61 of 61 caught, the whole list on `5a85b78a`. Two full runs that day found three lines that no test noticed: a banner too low, since the lines over the list scroll now (it has a test of its own); a limit of a sheet's width that `sheet` keeps itself (removed); and a second Lock in one turn, which cannot fail any more since Lock goes on when its last write is refused (281fc47f; removed) |
 | Layout | nothing clipped and nothing over anything at six window sizes, text 0.75 to 1.6. Frames were **not** compared with the Swift app's pictures |
 | Inbox and reminder | 4 tests, at the four window sizes and three zooms; 17 of 17 broken copies caught; two more screens in the screen reader's sweep, no fault |
-| Automatic sync | 13 tests (`auto_tests`, `beside_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces; 41 of 41 broken copies caught |
+| Automatic sync | 21 tests (`auto_tests`, `beside_tests`, `relay_tests`): two and three devices in one program, each with its own disk and keys; strangers, another vault, silence, noise, a full disk, files whole and in pieces, what goes by way of a third device; 58 of 58 broken copies caught, not all on one day |
+| The user checks | 2 tests (`checks_tests`): the window goes on while the check is up; no and Cancel change nothing; 3 of 3 |
+| Sharing, the owner's pages | 3 tests (`share_tests`), four more screens in the screen reader's sweep, no fault; 9 of 9 |
 
 **The messages** are the Swift app's by reading: each `send` and `next` of Setup.swift, AddDevice.swift, EmergencyKey.swift and Unlock.swift, line by line. **No Swift device has answered one yet.** `reports/handoff/mac/ui/screens-c.md` asks the Mac for a record of what the Swift engines send, and `blood/ui_app/scripts/wire` lays this app's beside it.
 
@@ -60,7 +63,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 - **The inbox:** the core's own test vectors aside, its files were not compared with some the Swift app wrote. `main/roster.json` and the files beside it have not been compared with some it wrote either. A member's name is not known before Sharing is here: the page says "their owner".
 - **How the link goes** ("Connected (local)"): the road says it, "" until it knows; then nothing is said of it. The side that dialled tells the other with its `ping`, as there.
 - Dates are in UTC, and "2 hours ago" is said in English alone, the day itself in other languages. `app.host` has the system's; not joined yet.
-- The CSV import's save and the merge of a restored backup run on the drawing thread. Not measured with a large vault.
+- **Still on the drawing thread:** the CSV import's save, the merge of a restored backup, what waited in the inbox at an unlock, and records that come from another device. They go to `App.change` next (saves.blood).
 - File panels and the Trash still go by `app.device.Panels`, not `app.host`.
 - **The identity on the relay** (`core/net_identity.blood`): the Swift app's account and form (Tailcat.swift:338, 487). `main` reads it before the road opens, and the layer keeps a new one in the round it comes. **The program is for test vaults, so its store is a STAND-IN, a file in the test folder beside its other keys** (`net_identity.Paper`, under a service name of its own); with a real vault it is `ui_shell`'s keychain and the Swift app's service. One difference: when the keychain does not answer at the start, the identity made for that run is not kept, so that it cannot take the place of one that is there. The Swift app would try to write its new one.
 

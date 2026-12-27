@@ -76,6 +76,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
             }
         }
         if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.text) } }
+        shared_section(s, mut v, e.id, c)
         if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => plain_row(mut v, "added", s.words.with("Added {0}", [s.words.day(e.created_at)]), "", c) } }
         say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
     }

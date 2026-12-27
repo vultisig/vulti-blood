@@ -259,7 +259,7 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
         assert r.x >= 630.0 && r.x < 660.0
         t.w.s.sharing.csv = .Some(("Vulti passwords 2025-12-25.csv", "x"))
         for sheet in [app.sharing.Sheet.AskCsv, app.sharing.Sheet.CsvSaved] {
-            t.w.s.sheet = .Sharing { sheet }
+            t.w.s.sheet = .Sharing { sheet: sheet.clone() }
             assert say_and(app.layout.everywhere(mut t.w))
         }
         let csv = "URL,Username,Password\r\n"
