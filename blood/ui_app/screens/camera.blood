@@ -1,0 +1,209 @@
+// The camera: the one that runs for the sheet that is up, and the sheets that hold a code up to it (`QRScanner` in
+// apple/Mac/QRScanner.swift; `TotpScanSheet`, VaultViews.swift 1740-1796; `CodeScanSheet`, ImportViews.swift 261-330;
+// `WifiScanSheet`, ItemViews.swift 620-668). The shell's camera runs beside the window; its picture is a native view in
+// the slot `CAMERA_SLOT`, and is out of it before the camera ends.
+// Another page that needs a code from the camera: a case of `For`, `eye_open` when it comes on, `eye_close` when it
+// goes, `draw_eye` where the picture is to be, and its line in `eye_code`.
+namespace app
+
+/// What a code is for.
+@derive(Copy, Eq) pub enum For {
+    Nothing
+    /// The sheet over a form (screens/scan.blood).
+    Form { what: Scan }
+}
+
+/// Why there is no picture (`notAllowed` of the Swift).
+@derive(Copy, Eq) pub enum NoEye { None, NotAllowed, NotFound }
+
+pub struct Eye {
+    to: For = .Nothing
+    /// Which opening it is: a camera that comes for an earlier one is ended.
+    turn: u64 = 0
+    camera: Option<ui_shell.camera.Running> = .None
+    no: NoEye = .None
+    /// Its picture lies in the slot.
+    shows: bool = false
+    /// A passkey sign-in code was in view.
+    passkey: bool = false
+    /// The code before: held up still, it is not taken again. SECRET.
+    last: str = ""
+    /// To be ended at the next turn.
+    ending: Vec<ui_shell.camera.Running> = []
+    /// The window, for the slot.
+    window: u64 = 0
+}
+
+pub fn Eye.sheet(e: Eye) -> Option<Scan> { if e.to is .Form { what } { .Some(what) } else { .None } }
+fn Eye.scans(e: Eye, what: Scan) -> bool { e.to == (For.Form { what }) }
+
+/// The camera is asked for, the person's leave with it when it was never given.
+fn eye_open(mut s: App, to: For) {
+    if s.items.eye.to == to { return }
+    eye_close(mut s)
+    if to == .Nothing { return }
+    s.items.eye.to = to
+    // Not of the vault's span: one that comes after a Lock is ended here, by its turn.
+    s.ask(.App, .Camera, .Items { wanted: .Camera { turn: s.items.eye.turn } })
+}
+
+/// The picture goes at once, the camera in the next turn.
+fn eye_close(mut s: App) {
+    if s.items.eye.to == .Nothing { return }
+    s.items.eye.to = .Nothing
+    s.items.eye.turn += 1
+    s.items.eye.no = .None
+    s.items.eye.shows = false
+    s.items.eye.passkey = false
+    std.text.zeroize(mut s.items.eye.last)
+    s.items.eye.last = ""
+    if std.mem.replace(mut s.items.eye.camera, .None) is .Some(c) { s.items.eye.ending.push(c); s.todo.push(.Items { work: .Eye }) }
+}
+
+fn camera_came(mut s: App, turn: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    let here = turn == s.items.eye.turn && s.items.eye.to != .Nothing
+    match move a {
+        .Camera { camera } => {
+            if !here { s.items.eye.ending.push(camera); s.todo.push(.Items { work: .Eye }); return }
+            s.items.eye.camera = .Some(camera)
+            // Without its view a code is read all the same.
+            s.items.eye.shows = app.host.Host.now(.CameraView { camera: .Some(camera), window: s.items.eye.window }).yes()
+        }
+        .No => if here { s.items.eye.no = .NotAllowed },
+        x => { app.host.wipe(move x); if here { s.items.eye.no = .NotFound } }
+    }
+}
+
+/// Each turn: a camera that nobody wants is ended, and the one that runs is asked what it saw.
+fn eye_turn(mut s: App) needs { app.host.Host } {
+    if s.items.eye.sheet() is .Some(what) { if !s.scans(what) { eye_close(mut s) } }
+    for c in std.mem.replace(mut s.items.eye.ending, []) {
+        if s.items.eye.camera.is_none() { let _ = app.host.Host.now(.CameraView { camera: .None, window: s.items.eye.window }) }
+        s.ask(.App, .CameraStop { camera: c }, .Items { wanted: .Nothing })
+    }
+    let .Some(camera) = s.items.eye.camera else { return }
+    let on = s.items.eye.to == (For.Form { what: .Transfer })
+    match app.host.Host.now(.CameraSees { camera, on }) {
+        .Text { text } => {
+            let t = text
+            defer std.text.zeroize(mut t)
+            s.version += 1
+            if std.bytes.eq(t, s.items.eye.last) { return }
+            std.text.zeroize(mut s.items.eye.last)
+            s.items.eye.last = t.clone()
+            eye_code(mut s, t)
+        }
+        .Yes => { s.items.eye.passkey = true; s.version += 1 }
+        _ => ()
+    }
+}
+
+fn eye_code(mut s: App, text: str) {
+    match s.items.eye.to { .Nothing => (), .Form { what } => code_scanned(mut s, what, text) }
+}
+
+/// "Scan QR code", "Scan codes" and Scan on a form: the camera's sheet over it.
+fn scan_open(mut s: App, what: Scan) {
+    if !s.scans(what) || s.items.scanning || s.items.eye.scans(what) { return }
+    s.menu = 0
+    s.items.scan_note = ""
+    s.error = ""
+    eye_open(mut s, .Form { what })
+}
+
+/// Round the picture in a sheet: what is `overlay` is drawn over the Mac's own views, so there the picture is seen
+/// through a hole, and this much round the hole is drawn with it.
+const RIM: f32 = 8.0
+
+/// The camera's picture on black, or why there is none; `name` for who cannot see it. `rim`: it is in a sheet of this
+/// colour, which leaves the hole, and it is `RIM` larger on each side.
+fn draw_eye(s: App, mut v: ui.View<Msg>, name: str, w: f32, h: f32, radius: f32, rim: Option<ui.Color>) {
+    let e = s.items.eye
+    let white = ui.Color.from_rgb(0xFFFFFF, 1.0)
+    let more = if rim is .Some(color) { draw_rim(mut v, w, h, radius, color); RIM } else { 0.0 }
+    v.stack("camera", ui.Box { w: .Fixed { pt: w + 2.0 * more }, h: .Fixed { pt: h + 2.0 * more }, pad: ui.Insets.all(more) }) { mut v =>
+        // Black until the picture is there; over it this would hide it.
+        let bg = if rim.is_some() && e.shows { ui.Color.clear() } else { ui.Color.from_rgb(0, 1.0) }
+        v.stack("eye", ui.Box { style: v.style(ui.Style { bg: .Some(bg), radius }), w: .Fill, h: .Fill }) { mut v =>
+            if e.no != .None {
+                v.col("none", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, pad: ui.Insets.all(24.0) }) { mut v =>
+                    let why = s.t(if e.no == .NotAllowed { "Vulti is not allowed to use the camera. Allow it in System Settings, then open this again." } else { "No camera found." })
+                    app.look.middle(mut v, "why", why, 14.0, ui.FACE_REGULAR, white)
+                    // As the Swift draws it, in the dark colours.
+                    if e.no == .NotAllowed { say_button(s, mut v, "settings", "Open Camera Settings", .Link, true, app.look.ink(true), .Items { msg: .CameraSettings }) }
+                }
+                return
+            }
+            v.surface_styled("picture", app.host.CAMERA_SLOT, .Fill, .Fill, v.style(ui.Style { radius }))
+            v.describe_name(name)
+            if e.passkey {
+                v.col("over", ui.Box { w: .Fill, align: .Center, pad: ui.Insets.all(14.0) }) { mut v =>
+                    let st = v.style(ui.Style { overlay: true, blocks_input: false, bg: .Some(ui.Color.from_rgb(0, 0.75)), radius: 10.0, pad: ui.Insets.xy(14.0, 10.0) })
+                    v.col("note", ui.Box { style: st, max_w: 440.0 }) { mut v => app.look.middle(mut v, "t", s.t("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti."), app.look.BODY, ui.FACE_REGULAR, white) }
+                }
+            }
+        }
+    }
+}
+
+/// What is round the hole: four strips, and a frame whose inner edge gives it its round corners.
+fn draw_rim(mut v: ui.View<Msg>, w: f32, h: f32, radius: f32, color: ui.Color) {
+    let st = v.style(ui.Style { bg: .Some(color) })
+    let (across, down): (ui.Sizing, ui.Sizing) = (.Fixed { pt: w + 2.0 * RIM }, .Fixed { pt: h })
+    let thin: ui.Sizing = .Fixed { pt: RIM }
+    v.col("strips", ui.Box { w: across }) { mut v =>
+        v.rect("top", ui.Box { style: st, w: across, h: thin })
+        v.row("sides", ui.Box { w: across, h: down }) { mut v =>
+            v.rect("left", ui.Box { style: st, w: thin, h: down })
+            v.spacer("hole", .Fixed { pt: w }, down)
+            v.rect("right", ui.Box { style: st, w: thin, h: down })
+        }
+        v.rect("foot", ui.Box { style: st, w: across, h: thin })
+    }
+    v.rect("frame", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.clear()), border: .Some(color), border_w: RIM, radius: radius + RIM }), w: across, h: .Fixed { pt: h + 2.0 * RIM } })
+}
+
+/// The sheet over a form. Its panel is drawn in pieces round the picture; the form under it is not drawn meanwhile, for it
+/// would lie over the picture too.
+fn draw_scan(s: App, mut v: ui.View<Msg>, what: Scan, c: app.look.Ink) {
+    let (title, under, choose, done) = match what {
+        .Transfer => (s.t("Hold a Google Authenticator export code up to the camera"), s.transfer_so_far(), s.t("Choose a picture"), "Done")
+        .Wifi => (s.t("Hold the Wi-Fi code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
+        _ => (s.t("Hold the site's QR code up to the camera"), s.t("Or choose a picture of it, such as a screenshot."), s.t("Choose image"), "Cancel")
+    }
+    let note = s.items.scan_note.clone()
+    let bad = !note.is_empty() && note != under
+    // 420 by 315, and smaller by the same measure in a smaller window: 32 round the panel, 64 in it.
+    let w = std.num.min(420.0, std.num.max(s.w - 96.0, 160.0))
+    let h = w * 0.75
+    // Under the picture, as the page is.
+    v.rect("scanshade", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0, 0.35)) }), w: .Fill, h: .Fill })
+    v.stack("scan", ui.Box { style: v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.clear()) }), w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 16.0) { mut v =>
+        let side = v.style(ui.Style { bg: .Some(c.surface) })
+        // A line of 1 round it, inside its 32.
+        v.col("panel", ui.Box { style: v.style(ui.Style { radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(1.0) }), w: .Fixed { pt: w + 64.0 } }) { mut v =>
+            v.describe_dialog()
+            v.key(.Escape, ui.Mods {}, .Cancel)
+            v.col("top", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), radii: .Some(ui.CornerRadii.new(11.0, 11.0, 0.0, 0.0)), pad: ui.Insets { left: 31.0, top: 31.0, right: 31.0, bottom: 20.0 - RIM } }), gap: 20.0 }) { mut v =>
+                app.look.middle(mut v, "title", title, app.look.BODY, ui.FACE_SEMIBOLD, c.text)
+                v.describe_heading()
+                app.look.middle(mut v, "under", if bad { note.clone() } else { under }, app.look.BODY, ui.FACE_REGULAR, if bad { c.error } else { c.soft })
+            }
+            v.row("middle", ui.Box {}) { mut v =>
+                v.rect("left", ui.Box { style: side, w: .Fixed { pt: 31.0 - RIM }, h: .Fixed { pt: h + 2.0 * RIM } })
+                v.stack("hole", ui.Box { w: .Fixed { pt: w + 2.0 * RIM }, h: .Fixed { pt: h + 2.0 * RIM } }) { mut v => draw_eye(s, mut v, title, w, h, 12.0, .Some(c.surface)) }
+                v.rect("right", ui.Box { style: side, w: .Fixed { pt: 31.0 - RIM }, h: .Fixed { pt: h + 2.0 * RIM } })
+            }
+            v.col("bottom", ui.Box { style: v.style(ui.Style { bg: .Some(c.surface), radii: .Some(ui.CornerRadii.new(0.0, 0.0, 11.0, 11.0)), pad: ui.Insets { left: 31.0, top: 20.0 - RIM, right: 31.0, bottom: 31.0 } }), align: .Center }) { mut v =>
+                // Side by side where they fit.
+                if w >= 360.0 { v.row("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
+                else { v.col("buttons", ui.Box { gap: 12.0, align: .Center }) { mut v => scan_buttons(s, mut v, what, choose, done, c) } }
+            }
+        }
+    } }
+}
+
+fn scan_buttons(s: App, mut v: ui.View<Msg>, what: Scan, choose: str, done: str, c: app.look.Ink) {
+    app.look.button(mut v, "choose", choose, .Link, !s.items.scanning, c, .Items { msg: .ScanPicture { what } })
+    say_button(s, mut v, "done", done, .Secondary, true, c, .Cancel)
+}

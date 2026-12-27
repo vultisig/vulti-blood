@@ -15,6 +15,12 @@ fn show(kind: str, what: str) needs { app.device.Disk } {
     if !kind.is_empty() { assert app.device.Disk.write("picture/$kind", std.bytes.of_str(what)) }
 }
 
+/// The camera's sheet, which stays up for codes that come one after another, and its picture instead.
+fn by_picture(mut w: app.walk.Walk, form: str, choose: str) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+    if w.s.items.eye.sheet().is_none() { assert w.press(form) == "" }
+    assert w.press(choose) == ""
+}
+
 /// The field of this key in the item form that is open.
 fn field(s: app.App, key: str) -> str {
     let .Item { kind, .. } = s.sheet else { return "" }
@@ -31,16 +37,16 @@ test "a setup code from a picture: into the login's form, with its site and name
         w.send(.Add)
         assert has(seen(mut w), "AXButton Scan QR code") && has(seen(mut w), "AXButton Enter setup key")
         show("", "")
-        assert w.press("Scan QR code") == ""
+        by_picture(mut w, "Scan QR code", "Choose image")
         w.settle()
         assert seen(mut w).contains("No code in that image") && w.s.totp.is_none() && !w.s.items.scanning
         show("code", "https://vulti.example/no-code!")
-        assert w.press("Scan QR code") == ""
+        by_picture(mut w, "Scan QR code", "Choose image")
         w.settle()
         assert seen(mut w).contains("That QR isn't a one-time-code setup code.") && w.s.totp.is_none()
         show("code", "OTPAUTH://totp/Lamp:ada?secret=$ONE&issuer=Lamp")
-        assert w.press("Scan QR code") == ""
-        assert w.s.items.scanning && has(seen(mut w), "AXButton Scan QR code (disabled)")
+        by_picture(mut w, "Scan QR code", "Choose image")
+        assert w.s.items.scanning && has(seen(mut w), "AXButton Choose image (disabled)")
         w.settle()
         let .Some(t) = w.s.totp else { assert false; return }
         assert t.secret == ONE && w.s.fields[app.SITE].value == "Lamp" && w.s.fields[app.USER].value == "ada" && !seen(mut w).contains(ONE)
@@ -49,6 +55,7 @@ test "a setup code from a picture: into the login's form, with its site and name
         w.send(.Add)
         w.s.fields[app.SITE].set("mine.example")
         w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Items { msg: .ScanPicture { what: .Setup } })
         w.settle()
         assert w.s.fields[app.SITE].value == "mine.example" && w.s.fields[app.USER].value == "ada"
         w.s.close()
@@ -63,19 +70,22 @@ test "a picture for a form that is gone, or for another one: nothing is filled, 
         show("code", "otpauth://totp/Lamp:ada?secret=$ONE&issuer=Lamp")
         w.send(.Add)
         w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Items { msg: .ScanPicture { what: .Setup } })
         w.send(.Cancel)
         w.send(.Add)
         w.settle()
         assert w.s.totp.is_none() && w.s.fields[app.SITE].value.is_empty() && !w.s.items.scanning
         // Another sheet over the form meanwhile.
         w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Items { msg: .ScanPicture { what: .Setup } })
         w.send(.ToSetupKey)
         w.settle()
         assert w.s.totp.is_none() && !w.s.items.scanning
         w.send(.Cancel)
         // Not what this form is filled from.
-        for what in [app.Scan.Card, .Id, .Wifi, .Transfer] { w.send(.Items { msg: .Scan { what } }); assert !w.s.items.scanning && w.s.asks.is_empty() }
+        for what in [app.Scan.Card, .Id, .Wifi, .Transfer] { w.send(.Items { msg: .Scan { what } }); w.send(.Items { msg: .ScanPicture { what } }); assert w.s.items.eye.sheet().is_none() &&  !w.s.items.scanning && w.s.asks.is_empty() }
         w.send(.Items { msg: .Scan { what: .Setup } })
+        w.send(.Items { msg: .ScanPicture { what: .Setup } })
         w.send(.Lock)
         w.settle()
         assert !w.s.open.there() && w.s.totp.is_none() && !w.s.items.scanning
@@ -140,15 +150,15 @@ test "a Wi-Fi code: the name, the password and an empty title; an open network c
         w.send(.AddItem { kind: item.WIFI })
         assert seen(mut w).contains("The code another phone shows to share its Wi-Fi, or the one on a router.")
         show("code", "WIFI:T:WPA;S:Lamp net;P:made up words;;")
-        assert w.press("Scan") == ""
+        by_picture(mut w, "Scan", "Choose image")
         w.settle()
         assert field(w.s, "ssid") == "Lamp net" && field(w.s, "password") == "made up words" && seen(mut w).contains("Check the details, then save.") && !seen(mut w).contains("made up words")
         show("code", "https://vulti.example")
-        assert w.press("Scan") == ""
+        by_picture(mut w, "Scan", "Choose image")
         w.settle()
         assert field(w.s, "ssid") == "Lamp net" && seen(mut w).contains("That isn't a Wi-Fi code.")
         show("code", "WIFI:T:nopass;S:Open net;;")
-        assert w.press("Scan") == ""
+        by_picture(mut w, "Scan", "Choose image")
         w.settle()
         assert field(w.s, "ssid") == "Open net" && field(w.s, "password").is_empty()
         w.s.close()
@@ -162,28 +172,28 @@ test "codes from pictures: a link, the same again, then another; and one that is
         let w = app.items_tests.opened()?
         w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
         show("code", "just words")
-        assert w.press("Scan codes") == ""
+        by_picture(mut w, "Scan codes", "Choose a picture")
         w.settle()
         assert seen(mut w).contains("That QR isn't a one-time code.") && w.s.items.codes.codes.is_empty()
         show("code", "otpauth-migration://offline?data=!!")
-        assert w.press("Scan codes") == ""
+        by_picture(mut w, "Scan codes", "Choose a picture")
         w.settle()
         assert seen(mut w).contains("That transfer code can't be read.")
         // Two pictures of a transfer of two, made by hand: see `part`.
         show("code", part(0))
-        assert w.press("Scan codes") == ""
+        by_picture(mut w, "Scan codes", "Choose a picture")
         w.settle()
         assert w.s.items.codes.codes.len() == 1 && w.s.items.codes.plan.len() == 1 && seen(mut w).contains("1 so far — scan the next code")
         // The same picture again gives nothing new, and the second is still wanted.
-        assert w.press("Scan codes") == ""
+        by_picture(mut w, "Scan codes", "Choose a picture")
         w.settle()
         assert w.s.items.codes.codes.len() == 1 && w.s.items.codes.waits()
         show("code", part(1))
-        assert w.press("Scan codes") == ""
+        by_picture(mut w, "Scan codes", "Choose a picture")
         w.settle()
         assert w.s.items.codes.codes.len() == 2 && !w.s.items.codes.waits() && w.s.items.scan_note == "2 read"
         let n = w.s.open.contents.entries.len()
-        assert w.press("Import") == ""
+        assert w.press("Done") == "" && w.press("Import") == ""
         w.settle()
         assert w.s.items.codes.done == .Some(2) && w.s.open.contents.entries.len() == n + 2
         w.s.close()

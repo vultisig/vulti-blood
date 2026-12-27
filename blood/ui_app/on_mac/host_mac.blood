@@ -28,7 +28,7 @@ extern service Clock { priv fn nanoseconds(clock: i32) -> u64 = "clock_gettime_n
 /// `support`: the app's own folder. `temp`: this account's own temporary folder; "" when macOS names none, and then
 /// nothing decrypted is written. `inside`: the bundle's Contents; "" outside one. `library`: ~/Library/Application Support.
 pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move support: str, move library: str, move temp: str, move inside: str): app.host.Host needs {
-    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
+    std.sys.Fs, std.os.Libc, ui_shell.jobs.Entry, ui_shell.wait.Dispatch, ui_shell.cf.Sys, ui_shell.auth.La, ui_shell.camera.Av, ui.MacUnsafeHost, ui_shell.open.Elsewhere, ui_shell.words.Words, ui_shell.words.Calendar, ui_shell.reminder.Notices,
     ui_shell.settings.Sys, ui_shell.login_item.Sm, ui_shell.app.Mac, ui_shell.keychain.Items, Clock
 } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
@@ -52,6 +52,26 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .Has { app } => yes(ui_shell.open.Elsewhere.has(app))
             .Finder { path } => yes(ui_shell.open.Elsewhere.reveal(path))
             .CameraSettings => yes(ui_shell.open.camera_settings())
+            .CameraSees { camera, on } => {
+                let b = std.bytes.Bytes.new()
+                defer b.zeroize()
+                match camera.seen(mut b) {
+                    .Nothing => .No
+                    .PasskeyCode => .Yes
+                    .Code => {
+                        if on { for _ in 0..1000 { if camera.again() { break } } }
+                        try { .Text { text: std.text.from_utf8_slice(b.view_of())?.clone() } } catch { _ => .No }
+                    }
+                }
+            }
+            .CameraView { camera, window } => {
+                let .Some(c) = camera else { return yes(ui.MacUnsafeHost.surface_attach(window, app.host.CAMERA_SLOT, 0) == 1) }
+                let .Some(v) = c.view() else { return .Failed }
+                // The slot keeps it.
+                let there = ui.MacUnsafeHost.surface_attach(window, app.host.CAMERA_SLOT, v.address()) == 1
+                v.drop()
+                yes(there)
+            }
             .SafariSettings { extension } => { ui_shell.open.Elsewhere.safari_settings(extension); .Yes }
             .Ago { at, now } => told(ui_shell.words.ago(at, now))
             .Day { at } => told(ui_shell.words.Words.date(at, .Day))

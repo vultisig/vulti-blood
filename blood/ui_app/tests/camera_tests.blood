@@ -1,0 +1,208 @@
+/// The camera for a code: its sheet over a form, what is read, why there is no picture, and that no camera is left running.
+/// There is nothing behind these cameras: the table says what is held up to them.
+namespace app.camera_tests
+
+const T0: u64 = 1766700000
+const LINK: str = "otpauth://totp/Lamp:ada?secret=JBSWY3DPEHPK3PXP&issuer=Lamp"
+
+fn seen(mut w: app.walk.Walk) -> str { app.screens_tests.seen(mut w) }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+
+fn told(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) -> str {
+    std.sync.Shared.with_mutex<app.host.Table, str>(t, |mut t: app.host.Table| -> str { t.asked.retain { x => x.starts_with("camera") || x.starts_with("left") }; let all = std.text.join(t.asked, ", "); t.asked = []; all })
+}
+fn says(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, move a: ui_shell.jobs.Answer) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.say.push(move a)) }
+fn camera(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>) { says(t, .Camera { camera: ui_shell.camera.no_camera() }) }
+fn held(t: std.sync.Shared<std.sync.Mutex<app.host.Table>>, code: str) { std.sync.Shared.with_mutex<app.host.Table, ()>(t, |mut t: app.host.Table| t.in_view.push(code.clone())) }
+
+test "a setup code held up to the camera: the picture is taken out, the camera ends, and the form has the code" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        app.work(mut w.s)
+        let _ = told(table)
+        w.send(.Add)
+        camera(table)
+        assert w.press("Scan QR code") == ""
+        assert has(seen(mut w), "AXButton Choose image") && seen(mut w).contains("Hold the site's QR code up to the camera")
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera, camera view" && w.s.items.eye.camera.is_some()
+        // A browser's passkey code is not taken; it is said where to scan it, and the camera goes on.
+        held(table, "passkey")
+        app.work(mut w.s)
+        assert seen(mut w).contains("That's a passkey sign-in code.") && w.s.items.eye.camera.is_some() && told(table) == ""
+        held(table, LINK)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera view out, camera stop" && w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty() && w.s.items.eye.last.is_empty()
+        let .Some(t) = w.s.totp else { assert false; return }
+        assert t.issuer == "Lamp" && w.s.fields[app.SITE].value == "Lamp" && w.s.fields[app.USER].value == "ada" && !seen(mut w).contains("JBSWY")
+        w.s.close()
+    }
+}
+
+test "no camera is left running: by Cancel, Escape, Lock, a closed window, and one that comes too late; the form stays as it was" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Add)
+        w.s.fields[app.SITE].set("mine.example")
+        for how in [app.Msg.Cancel, .Escape] {
+            app.work(mut w.s)
+            let _ = told(table)
+            camera(table)
+            w.send(.Items { msg: .Scan { what: .Setup } })
+            for _ in 0..3 { app.work(mut w.s) }
+            w.send(how.clone())
+            assert w.s.polls()
+            for _ in 0..3 { app.work(mut w.s) }
+            assert told(table) == "camera, camera view, camera view out, camera stop"
+            assert (w.s.sheet is .Login { .. }) && w.s.fields[app.SITE].value == "mine.example" && w.s.items.eye.sheet().is_none()
+        }
+        // It comes when its sheet is gone: it never had a view, and ends.
+        w.send(.Items { msg: .Scan { what: .Setup } })
+        app.work(mut w.s)
+        w.send(.Cancel)
+        camera_late(mut w)
+        for _ in 0..3 { app.work(mut w.s) }
+        assert !told(table).contains("camera view,") && w.s.items.eye.camera.is_none() && w.s.items.eye.ending.is_empty()
+        // The window, and the vault, are closed over it.
+        for how in [app.Msg.MainClosed, .Lock] {
+            if !w.s.open.there() { w.s = app.items_tests.opened()?.s }
+            w.s.window = true
+            w.send(.Add)
+            app.work(mut w.s)
+            let _ = told(table)
+            camera(table)
+            w.send(.Items { msg: .Scan { what: .Setup } })
+            for _ in 0..3 { app.work(mut w.s) }
+            w.send(how.clone())
+            // A closed window's camera does not wait for the Lock: a form of the locked home has none.
+            assert (how is .Lock) || w.s.items.eye.sheet().is_none()
+            for _ in 0..3 { app.work(mut w.s) }
+            assert told(table).contains("camera view, camera view out, camera stop") && !w.s.open.there() && w.s.items.eye.camera.is_none() && w.s.items.eye.sheet().is_none()
+        }
+        w.s.close()
+    }
+}
+
+/// The answer of the question that was asked first.
+fn camera_late(mut w: app.walk.Walk) needs { app.host.Host } {
+    app.camera_came(mut w.s, 0, .Camera { camera: ui_shell.camera.no_camera() })
+    assert w.s.items.eye.camera.is_none() && w.s.items.eye.ending.len() == 1
+}
+
+test "transfer codes one after another: the sheet stays, a code held still is taken once, and what is none is said" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.Items { msg: .Ask { sheet: .ImportCodes } })
+        app.work(mut w.s)
+        let _ = told(table)
+        camera(table)
+        assert w.press("Scan codes") == "" && seen(mut w).contains("Point at a code")
+        for code in ["just words", "just words", app.scan_tests.part(0), app.scan_tests.part(0)] { held(table, code) }
+        app.work(mut w.s)
+        app.work(mut w.s)
+        assert seen(mut w).contains("That QR isn't a one-time code.")
+        for _ in 0..3 { app.work(mut w.s) }
+        assert w.s.items.codes.codes.len() == 1 && seen(mut w).contains("1 so far — scan the next code") && w.s.items.eye.camera.is_some()
+        w.s.items.scan_note = "said of a picture"
+        held(table, app.scan_tests.part(0))
+        app.work(mut w.s)
+        assert w.s.items.scan_note == "said of a picture"
+        held(table, app.scan_tests.part(1))
+        app.work(mut w.s)
+        assert w.s.items.codes.codes.len() == 2 && seen(mut w).contains("2 read")
+        assert w.press("Done") == ""
+        for _ in 0..3 { app.work(mut w.s) }
+        assert told(table) == "camera, camera view, camera again, camera again, camera again, camera again, camera again, camera again, camera view out, camera stop"
+        assert w.s.sheet == (app.Sheet.Items { sheet: .ImportCodes }) && w.s.items.codes.plan.len() == 2
+        w.s.close()
+    }
+}
+
+test "why there is no picture: not allowed, with the way to the settings, or no camera; a picture of the code can be chosen all the same" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Told(table), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        w.send(.AddItem { kind: item.WIFI })
+        app.work(mut w.s)
+        says(table, .No)
+        assert w.press("Scan") == "" && seen(mut w).contains("Hold the Wi-Fi code up to the camera")
+        for _ in 0..2 { app.work(mut w.s) }
+        assert seen(mut w).contains("Vulti is not allowed to use the camera.") && has(seen(mut w), "AXButton Choose image") && w.press("Open Camera Settings") == ""
+        w.send(.Cancel)
+        says(table, .Failed)
+        w.send(.Items { msg: .Scan { what: .Wifi } })
+        for _ in 0..2 { app.work(mut w.s) }
+        assert seen(mut w).contains("No camera found.") && !seen(mut w).contains("Open Camera Settings") && w.s.sheet != .None
+        w.s.close()
+    }
+}
+
+test "the camera's sheet lies well in every window, with its picture, without one, and with the passkey note" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { app.files_tests.Person(b.files), std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(T0 + 100) } {
+        let w = app.items_tests.opened()?
+        for (what, form) in [(app.Scan.Setup, 0u8), (.Wifi, 1), (.Transfer, 2)] {
+            match form { 0 => w.send(.Add), 1 => w.send(.AddItem { kind: item.WIFI }), _ => w.send(.Items { msg: .Ask { sheet: .ImportCodes } }) }
+            w.send(.Items { msg: .Scan { what } })
+            for no in [app.NoEye.None, .NotAllowed, .NotFound] { for passkey in [false, true] { for at in app.layout.windows() { for z in app.layout.zooms() {
+                w.s.items.eye.no = no
+                w.s.items.eye.passkey = passkey
+                app.layout.size(mut w, at.0 / z, at.1 / z)
+                let bad = app.layout.wrong(w)
+                if !bad.is_empty() { std.os.print("$form ${at.0} by ${at.1}, zoom $z: $bad")? }
+                assert bad == ""
+            } } } }
+            // VaultViews.swift 1766: 420 by 315, in 32 of the panel.
+            w.s.items.eye.no = .None
+            app.layout.size(mut w, 1000.0, 700.0)
+            let (big, _) = slot(w)
+            assert covers(w) == 1
+            w.s.items.eye.shows = true
+            w.draw()
+            assert covers(w) == 0
+            assert big.w == 420.0 && big.h == 315.0 && big.x > 289.4 && big.x < 290.6
+            app.layout.size(mut w, 460.0, 600.0)
+            let (small, seen_it) = slot(w)
+            assert small.w == 364.0 && small.h == 273.0 && seen_it
+            w.send(.Cancel)
+            w.send(.Cancel)
+        }
+        w.s.close()
+    }
+}
+
+/// Where the Mac puts its view, and whether it shows.
+fn slot(w: app.walk.Walk) -> (ui.Rect, bool) {
+    for p in w.scene.slab.shown.surfaces { if p.slot_id == app.host.CAMERA_SLOT { return (p.rect, p.visible) } }
+    (ui.Rect.zero(), false)
+}
+
+/// How many boxes drawn over the Mac's own views hide the middle of the picture.
+fn covers(w: app.walk.Walk) -> u64 {
+    let (r, _) = slot(w)
+    let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0)
+    let n: u64 = 0
+    let shown = w.scene.slab.shown
+    for i in 0..w.scene.slab.v.decl.len() {
+        let (at, st) = (shown.presented[i], shown.style[i])
+        if !st.overlay || x < at.x || x > at.x + at.w || y < at.y || y > at.y + at.h { continue }
+        if st.bg is .Some(c) { if c != ui.Color.clear() { n += 1 } }
+    }
+    n
+}

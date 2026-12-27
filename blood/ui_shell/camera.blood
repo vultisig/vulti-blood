@@ -275,6 +275,15 @@ pub fn Running.seen(r: Running, mut into: std.bytes.Bytes) -> Seen needs { ui_sh
     let _ = s.pass()
     out
 }
+/// The next code: one is told, and then no more is looked for until this. A frame that is being looked at just now has the box
+/// for a moment; false: ask again.
+pub fn Running.again(r: Running) -> bool {
+    let .Some(k) = std.hot.try_box_take<Look>(r.box) else { return false }
+    std.mem.volatile_zero(mut k.text)
+    k.len = 0
+    let _ = std.hot.try_box_put<Look>(r.box, move k)
+    true
+}
 /// `Scan.preview_view`, on the main thread; none if it could not be made.
 pub fn Running.view(r: Running) -> Option<ui_shell.cf.Own> needs { Av, ui_shell.cf.Sys } {
     let s = r.claim()

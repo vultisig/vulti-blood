@@ -8,25 +8,25 @@
 | Section | Rows | Built | In part | Not begun | |
 |---|---|---|---|---|---|
 | Passwords and generator | 72-74 | 3 | 0 | 0 |
-| One-time codes | 75-85 | 9 | 2 | 0 |
+| One-time codes | 75-85 | 11 | 0 | 0 |
 | Passkeys | 86-88 | 3 | 0 | 0 | 86 and 87 are group D's and `shell`'s, in the AutoFill extension |
-| Cards, IDs, Wi-Fi, secrets | 89-98 | 9 | 1 | 0 |
-| Files, pictures, notes | 99-111 | 5 | 6 | 2 | 107-110, in part, are group D's |
+| Cards, IDs, Wi-Fi, secrets | 89-98 | 10 | 0 | 0 |
+| Files, pictures, notes | 99-111 | 6 | 5 | 2 | 107-110, in part, are group D's |
 | Folders | 112-114 | 2 | 1 | 0 |
 | Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
 | Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **35** | **11** | **2** | not begun: 104, 111 |
+| **All** | **48** | **39** | **7** | **2** | not begun: 104, 111 |
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
-Of the 35, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
+Of the 39, group D and `shell` built three (86, 87, 211). 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
 
 ## What was run
 
 | | |
 |---|---|
-| Our tests | 86 of 86: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 16, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 2, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7 |
+| Our tests | 93 of 93: `tests/items_model_tests.blood` 11, `tests/items_tests.blood` 15, `tests/files_tests.blood` 17, `tests/import_codes_tests.blood` 5, `tests/scan_tests.blood` 7, `tests/photos_tests.blood` 5, `tests/activity_tests.blood` 3, `tests/add_code_tests.blood` 4, `tests/pictures_tests.blood` 5, `tests/pieces_tests.blood` 9, `tests/asks_tests.blood` 7, `tests/camera_tests.blood` 5 |
 | All fast tests of the app | all, by `push.sh`, on what was pushed |
-| Broken copies, `tests/items_broken.sh` | 142 of 142 caught, on toolkits `969c6db7` and `d494b014`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
+| Broken copies, `tests/items_broken.sh` | 155 of 155 caught, each when it was written, on toolkits `969c6db7`, `d494b014` and `1d917b63`. One was dropped earlier: a sheet too wide for the window, which the shared sheet now prevents by itself |
 | `words.py` | none of ours is in no table |
 
 Three broken copies of the items were missed at first; the tests now look for what they break.
@@ -40,7 +40,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 89 | `ItemForm` 93-615 | built; the network is told by the number unless chosen, "—" is none |
 | 90, 92 | `scan`, `read` and what they fill in 476-539, CardScan.swift, ItemScan.swift 54-109 | built, on a stand-in for the panel and for what the Mac reads in a photo: the number, name and expiry of a card; an ID by its barcode, its lines for machines or its print. The photo is kept with the item (98) |
 | 91 | `dateRow` 404-441 | built with a STAND-IN for the Mac's date field: typed, or turned by day, month and year; it begins at today |
-| 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | **in part:** from a chosen picture of the code; not with the camera |
+| 93 | `WifiScanSheet` 620-669, `scannedWifi` 541-552 | built: held up to the camera, or from a chosen picture (see the next section) |
 | 94 | `WifiQRSheet` 956-981 | built. A reader is told the network's name, never the code |
 | 95 | tabs 289-308, "Reveal to edit" 376 | built; SSH key as a third tab. Making an SSH key in the Mac or for two devices is group D's |
 | 96 | `ItemDetail` 687-833, `ItemValueRow` 897-952, card numbers 889-895 | built: numbers in groups, dates as they are read, unknown fields masked |
@@ -54,7 +54,13 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 
 ## Codes from a picture (76, 84), VaultViews.swift 1385-1420 and ImportViews.swift 256-340
 
-- **Both in part:** a site's setup code, and Google Authenticator's transfer codes one picture after another, are read from a chosen picture. The camera's view is not joined, so the button opens the panel at once instead of the Swift's sheet.
+- **Built, with the camera's sheet** (`screens/camera.blood`; QRScanner.swift, `TotpScanSheet` VaultViews.swift 1740-1796, `CodeScanSheet` ImportViews.swift 261-330, and `WifiScanSheet` for row 93): the picture 420 by 315, smaller by the same measure in a
+  smaller window; "Choose image" beside it; "not allowed" with the way to the settings, "No camera found.", and the note over a passkey sign-in code. Tested with cameras that have nothing behind them, compiled for the Mac, **never run with a camera.**
+- No camera is left running: Cancel, Esc, Lock, a closed window, a form that is gone, and one that comes after its sheet was closed. Its view is taken out of the window first.
+- **Transfer codes go on one after another**; a code held still is taken once. The Swift's reader stops at the first (`delivered` in QRScanner.swift is never set back), so on the Mac its sheet reads one code for each opening.
+- STAND-IN: the toolkit draws whatever is `overlay` over the Mac's own views, so a sheet would cover the picture. Its panel is drawn in pieces round a hole, and the form under it is not drawn meanwhile (in the Swift it is seen, dimmed).
+- "No code in that image" is said in the sheet, in red; in the Swift it is an alert over it.
+- For other pages: a case of `app.For`, `eye_open` and `eye_close`, `draw_eye`, a line in `eye_code`.
 - A setup code fills an empty site and username, as in the Swift; the typed setup key now does that too.
 - A picture that comes after its form was closed, or for another form, fills nothing.
 
@@ -93,7 +99,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 | 99 | the + menu VaultViews.swift 133-157, `FileForm` 11-87, `VaultFiles.seal` in BlobStore.swift | built, on a stand-in for the panel. Sealed beside the window, into the folder that is open |
 | 100 | `pickedFile`, AppModel.swift 2475-2497 | built: 16 MB is taken, one byte more is not read and is told |
 | 101 | `FileDetail` 89-205, `FilePeek` 207-317, `preview` and `clearPreviews` AppModel.swift 3119-3139 | built: Export, Open in Quick Look, and the preview of a text, an image or a PDF's first page |
-| 102 | 129-136, `isHere` AppModel.swift 3103 | **in part:** the page says so and offers nothing; it changes once the file is here. Files do not come over the link yet |
+| 102 | 129-136, `isHere` AppModel.swift 3103 | built: the page says "Not on this device yet" and offers nothing; when the file comes from another device it changes by itself |
 | 103 | `FileForm` 11-87, `edited` in BlobStore.swift, Delete 144-170 | built: the label and the notes change and nothing else; a deleted file's blob leaves this device (VaultOps.swift 106) |
 | 105 | + menu, `PhotoSources`, `addPhotos` AppModel.swift 2885-2915 | **in part:** a file and Choose from Photos (one opens the form, several are saved at once). Not yet: Continuity Camera |
 | 106 | `PhotoGallery`, PhotoViews.swift 441-560 | built: arrows, Left, Right, Esc, "Front" and "Back" of two |
@@ -144,8 +150,9 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - The page shows the last 100 events, the core's lines and a member's asks (LoginAsks.swift 644-656), each with its device and time.
 - **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
   device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). It is kept only when the events or an entry it shows changed; then a save takes 1 ms longer (12 against 11, 300 logins).
-- **In part:** not written yet, for want of their screens or in other groups: a locked add or edit, a code given while locked, a device added, "Decoy now shows N logins"; `app.lockbox.record` and `app.shares.note` are there for them.
-  The locked home does not yet put a login first that was copied since the lock. Times are in UTC until the system's time zone is joined.
+- A device added is noted, on the device that adds and on the others.
+- **In part:** two events are not written: "Decoy now shows N logins" waits for the decoy's switch (138, 139), a device's keys made anew for the pinning after an unlock, which is not there.
+- The locked home puts the login first that was used last since the lock. Each event has its day and time as the system says them, UTC where it says nothing.
 
 ## Passwords (72-74), VaultViews.swift 1240-1500
 
@@ -169,7 +176,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 |---|---|---|
 | Open a link in the notes | 109, 69 | `system` |
 | Right-click menu; a drag inside the window; a drop on it | 104, 111, 114 | `system` |
-| Camera view | 76, 84, 93 | `shell` |
+| A `View.surface` inside an overlay (`SurfacePlacement.overlay`, which the Mac host does not read) | 76, 84, 93 | the toolkit |
 | An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
 | Continuity Camera | 105, 110 | `shell` |
 | The text view for notes, in a slot | 107-110 | `system` |

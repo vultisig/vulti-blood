@@ -994,6 +994,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         // The main window closes: it locks, and the app goes on only for the SSH agent (VultiMacApp.swift:42, 129).
         .MainClosed => {
             s.window = false
+            eye_close(mut s)
             if s.open.there() { s.todo.push(.Lock) }
             if !app.system.stays(s) { c.quit() }
         }
@@ -1065,6 +1066,7 @@ fn App.up(mut s: App) {
 }
 
 fn cancel(mut s: App) {
+    if s.items.eye.sheet().is_some() { eye_close(mut s); return }
     s.items.unread = 0
     if s.sheet == .SetupKey {
         s.typed[KEY].wipe()

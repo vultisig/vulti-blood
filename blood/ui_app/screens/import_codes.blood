@@ -244,7 +244,7 @@ fn draw_import_codes(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             app.look.wrap(mut v, "hint", s.t("Scan Google Authenticator's export codes (its Transfer accounts screen), one after another. Or choose an Aegis or 2FAS export, or a text file of otpauth:// links. An encrypted backup can't be read — export again without a password."), app.look.SMALL, c.soft)
         } else {
             // The next picture of a transfer (`CodeScanSheet` stays open for it).
-            if d.waits() || s.items.scanning { scan_row(s, mut v, .Transfer, "", c) }
+            if d.waits() { scan_row(s, mut v, .Transfer, "", c) }
             v.scroll("codes", ui.Box { h: .Fixed { pt: std.num.max(std.num.min(s.h - 280.0, 380.0), 120.0) }, gap: 12.0 }) { mut v =>
                 if d.codes.is_empty() && !d.busy { app.look.section(mut v, "none", "", c) { mut v => app.look.wrap(mut v, "t", s.t("No time-based codes were found."), app.look.BODY, c.text) } }
                 for i in 0..std.num.min(d.codes.len(), CODES_MOST) { code_place(s, mut v, i, wide - 40.0, c) }

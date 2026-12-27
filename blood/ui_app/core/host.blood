@@ -19,6 +19,11 @@ pub enum Now {
     Has { app: str }
     Finder { path: str }
     CameraSettings
+    /// The code the running camera has seen: Text (SECRET), once; Yes: a passkey sign-in code, once; No. `on`: it looks for
+    /// the next one then.
+    CameraSees { camera: ui_shell.camera.Running, on: bool }
+    /// Its picture into the window's slot `CAMERA_SLOT` (`ui.Window.host_handle`), or out of it again: before `CameraStop`.
+    CameraView { camera: Option<ui_shell.camera.Running>, window: u64 }
     SafariSettings { extension: str }
     /// "3 minutes ago"; a day; a day with its time; "4 MB"; "1,234": as the system says them.
     Ago { at: i64, now: i64 }
@@ -58,6 +63,9 @@ pub enum Now {
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
 }
+
+/// The `View.surface` in which the camera's picture lies.
+pub const CAMERA_SLOT: u32 = 7
 
 /// `Failed`: the system did not answer, which is not No. What protects something refuses then (`app.throttle`).
 pub enum Said { Yes, No, Failed, Text { text: str } }
@@ -126,7 +134,12 @@ pub layer Told(table: std.sync.Shared<std.sync.Mutex<Table>>): Host {
     }
     fn end(move a: ui_shell.jobs.Answer) { plain(move a) }
     /// Yes to everything, but that the breach check was turned on: it would ask for more than a test does.
-    fn now(ask: Now) -> Said { if ask is .Flag { key } { if key == "breachCheck" { return .No } }; .Yes }
+    fn now(ask: Now) -> Said {
+        if ask is .Flag { key } { if key == "breachCheck" { return .No } }
+        if ask is .CameraView { camera, .. } { let on = camera.is_some(); std.sync.Shared.with_mutex<Table, ()>(table, |mut t: Table| t.asked.push(if on { "camera view" } else { "camera view out" })) }
+        if ask is .CameraSees { on, .. } { return in_view(table, on) }
+        .Yes
+    }
 }
 
 /// What was asked, and what is answered.
@@ -137,6 +150,17 @@ pub struct Table {
     last: u64 = 0
     /// The names of what was asked, never what it had in it.
     asked: Vec<str> = []
+    /// The codes held up to the camera, one after another; "passkey" for a passkey sign-in code.
+    in_view: Vec<str> = []
+}
+
+fn in_view(table: std.sync.Shared<std.sync.Mutex<Table>>, on: bool) -> Said {
+    std.sync.Shared.with_mutex<Table, Said>(table, |mut t: Table| -> Said {
+        if t.in_view.is_empty() { return .No }
+        let x = try { t.in_view.remove(0)? } catch { _ => return .No }
+        if on { t.asked.push("camera again") }
+        if x == "passkey" { .Yes } else { .Text { text: x } }
+    })
 }
 pub fn Table.new() -> Table { Table {} }
 
@@ -172,7 +196,8 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
         match ask {
             .Site { url } => if url.starts_with("https://") || url.starts_with("http://") { .Yes } else { .No }
             .Mail { url } => if url.lower().starts_with("mailto:") { .Yes } else { .No }
-            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } => .Yes
+            .SiteIn { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } | .CameraView { .. } => .Yes
+            .CameraSees { on, .. } => in_view(table, on)
             .Has { .. } => .No
             .LookCopy { name, bytes } => if app.looks.put(root, name, bytes) is .Some(path) { .Text { text: path } } else { .No }
             .LookGone => if app.looks.clear(root) { .Yes } else { .No }

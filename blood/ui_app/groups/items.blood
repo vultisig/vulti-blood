@@ -75,6 +75,9 @@ pub enum Msg {
     LinkTo { id: str }
     LinkNew
     Scan { what: app.Scan }
+    /// "Choose image" on the camera's sheet, and Open Camera Settings.
+    ScanPicture { what: app.Scan }
+    CameraSettings
     DropPhoto { at: u64 }
     ShowCode { share: bool }
     CloseCode
@@ -171,6 +174,9 @@ pub enum Do {
     ShowCode { share: bool }
     CloseCode
     CodePicked
+    CameraSettings
+    /// The camera is to be ended, or its next code looked for.
+    Eye
     ShareMember
     CloseMember
     AskOwner
@@ -222,6 +228,8 @@ pub struct State {
     scanning: bool = false
     scan_note: str = ""
     scan_turn: u64 = 0
+    /// The camera (screens/camera.blood). It outlives a Lock until it has ended.
+    eye: app.Eye = app.Eye {}
     /// The form's new photos, as they were taken; the stored ones taken off; those sealed for a save. SECRET.
     photos: Vec<Vec<u8>> = []
     /// What each new one's tile is kept under, and how many there have been.
@@ -305,7 +313,7 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         _ => ()
     }
     // On the locked home: its forms, and what opens one (screens/locked_forms.blood).
-    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
+    if !s.open.there() && !(s.form_locked() && ((msg is .Tab { .. }) || (msg is .Date { .. }) || (msg is .Turn { .. }) || (msg is .NoDate { .. }) || (msg is .Scan { .. }) || (msg is .ScanPicture { .. }) || (msg is .CameraSettings) || (msg is .DropPhoto { .. }) || (msg is .Name { .. }) || msg is .Go)) && !(msg is .PickFile) && !(msg is .Over { .. } || msg is .Dropped { .. }) { return }
     match move msg {
         .Files { on } => { s.items.files = on; s.fields[app.SEARCH].set(""); s.anew() }
         .Folder { path } => if path.is_empty() || s.items.tree.all.contains(path) { s.items.folder = path; s.fill() },
@@ -339,7 +347,9 @@ pub fn on(mut s: app.App, move msg: Msg, mut c: ui.Cmds<app.Msg>) {
         .Export => app.export_file(mut s),
         .LinkTo { id } => if s.sheet == (app.Sheet.Items { sheet: .AddCode }) { s.todo.push(.Items { work: .LinkTo { id } }) },
         .LinkNew => app.link_new(mut s),
-        .Scan { what } => app.scan(mut s, what),
+        .Scan { what } => if what == .Card || what == .Id { app.scan(mut s, what) } else { app.scan_open(mut s, what) },
+        .ScanPicture { what } => if s.items.eye.scans(what) { app.scan(mut s, what) },
+        .CameraSettings => if s.items.eye.no == .NotAllowed { s.todo.push(.Items { work: .CameraSettings }) },
         .DropPhoto { at } => app.drop_photo(mut s, at),
         .Gallery { at } => app.open_gallery(mut s, at),
         .Step { forth } => app.step_gallery(mut s, forth),
@@ -378,6 +388,9 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
         .CloseCode => app.close_code(mut s),
         .SayTimes => app.say_times(mut s),
         .CodePicked => app.code_picked(mut s),
+        .CameraSettings => { let _ = app.host.Host.now(.CameraSettings) }
+        // `App.hear` of this turn does it.
+        .Eye => (),
         .ShareMember => app.send_member_code(mut s),
         .CloseMember => app.close_member_ask(mut s),
         .AskOwner => app.ask_owner(mut s),
@@ -560,6 +573,7 @@ pub fn copied_found(mut s: app.App) {
 
 /// A sheet closed, by Cancel or done: what was typed in ours goes.
 pub fn close_form(mut s: app.App) {
+    app.eye_close(mut s)
     app.empty(mut s.items.name)
     s.items.taken = false
     s.items.kind_type = ""
@@ -612,12 +626,14 @@ pub fn close(mut s: app.App) {
     app.drop_code(mut s.items.link_waits)
     s.items.note.wipe()
     app.leave_file(mut s)
+    app.eye_close(mut s)
+    let eye = move std.mem.replace(mut s.items.eye, app.Eye {})
     // Whatever is still asked is of a vault that is gone.
     let turn = s.items.scan_turn + 1
     // What waits for a vault still does.
     let drops = move std.mem.replace(mut s.items.drops, app.Drops {})
     let day = s.items.day_size
-    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn }
+    s.items = State { drops: move drops, day_size: day, photos_made: made, split: move split, asked: move asked, asks: move asks, member, aside, pictures: app.Pictures { gone: move gone }, scan_turn: turn, eye: move eye }
 }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) {
@@ -667,11 +683,13 @@ pub enum Wanted {
     NotePicture { step: u8 }
     Photos
     Plain
+    /// The camera, or why there is none.
+    Camera { turn: u64 }
 }
 
 /// The answer to it. Its bytes are this function's to wipe.
 pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    match w { .Nothing => app.host.wipe(move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
+    match w { .Nothing => app.host.wipe(move a), .Camera { turn } => app.camera_came(mut s, turn, move a), .File => app.file_picked(mut s, move a)?, .Saved => app.file_out(mut s, move a)?, .Looked => app.looked(mut s, move a)?, .Codes => app.codes_picked(mut s, move a)?, .Picture { what, turn } => app.picture_chosen(mut s, what, turn, move a), .Scanned { what, turn } => app.scanned(mut s, what, turn, move a), .Kept { turn } => app.photo_kept(mut s, turn, move a)?, .NotePicture { step } => app.note_picture_came(mut s, step, move a)?, .Drawn { key, kind } => app.picture_made(mut s, move key, kind, move a), .Photos => app.photos_picked(mut s, move a)?, .Plain => app.photo_plain(mut s, move a)? }
 }
 
 // What the main window gives each group (main.blood): each turn, and where the system tells something.
@@ -692,6 +710,7 @@ pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>
 /// After the turn's work, with the window itself: pictures go in here.
 pub fn window(mut s: app.App, mut w: ui.Window) needs { ui.WindowHost } {
     if s.items.day_size.is_none() { s.items.day_size = .Some(ui.date_field_size()) }
+    s.items.eye.window = w.host_handle()
     for id in app.pictures_gone(mut s) { w.release_image(id) }
     loop {
         let .Some(f) = move app.next_picture(mut s) else { return }

@@ -1,8 +1,7 @@
 // What is read out of a chosen picture into a form: a site's setup code, Google
 // Authenticator's transfer codes, a Wi-Fi code, a card, an ID (TotpScanSheet,
 // CodeScanSheet, WifiScanSheet, and `ItemForm.scan` in ItemViews.swift 476-552).
-// STAND-IN: the Swift's sheets show the camera above "Choose image". The camera's view
-// is the shell's and not joined, so the button asks for the picture at once.
+// A code is held up to the camera or chosen as a picture (screens/camera.blood); of a card and an ID it is a picture alone.
 namespace app
 
 @derive(Copy, Eq) pub enum Scan { Setup, Transfer, Wifi, Card, Id }
@@ -69,7 +68,7 @@ fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) need
             defer b.zeroize()
             let t = std.text.from_utf8_slice(b) ?? ""
             defer std.text.zeroize(mut t)
-            match what { .Setup => setup_scanned(mut s, t), .Transfer => transfer_scanned(mut s, t), .Wifi => wifi_scanned(mut s, t), _ => () }
+            code_scanned(mut s, what, t)
         }
         .Read { read } => {
             let r = move read
@@ -78,6 +77,13 @@ fn scanned(mut s: App, what: Scan, turn: u64, move a: ui_shell.jobs.Answer) need
         }
         x => { app.host.wipe(move x); s.unread(what) }
     }
+}
+
+/// The text of a code, from the camera or a picture. The sheet for it closes, but the one of transfer codes, which are
+/// scanned one after another.
+fn code_scanned(mut s: App, what: Scan, text: str) {
+    if what != .Transfer { eye_close(mut s) }
+    match what { .Setup => setup_scanned(mut s, text), .Transfer => transfer_scanned(mut s, text), .Wifi => wifi_scanned(mut s, text), _ => () }
 }
 
 /// Puts `value` in the field `key` of the item's form.
@@ -221,9 +227,15 @@ fn transfer_scanned(mut s: App, text: str) {
         if !there { s.items.codes.codes.push(f.clone()) }
     }
     wipe_codes(mut fresh)
-    let n = "${s.items.codes.codes.len()}"
-    s.items.scan_note = s.words.with(if s.items.codes.waits() { "{0} so far — scan the next code" } else { "{0} read" }, [n])
+    s.items.scan_note = s.transfer_so_far()
     find_places(mut s, false)
+}
+
+/// `CodeScanSheet.status`.
+fn App.transfer_so_far(s: App) -> str {
+    let n = s.items.codes.codes.len()
+    if n == 0 { return s.t("Point at a code") }
+    s.words.with(if s.items.codes.waits() { "{0} so far — scan the next code" } else { "{0} read" }, ["$n"])
 }
 
 fn same_code(a: vault.entry.Totp, b: vault.entry.Totp) -> bool {

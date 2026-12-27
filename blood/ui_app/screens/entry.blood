@@ -140,6 +140,7 @@ fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, face: app.look.Face, on: 
 }
 
 fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    if s.items.eye.sheet() is .Some(what) { draw_scan(s, mut v, what, c); return }
     match s.sheet {
         .None => (),
         .Items { sheet } => app.items.draw_sheet(s, mut v, sheet, c),

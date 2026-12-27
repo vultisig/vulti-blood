@@ -5,3 +5,19 @@ pub fn no_camera() -> Running {
     let none = ui_shell.cf.nothing()
     Running { session: none, output: none, delegate: none, box: 0, frames: ui_shell.wait.no_queue(), came: ui_shell.wait.no_signal(), noted: ui_shell.wait.no_signal() }
 }
+
+test "after a code no more is looked for until it is asked for again, and the code before is wiped" {
+    let k = Look { text: [0; 8192], len: 3, passkey: false, last: 0.0, came: ui_shell.wait.no_signal(), noted: ui_shell.wait.no_signal(), bell: .None }
+    for i in 0..3 { k.text[i] = 65 }
+    let box = std.hot.box_new_shared<Look>(move k)
+    let r = Running { box, ..no_camera() }
+    assert r.again()
+    let (len, first) = std.hot.with_box<Look, (u64, u8)>(box) { l => (l.len, l.text[0]) }
+    assert len == 0 && first == 0
+    // The frame that has the box just now.
+    let .Some(taken) = std.hot.try_box_take<Look>(box) else { assert false; return }
+    assert !r.again()
+    let _ = std.hot.try_box_put<Look>(box, move taken)
+    assert r.again()
+    let _ = std.hot.try_box_drop<Look>(box)
+}
