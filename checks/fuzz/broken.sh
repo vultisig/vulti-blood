@@ -1,7 +1,7 @@
 #!/bin/bash
 # Shows that the fuzzer can fail: each line of broken.txt is put into a copy of Blood's library, and its target must stop.
-#   broken.sh core|net|app SEEDS [seconds]     ONLY="3 4" for some lines alone. SEEDS: a corpus as seeds.py writes it. Prints when each was found: among the seeds, or after how many inputs.
-# net: net/broken.txt, and Blood 0.0.23 on the path. A target `twin:name` is asked beside the original in Go, and wants FZ_TWIN (net/build.sh).
+#   broken.sh core|net|app|pkg SEEDS [seconds]     ONLY="3 4" for some lines alone. SEEDS: a corpus as seeds.py writes it. Prints when each was found: among the seeds, or after how many inputs.
+# net, pkg: Blood 0.0.23 on the path. The lines are in <program>/broken.txt, the core's beside this file. A target `twin:name` is asked beside the original in Go, and wants FZ_TWIN (net/build.sh).
 set -u
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd); p=$1 seeds=$(cd "$2" && pwd); secs=${3:-60}; n=0 tried=0 good=0; at=$here; [ "$p" = core ] || at=$here/$p
 [ "$p" != core ] || export BLOOD_CACHE_DIR=${BLOOD_CACHE_DIR:-$root/target/fuzz/blood-cache}

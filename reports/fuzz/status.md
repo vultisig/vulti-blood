@@ -13,6 +13,7 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 |---|---|---|
 | the core beside the Rust | **14 of 14** | 13 already among the seeds, one by search after 254 inputs |
 | the browser's messages | **1 of 2** | by search after 289,000 inputs; missed in 25 s: a rule broken for hosts of just seven letters |
+| the QR reader | **3 of 3** | by search, each in under 3,100 inputs; one was missed until the harness asked that a damaged code be mended |
 | the network packages | **7 of 8** | 3 among the seeds (one is a parser that never ends), 4 by search, each in under 2,500 inputs |
 
 - **The one missed:** a length no longer checked in a DNS record (NSEC). Blood then takes a packet it should refuse and nothing traps, so only an original beside it would show it, and DNS has none here.
@@ -73,6 +74,9 @@ Planted faults, one at a time (`checks/fuzz/broken.txt`, `net/broken.txt`, by `b
 - **Large inputs** (`checks/fuzz/big.py`, up to 1 MiB, 460 of the kinds that make readers slow; not yet for `quick`, `record`, `backup`, `ssh`): the slowest were tried at several sizes, and none grows faster than its length where an app can reach it.
   `relaymap.Fetch` does (900 KB of one-byte chunks at once: 4.7 s), but its caller hands it 16 KB at a time. A CSV of commas alone takes Blood 28 times the Rust's time, 0.29 s a MB; files of logins take less than the Rust's.
 
+- **The QR and barcode reader** (`pkg_zxing`) beside ZXing 3.5.3 (`pkg/compare.sh`, with `checks/packages/zxing`'s own reader): 1,165 pictures the fuzzer made, each by all six of the app's calls: 6,990 answers, all the same. The one
+  thing that stopped it, a clean code the port draws and does not read, the original does not read either. No picture held a licence's code (PDF417): that way is only fuzzed from its codewords on.
+
 ## Looser than the original
 
 Only `blood/net`, beside Go. The compared text of what both take is the same but for the first two.
@@ -93,6 +97,6 @@ Addresses, STUN and disco: no difference. `NO_PROXY`'s rules: none.
 - Pictures with a key in them (`picture_key`), emergency keys (slow by design), unlock pieces, vault slots, what a locked device seals into the activity box.
 - DNS, DERP, WireGuard, TCP and TLS beside an original: `checks/net/*` do that on inputs of their own, not on this corpus.
 - TLS after a finished handshake, and with X25519MLKEM768; the TLS server, which no app uses.
-- `pkg_ocr`; iroh in Blood, which is being written.
+- The card reader with a hostile photo or model, only its parts between the networks; PDF417 in a picture; iroh in Blood, which is being written.
 - arm64, macOS, the fork's compiler, the built-in back end: this is upstream's 0.0.22 and 0.0.23 with clang on x86-64 alone.
 - Time as a side channel: other sessions'.

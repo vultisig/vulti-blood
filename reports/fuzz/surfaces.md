@@ -58,6 +58,8 @@
 | Web addresses, site rules, the public suffix list's lookup | `blood/sites`, `psl`, `login_page` | **Rust** |
 | Backup: preamble, header, sealed contents, files | `blood/actlog`, `blob` | **Rust** |
 | Emergency key: typed text, and hidden in a picture | `blood/emergency`, `picture_key` | **Rust** |
+| QR codes and licences' barcodes in a camera's picture (Android, desktop) | `blood/pkg_zxing` | ZXing 3.5.3 |
+| A photo of a card (Android) | `blood/pkg_ocr` | ONNX Runtime |
 | Pictures and QR codes themselves (PNG, JPEG, HEIC, video) | **no Blood on Apple**: ImageIO and Vision. Linux and Windows: to be seen | |
 
 ## 6. Our own files
@@ -74,4 +76,4 @@ Somebody who can write them has the disk; a damaged one must not crash the app.
 
 `blood/sjson` (JSON; the Rust is serde_json) and Blood's own `std`: base64, hex, inflate, UTF-8, CBOR.
 
-`blood/pkg_ocr` (the Android card reader) takes a photo and a model from the app itself. Other `blood/pkg_*` get a row when they come. **Not Blood:** the apps' Swift and Kotlin, the system's HTTP and picture readers. iroh in Blood is being written (decision 64): it gets rows of rank 1 and 2 when it is there.
+The card reader's models come from the app itself. More `blood/pkg_*` get a row when they come. **Not Blood:** the apps' Swift and Kotlin, the system's HTTP and picture readers. iroh in Blood is being written (decision 64): it gets rows of rank 1 and 2 when it is there.
