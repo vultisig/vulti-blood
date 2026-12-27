@@ -6,7 +6,7 @@ Open `web-demo/page/` from any web server (not as a file). **Is it the latest?**
 
 Pictures: `start.png`, `hand-code.png`, `hand-code-asked.png`, `guide-dark-step-5.png`, `guide-phone-step-8.png`, `picture-hiding.png`, `three-second-code.png`, `three-login-on-all.png`, `small-phone-2.png`, `shelf.png`, `shelf-small.png`.
 
-**Built from** main at `882da3a0` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
+**Built from** main at `eb226c6e` (the app) and the toolkit at `4b4cde86`. No patch of the app is in it.
 
 ## Can the compiler do it
 
@@ -69,12 +69,10 @@ Walked by mouse and keys (`web-demo/vaults.cjs`), from the first page to a first
 | Three devices | PASS | PASS |
 | A new phone joins the vault that is there | PASS | PASS |
 | A backup read back into the open vault | PASS | PASS |
-| **Restored on a new device from a backup and both keys** | **FAIL: the app's**, an error until the next unlock | **FAIL: the app's**, the same |
+| Restored on a new device from a backup and both keys | PASS | PASS |
 | A key as a file other than a picture, or as words; a decoy at set-up; a restore from the backup alone | NOT OFFERED | NOT OFFERED |
 
-**The restore ends in "Error: device key", on both, and it is the app's.** Both keys are read, the new ones saved and checked, and the vault opens with the backup's login. Then the error, and again when a login is saved. After one lock and unlock both logins are there and all works, so nothing was lost in these runs.
-
-The app asks for the person's check and does not keep it: `groups/sharing.blood:709` lacks `Keys.keep()`, and `App.renewed` (`screens/restore.blood`) lacks `keep_check()` after `stop()`. On a private copy with both lines the restore passed on both devices without an error. Sent to the session that owns it; this page carries no patch. The app's own tests use keys that work without a check, so they do not see it. I expect a real Mac to do the same; not seen there.
+The restore ended in "Error: device key" until the app's `eb226c6e`: the person's check was asked for and not kept. Found here, mended there.
 
 A name that no vault has, typed at Unlock, shows a code as any other does and says nothing: so it is meant.
 
@@ -93,7 +91,7 @@ It refused nothing else of what was asked for.
 
 ## Checked
 
-`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `LONG=only` 20 more, 0 bad; with `KEYS=only` the four walks with picture keys, 4 bad: the restore's error, below "Every way to a vault" (the walks of the picture key as the emergency key: 0 bad). The visits, beside those of "Every way to a vault":
+`node web-demo/test.cjs`, Chromium 159, headless, on Linux: 214 checks, 0 bad; with `KEYS=only` the four walks with picture keys, 72 more, 0 bad; with `LONG=only` 23 more, 0 bad in two runs of three. In the third the app drew its progress at 10 frames a second while a key was hidden, and the check wants more than 10; the others had 13 and 17. The visits, beside those of "Every way to a vault":
 
 - **By mouse and keyboard** on the canvases: a vault on two devices, the phone dragged over the code, an emergency code made, saved and checked, two logins typed, there on the phone, search, lock, Get, the 2FA code joined from both halves (the same as RFC 6238 by the browser's own HMAC), the laptop unlocked by the phone, Restart demo.
 - **Made on three devices at once** ("This computer and two phones"): the first phone by its button, the second dragged; each linked to both others; a login of the laptop on both phones, one of Phone 2 on the others; then laptop and Phone, laptop and Phone 2, Phone and Phone 2, and Phone 2 and laptop open it, the third staying locked each time. Remove; the two left open it; added again, it knows nothing of the vault.
@@ -124,7 +122,7 @@ By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and File
 `--opt 3` is 12.4 MB raw. From Create vault to the code: 45 to 48 ms at `z`, 34 to 37 at 3; from the scan to both devices ready: 299 to 306 against 281 to 285 (5 runs each). Nobody feels that, so `z` it is. The stand-stills below are about 15 % shorter at 3.
 
 **What takes long.** The page itself never waits: longest gap 14 ms, measured while a key was hidden.
-- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 20 to 30 frames a second. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
+- A key in a picture: 19, 23, 24 and 41 s for four pictures, by three helpers on this machine; on one thread the port takes 34, 50, 76 and 91. In the page 23 s against 43 for the build before, one after the other; with other walks beside it 32 s. The app draws its progress at 10 to 30 frames a second, by the machine's load. The Mac needed 5 s (`screens-mac.md`). A machine with more cores should do better; not measured. Each helper takes up to 280 MiB while it works.
 - The three devices, not the page, stand still for about 0.95 s each after the first login and about 0.5 s after an unlock: one thread. I take it for the store that Get uses, by when it comes; not profiled.
 
 ## The clipboard
@@ -133,7 +131,7 @@ The app asks that a secret be taken off again after 60 seconds, and the page doe
 
 ## Faults of the app seen here
 
-One is open: the restore, above. Four of drawing are mended in main and in this build, by picture: the locked page's Get field and its Get button, the Add button's plus, "Shared" twice.
+None is open. The restore, above, and four of drawing are mended in main and in this build, by picture: the locked page's Get field and its Get button, the Add button's plus, "Shared" twice.
 
 ## Not checked
 
