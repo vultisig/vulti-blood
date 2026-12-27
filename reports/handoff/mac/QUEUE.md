@@ -944,6 +944,22 @@ crash handlers must run on their own stack, and no value may go into an exceptio
 all six names) is NOT applied: say when your measuring allows it and what should become of the first app's keychain
 items and group.
 
+**101. Lock over a stuck save, again; toolkit; size branch (2026-12-27).** On main `139c4ff6` or later (A's mend
+`d6dfbcfe`: the vault is ended only once no save is out):
+(a) repeat system-mac-11's held rename at activity.bin, roster.json, main.log and the slot, Lock pressed meanwhile:
+the edit must be there after the disk answers. Also the three not run last time: Lock as the Mac sleeps, idle lock
+over a stuck save, a disk that never answers (what stays in memory, and what the next unlock does).
+(b) disk full: edit, Save, Cancel, Lock: the locked home must say "Could not save the vault".
+(c) a new bundle: words.pack, Contents/Frameworks and the Safari socket are new in bundle.sh and the app; none has run
+on a Mac. Still not `--exports`.
+(d) toolkit `vulti/ui-all` `e83a66ea` (badge mend and the merge of ui-motion-2) has not run on a Mac: lost pulls and
+clicks and the swiped page as in system-mac-10; say good or not, and A pins it.
+(e) the size branch stays off the gate until the changed cryptography's machine code is checked for constant time
+(your check); D1 (the walks' driver out of the shipped program) is wanted: start it, walks and tests. C1 is with the
+fork's session.
+(f) memory-size.md says "No call on the log is slower"; against main your own table says newLogin 1.23 and
+HiddenPicture.hide 1.10: please correct the page.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
