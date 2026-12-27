@@ -153,6 +153,21 @@ Latency (24.3 to 24.9 ms) and the window server in `type` (9.1 %) are closed. Ne
 
 - **Checked on Linux at `0c65b09f`:** `pkg/ui` 2,124 of 2,125 (the one needs clang 19's `#embed`), 71 of 71 broken copies caught, `system_mac.inc` type-checks against stubs. Nothing was compiled by Apple.
 
+## 2d. After the third Mac run (`reports/handoff/mac/ui/render-mac-3.md`, toolkit `0c65b09f`)
+
+The four mends of 2c hold on the Mac. What was left, and the second step on top; **none of it has run on a Mac**, "expected" is a forecast.
+
+| Left | Cause | Certain? | Mend | Expected |
+|---|---|---|---|---|
+| Two arcs in a window that others cover as the spinner starts (8 of 8; not visible on the display) | A covered window gets no ticks, so the frames beside never end | Yes, by the code, and the model shows it | When no tick came for 0.1 s, one frame without the arc is drawn all the same | 0 |
+| At the hand-over Blood's arc lags 5.9 degrees, then jumps | A frame is drawn for the refresh after its tick and shown two later: 16.7 ms, 5.3 degrees at 5.5 rad/s | The numbers fit | macOS's arc starts as much later as Blood's frames are late | under 1.5 degrees |
+| Memory: 362 MB in `ring`, 226 in `spin`, Swift 18 | 173 MB comes with any drawing Metal window, 130 with the copy pass for new glyphs | Measured by the system probe | Where the CPU and the GPU share memory, the CPU writes new glyphs into the atlas; no staging, no pass | `ring` about 230; `spin`, which has no new glyphs, unchanged |
+| `spin`: window server 19.8 %, Swift 7.2 | By the three measured rates each picture costs about the same: some 2.7 % and 0.14 a picture | A line through three points | Spinners capped at 60 a second, as the Mac tried | 13 %; still twice Swift's 30 pictures |
+
+- **Not closed against Swift:** the 173 MB of any Metal window while it draws, and for 1 to 1.5 s after. Only fewer frames help. And a spinner smoother than Swift's costs more than Swift's: level cost would be 30 a second.
+- **Still a copy pass:** when file icons or pictures come into their atlas, for a second or so.
+- **The first frame after a rest, 16 to 20 ms:** the cause is not known. The system probe now prints where the time goes; the mend waits for that.
+
 ## 3. The recorder
 
 `BLOOD_UI_FRAMES=<file>` before any `ui` program; `ui-frames --read <file>` sums it up. For each frame: time in input and `update`,

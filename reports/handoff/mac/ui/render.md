@@ -115,6 +115,19 @@ Before: `5f311d57` with the Mac's two imports. After: `0c65b09f` (`vulti/ui-rend
 6. CPU, app and window server, for `ring`, `type`, `spin`, `push`: `type` must stay near 9 %. In `ring` the window server draws the arc itself now: more than Swift's 22.8 is a loss, say so.
 7. If time is left: in `sys_spin_view` add `turn.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);` for spinners only and measure the window server in `spin` (22.4 before, Swift 8.6).
 
+## 5d. Fourth run: the second step (about 15 minutes)
+
+Before: `0c65b09f`. After: the hash that the coordinator names. Forecasts: `reports/ui/render.md`, 2d.
+
+1. **Compile**, macOS, iOS simulator, iPhone SDK; `mac_smoke_tests` (it reads the atlas back, now in shared memory).
+2. **Text is right:** the 34 steps of the picture probe, before against after, pixel by pixel; also many sizes and emoji, after a zoom, and `list10000` while it scrolls. Any torn, missing or speckled letter is a fault
+   of the new upload: say so.
+3. **Memory** ten seconds in: `ring` (362 before, about 230 wanted), `spin`, `type`, `list1000`. And `parts .. upload` of the system probe, for the first frame after a rest.
+4. **Covered window:** the 8 launches with another window over all of the probe's: 0 double arcs wanted. Beside it: still 0.
+5. **Hand-over film:** how far apart are the two arcs, in degrees (5.9 before)? If it is more, or the other way round, send the number.
+6. `spin`: window server and pictures a second. `ring` must still show 120.
+7. `./ui-frames all` twice: late frames as in the third run.
+
 ## 6. Two facts to read for me
 
 - `print(SwiftUI.Animation.default, Animation.snappy(duration: 0.2), Animation.easeOut(duration: 0.2))` in a small Swift program: the default's and snappy's real numbers.
