@@ -283,7 +283,7 @@ static int sealed_open(Fn *begin, Fn *finish, uint64_t key, Buf own, Buf sealed,
         if (!ecdh(key, inner(point), &shared, &why)) refused(st, why);
         else { s[2] = str(shared); ok = go(finish, s, 0, 0, 0, 0, got, st); }
     }
-    buf_free(point); buf_free(shared); buf_free(own); buf_free(sealed); KEYS.free(key); return ok;
+    buf_free(point); buf_free(shared); buf_free(own); buf_free(sealed); KEYS.drop(key); return ok;
 }
 #define SEALED(name, type) \
     EXPORT Buf uniffi_vulti_ffi_fn_func_##name(uint64_t key, Buf own, Buf sealed, Status *st) { \
@@ -304,7 +304,7 @@ EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_vaultslot_decoy(uint64_t key, St
         if (go(&B_vault_slot_decoy_finish, &s, 0, 0, 0, 0, &got, st)) h = give_object(&B_vault_slot_decoy_finish, got, KIND_VaultSlot, st);
         asked_done(a, st);
     }
-    KEYS.free(key); return h;
+    KEYS.drop(key); return h;
 }
 EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_vaultslot_derive(uint64_t key, Buf name, Status *st) {
     Slice s[2] = {str(name)}; Buf got; uint64_t h = 0;
@@ -313,7 +313,7 @@ EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_vaultslot_derive(uint64_t key, B
         if (go(&B_vault_slot_derive_finish, s, 0, 0, 0, 0, &got, st)) h = give_object(&B_vault_slot_derive_finish, got, KIND_VaultSlot, st);
         asked_done(a, st);
     }
-    buf_free(name); KEYS.free(key); return h;
+    buf_free(name); KEYS.drop(key); return h;
 }
 
 /* Looks in the store: `text` decides the points, `more` goes to the second half alone. */
@@ -324,7 +324,7 @@ static Buf look(Fn *begin, Fn *finish, uint64_t store, uint64_t key, Buf text, c
         if (go1(finish, s, 0, store, &got, st)) got = give(finish, got, type, st);
         asked_done(a, st);
     }
-    buf_free(text); KEYS.free(key); obj_drop(store); return got;
+    buf_free(text); KEYS.drop(key); obj_drop(store); return got;
 }
 EXPORT Buf uniffi_vulti_ffi_fn_method_quickstore_get(uint64_t q, uint64_t key, Buf host, Status *st) { return look(&B_quick_store_get_begin, &B_quick_store_get_finish, q, key, host, 0, TY_SequenceTypeCredential, st); }
 EXPORT Buf uniffi_vulti_ffi_fn_method_quickstore_find(uint64_t q, uint64_t key, Buf query, Status *st) { return look(&B_quick_store_find_begin, &B_quick_store_find_finish, q, key, query, 0, TY_SequenceTypeFoundLogin, st); }
@@ -334,14 +334,14 @@ EXPORT Buf uniffi_vulti_ffi_fn_method_quickstore_find_with_files(uint64_t q, uin
 EXPORT Buf uniffi_vulti_ffi_fn_method_quickstore_passkeys(uint64_t q, uint64_t key, Buf rp, Buf allow, Status *st) {
     Slice s; Buf got = NOTHING;
     if (to_blood(&allow, TY_SequenceByteArray, &s)) got = look(&B_quick_store_passkeys_begin, &B_quick_store_passkeys_finish, q, key, rp, &s, TY_SequenceTypePasskey, st);
-    else { unread(st, "quick_store_passkeys"); buf_free(rp); KEYS.free(key); obj_drop(q); }
+    else { unread(st, "quick_store_passkeys"); buf_free(rp); KEYS.drop(key); obj_drop(q); }
     buf_free(allow); return got;
 }
 
 EXPORT void uniffi_vulti_ffi_fn_method_quickstore_put(uint64_t q, uint64_t key, Buf host, Buf credentials, Status *st) {
     Slice s; Buf got = NOTHING;
     if (to_blood(&credentials, TY_SequenceTypeCredential, &s)) got = look(&B_quick_store_put_begin, &B_quick_store_put_finish, q, key, host, &s, TY_Boolean, st);
-    else { unread(st, "quick_store_put"); buf_free(host); KEYS.free(key); obj_drop(q); }
+    else { unread(st, "quick_store_put"); buf_free(host); KEYS.drop(key); obj_drop(q); }
     buf_free(got); buf_free(credentials);
 }
 
@@ -367,12 +367,12 @@ static void save(Fn *begin, uint64_t store, uint64_t key, const Slice *s, Status
 EXPORT void uniffi_vulti_ffi_fn_method_quickstore_upsert(uint64_t q, uint64_t key, Buf host, Buf credential, Status *st) {
     Slice s[2] = {str(host)};
     if (to_blood(&credential, TY_TypeCredential, &s[1])) save(&B_quick_store_upsert_begin, q, key, s, st); else unread(st, "quick_store_upsert");
-    buf_free(host); buf_free(credential); KEYS.free(key); obj_drop(q);
+    buf_free(host); buf_free(credential); KEYS.drop(key); obj_drop(q);
 }
 EXPORT void uniffi_vulti_ffi_fn_method_quickstore_upsert_edit(uint64_t q, uint64_t key, Buf host, Buf was, Buf credential, Status *st) {
     Slice s[3] = {str(host), str(was)};
     if (to_blood(&credential, TY_TypeCredential, &s[2])) save(&B_quick_store_upsert_edit_begin, q, key, s, st); else unread(st, "quick_store_upsert_edit");
-    buf_free(host); buf_free(was); buf_free(credential); KEYS.free(key); obj_drop(q);
+    buf_free(host); buf_free(was); buf_free(credential); KEYS.drop(key); obj_drop(q);
 }
 EXPORT uint64_t uniffi_vulti_ffi_fn_method_quickkeymemo_count(uint64_t memo, Status *st) {
     static const Call c = {&B_quick_key_memo_count, 1, {{P_OBJ, 0}}, G_NUM, 0};
@@ -387,18 +387,18 @@ static uint64_t rebuilt(Fn *begin, uint64_t key, uint64_t memo, const Slice *s, 
 EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_quickstore_rebuild(uint64_t key, Buf entries, uint32_t decoys, Status *st) {
     Slice s; uint64_t h = 0;
     if (to_blood(&entries, TY_SequenceTypeEntry, &s)) h = rebuilt(&B_quick_store_rebuild_begin, key, 0, &s, decoys, st); else unread(st, "quick_store_rebuild");
-    buf_free(entries); KEYS.free(key); return h;
+    buf_free(entries); KEYS.drop(key); return h;
 }
 EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_quickstore_rebuild_with(uint64_t key, uint64_t memo, Buf entries, uint32_t decoys, Status *st) {
     Slice s; uint64_t h = 0;
     if (to_blood(&entries, TY_SequenceTypeEntry, &s)) h = rebuilt(&B_quick_store_rebuild_with_begin, key, memo, &s, decoys, st); else unread(st, "quick_store_rebuild_with");
-    buf_free(entries); KEYS.free(key); obj_drop(memo); return h;
+    buf_free(entries); KEYS.drop(key); obj_drop(memo); return h;
 }
 EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_quickstore_rebuild_ranked(uint64_t key, uint64_t memo, Buf entries, Buf recent, uint32_t decoys, Status *st) {
     Slice s[2]; uint64_t h = 0;
     if (to_blood(&entries, TY_SequenceTypeEntry, &s[0]) && to_blood(&recent, TY_SequenceString, &s[1])) h = rebuilt(&B_quick_store_rebuild_ranked_begin, key, memo, s, decoys, st);
     else unread(st, "quick_store_rebuild_ranked");
-    buf_free(entries); buf_free(recent); KEYS.free(key); obj_drop(memo); return h;
+    buf_free(entries); buf_free(recent); KEYS.drop(key); obj_drop(memo); return h;
 }
 
 /* ------------------------------------------- the identity's keys between steps */
@@ -416,14 +416,14 @@ EXPORT Buf uniffi_vulti_ffi_fn_func_own_identity(uint64_t id, Status *st) {
     else if (bad_point(point, st)) {}
     else if (!pq_seed(id, &seed, &why)) refused(st, why);
     else { Slice s[] = {str(point), str(seed)}; if (go(&B_own_identity, s, 0, 0, 0, 0, &got, st)) got = give(&B_own_identity, got, TY_ByteArray, st); }
-    buf_free(point); buf_free(seed); IDENTITIES.free(id); return got;
+    buf_free(point); buf_free(seed); IDENTITIES.drop(id); return got;
 }
 EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_sessioninitiator_new(Buf purpose, uint64_t id, Status *st) {
     Slice s; Buf point = NOTHING, why, got; uint64_t h = 0;
     if (!to_blood(&purpose, TY_TypeSessionPurpose, &s)) unread(st, "session_initiator_new");
     else if (!public_key(id, &point, &why)) refused(st, why);
     else { Slice a[] = {s, str(point)}; if (go(&B_session_initiator_new, a, 0, 0, 0, 0, &got, st)) h = give_object(&B_session_initiator_new, got, KIND_SessionInitiator, st); }
-    if (h) OBJ(h)->identity = id; else IDENTITIES.free(id);    /* kept for `finish`, freed with the object */
+    if (h) OBJ(h)->identity = id; else IDENTITIES.drop(id);    /* kept for `finish`, freed with the object */
     buf_free(purpose); buf_free(point); return h;
 }
 EXPORT Buf uniffi_vulti_ffi_fn_method_sessioninitiator_finish(uint64_t i, Buf response, Buf allowed, Status *st) {
@@ -455,5 +455,5 @@ EXPORT uint64_t uniffi_vulti_ffi_fn_constructor_sessionresponder_new(Buf qr, uin
         }
     }
     if (step) obj_drop(step);
-    buf_free(qr); buf_free(allowed); buf_free(point); buf_free(seed); buf_free(message); buf_free(signature); IDENTITIES.free(id); return h;
+    buf_free(qr); buf_free(allowed); buf_free(point); buf_free(seed); buf_free(message); buf_free(signature); IDENTITIES.drop(id); return h;
 }

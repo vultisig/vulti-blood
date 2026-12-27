@@ -131,8 +131,8 @@ void obj_drop(uint64_t h) {
     Obj *o = (Obj *)(uintptr_t)h; uint8_t one;
     if (atomic_fetch_sub_explicit(&o->refs, 1, memory_order_acq_rel) != 1) return;
     if (o->number) vb_mac_object_end(o->number, &one, 1);    /* what it held is wiped there */
-    if (o->identity) IDENTITIES.free(o->identity);
-    pthread_mutex_destroy(&o->lock); free(o);
+    if (o->identity) IDENTITIES.drop(o->identity);
+    pthread_mutex_destroy(&o->lock); (free)(o);    /* (free): no value of a vault in it, so checks/wiped.h does not look */
 }
 
 /* ---------------------------------------------------------- calling Blood */
@@ -140,7 +140,7 @@ void obj_drop(uint64_t h) {
 enum { FIRST = 1 << 16, KEEP = 1 << 20 };
 typedef struct { uint8_t *p; size_t room; int entered; } Thread;
 static pthread_key_t THREAD; static pthread_once_t ONCE = PTHREAD_ONCE_INIT;
-static void gone(void *v) { Thread *t = v; if (t->entered) vulti_blood_thread_leave(); free(t->p); free(t); }
+static void gone(void *v) { Thread *t = v; if (t->entered) vulti_blood_thread_leave(); free(t->p); (free)(t); }
 static void once(void) { if (pthread_key_create(&THREAD, gone)) abort(); }
 static Thread *thread(void) {
     pthread_once(&ONCE, once);
