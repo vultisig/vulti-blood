@@ -11,7 +11,8 @@ All run on Linux and none goes into the app, except that 100 lines of our own st
 | vkd3d-proton (Direct3D 12 for Wine; Wine 9's own cannot read our shaders, which are DXIL) | github.com/HansKristian-Work/vkd3d-proton, release | 2.14.1 | `ac70ccfe01d610b51ca67a0a44e4f24f5da29c665facc0c2faf47e0818d23168` |
 | DXVK, for its `dxgi.dll` | github.com/doitsujin/dxvk, release | 2.6.1 | `7ee0bef415910c943d3bda47d9d6821b9c8ca7a74f1e9f6151707d268cf3ce7f` |
 | getrandom, source, to read which call it makes | static.crates.io | 0.4.3 | as the released app's Cargo.lock pins it |
-| Wine 9.0, Mesa's software Vulkan 25, Xvfb, xdotool, NSIS, osslsigncode, zstd | Ubuntu 24.04 | the archive's | apt's check |
+| fonttools, skia-pathops, to make the font of symbols | pypi.org | 4.61.1, 0.9.0 | `64102ca87e84261419c3747a0d20f396eb024bdbeb04c2bfb37e2891f5fadcb5`, `6a844c95984b60bc4c24de5a4c6eac51a040403e2f0ca42330695f9b1352e6ed` |
+| Wine 9.0 with its 32-bit half (the installer's stub is 32-bit), Mesa's software Vulkan, Xvfb, xdotool, NSIS 3.09, zstd | Ubuntu 24.04 | the archive's | apt's check |
 | The crates that `mac/differential` pins | crates.io | locked | cargo's check |
 
 SHA-256 of the downloads other than the seed are what was received; their pages give none to compare with.

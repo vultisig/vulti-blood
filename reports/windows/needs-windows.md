@@ -24,7 +24,7 @@ Files: `vulti.exe` and `test.exe`, built here by `windows/ui_shell/workspace.sh`
 6. **Copying a secret.** Copy a password, press Win+V: it must not be in the history. After 60 s Ctrl+V gives nothing. Copy, then copy a word in Notepad: after 60 s the word is still there. Copy, then quit: nothing is left.
 7. **Dumps** (decision 63). After a forced fault there must be no file of ours in `%LOCALAPPDATA%\CrashDumps` or in the reports of `C:\ProgramData\Microsoft\Windows\WER`.
 8. **Windows Hello and the TPM**, once written: a prompt in front of the window; refused, nothing opens; a PC with no PIN says what to do; `certutil -csp "Microsoft Platform Crypto Provider" -key -user` names the experiment's two keys, and neither can be exported.
-9. **The installer**, once written: install, over an older one, remove; the data folder stays. What SmartScreen says to an unsigned one.
-10. **Locking**: Win+L, sleep, another account, sign out.
+9. **The installer.** `setup.exe`, then again, then a newer one, then Uninstall in Settings, Apps: the folder `%LOCALAPPDATA%\Vulti Blood Screens` stays. With the app open it must ask to close it and change nothing. What SmartScreen says to an unsigned one.
+10. **Locking**, a vault open each time: Win+L, sleep and wake, another account, sign out. The vault must be locked when the person is back, and before the computer sleeps.
 11. **Narrator** says the name and role of every control on the first page (decision 57: no more than that).
 12. **Input methods**: a note in Japanese and one in Chinese by Microsoft's own; none is offered in a secret field.

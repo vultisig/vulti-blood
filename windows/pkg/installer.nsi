@@ -1,0 +1,92 @@
+; The installer: one program for one account, no administrator, as the released app's (jpackage: perUserInstall, a Start-menu entry, a shortcut).
+; Built on Linux by installer.sh. UNSIGNED: signing is the owner's. The names are the experiment's own (blood/ui_app/core/own_name.blood), so that it
+; stands beside the released app and touches nothing of it.
+Unicode true
+!define NAME "Vulti Blood Screens"
+!define ID "org.vulti.blood.screens"
+!define KEEP "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
+Name "${NAME}"
+OutFile "${OUT}"
+RequestExecutionLevel user
+InstallDir "$LOCALAPPDATA\Programs\${NAME}"
+InstallDirRegKey HKCU "${KEEP}" "InstallLocation"
+SetCompressor /SOLID lzma
+Icon "${ICON}"
+UninstallIcon "${ICON}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductName" "${NAME}"
+VIAddVersionKey "FileDescription" "${NAME}: an experiment, for test vaults alone"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "LegalCopyright" "The Vulti contributors"
+!include LogicLib.nsh
+!include FileFunc.nsh
+!include x64.nsh
+!include WinVer.nsh
+Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
+
+; A program that runs is neither replaced nor removed: the person is asked to close it. In silence (/S) nothing is touched. The app holds a mutex while
+; it runs (windows/ui_shell/real_app.blood).
+!macro CLOSED un
+Function ${un}Closed
+    again:
+    System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\${ID}") p .r0'
+    ${If} $0 P<> 0
+        System::Call 'kernel32::CloseHandle(p r0)'
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${NAME} is open. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
+        SetErrorLevel 3
+        Quit
+    ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro CLOSED ""
+!insertmacro CLOSED "un."
+
+Function .onInit
+    ${IfNot} ${RunningX64}
+    ${OrIfNot} ${AtLeastBuild} 17134
+        MessageBox MB_OK|MB_ICONSTOP "${NAME} needs 64-bit Windows 10, version 1803, or newer." /SD IDOK
+        SetErrorLevel 2
+        Quit
+    ${EndIf}
+FunctionEnd
+
+Section
+    Call Closed
+    SetOutPath "$INSTDIR"
+    File "${FROM}/vulti.exe"
+    File "${FROM}/symbols.otf"
+    File "${FROM}/LICENSE.txt"
+    File "${ICON}"
+    WriteUninstaller "$INSTDIR\uninstall.exe"
+    CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\vulti.exe" "" "$INSTDIR\vulti.ico"
+    CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\vulti.exe" "" "$INSTDIR\vulti.ico"
+    WriteRegStr HKCU "${KEEP}" "DisplayName" "${NAME}"
+    WriteRegStr HKCU "${KEEP}" "DisplayVersion" "${VERSION}"
+    WriteRegStr HKCU "${KEEP}" "DisplayIcon" "$INSTDIR\vulti.ico"
+    WriteRegStr HKCU "${KEEP}" "Publisher" "The Vulti contributors"
+    WriteRegStr HKCU "${KEEP}" "InstallLocation" "$INSTDIR"
+    WriteRegStr HKCU "${KEEP}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+    WriteRegStr HKCU "${KEEP}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+    WriteRegDWORD HKCU "${KEEP}" "NoModify" 1
+    WriteRegDWORD HKCU "${KEEP}" "NoRepair" 1
+    ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+    IntFmt $0 "0x%08X" $0
+    WriteRegDWORD HKCU "${KEEP}" "EstimatedSize" "$0"
+SectionEnd
+
+; Only what was installed, by its name. The vaults lie elsewhere ($LOCALAPPDATA\${NAME}) and stay: an uninstall is not Delete vault.
+Section "Uninstall"
+    Call un.Closed
+    Delete "$INSTDIR\vulti.exe"
+    Delete "$INSTDIR\symbols.otf"
+    Delete "$INSTDIR\LICENSE.txt"
+    Delete "$INSTDIR\vulti.ico"
+    Delete "$INSTDIR\uninstall.exe"
+    RMDir "$INSTDIR"
+    Delete "$SMPROGRAMS\${NAME}.lnk"
+    Delete "$DESKTOP\${NAME}.lnk"
+    DeleteRegKey HKCU "${KEEP}"
+SectionEnd
