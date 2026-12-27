@@ -161,6 +161,14 @@ node web-demo/test.cjs [folder for pictures]           # LONG=only: the picture 
 
 `web-demo/blood/web` and `web-demo/blood/page` are put into the build's copy of the app; `blood/ui_app` is not touched.
 
+## A public link
+
+NOT published yet. `web-demo/publish.sh` puts `web-demo/page` of main on the branch `gh-pages`, a commit more each time, never replaced; without `--push` it only shows what would change. Tried against a repository on this machine, and the page then opened from a folder of a plain web server, as Pages has it: three steps of the guide, no error.
+
+- Nothing in it needs `SharedArrayBuffer` or a header of its own. The content policy stands in the page and does not bind the workers; Pages cannot send it as a header.
+- Pages picks the compression itself; `.br` files of ours it would not serve as such. So a visitor loads between 2.4 MB (brotli) and 8.9 MB (none). Not measured: this machine may not reach `vultisig.github.io`.
+- Read again before publishing: the text files, and the texts in both modules, for paths, names, addresses and keys. Nothing but the licence's names, `vulti.org` and format words such as "BEGIN OPENSSH PRIVATE KEY", with no key after it.
+
 ## For the site, on the owner's word
 
 Copy `web-demo/page/` to the site as `demo/`, let the server send `.wasm` as `application/wasm` and with brotli, and beside the other button:
