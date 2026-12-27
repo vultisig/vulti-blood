@@ -527,6 +527,18 @@ anywhere.
     clang 23: `blood test compiler/llvm/llvm_simd_tests.blood` and send
     the counts: upstream's own arm64 tests of this code have been run by
     nobody yet. residue.sh again after the rebuild.
+55. **The real app again, with its network and the Mac's own column**
+    (main `2c3a1237` or later, toolkit `e63e3896`; `bundle.sh --screens`,
+    no argument): (1) your finding A is mended (one function makes the
+    network's set-up for both programs): does tailcat come up now: a
+    socket, the tailcat.identity item, the relay map read? (2) the list
+    is now the Mac's grouped column (704 wide, boxes, rows 51 and 36):
+    pictures at 900 and 460 wide, with a test vault, beside your
+    reference frames of the same states; list every measure that
+    differs. Known not yet as the Swift: under 640 points the search has
+    its own line; pages have no lines between rows; Settings is not yet
+    a sheet. (3) the note after a sheet: role and length without typing
+    (should be AXTextArea with its text). Before 39, 48, 31, 32.
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
