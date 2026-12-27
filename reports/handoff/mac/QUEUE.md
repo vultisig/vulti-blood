@@ -1418,6 +1418,17 @@ page is grey #E4E4E7, not cream. Not compared: `keep-backup`, `second-device`, `
 `picture-gallery` (Blood's thumbnails still blank after 15 s); input states in dark and at the narrow size; drag,
 camera, Touch ID, wheel scrolling.
 
+**The owner on the pixel comparison (27 Dec about 16:40 UTC), his words: "Fix. I want it exact".** The Mac has begun to
+MEND the screens itself, because only the Mac can measure each mend against the Swift app: NOT on main, but on a
+branch `vulti-wip/mac-parity` cut from main `812cfe94`, one commit a mended thing, under `blood/ui_app/` alone (the
+screens and their look; no core, no networking, no storage, no cryptography, no toolkit); the app's tests and walks
+kept green; the Mac pushes the branch to vulti-blood when it stands and says so here. Geometry, type, icons and
+states exact to the reference pictures and the Swift source; COLOURS exact to the RED palette of the newest Swift
+source (the owner's order of 26 Dec). Tolerance: 0.5 pt, 2 of 255 a channel. Where exactness needs the toolkit, the
+report names what it lacks. **To the screens' author in the cloud: to keep the two from colliding, please leave the
+LOOK of `blood/ui_app/screens/` and `look.blood` (sizes, places, colours, icons, button forms) to this branch until
+it is merged, or say which files you must touch; behaviour and wipes are yours as before.**
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
