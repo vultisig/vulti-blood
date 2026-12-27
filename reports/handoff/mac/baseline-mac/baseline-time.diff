@@ -1,0 +1,112 @@
+diff -r DEV/Vulti/vulti-blood/reports/handoff/mac/baseline-time/BaselineDriver.swift bt/BaselineDriver.swift
+71c71
+<     static var query = "", letter: String?, count = -1
+---
+>     static var query = "", letter: String?, count = -1, opened = ""
+179a180
+>             case "mem": try await mem()
+283a285,295
+>         // e60: a login's page, and a new login saved (from the call the form's Save makes to its row in the list).
+>         await press("list: close All", "letter:") { ListProbe.letter == nil }
+>         guard let one = contents.entries.first(where: { $0.host == "amber0.example" }) else { throw VaultNameError.missing }
+>         await timed("login: opened", { self.openEntry = one.id }, until: { ListProbe.opened == one.id })
+>         if let dir = Baseline.env["VULTI_BENCH_SHOT"] { shot(dir, "login") }
+>         await press("login: back to the list", "back") { ListProbe.opened == "" }
+>         await timed("login: a new one saved", {
+>             Task { _ = await self.add(site: "new-one.example", username: "ada", password: "Test-1!new") }
+>         }, until: { ListProbe.count == n + 1 })
+>         while device?.state.quickBuilding == true { await pause(0.2) }
+>         await pause(3)
+287a300,366
+>     }
+> 
+>     // e60: what the process holds, MB (phys_footprint: Activity Monitor's Memory, the `footprint` tool's figure).
+>     private func held() -> (now: Double, most: Double) {
+>         var i = task_vm_info_data_t(), c = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+>         _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(c)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &c) } }
+>         return (Double(i.phys_footprint) / 1048576, Double(i.ledger_phys_footprint_peak) / 1048576)
+>     }
+>     private func cpu() -> Double { var u = rusage(); getrusage(RUSAGE_SELF, &u); return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1000 + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1000 }
+>     private func say(_ what: String) { let h = held(); Baseline.result("MB " + what, h.now); Baseline.result("MB most so far, " + what, h.most) }
+>     private func watch(_ what: String, seconds: Double, every: Double, _ step: (Int) -> Void = { _ in }) async {
+>         var v: [Double] = [], k = 0; let from = cpu(), t = Date()
+>         while Date().timeIntervalSince(t) < seconds { step(k); k += 1; await pause(every); v.append(held().now) }
+>         let s = v.sorted()
+>         Baseline.result("MB " + what + ", median", s[s.count / 2]); Baseline.result("MB " + what + ", most", s.last!); Baseline.result("MB " + what + ", at the end", v.last!)
+>         Baseline.result("CPU ms, " + what, cpu() - from)
+>     }
+>     private func seen() {
+>         if let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.height > 400 }) { Baseline.log("window: active space \(w.isOnActiveSpace), shown \(w.occlusionState.contains(.visible)), app active \(NSApp.isActive), scale \(w.backingScaleFactor)") }
+>     }
+>     private func mem() async throws {
+>         let clock = FrameClock.shared, n = Baseline.n
+>         NSApp.windows.first { $0.isVisible }?.setFrame(NSRect(x: 80, y: 80, width: 520, height: 720), display: true)
+>         await pause(6); seen()
+>         say("locked, 6 s after the start")
+>         askUnlock(); await pause(0.7)
+>         submitVaultName(Baseline.vault, create: false)
+>         var code = ""
+>         _ = await clock.drawn { if case .hosting(let qr) = self.screen { code = qr; return true }; return false }
+>         await pause(1)
+>         let port = Baseline.port
+>         let phone = Task.detached { [code] in
+>             let keys = FileSecrets("phone")
+>             let g = VaultStore(dir: Baseline.root.appendingPathComponent("phone"), secrets: keys)
+>             let scanned = try splitQr(text: code)
+>             guard let st = try g.find(name: scanned.vaultName, key: keys.quickKey().provider(AuthGrant(context: nil))).vault else { throw VaultNameError.missing }
+>             let hosts = FixedHosts(hosts: [("loop", .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!))])
+>             return try await UnlockGuest.answer(qr: scanned.qr, identity: keys.identity(), stored: st, name: "Bench Phone", locator: hosts, approve: { _ in true }, rename: nil)
+>         }
+>         _ = await clock.drawn { self.screen == .unlocked && ListProbe.count == n }
+>         if case .unlocked(let o) = try await phone.value { o.channel.close() }
+>         while quickBuilding || device?.state.quickBuilding == true { await pause(0.2) }
+>         await pause(10); seen()
+>         say("list open, at rest (10 s)")
+>         // A letter each 0.15 s, words of five letters, 10 s.
+>         let words = ["amber", "copper", "zephyr", "mail"].flatMap { w in (0...w.count).map { String(w.prefix($0)) } }
+>         await watch("typing in search", seconds: 10, every: 0.15) { self.benchNav = "query:" + words[$0 % words.count] }
+>         benchNav = "query:"
+>         await pause(5); say("search cleared, 5 s after")
+>         _ = await add(site: "code.example", username: "ada", password: "Test-1!code", totp: TotpInput.parse("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", issuer: "Bench", account: "ada"))
+>         _ = await clock.drawn { ListProbe.count == n + 1 }
+>         while device?.state.quickBuilding == true { await pause(0.2) }
+>         await pause(5); say("after one save, 5 s")
+>         guard let e = contents.entries.first(where: { $0.host == "code.example" }) else { throw VaultNameError.missing }
+>         openEntry = e.id
+>         _ = await clock.drawn { ListProbe.opened == e.id }
+>         await pause(3); seen(); say("a login with a code open, 3 s")
+>         if let dir = Baseline.env["VULTI_BENCH_SHOT"] { shot(dir, "code") }
+>         await watch("a code ticking, 60 s", seconds: 60, every: 1)
+>         seen()
+>         benchNav = "back"
+>         await pause(3); say("back on the list")
+>         await watch("the list, nothing done, 20 s", seconds: 20, every: 1)
+>         lock()
+>         _ = await clock.drawn { self.screen == .locked }
+>         await pause(2); say("locked, 2 s after")
+>         await pause(28); say("locked, 30 s after"); seen()
+diff -r DEV/Vulti/vulti-blood/reports/handoff/mac/baseline-time/patch_app.py bt/patch_app.py
+144a145
+>  ('                    .onAppear { model.noteUsed(e) }\n', '                    .onAppear { model.noteUsed(e); ListProbe.opened = e.id }\n                    .onDisappear { ListProbe.opened = "" }\n'),
+149a151
+>                 if nav == "back" { path = [] }
+Only in DEV/Vulti/vulti-blood/reports/handoff/mac/baseline-time: results
+diff -r DEV/Vulti/vulti-blood/reports/handoff/mac/baseline-time/run.sh bt/run.sh
+18c18
+< quiet(){ local s=$SECONDS; while [ $(( $(load) >= max )) = 1 ] && [ $((SECONDS - s)) -lt $wait ]; do sleep 5; done; }
+---
+> quiet(){ $here/../gate.sh >> $O/gate.log; }     # e60: and nobody has touched the Mac for two minutes
+23c23
+< start(){ VULTI_BENCH_DIR=$(vault $1) VULTI_BENCH_N=$1 VULTI_BENCH_MODE=$2 VULTI_BENCH_LIMIT=${LIMIT:-40} go $O/bin/launch /usr/bin/sandbox-exec -D HOME=$HOME -f $here/isolate.sb \
+---
+> start(){ VULTI_BENCH_DIR=$(vault ${3:-$1}) VULTI_BENCH_N=$1 VULTI_BENCH_MODE=$2 VULTI_BENCH_LIMIT=${LIMIT:-40} go $O/bin/launch /usr/bin/sandbox-exec -D HOME=$HOME -f $here/isolate.sb \
+30c30
+<     for n in $sizes; do for r in $(seq $runs); do for m in run; do   # its launch is measured too: one window a run, no more
+---
+>     for n in $sizes; do for r in $(seq $runs); do for m in ${=MODES:-run}; do   # its launch is measured too: one window a run, no more
+33c33,35
+<       start $n $m > $f 2>&1; keep app-$m $r $l $f; done; done; done ;;
+---
+>       # e60: each run on a fresh copy of the vaults, as a run saves a login.
+>       rm -rf $O/baseline-time/vaults/$n-run; cp -R $(vault $n) $O/baseline-time/vaults/$n-run
+>       start $n $m $n-run > $f 2>&1; echo "$m $n $r idle after $(ioreg -c IOHIDSystem -d 4 | awk '/"HIDIdleTime"/{printf "%d", $NF/1e9; exit}') s, $(uptime)" >> $O/idle.log; keep app-$m $r $l $f; done; done; done ;;

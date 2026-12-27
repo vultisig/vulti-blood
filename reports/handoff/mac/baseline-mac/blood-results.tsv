@@ -1,0 +1,310 @@
+blood	1	3.50	1000	launch: home screen ready, no window	10.266
+blood	1	3.50	1000	unlock 1: name entered to code shown, drawn	0.080
+blood	1	3.50	1000	unlock 1: name entered to code shown, settled	6.551
+blood	1	3.50	1000	unlock 2: code answered to list shown, settled	1207.870
+blood	1	3.50	1000	unlock 1+2	1214.421
+blood	1	3.50	1000	list: open one letter (A), drawn	0.256
+blood	1	3.50	1000	list: open one letter (A), settled	0.411
+blood	1	3.50	1000	list: close it, drawn	0.209
+blood	1	3.50	1000	list: close it, settled	0.351
+blood	1	3.50	1000	search: first key ("a"), drawn	0.242
+blood	1	3.50	1000	search: first key ("a"), settled	0.362
+blood	1	3.50	1000	search: "am", drawn	0.196
+blood	1	3.50	1000	search: "am", settled	0.308
+blood	1	3.50	1000	search: "amber", drawn	0.145
+blood	1	3.50	1000	search: "amber", settled	0.260
+blood	1	3.50	1000	search: matches every login ("mail"), drawn	0.182
+blood	1	3.50	1000	search: matches every login ("mail"), settled	0.295
+blood	1	3.50	1000	search: cleared, drawn	0.210
+blood	1	3.50	1000	search: cleared, settled	0.353
+blood	1	3.50	1000	list: every row (All), drawn	0.637
+blood	1	3.50	1000	list: every row (All), settled	0.786
+blood	1	3.50	1000	list: a step of the wheel in All, drawn	0.255
+blood	1	3.50	1000	list: a step of the wheel in All, settled	0.384
+blood	1	3.50	1000	login: opened, drawn	0.344
+blood	1	3.50	1000	login: opened, settled	248.461
+blood	1	3.50	1000	login: its password copied, drawn	0.203
+blood	1	3.50	1000	login: its password copied, settled	0.252
+blood	1	3.50	1000	login: a new one saved, drawn	0.422
+blood	1	3.50	1000	login: a new one saved, settled	309.350
+blood	1	3.50	1000	lock, drawn	0.472
+blood	1	3.50	1000	lock, settled	85.293
+blood	2	3.19	1000	launch: home screen ready, no window	10.000
+blood	2	3.19	1000	unlock 1: name entered to code shown, drawn	0.080
+blood	2	3.19	1000	unlock 1: name entered to code shown, settled	6.489
+blood	2	3.19	1000	unlock 2: code answered to list shown, settled	1190.044
+blood	2	3.19	1000	unlock 1+2	1196.533
+blood	2	3.19	1000	list: open one letter (A), drawn	0.256
+blood	2	3.19	1000	list: open one letter (A), settled	0.411
+blood	2	3.19	1000	list: close it, drawn	0.215
+blood	2	3.19	1000	list: close it, settled	0.360
+blood	2	3.19	1000	search: first key ("a"), drawn	0.229
+blood	2	3.19	1000	search: first key ("a"), settled	0.350
+blood	2	3.19	1000	search: "am", drawn	0.194
+blood	2	3.19	1000	search: "am", settled	0.315
+blood	2	3.19	1000	search: "amber", drawn	0.145
+blood	2	3.19	1000	search: "amber", settled	0.259
+blood	2	3.19	1000	search: matches every login ("mail"), drawn	0.185
+blood	2	3.19	1000	search: matches every login ("mail"), settled	0.299
+blood	2	3.19	1000	search: cleared, drawn	0.210
+blood	2	3.19	1000	search: cleared, settled	0.355
+blood	2	3.19	1000	list: every row (All), drawn	0.641
+blood	2	3.19	1000	list: every row (All), settled	0.791
+blood	2	3.19	1000	list: a step of the wheel in All, drawn	0.240
+blood	2	3.19	1000	list: a step of the wheel in All, settled	0.371
+blood	2	3.19	1000	login: opened, drawn	0.264
+blood	2	3.19	1000	login: opened, settled	245.093
+blood	2	3.19	1000	login: its password copied, drawn	0.201
+blood	2	3.19	1000	login: its password copied, settled	0.250
+blood	2	3.19	1000	login: a new one saved, drawn	0.419
+blood	2	3.19	1000	login: a new one saved, settled	296.376
+blood	2	3.19	1000	lock, drawn	0.466
+blood	2	3.19	1000	lock, settled	85.414
+blood	3	3.00	1000	launch: home screen ready, no window	9.893
+blood	3	3.00	1000	unlock 1: name entered to code shown, drawn	0.080
+blood	3	3.00	1000	unlock 1: name entered to code shown, settled	6.255
+blood	3	3.00	1000	unlock 2: code answered to list shown, settled	1183.665
+blood	3	3.00	1000	unlock 1+2	1189.920
+blood	3	3.00	1000	list: open one letter (A), drawn	0.727
+blood	3	3.00	1000	list: open one letter (A), settled	1.155
+blood	3	3.00	1000	list: close it, drawn	0.572
+blood	3	3.00	1000	list: close it, settled	0.964
+blood	3	3.00	1000	search: first key ("a"), drawn	0.620
+blood	3	3.00	1000	search: first key ("a"), settled	0.947
+blood	3	3.00	1000	search: "am", drawn	0.523
+blood	3	3.00	1000	search: "am", settled	0.830
+blood	3	3.00	1000	search: "amber", drawn	0.391
+blood	3	3.00	1000	search: "amber", settled	0.698
+blood	3	3.00	1000	search: matches every login ("mail"), drawn	0.493
+blood	3	3.00	1000	search: matches every login ("mail"), settled	0.634
+blood	3	3.00	1000	search: cleared, drawn	0.275
+blood	3	3.00	1000	search: cleared, settled	0.454
+blood	3	3.00	1000	list: every row (All), drawn	1.232
+blood	3	3.00	1000	list: every row (All), settled	1.472
+blood	3	3.00	1000	list: a step of the wheel in All, drawn	0.377
+blood	3	3.00	1000	list: a step of the wheel in All, settled	0.566
+blood	3	3.00	1000	login: opened, drawn	0.472
+blood	3	3.00	1000	login: opened, settled	270.039
+blood	3	3.00	1000	login: its password copied, drawn	0.244
+blood	3	3.00	1000	login: its password copied, settled	0.305
+blood	3	3.00	1000	login: a new one saved, drawn	0.485
+blood	3	3.00	1000	login: a new one saved, settled	315.916
+blood	3	3.00	1000	lock, drawn	1.234
+blood	3	3.00	1000	lock, settled	97.119
+blood	4	2.54	1000	launch: home screen ready, no window	10.355
+blood	4	2.54	1000	unlock 1: name entered to code shown, drawn	0.084
+blood	4	2.54	1000	unlock 1: name entered to code shown, settled	6.820
+blood	4	2.54	1000	unlock 2: code answered to list shown, settled	1262.629
+blood	4	2.54	1000	unlock 1+2	1269.449
+blood	4	2.54	1000	list: open one letter (A), drawn	0.742
+blood	4	2.54	1000	list: open one letter (A), settled	1.173
+blood	4	2.54	1000	list: close it, drawn	0.524
+blood	4	2.54	1000	list: close it, settled	0.757
+blood	4	2.54	1000	search: first key ("a"), drawn	0.424
+blood	4	2.54	1000	search: first key ("a"), settled	0.618
+blood	4	2.54	1000	search: "am", drawn	0.337
+blood	4	2.54	1000	search: "am", settled	0.520
+blood	4	2.54	1000	search: "amber", drawn	0.226
+blood	4	2.54	1000	search: "amber", settled	0.384
+blood	4	2.54	1000	search: matches every login ("mail"), drawn	0.268
+blood	4	2.54	1000	search: matches every login ("mail"), settled	0.429
+blood	4	2.54	1000	search: cleared, drawn	0.316
+blood	4	2.54	1000	search: cleared, settled	0.519
+blood	4	2.54	1000	list: every row (All), drawn	0.917
+blood	4	2.54	1000	list: every row (All), settled	1.133
+blood	4	2.54	1000	list: a step of the wheel in All, drawn	0.374
+blood	4	2.54	1000	list: a step of the wheel in All, settled	0.690
+blood	4	2.54	1000	login: opened, drawn	0.588
+blood	4	2.54	1000	login: opened, settled	278.379
+blood	4	2.54	1000	login: its password copied, drawn	0.257
+blood	4	2.54	1000	login: its password copied, settled	0.318
+blood	4	2.54	1000	login: a new one saved, drawn	0.482
+blood	4	2.54	1000	login: a new one saved, settled	316.383
+blood	4	2.54	1000	lock, drawn	1.302
+blood	4	2.54	1000	lock, settled	104.176
+blood	5	2.33	1000	launch: home screen ready, no window	10.819
+blood	5	2.33	1000	unlock 1: name entered to code shown, drawn	0.085
+blood	5	2.33	1000	unlock 1: name entered to code shown, settled	6.864
+blood	5	2.33	1000	unlock 2: code answered to list shown, settled	1273.260
+blood	5	2.33	1000	unlock 1+2	1280.124
+blood	5	2.33	1000	list: open one letter (A), drawn	0.681
+blood	5	2.33	1000	list: open one letter (A), settled	1.113
+blood	5	2.33	1000	list: close it, drawn	0.393
+blood	5	2.33	1000	list: close it, settled	0.624
+blood	5	2.33	1000	search: first key ("a"), drawn	0.427
+blood	5	2.33	1000	search: first key ("a"), settled	0.620
+blood	5	2.33	1000	search: "am", drawn	0.328
+blood	5	2.33	1000	search: "am", settled	0.510
+blood	5	2.33	1000	search: "amber", drawn	0.213
+blood	5	2.33	1000	search: "amber", settled	0.373
+blood	5	2.33	1000	search: matches every login ("mail"), drawn	0.270
+blood	5	2.33	1000	search: matches every login ("mail"), settled	0.430
+blood	5	2.33	1000	search: cleared, drawn	0.409
+blood	5	2.33	1000	search: cleared, settled	0.631
+blood	5	2.33	1000	list: every row (All), drawn	1.264
+blood	5	2.33	1000	list: every row (All), settled	1.486
+blood	5	2.33	1000	list: a step of the wheel in All, drawn	0.391
+blood	5	2.33	1000	list: a step of the wheel in All, settled	0.580
+blood	5	2.33	1000	login: opened, drawn	0.478
+blood	5	2.33	1000	login: opened, settled	280.232
+blood	5	2.33	1000	login: its password copied, drawn	0.264
+blood	5	2.33	1000	login: its password copied, settled	0.325
+blood	5	2.33	1000	login: a new one saved, drawn	0.482
+blood	5	2.33	1000	login: a new one saved, settled	300.197
+blood	5	2.33	1000	lock, drawn	1.287
+blood	5	2.33	1000	lock, settled	96.083
+blood	1	2.11	10000	launch: home screen ready, no window	10.519
+blood	1	2.11	10000	unlock 1: name entered to code shown, drawn	0.082
+blood	1	2.11	10000	unlock 1: name entered to code shown, settled	37.012
+blood	1	2.11	10000	unlock 2: code answered to list shown, settled	2655.936
+blood	1	2.11	10000	unlock 1+2	2692.948
+blood	1	2.11	10000	list: open one letter (A), drawn	0.843
+blood	1	2.11	10000	list: open one letter (A), settled	1.288
+blood	1	2.11	10000	list: close it, drawn	0.348
+blood	1	2.11	10000	list: close it, settled	0.581
+blood	1	2.11	10000	search: first key ("a"), drawn	0.839
+blood	1	2.11	10000	search: first key ("a"), settled	1.033
+blood	1	2.11	10000	search: "am", drawn	1.150
+blood	1	2.11	10000	search: "am", settled	1.331
+blood	1	2.11	10000	search: "amber", drawn	0.371
+blood	1	2.11	10000	search: "amber", settled	0.554
+blood	1	2.11	10000	search: matches every login ("mail"), drawn	0.943
+blood	1	2.11	10000	search: matches every login ("mail"), settled	1.101
+blood	1	2.11	10000	search: cleared, drawn	1.330
+blood	1	2.11	10000	search: cleared, settled	1.565
+blood	1	2.11	10000	list: every row (All), drawn	1.300
+blood	1	2.11	10000	list: every row (All), settled	1.528
+blood	1	2.11	10000	list: a step of the wheel in All, drawn	0.386
+blood	1	2.11	10000	list: a step of the wheel in All, settled	0.576
+blood	1	2.11	10000	login: opened, drawn	2.036
+blood	1	2.11	10000	login: opened, settled	693.963
+blood	1	2.11	10000	login: its password copied, drawn	0.183
+blood	1	2.11	10000	login: its password copied, settled	0.225
+blood	1	2.11	10000	login: a new one saved, drawn	0.374
+blood	1	2.11	10000	login: a new one saved, settled	819.818
+blood	1	2.11	10000	lock, drawn	1.075
+blood	1	2.11	10000	lock, settled	223.262
+blood	2	2.07	10000	launch: home screen ready, no window	9.744
+blood	2	2.07	10000	unlock 1: name entered to code shown, drawn	0.075
+blood	2	2.07	10000	unlock 1: name entered to code shown, settled	36.446
+blood	2	2.07	10000	unlock 2: code answered to list shown, settled	2689.092
+blood	2	2.07	10000	unlock 1+2	2725.538
+blood	2	2.07	10000	list: open one letter (A), drawn	0.726
+blood	2	2.07	10000	list: open one letter (A), settled	1.145
+blood	2	2.07	10000	list: close it, drawn	0.502
+blood	2	2.07	10000	list: close it, settled	0.753
+blood	2	2.07	10000	search: first key ("a"), drawn	0.850
+blood	2	2.07	10000	search: first key ("a"), settled	1.040
+blood	2	2.07	10000	search: "am", drawn	1.195
+blood	2	2.07	10000	search: "am", settled	1.387
+blood	2	2.07	10000	search: "amber", drawn	0.391
+blood	2	2.07	10000	search: "amber", settled	0.573
+blood	2	2.07	10000	search: matches every login ("mail"), drawn	0.954
+blood	2	2.07	10000	search: matches every login ("mail"), settled	1.120
+blood	2	2.07	10000	search: cleared, drawn	1.562
+blood	2	2.07	10000	search: cleared, settled	1.836
+blood	2	2.07	10000	list: every row (All), drawn	1.360
+blood	2	2.07	10000	list: every row (All), settled	1.582
+blood	2	2.07	10000	list: a step of the wheel in All, drawn	0.386
+blood	2	2.07	10000	list: a step of the wheel in All, settled	0.574
+blood	2	2.07	10000	login: opened, drawn	2.349
+blood	2	2.07	10000	login: opened, settled	696.021
+blood	2	2.07	10000	login: its password copied, drawn	0.186
+blood	2	2.07	10000	login: its password copied, settled	0.229
+blood	2	2.07	10000	login: a new one saved, drawn	0.349
+blood	2	2.07	10000	login: a new one saved, settled	816.513
+blood	2	2.07	10000	lock, drawn	0.800
+blood	2	2.07	10000	lock, settled	233.011
+blood	3	2.49	10000	launch: home screen ready, no window	9.648
+blood	3	2.49	10000	unlock 1: name entered to code shown, drawn	0.072
+blood	3	2.49	10000	unlock 1: name entered to code shown, settled	36.447
+blood	3	2.49	10000	unlock 2: code answered to list shown, settled	2667.278
+blood	3	2.49	10000	unlock 1+2	2703.725
+blood	3	2.49	10000	list: open one letter (A), drawn	0.273
+blood	3	2.49	10000	list: open one letter (A), settled	0.425
+blood	3	2.49	10000	list: close it, drawn	0.219
+blood	3	2.49	10000	list: close it, settled	0.361
+blood	3	2.49	10000	search: first key ("a"), drawn	0.474
+blood	3	2.49	10000	search: first key ("a"), settled	0.593
+blood	3	2.49	10000	search: "am", drawn	0.651
+blood	3	2.49	10000	search: "am", settled	0.763
+blood	3	2.49	10000	search: "amber", drawn	0.229
+blood	3	2.49	10000	search: "amber", settled	0.341
+blood	3	2.49	10000	search: matches every login ("mail"), drawn	0.646
+blood	3	2.49	10000	search: matches every login ("mail"), settled	0.758
+blood	3	2.49	10000	search: cleared, drawn	0.812
+blood	3	2.49	10000	search: cleared, settled	0.957
+blood	3	2.49	10000	list: every row (All), drawn	0.842
+blood	3	2.49	10000	list: every row (All), settled	0.990
+blood	3	2.49	10000	list: a step of the wheel in All, drawn	0.259
+blood	3	2.49	10000	list: a step of the wheel in All, settled	0.388
+blood	3	2.49	10000	login: opened, drawn	1.203
+blood	3	2.49	10000	login: opened, settled	693.002
+blood	3	2.49	10000	login: its password copied, drawn	0.183
+blood	3	2.49	10000	login: its password copied, settled	0.226
+blood	3	2.49	10000	login: a new one saved, drawn	0.373
+blood	3	2.49	10000	login: a new one saved, settled	832.088
+blood	3	2.49	10000	lock, drawn	1.367
+blood	3	2.49	10000	lock, settled	231.784
+blood	4	2.26	10000	launch: home screen ready, no window	9.317
+blood	4	2.26	10000	unlock 1: name entered to code shown, drawn	0.073
+blood	4	2.26	10000	unlock 1: name entered to code shown, settled	36.062
+blood	4	2.26	10000	unlock 2: code answered to list shown, settled	2721.760
+blood	4	2.26	10000	unlock 1+2	2757.822
+blood	4	2.26	10000	list: open one letter (A), drawn	0.727
+blood	4	2.26	10000	list: open one letter (A), settled	1.144
+blood	4	2.26	10000	list: close it, drawn	0.500
+blood	4	2.26	10000	list: close it, settled	0.704
+blood	4	2.26	10000	search: first key ("a"), drawn	0.739
+blood	4	2.26	10000	search: first key ("a"), settled	0.905
+blood	4	2.26	10000	search: "am", drawn	1.008
+blood	4	2.26	10000	search: "am", settled	1.164
+blood	4	2.26	10000	search: "amber", drawn	0.340
+blood	4	2.26	10000	search: "amber", settled	0.499
+blood	4	2.26	10000	search: matches every login ("mail"), drawn	1.284
+blood	4	2.26	10000	search: matches every login ("mail"), settled	1.486
+blood	4	2.26	10000	search: cleared, drawn	1.260
+blood	4	2.26	10000	search: cleared, settled	1.483
+blood	4	2.26	10000	list: every row (All), drawn	1.327
+blood	4	2.26	10000	list: every row (All), settled	1.548
+blood	4	2.26	10000	list: a step of the wheel in All, drawn	0.383
+blood	4	2.26	10000	list: a step of the wheel in All, settled	0.576
+blood	4	2.26	10000	login: opened, drawn	2.012
+blood	4	2.26	10000	login: opened, settled	710.283
+blood	4	2.26	10000	login: its password copied, drawn	0.180
+blood	4	2.26	10000	login: its password copied, settled	0.221
+blood	4	2.26	10000	login: a new one saved, drawn	0.361
+blood	4	2.26	10000	login: a new one saved, settled	825.862
+blood	4	2.26	10000	lock, drawn	1.297
+blood	4	2.26	10000	lock, settled	222.734
+blood	5	2.14	10000	launch: home screen ready, no window	9.783
+blood	5	2.14	10000	unlock 1: name entered to code shown, drawn	0.075
+blood	5	2.14	10000	unlock 1: name entered to code shown, settled	35.982
+blood	5	2.14	10000	unlock 2: code answered to list shown, settled	2717.666
+blood	5	2.14	10000	unlock 1+2	2753.648
+blood	5	2.14	10000	list: open one letter (A), drawn	0.219
+blood	5	2.14	10000	list: open one letter (A), settled	0.329
+blood	5	2.14	10000	list: close it, drawn	0.158
+blood	5	2.14	10000	list: close it, settled	0.262
+blood	5	2.14	10000	search: first key ("a"), drawn	0.393
+blood	5	2.14	10000	search: first key ("a"), settled	0.496
+blood	5	2.14	10000	search: "am", drawn	0.488
+blood	5	2.14	10000	search: "am", settled	0.569
+blood	5	2.14	10000	search: "amber", drawn	0.163
+blood	5	2.14	10000	search: "amber", settled	0.244
+blood	5	2.14	10000	search: matches every login ("mail"), drawn	0.464
+blood	5	2.14	10000	search: matches every login ("mail"), settled	0.545
+blood	5	2.14	10000	search: cleared, drawn	0.587
+blood	5	2.14	10000	search: cleared, settled	0.692
+blood	5	2.14	10000	list: every row (All), drawn	0.620
+blood	5	2.14	10000	list: every row (All), settled	0.734
+blood	5	2.14	10000	list: a step of the wheel in All, drawn	0.181
+blood	5	2.14	10000	list: a step of the wheel in All, settled	0.273
+blood	5	2.14	10000	login: opened, drawn	0.973
+blood	5	2.14	10000	login: opened, settled	774.992
+blood	5	2.14	10000	login: its password copied, drawn	0.176
+blood	5	2.14	10000	login: its password copied, settled	0.216
+blood	5	2.14	10000	login: a new one saved, drawn	0.347
+blood	5	2.14	10000	login: a new one saved, settled	932.516
+blood	5	2.14	10000	lock, drawn	1.297
+blood	5	2.14	10000	lock, settled	226.713

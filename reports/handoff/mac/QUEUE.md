@@ -1147,6 +1147,31 @@ Blood as host the Swift device does not open its Scan page by itself: Blood send
 ask comes only after the guest scanned by hand (once the Swift app waited 142 s). Swift to Blood is fine. Seen with
 the walk only. Not run: the second part of `app-mac.sh`; the key by a code; three devices; tailcat between two devices.
 
+**64, 60, 72(a), 72(b), 66's sizes** (Mac, 27 Dec, main `782f032a`, toolkit `d07d9792`, fork 0.0.23; load 1.3 to 3.9):
+`baseline-mac.md`, `speed-mac-4.md` and folders. The newer `e1ff7a76` (it changes `mac/blood-ffi`) was NOT measured.
+64: first reconcile at 10,000 with the unlock: core Blood 0.16 s (was 1.91 in speed-mac-3), the Rust 3.85: 0.04. The
+app: all 10,000 in the list 0.32 s after the other device's answer (Swift 5.1 s). No figure of speed-mac, -2 or -3
+came from a stale program (each library had a new folder).
+60 and 72(a), Swift test build (a real window) / Blood by `compare.sh` (NO window, no graphics card), at 1,000 and at
+10,000: unlock answer to full list 672 / 125 and 5,148 / 318 ms; until settled 1,112 / 1,208 and 5,579 / 2,689; open
+one letter 68 / 0.7 and 664 / 0.7; first search letter 99 / 0.4 and 146 / 0.8; **open a login, settled 192 / 270 and
+217 / 696**; save a login 229 (settled 321) / 309 and 824 (857) / 826; memory locked after start 42 / 8 and 43 / 9
+MB; **list at rest 132 / 82 and 313 / 504**; after a save 151 / 87 and 713 / 585; locked again 141 / 83 and 482 /
+436; vault folder 8.8 / 8.9 and 82.5 / 83.3 MB. ("Settled": Blood's counts all background work, Swift's the main
+thread's.) Start to first window: Swift 143 to 147 ms; Blood's not timed here (its window makes itself active). Disk:
+Swift bundle 57,768,072 bytes, Blood's 18,056,480 WITHOUT AutoFill. Blood loses: memory with 10,000 open; the work
+left after opening a login; the helpers (355 and 338 kB against 96 and 76); a code on the page (entry 69).
+72(b), core at 10,000, MB above the start, Rust / Blood main / both patches: at rest 122 / 139 / 140; after a save's
+reconcile 179 / 214 / 204; locked 179 / 212 / 201; peak in the first reconcile 194 / 212 / 200. Times, ms: core part
+of a save 287 / 99.5 / 98.7; reconcile of one changed login 121 / 48.4 / 47.9; lock 1.61 / 1.04 / 1.19.
+`give-back.patch` has no case on the Mac (`malloc_zone_pressure_relief` freed nothing measurable); the 10 MB fit
+`trim-opened.patch` (only the two together measured). CAUSE: macOS's allocator keeps large freed blocks: with
+`MallocLargeCache=0` (one run each) Blood's app at 10,000 goes 504 to 97 MB with the list open, 436 to 23 locked
+(Swift 313 to 138); price: a core save about 15 % slower, an app save 852 ms for 826. Blood really in use at rest:
+80 MB against the Rust's 56. Over 1.05 of the Rust: `entryIndex` of a save's new list 1.16 (was 0.97),
+`EntryIndex.init` 1.07. Not run: Blood in a window with a large vault; Blood's AutoFill size (needs a profile);
+shell.md section 11 rows 3 to 6; the patches one by one.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another
