@@ -47,8 +47,18 @@ pub fn ink(dark: bool) -> Ink {
     }
 }
 
-/// A colour of the system's that lets its ground through, as it looks on this one. The system mixes the two as they are written; a colour with an alpha is mixed by its light here, which is paler in the light theme.
-pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color { ui.Color.over_srgb(ground, ink, a) }
+/// A colour of the system's that lets its ground through, as it looks on this one. The system mixes the two as they are written for a Mac's
+/// screen (Display P3); a colour with an alpha is mixed by its light here, which is paler in the light theme.
+pub fn mixed(ground: ui.Color, ink: ui.Color, a: f32) -> ui.Color {
+    let (g, i) = (p3(ground), p3(ink))
+    let (r, q, b) = (between(g.0, i.0, a), between(g.1, i.1, a), between(g.2, i.2, a))
+    ui.Color { r: whole(1.2249401 * r - 0.2249404 * q), g: whole(1.0420571 * q - 0.0420569 * r), b: whole(1.0982735 * b - 0.0196376 * r - 0.0786361 * q), a: ground.a }
+}
+/// The light of a colour in Display P3's three.
+fn p3(c: ui.Color) -> (f32, f32, f32) { (0.8224621 * c.r + 0.177538 * c.g, 0.0331941 * c.r + 0.9668058 * c.g, 0.0170827 * c.r + 0.0723974 * c.g + 0.9105199 * c.b) }
+fn between(x: f32, y: f32, a: f32) -> f32 { let m = coded(x) * (1.0 - a) + coded(y) * a; if m <= 0.04045 { m / 12.92 } else { std.f32.pow((m + 0.055) / 1.055, 2.4) } }
+fn coded(x: f32) -> f32 { let v = whole(x); if v <= 0.0031308 { v * 12.92 } else { 1.055 * std.f32.pow(v, 1.0 / 2.4) - 0.055 } }
+fn whole(x: f32) -> f32 { std.num.min(std.num.max(x, 0.0), 1.0) }
 /// `.primary` and `.secondary` at the strengths the system has them in.
 pub fn plain(dark: bool, ground: ui.Color, a: f32) -> ui.Color { mixed(ground, rgb(if dark { 0xFFFFFF } else { 0 }), a) }
 
@@ -64,7 +74,7 @@ pub const TITLE: f32 = 17.0
 
 /// How high SwiftUI makes a line of the system's face on a Mac: whole points, one more than the face's own in most sizes.
 pub fn line_of(pt: f32) -> f32 {
-    if pt >= 26.0 { std.f32.round(pt * 1.19) } else if pt >= 22.0 { std.f32.round(pt * 1.18) } else if pt >= 17.0 { std.f32.round(pt * 1.21) } else if pt >= 15.0 { std.f32.round(pt * 1.25) } else { std.f32.round(pt) + 3.0 }
+    if pt >= 26.0 { std.f32.round(pt * 1.19) } else if pt >= 22.0 { std.f32.round(pt * 1.18) } else if pt >= 17.0 { std.f32.round(pt * 1.21 * 2.0 - 0.3) / 2.0 } else if pt >= 15.0 { std.f32.round(pt * 1.25) } else { std.f32.round(pt) + 3.0 }
 }
 
 pub fn font(pt: f32, face: u8) -> ui.Font { font_at(pt, face, .Left) }
@@ -91,11 +101,19 @@ pub fn say<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, col
 
 /// Text that wraps in the width it is given.
 pub fn wrap<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, color: ui.Color) {
-    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: font(pt, ui.FACE_REGULAR), color: .Some(color) }))
+    lines(mut v, key, text, .Fill, v.style(ui.Style { font: font(pt, ui.FACE_REGULAR), color: .Some(color) }))
+}
+
+/// Text in as many lines as it needs. The system never leaves a word alone on the last one: the word before it goes with it.
+pub fn lines<Msg>(mut v: ui.View<Msg>, key: str, text: str, w: ui.Sizing, st: ui.StyleId) {
+    let last = text.rfind(" ") ?? 0
+    if last == 0 || last + 1 >= text.len() || !text[..last].contains(" ") { v.text_box(key, text, w, .Hug, st); return }
+    v.text_box(key, "${text[..last]}\u{A0}${text[last + 1..]}", w, .Hug, st)
+    v.describe_name(text)
 }
 
 fn middle<Msg>(mut v: ui.View<Msg>, key: str, text: str, pt: f32, face: u8, color: ui.Color) {
-    v.text_box(key, text, .Fill, .Hug, v.style(ui.Style { font: font_at(pt, face, .Center), color: .Some(color) }))
+    lines(mut v, key, text, .Fill, v.style(ui.Style { font: font_at(pt, face, .Center), color: .Some(color) }))
 }
 
 pub fn symbol<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, color: ui.Color) { symbol_as(mut v, key, name, pt, 0u8, color) }
@@ -115,7 +133,7 @@ pub fn symbol_as<Msg>(mut v: ui.View<Msg>, key: str, name: str, pt: f32, weight:
 }
 
 /// The arrow at the end of a row that opens a page (`NavigationLink` in a form), 8 wide.
-pub fn go<Msg>(mut v: ui.View<Msg>, c: Ink) { v.row("go", ui.Box { w: .Fixed { pt: 8.0 }, h: .Fixed { pt: 11.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 1.5, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", "chevron.right", 10.0, 2u8, c.faint); v.decorative() } }
+pub fn go<Msg>(mut v: ui.View<Msg>, c: Ink) { v.row("go", ui.Box { w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 11.0 }, align: .Center, justify: .Center }) { mut v => symbol_as(mut v, "s", "chevron.right", 10.0, 2u8, c.faint); v.decorative() } }
 
 /// A `Label`'s sign in a row of a form: in the middle of a room of 16 at the least, one wider than itself, and 10 before the words.
 pub fn row_sign<Msg>(mut v: ui.View<Msg>, name: str, pt: f32, color: ui.Color) {
@@ -140,16 +158,21 @@ pub fn hint<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) { middle(mut 
 pub fn badge<Msg>(mut v: ui.View<Msg>, name: str, c: Ink) {
     let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.container) })
     v.row("badge", ui.Box { style: st, w: .Fixed { pt: 84.0 }, h: .Fixed { pt: 84.0 }, align: .Center, justify: .Center }) { mut v =>
-        symbol(mut v, "s", name, 34.0, c.on_container)
+        symbol_as(mut v, "s", name, 34.0, 2u8, c.on_container)
     }
+}
+
+/// The two together, as most screens begin.
+pub fn badged<Msg>(mut v: ui.View<Msg>, sign: str, title: str, under: str, c: Ink) {
+    v.col("top", ui.Box { gap: 14.0, align: .Center }) { mut v => badge(mut v, sign, c); guide(mut v, title, under, c) }
 }
 
 /// `Warning`: a line that must be read.
 pub fn warning<Msg>(mut v: ui.View<Msg>, key: str, text: str, c: Ink) {
     let st = v.style(ui.Style { bg: .Some(mixed(c.surface, c.review, 0.12)), radius: 16.0, pad: ui.Insets.xy(16.0, 12.0) })
     v.row(key, ui.Box { style: st, gap: 8.0, max_w: 400.0 }) { mut v =>
-        symbol(mut v, "s", "exclamationmark.triangle.fill", 13.0, c.review)
-        wrap(mut v, "t", text, CALLOUT, c.review)
+        symbol_as(mut v, "s", "exclamationmark.triangle.fill", CALLOUT, 1u8, c.review)
+        lines(mut v, "t", text, .Fill, v.style(ui.Style { font: font(CALLOUT, ui.FACE_MEDIUM), color: .Some(c.review) }))
     }
 }
 
@@ -162,7 +185,7 @@ pub const WIDE: f32 = 240.0
 fn press_of(filled: bool) -> ui.Press { ui.Press { scale: 0.95, opacity: if filled { 0.8 } else { 0.55 } } }
 
 /// A button by its words, and with `sign` a symbol before them (`Label`). One that may not be pressed says so and has no message.
-pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg, sign: str = "") {
+pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bool, c: Ink, move msg: Msg, sign: str = "", least: f32 = 66.0) {
     let filled = face == .Primary || face == .Get || face == .Filled
     let bar = face == .Filled || face == .Pale
     // Common.swift:415 to 510, and `Quiet` (:25).
@@ -171,7 +194,7 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     let pt: f32 = match face { .Primary | .Get | .Secondary | .Word => 15.0, _ => BODY }
     let (sign_w, _): (f32, f32) = if sign.is_empty() { (0.0, 0.0) } else { sign_box(sign, pt, weight) }
     let words = v.measure_text(label, font(pt, letters)) + if sign.is_empty() { 0.0 } else { sign_w + LABEL_GAP }
-    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(66.0, words + 24.0), 24.0), _ => (0.0, 26.0) }
+    let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(std.num.max(66.0, least), words + 24.0), 24.0), _ => (0.0, 26.0) }
     let (bg, fg) = match face { .Primary | .Get | .Filled => (c.primary, c.on_primary), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
     let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }
@@ -213,8 +236,12 @@ fn off_word<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32
 fn off_ground<Msg>(mut v: ui.View<Msg>, key: str, label: str, w: ui.Sizing, h: f32, ground: ui.StyleId, word: ui.StyleId) {
     v.stack(key, ui.Box { w, h: .Fixed { pt: h } }) { mut v =>
         v.rect("bg", ui.Box { style: ground, w: .Fill, h: .Fill })
-        off_word(mut v, "t", label, .Fill, h, word)
+        v.text_box("t", label, .Fill, .Fixed { pt: h }, word)
+        v.decorative()
     }
+    v.describe(ui.DISABLED, "")
+    v.describe_role(.Button)
+    v.describe_name(label)
 }
 
 /// A word on a capsule of its own: a count, a mark. `said`: its name for a reader.
@@ -267,6 +294,9 @@ pub fn capsule_field(focused: bool, c: Ink) -> ui.Style {
     ui.Style { corners: .Capsule, bg: .Some(c.high), border_w: line, border: .Some(if focused { c.primary } else { c.line }), pad: ui.Insets.xy(18.0, 0.0) }
 }
 
+/// What stands in such a field while it is empty (`.secondary` on its ground).
+pub fn prompt_ink(c: Ink) -> ui.Color { mixed(c.high, if c.text.r > 0.5 { rgb(0xFFFFFF) } else { rgb(0) }, if c.text.r > 0.5 { 0.55 } else { 0.5 }) }
+
 /// The way back on a sheet's bar.
 pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, move msg: Msg) {
     v.stack(key, ui.Box.fixed(30.0, 30.0)) { mut v =>
@@ -280,10 +310,17 @@ pub fn round<Msg>(mut v: ui.View<Msg>, key: str, name: str, sign: str, c: Ink, m
 
 /// A box of rows, as a section of the app's grouped form.
 @inline
-pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) {
+pub fn section<Msg>(mut v: ui.View<Msg>, key: str, title: str, c: Ink, body: |mut ui.View<Msg>| -> ()) { section_at(mut v, key, title, 20.0, c) { mut v => body(mut v) } }
+
+/// `over`: what is kept over a heading besides the 10 between two boxes; none for the first of a page.
+@inline
+pub fn section_at<Msg>(mut v: ui.View<Msg>, key: str, title: str, over: f32, c: Ink, sign: str = "", body: |mut ui.View<Msg>| -> ()) {
     // A heading has 30 over it, the page's 10 among them, and 10 under it (reports/handoff/mac/ui/reference-mac.md).
-    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { 20.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
-        if !title.is_empty() { v.row("head", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => say(mut v, "title", title, BODY, ui.FACE_BOLD, c.word); v.describe_heading() } }
+    v.col(key, ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: if title.is_empty() { 0.0 } else { over }, right: 0.0, bottom: 0.0 } }) { mut v =>
+        if !title.is_empty() { v.row("head", ui.Box { h: .Fixed { pt: if sign.is_empty() { 16.0 } else { 17.8 } }, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
+            // A `Label` in a heading.
+            if !sign.is_empty() { v.row("sign", ui.Box { w: .Fixed { pt: 22.5 }, h: .Hug, pad: ui.Insets { left: 1.5, top: 0.0, right: 0.0, bottom: 0.0 } }) { mut v => symbol_as(mut v, "s", sign, BODY, 2u8, c.word) } }
+            say(mut v, "title", title, BODY, ui.FACE_SEMIBOLD, c.word); v.describe_heading() } }
         let st = v.style(ui.Style { bg: .Some(c.box), radius: 10.0, pad: ui.Insets.xy(10.0, 0.0) })
         v.col("rows", ui.Box { style: st }) { mut v => body(mut v) }
     }

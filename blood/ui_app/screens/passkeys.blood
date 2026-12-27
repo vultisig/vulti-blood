@@ -6,7 +6,7 @@ namespace app
 fn passkey_sections(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let e = s.open.contents.entries[i]
     if e.passkey is .Some(p) {
-        titled(mut v, "passkey", s.t("Passkey"), s.passkey_use(p.rp_id), c) { mut v =>
+        titled_over(mut v, "passkey", s.t("Passkey"), s.passkey_use(p.rp_id), 20.0, c, if e.retired_at > 0 { 20.0 } else { 0.0 }, "person.badge.key.fill") { mut v =>
             plain_row(mut v, "account", s.t("Account"), if p.user_name.is_empty() { "—" } else { p.user_name.clone() }, c)
             row_rule(mut v, "r", c)
             plain_row(mut v, "site", s.t("Site"), p.rp_id, c)
@@ -17,7 +17,7 @@ fn passkey_sections(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         if f.0 != i || f.1 >= s.open.contents.entries.len() { continue }
         let own = s.open.contents.entries[f.1]
         let .Some(p) = own.passkey else { continue }
-        titled(mut v, "fold${f.1}", s.t("Passkey"), s.passkey_use(p.rp_id), c) { mut v =>
+        titled_over(mut v, "fold${f.1}", s.t("Passkey"), s.passkey_use(p.rp_id), 20.0, c, 20.0, "person.badge.key.fill") { mut v =>
             plain_row(mut v, "stored", s.t("Passkey stored"), p.rp_id, c)
             row_rule(mut v, "r", c)
             v.row("remove", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => say_button(s, mut v, "do", "Remove passkey", .Danger, true, c, .Items { msg: .Ask { sheet: .AskPasskey { id: own.id.clone() } } }) }

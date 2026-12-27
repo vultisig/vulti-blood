@@ -75,8 +75,7 @@ pub fn draw_rename(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let ready = s.name_ok(NAME) && s.names_same()
     // In the sheet of Settings: in the middle of that.
     scroll_middle(mut v, "page", 28.0, 24.0, { mut v =>
-        app.look.badge(mut v, "pencil", c)
-        app.look.guide(mut v, s.t("Rename vault"), if s.open.stored.one_device() { "" } else { s.t(if s.open.stored.roster.len() == 2 { "Needs your other device" } else { "Needs both other devices" }) }, c)
+        app.look.badged(mut v, "pencil", s.t("Rename vault"), if s.open.stored.one_device() { "" } else { s.t(if s.open.stored.roster.len() == 2 { "Needs your other device" } else { "Needs both other devices" }) }, c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
             secret(s, mut v, NAME, s.t("New name"), "key", 60.0, false, true, c)
             secret(s, mut v, AGAIN, s.t("New name again"), "key", 60.0, false, true, c)

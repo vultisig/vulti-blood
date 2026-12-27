@@ -461,10 +461,10 @@ test "a screen's column, and a sheet, lie in the middle of the window; where the
     for (x, y) in app.layout.windows() {
         app.layout.size(mut p, x, y)
         for k in ["badge", "guide", "fields", "buttons"] {
-            let r = part(p, ["page", "mid", k.clone()])
+            let r = if k == "badge" || k == "guide" { part(p, ["page", "mid", "top", k.clone()]) } else { part(p, ["page", "mid", k.clone()]) }
             assert r.w > 0.0 && std.f32.abs(r.x + r.w / 2.0 - x / 2.0) < 0.6
         }
-        let (a, b) = (part(p, ["page", "mid", "badge"]), part(p, ["page", "mid", "buttons"]))
+        let (a, b) = (part(p, ["page", "mid", "top", "badge"]), part(p, ["page", "mid", "buttons"]))
         // Under the window's own bar, 32 high.
         assert a.y >= 32.0 + 23.9
         if b.y + b.h < y - 24.6 { assert std.f32.abs(a.y - 32.0 - (y - b.y - b.h)) < 0.6 }

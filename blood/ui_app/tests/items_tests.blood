@@ -410,7 +410,7 @@ test "a secret key: its tabs, its type kept, and one that is stored hidden until
         let w = opened()?
         w.send(.AddItem { kind: "secret" })
         let t = seen(mut w)
-        assert has(t, "AXButton Private key") && has(t, "AXButton API key") && has(t, "AXButton SSH key") && w.s.items.kind_type == "Private key"
+        assert t.contains("AXRadioButton Private key") && t.contains("AXRadioButton API key") && t.contains("AXRadioButton SSH key") && w.s.items.kind_type == "Private key"
         app.screens_tests.write(mut w, "Title", "Server")
         // Another kind's form keeps the title; the fields are its own.
         assert w.press("SSH key") == "" && w.s.sheet == (app.Sheet.Item { id: "", kind: "ssh" })
@@ -424,7 +424,7 @@ test "a secret key: its tabs, its type kept, and one that is stored hidden until
         assert field_of(w.s, id, "type") == "API key" && field_of(w.s, id, "secret") == "not a real key 1" && !seen(mut w).contains("not a real")
         assert w.press("Edit") == ""
         let u = seen(mut w)
-        assert has(u, "AXButton Reveal to edit") && !u.contains("not a real") && !has(u, "AXButton SSH key") && w.s.items.kind_type == "API key"
+        assert has(u, "AXButton Reveal to edit") && !u.contains("not a real") && !u.contains("AXRadioButton SSH key") && w.s.items.kind_type == "API key"
         // Saved without a look at it: it is as it was.
         app.screens_tests.write(mut w, "Title", "Server 2")
         assert w.press("Save") == ""

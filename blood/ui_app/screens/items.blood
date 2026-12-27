@@ -80,7 +80,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
                 do_row(s, mut v, "show", "qrcode", s.t("Show QR"), app.look.BODY, c, .Items { msg: .Ask { sheet: .WifiCode { id: e.id.clone() } } })
             }
         }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.word) } }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t(if it.kind == item.NOTE { "Text" } else { "Notes" }), c) { mut v => note_text(mut v, e.notes, c) } }
         shared_section(s, mut v, e.id, c)
         if s.entry(e.id) is .Some(i) { decoy_section(s, mut v, i, c) }
         if e.created_at > 0 { app.look.section(mut v, "use", "", c) { mut v => v.row("dates", ui.Box { min_h: PLAIN_ROW, align: .Center }) { mut v => app.look.wrap(mut v, "added", s.added_and_used(e), app.look.BODY, c.dim) } } }
@@ -154,15 +154,17 @@ fn item_rows(s: App, mut v: ui.View<Msg>, kind: str, c: app.look.Ink) {
     let tabs = s.item_tabs()
     if !tabs.is_empty() && !app.system.ssh_signs(s) {
         app.look.section(mut v, "kinds", "", c) { mut v => v.row("in", ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>
-            // Each as wide as its words ask for, 86 as "Private key" does on a Mac.
-            let back = v.style(ui.Style { bg: .Some(c.high), radius: 6.0 })
-            v.row("tabs", ui.Box { style: back, h: .Fixed { pt: 24.0 }, w: .Hug, gap: 1.0 }) { mut v =>
-                for name in tabs {
-                    let on = if kind == item.SSH { name == "SSH key" } else { name == s.items.kind_type }
-                    let st = v.style(ui.Style { radius: 6.0, font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.word }), pad: ui.Insets.xy(8.0, 4.0) })
-                    let wide = std.num.max(v.measure_text(s.t(name), app.look.font(app.look.BODY, ui.FACE_REGULAR)) + 18.0, 85.5)
-                    v.button_box(name, s.t(name), .Fixed { pt: std.num.min(wide, (s.wide(470.0) - 64.0) / 3.0) }, .Fill, st, .Items { msg: .Tab { name: name.clone() } })
-                    v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+            let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
+            let widest: f32 = 0.0
+            for n in tabs { widest = std.num.max(widest, v.measure_text(s.t(n), font)) }
+            let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.0, (s.wide(470.0) - 64.0) / tabs.len().to_f32())
+            let now: u64 = tabs.len()
+            for i in 0..tabs.len() { if if kind == item.SSH { tabs[i] == "SSH key" } else { tabs[i] == s.items.kind_type } { now = i } }
+            segments(mut v, "tabs", each, tabs.len(), c) { mut v, i, wide =>
+                let name = s.t(tabs[i])
+                segment(mut v, i, wide, name, i == now, i > 0 && i != now && i != now + 1, c, .Items { msg: .Tab { name: tabs[i].clone() } }) { mut v =>
+                    app.look.say(mut v, "t", app.look.fit(mut v, name, font, wide - 6.0), app.look.BODY, ui.FACE_REGULAR, if i == now { c.on_picked } else { c.word })
+                    v.decorative()
                 }
             }
         } }

@@ -30,16 +30,15 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 bar_button(s, mut v, "more", s.t("More"), "chevron.right.2", app.look.plain(s.dark, c.raised, 0.51), c, .Menu { which: MENU_MORE }, true)
                 menu_hears(s, mut v, MENU_MORE)
             } else {
-                v.row("tools", ui.Box { style: v.style(glass(c)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
+                v.row("set", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 6.0, bottom: 0.0 } }) { mut v => v.row("tools", ui.Box { style: v.style(glass(c)), w: .Hug, h: .Fixed { pt: 36.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 3.0, bottom: 0.0 } }) { mut v =>
                     if !s.items.files {
                         app.look.icon_as(mut v, "sort", s.t("Sort"), "arrow.up.arrow.down", c.primary, .PopUpButton, .Menu { which: MENU_SORT }, "", 39.5, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_SORT)
                         if filter { app.look.icon_as(mut v, "kind", s.t("Show"), "line.3.horizontal.decrease.circle", c.primary, .PopUpButton, .Menu { which: MENU_KIND }, "", 34.0, 17.0, 0u8, 36.0); menu_hears(s, mut v, MENU_KIND) }
                     }
                     v.row("in", ui.Box { w: .Fixed { pt: if s.items.files { 66.0 } else if filter { 64.5 } else { 60.5 } }, h: .Fill, align: .Center, justify: .Center }) { mut v => inbox_button(s, mut v, 36.0, 25.0, c.primary, c) }
                     app.look.icon_as(mut v, "settings", s.t("Settings"), "gearshape", c.primary, .Button, .Settings, "", 31.0, 17.0, 0u8, 36.0)
-                }
+                } }
             }
-            v.spacer("by", .Fixed { pt: if tight { 0.0 } else { 6.0 } }, .Fixed { pt: 1.0 })
             if s.search_shut() { bar_button(s, mut v, "find", s.t("Search"), "magnifyingglass", app.look.plain(s.dark, c.raised, 0.68), c, .Find) } else { search_field(s, mut v, std.num.max(std.num.min(s.w - 452.0, find), 150.0), c) }
         }
         v.stack("mid", ui.Box.fill()) { mut v =>
@@ -99,8 +98,7 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
     let round = v.style(ui.Style { pad: ui.Insets { left: 10.0, top: 0.0, right: 10.0, bottom: 0.0 }, ..glass(c) })
     v.row("find", ui.Box { style: round, w: .Fixed { pt: wide }, h: .Fixed { pt: 36.0 }, align: .Center }) { mut v =>
         app.look.symbol(mut v, "sign", "magnifyingglass", app.look.BODY, app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }))
-        v.spacer("gap", .Fixed { pt: 1.0 }, .Fixed { pt: 1.0 })
-        let st = v.style(ui.Style { caret_ink: .Some(c.primary), focus_for: s.search_id(), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+        let st = v.style(ui.Style { caret_ink: .Some(c.primary), focus_for: s.search_id(), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if empty { app.look.plain(s.dark, c.raised, if s.dark { 0.55 } else { 0.5 }) } else { c.word }), font: app.look.font(app.look.BODY, if empty { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }) })
         v.text_field("q", s.t("Search"), s.fields[SEARCH], ui.FieldSpec { style: st, h: .Fixed { pt: 20.0 } }) { move change => .Edit { at: SEARCH, change: move change } }
         v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(SEARCH) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
         if !empty { app.look.icon_as(mut v, "clear", s.t("Clear"), "xmark.circle.fill", c.dim, .Button, .Items { msg: .NoSearch }, "", 16.0, app.look.BODY) }
@@ -109,14 +107,14 @@ fn search_field(s: App, mut v: ui.View<Msg>, wide: f32, c: app.look.Ink) {
 
 /// The + at the bottom right, over the list (`FloatingPlus`).
 fn draw_plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 28.0 } }) { mut v =>
+    v.col("adding", ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets { left: 0.0, top: 0.0, right: 20.0, bottom: 28.5 } }) { mut v =>
         // Over the list with its sign: what is not `overlay` is drawn before all that is, so all of it is.
         v.stack("add", ui.Box { style: v.style(ui.Style { overlay: true }), w: .Fixed { pt: 56.0 }, h: .Fixed { pt: 56.0 } }) { mut v =>
             let st = v.style(ui.Style { corners: .Circle, bg: .Some(c.primary), color: .Some(ui.Color.clear()), shadow_blur: 6.0, shadow_dy: 3.0, shadow_alpha: 0.25, hover_bg: .Some(c.primary), pressed_bg: .Some(c.primary.with_alpha(0.55)), press: ui.Press { scale: 0.95, opacity: 1.0 } })
             v.button_box("do", s.t("Add"), .Fill, .Fill, st, .Menu { which: MENU_ADD })
             v.describe_role(.PopUpButton)
             menu_hears(s, mut v, MENU_ADD, false, 0, false)
-            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 17.0, 2u8, c.on_primary) }
+            v.row("face", ui.Box { style: app.look.face_of(mut v), h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "s", "plus", 16.0, 2u8, c.on_primary) }
         }
     }
 }
@@ -299,17 +297,17 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         },
         .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.side() + 10.0, top: 30.0, right: s.side() + 10.0, bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
             if text == s.t("Recent") { app.look.symbol(mut v, "s", "clock.arrow.circlepath", 13.0, c.word) }
-            app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_BOLD, c.word)
+            app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_SEMIBOLD, c.word)
             v.describe_heading()
-            if count > 0 { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_BOLD, c.dim) }
+            if count > 0 { v.spacer("gap", .Fill, .Fixed { pt: 1.0 }); app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_SEMIBOLD, c.dim) }
         },
         .Group { key, name, count, folded } => pressed_row(mut v, i, true, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }, { mut v =>
             v.row("in", ui.Box { h: .Fill, gap: 6.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                 app.look.symbol_as(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, 2u8, c.word)
-                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_BOLD), s.column() - 80.0), app.look.BODY, ui.FACE_BOLD, c.word)
+                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.column() - 80.0), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
-                app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_BOLD, c.dim)
+                app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_SEMIBOLD, c.dim)
                 v.decorative()
             }
         }, .None, Edge { side: std.num.max(s.side() - 10.0, 0.0) }),

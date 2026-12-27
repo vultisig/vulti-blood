@@ -40,7 +40,8 @@ fn opens(mut v: ui.View<Msg>, key: str, sign: str, title: str, detail: str, c: a
         v.button_box("do", if detail.is_empty() { title.clone() } else { "$title, $detail" }, .Fill, .Fill, st, move msg)
         v.row("face", ui.Box { h: .Fill, align: .Center }) { mut v =>
             v.decorative()
-            if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, c.primary) }
+            // Beside the first of two lines.
+            if !sign.is_empty() { v.col("mark", ui.Box { w: .Hug, h: .Fixed { pt: if detail.is_empty() { 16.0 } else { 31.0 } } }) { mut v => v.row("in", ui.Box { w: .Hug, h: .Fixed { pt: 16.0 }, align: .Center }) { mut v => app.look.row_sign(mut v, sign, app.look.BODY, c.word) } } }
             two_lines(mut v, title, detail, 460.0, c)
             app.look.go(mut v, c)
         }
@@ -75,7 +76,7 @@ fn form_button(mut v: ui.View<Msg>, key: str, label: str, face: app.look.Face, o
 }
 
 /// What a box is for, under it: in line with the box's words.
-fn footer(mut v: ui.View<Msg>, key: str, text: str, c: app.look.Ink) { v.col(key, ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.dim) } }
+fn footer(mut v: ui.View<Msg>, key: str, text: str, c: app.look.Ink) { v.col(key, ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SUB, c.note) } }
 
 /// Twenty more over a box that comes after such a line and has no heading: 30 in all.
 fn apart(mut v: ui.View<Msg>, key: str) { v.spacer(key, .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 }) }
@@ -178,8 +179,8 @@ pub fn draw_banners(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("due", ui.Box { h: .Fixed { pt: s.banner_height(line) }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), radius: 10.0, pad: ui.Insets.all(10.0) }), h: .Fill, gap: 10.0 }) { mut v =>
             v.row("why", ui.Box { gap: 11.0 }) { mut v =>
-                // The sign's own picture stands a point and a half to its left.
-                v.row("sign", ui.Box { w: .Fixed { pt: 17.5 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 1.5, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "externaldrive.badge.exclamationmark", app.look.BODY, c.review) }
+                // The sign's own picture stands a little low.
+                v.row("sign", ui.Box { w: .Fixed { pt: 17.5 }, h: .Fixed { pt: 16.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 2.5, right: 0.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "externaldrive.badge.exclamationmark", app.look.BODY, c.review) }
                 app.look.wrap(mut v, "t", line, app.look.BODY, c.review)
             }
             v.row("do", ui.Box { gap: 16.0 }) { mut v =>
@@ -221,7 +222,7 @@ pub fn draw_import(s: App, mut v: ui.View<Msg>, p: app.bring.Plan, c: app.look.I
             return
         }
         v.col("in", ui.Box { gap: 14.0 }) { mut v =>
-            app.look.section(mut v, "sum", p.source, c) { mut v =>
+            app.look.section_at(mut v, "sum", p.source, 0.0, c) { mut v =>
                 plain_row(mut v, "new", s.t("New"), logins(s, p.count), c)
                 if p.duplicates > 0 { plain_row(mut v, "have", s.t("Already in Vulti"), "${p.duplicates}", c) }
                 if p.repeated > 0 { plain_row(mut v, "twice", s.t("Repeated in the file"), "${p.repeated}", c) }

@@ -55,11 +55,11 @@ fn folder_of(s: app.App) -> str { let p = s.system.ssh.path; p[0..p.rfind("/") ?
 /// A row: a title, a line under it that wraps, and what stands at its end.
 @inline
 fn told_row(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink, end: |mut ui.View<app.Msg>| -> ()) {
-    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => told(mut v, sign, title, detail, color, c); end(mut v) }
+    v.row(key, ui.Box { gap: 8.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v => v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }; end(mut v) }
 }
 /// Its sign and two texts, 2 between them; the second takes the lines it needs.
 fn told(mut v: ui.View<app.Msg>, sign: str, title: str, detail: str, color: ui.Color, c: app.look.Ink) {
-    if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 14.0, c.primary) }
+    if !sign.is_empty() { app.look.row_sign(mut v, sign, app.look.BODY, c.primary) }
     v.col("text", ui.Box { gap: 2.0, w: .Fill }) { mut v =>
         app.look.wrap(mut v, "one", title, app.look.BODY, color)
         app.look.wrap(mut v, "two", detail, app.look.SMALL, c.dim)
@@ -72,7 +72,7 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
         if on is .Some(x) { v.describe_switch(x) }
         v.row("face", ui.Box { gap: 10.0, align: .Center, pad: ui.Insets.xy(0.0, 10.0) }) { mut v =>
             v.decorative()
-            told(mut v, sign, title, detail, color, c)
+            v.row("said", ui.Box { w: .Fill, align: .Center }) { mut v => told(mut v, sign, title, detail, color, c) }
             if on is .Some(x) { app.switch_face(mut v, x, c) }
         }
     }
@@ -81,14 +81,16 @@ fn told_press(mut v: ui.View<app.Msg>, key: str, sign: str, title: str, detail: 
 pub fn draw_autofill(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.look.section(mut v, "autofill", s.t("AutoFill"), c) { mut v =>
         // The words are the button (VaultViews.swift 1815 to 1828).
-        v.row("apps", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.row("apps", ui.Box { min_h: 52.0, gap: 8.0, align: .Center }) { mut v =>
             told_press(mut v, "in", "key.viewfinder", s.t("Safari and apps"), s.words.with("Turn on Vulti in {0}.", [autofill_settings(s.words)]), c.primary, .None, c, .System { msg: .AutofillSettings })
             help_button(s, mut v, .Autofill, c)
         }
+        app.row_rule(mut v, "r1", c)
         let on = s.system.browsers.safari == .Some(true)
         told_row(mut v, "safari", "safari", s.t("Safari extension"), s.t(if on { "On. Click Vulti in Safari's toolbar on a login page." } else { "Get, Search and Save from Safari's toolbar. Nothing to download." }), c.word, c) { mut v =>
             app.look.button(mut v, "steps", s.t(if on { "Settings" } else { "Add" }), .Link, true, c, .System { msg: .Steps { browser: SAFARI } })
         }
+        app.row_rule(mut v, "r2", c)
         let few = s.system.browsers.here.len() == 1
         told_row(mut v, "chrome", "puzzlepiece.extension", s.t("Chrome, Edge, Brave, Arc and Firefox"), s.words.with("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [TOUCH.clone()]), c.word, c) { mut v =>
             // Beside the words while there is room for them; more browsers have lines of their own.

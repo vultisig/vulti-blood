@@ -81,6 +81,8 @@ pub fn Screen.kind(s: Screen) -> str {
     SetupKey
     AskDelete { id: str }
     AskVault
+    /// A label of the user's own, over a login's page or its form (`LabelPicker`).
+    AskLabel
     Items { sheet: app.items.Sheet }
     Sharing { sheet: app.sharing.Sheet }
     System { sheet: app.system.Sheet }
@@ -188,6 +190,8 @@ pub enum Msg {
     Quick
     Alone
     ToSetupKey
+    OwnLabel
+    UseLabel
     AddKey
     NoCode
     Label { label: str }
@@ -651,7 +655,7 @@ pub const COLUMN: f32 = 704.0
 const ASIDE: f32 = 20.0
 const PILLS: f32 = 44.0
 /// The same with a (?) in it, which is 32 high.
-const PILLS_HELP: f32 = 52.0
+const PILLS_HELP: f32 = 51.5
 const HEALTH: f32 = 36.0
 const GAP: f32 = 10.0
 
@@ -861,6 +865,7 @@ pub fn App.can_save(s: App) -> bool {
         .Item { .. } => !s.keeping() && s.item_can_save(),
         .SetupKey => !s.typed[KEY].is_empty()
         .AskVault => s.fields[WORD].value == "DELETE"
+        .AskLabel => !(vault.clean_label(s.fields[WORD].value) ?? "").is_empty()
         _ => true
     }
 }
@@ -1093,9 +1098,15 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         .Quick => s.quick = !s.quick,
         .Alone => { let t = std.mem.replace(mut s.totp, .None); if move t is .Some(x) { let y = x; y.alone = !y.alone; s.totp = .Some(y) } }
         .ToSetupKey => { s.code_error = ""; s.typed[KEY].wipe(); s.under = std.mem.replace(mut s.sheet, .SetupKey) }
+        .OwnLabel => { s.menu = 0; if s.sheet is .Login { .. } || (s.sheet == .None && s.page_entry().is_some()) { s.fields[WORD] = ui.TextField {}; s.under = std.mem.replace(mut s.sheet, .AskLabel) } }
+        .UseLabel => if s.sheet == .AskLabel && s.can_save() {
+            let label = vault.clean_label(s.fields[WORD].value) ?? ""
+            s.sheet = std.mem.replace(mut s.under, .None)
+            set_label(mut s, label)
+        }
         .AddKey => if s.sheet == .SetupKey { s.todo.push(.AddKey) },
         .NoCode => { if std.mem.replace(mut s.totp, .None) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) } }
-        .Label { label } => { s.menu = 0; if s.sheet is .Login { .. } { s.label = label } else if s.page_entry() is .Some(i) { if s.open.contents.entries[i].label != label { s.todo.push(.Relabel { id: s.open.contents.entries[i].id.clone(), label }) } } }
+        .Label { label } => set_label(mut s, label),
         .Factor { method } => { s.menu = 0; s.factor = method }
         .Choose { at } => if at < TYPED { s.choosing = at; s.menu = MENU_CHOICE },
         .Chosen { value } => { s.menu = 0; if s.choosing < TYPED { let _ = s.typed[s.choosing].set(value) } }
@@ -1231,9 +1242,18 @@ fn get_pressed(mut s: App, decoy: bool) {
     s.todo.push(if decoy { .Items { work: .GetDecoy } } else { .Get })
 }
 
+/// The form's label, or that of the login whose page it is.
+fn set_label(mut s: App, label: str) {
+    s.menu = 0
+    if s.sheet is .Login { .. } { s.label = label.clone(); return }
+    let .Some(i) = s.page_entry() else { return }
+    if s.open.contents.entries[i].label != label { s.todo.push(.Relabel { id: s.open.contents.entries[i].id.clone(), label: label.clone() }) }
+}
+
 fn cancel(mut s: App) {
     if s.items.eye.sheet().is_some() { eye_close(mut s); return }
     s.items.unread = 0
+    if s.sheet == .AskLabel { s.sheet = std.mem.replace(mut s.under, .None); return }
     if s.sheet == .SetupKey {
         s.typed[KEY].wipe()
         s.sheet = std.mem.replace(mut s.under, .None)

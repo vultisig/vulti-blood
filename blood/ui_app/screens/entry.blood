@@ -18,7 +18,7 @@ fn bar_button(s: App, mut v: ui.View<Msg>, key: str, name: str, sign: str, ink: 
         if menu { v.describe_role(.PopUpButton) }
         v.row("face", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
             v.decorative()
-            if sign.is_empty() { app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_SEMIBOLD, ink) } else { app.look.symbol(mut v, "s", sign, 17.0, ink) }
+            if sign.is_empty() { app.look.say(mut v, "t", name, app.look.BODY, ui.FACE_SEMIBOLD, ink) } else { app.look.symbol(mut v, "s", sign, if sign == "chevron.left" { 18.0 } else { 17.0 }, ink) }
         }
     }
 }
@@ -54,7 +54,7 @@ const VALUE_ROW: f32 = 37.5
 
 /// `CopyRow`: a value with a copy icon; a secret one is masked until revealed.
 fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: str, hidden: bool, c: app.look.Ink, mask: str = "••••••••••") {
-    v.row(key, ui.Box { min_h: VALUE_ROW, gap: 10.0, align: .Center }) { mut v =>
+    v.row(key, ui.Box { min_h: VALUE_ROW, gap: 10.0, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 0.5 } }) { mut v =>
         app.look.say(mut v, "label", label, app.look.BODY, ui.FACE_REGULAR, c.word)
         v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
         let masked = hidden && s.reveal != key
@@ -71,6 +71,9 @@ fn copy_row(s: App, mut v: ui.View<Msg>, id: str, key: str, label: str, value: s
     }
     if s.unfit == key { v.col("unfit-$key", ui.Box {}) { mut v => app.look.wrap(mut v, "why", s.t(UNFIT), app.look.SMALL, c.error) } }
 }
+
+/// A note of any length in a box of its own.
+fn note_text(mut v: ui.View<Msg>, text: str, c: app.look.Ink) { v.col("n", ui.Box { pad: ui.Insets.xy(0.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.BODY, c.word) } }
 
 fn plain_row(mut v: ui.View<Msg>, key: str, label: str, value: str, c: app.look.Ink) {
     v.row(key, ui.Box { min_h: PLAIN_ROW, gap: 10.0, align: .Center }) { mut v =>
@@ -90,8 +93,11 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     }) { mut v =>
         if e.retired_at > 0 {
             app.look.section(mut v, "retired", "", c) { mut v =>
-                plain_row(mut v, "when", s.words.with("Retired {0}", [s.words.day(e.retired_at)]), "", c)
-                say_button(s, mut v, "restore", "Restore", .Link, true, c, .Retire { on: false })
+                v.row("when", ui.Box { h: .Fixed { pt: 44.0 }, align: .Center }) { mut v =>
+                    app.look.say(mut v, "t", s.words.with("Retired {0}", [s.words.day(e.retired_at)]), app.look.BODY, ui.FACE_REGULAR, c.word)
+                    v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+                    form_button(mut v, "restore", s.t("Restore"), .Link, true, c, .Retire { on: false })
+                }
             }
         }
         passkey_sections(s, mut v, i, c)
@@ -114,7 +120,7 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
                 if !e.alt_hosts.is_empty() { plain_row(mut v, "alt", s.t("Alternate sites"), std.text.join(e.alt_hosts, ", "), c) }
             }
         }
-        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => app.look.wrap(mut v, "n", e.notes, app.look.BODY, c.word) } }
+        if !e.notes.is_empty() { app.look.section(mut v, "notes", s.t("Notes"), c) { mut v => note_text(mut v, e.notes, c) } }
         if !e.password_history.is_empty() {
             app.look.section(mut v, "history", s.words.with("Password history ({0})", ["${e.password_history.len()}"]), c) { mut v =>
                 for n in 0..e.password_history.len() {
@@ -124,11 +130,10 @@ fn draw_detail(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         }
         shared_section(s, mut v, e.id, c)
         decoy_section(s, mut v, i, c)
-        v.row("end", ui.Box { gap: 16.0 }) { mut v =>
-            if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }) }
-            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+        app.look.section(mut v, "last", "", c) { mut v => v.row("end", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 16.0, align: .Center }) { mut v =>
+            if e.retired_at == 0 && e.passkey.is_none() { say_button(s, mut v, "retire", "Retire", .Link, true, c, .Retire { on: true }); v.spacer("gap", .Fill, .Fixed { pt: 1.0 }) }
             say_button(s, mut v, "delete", "Delete", .Danger, true, c, .AskDelete)
-        }
+        } }
     }
 }
 
@@ -160,7 +165,7 @@ fn draw_site(s: App, mut v: ui.View<Msg>, name: str, c: app.look.Ink) {
         }
         if recent > 0 {
             v.col("rest", ui.Box { gap: 10.0, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
-                v.row("all", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.say(mut v, "t", s.t("All"), app.look.BODY, ui.FACE_BOLD, c.word); v.describe_heading() }
+                v.row("all", ui.Box { pad: ui.Insets.xy(10.0, 0.0) }) { mut v => app.look.say(mut v, "t", s.t("All"), app.look.BODY, ui.FACE_SEMIBOLD, c.word); v.describe_heading() }
                 accounts(s, mut v, "rows", all, recent, all.len(), c)
             }
         }
@@ -219,7 +224,11 @@ fn over_all(mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
 /// A sheet as macOS has it: 470 wide, a bar with the title, what is in it, which scrolls, and a bar with the buttons at its
 /// right. `high`: the Swift's height on a Mac (reports/handoff/mac/ui/reference-mac.md); 0: as high as what is in it. Never higher than the window.
 @inline
-fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
+fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) { sheet_at(s, mut v, title, high, true, c, { mut v => buttons(mut v) }) { mut v => body(mut v) } }
+
+/// `bar`: false for the one form that the Swift shows without a bar.
+@inline
+fn sheet_at(s: App, mut v: ui.View<Msg>, title: str, high: f32, bar: bool, c: app.look.Ink, buttons: |mut ui.View<Msg>| -> (), body: |mut ui.View<Msg>| -> ()) {
     let most = std.num.max(s.h - 16.0, 200.0)
     over_all(mut v) { mut v =>
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: ROUND })
@@ -227,7 +236,7 @@ fn sheet(s: App, mut v: ui.View<Msg>, title: str, high: f32, c: app.look.Ink, bu
             v.describe_dialog()
             v.describe_name(if title.is_empty() { unseen_title(s) } else { title })
             v.key(.Escape, ui.Mods {}, .Cancel)
-            sheet_top(s, mut v, title, s.sheet_wide() - 68.0, c)
+            if bar { sheet_top(s, mut v, title, s.sheet_wide() - 68.0, c) }
             v.scroll(s.rows_key(), ui.Box { h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, gap: 10.0, pad: ui.Insets.all(20.0) }) { mut v => body(mut v) }
             sheet_end(mut v, c) { mut v => buttons(mut v) }
         }
@@ -259,9 +268,9 @@ fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -
 }
 
 /// The one field a question has: white, with what is wanted in it.
-fn word_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+fn word_field(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
     let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
-    v.text_field("f$WORD", s.t("Type DELETE"), s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
+    v.text_field("f$WORD", hint, s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
 }
 
 /// A panel of its own look, no more than a title and what is in it (`InboxView`).
@@ -281,12 +290,15 @@ fn panel(mut v: ui.View<Msg>, name: str, w: f32, c: app.look.Ink, body: |mut ui.
 /// Cancel, and what the sheet is for, which Return presses too (`.confirmationAction`).
 fn sheet_buttons(s: App, mut v: ui.View<Msg>, go: str, on: bool, c: app.look.Ink, move msg: Msg) {
     if on { v.key(.Enter, ui.Mods {}, msg.clone()) }
-    say_button(s, mut v, "cancel", "Cancel", .Pale, true, c, .Cancel)
-    say_button(s, mut v, "go", go, .Filled, on, c, move msg)
+    // Both as wide as the wider.
+    let font = app.look.font(app.look.BODY, ui.FACE_REGULAR)
+    let wide = std.num.max(v.measure_text(s.t("Cancel"), font), v.measure_text(s.t(go), font)) + 24.0
+    app.look.button(mut v, "cancel", s.t("Cancel"), .Pale, true, c, .Cancel, "", wide)
+    app.look.button(mut v, "go", s.t(go), .Filled, on, c, move msg, "", wide)
 }
 
-/// A question of the system's own kind (`.alert`): what it asks, and its two buttons, the one that does it in red. `field`: DELETE is to be typed.
-pub struct AskBox { title: str, text: str = "", no: Option<(str, Msg)> = .None, go: str, on: bool = true, msg: Msg, field: bool = false }
+/// A question of the system's own kind (`.alert`): what it asks, and its two buttons, the one that does it in red. `field`: what is to be typed. `harmless`: what it does is no loss.
+pub struct AskBox { title: str, text: str = "", no: Option<(str, Msg)> = .None, go: str, on: bool = true, msg: Msg, field: str = "", harmless: bool = false }
 
 /// The button that changes nothing.
 fn AskBox.keep(q: AskBox) -> (str, Msg) { if q.no is .Some(x) { x.clone() } else { ("Cancel", .Cancel) } }
@@ -295,7 +307,8 @@ fn AskBox.keep(q: AskBox) -> (str, Msg) { if q.no is .Some(x) { x.clone() } else
 fn App.to_ask(s: App) -> Option<AskBox> {
     match s.sheet {
         .AskDelete { id } => .Some(ask_delete(s, id))
-        .AskVault => .Some(AskBox { title: s.t("Delete vault"), text: s.keeps_line(), go: "Delete vault", on: s.can_save(), msg: .DeleteVault, field: true })
+        .AskVault => .Some(AskBox { title: s.t("Delete vault"), text: s.keeps_line(), go: "Delete vault", on: s.can_save(), msg: .DeleteVault, field: "Type DELETE" })
+        .AskLabel => .Some(AskBox { title: s.t("Your own label"), text: s.t("24 characters at most."), go: "Use", on: s.can_save(), msg: .UseLabel, field: "Label", harmless: true })
         .Items { sheet } => match sheet { .AskFolder { path } => .Some(ask_folder(s, path)), .AskPasskey { id } => .Some(ask_passkey(s, id)), _ => .None }
         .Sharing { sheet } => match sheet { .AskCsv => .Some(ask_csv(s)), .CsvSaved => .Some(ask_csv_saved(s)), .AskLeave => .Some(ask_leave(s)), .AskRemove { id } => .Some(ask_remove(s, id)), _ => .None }
         .System { sheet } => match sheet { .AskCosigner { id } => app.system.cosigner_question(s, id), _ => .None }
@@ -309,8 +322,8 @@ pub fn ask_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
     let .Some(q) = s.to_ask() else { return }
     sh.alert(ui.Alert {
         title: q.title.clone(), text: q.text.clone()
-        buttons: [ui.AlertButton { title: s.t(q.go), role: .Destructive, enabled: q.on, msg: q.msg.clone() }, ui.AlertButton { title: s.t(q.keep().0), role: .Cancel, msg: q.keep().1 }]
-        field: if q.field { .Some(ui.AlertField { label: s.t("Type DELETE") }) } else { .None }
+        buttons: [ui.AlertButton { title: s.t(q.go), role: if q.harmless { .Default } else { .Destructive }, enabled: q.on, msg: q.msg.clone() }, ui.AlertButton { title: s.t(q.keep().0), role: .Cancel, msg: q.keep().1 }]
+        field: if !q.field.is_empty() { .Some(ui.AlertField { label: s.t(q.field) }) } else { .None }
     })
 }
 
@@ -327,7 +340,7 @@ fn draw_asked(s: App, mut v: ui.View<Msg>, q: AskBox, c: app.look.Ink) {
                 v.text_box("title", q.title, .Fill, .Hug, v.style(ui.Style { font: app.look.font_at(app.look.BODY, ui.FACE_BOLD, if q.text.is_empty() { .Center } else { .Left }), color: .Some(c.word) }))
                 v.describe_heading()
                 if !q.text.is_empty() { app.look.wrap(mut v, "text", q.text, app.look.BODY, c.word) }
-                if q.field { word_field(s, mut v, c) }
+                if !q.field.is_empty() { word_field(s, mut v, s.t(q.field), c) }
             }
             let f = app.look.font(app.look.BODY, ui.FACE_REGULAR)
             let apart = v.measure_text(s.t(q.go), f) > 100.0 || v.measure_text(s.t(q.keep().0), f) > 100.0
@@ -353,13 +366,18 @@ fn draw_sheet(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     if s.items.eye.sheet() is .Some(what) { draw_scan(s, mut v, what, c) }
 }
 
+fn login_sheet(s: App, mut v: ui.View<Msg>, id: str, c: app.look.Ink) {
+    sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, 612.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) }
+}
+
 fn draw_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     match s.sheet {
         .None => (),
         .Items { sheet } => app.items.draw_sheet(s, mut v, sheet, c),
         .Sharing { sheet } => app.sharing.draw_sheet(s, mut v, sheet, c),
         .System { sheet } => app.system.draw_sheet(s, mut v, sheet, c),
-        .Login { id } => sheet(s, mut v, if s.edits_found() { s.t("Edit") } else { "" }, 612.0, c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => login_rows(s, mut v, !id.is_empty(), c) },
+        .Login { id } => login_sheet(s, mut v, id, c)
+        .AskLabel => { if s.under is .Login { id } { login_sheet(s, mut v, id, c) }; draw_asked_now(s, mut v, c) }
         .Item { kind, .. } => sheet(s, mut v, s.item_form_title(), item_high(kind), c, { mut v => sheet_buttons(s, mut v, "Save", s.can_save(), c, .Save) }) { mut v => item_rows(s, mut v, kind, c) },
         // VaultViews.swift:1713
         .SetupKey => sheet(s, mut v, s.t("One-time code"), 265.0, c, { mut v => sheet_buttons(s, mut v, "Add", s.can_save(), c, .AddKey) }) { mut v =>

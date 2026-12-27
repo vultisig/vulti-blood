@@ -752,7 +752,7 @@ pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
 }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
-    if ev is .AlertText { text } { if s.sheet == .AskVault { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
+    if ev is .AlertText { text } { if s.sheet == .AskVault || s.sheet == .AskLabel { s.fields[app.WORD] = ui.TextField { value: text.clone() } } }
     if ev is .OpenLink { link } { app.setup_link(mut s, link) }
     if ev is .DatePicked { slot, day } { app.day_picked(mut s, slot, day) }
     if ev is .OpenFile { path } { app.files_given(mut s, [path.clone()]) }

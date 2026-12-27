@@ -256,8 +256,7 @@ const KEY_WARNING: str = "With one of your devices, this picture opens the vault
 
 /// The form while a picture is chosen in it.
 fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    app.look.badge(mut v, "key.fill", c)
-    app.look.guide(mut v, s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
+    app.look.badged(mut v, "key.fill", s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
     v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
         draw_forms(s, mut v, c)
         app.look.warning(mut v, "warn", s.t(KEY_WARNING), c)
@@ -271,6 +270,9 @@ fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// A picture of the gallery as its button shows it: 96 points, twice as many pixels (`KeyGallery.thumbnail`).
 const THUMB: f32 = 96.0
 fn thumb_key(i: u64) -> str { "gallery/$i" }
+
+/// Not all are asked for yet: nothing else may wake the loop on this page.
+pub fn thumbs_due(s: App) -> bool { s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding && s.sharing.pics.thumbs < app.keys.gallery_count() }
 
 /// They are drawn beside the window, two at a time, while the choice is on.
 pub fn want_thumbs(mut s: App) {
@@ -293,12 +295,12 @@ pub fn thumb_made(mut s: App, i: u64, move p: app.keys.Pixels) {
 }
 
 /// One of them, to press. Its name is heard, and is there to read until the picture is.
-fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
+fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, side: f32, c: app.look.Ink) {
     let name = s.words.with("{0} picture {1}", [s.t(app.keys.gallery_style(i)), "${i + 1}"])
-    v.stack("p$i", ui.Box.fixed(THUMB, THUMB)) { mut v =>
+    v.stack("p$i", ui.Box.fixed(side, side)) { mut v =>
         v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0 }) }) { mut v =>
             v.decorative()
-            for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: THUMB, h: THUMB }, x.id) } }
+            for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: side, h: side }, x.id) } }
         }
         v.button_box("do", name, .Fill, .Fill, v.style(ui.Style { radius: 8.0, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(c.primary.with_alpha(0.12)), pressed_bg: .Some(c.primary.with_alpha(0.3)) }), .Hide { picture: i })
     }

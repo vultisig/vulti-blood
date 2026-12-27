@@ -29,7 +29,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     over(s, mut v, s.t("Password health"), c, { _v => () }) { mut v =>
         let .Some(r) = s.health else { return }
         let p = app.b.plan(r, s.items.same)
-        titled(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), c) { mut v =>
+        titled_over(mut v, "sum", s.t("Reused and weak passwords"), s.t("Click Reused or Weak to see those logins."), 0.0, c, 0.0) { mut v =>
             if p.reused == 0 { plain_row(mut v, "reused", s.t("Reused"), s.t("None"), c) }
             else { link_row(s, mut v, "reused", s.t("Reused"), "${s.words.count(p.reused, "{0} logins", [])} · ${s.words.count(p.passwords, "{0} passwords", [])}", c.word, c, .Items { msg: .Page { page: .Same } }) }
             row_rule(mut v, "r1", c)
@@ -43,7 +43,7 @@ fn draw_health(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             }
         }
         if r.unused > 0 {
-            titled(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("Retire it if the account is gone or you no longer use it. It leaves the list, Get and AutoFill, and stays under Retired."), c) { mut v =>
+            titled_over(mut v, "unused", s.words.with("Not used in 6 months ({0})", ["${r.unused}"]), s.t("Retire it if the account is gone or you no longer use it. It leaves the list, Get and AutoFill, and stays under Retired."), 0.0, c) { mut v =>
                 for h in r.logins {
                     if h.unused_since == 0 { continue }
                     let .Some(i) = s.entry(h.id) else { continue }
@@ -82,7 +82,7 @@ fn agent_section(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         for n in app.agent_words.NAMES { widest = std.num.max(widest, v.measure_text(s.t(n), font)) }
         let label = v.measure_text(s.t("Agent"), app.look.font(app.look.BODY, ui.FACE_REGULAR))
         // Where there is no room for the four beside each other they are as wide as they can be.
-        let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.5, (s.room(0.0) - label - 10.0) / 4.0)
+        let each = std.num.min(std.f32.ceil(widest * 2.0) / 2.0 + 21.0, (s.room(0.0) - label - 10.0) / 4.0)
         v.row("which", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 0.0, bottom: 4.0 } }) { mut v =>
             app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.word)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -123,9 +123,11 @@ fn step(mut v: ui.View<Msg>, key: str, n: str, text: str, c: app.look.Ink) {
 /// `HealthLoginRow`: a login, and under it Change password on site.
 fn health_row(s: App, mut v: ui.View<Msg>, id: str, line: str, c: app.look.Ink) {
     let .Some(i) = s.entry(id) else { return }
-    v.col(id, ui.Box { gap: 0.0, pad: ui.Insets.xy(0.0, 2.0) }) { mut v =>
-        login_row(s, mut v, i, line, c)
-        if !s.open.contents.entries[i].host.is_empty() { do_row(s, mut v, "change", "safari", s.t("Change password on site"), app.look.SMALL, c, .Items { msg: .ChangeOn { id: id.clone() } }) }
+    // Ten over and under it, 4 between the login and the word under it.
+    if s.open.contents.entries[i].host.is_empty() { login_row(s, mut v, i, line, c); return }
+    v.col(id, ui.Box { pad: ui.Insets { left: 0.0, top: 6.0, right: 0.0, bottom: 10.0 } }) { mut v =>
+        login_row(s, mut v, i, line, c, 39.0)
+        { do_row(s, mut v, "change", "safari", s.t("Change password on site"), app.look.SMALL, c, .Items { msg: .ChangeOn { id: id.clone() } }) }
     }
 }
 
@@ -145,7 +147,7 @@ fn draw_health_logins(s: App, mut v: ui.View<Msg>, weak: bool, c: app.look.Ink) 
         }
         for n in 0..s.items.same.len() {
             if left == 0 { break }
-            app.look.section(mut v, "group$n", s.words.count(s.items.same[n].len(), "Same password on {0} logins", []), c) { mut v =>
+            app.look.section_at(mut v, "group$n", s.words.count(s.items.same[n].len(), "Same password on {0} logins", []), if n == 0 { 0.0 } else { 20.0 }, c) { mut v =>
                 for id in s.items.same[n] { if left > 0 { left -= 1; health_row(s, mut v, id, "", c) } }
             }
         }
@@ -179,7 +181,7 @@ fn health_section(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, c: app.look
             let (sign, text, serious) = lines[n]
             let ink = if serious { c.error } else { c.soft }
             if sign == SAME { link_row(s, mut v, "l$n", text, "", ink, c, .Items { msg: .Page { page: .With { id: e.id.clone() } } }); continue }
-            v.row("l$n", ui.Box { min_h: 36.5, align: .Center }) { mut v =>
+            v.row("l$n", ui.Box { min_h: if n + 1 < lines.len() { 36.0 } else { 36.5 }, align: .Center }) { mut v =>
                 app.look.row_sign(mut v, sign, app.look.CALLOUT, ink)
                 app.look.wrap(mut v, "t", text, app.look.CALLOUT, ink)
             }

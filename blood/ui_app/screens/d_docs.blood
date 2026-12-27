@@ -256,8 +256,16 @@ pub fn draw_help_window(s: app.App, mut v: ui.View<app.Msg>) {
 pub fn draw_about(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
     app.look.section(mut v, "about", s.t("About"), c) { mut v =>
         app.opens(mut v, "docs", "book", s.t("Docs"), "", c, .System { msg: .HelpTo { paper: .Docs, window: false } })
+        app.row_rule(mut v, "r privacy", c)
         app.opens(mut v, "privacy", "hand.raised", s.t("Privacy"), "", c, .System { msg: .HelpTo { paper: .Privacy, window: false } })
+        app.row_rule(mut v, "r terms", c)
         app.opens(mut v, "terms", "doc.text", s.t("Terms"), "", c, .System { msg: .HelpTo { paper: .Terms, window: false } })
-        app.plain_row(mut v, "version", s.t("Version"), s.system.about.version, c)
+        app.row_rule(mut v, "r version", c)
+        v.row("version", ui.Box { h: .Fixed { pt: app.PLAIN_ROW }, align: .Center }) { mut v =>
+            app.look.row_sign(mut v, "info.circle", app.look.BODY, c.word)
+            app.look.say(mut v, "label", s.t("Version"), app.look.BODY, ui.FACE_REGULAR, c.word)
+            v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
+            app.look.say(mut v, "value", s.system.about.version, app.look.BODY, ui.FACE_REGULAR, c.dim)
+        }
     }
 }

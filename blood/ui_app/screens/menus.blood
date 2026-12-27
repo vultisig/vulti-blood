@@ -37,6 +37,7 @@ fn label_choices(s: App) -> Vec<Choice> {
     if !now.is_empty() && !all.contains(now) { all.push(now.clone()) }
     let out: Vec<Choice> = [line_of_menu("none", s.t("No label"), .Label { label: "" }, "", now.is_empty())]
     for l in all { out.push(line_of_menu(l, app.listing.label_name(l, list_model.LABEL, s.words), .Label { label: l.clone() }, "", l == now)) }
+    out.push(line_of_menu("own", s.t("Your own…"), .OwnLabel, "", false))
     out
 }
 

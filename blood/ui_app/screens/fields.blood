@@ -5,6 +5,8 @@ namespace app
 /// How high a form's row of one line is; between two rows lies a line of 1 (`app.look.rule`), between two boxes 10. A grouped Form on
 /// a Mac: reports/handoff/mac/ui/reference-mac.md, and the frames of its forms.
 const LINE: f32 = 36.0
+/// A row with a switch.
+const SWITCH_ROW: f32 = 36.5
 
 /// What a row is for, at its left; the field beside it says it, so a reader is not told twice.
 fn row_name(mut v: ui.View<Msg>, label: str, c: app.look.Ink) {
@@ -22,27 +24,45 @@ fn secret(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, sign: str, h: f32, 
 /// `hint`: what stands in a form's field while it is empty (`prompt:`); `wand`: Generate password after the eye.
 fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sign: str, h: f32, lines: bool, masks: bool, wand: bool, c: app.look.Ink) {
     let t = s.typed[at]
-    if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, cell, c); return } }
+    if lines && masks && !t.is_held() { if t.cell is .Some(cell) { key_lines(s, mut v, at, prompt, hint, cell, c); return } }
     let page = h > 50.0 && !lines
+    // An item's field of several lines has its name over it.
+    let under = lines && at >= ITEM
     let open = lines || !masks || t.shown
     let pt = if page { 15.0 } else { app.look.BODY }
     let st = if page {
         v.style(app.look.capsule_field(s.items.typing == .Some(at), c))
-    } else { v.style(ui.Style { pad: ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) }) }
+    } else { v.style(ui.Style { pad: if under { KEY_PAD } else { ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) } }) }
     let high = if page { h } else if lines { h + 4.0 } else { LINE }
     v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: high } }, min_h: high, gap: if page { 10.0 } else { 8.0 }, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
-        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.dim) }
+        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.soft) }
+        if under {
+            v.col("lines", ui.Box { w: .Fill, gap: 4.0 }) { mut v =>
+                app.look.say(mut v, "name", prompt, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+                v.decorative()
+                v.col("in", ui.Box { min_h: 47.5 }) { mut v =>
+                    if t.is_empty() { key_hint(mut v, hint, c) } else {
+                        let x = t.text()
+                        v.text_box("text", x, .Fill, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_MONO), color: .Some(c.word) }))
+                        v.decorative()
+                        std.text.zeroize(mut x)
+                    }
+                }
+            }
+            return
+        }
         if !page { row_name(mut v, prompt, c) }
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
-                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(if t.count() == 0 { c.dim } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
+                // The system's own caret in a page's secure field is its blue, in the light and in the dark.
+                let inner = v.style(ui.Style { caret_ink: .Some(if page { ui.Color.from_rgb(0x007AFF, 1.0) } else { c.primary }), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
                 v.secret_field("in", if page { prompt } else { hint }, cell, t.shown, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
                 v.on_input { move e => match e.kind { .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } }), .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } }), _ => ui.Reply.Pass } }
             }
-            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.dim } else { c.word }, .Button, .Eye { at }, "", 0.0, pt)
+            app.look.icon_as(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.word }, .Button, .Eye { at }, "", 0.0, pt)
             if wand { wand_of(s, mut v, c) }
             return
         }
@@ -118,13 +138,24 @@ fn wand_of(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 }
 
 /// A key of several lines. It is shown, so a stored one waits behind "Reveal to edit". At most 12 lines, then it scrolls.
-fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, cell: ui.SecretText, c: app.look.Ink) {
+const KEY_PAD: ui.Insets = ui.Insets { left: 0.0, top: 10.0, right: 0.0, bottom: 12.0 }
+/// What is wanted in it, in lines as short as the system's own.
+fn key_hint(mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
+    v.text_box("hint", hint, .Fixed { pt: 182.0 }, .Hug, v.style(ui.Style { font: app.look.font(app.look.BODY, ui.FACE_MONO), color: .Some(c.word) }))
+    v.decorative()
+}
+fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell: ui.SecretText, c: app.look.Ink) {
     // Its name over it: a key is wider than what a label leaves.
-    v.row("name$at", ui.Box { pad: ui.Insets { left: 0.0, top: 8.0, right: 0.0, bottom: 2.0 } }) { mut v => app.look.say(mut v, "t", prompt, app.look.BODY, ui.FACE_REGULAR, c.word); v.decorative() }
-    v.scroll("t$at", ui.Box { h: .Hug, max_h: 12.0 * app.look.BODY * 1.3 + 16.0 }) { mut v =>
-        let st = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.xy(0.0, 6.0), color: .Some(c.word) })
-        v.secret_editor("in", prompt, cell, ui.SecretEditorSpec { width: s.sheet_wide() - 60.0, style: st, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO) }) { move change => .Secret { at, change: move change } }
-    }
+    v.col("k$at", ui.Box { gap: 4.0, style: v.style(ui.Style { pad: KEY_PAD }) }) { mut v =>
+    app.look.say(mut v, "name", prompt, app.look.SMALL, ui.FACE_REGULAR, c.dim)
+    v.decorative()
+    v.stack("in", ui.Box { min_h: 47.5 }) { mut v =>
+    if s.typed[at].count() == 0 { key_hint(mut v, if hint.is_empty() { prompt } else { hint }, c) }
+    v.scroll("t$at", ui.Box { h: .Hug, max_h: 12.0 * 16.0 }) { mut v =>
+        let st = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word) })
+        v.secret_editor("in", "", cell, ui.SecretEditorSpec { width: s.sheet_wide() - 60.0, style: st, min_rows: 3u64, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO) }) { move change => .Secret { at, change: move change } }
+        v.describe_name(prompt)
+    } } }
 }
 
 /// A plain field, in a form.
@@ -167,14 +198,14 @@ fn pop_up(mut v: ui.View<Msg>, key: str, label: str, shown: str, c: app.look.Ink
 fn switch_face(mut v: ui.View<Msg>, on: bool, c: app.look.Ink) {
     let track = v.style(ui.Style { bg: .Some(if on { c.primary } else { c.idle }), corners: .Capsule, pad: ui.Insets.all(1.5) })
     v.row("switch", ui.Box { style: track, w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 16.0 }, justify: if on { .End } else { .Start } }) { mut v =>
-        v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), corners: .Capsule }), w: .Fixed { pt: 21.0 }, h: .Fixed { pt: 13.0 } })
+        v.rect("knob", ui.Box { style: v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xFFFFFF, 1.0)), corners: .Capsule, shadow_blur: 8.0, shadow_dy: 1.0, shadow_alpha: 0.12 }), w: .Fixed { pt: 21.0 }, h: .Fixed { pt: 13.0 } })
     }
 }
 
 /// A switch, in a form: its row is pressed as a whole; 36 by 16 at the right, as the Mac's small one.
 fn toggle(s: App, mut v: ui.View<Msg>, key: str, label: str, on: bool, move msg: Msg) {
     let c = app.look.ink(s.dark)
-    v.stack(key, ui.Box { h: .Fixed { pt: LINE } }) { mut v =>
+    v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
         v.button_box("action", label, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), move msg)
         v.describe_switch(on)
         v.row("face", ui.Box { h: .Fill, gap: 10.0, align: .Center }) { mut v =>
