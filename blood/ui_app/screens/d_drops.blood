@@ -12,7 +12,7 @@ pub struct Drops {
 }
 
 /// Where a dropped picture is a code or a key to read.
-fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } }
+fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .CheckScan }
 
 fn files_given(mut s: App, paths: [str]) {
     s.items.drops.over = false
