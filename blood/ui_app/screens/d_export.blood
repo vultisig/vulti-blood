@@ -62,7 +62,7 @@ fn on_form(s: app.App) -> Option<u8> { if !s.open.there() || s.path.is_empty() |
 /// Return in one of its fields. False: the form is not on.
 pub fn key_next(mut s: app.App, at: u64, mut c: ui.Cmds<app.Msg>) -> bool {
     if on_form(s).is_none() || !(at == app.PHRASE || at == app.PHRASE_AGAIN) { return false }
-    if at == app.PHRASE { c.focus(s.field_id(app.PHRASE_AGAIN)) } else if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
+    if at == app.PHRASE { app.cursor_to(mut s, app.PHRASE_AGAIN, mut c) } else if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
     true
 }
 fn phrase_line(s: app.App) -> str {

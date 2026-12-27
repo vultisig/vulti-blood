@@ -27,21 +27,29 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
     let open = lines || !masks || t.shown
     let pt = if page { 15.0 } else { app.look.BODY }
     let st = if page {
-        v.style(ui.Style { bg: .Some(c.high), radius: h / 2.0, border_w: 1.0, border: .Some(c.line), pressed_border: .Some(c.primary), pad: ui.Insets.xy(18.0, 0.0) })
+        capsule_style(mut v, h, s.items.typing == .Some(at), c)
     } else { v.style(ui.Style { pad: ui.Insets.xy(0.0, if lines { 10.0 } else { 0.0 }) }) }
     let high = if page { h } else if lines { h + 4.0 } else { LINE }
-    v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: high } }, min_h: high, gap: if page { 10.0 } else { 8.0 }, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
-        if !sign.is_empty() { app.look.symbol(mut v, "sign", sign, 15.0, c.soft) }
+    v.row("t$at", ui.Box { style: st, h: if lines { ui.Sizing.Hug } else { ui.Sizing.Fixed { pt: high } }, min_h: high, gap: if page { 0.0 } else { 8.0 }, align: if lines { ui.Align.Start } else { ui.Align.Center } }) { mut v =>
+        if !sign.is_empty() {
+            // As wide as SwiftUI gives a key or a lock of 15 points, and 10 after it.
+            v.row("sign", ui.Box { w: .Fixed { pt: 14.5 }, justify: .Center }) { mut v => app.look.symbol(mut v, "s", sign, 15.0, c.soft) }
+            v.spacer("after", .Fixed { pt: 10.0 }, .Fixed { pt: 1.0 })
+        }
         if !page { row_name(mut v, prompt, c) }
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
-                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, color: .Some(c.text), font: ui.Font.sized(pt, ui.FACE_MONO), text_align: if page { .None } else { .Some(.Right) } })
-                v.secret_field("in", if page { prompt } else { hint }, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
-                if !page { v.describe_name(prompt) }
+                // On a page what is wanted stands over an empty field, in its own ink and face; in a form the toolkit writes it.
+                if page && t.is_empty() { asked_for(mut v, prompt, pt, c.high, s.dark) }
+                let ink = if page { c.label } else { c.text }
+                let inner = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: if page { ui.Insets.xy(0.0, 8.0) } else { ui.Insets {} }, color: .Some(ink), font: ui.Font.sized(pt, ui.FACE_MONO), text_align: if page { .None } else { .Some(.Right) } })
+                v.secret_field("in", if page { "" } else { hint }, cell, t.shown, ui.FieldSpec { style: inner }) { move change => .Secret { at, change: move change } }
+                v.describe_name(prompt)
+                if page { v.on_input { move e => focus_of(e, at) } }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
                 v.on_key(.Enter, ui.Mods {}, .Next { at }) // `.onSubmit`: RootView.swift:715, 718
             }
-            app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.text }, .Eye { at })
+            app.look.icon(mut v, "eye", s.t(if t.shown { "Hide" } else if page { "Show" } else { "Reveal" }), if t.shown { "eye.slash" } else { "eye" }, if page { c.soft } else { c.text }, .Eye { at }, if page { 15.0 } else { app.look.BODY })
             if wand { wand_of(s, mut v, c) }
             return
         }
@@ -98,7 +106,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
             } }
             .Down { button: .Left, .. } => if secure { ui.Reply.Pass } else { ui.Reply.Take }
             .Focus => ui.Reply.Send(.Items { msg: .Typing { at: .Some(at) } })
-            .Blur => ui.Reply.Send(.Items { msg: .Typing { at: .None } })
+            .Blur => ui.Reply.Send(.Items { msg: .Left { at } })
             _ => ui.Reply.Pass
         }
     }

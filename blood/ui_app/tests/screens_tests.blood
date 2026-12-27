@@ -460,13 +460,14 @@ test "a screen's column, and a sheet, lie in the middle of the window; where the
     l.s.open.version = 1
     for (x, y) in app.layout.windows() {
         app.layout.size(mut p, x, y)
-        for k in ["badge", "guide", "fields", "buttons"] {
+        for k in ["head", "fields", "buttons"] {
             let r = part(p, ["page", "mid", k.clone()])
             assert r.w > 0.0 && std.f32.abs(r.x + r.w / 2.0 - x / 2.0) < 0.6
         }
-        let (a, b) = (part(p, ["page", "mid", "badge"]), part(p, ["page", "mid", "buttons"]))
-        assert a.y >= 23.9
-        if b.y + b.h < y - 24.6 { assert std.f32.abs(a.y - (y - b.y - b.h)) < 0.6 }
+        let (a, b) = (part(p, ["page", "mid", "head"]), part(p, ["page", "mid", "buttons"]))
+        // Under the 32 of the Swift's title bar.
+        assert a.y >= 55.9
+        if b.y + b.h < y - 24.6 { assert std.f32.abs(a.y - 32.0 - (y - b.y - b.h)) < 0.6 }
         l.s.sheet = .AskVault
         app.layout.size(mut l, x, y)
         let r = part(l, ["sheet", "in", "mid", "panel"])

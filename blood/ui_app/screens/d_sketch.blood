@@ -26,7 +26,7 @@ pub struct Sketch {
 pub fn Sketch.new(c: app.look.Ink, dark: bool) -> Sketch {
     Sketch {
         marks: [], gold: c.primary, soft: c.container, dim: c.line, ink: c.text, muted: c.soft, paper: c.surface, error: c.error
-        decoy: ui.Color.from_rgb(if dark { 0xFF8A95 } else { 0xB3404A }, 1.0), shared: c.green
+        decoy: c.decoy, shared: c.green
     }
 }
 

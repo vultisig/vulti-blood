@@ -119,6 +119,8 @@ pub enum Msg {
     Submit
     /// The locked home's lookup, and one of several logins it found.
     Get
+    /// The cross in the search field or in Get's.
+    Clear { at: u64 }
     Pick { n: u64 }
     NotPicked
     AddDevice
@@ -917,7 +919,7 @@ pub fn on(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
     // A page may be opened with nothing else changed.
     if !s.path.is_empty() { if s.path[s.path.len() - 1] is .Entry { id } { if !(if s.uses is .Some(u) { u.0 == id } else { false }) { s.count_uses() } } }
     let (here, at) = s.first_field()
-    if here != s.begun { s.begun = here; if here != 0 { c.focus(s.field_id(at)) } }
+    if here != s.begun { s.begun = here; if here != 0 { cursor_to(mut s, at, mut c) } }
 }
 
 /// The toolkit keeps by its id how far a page is scrolled, and has no word to put it back. So each page and each sheet that is
@@ -1006,7 +1008,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         } },
         .Erase { at } => if at < TYPED { s.typed[at].back() },
         .All { at } => if at < TYPED { s.typed[at].all = true },
-        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; c.focus(s.field_id(at)) },
+        .Eye { at } => if at < TYPED { s.typed[at].shown = !s.typed[at].shown; cursor_to(mut s, at, mut c) },
         .Next { at } => next(mut s, at, mut c),
         .Edit { at, change } => {
             if at >= FIELDS { return }
@@ -1014,6 +1016,12 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
                 if at == SEARCH { s.anew(); if s.sharing.with_me_on { fit_with_me(mut s) } }
                 if at == GET && s.fields[GET].value.trim() != s.asked { s.drop_found() }
             }
+        }
+
+        .Clear { at } => {
+            if at != GET && at != SEARCH { return }
+            empty(mut s.fields[at])
+            if at == SEARCH { s.anew(); if s.sharing.with_me_on { fit_with_me(mut s) }; c.focus(s.search_id()) } else { s.drop_found(); s.items.typing = .Some(PLAIN + GET); c.focus(s.get_id()) }
         }
 
         .Sort { by } => { s.menu = 0; if by <= list_model.RETIRED { s.sort = by; s.anew() } }
@@ -1165,6 +1173,12 @@ fn App.base(s: App) -> ui.Id { if s.has_edge() { ui.key("root").child("foot").ch
 pub fn App.plus_id(s: App) -> ui.Id { s.base().child("list").child("mid").child("adding").child("add").child("do") }
 pub fn App.search_id(s: App) -> ui.Id { s.base().child("list").child(if s.search_apart() { "bar" } else { "top" }).child("q") }
 
+/// The cursor into a field, which has its ring from then on: the toolkit tells of a focus that a person gave, not of one it was asked for.
+pub fn cursor_to(mut s: App, at: u64, mut c: ui.Cmds<Msg>) { s.items.typing = .Some(at); c.focus(s.field_id(at)) }
+
+/// Get's field on the locked home.
+pub fn App.get_id(s: App) -> ui.Id { s.base().child("page").child("mid").child("block").child("get").child("box").child("site") }
+
 /// Whether a field took what was typed or pasted, for the form's line of what went wrong.
 fn App.took(mut s: App, whole: bool) {
     if whole { if s.error == s.t(NO_ROOM) { s.error = "" } } else if s.open.there() || s.sheet != .None { s.error = s.t(NO_ROOM) }
@@ -1217,11 +1231,11 @@ fn cancel(mut s: App) {
 
 /// Return in a field: the next one, or the screen's button.
 fn next(mut s: App, at: u64, mut c: ui.Cmds<Msg>) {
-    if at == NAME && s.screen == (Screen.VaultName { create: true }) { c.focus(s.field_id(AGAIN)) }
-    else if at == PHRASE && s.screen == .EmergencyForm { c.focus(s.field_id(PHRASE_AGAIN)) }
-    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { c.focus(s.field_id(NAME)) }
+    if at == NAME && s.screen == (Screen.VaultName { create: true }) { cursor_to(mut s, AGAIN, mut c) }
+    else if at == PHRASE && s.screen == .EmergencyForm { cursor_to(mut s, PHRASE_AGAIN, mut c) }
+    else if at == PHRASE && (s.screen is .EmergencyOpen(_)) { cursor_to(mut s, NAME, mut c) }
     // VaultViews.swift:2075, 2077
-    else if s.screen == .Unlocked && at == NAME { c.focus(s.field_id(AGAIN)) }
+    else if s.screen == .Unlocked && at == NAME { cursor_to(mut s, AGAIN, mut c) }
     else if s.screen == .Unlocked && at == AGAIN { turned(mut s, .Sharing { msg: .Rename }, mut c) }
     else if app.system.key_next(mut s, at, mut c) { }
     else if at == NOTES { let _ = s.typed[NOTES].push("\n") }
