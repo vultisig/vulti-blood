@@ -1,0 +1,101 @@
+/// What comes next: drawn by lot, out of what the devices show, so that a walk goes where a person could go. The lines are the walk: they
+/// are kept, and run again without this.
+namespace app.walks
+
+const SITES: [str; 10] = ["amber.example", "bridge.example", "www.copper.example", "https://login.delta.example/start?x=1", "ember.co.uk", "sub.falcon.example:8443", "garnet", "xn--bcher-kva.example", "AMBER.example", "192.168.0.7"]
+const USERS: [str; 7] = ["ada", "bob@mail.example", "", "é ✓ 漢字", "ada", "O'Brien; DROP", "  two words "]
+const WORDS: [str; 22] = ["", " ", "a", "DELETE", "amber", "blood test walk", "Blood  Test WALK", "some other name", "test phrase nine lamps", "wrong phrase", "12/30", "4111111111111111", "JBSWY3DPEHPK3PXP", "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP", "\u{202e}rtl", "👩‍💻", "http://", "a.example, b.example", "%s%n", "{0}", "0", "-1"]
+/// By the + menu's names for them. A note has a page of its own, not this form.
+const KINDS: [str; 4] = ["card", "wifi", "identity", "secret"]
+const KEYS: [str; 20] = ["tab", "tab", "enter", "escape", "escape", "back", "space", "delete", "home", "end", "left", "right", "up", "down", "pageup", "pagedown", "cmd a", "cmd z", "cmd v", "cmd c"]
+/// What starts work of most of a minute: once in a while.
+const HEAVY: [str; 4] = ["picture ", "Picture ", "Hide", "Use this picture"]
+
+fn World.one_of(mut w: World, all: [str]) -> str { all[w.lot.below(all.len())].clone() }
+
+/// A new secret, known again wherever it is.
+fn World.secret(mut w: World) -> str {
+    w.made += 1
+    match w.lot.below(12) {
+        0 => "$MARK${w.made} ${std.text.repeat("long ", 300)}end"
+        1 => "$MARK${w.made}é漢👩‍💻"
+        2 => "$MARK${w.made}\\ \"' <&> %s"
+        _ => "$MARK${w.made}-lamp!${w.lot.below(1000)}"
+    }
+}
+
+/// The next line.
+pub fn World.choose(mut w: World) -> str {
+    let n = w.devs.len()
+    let i = w.lot.below(n)
+    let me = letter(i)
+    if n > 1 {
+        if w.lot.once(6) { return "W\tpass\t${1 + w.lot.below(12)}" }
+        // Two that are closed open one another now and then, or nothing would ever be shared.
+        if w.lot.once(14) { let j = (i + 1 + w.lot.below(n - 1)) % n; return "W\tunlock\t$me\t${letter(j)}" }
+        if w.lot.once(25) { return "$me\t${w.one_of(["away", "near", "near"])}" }
+        if w.harsh && w.lot.once(18) { return "W\till\t${w.one_of(["drop", "double", "swap", "break", "vanish"])}\t${w.lot.below(12)}" }
+    }
+    if !w.devs[i].up { return "$me\tstart" }
+    if w.lot.once(50) { return "$me\t${w.one_of(["kill", "quit", "shut"])}" }
+    if w.devs[i].holds() { if w.lot.once(4) { return "$me\tfree" } } else if w.lot.once(30) { return "$me\thold" }
+    if w.harsh {
+        let (mode, _) = w.devs[i].trouble()
+        if mode == DEAD { if w.lot.once(3) { return "$me\tkill" } }
+        else if mode != GOOD { if w.lot.once(5) { return "$me\tdisk\tgood" } }
+        else if w.lot.once(30) { return match w.lot.below(4) { 0 => "$me\tdisk\tfull", 1 => "$me\tdisk\tonce\t${w.lot.below(30)}", _ => "$me\tdisk\tdead\t${w.lot.below(40)}" } }
+        if w.lot.once(60) { return "$me\tclock\t${w.one_of(["3600", "-3600", "86400", "-86400", "31536000", "-31536000", "61", "900"])}" }
+    }
+    if w.lot.once(40) { return "$me\tsize\t${w.lot.below(6)}" }
+    if w.lot.once(80) { return "$me\tidle\t${w.one_of(["60", "899", "901", "1600"])}" }
+    if w.lot.once(60) { return "$me\tclock\t${w.one_of(["1", "5", "31", "61", "600"])}" }
+    let s = w.devs[i].w.s
+    let (there, screen, form) = (s.open.there(), s.screen.kind(), s.sheet != .None)
+    if !there && screen == "locked" && !form && s.has_main {
+        if n == 1 && w.lot.once(3) { return if w.lot.once(9) { "$me\topen\tsome other name" } else { "$me\topen" } }
+        if w.lot.once(8) { return w.add_line(me) }
+    }
+    if there && screen == "unlocked" {
+        if s.path.is_empty() && !form && w.lot.once(7) { return w.add_line(me) }
+        if !form && w.lot.once(12) { return "$me\tedit\t${w.lot.below(20)}\t${w.secret()}" }
+        if !form && w.lot.once(14) { return "$me\titem\t${w.one_of(KINDS)}\tThing ${w.lot.below(20)}\t${w.secret()}\t4111111111111111\t12/30\t123" }
+        if !form && w.lot.once(8) { return "$me\tlook\t${w.lot.below(40)}" }
+        if w.lot.once(45) { return "$me\tlock" }
+    }
+    if w.lot.once(25) && n > 1 { return "$me\tscan\t${letter(w.lot.below(n))}" }
+    if w.lot.once(60) { return "$me\tjunk\t${w.one_of(["text", "code"])}" }
+    if w.lot.once(12) { return "$me\tkey\t${w.one_of(KEYS)}" }
+    if w.lot.once(30) { return "$me\twheel\t${w.one_of(["300", "-300", "4000", "-4000"])}" }
+    if w.lot.once(40) { return "$me\thome" }
+    let all = w.devs[i].w.fields()
+    let fields = all.len()
+    app.walk.forget(mut all)
+    if fields > 0 && w.lot.once(if form { 2 } else { 4 }) {
+        let how = if w.lot.once(4) { "paste" } else { "type" }
+        let k = w.lot.below(fields)
+        // A secret goes into a secret field alone: a user name is no secret, and stands where it may be seen.
+        let hidden = is_secret(w.devs[i].w, k)
+        let text = if hidden && w.lot.once(2) { w.secret() } else if !hidden && w.lot.once(4) { "plain ${w.lot.below(1000)}" } else { w.one_of(WORDS) }
+        return "$me\t$how\t$k\t$text"
+    }
+    let p = pressables(w.devs[i].w)
+    if p.is_empty() { return "$me\tturn" }
+    for _ in 0..4 {
+        let x = p[w.lot.below(p.len())].clone()
+        let heavy = false
+        for h in HEAVY { if x.0.starts_with(h) { heavy = true } }
+        if heavy && !w.lot.once(400) { continue }
+        return "$me\tpress\t${x.0}\t${x.1}"
+    }
+    "$me\tkey\tescape"
+}
+
+fn is_secret(w: app.walk.Walk, k: u64) -> bool {
+    let all = w.fields()
+    let id = if k < all.len() { all[k].id } else { 0 }
+    app.walk.forget(mut all)
+    for at in 0..app.TYPED { if at != app.NOTES && w.s.field_id(at).bits == id { return w.s.secure_now(at) } }
+    false
+}
+
+fn World.add_line(mut w: World, me: str) -> str { "$me\tadd\t${w.one_of(SITES)}\t${w.one_of(USERS)}\t${w.secret()}\tnote ${w.lot.below(100)}" }
