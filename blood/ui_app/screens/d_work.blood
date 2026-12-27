@@ -28,7 +28,7 @@ fn give(s: app.App, n: u64, move reply: std.bytes.Bytes) {
 }
 
 /// Whether a helper may ask or waits: the loop looks often then.
-pub fn waits(s: app.App) -> bool { (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) }
+pub fn waits(s: app.App) -> bool { s.system.turned != s.open.version || (s.system.front != 0 && !s.belled) || ssh_waits(s) || browsers_wait(s) || bots_wait(s) }
 
 /// Each turn: what the helpers asked meanwhile.
 pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.host.Host, key_shares.Vc, std.sys.Random } {
@@ -36,7 +36,8 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
     help_once(mut s)
     browsers_turn(mut s)
     ssh_turn(mut s)
-    loop {
+    // What changes the vault is saved beside the window; what comes after it waits for that.
+    while !s.saving() {
         let a = next_ask(s) ?? break
         let m = a.message
         defer m.zeroize()
@@ -49,12 +50,15 @@ pub fn turn(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device
             }
         }
     }
+    if s.saving() { return }
     agent_turn(mut s)
     agent_words(mut s)
     breach_turn(mut s)
     box_turn(mut s)
     bots_turn(mut s)
+    if s.saving() { return }
     start_look(mut s)
+    s.system.turned = s.open.version
 }
 
 fn fail_with(why: str) -> app.browser.Answer { .Failed { why: why.clone() } }
@@ -175,7 +179,8 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
             let made = app.browse.generate(mut s.system.kept, style)
             .Err(if made is .Some(m) { .Made { made: m } } else { fail_with("unrecognised request") })
         }
-        .Used { host, username, on } => .Err(used(mut s, host, username, on))
+        // `begin` has it.
+        .Used { .. } => .Err(.Done)
         // STAND-IN: no ask goes to an owner's devices, or to this vault's, until the transport is there.
         .CodeAsk { .. } => .Err(fail_with("not a login whose code the owner keeps"))
         .CodeState { .. } => .Err(fail_with("unknown ask"))
@@ -203,6 +208,7 @@ fn putting(reason: str, move p: app.browse.Put) -> app.browse.Look { app.browse.
 
 fn begin(mut s: app.App, n: u64, move w: app.browser.Want) needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } {
     let want = w
+    if want is .Used { host, username, on } { used(mut s, n, host, username, on); return }
     match move weigh(mut s, want) {
         .Err(a) => { want.wipe(); give(s, n, app.browser.reply(move a)) }
         .Ok(look) => s.system.held.push(Held { n, want, look })
@@ -231,12 +237,13 @@ pub fn looked(mut s: app.App, n: u64, move seen: app.browse.Seen, why: str) need
     // What failed or was cancelled counts as neither.
     if why.is_empty() && x.yes && (h.look.what == .Site || h.look.what == .Any) { app.throttle.record(!x.logins.is_empty() || !x.found.is_empty()); s.system.boxed = 0 }
     let a = if !why.is_empty() { fail_with(why) } else if !x.yes { fail_with("Cancelled") } else {
-        try { settled(mut s, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
+        try { settled(mut s, n, h.want, mut x)? } catch { e => fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }
     }
-    give(s, n, app.browser.reply(move a))
+    tell(mut s, n, app.browser.reply(move a))
 }
 
-fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+/// What it is told; with a `keep` in it, once that is on the disk.
+fn settled(mut s: app.App, n: u64, w: app.browser.Want, mut seen: app.browse.Seen) -> app.browser.Answer needs { app.device.Disk, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
     let open = s.open.there()
     // Saved beside the locked vault, which the next unlock takes.
     if !(seen.came is .Not) {
@@ -268,7 +275,7 @@ fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> ap
             let it = mac.wire.In.new(r)
             let e = it.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
             defer e.wipe()
-            keep(mut s, e)?
+            keep(mut s, n, e, false)
             .Saved { locked: false, site: "" }
         }
         .Edit { host, before, username, password, site: to } => {
@@ -285,7 +292,7 @@ fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> ap
             x.password = password.clone()
             let y = with_history(e, x, s.now)?
             defer y.wipe()
-            keep(mut s, y)?
+            keep(mut s, n, y, false)
             .Saved { locked: false, site: if to.is_empty() { "" } else { sites.clean(to) } }
         }
         .AddCode { code, host, username } => {
@@ -295,9 +302,8 @@ fn settled(mut s: app.App, w: app.browser.Want, mut seen: app.browse.Seen) -> ap
             let t = code.clone()
             t.alone = if e.totp is .Some(had) { had.alone } else { false }
             if std.mem.replace(mut e.totp, .Some(t)) is .Some(old) { let o = old; std.text.zeroize(mut o.secret) }
-            keep(mut s, e)?
             // The app shows the login, its code on it.
-            s.path = [.Entry { id: e.id.clone() }]
+            keep(mut s, n, e, true)
             .CodeAdded { username: e.username.clone(), locked: false, code: .Some(code.clone()), now: s.now }
         }
         .Cards { .. } => if open { .Cards { all: app.browser.cards_of(s.open.contents.entries, s.words) } } else { fail_with("locked") }
@@ -323,41 +329,70 @@ fn with_history(before: vault.entry.Entry, after: vault.entry.Entry, now: u64) -
     i.entry() ?? { fail app.call.Fault { tag: app.call.BROKEN, why: "entry" } }
 }
 
-fn keep(mut s: app.App, e: vault.entry.Entry) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    s.open.save(e, s.now)?
-    s.open.note_used(e.id, s.now)
-    s.fill()
+/// A change that a helper asked for, and what it is told once the disk has it. SECRET.
+pub struct Telling { n: u64, id: str, opens: bool, reply: std.bytes.Bytes }
+
+/// `e` into the vault, beside the window. `opens`: the app shows the login.
+fn keep(mut s: app.App, n: u64, e: vault.entry.Entry, opens: bool) {
+    s.system.telling.push(Telling { n, id: e.id.clone(), opens, reply: std.bytes.Bytes.new() })
+    s.change_one(e.clone(), .Told { n })
+}
+
+fn telling_at(s: app.App, n: u64) -> Option<u64> { for i in 0..s.system.telling.len() { if s.system.telling[i].n == n { return .Some(i) } }; .None }
+
+/// The helper is told now, or once its change is saved.
+fn tell(mut s: app.App, n: u64, move reply: std.bytes.Bytes) { if telling_at(s, n) is .Some(i) { s.system.telling[i].reply = reply } else { give(s, n, move reply) } }
+
+/// It is on the disk, or was refused.
+pub fn saved(mut s: app.App, n: u64, fault: Option<app.call.Fault>) {
+    let i = telling_at(s, n) ?? { return }
+    let t = try { s.system.telling.remove(i)? } catch { std.NotFound { .. } => return }
+    let Telling { id, opens, reply, .. } = move t
+    if fault is .Some(e) {
+        let r = reply
+        r.zeroize()
+        // No id: a use, which is told all the same, since the login was filled.
+        give(s, n, app.browser.reply(if id.is_empty() { .Used { code: "", added: false } } else { fail_with(if e.why.is_empty() { "Failed" } else { e.why }) }))
+        return
+    }
+    if s.open.there() && !id.is_empty() {
+        s.open.note_used(id, s.now)
+        if opens { s.path = [.Entry { id }] }
+    }
+    give(s, n, move reply)
 }
 
 /// A login that was filled: noted for Recent, and the page's site joins its alternate sites when it was found for
-/// another one (`browserUsed`, `VaultOps.addAltSite`). Only the open vault: a locked one has nowhere to note it yet.
-fn used(mut s: app.App, host: str, username: str, on: str) -> app.browser.Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+/// another one (`browserUsed`, `VaultOps.addAltSite`). A locked vault's next unlock notes it.
+fn used(mut s: app.App, n: u64, host: str, username: str, on: str) needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
     if !s.open.there() {
         // For the next unlock (`QuickTier.used`, `usedOn`).
         let l = app.quick.Found { site: home(s, host, username), username: username.clone(), password: "" }
         let added = app.fill.note_use(l, if on.is_empty() { l.site.clone() } else { on.clone() }, s.now)
-        return .Used { code: "", added }
+        give(s, n, app.browser.reply(.Used { code: "", added }))
+        return
     }
     let at = home(s, host, username)
     let ids: Vec<str> = []
     for i in app.browser.logins_on(at, .Some(username.clone()), s.open.contents.entries) { ids.push(s.open.contents.entries[i].id.clone()) }
     for id in ids { s.open.note_used(id, s.now) }
-    let added = false
+    let all: Vec<vault.entry.Entry> = []
     let page = if on.is_empty() { Option<str>.None } else { app.browser.site_of_page(site(on) ?? on.clone()) }
     if page is .Some(p) {
         for id in ids {
             let i = s.open.at(id) ?? continue
             let e = s.open.contents.entries[i].clone()
-            defer e.wipe()
             let with = e.alt_hosts.clone()
             with.push(p.clone())
             let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(e.host, with) }
-            if clean == e.alt_hosts { continue }
+            if clean == e.alt_hosts { e.wipe(); continue }
             e.alt_hosts = clean
-            let ok = try { s.open.save(e, s.now)?; true } catch { _ => false }
-            added = added || ok
+            e.updated_at = std.num.max(s.now, e.updated_at + 1)
+            all.push(move e)
         }
     }
-    s.fill()
-    .Used { code: "", added }
+    let reply = app.browser.reply(.Used { code: "", added: !all.is_empty() })
+    if all.is_empty() { s.fill(); give(s, n, move reply); return }
+    s.system.telling.push(Telling { n, id: "", opens: false, reply })
+    s.change(move all, .Told { n })
 }

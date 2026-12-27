@@ -26,6 +26,8 @@ pub struct Bots {
     last: u64 = 0
     /// The vault's version its grants were taken at.
     of: u64 = 0
+    /// When an access that is over may be tried again, where the vault did not take that it is.
+    late_at: u64 = 0
     /// When each grant's time is over, as the lines say it, and when that was made.
     ends: Vec<(str, str)> = []
     ends_of: u64 = 0
@@ -191,18 +193,16 @@ fn save_grant(mut s: app.App, g: app.bots.Grant) needs { app.device.Disk, key_sh
     if !r.members[k].agent { return }
     for x in r.members[k].grants { if x.id == g.id { return } }
     r.members[k].grants.push(mac.sharing.Grant { id: g.id.clone(), ids: g.ids.clone(), keys: g.keys.to_u32(), purpose: if g.change { "change" } else { "use" }, at: g.at, until: g.until, ended: false })
-    app.shares.change(mut s.open, r, s.now)?
-    s.fill()
+    s.change_one(app.shares.record(r, s.now)?, .Nothing)
 }
 
-/// `VaultSession.endGrant`.
-fn end_grant(mut s: app.App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+/// `VaultSession.endGrant`, of all of these in one change. `quiet`: a refusal is not told, and it is tried again later.
+fn end_grants(mut s: app.App, ids: [str], quiet: bool) fails { app.call.Fault } {
     let r = app.shares.state(s.open)
     let any = false
-    for i in 0..r.members.len() { for j in 0..r.members[i].grants.len() { if r.members[i].grants[j].id == id && !r.members[i].grants[j].ended { r.members[i].grants[j].ended = true; any = true } } }
+    for i in 0..r.members.len() { for j in 0..r.members[i].grants.len() { if !r.members[i].grants[j].ended && among(ids, r.members[i].grants[j].id) { r.members[i].grants[j].ended = true; any = true } } }
     if !any { return }
-    app.shares.change(mut s.open, r, s.now)?
-    s.fill()
+    s.change_one(app.shares.record(r, s.now)?, if quiet { .Told { n: 0 } } else { .Nothing })
 }
 
 /// A bot's Logins: Ask first or Always available.
@@ -212,8 +212,7 @@ fn set_ask(mut s: app.App, member: str, first: bool) needs { app.device.Disk, ke
     let k = r.place(member) ?? { return }
     if !r.members[k].agent || r.members[k].ask == first { return }
     r.members[k].ask = first
-    app.shares.change(mut s.open, r, s.now)?
-    s.fill()
+    s.change_one(app.shares.record(r, s.now)?, .Nothing)
 }
 
 /// Under Ask first: the login `id` stays always available to the bot, or not.
@@ -224,8 +223,7 @@ fn set_always(mut s: app.App, member: str, id: str, on: bool) needs { app.device
     if !r.members[k].agent || r.members[k].open_ids.contains(id) == on { return }
     r.members[k].open_ids.retain { x => x != id }
     if on { r.members[k].open_ids.push(id.clone()) }
-    app.shares.change(mut s.open, r, s.now)?
-    s.fill()
+    s.change_one(app.shares.record(r, s.now)?, .Nothing)
 }
 
 /// End access: here, at the bot and on this vault's other devices, and in the vault.
@@ -234,10 +232,13 @@ fn end_bot(mut s: app.App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     let r = app.shares.state(s.open)
     for g in s.system.bots.model.grants { if g.id == id { if r.place(g.member) is .Some(k) { name = r.members[k].name.clone() } } }
     s.system.bots.model.end(id, name, now)
-    if s.open.there() { end_grant(mut s, id)? }
+    if s.open.there() { end_grants(mut s, [id.clone()], false)? }
 }
 
 // ---------------------------------------------------------------- every turn
+
+const LATE_AGAIN: u64 = 60
+fn among(all: [str], x: str) -> bool { for y in all { if y == x { return true } }; false }
 
 fn bots_turn(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
     let now = s.now
@@ -246,15 +247,14 @@ fn bots_turn(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares.
     if s.open.there() && s.system.bots.of != s.open.version {
         s.system.bots.of = s.open.version
         let late = if s.open.contents.shared is .Some(r) { s.system.bots.model.adopt(r, now) } else { [] }
-        // Tried again with the next change.
-        for id in late { let _ = try end_grant(mut s, id) }
+        // Where the disk refused it, tried again after a while, not at once and for ever.
+        if !late.is_empty() && s.now >= s.system.bots.late_at { s.system.bots.late_at = s.now + LATE_AGAIN; let _ = try end_grants(mut s, late, true) }
         s.system.bots.of = s.open.version
     }
     if s.open.there() { let v = s.open.version; s.system.bots.model.refresh(s.open, v, now) }
     show_bot(mut s)
-    let did = std.mem.replace(mut s.system.bots.model.did, [])
     // A locked vault has no activity to write in: that is lost, as in the Swift app.
-    if app.shares.note(mut s.open, did, now) { s.fill() }
+    if !s.saving() { let did = std.mem.replace(mut s.system.bots.model.did, []); if app.shares.note(mut s.open, did, now) { s.fill() } }
     let v = s.system.bots.model.version
     if !s.system.bots.model.grants.is_empty() && (s.system.bots.ends_of != v || s.system.bots.ends_at != now / 60) { s.system.bots.ends_of = v; s.system.bots.ends_at = now / 60; say_ends(mut s) }
     fill_bot_page(mut s)

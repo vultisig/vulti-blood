@@ -21,6 +21,8 @@ pub enum Then {
     Gone { key: Option<Vec<u8>> }
     /// `Import codes`, with how many.
     Codes { turn: u64, n: u64 }
+    /// A helper asked for it, and is told what became of it (`app.system.saved`); the person is not. 0: nobody is.
+    Told { n: u64 }
 }
 
 /// A change is being saved, or a vault that was locked is still being closed.
@@ -72,7 +74,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, now: 
 /// the form goes on as an edit of it, or another try would make a second one.
 fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, fault: Option<app.call.Fault>, then: Then) fails { app.call.Fault } {
     let (c, x) = (move contents, move frames)
-    if !s.open.there() || s.open.unlocked != of { x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
+    if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
     if read {
         let (old, was) = s.open.show(move c, index)
         s.old.contents.push(move old)
@@ -95,11 +97,12 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
             s.items.codes.wipe()
             s.items.codes.done = .Some(n)
         }
+        .Told { n } => app.system.saved(mut s, n, fault)
     }
     s.fill()
     // The copies for the health report and for Get are the next turns'.
     s.copied_all = true
-    if fault is .Some(f) { fail f.clone() }
+    if fault is .Some(f) { if !(then is .Told { .. }) { fail f.clone() } }
 }
 
 /// What the last reading did not show is read again, once a second at most.

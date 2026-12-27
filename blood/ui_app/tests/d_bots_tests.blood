@@ -242,6 +242,7 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     assert app.system.bot_now(s, "pat").is_none() && app.system.bot_now(s, "nobody").is_none()
     // The one that is always available is not asked for.
     app.system.set_always(mut s, "bot", shop, true)?
+    app.d_work_tests.saves(mut s)?
     assert logins(s, "bot").len() == 4 && logins(s, "bot") == core_says(s, "bot")? && !logins(s, "bot").contains(shop)
 
     let way = app.system.open_bot(mut s, "bot", bot.public)
@@ -312,7 +313,23 @@ fn given(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.sync.
     app.d_work_tests.go_on(mut s)?
     let r = app.shares.state(s.open)
     for g in r.members[r.place("bot") ?? 9].grants { assert g.ended }
+    // Two at once are one change, and neither is lost; and not tried again before a minute is over, whatever became of it.
+    for id in ["b3", "b4"] { r.members[r.place("bot") ?? 9].grants.push(mac.sharing.Grant { id: id.clone(), ids: [bank.clone()], keys: 0, purpose: "use", at: s.now, until: s.now + DAY, ended: false }) }
+    app.shares.change(mut s.open, r, s.now)?
+    app.d_work_tests.go_on(mut s)?
+    for id in ["b3", "b4"] { s.system.bots.model.end(id, "Helper", now) }
+    s.system.bots.of = 0
+    app.d_work_tests.go_on(mut s)?
+    assert ended(s) == 2
+    s.now += 60
+    s.system.bots.of = 0
+    app.system.turn(mut s)
+    assert s.saving()
+    app.d_work_tests.saves(mut s)?
+    assert ended(s) == 4
 }
+
+fn ended(s: app.App) -> u64 { let n: u64 = 0; let r = app.shares.state(s.open); for g in r.members[r.place("bot") ?? 9].grants { if g.ended { n += 1 } }; n }
 
 fn comes(mut s: app.App, way: u64, id: str, ids: [str]) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     app.system.bot_hello(mut s, way, "bot", read(hello([ask(id, ids, "")]))?)
@@ -368,6 +385,7 @@ fn refused(mut s: app.App, bot: app.device.Soft, person: std.sync.Shared<std.syn
     app.system.turn(mut s)
     let .Some(j) = move app.d_work_tests.job(mut s) else { assert false; return }
     app.system.set_always(mut s, "bot", bob, true)?
+    app.d_work_tests.saves(mut s)?
     app.system.land(mut s, move app.system.run(move j)?)?
     let g = opened(messages(mut s, way), bot)?
     assert g.contains(bank) && !g.contains(bob) && !g.contains("other pass 99")

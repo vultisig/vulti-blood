@@ -48,6 +48,10 @@ pub struct State {
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
     about: About = About {}
     browsers: Browsers = Browsers {}
+    /// Changes that helpers asked for, while they are saved (screens/d_work.blood).
+    telling: Vec<Telling> = []
+    /// The vault's version at the last whole turn: another since, and there is one more to come.
+    turned: u64 = 0
     /// The vault whose locked activity was read (`app.lockbox`), by its number in the core.
     boxed: u64 = 0
     /// When it is to be read. 0: that is not known yet.

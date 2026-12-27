@@ -12,7 +12,7 @@ ssh, no real browser, no real AutoFill sheet, no Secure Enclave. Two devices are
 | 183-188, 190, 191 The browser's requests | built, open and locked. A save, an edit and a code while locked go into `core/inbox` for the next unlock, and Get finds them here at once |
 | 189 A 2FA code in the page | built for a code this device has whole, or joins from the open vault. Missing: the ask to the other device and to an owner; they need the way between devices |
 | 193 Only Vulti's own helpers | built, over the shell's door |
-| 195-197 AutoFill | the Blood side is built: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists) and its panel `screens/d_fill`. Missing: the Objective-C class that starts it (`mac/ui-shell/extensions/AutoFill.m` shows a made-up login), and the system's list of passkeys and codes, which wants a case in `app.host` |
+| 195-197 AutoFill | built, but not run on a Mac: `core/fill` (lookup, codes, a code from another device, passkeys made and used, what the system lists), and the shell's class over it (`mac/ui-shell/extensions/AutoFill.m`, words and order from `core/fill_panel`, held to `screens/d_fill` in 29 states). The system's list is written after each rebuild of the quick store |
 | 198-205 Agents | built: the tools behind the door, access for chosen logins and a time, the banner and End, a password changed without being shown, sorting, secrets out of notes, pending saves, a new site's question |
 | 206, 207 Bots | built: the limits, the sheet, grants and End access, the vault's record of them, a bot's Logins with its two pages. The page of a member itself is group C's: it calls `bot_page(id)` when it opens and `draw_bot` in it |
 | 213, 215-219, 221 Settings, help, the app | built: the sections in the Swift's order, 23 help sheets with pictures, the help window, Docs, Privacy and Terms, Version, one alert, the menus with the Mac's standard words in 10 languages, Return and Esc |
@@ -51,20 +51,24 @@ Each is drawn at six window sizes; no button or field leaves the window. **Frame
 
 | | |
 |---|---|
-| Tests of the group | 69 of 69 |
-| All groups' | 268 of 268, 6 of them slow, 2026-12-26 23:46 UTC. One of the slow ones, a restored backup, needs 95 s on this machine and its limit is 90: it ran with a longer one. Main without this work needs as long |
+| Tests of the group | 71 of 71 |
+| All groups' | 311 of 311, 6 of them slow, 2026-12-27 01:12 UTC. Each push runs the 305 fast ones again, on what is on main then |
 | The helpers as real programs (`helpers-check.py`): agent, browser, an SSH client, and strangers, against the app's side on Linux | all well; OpenSSL verifies the SSH signature. With the caller's check broken, four of them fail |
-| Broken copies | browser and agents 29 of 29, SSH 16 of 16, the breach check 5 of 5, the browser's refusal 1 of 1, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5 |
+| Broken copies | browser and agents 29 of 29, SSH 16 of 16, the breach check 5 of 5, the browser's refusal 1 of 1, settings and help 9 of 9, bots 20 of 20, AutoFill and the locked activity 18 of 18, saves while locked 5 of 5, the one alert 2 of 2, saves beside the window 8 of 8, the lock of the activity 2 of 2 |
 
 A grant that the app seals for a bot is opened in the test with the bot's key by the core's own code. **No vulti-agent has opened one.**
 
 The activity of a locked device is read a few seconds after an unlock, beside the window: every cell of its box is tried, which takes 116 ms on this Linux machine
 (`--release`), and making the box once 106 ms.
 
+What a browser saves, edits or uses, and the bots' record, is saved beside the window (`App.change`). The helper is told once the disk has it or has refused it; what is asked meanwhile waits. The app and AutoFill both
+write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.alone`). The Swift app has a lock for the first alone.
+
 ## Known gaps
 
-- AutoFill beside the app: both write `main/codes-out.json` and `main/activity.bin` with no lock between them. The Swift has one for the first. Two writes at the same moment can lose one line.
 - `quick.bin` has no halves of codes that need two devices: `core/quick.work_of` leaves out the core's `code_pieces` (UnlockedDevice.swift 162), so Get and AutoFill do not find such a code yet.
+- An agent's access ends when the app does; the Swift app of `3f6bfc16` keeps it over a restart (AgentRotation.swift 268 to 325). Which of the two it is to be is asked.
+- What an agent changes through the tools is still saved while the window waits (`d_agent.with_desk`); so is the vault's activity of bots (`shares.note`). What a browser saves is not.
 - How long an agent's access lasts is chosen from three links beside one another, not from a pop-up button.
 - The help's screenshots are not shown: nothing in the app draws a picture yet. A page leaves no room for one, as the Swift does for one that did not come. The file itself is
   fetched (https://vulti.org/help.json, under 2,000,000 bytes) and kept; no real request was sent.

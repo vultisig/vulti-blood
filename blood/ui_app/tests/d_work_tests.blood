@@ -37,15 +37,30 @@ fn job(mut s: app.App) -> Option<app.system.Job> {
     let found: Option<app.system.Job> = .None
     for j in move all {
         let (_, k) = move j
+        if k is .Save { .. } { s.jobs.push((1 << 40, move k)); continue }
         if move k is .System { job } { found = .Some(move job) }
     }
     found
 }
 
+/// The change that is being saved goes to the disk and lands, as the job's thread and the next turn do it.
+fn saves(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    let rest: Vec<(u64, app.Job)> = []
+    let mine: Vec<app.Job> = []
+    for j in move std.mem.replace(mut s.jobs, []) { let (id, k) = move j; if k is .Save { .. } { mine.push(move k) } else { rest.push((id, move k)) } }
+    s.jobs = move rest
+    for k in move mine {
+        // One at a time, or the second would take back what the first did.
+        s.running.retain { r => r.what != "save" }
+        s.land(app.run(move k))?
+    }
+}
+
 /// Runs what waits, to its answer.
 fn go_on(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
-    for _ in 0..8 {
+    for _ in 0..12 {
         app.system.turn(mut s)
+        if s.saving() { saves(mut s)?; continue }
         let .Some(j) = move job(mut s) else { return }
         app.system.land(mut s, move app.system.run(move j)?)?
     }
@@ -84,7 +99,7 @@ fn opened() -> app.App needs { app.device.Disk, app.device.Keys, key_shares.Vc, 
     s
 }
 
-@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Agent { n: u8 }, Bot { n: u8 } }
+@derive(Copy, Eq) pub enum Scene { Reads, Refused, Writes, Locked, One, Beside, Agent { n: u8 }, Bot { n: u8 } }
 
 /// A scene with an open vault, the doors' table and the person at the check.
 pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
@@ -103,7 +118,7 @@ pub fn play(which: Scene) needs { std.sys.Fs, std.os.Libc, key_shares.Vc, std.sy
         let s = opened()?
         let d = app.doors.desk()
         assert app.system.open_front(mut s, d)
-        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)?, .Bot { n } => app.d_bots_tests.scene(n, mut s, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
+        let done = try { match which { .Reads => reads(mut s, d, person)?, .Refused => refused(mut s, d, person)?, .Writes => writes(mut s, d, person)?, .Locked => locked(mut s, d, person)?, .One => one(mut s, d, person)?, .Beside => beside(mut s, d, files)?, .Agent { n } => app.d_agent_tests.scene(n, mut s, d)?, .Bot { n } => app.d_bots_tests.scene(n, mut s, person)? }; "" } catch { e => "${e.tag} ${e.why}" }
         assert done == ""
         s.close()
         app.system.end_agents(mut s)
@@ -230,3 +245,56 @@ test "a lock while the person is asked: the ask is answered and nothing is writt
 test "one check at a time, and an answer for each ask" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.One)? }
 }
+
+/// What changes the vault is saved beside the window: nobody is told before the disk has it, and what comes meanwhile waits.
+fn beside(mut s: app.App, d: std.sync.Shared<std.sync.Mutex<app.doors.Table>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { app.device.Disk, app.device.Keys, app.device.Pictures, app.device.Board, app.device.Panels, app.device.Now, app.link.Link, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
+    // As in the app: an ask rings once, and nothing looks for one that did not.
+    s.belled = true
+    go_on(mut s)?
+    assert !app.system.waits(s)
+    let a = lay(d, r#"{"type":"save","host":"one.example","username":"u","password":"p 1"}"#)
+    app.system.turn(mut s)
+    let .Some(j) = move job(mut s) else { assert false; return }
+    app.system.land(mut s, move app.system.run(move j)?)?
+    assert s.saving() && said(d, a) == "-" && password_of(s, "one.example", "u") == "-"
+    // Another ask meanwhile: not looked at; a turn for it is due once the change has landed.
+    let b = lay(d, r#"{"type":"status"}"#)
+    app.system.turn(mut s)
+    assert said(d, b) == "-"
+    saves(mut s)?
+    assert said(d, a) == r#"{"ok":true,"locked":false}"# && password_of(s, "one.example", "u") == "p 1" && !s.saving() && app.system.waits(s)
+    go_on(mut s)?
+    assert said(d, b) == r#"{"ok":true,"locked":false}"# && !app.system.waits(s)
+    // Two uses that each change a login, laid at once: neither takes back the other.
+    let c = lay(d, r#"{"type":"used","host":"one.example","username":"u","on":"x.example"}"#)
+    let e = lay(d, r#"{"type":"used","host":"bank.com","username":"ada","on":"y.example"}"#)
+    app.system.turn(mut s)
+    assert said(d, c) == "-" && said(d, e) == "-"
+    go_on(mut s)?
+    assert said(d, c) == r#"{"ok":true,"added":true}"# && said(d, e) == r#"{"ok":true,"added":true}"#
+    let sites: u64 = 0
+    for x in s.open.contents.entries { if x.alt_hosts == ["x.example"] || x.alt_hosts == ["y.example"] { sites += 1 } }
+    assert sites == 2
+    // The disk refuses: the browser is told, and the person is not.
+    let f = lay(d, r#"{"type":"save","host":"two.example","username":"u","password":"p 2"}"#)
+    app.system.turn(mut s)
+    let .Some(k) = move job(mut s) else { assert false; return }
+    app.system.land(mut s, move app.system.run(move k)?)?
+    provide { app.screens_tests.Full(files) } { saves(mut s)? }
+    assert said(d, f).starts_with(r#"{"ok":false,"error":""#) && s.error.is_empty() && s.system.telling.is_empty()
+    let g = lay(d, r#"{"type":"used","host":"bank.com","username":"bob","on":"z.example"}"#)
+    app.system.turn(mut s)
+    provide { app.screens_tests.Full(files) } { saves(mut s)? }
+    assert said(d, g) == r#"{"ok":true}"#
+    // Locked while it is saved: the disk has it, and the browser is told.
+    let h = lay(d, r#"{"type":"save","host":"three.example","username":"u","password":"p 3"}"#)
+    app.system.turn(mut s)
+    let .Some(l) = move job(mut s) else { assert false; return }
+    app.system.land(mut s, move app.system.run(move l)?)?
+    s.close()
+    assert !s.open.there() && said(d, h) == "-"
+    saves(mut s)?
+    assert said(d, h) == r#"{"ok":true,"locked":false}"# && s.system.telling.is_empty()
+}
+
+test "a helper's change is saved beside the window: it is told when the disk has it or refused it, and what comes meanwhile waits" { provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { play(.Beside)? } }

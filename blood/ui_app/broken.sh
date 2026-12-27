@@ -182,6 +182,14 @@ codes out: the app and AutoFill write at once~app/core/device.blood~s/^        l
 roster: a save is noted without the lock~app/core/beside.blood~s/{ app.device.Disk.alone(ROSTER) { put_mine(ids) } }/{ put_mine(ids) }/~two that note their saves
 uses: one is added without the lock~app/core/relay.blood~s/{ app.device.Disk.alone(OWN_USES) { put_own(sealed) } }/{ put_own(sealed) }/~two that note their saves
 codes out: a piece is added without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { left = add_piece(b, now) }$/    left = add_piece(b, now)/~two that write the codes
+helpers: told before the disk has the change~app/screens/d_work.blood~/^fn tell(/s/if telling_at(s, n) is .Some(i) { .* } else { give(s, n, move reply) }/give(s, n, move reply)/~a helper's change is saved beside
+helpers: a refused save is told as saved~app/screens/d_work.blood~/^pub fn saved(/,/^}/s/^    if fault is .Some(e) {$/    if fault is .Some(e) \&\& n == 0 {/~a helper's change is saved beside
+helpers: a second ask does not wait for the first one's change~app/screens/d_work.blood~s/^    while !s.saving() {$/    while true {/; s/^    if s.saving() { return }$//~a helper's change is saved beside
+helpers: a save that Lock overtakes is never told~app/saves.blood~s/if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe()/x.wipe()/~a helper's change is saved beside
+helpers: no turn comes for what waited~app/screens/d_work.blood~s/s.system.turned != s.open.version || //~a helper's change is saved beside
+helpers: a refused save is told to the person too~app/saves.blood~s/if !(then is .Told { .. }) { fail f.clone() }/fail f.clone()/~a helper's change is saved beside
+bots: of two accesses that are over only one is ended~app/screens/d_bots.blood~s/among(ids, r.members\[i\].grants\[j\].id)/r.members[i].grants[j].id == ids[0]/~the person ticks and allows
+bots: an end that was refused is tried at once and for ever~app/screens/d_bots.blood~s/!late.is_empty() \&\& s.now >= s.system.bots.late_at/!late.is_empty()/~the person ticks and allows
 activity: an event is recorded without the lock~app/core/lockbox.blood~s/^        app.device.Disk.alone(BOX) { ok = add(/        { ok = add(/~two that record
 activity: the decoy's share is told without the lock~app/core/lockbox.blood~s/^    app.device.Disk.alone(BOX) { ok = tell(/    { ok = tell(/~two that record
 codes out: they are taken without the lock~app/core/fill.blood~s/^    app.device.Disk.alone(CODES_OUT) { all = /    { all = /~two that write the codes
