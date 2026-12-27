@@ -451,6 +451,22 @@ anywhere.
     later; do entry 38 at this commit): the cloud measures rebuild at
     0.60 of the Rust's time and key_operations at 0.78 to 0.81 at 10,000
     logins. Your full table (`reports/handoff/mac/speed-mac.md` way).
+48. **Notes, files, rows and dates in the real app** (main `5aee4744`
+    or later, toolkit as `PIN` in blood/ui_app/workspace.sh says; the app
+    of entry 40, a throw-away TEST vault, made-up files only). What
+    fails, and one screenshot of each beside the released app's (your
+    reference pictures). Without a person where your tools can:
+    (1) Notes: New Note; a heading, a list, a checkbox, a link; click
+    the box and the link; Cmd-Z; an accented letter; a Japanese input
+    method (decision 43 allows the script); a picture, then resize the
+    window; dark and light with the note open.
+    (2) Files: drop one file, a folder with a .app in it, and a photo on
+    the window; a file on the Dock icon and through Open With (decision
+    44; shell.md section 3 first: the default program of five types
+    before and after); one drop with the vault locked.
+    (3) Rows: right-click a file, a folder and a note (Move to, Rename,
+    Delete); drag a file onto a folder and back up.
+    (4) Dates: an ID's date by the system's field, keyboard and mouse.
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with
