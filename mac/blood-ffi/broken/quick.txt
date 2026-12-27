@@ -48,3 +48,6 @@ quick_key_operations|quick/build.blood|s/^    inputs.dedup()$//
 quick_store_to_bytes|quick/quick.blood|s/^    new.sort_by(|a, b| std.text.cmp(a.tag, b.tag))$//
 quick_store_to_bytes|quick/build.blood|s/fn Groups.settle_names(mut g: Groups) { .* }/fn Groups.settle_names(mut g: Groups) { let _ = g.by_name.len() }/
 quick_store_find_finish|quick/build.blood|s/fn Groups.settle_hosts(mut g: Groups) { .* }/fn Groups.settle_hosts(mut g: Groups) { let _ = g.by_host.len() }/
+# The points of the sites' names, kept in memory with the memo: another name's point, the first one always.
+quick_rebuild_points|mac/quick_calls.blood|s/            .Equal => return .Some(n.order\[mid\]),/            .Equal => return .Some(mid),/
+quick_rebuild_points|mac/quick_calls.blood|s/std.slice.copy_bytes(mut p, r.memo.names.point(i))/std.slice.copy_bytes(mut p, r.memo.names.point(0))/

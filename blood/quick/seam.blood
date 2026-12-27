@@ -68,6 +68,8 @@ layer Platform: quick.DeviceKey needs { Host } {
         let n = Host.device_ecdh(peer, mut out)
         if n != 32 { fail error_of(n) }
     }
+    fn known(_input: [u8], _dst: [u8], mut _peer: [u8]) -> bool { false }
+    fn hashed(_input: [u8], _dst: [u8], _peer: [u8]) {}
 }
 
 // ------------------------------------------------------------ device keys

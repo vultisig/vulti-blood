@@ -504,14 +504,102 @@ fn save_finish_(h: u64, answers: [u8], mut out: [u8]) -> i32 needs { key_shares.
 
 /// `QuickKeyMemo`: SECRET. The points as X9.63 has them (65 bytes each), the
 /// answers in the same order (32 each), and that order by the points' bytes.
-pub struct Memo { points: Vec<u8>, answers: Vec<u8>, order: Vec<u64> }
+pub struct Memo {
+    points: Vec<u8>
+    answers: Vec<u8>
+    order: Vec<u64>
+    /// The points of the sites' names, which the Rust works out each time. Never sealed.
+    names: Names
+    /// How often it was cleared: a rebuild that began before adds no names after.
+    cleared: u64
+}
 
-pub fn Memo.empty() -> Memo { Memo { points: [], answers: [], order: [] } }
+pub fn Memo.empty() -> Memo { Memo { points: [], answers: [], order: [], names: Names.empty(), cleared: 0 } }
 
 pub fn Memo.wipe(mut m: Memo) {
     m.answers.zeroize()
     m.points.zeroize()
     m.order.clear()
+    m.names.wipe()
+    m.cleared += 1
+}
+
+/// Which point each input has (HashToCurve, no key in it): the inputs one after another, where each
+/// ends, the points compressed (33 bytes each), and the order by the inputs' bytes. The names are
+/// private: they and their points are wiped where they lay when a block grows, and at the end.
+pub struct Names { texts: std.bytes.Bytes, points: std.bytes.Bytes, room: u64, places: u64, ends: Vec<u64>, order: Vec<u64> }
+
+pub fn Names.empty() -> Names { Names { texts: std.bytes.Bytes.new(), points: std.bytes.Bytes.new(), room: 0, places: 0, ends: [], order: [] } }
+
+fn Names.wipe(mut n: Names) {
+    n.texts.zeroize()
+    n.points.zeroize()
+    n = Names.empty()
+}
+
+fn Names.text(n: Names, i: u64) -> [u8] from { n } { n.texts.view_of()[(if i == 0 { 0 } else { n.ends[i - 1] })..n.ends[i]] }
+fn Names.point(n: Names, i: u64) -> [u8] from { n } { n.points.view_of()[(POINT * i)..(POINT * i + POINT)] }
+
+fn grown(old: std.bytes.Bytes, room: u64) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.with_capacity(room)
+    b.push_bytes(old.view_of())
+    b
+}
+
+fn Names.add(mut n: Names, input: [u8], point: [u8]) {
+    let to = n.texts.len() + input.len()
+    if to > n.room {
+        n.room = std.num.max(2 * n.room, to + 4096)
+        let old = std.mem.replace(mut n.texts, grown(n.texts, n.room))
+        old.zeroize()
+    }
+    if n.ends.len() == n.places {
+        n.places = 2 * n.places + 128
+        let old = std.mem.replace(mut n.points, grown(n.points, POINT * n.places))
+        old.zeroize()
+    }
+    n.texts.push_bytes(input)
+    n.points.push_bytes(point)
+    n.ends.push(to)
+}
+
+/// A rebuild asks for the sites in their order and then for the names in theirs: two lists that are put
+/// together. In any other order they are sorted.
+fn Names.sort(mut n: Names) {
+    let all = n.ends.len()
+    let order: Vec<u64> = Vec.with_capacity(all)
+    let cut: u64 = 1
+    while cut < all && std.bytes.cmp(n.text(cut - 1), n.text(cut)) != .Greater { cut += 1 }
+    let end = cut + 1
+    while end < all && std.bytes.cmp(n.text(end - 1), n.text(end)) != .Greater { end += 1 }
+    if end >= all {
+        let (a, b) = (0u64, cut)
+        while order.len() < all {
+            if b >= all || (a < cut && std.bytes.cmp(n.text(a), n.text(b)) != .Greater) { order.push(a); a += 1 } else { order.push(b); b += 1 }
+        }
+    } else {
+        for i in 0..all { order.push(i) }
+        order.sort_by { a, b => std.bytes.cmp(n.text(a), n.text(b)) }
+    }
+    n.order = move order
+}
+
+fn Names.find(n: Names, input: [u8]) -> Option<u64> {
+    let lo: u64 = 0
+    let hi = n.order.len()
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        match std.bytes.cmp(n.text(n.order[mid]), input) {
+            .Less => lo = mid + 1,
+            .Equal => return .Some(n.order[mid]),
+            .Greater => hi = mid,
+        }
+    }
+    .None
+}
+
+fn Names.twin(n: Names) -> Names {
+    Names { texts: grown(n.texts, n.texts.len()), points: grown(n.points, n.points.len()), room: n.texts.len(), places: n.ends.len(), ends: n.ends.clone(), order: n.order.clone() }
 }
 
 pub fn Memo.release(move m: Memo) {
@@ -552,7 +640,7 @@ fn Memo.find(m: Memo, peer: [u8]) -> Option<u64> {
 fn push_all(mut to: Vec<u8>, from: [u8]) { for b in from { to.push(b) } }
 
 /// Room for `n` answers more, so that nothing is left behind by growing.
-fn Memo.with_room(n: u64) -> Memo { Memo { points: Vec.with_capacity(LONG * n), answers: Vec.with_capacity(32 * n), order: [] } }
+fn Memo.with_room(n: u64) -> Memo { Memo { points: Vec.with_capacity(LONG * n), answers: Vec.with_capacity(32 * n), order: [], names: Names.empty(), cleared: 0 } }
 
 fn Memo.add(mut m: Memo, point: [u8], answer: [u8]) {
     push_all(mut m.points, point)
@@ -567,6 +655,8 @@ fn Memo.twin(m: Memo) -> Memo {
     let c = Memo.with_room(m.len())
     for i in 0..m.len() { c.add_from(m, i) }
     c.order = m.order.clone()
+    c.names = m.names.twin()
+    c.cleared = m.cleared
     c
 }
 
@@ -686,6 +776,8 @@ pub struct Run {
     points: Vec<u8>
     answers: Vec<u8>
     known: Vec<bool>
+    /// The inputs of this rebuild and their points.
+    used: Names
 }
 
 layer Remembered(state: std.sync.Shared<std.sync.Mutex<Run>>): quick.DeviceKey {
@@ -703,6 +795,20 @@ layer Remembered(state: std.sync.Shared<std.sync.Mutex<Run>>): quick.DeviceKey {
         })
         let _ = std.slice.copy_bytes(mut to, z)
     }
+    // A rebuild has one `dst` alone.
+    fn known(input: [u8], _dst: [u8], mut peer: [u8]) -> bool {
+        let there = std.sync.Shared.with_mutex<Run, Option<[u8; 33]>>(state, |mut r: Run| -> Option<[u8; 33]> {
+            let i = r.memo.names.find(input)?
+            let p: [u8; 33] = [0; 33]
+            let _ = std.slice.copy_bytes(mut p, r.memo.names.point(i))
+            r.used.add(input, p)
+            .Some(p)
+        })
+        let .Some(p) = there else { return false }
+        let _ = std.slice.copy_bytes(mut peer, p)
+        true
+    }
+    fn hashed(input: [u8], _dst: [u8], peer: [u8]) { std.sync.Shared.with_mutex<Run, ()>(state, |mut r: Run| { r.used.add(input, peer) }) }
 }
 
 struct Wanted {
@@ -768,7 +874,8 @@ fn plan(mut w: Wanted, mut ask: Vec<u8>, room: u64) -> i32 needs { key_shares.Vc
     if room < mac.held.MADE { return TOO_SMALL }
     let copy = Memo.empty()
     if w.memo != 0 && std.hot.try_with_box<Memo, bool>(w.memo, |m| { copy = m.twin(); true }).is_none() { return mac.held.CLOSED }
-    let run = Run { memo: move copy, other: std.Vec.zeroed_u8(32), points: [], answers: [], known: [] }
+    let run = Run { memo: move copy, other: std.Vec.zeroed_u8(32), points: [], answers: [], known: [], used: Names.empty() }
+    let cleared = run.memo.cleared
     let slots = quick.rebuilt_slots(w.entries)
     w.random = random_of(slots, w.decoys)
     let random = if w.random > MOST { std.Vec.zeroed_u8(0) } else { std.Vec.zeroed_u8(w.random) }
@@ -785,14 +892,28 @@ fn plan(mut w: Wanted, mut ask: Vec<u8>, room: u64) -> i32 needs { key_shares.Vc
     let state = std.sync.Shared.new_mutex<Run>(move run)
     let rng = quick.Rng.of(random)
     let made: Result<quick.Store, quick.Error> = provide { Remembered(state) } { try quick.Store.rebuild_ranked(w.entries, w.recent, w.decoys, mut rng) }
+    let used = Names.empty()
     std.sync.Shared.with_mutex<Run, ()>(state, |mut r: Run| {
         r.memo.wipe()
+        used = std.mem.replace(mut r.used, Names.empty())
         r.other.zeroize()
         w.points = std.mem.take(mut r.points)
         w.known = std.mem.take(mut r.known)
         w.answers = std.mem.take(mut r.answers)
     })
     std.sync.Shared.release_mutex<Run>(move state)
+    // The names of this rebuild's sites and no others, as with the answers; none when it did not get to its end.
+    if w.memo != 0 && made is .Ok(_) {
+        used.sort()
+        let _ = std.hot.try_with_box_mut<Memo, bool>(w.memo, |mut m| {
+            if m.cleared == cleared {
+                m.names.wipe()
+                m.names = std.mem.replace(mut used, Names.empty())
+            }
+            true
+        })
+    }
+    used.wipe()
     let missing: u64 = 0
     for k in w.known { if !k { missing += 1 } }
     if missing == 0 {
@@ -918,6 +1039,9 @@ fn remember(mut m: Memo, w: Wanted, ask: [u8], good: [u8], got: u64, missing: u6
         next += 1
     }
     new.sort()
+    new.names = std.mem.replace(mut m.names, Names.empty())
+    let cleared = m.cleared
     m.wipe()
     m = move new
+    m.cleared = cleared
 }
