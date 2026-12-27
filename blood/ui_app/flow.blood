@@ -53,6 +53,8 @@ pub struct Flow {
     old: u64 = 0
     /// The log as the other side knows it.
     told: u64 = 0
+    /// A first sync over this link: how much of it has come.
+    fetch: app.fetching.Fetch = app.fetching.Fetch {}
 }
 
 pub fn Flow.new() -> Flow { Flow { stored: app.stored.Stored.empty() } }
@@ -388,7 +390,8 @@ fn App.poll_flow(mut s: App) needs { app.device.Disk, app.device.Keys, app.link.
     while s.flow.on() {
         let went: Result<bool, app.call.Fault> = try s.step()
         match went {
-            .Ok(true) => (),
+            // A first sync comes in parts of half a megabyte: the window is drawn between them.
+            .Ok(true) => if s.flow.fetch.on() { s.keep_link(); return },
             .Ok(false) => { s.keep_link(); return }
             .Err(e) => {
                 let apart = e.tag == STALE || e.why == "Other device: $OUT_OF_STEP"
@@ -667,7 +670,10 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
     if t == "changed" { s.send_summary()? }
     else if t == "summary" {
         if m.has("tc") || m.has("tcs") { app.addresses.heard(mut s, s.flow.peer, m)? }
-        for p in parts_for(s.open.stored.log, m.bytes("summary")?)? {
+        let theirs = m.bytes("summary")?
+        // One that counts goes on: what this says is what comes in any case.
+        if !s.flow.fetch.on() { s.flow.fetch = app.fetching.begin(s.open.stored.log, theirs)?; if s.flow.fetch.on() { s.version_up() } }
+        for p in parts_for(s.open.stored.log, theirs)? {
             let d = app.link.message("delta")
             d.bytes("delta", p)
             s.flow.ch.send(move d)?
@@ -677,6 +683,7 @@ fn App.linked(mut s: App, m: app.link.In) needs { app.device.Disk, app.link.Link
         let d = m.bytes("delta")?
         let all_told = s.flow.told == s.log_version()
         let _ = app.call.checked(256, |mut out| mac.log.vb_mac_vault_log_apply(s.open.stored.log, s.open.stored.vault, d, mut out))?
+        if s.flow.fetch.on() { s.flow.fetch.step(s.open.stored.log)?; s.version_up() }
         // What came is the other side's own: it is not told of it, unless a change here waits to be told.
         if all_told { s.flow.told = s.log_version() }
         // Settings shows it as this device's last sync.

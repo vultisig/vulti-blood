@@ -104,3 +104,46 @@ test "a message for one of this vault's devices never goes to the person who sha
         t.end()
     } catch { e => why(e) } }
 }
+
+/// One look at what has come, a second later, where `One.turn` goes on until nothing is left.
+fn look(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    let waiting = std.sync.Shared.new_mutex<Vec<(u64, app.Job)>>([])
+    defer std.sync.Shared.release_mutex<Vec<(u64, app.Job)>>(move waiting)
+    o.now += 1
+    provide { app.filer.Clerk(o.f), app.Inline(waiting), app.device.Memory(o.f), app.device.Guarded(o.k), app.device.Scrap(paper), app.link.Wire(wire, o.name.clone()), app.device.Png, app.device.Tray("none"), app.device.Fixed(o.now) } { app.work(mut o.w.s) }
+}
+
+test "a first sync says how much has come: from whom, a bar and a count over the list; an ordinary one says nothing; and it ends" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, false)?
+        app.auto_tests.change(mut t.b, "own.example", T0 + 9)
+        // More than one part's worth: long notes.
+        let many: Vec<vault.entry.Entry> = []
+        let long = ""
+        for _ in 0..600 { long.push("made-up note, ") }
+        for i in 0..130 { let e = app.a11y_tests.item_of("0f0f${1000 + i}", "note", "Note $i", []); std.text.zeroize(mut e.notes); e.notes = long.clone(); many.push(e) }
+        assert provide { app.device.Memory(t.a.f), app.device.Guarded(t.a.k) } { try { t.a.w.s.open.save_all(many, T0 + 12)?; true } catch { app.call.Fault { .. } => false } }
+        t.a.w.s.fill()
+        t.meet("Phone B", "Mac A")
+        let seen: Vec<(u64, u64)> = []
+        let shown = ""
+        for _ in 0..40 {
+            t.a.now += 1; t.a.turn(t.wire)
+            look(mut t.b, t.wire)
+            if t.b.w.s.fetching() is .Some(f) {
+                assert f.0 == "Mac A"
+                if seen.is_empty() || seen[seen.len() - 1] != (f.1, f.2) { seen.push((f.1, f.2)); shown.push(t.b.seen()); assert say(app.layout.everywhere(mut t.b.w)) }
+            }
+            assert t.a.w.s.fetching().is_none()
+        }
+        assert seen.len() >= 2 && seen[0].0 == 0 && seen[0].1 == 130 && seen[1].0 > 0 && shown.contains("Getting your vault from Mac A, 0 of 130 changes")
+        assert t.b.w.s.fetching().is_none() && !t.b.seen().contains("Getting your vault") && t.b.w.s.open.contents.entries.len() == 131
+        // One change more: nothing is said.
+        app.auto_tests.change(mut t.a, "yew.example", T0 + 60)
+        for _ in 0..12 { t.a.now += 1; t.a.turn(t.wire); look(mut t.b, t.wire); assert t.b.w.s.fetching().is_none() }
+        assert app.auto_tests.there(t.b, "yew.example")
+        t.end()
+    } catch { e => why(e) } }
+}

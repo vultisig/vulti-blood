@@ -37,6 +37,8 @@ fn share(mut t: app.auto_tests.Three, yes: bool) needs { key_shares.Vc, std.sys.
     for _ in 0..8 { t.rounds(1) }
 }
 
+// Three devices for minutes of theirs: 13 s alone, more than the usual 30 on a machine that is busy.
+@timeout(ms: 120000)
 test "a share code scanned by another person's app: what is shared is there for Get, the file too, and nothing else" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
@@ -86,6 +88,7 @@ test "a share code scanned by another person's app: what is shared is there for 
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a member in automatic sync: what changes comes sealed, Get opens it, its saves go; the end reaches it" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?
@@ -134,6 +137,7 @@ test "a member in automatic sync: what changes comes sealed, Get opens it, its s
     } catch { e => why(e) } }
 }
 
+@timeout(ms: 120000)
 test "a scan that is not to be trusted: this vault's own code, one that a stranger shows to a member, no to the check, Cancel" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let t = app.auto_tests.Three.new(2, false)?

@@ -106,3 +106,33 @@ fn App.rename_to(mut s: App, name: str) needs { app.device.Disk, app.device.Keys
     app.device.Board.clear()
     s.screen = .Finished { title: s.t("Renamed"), hint: s.words.with("Unlock with {0} from now on", [name.clone()]) }
 }
+
+// ------------------------------------------------------------ a first sync
+
+/// `FetchProgress` (VaultViews.swift 2585-2603), over the list: from whom, and how many changes have come of how many.
+pub fn App.fetching(s: App) -> Option<(str, u64, u64)> {
+    if !s.open.there() { return .None }
+    if s.flow.turn == .Linked && s.flow.fetch.on() { return .Some((s.device_name(s.open.stored, s.flow.peer), s.flow.fetch.have, s.flow.fetch.total)) }
+    for l in s.sharing.links { if l.fetch.on() { return .Some((s.device_name(s.open.stored, l.peer), l.fetch.have, l.fetch.total)) } }
+    .None
+}
+pub const FETCHING: f32 = 74.0
+pub fn draw_fetching(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(f) = s.fetching() else { return }
+    let who = s.words.with("Getting your vault from {0}", [f.0.clone()])
+    let count = s.words.count(f.2, "{1} of {0} changes", ["${f.1}"])
+    v.col("fetching", ui.Box { h: .Fixed { pt: FETCHING }, gap: 8.0, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
+        app.look.say(mut v, "who", app.look.fit(mut v, who, app.look.font(app.look.BODY, ui.FACE_MEDIUM), s.w - 48.0), app.look.BODY, ui.FACE_MEDIUM, c.text)
+        v.decorative()
+        let part = f.1.to_f32() / f.2.to_f32()
+        v.stack("bar", ui.Box { h: .Fixed { pt: 4.0 } }) { mut v =>
+            v.rect("all", ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)), radius: 2.0 }), w: .Fill, h: .Fill })
+            v.rect("part", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary), radius: 2.0 }), w: .Fixed { pt: (s.w - 40.0) * part }, h: .Fill })
+            v.decorative()
+        }
+        app.look.say(mut v, "n", count, app.look.SMALL, ui.FACE_TABULAR_MONO, c.soft)
+        v.decorative()
+    }
+    v.describe(0, "$who, $count")
+    v.describe_role(.Label)
+}

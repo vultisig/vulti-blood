@@ -1,0 +1,46 @@
+// A first sync's progress (Link.swift 192-201, 388-440; VaultSession.swift 676): over a link the other side says which records
+// it holds; when this log lacks many of them, the list says how many have come. An ordinary sync shows nothing.
+namespace app.fetching
+
+/// `Link.fetchShown`: fewer records than this are over before it would be read.
+pub const SHOWN: u64 = 50
+
+/// `ids`: the changes still to come, retirements too, which come first. `total` 0: nothing is counted.
+pub struct Fetch { ids: Vec<str> = [], total: u64 = 0, have: u64 = 0 }
+pub fn Fetch.on(f: Fetch) -> bool { f.total > 0 }
+
+fn summary_of(log: u64) -> Vec<u8> fails { app.call.Fault } { app.call.bytes(16384, |mut out| mac.log.vb_mac_vault_log_summary(log, mut out))? }
+/// What a log holds, by a summary: its records' ids and those of the retired.
+fn held(summary: [u8]) -> (Vec<str>, Vec<str>) fails { app.call.Fault } { let m = app.link.read(summary)?; (m.texts("records"), m.texts("retired")) }
+
+/// The other side's summary has come (`noteIncoming`).
+pub fn begin(log: u64, theirs: [u8]) -> Fetch fails { app.call.Fault } {
+    // An id and its quotes are more than 32 bytes: this holds too few.
+    if theirs.len() < SHOWN * 32 { return Fetch {} }
+    let (records, retired) = held(theirs)?
+    if records.len() < SHOWN { return Fetch {} }
+    let here = here_of(log)?
+    let ids: Vec<str> = []
+    for t in records { if !here.contains(t) { ids.push(t.clone()) } }
+    if ids.len() < SHOWN { return Fetch {} }
+    for t in retired { if !here.contains(t) { ids.push(t.clone()) } }
+    ids.sort()
+    ids.dedup()
+    let total = ids.len()
+    Fetch { ids: move ids, total }
+}
+fn here_of(log: u64) -> std.Set<str> fails { app.call.Fault } {
+    let out: std.Set<str> = std.Set.new()
+    let (a, b) = held(summary_of(log)?)?
+    for t in a { out.insert(t.clone()) }
+    for t in b { out.insert(t.clone()) }
+    out
+}
+/// Some of it came (`fetchProgress`). With all of it there is nothing more to say.
+pub fn Fetch.step(mut f: Fetch, log: u64) fails { app.call.Fault } {
+    if f.total == 0 { return }
+    let here = here_of(log)?
+    f.ids.retain { t => !here.contains(t) }
+    if f.ids.is_empty() { f = Fetch {}; return }
+    f.have = f.total - f.ids.len()
+}

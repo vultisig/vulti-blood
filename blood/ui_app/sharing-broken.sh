@@ -216,6 +216,10 @@ tries: a missing address is no answer~app/core/auto.blood~s/if !x.3 { .NoAddress
 tries: a name is not remembered~app/core/auto.blood~s/s.sharing.auto.tries.learn(r.pin, called(s, r))/false/~three devices: no address
 tries: the time of a try that goes on moves~app/core/tries.blood~s/if x.what == what \&\& x.pin == pin.to_vec() { return false }/if false { return false }/~the lines and the one hint
 tries: a piece of a code goes to another person~app/core/auto.blood~s/r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/r.step == .Kept \&\& r.role != .Member \&\& (to == 0/~a message for one of this vault
+fetch: the window waits for all of it~app/flow.blood~s/if s.flow.fetch.on() { s.keep_link(); return },/(),/~a first sync says
+fetch: it never ends~app/core/fetching.blood~s/^    if f.ids.is_empty() { f = Fetch {}; return }$//~a first sync says
+fetch: an ordinary sync is counted~app/core/fetching.blood~s/^pub const SHOWN: u64 = 50/pub const SHOWN: u64 = 1/~a first sync says
+fetch: what is here already is counted~app/core/fetching.blood~s/^    for t in a { out.insert(t.clone()) }$//~a first sync says
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"
