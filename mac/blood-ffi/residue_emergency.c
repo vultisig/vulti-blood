@@ -21,7 +21,7 @@ int main(int argc, char **argv) {
     if (vb_mac_hidden_picture_bytes(pic, out, ROOM) != 20) return 1;
     done(); look("hiddenPictureBytes");
 
-    p = in("passphrase"); good(vb_mac_seal_emergency_key(four, A(p), name, 4, out, ROOM)); done(); look("sealEmergencyKey");
+    p = in("passphrase"); good(tn = vb_mac_seal_emergency_key(four, A(p), name, 4, out, ROOM)); also("key's,text", out + tn); done(); if (look("sealEmergencyKey") > 12) return 1;
     p = in("passphrase"); good(tn = vb_mac_seal_emergency_code(four, spare, 145, A(p), name, 4, out, ROOM)); tn -= 5; memcpy(text, out + 5, tn); done(); look("sealEmergencyCode");
     p = in("passphrase"); good(vb_mac_decoy_emergency_code(3, A(p), name, 4, out, ROOM)); done(); look("decoyEmergencyCode");
     p = in("passphrase"); refused(vb_mac_seal_emergency_key(one, A(p), name, 4, out, ROOM)); look("sealEmergencyKey refused (id 1)");

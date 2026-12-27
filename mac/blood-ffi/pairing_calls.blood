@@ -76,14 +76,12 @@ fn of_vaults(e: vaults.cryp.Error, mut out: [u8]) -> i32 {
 }
 
 /// `route`: a tailcat address, or none for `qr_with_vault`.
-fn named(qr: [u8], vault_name: [u8], route: Option<str>, mut out: [u8]) -> i32 {
+fn named(qr: [u8], vault_name: [u8], with: bool, route: str, mut out: [u8]) -> i32 {
     let .Some(q) = text(qr) else { return NONE }
     defer std.text.zeroize(mut q)
     let .Some(name) = text(vault_name) else { return NONE }
-    let made = match route {
-        .Some(r) => try vaults.qr_with_route(q, name, r),
-        .None => try vaults.qr_with_vault(q, name),
-    }
+    defer std.text.zeroize(mut name)
+    let made = if with { try vaults.qr_with_route(q, name, route) } else { try vaults.qr_with_vault(q, name) }
     match move made {
         .Ok(t) => {
             let all = move t
@@ -95,12 +93,25 @@ fn named(qr: [u8], vault_name: [u8], route: Option<str>, mut out: [u8]) -> i32 {
 }
 
 @export("vb_mac_qr_with_vault")
-pub fn vb_mac_qr_with_vault(qr: [u8], vault_name: [u8], mut out: [u8]) -> i32 { named(qr, vault_name, .None, mut out) }
+pub fn vb_mac_qr_with_vault(qr: [u8], vault_name: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    qr_with_vault_(qr, vault_name, mut out)
+}
+
+@inline(never)
+fn qr_with_vault_(qr: [u8], vault_name: [u8], mut out: [u8]) -> i32 { named(qr, vault_name, false, "", mut out) }
 
 @export("vb_mac_qr_with_tailcat")
 pub fn vb_mac_qr_with_tailcat(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    qr_with_tailcat_(qr, vault_name, tailcat, mut out)
+}
+
+@inline(never)
+fn qr_with_tailcat_(qr: [u8], vault_name: [u8], tailcat: [u8], mut out: [u8]) -> i32 {
     let .Some(route) = text(tailcat) else { return NONE }
-    named(qr, vault_name, .Some(route), mut out)
+    defer std.text.zeroize(mut route)
+    named(qr, vault_name, true, route, mut out)
 }
 
 /// u8 0, the code, the vault's name, the tailcat address or an empty text.

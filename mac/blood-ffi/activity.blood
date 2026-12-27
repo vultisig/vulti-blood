@@ -124,9 +124,11 @@ pub fn vb_mac_activity_max_shown(mut out: [u8]) -> i32 {
 
 @export("vb_mac_activity_event")
 pub fn vb_mac_activity_event(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
     provide { key_shares.System } { activity_event_(kind, site, name, count, at, mut out) }
 }
 
+@inline(never)
 fn activity_event_(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
     let .Some(k) = text(kind) else { return NONE }
     let .Some(s) = text(site) else { return NONE }
@@ -136,6 +138,7 @@ fn activity_event_(kind: [u8], site: [u8], name: [u8], count: u64, at: u64, mut 
     let id: [u8; 8] = [0; 8]
     try { key_shares.fill_bytes(mut id)? } catch { _ => return NONE }
     let b = std.bytes.Bytes.with_capacity(LONGEST)
+    defer b.zeroize()
     put_event(mut b, actlog.activity.Event.new(k, s, n, count.to_u32(), at, id))
     mac.wire.put(b, mut out)
 }
