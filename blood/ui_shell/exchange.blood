@@ -93,8 +93,8 @@ fn given(a: ui_shell.cf.Ref) -> Option<ui_shell.cf.Ref> needs { Kit, ui_shell.cf
     if Kit.is_a(t, Kit.uuid_class()) { .Some(t) } else { .None }
 }
 
-/// The token that came, once. On the main thread. A later one takes the place of one that nobody asked for, as in the Swift.
-pub fn came() -> Option<Vec<u8>> needs { Kit, objc.Runtime } {
+/// The token that came, once. On the main thread. A later one takes the place of one that nobody asked for, as in the Swift. The caller's to wipe.
+pub fn came() -> Option<[u8; 16]> needs { Kit, objc.Runtime } {
     let .Some(app) = Kit.shared(Kit.app_class()) else { return .None }
     let .Some(d) = Kit.delegate(app) else { return .None }
     let at = ui_shell.cf.address_of(d)
@@ -103,7 +103,7 @@ pub fn came() -> Option<Vec<u8>> needs { Kit, objc.Runtime } {
     defer std.mem.volatile_zero(mut b)
     Kit.sixteen(t, mut b)
     Kit.hold(at, token_key(), 0, KEEP)
-    .Some(b.to_vec())
+    .Some(b)
 }
 
 pub layer Rows.Live: Rows needs { Kit, ui_shell.cf.Sys, objc.Runtime, objc.AutoreleasePool } {
