@@ -1,0 +1,295 @@
+// A picture as black and white, after ZXing 3.5.3's binarizers and its
+// BitMatrix (Apache-2.0).
+namespace zxing.bits
+
+/// Why nothing was read. `Broken` is where ZXing itself runs into an error
+/// of its own (past an array's end, a division by zero) that its callers do
+/// not take for "none found": everything stops there, in the app too.
+@derive(Copy, Eq, Show)
+pub enum No { Nothing, Checksum, Broken }
+
+/// How light each pixel is.
+pub struct Light { w: u64, h: u64, px: Vec<u8> }
+
+pub fn Light.wipe(mut l: Light) { l.px.zeroize() }
+
+/// Of four bytes a pixel, red, green, blue and one not looked at.
+pub fn Light.from_rgba(rgba: [u8], w: u64, h: u64) -> Light {
+    let px: Vec<u8> = std.Vec.filled(w * h, 0)
+    for y in 0..h { grey(rgba[4 * y * w..4 * (y + 1) * w], mut px.slice_mut(y * w, (y + 1) * w)) }
+    Light { w, h, px: move px }
+}
+
+fn grey(from: [u8], mut to: [u8]) {
+    let from = from[..4 * to.len()]
+    for i in 0..to.len() { to[i] = ((from[4 * i].to_u32() + 2 * from[4 * i + 1].to_u32() + from[4 * i + 2].to_u32()) >> 2).to_u8() }
+}
+
+/// Of a camera's luminance, whose rows lie `stride` apart.
+pub fn Light.from_rows(y: [u8], stride: u64, w: u64, h: u64) -> Light {
+    let px: Vec<u8> = std.Vec.filled(w * h, 0)
+    for r in 0..h { let _ = std.slice.copy_from(mut px.slice_mut(r * w, (r + 1) * w), y[r * stride..r * stride + w]) }
+    Light { w, h, px: move px }
+}
+
+/// Turned a quarter clockwise.
+pub fn Light.quarter(l: Light) -> Light {
+    let (w, h) = (l.h, l.w)
+    let px: Vec<u8> = std.Vec.filled(w * h, 0)
+    // In squares of 32, so that both sides stay near.
+    let by: u64 = 0
+    while by < l.h {
+        let bx: u64 = 0
+        while bx < l.w {
+            for y in by..std.num.min(by + 32, l.h) {
+                let row = l.px[y * l.w..(y + 1) * l.w]
+                for x in bx..std.num.min(bx + 32, l.w) { px[x * w + (l.h - 1 - y)] = row[x] }
+            }
+            bx = bx + 32
+        }
+        by = by + 32
+    }
+    Light { w, h, px: move px }
+}
+
+/// Black where a bit is set; the lowest bit of a word is its leftmost pixel.
+pub struct Matrix { w: i64, h: i64, row: i64, bits: Vec<u32> }
+
+pub fn Matrix.new(w: i64, h: i64) -> Matrix {
+    let row = (w + 31) / 32
+    Matrix { w, h, row, bits: std.Vec.filled((row * h).to_u64(), 0) }
+}
+
+pub fn Matrix.wipe(mut m: Matrix) { std.mem.volatile_zero_slice(mut m.bits) }
+
+/// The pixel at `x`, `y`. A little beside the picture it is another row's,
+/// as in ZXing; past the first or last word it is an error.
+@inline
+pub fn Matrix.at(m: Matrix, x: i64, y: i64) -> bool fails { No } {
+    let i = y * m.row + x / 32
+    if i < 0 || i.to_u64() >= m.bits.len() { fail No.Broken }
+    (m.bits[i.to_u64()] >> (x & 31).to_u32()) & 1 != 0
+}
+
+@inline
+pub fn Matrix.set(mut m: Matrix, x: i64, y: i64) {
+    let i = (y * m.row + x / 32).to_u64()
+    m.bits[i] = m.bits[i] | (1u32 << (x & 31).to_u32())
+}
+
+@inline
+pub fn Matrix.flip(mut m: Matrix, x: i64, y: i64) {
+    let i = (y * m.row + x / 32).to_u64()
+    m.bits[i] = m.bits[i] ^ (1u32 << (x & 31).to_u32())
+}
+
+pub fn Matrix.set_region(mut m: Matrix, left: i64, top: i64, w: i64, h: i64) {
+    for y in top..top + h { for x in left..left + w { m.set(x, y) } }
+}
+
+/// Where the run of `black` pixels that `x` of row `y` begins ends: the
+/// first pixel from `x` on that is not, or the row's end. `x` and `y` lie in
+/// the picture.
+@inline
+pub fn Matrix.run_end(m: Matrix, x: i64, y: i64, black: bool) -> i64 {
+    let turn = if black { 0xffff_ffffu32 } else { 0 }
+    let base = y * m.row
+    let i = x / 32
+    let v = (m.bits[(base + i).to_u64()] ^ turn) >> (x & 31).to_u32()
+    if v != 0 { return std.num.min(x + v.trailing_zeros().to_i64(), m.w) }
+    i = i + 1
+    while i < m.row {
+        let v = m.bits[(base + i).to_u64()] ^ turn
+        if v != 0 { return std.num.min(32 * i + v.trailing_zeros().to_i64(), m.w) }
+        i = i + 1
+    }
+    m.w
+}
+
+/// Turned by 90 degrees against the clock.
+pub fn Matrix.turned(m: Matrix) -> Matrix {
+    let to = Matrix.new(m.h, m.w)
+    for y in 0..m.h { for i in 0..m.row {
+        let v = m.bits[(y * m.row + i).to_u64()]
+        while v != 0 {
+            let x = 32 * i + v.trailing_zeros().to_i64()
+            v = v & (v - 1)
+            to.set(y, m.w - 1 - x)
+        }
+    } }
+    to
+}
+
+/// Upside down.
+pub fn Matrix.over(m: Matrix) -> Matrix {
+    let to = Matrix.new(m.w, m.h)
+    let by = (32 * m.row - m.w).to_u32()
+    for y in 0..m.h {
+        let from = ((m.h - 1 - y) * m.row).to_u64()
+        let base = (y * m.row).to_u64()
+        let n = m.row.to_u64()
+        for i in 0..n {
+            // The words from the end, their bits backwards, moved to the left edge.
+            let a = m.bits[from + n - 1 - i].reverse_bits()
+            let b = if i + 1 < n { m.bits[from + n - 2 - i].reverse_bits() } else { 0 }
+            to.bits[base + i] = if by == 0 { a } else { (a >> by) | (b << (32 - by)) }
+        }
+    }
+    to
+}
+
+/// Black and white by each pixel's neighbourhood (HybridBinarizer): blocks
+/// of eight by eight, each judged by the mean of 25 blocks around it.
+/// Pictures under 40 pixels go by one line for all.
+pub fn hybrid(l: Light) -> Matrix fails { No } {
+    if l.w < 40 || l.h < 40 { return global(l)? }
+    let (sw, sh) = ((l.w + 7) / 8, (l.h + 7) / 8)
+    let points = points(l, sw, sh)
+    defer points.zeroize()
+    let m = Matrix.new(l.w.to_i64(), l.h.to_i64())
+    // Each pixel's threshold along a row; and how high the mean lies.
+    let line: Vec<u8> = std.Vec.filled(l.w + 32, 0)
+    let cols: Vec<u32> = std.Vec.filled(sw, 0)
+    let means: Vec<u8> = std.Vec.filled(sw, 0)
+    let row = m.row.to_u64()
+    for y in 0..sh {
+        let top = std.num.clamp(y, 2, sh - 3)
+        for x in 0..sw {
+            let s: u32 = 0
+            for z in top - 2..top + 3 { s = s + points[z * sw + x].to_u32() }
+            cols[x] = s
+        }
+        for x in 0..sw {
+            let left = std.num.clamp(x, 2, sw - 3)
+            means[x] = ((cols[left - 2] + cols[left - 1] + cols[left] + cols[left + 1] + cols[left + 2]) / 25).to_u8()
+        }
+        let whole = l.w / 8
+        for x in 0..whole { let v = means[x]; let o = line.slice_mut(8 * x, 8 * x + 8); for i in 0..8 { o[i] = v } }
+        // The part of a last block that no whole one covers has nothing yet.
+        let y0 = std.num.min(8 * y, l.h - 8)
+        for r in y0..y0 + 8 {
+            let px = l.px[r * l.w..(r + 1) * l.w]
+            darker(px, line, 8 * whole, mut m.bits.slice_mut(r * row, (r + 1) * row))
+            if whole < sw {
+                let v = means[sw - 1]
+                for x in l.w - 8..l.w { if px[x] <= v { m.set(x.to_i64(), r.to_i64()) } }
+            }
+        }
+    }
+    line.zeroize()
+    means.zeroize()
+    m
+}
+
+/// Sets the bits of the first `n` pixels that are at most their threshold.
+fn darker(px: [u8], line: [u8], n: u64, mut o: [u32]) {
+    let x: u64 = 0
+    while x + 32 <= n {
+        let p = std.simd.u8x32.load_slice(px, x)
+        o[x / 32] = o[x / 32] | std.simd.boolx32.bitmask(p <= std.simd.u8x32.load_slice(line, x))
+        x = x + 32
+    }
+    while x < n { if px[x] <= line[x] { o[x / 32] = o[x / 32] | (1u32 << (x % 32).to_u32()) }; x = x + 1 }
+}
+
+/// The middle between black and white of each block. A block with little
+/// between its darkest and lightest is taken for white, unless its
+/// neighbours say otherwise.
+fn points(l: Light, sw: u64, sh: u64) -> Vec<u8> {
+    let out: Vec<u8> = std.Vec.filled(sw * sh, 0)
+    let sum: Vec<u16> = std.Vec.filled(l.w, 0)
+    let lo: Vec<u8> = std.Vec.filled(l.w, 0)
+    let hi: Vec<u8> = std.Vec.filled(l.w, 0)
+    for y in 0..sh {
+        let y0 = std.num.min(8 * y, l.h - 8)
+        std.slice.fill(mut sum, 0)
+        std.slice.fill(mut lo, 255)
+        std.slice.fill(mut hi, 0)
+        for r in y0..y0 + 8 { down(l.px[r * l.w..(r + 1) * l.w], mut sum, mut lo, mut hi) }
+        for x in 0..sw {
+            let x0 = std.num.min(8 * x, l.w - 8)
+            let (s, a, b) = (0u32, 255u8, 0u8)
+            for i in x0..x0 + 8 { s = s + sum[i].to_u32(); a = std.num.min(a, lo[i]); b = std.num.max(b, hi[i]) }
+            let v = s >> 6
+            if b - a <= 24 {
+                v = a.to_u32() / 2
+                if y > 0 && x > 0 {
+                    let near = (out[(y - 1) * sw + x].to_u32() + 2 * out[y * sw + x - 1].to_u32() + out[(y - 1) * sw + x - 1].to_u32()) / 4
+                    if a.to_u32() < near { v = near }
+                }
+            }
+            out[y * sw + x] = v.to_u8()
+        }
+    }
+    std.mem.volatile_zero_slice(mut sum)
+    lo.zeroize()
+    hi.zeroize()
+    out
+}
+
+fn down(p: [u8], mut sum: [u16], mut lo: [u8], mut hi: [u8]) {
+    let n = p.len()
+    if sum.len() < n || lo.len() < n || hi.len() < n { return }
+    for i in 0..n { sum[i] = sum[i] + p[i].to_u16() }
+    for i in 0..n { lo[i] = if p[i] < lo[i] { p[i] } else { lo[i] } }
+    for i in 0..n { hi[i] = if p[i] > hi[i] { p[i] } else { hi[i] } }
+}
+
+/// Black and white by one line for the whole picture (GlobalHistogramBinarizer):
+/// the valley between the two peaks of what four rows hold.
+pub fn global(l: Light) -> Matrix fails { No } {
+    if l.w == 0 || l.h == 0 { fail No.Broken }
+    let count: [i64; 32] = [0; 32]
+    for y in 1..5 {
+        let r = l.h * y / 5
+        for x in l.w / 5..l.w * 4 / 5 { let i = (l.px[r * l.w + x] >> 3).to_u64(); count[i] = count[i] + 1 }
+    }
+    let line = valley(count)?
+    let m = Matrix.new(l.w.to_i64(), l.h.to_i64())
+    if line == 0 { return m }
+    let row = m.row.to_u64()
+    let same: Vec<u8> = std.Vec.filled(l.w + 32, line - 1)
+    for y in 0..l.h { darker(l.px[y * l.w..(y + 1) * l.w], same, l.w, mut m.bits.slice_mut(y * row, (y + 1) * row)) }
+    m
+}
+
+fn valley(count: [i64; 32]) -> u8 fails { No } {
+    let (most, first, size) = (0i64, 0i64, 0i64)
+    for x in 0..32 {
+        let n = count[x]
+        if n > size { first = x.to_i64(); size = n }
+        if n > most { most = n }
+    }
+    let (second, score) = (0i64, 0i64)
+    for x in 0..32 {
+        let far = x.to_i64() - first
+        let s = count[x] * far * far
+        if s > score { second = x.to_i64(); score = s }
+    }
+    if first > second { let t = first; first = second; second = t }
+    if second - first <= 2 { fail No.Nothing }
+    let (best, score) = (second - 1, -1i64)
+    let x = second - 1
+    while x > first {
+        let far = x - first
+        let s = far * far * (second - x) * (most - count[x.to_u64()])
+        if s > score { best = x; score = s }
+        x = x - 1
+    }
+    (best << 3).to_u8()
+}
+
+/// The first black pixel, row by row.
+pub fn Matrix.first(m: Matrix) -> Option<(i64, i64)> {
+    for i in 0..m.bits.len() { if m.bits[i] != 0 { return .Some((i.to_i64() % m.row * 32 + m.bits[i].trailing_zeros().to_i64(), i.to_i64() / m.row)) } }
+    .None
+}
+
+/// The last one.
+pub fn Matrix.last(m: Matrix) -> Option<(i64, i64)> {
+    for k in 0..m.bits.len() {
+        let i = m.bits.len() - 1 - k
+        if m.bits[i] != 0 { return .Some((i.to_i64() % m.row * 32 + 31 - m.bits[i].leading_zeros().to_i64(), i.to_i64() / m.row)) }
+    }
+    .None
+}

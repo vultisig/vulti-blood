@@ -31,7 +31,7 @@ ip6 = b"\x60\0\0\0\0\4\6\x40" + bytes(32) + b"data"
 put("wireguard", step(0, ip6) + step(3) + step(5) + step(0, ip6) + step(3) + step(11) + step(1, ip6) + step(13), step(0, ip6) + step(3, b"\0\x70\1") + step(5, b"\0\x20\1") + step(7, b"12345") + step(3), step(1, ip6) + step(5) + step(3) + step(7, bytes(200)) + step(0, ip6),
     step(2, b"\1\0\0\0" + bytes(144)) + step(2, b"\4\0\0\0" + bytes(28)) + step(2, b"\3\0\0\0" + bytes(60)))
 seg = lambda flags, *r, data=b"": bytes([flags, 0, 255, *r]) + data
-put("tcp", step(1, seg(2, 0, 0, 0)) + step(1, seg(16, 0, 0, 0)) + step(4) + step(1, seg(24, 0, 0, 0, data=b"hello")) + step(5, b"answer") + step(1, seg(17, 0, 0, 3)) + step(6),
+put("tcp", step(0, bytes(8) + b"\xfd" + bytes(31) + struct.pack(">HHIIBBHHH", 1000, 80, 1, 0, 0x50, 2, 65535, 0, 0) + b"data"), step(1, seg(2, 0, 0, 0)) + step(1, seg(16, 0, 0, 0)) + step(4) + step(1, seg(24, 0, 0, 0, data=b"hello")) + step(5, b"answer") + step(1, seg(17, 0, 0, 3)) + step(6),
     step(1 | 1 << 4, seg(2, 0, 0, 0, data=b"\2\4\5\0\4\2\1\1")) + step(1, seg(16, 0, 0, 0)) + step(4) + step(3, seg(24, 9, 0, 0, data=b"later")) + step(1, seg(24, 0, 0, 0, data=b"012345678")) + step(5, bytes(3000)) + step(7, bytes(40)) + step(1, seg(4, 0, 0, 0)), step(0, ip6))
 put("node", b"".join(step(12, b"hello")for _ in range(3)) + step(8, ping) + step(8, call) + step(9, b"\1\0\1\0") + step(9, b"\2\0\x90\1") + step(10, b"12") + step(11, b"1"),
     step(1, stun) + step(2, b"\4\0\0\0" + bytes(40)) + step(3, b"meow" + b"\1" + bytes(range(64))) + step(4, b"meow\1" + bytes(32) + b"\7" * 32) + step(5, b"meow\2") + step(7, b"\x15" + bytes(8)), step(14) + step(11, bytes(9)) + step(15), step(6, b"\5\0\0\0\x24" + bytes(36)) + step(12))
@@ -49,4 +49,15 @@ hs = lambda k, b: bytes([k]) + long(b)
 ee, cert = hs(8, b"\0\0"), hs(11, b"\0" + long(b"".join(long(c) + b"\0\0" for c in leaf + root)))
 cv, fin = hs(15, b"\x08\x07\0\x40" + bytes(64)), hs(20, bytes(32))
 put("tls", step(1) + step(2, ee) + step(2, cert) + step(2, cv) + step(2, fin), step(1) + step(2, ee + cert + cv + fin), step(1) + step(2, hs(8, b"\0\x0c\0\x0a\0\4\0\2\0\x1d\0\x10\0\0") + hs(13, b"\0\0\x08\0\x0d\0\4\0\2\4\3")), step(1) + step(5, b"\2\x28"), step(0, b"\x15\3\3\0\2\2\x46"), step(1) + step(6, b"x"), step(7, hs(2, bytes(70))), step(1) + step(2, ee[:3]) + step(2, ee[3:] + cert[:200]) + step(2, cert[200:]))
+fr = lambda b: struct.pack(">I", len(b)) + b
+hello = b'{"t":"hello","sid":"00112233445566778899aabbccddeeff","v":1,"name":"Ann\\u0027s Mac","id":2}'
+put("hello", hello, b'{"t":"msg","c":"AAEC","l":["a",null,{"b":[1.5e3]}]}', b"{}", b'{"a":1,"a":2}', b'{"\\ud83d\\ude00":"\\u0000"}'); put("frames", fr(hello), fr(hello) + fr(b"{}") * 6, b"\1\0\0\5hello", fr(b""))
+put("proxy", b"HTTP/1.1 200 Connection established\r\n\r\n", b"HTTP/1.0 407 no\r\nA: b\r\n\r\n", b"http://me:p%40ss@proxy.example:3128\nlocalhost,.example.org,10.0.0.0/8,*.x:443", b"https://[::1]:8080/\n*", b"10.0.0.1\n::/0,fe80::/10,10.0.0.0/8", b"::1\n10.0.0.0/8,::ffff:0:0/96,1.2.3.4:443", b"proxy:8080\nderp1.example.com:443,fe80::/10,[::1]:80")
+f = lambda c, sig, v: bytes([c]) + bytes([len(sig)]) + sig + b"\0" + v
+def dbus(sig, body):
+    st = lambda t: struct.pack("<I", len(t)) + t + b"\0"
+    fs = b""
+    for x in (f(1, b"o", st(b"/x")), f(3, b"s", st(b"M")), f(8, b"g", bytes([len(sig)]) + sig + b"\0")): fs += bytes(-len(fs) % 8) + x
+    return b"l\1\0\1" + struct.pack("<III", len(body), 9, len(fs)) + fs + bytes(-len(fs) % 8) + body
+put("dbus", dbus(b"s", b"\2\0\0\0hi\0"), dbus(b"a{sv}", b"\x10\0\0\0\0\0\0\0\1\0\0\0k\0\1u\0\0\0\0\7\0\0\0"), dbus(b"(y(bn))ay", b"\7\0\0\0\0\0\0\0\1\0\0\0\5\0\0\0\2\0\0\0ab"), dbus(b"v", b"\5a(yv)\0\0\0\0\0"), dbus(b"xtd", bytes(24)))
 print(" ".join(f"{t}:{len(os.listdir(f'{out}/{t}'))}" for t in sorted(os.listdir(out))))

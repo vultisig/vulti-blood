@@ -219,6 +219,7 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
     // A step takes a person a second, on every clock.
     for d in w.devs { d.set_now(d.now() + 1) }
     let (_, refused) = w.devs[i].trouble()
+    if w.devs[i].up && (a[1] == "key" || a[1] == "press") { if w.devs[i].w.s.sheet is .AskDelete { id } { if a[1] == "key" || at(a, 2) == "Delete" { w.model.meant.push(id.clone()); let gone = id.clone(); w.model.kept.retain { k => k.id != gone } } } }
     let said = match a[1] {
         "kill" => { if !w.devs[i].up { return "it is down" }; w.devs[i].kill(w.net, w.dice); w.devs[i].held_there = false; return "" }
         "quit" => { if !w.devs[i].up { return "it is down" }; w.devs[i].quit(w.net, w.dice); w.devs[i].held_there = false; return "" }

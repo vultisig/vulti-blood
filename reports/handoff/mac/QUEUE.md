@@ -1538,6 +1538,17 @@ nowhere, and some pulls inside Files were lost (files moved of 30 a run: 18, 26,
 **The owner by hand on the new bundle (main `183e155f` + `93b6799b`), 27 Dec about 17:00 UTC, his words: "drag works
 thanks".** So the key or a code dragged OUT works for him now (row 127).
 
+**99** (Mac, 27 Dec about 19:00 UTC; `dd023d1d` in a scratch clone, nothing mended): `trap-words-mac.md` and folder.
+**The Swift compiles, `trapWords` fails nothing, `bindgen/run-tests.sh` ran whole, exit 0.** `VBRuntime.swift` and
+`tests/swift/main.swift` build with warnings as errors in Swift 6 mode; the app-form wrappers typecheck in Swift 5
+mode. Checks and failed: Swift static over Blood 7,006 and 0; Swift dynamic over Blood 7,006 and 0; over the Rust
+reference 7,005 and 0; Kotlin JNA over Blood 7,006 and 0, over Rust 7,005 and 0; Kotlin JNI over Blood 7,006 and 0.
+Control: the same test against the parent commit's `VBRuntime.swift` fails 11 of 7,006, all `trapWords` checks (of
+12): the test catches the old fault. Compiler: the fork 0.0.23 for every Blood step (`VB_BLOOD=0.0.23`,
+`BLOOD_STD_STORE` set, a scratch HOME so that the static step took it too); the pinned 0.0.22 was not used. Not run:
+Android (no NDK set), `bench`; `mac/swift/DropIn/vulti_ffi.swift` and `mac/swift/Sources/VultiBlood/VBRuntime.swift`
+are changed by the commit but not built by this script.
+
 ## Needs the owner
 
 - **A keychain password window of macOS may still be on screen** (from entry 1, about 21:52): press Deny, and again if another

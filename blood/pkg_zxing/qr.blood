@@ -1,0 +1,304 @@
+// What a QR code's modules say, after ZXing 3.5.3's Decoder,
+// BitMatrixParser and DecodedBitStreamParser.
+namespace zxing.qr
+
+/// What was read; `part` is its place when it is one of several codes that
+/// make one text.
+pub struct Said { text: str, part: Option<u32> }
+
+struct Parser { m: zxing.bits.Matrix, version: i64, format: i64, mirror: bool }
+
+fn Parser.bit(p: Parser, i: i64, j: i64, v: u32) -> u32 {
+    let on = try { if p.mirror { p.m.at(j, i)? } else { p.m.at(i, j)? } } catch { _ => false }
+    (v << 1) | (if on { 1 } else { 0 })
+}
+
+/// The version, from the size up to 6 and from its own bits above. As in
+/// ZXing a small one is not remembered.
+fn Parser.read_version(mut p: Parser) -> i64 fails { zxing.bits.No } {
+    if p.version != 0 { return p.version }
+    let n = p.m.h
+    let v = (n - 17) / 4
+    if v <= 6 { return v }
+    for other in [false, true] {
+        let bits: u32 = 0
+        for a in 0..6 { for b in 0..3 { bits = if other { p.bit(5 - a.to_i64(), n - 9 - b.to_i64(), bits) } else { p.bit(n - 9 - b.to_i64(), 5 - a.to_i64(), bits) } } }
+        if version_of(bits) is .Some(w) { if 17 + 4 * w == n { p.version = w; return w } }
+    }
+    fail zxing.bits.No.Nothing
+}
+
+fn version_of(bits: u32) -> Option<i64> {
+    let (least, best) = (33u32, 0u64)
+    for i in 0..34 {
+        let d = (bits ^ zxing.tables.VERSIONS[i]).popcount()
+        if d == 0 { return .Some(i.to_i64() + 7) }
+        if d < least { least = d; best = i }
+    }
+    if least <= 3 { .Some(best.to_i64() + 7) } else { .None }
+}
+
+/// Level (its two bits) and mask, as one number.
+fn Parser.read_format(mut p: Parser) -> i64 fails { zxing.bits.No } {
+    if p.format >= 0 { return p.format }
+    let a: u32 = 0
+    for i in 0..6 { a = p.bit(i.to_i64(), 8, a) }
+    a = p.bit(7, 8, a)
+    a = p.bit(8, 8, a)
+    a = p.bit(8, 7, a)
+    for j in 0..6 { a = p.bit(8, 5 - j.to_i64(), a) }
+    let n = p.m.h
+    let b: u32 = 0
+    for j in 0..7 { b = p.bit(8, n - 1 - j.to_i64(), b) }
+    for i in 0..8 { b = p.bit(n - 8 + i.to_i64(), 8, b) }
+    let f = format_of(a, b)
+    if f < 0 { f = format_of(a ^ 0x5412, b ^ 0x5412) }
+    if f < 0 { fail zxing.bits.No.Nothing }
+    p.format = f
+    f
+}
+
+fn format_of(a: u32, b: u32) -> i64 {
+    let (least, best) = (33u32, 0i64)
+    for i in 0..32 {
+        let t = zxing.tables.FORMATS[i]
+        if t == a || t == b { return i.to_i64() }
+        let d = (a ^ t).popcount()
+        if d < least { least = d; best = i.to_i64() }
+        if a != b { let d = (b ^ t).popcount(); if d < least { least = d; best = i.to_i64() } }
+    }
+    if least <= 3 { best } else { -1 }
+}
+
+pub fn masked(mask: i64, i: i64, j: i64) -> bool {
+    match mask {
+        0 => (i + j) & 1 == 0,
+        1 => i & 1 == 0,
+        2 => j % 3 == 0,
+        3 => (i + j) % 3 == 0,
+        4 => (i / 2 + j / 3) & 1 == 0,
+        5 => i * j % 6 == 0,
+        6 => i * j % 6 < 3,
+        _ => (i + j + i * j % 3) & 1 == 0,
+    }
+}
+
+fn unmask(mut m: zxing.bits.Matrix, mask: i64) { for i in 0..m.h { for j in 0..m.h { if masked(mask, i, j) { m.flip(j, i) } } } }
+
+/// Where a code has no data.
+pub fn fixed(v: i64) -> zxing.bits.Matrix {
+    let n = 17 + 4 * v
+    let m = zxing.bits.Matrix.new(n, n)
+    m.set_region(0, 0, 9, 9)
+    m.set_region(n - 8, 0, 8, 9)
+    m.set_region(0, n - 8, 9, 8)
+    let c = zxing.tables.CENTRES[7 * (v - 1).to_u64()..7 * v.to_u64()]
+    let many: u64 = 0
+    while many < 7 && c[many] != 0 { many = many + 1 }
+    for x in 0..many { for y in 0..many {
+        if (x != 0 || (y != 0 && y != many - 1)) && (x != many - 1 || y != 0) { m.set_region(c[y].to_i64() - 2, c[x].to_i64() - 2, 5, 5) }
+    } }
+    m.set_region(6, 9, 1, n - 17)
+    m.set_region(9, 6, n - 17, 1)
+    if v > 6 { m.set_region(n - 11, 0, 3, 6); m.set_region(0, n - 11, 6, 3) }
+    m
+}
+
+/// The bytes in the order they were laid out, up and down in twos.
+fn Parser.bytes(mut p: Parser) -> Vec<u8> fails { zxing.bits.No } {
+    let f = p.read_format()?
+    let v = p.read_version()?
+    unmask(mut p.m, f & 7)
+    let skip = fixed(v)
+    let n = p.m.h
+    let all = total(v)
+    let out: Vec<u8> = Vec.with_capacity(all + 1)
+    let (byte, bits, up) = (0u32, 0u32, true)
+    let j = n - 1
+    while j > 0 {
+        if j == 6 { j = j - 1 }
+        for c in 0..n {
+            let i = if up { n - 1 - c } else { c }
+            for col in 0i64..2 {
+                let x = j - col
+                if skip.at(x, i)? { continue }
+                byte = (byte << 1) | (if p.m.at(x, i)? { 1 } else { 0 })
+                bits = bits + 1
+                if bits == 8 { if out.len() == all { out.zeroize(); fail zxing.bits.No.Broken }; out.push(byte.to_u8()); byte = 0; bits = 0 }
+            }
+        }
+        up = !up
+        j = j - 2
+    }
+    if out.len() != all { out.zeroize(); fail zxing.bits.No.Nothing }
+    out
+}
+
+/// Check bytes a block, then blocks and data bytes, twice.
+pub fn blocks(v: i64, level: u64) -> [u8; 5] {
+    let at = 20 * (v - 1).to_u64() + 5 * level
+    let t = zxing.tables.BLOCKS
+    [t[at], t[at + 1], t[at + 2], t[at + 3], t[at + 4]]
+}
+
+pub fn total(v: i64) -> u64 { let b = blocks(v, 0); let c = b[0].to_u64(); b[1].to_u64() * (b[2].to_u64() + c) + b[3].to_u64() * (b[4].to_u64() + c) }
+
+fn Parser.data(mut p: Parser, f: zxing.gf.Field) -> (Vec<u8>, i64) fails { zxing.bits.No } {
+    let v = p.read_version()?
+    // The level's bits stand for M, L, H, Q.
+    let level = match p.read_format()? >> 3 { 0 => 1u64, 1 => 0, 2 => 3, _ => 2 }
+    let raw = p.bytes()?
+    defer raw.zeroize()
+    let b = blocks(v, level)
+    let (check, n1, d1, n2, d2) = (b[0].to_u64(), b[1].to_u64(), b[2].to_u64(), b[3].to_u64(), b[4].to_u64())
+    let many = n1 + n2
+    let out: Vec<u8> = Vec.with_capacity(n1 * d1 + n2 * d2)
+    for k in 0..many {
+        // Byte i of each block in turn; the longer blocks' last data byte after all others.
+        let d = if k < n1 { d1 } else { d2 }
+        let w: Vec<u32> = Vec.with_capacity(d + check)
+        for i in 0..d { w.push(raw[if i < d1 { i * many + k } else { d1 * many + k - n1 }].to_u32()) }
+        for i in 0..check { w.push(raw[d1 * many + n2 * (d2 - (if n2 > 0 { d1 } else { d2 })) + i * many + k].to_u32()) }
+        defer std.mem.volatile_zero_slice(mut w)
+        try { zxing.gf.mend(f, mut w, check, [])? } catch { e => { out.zeroize(); fail e } }
+        for i in 0..d { out.push(w[i].to_u8()) }
+    }
+    (move out, v)
+}
+
+fn Parser.said(mut p: Parser, f: zxing.gf.Field) -> Said fails { zxing.bits.No } {
+    let (data, v) = p.data(f)?
+    defer data.zeroize()
+    read(data, v)?
+}
+
+/// The text of a code's modules; tried again as a mirror image.
+pub fn said(move m: zxing.bits.Matrix, f: zxing.gf.Field) -> Said fails { zxing.bits.No } {
+    if m.h < 21 || m.h & 3 != 1 { fail zxing.bits.No.Nothing }
+    let p = Parser { m: move m, version: 0, format: -1, mirror: false }
+    defer p.m.wipe()
+    let why = zxing.bits.No.Nothing
+    try { return p.said(f)? } catch { e => { why = e } }
+    if why == .Broken { fail why }
+    if p.format >= 0 { unmask(mut p.m, p.format & 7) }
+    p.version = 0
+    p.format = -1
+    p.mirror = true
+    try {
+        p.read_version()?
+        p.read_format()?
+        for x in 0..p.m.w { for y in x + 1..p.m.h { if p.m.at(x, y)? != p.m.at(y, x)? { p.m.flip(y, x); p.m.flip(x, y) } } }
+        p.said(f)?
+    } catch { e => { fail if e == .Broken { e } else { why } } }
+}
+
+struct Source { b: Vec<u8>, at: u64 }
+
+fn Source.left(s: Source) -> u64 { 8 * s.b.len() - s.at }
+
+/// The next `n` bits; ZXing turns asking for too many into "not a code".
+fn Source.take(mut s: Source, n: u64) -> u32 fails { zxing.bits.No } {
+    if n < 1 || n > s.left() { fail zxing.bits.No.Nothing }
+    let v: u32 = 0
+    for _ in 0..n { v = (v << 1) | ((s.b[s.at / 8].to_u32() >> (7 - s.at % 8).to_u32()) & 1); s.at = s.at + 1 }
+    v
+}
+
+pub const SIGNS: [u8; 45] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+
+fn sign(v: u32) -> u8 fails { zxing.bits.No } { if v >= 45 { fail zxing.bits.No.Nothing }; SIGNS[v.to_u64()] }
+
+pub fn read(data: [u8], v: i64) -> Said fails { zxing.bits.No } {
+    let s = Source { b: data.to_vec(), at: 0 }
+    defer s.b.zeroize()
+    // Three bits are a digit at most: enough for all.
+    let out = zxing.text.room(8 * data.len() / 3 + 8)
+    let part: Option<u32> = .None
+    try { segments(mut s, v, mut out, mut part)? } catch { e => { out.zeroize(); fail e } }
+    Said { text: move out, part }
+}
+
+fn segments(mut s: Source, v: i64, mut out: str, mut part: Option<u32>) fails { zxing.bits.No } {
+    let set: Option<zxing.text.Set> = .None
+    let marks = false
+    let size: u64 = if v <= 9 { 0 } else if v <= 26 { 1 } else { 2 }
+    loop {
+        if s.left() < 4 { return }
+        match s.take(4)? {
+            0 => { return }
+            5 | 9 => { marks = true }
+            3 => { if s.left() < 16 { fail zxing.bits.No.Nothing }; part = .Some(s.take(8)?); let _ = s.take(8)? }
+            7 => {
+                let a = s.take(8)?
+                let n = if a & 0x80 == 0 { a & 0x7f } else if a & 0xc0 == 0x80 { ((a & 0x3f) << 8) | s.take(8)? } else if a & 0xe0 == 0xc0 { ((a & 0x1f) << 16) | s.take(16)? } else { fail zxing.bits.No.Nothing }
+                let .Some(t) = zxing.text.named(n.to_i64()) else { fail zxing.bits.No.Nothing }
+                set = .Some(t)
+            }
+            1 => { let n = s.take([10u64, 12, 14][size])?; digits(mut s, n.to_u64(), mut out)? }
+            2 => { let n = s.take([9u64, 11, 13][size])?; signs(mut s, n.to_u64(), marks, mut out)? }
+            4 => {
+                let n = s.take([8u64, 16, 16][size])?.to_u64()
+                if 8 * n > s.left() { fail zxing.bits.No.Nothing }
+                let b: Vec<u8> = Vec.with_capacity(n)
+                for _ in 0..n { b.push(s.take(8)?.to_u8()) }
+                zxing.text.add(mut out, b, set ?? zxing.text.guess(b))
+                b.zeroize()
+            }
+            8 => {
+                let n = s.take([8u64, 10, 12][size])?.to_u64()
+                if 13 * n > s.left() { fail zxing.bits.No.Nothing }
+                let b: Vec<u8> = Vec.with_capacity(2 * n)
+                for _ in 0..n {
+                    let t = s.take(13)?
+                    let c = ((t / 0xc0) << 8) | (t % 0xc0)
+                    let c = c + (if c < 0x1f00 { 0x8140 } else { 0xc140 })
+                    b.push(((c >> 8) & 255).to_u8())
+                    b.push((c & 255).to_u8())
+                }
+                zxing.text.add(mut out, b, .Kanji)
+                b.zeroize()
+            }
+            13 => {
+                // Chinese by GB 2312 has no table here; any other subset ZXing passes over.
+                let subset = s.take(4)?
+                let _ = s.take([8u64, 10, 12][size])?
+                if subset == 1 { fail zxing.bits.No.Nothing }
+            }
+            _ => { fail zxing.bits.No.Nothing }
+        }
+    }
+}
+
+fn digits(mut s: Source, n: u64, mut out: str) fails { zxing.bits.No } {
+    let left = n
+    while left > 0 {
+        let k = std.num.min(left, 3)
+        let v = if s.left() < 3 * k + 1 { fail zxing.bits.No.Nothing } else { s.take(3 * k + 1)? }
+        if v >= [1u32, 10, 100, 1000][k] { fail zxing.bits.No.Nothing }
+        if k == 3 { zxing.text.letter(mut out, 48 + v / 100) }
+        if k >= 2 { zxing.text.letter(mut out, 48 + v / 10 % 10) }
+        zxing.text.letter(mut out, 48 + v % 10)
+        left = left - k
+    }
+}
+
+fn signs(mut s: Source, n: u64, marks: bool, mut out: str) fails { zxing.bits.No } {
+    let b: Vec<u8> = Vec.with_capacity(n + 1)
+    defer b.zeroize()
+    let left = n
+    while left > 1 {
+        if s.left() < 11 { fail zxing.bits.No.Nothing }
+        let v = s.take(11)?
+        b.push(sign(v / 45)?)
+        b.push(sign(v % 45)?)
+        left = left - 2
+    }
+    if left == 1 { if s.left() < 6 { fail zxing.bits.No.Nothing }; b.push(sign(s.take(6)?)?) }
+    let i: u64 = 0
+    while i < b.len() {
+        // In such a code % alone stands for a separator, two for one.
+        if marks && b[i] == 37 {
+            if i + 1 < b.len() && b[i + 1] == 37 { zxing.text.letter(mut out, 37); i = i + 2 } else { zxing.text.letter(mut out, 0x1d); i = i + 1 }
+        } else { zxing.text.letter(mut out, b[i].to_u32()); i = i + 1 }
+    }
+}

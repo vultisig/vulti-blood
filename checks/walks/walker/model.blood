@@ -15,7 +15,7 @@ pub struct Owed { password: str, on: u8 }
 /// A password that was typed into a login and saved, and the form closed: it is the login's, or one of its past ones, as long as the login is there.
 pub struct Kept { id: str, password: str }
 
-pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
+pub struct Model { lives: Vec<Life> = [], owed: Vec<Owed> = [], kept: Vec<Kept> = [], meant: Vec<str> = [], changes: std.Map<str, u64> = std.Map.new(), checks: u64 = 0 }
 
 fn Model.life(mut m: Model, f: Fact) -> u64 {
     for i in 0..m.lives.len() { if m.lives[i].id == f.id { return i } }
@@ -74,6 +74,8 @@ pub fn Model.looked(mut m: Model, before: [Fact], now: [Fact], step: [str], open
         if has(now, f.id).is_some() { continue }
         let i = m.life(f)
         if m.lives[i].gone { continue }
+        // Somebody said Delete to the question about this very entry.
+        if m.meant.contains(f.id) { m.lives[i].gone = true; m.count("gone\t$label"); continue }
         // Two of one site and user name become one, and what the other does not have waits for the person, at the latest when it is read again: that is owed.
         let other = false
         for n in now { if !f.login.is_empty() && n.login == f.login && n.id != f.id { other = true } }

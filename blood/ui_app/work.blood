@@ -14,6 +14,7 @@ fn App.said(s: App, e: app.call.Fault) -> str {
         "this picture can't hold a key" => return s.t("This picture can't hold the key. Try another, or pick one below")
         "Not a site" => return s.t("Not a site")
         "unknown device" => return s.t("Not one of your devices")
+        "No host" => return s.t("Other device not found")
         "Connection closed" => return s.t("Connection lost")
         _ => ()
     }
@@ -208,7 +209,11 @@ pub fn App.found_value(s: App, key: str) -> str {
     let f = all[n]
     if key == "code" { if f.owner_code { return s.owner_code_now(f) }; if f.totp is .Some(k) { if s.code_seen(k) is .Some(x) { return x.text } }; return "" }
     for p in f.fields { if p.0 == key { return vault.text.own(p.1) } }
-    vault.text.own(if key == "username" { f.username } else if key == "password" { f.password } else if key == "notes" { f.notes } else { "" })
+    // Each lent: an `if` with a text of each would be a copy, which nobody wipes.
+    if key == "username" { return vault.text.own(f.username) }
+    if key == "password" { return vault.text.own(f.password) }
+    if key == "notes" { return vault.text.own(f.notes) }
+    ""
 }
 
 /// The one login on the locked home.

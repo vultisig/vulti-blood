@@ -35,6 +35,18 @@ Medians, with the least and the most. 4 cores shared by both ends and the relay.
 
 Blood to Blood is faster than iroh to iroh in every column; connecting through the relay is level within the spread. **What this does not say:** the two sides are test programs, not the app; the CPU is that of the whole program, its start included; iroh runs tokio's threads and keeps its machinery for several paths, ours has one thread and one path; there is no loss, no delay and no TLS to the relay. Bad networks are where it can still turn round.
 
+## Size (RAN): stage 1, relay only
+
+What iroh adds to a program that has `blood/net`'s tailcat and TLS already: the same program with and without it, so that what both use counts once. Linux x86-64, release, stripped, bytes.
+
+| Back end | tailcat and TLS | with iroh | iroh adds |
+|---|---:|---:|---:|
+| libllvm | 1,850,864 | 2,808,440 | **957,576** |
+| clang | 1,787,960 | 2,772,792 | **984,832** |
+
+In it are some 330 lines of the test program, and bquic's path for certificates, which we don't use and could take out. Not in it: HTTPS and coming back to the relay, the calls for the app, several paths. The Rust iroh was 11.8 MB in the Mac app (`../without-iroh.md`; another platform, all of its features), so the two are no comparison.
+Source without tests: 13,344 lines of QUIC and its TLS, 12,863 of them bquic's, and 567 of the relay's client. Tests: 20,188.
+
 ## What was added to bquic
 
 250 lines in two new files, `raw_key.blood` and `hybrid.blood`, and about 200 more in its own; `checks/net/iroh/changes.sh` shows each. Its path for certificates is as it was.
@@ -56,19 +68,25 @@ It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from versi
 
 ## Tests
 
-- **583 of 583** (RAN): bquic's own 574 and 9 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
+- **586 of 586** (RAN): bquic's own 574 and 12 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
 - The relay's client: 11 of 11: iroh's own vectors, a relay made here that speaks each version, pieces, a relay that breaks the rules in 14 ways, 3,000 runs of random bytes.
-- **Broken copies: 28 of 28 caught** (`broken.py`), 14 of the handshake and 14 of the relay's client. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
+- **Broken copies: 32 of 32 caught** (`broken.py`): 15 of the handshake, 3 of where randomness comes from, 14 of the relay's client. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
 
 ## For the owner
 
-1. **Randomness for ML-KEM** comes from the handshake's one random seed of 32 bytes by HKDF, on the client as `../post-quantum.md` says, and now on the server too. iroh draws it fresh. Nobody on the wire can tell. A cryptographer should look at it.
+1. **Randomness, mended on 27 December.** Two things were not as in iroh, and now are:
+   - *A server's keys all came from one secret.* bquic makes the seed of every connection from the endpoint's own, which stays in memory while it runs. Whoever read it later could have worked out the keys of every recorded connection that came in: no forward secrecy (READ). With raw public keys each connection now takes 32 bytes of its own from the system, by `Endpoint.add_random`; without them no connection begins. bquic's path for certificates is as it was, and is not used. For its author this is a finding; nothing is posted.
+   - *ML-KEM's random bytes came from the handshake's seed*, by HKDF. Now they are drawn apart: 64 for a client, 32 for a server.
+   What is still derived: X25519's private key and the hello's random, from one seed of 32 bytes that is drawn for that connection alone. iroh draws each. An onlooker can't tell unless HKDF-SHA256 is broken.
+   **Our TLS to tailcat's relays still derives ML-KEM's bytes from the handshake's seed**, on the client, its only side: `blood/net/tls/hybrid.blood`, ours and not upstream's, which has no ML-KEM; it follows upstream's rule that all of a handshake comes from one seed. Go draws 64 fresh bytes there (READ, Go 1.27.5: `crypto/tls/key_schedule.go` calls `mlkem.GenerateKey768`). Told to the networking session.
 2. **Stricter than iroh:** `std` refuses public keys outside the prime-order group; iroh, by its source, takes some. No key made in the ordinary way is one.
 3. The check for a signature whose R is the identity, which iroh refuses, is written and **no test covers it**.
 
 ## Per target (decision 66)
 
 The engine makes no call to the system: no sockets, no clock, no C. bquic's "not Windows" is about its own socket package (four libc functions), which was not taken. **Built and run on Linux x86-64 only**; Mac, iOS, Android, Linux arm64 and Windows are not tried.
+
+The speed table is from before the change of 27 December to the randomness, which adds two calls to the system for each connection.
 
 ## Not checked
 

@@ -162,7 +162,7 @@ priv fn ticket_lifetime(c: SharedServerConfig) -> Option<std.time.Duration> {
 }
 
 /// Whether it has raw public keys in place of certificates.
-priv fn has_raw_keys(c: SharedServerConfig) -> bool { std.sync.Shared.with_mutex(c.settings) { mut s => s.raw } }
+pub fn has_raw_keys(c: SharedServerConfig) -> bool { std.sync.Shared.with_mutex(c.settings) { mut s => s.raw } }
 
 /// Writes the key of the ticket with this `id`. False if there are no tickets.
 priv fn ticket_key(c: SharedServerConfig, id: [u8], mut out: [u8; 32]) -> bool {

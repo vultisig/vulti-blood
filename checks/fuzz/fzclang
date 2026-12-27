@@ -1,4 +1,4 @@
 #!/bin/sh
 # clang for Blood (BLOOD_CC), with libFuzzer's coverage in all it compiles. Blood takes no such flag itself.
-case " $* " in *" -c "*) exec "${FZ_CLANG:-/usr/bin/clang}" -fsanitize=fuzzer-no-link "$@" ;; esac
+case " $* " in *" -c "*) exec "${FZ_CLANG:-/usr/bin/clang}" -fsanitize=fuzzer-no-link ${FZ_FLAGS:-} "$@" ;; esac
 exec "${FZ_CLANG:-/usr/bin/clang}" "$@"

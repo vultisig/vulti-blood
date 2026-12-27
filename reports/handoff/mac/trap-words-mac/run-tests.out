@@ -1,0 +1,149 @@
+SCRATCH/mac3/e99/vb/seam/genpass.h: the same 6 functions
+ok: built genpass -> SCRATCH/mac3/e99/vb/target/blood/libvb_genpass.dylib
+-rwxr-xr-x@ 1 USER  wheel  201680 Dec 27 22:42 SCRATCH/mac3/e99/vb/target/blood/libvb_genpass.dylib
+SCRATCH/mac3/e99/vb/target/blood/vb_genpass.h: the same 6 functions
+SCRATCH/mac3/e99/vb/seam/usage.h: the same 3 functions
+ok: built usage -> SCRATCH/mac3/e99/vb/target/blood/libvb_usage.dylib
+-rwxr-xr-x@ 1 USER  wheel  416254 Dec 27 22:42 SCRATCH/mac3/e99/vb/target/blood/libvb_usage.dylib
+SCRATCH/mac3/e99/vb/target/blood/vb_usage.h: the same 3 functions
+SCRATCH/mac3/e99/vb/seam/login_page.h: the same 3 functions
+ok: built login_page -> SCRATCH/mac3/e99/vb/target/blood/libvb_login_page.dylib
+-rwxr-xr-x@ 1 USER  wheel  217971 Dec 27 22:42 SCRATCH/mac3/e99/vb/target/blood/libvb_login_page.dylib
+SCRATCH/mac3/e99/vb/target/blood/vb_login_page.h: the same 3 functions
+SCRATCH/mac3/e99/vb/seam/code_import.h: the same 3 functions
+ok: built code_import -> SCRATCH/mac3/e99/vb/target/blood/libvb_code_import.dylib
+-rwxr-xr-x@ 1 USER  wheel  333780 Dec 27 22:43 SCRATCH/mac3/e99/vb/target/blood/libvb_code_import.dylib
+SCRATCH/mac3/e99/vb/target/blood/vb_code_import.h: the same 3 functions
+-- linked statically
+Swift, Blood libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types (0 of them with a result)
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types (0 of them with a result)
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types (0 of them with a result)
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types (0 of them with a result)
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types (0 of them with a result)
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types (0 of them with a result)
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types (0 of them with a result)
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types (10 of them with a result)
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types (5 of them with a result)
+  by hand: done
+  a result of 1280013 bytes past a buffer of 1048576: right
+  null pointer with a length: vb_usage_summary: trap 9
+  out overlapping an input: vb_usage_summary: trap 9
+  every schema type, there and back: right
+  200 threads, each entered and left two libraries: right
+swift: 7006 checks, 0 failed
+-- dynamic libraries
+Swift, Blood libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types (0 of them with a result)
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types (0 of them with a result)
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types (0 of them with a result)
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types (0 of them with a result)
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types (0 of them with a result)
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types (0 of them with a result)
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types (0 of them with a result)
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types (10 of them with a result)
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types (5 of them with a result)
+  by hand: done
+  a result of 1280013 bytes past a buffer of 1048576: right
+  null pointer with a length: vb_usage_summary: trap 9
+  out overlapping an input: vb_usage_summary: trap 9
+  every schema type, there and back: right
+  200 threads, each entered and left two libraries: right
+swift: 7006 checks, 0 failed
+Swift, Rust reference libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types (0 of them with a result)
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types (0 of them with a result)
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types (0 of them with a result)
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types (0 of them with a result)
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types (0 of them with a result)
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types (0 of them with a result)
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types (0 of them with a result)
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types (0 of them with a result)
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types (0 of them with a result)
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types (10 of them with a result)
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types (5 of them with a result)
+  by hand: done
+  a result of 1280013 bytes past a buffer of 1048576: right
+  null pointer with a length: no result (a library without traps)
+  every schema type, there and back: right
+  200 threads, each entered and left two libraries: right
+swift: 7005 checks, 0 failed
+Kotlin over JNA, Blood libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types
+  by hand: done
+  a result of 160013 bytes past a buffer of 65536: right
+  `out` overlapping an input: vb_usage_summary: trap 9
+  null pointer with a length: vb_usage_summary: trap 9
+  every schema type, there and back: right
+  200 threads over two libraries: right
+kotlin: 7006 checks, 0 failed
+Kotlin over JNA, Rust reference libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types
+  by hand: done
+  a result of 160013 bytes past a buffer of 65536: right
+  null pointer with a length: no result (a library without traps)
+  every schema type, there and back: right
+  200 threads over two libraries: right
+kotlin: 7005 checks, 0 failed
+Kotlin over JNI, Blood libraries
+  vb_code_import_export: 884 cases, 0 with no result, 0 not expressible in types
+  vb_code_import_migration: 369 cases, 0 with no result, 13 not expressible in types
+  vb_code_import_plan: 298 cases, 6 with no result, 52 not expressible in types
+  vb_genpass_crack_times: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_generate_password: 673 cases, 113 with no result, 53 not expressible in types
+  vb_genpass_human_duration: 1172 cases, 0 with no result, 0 not expressible in types
+  vb_genpass_password_bits: 72 cases, 0 with no result, 108 not expressible in types
+  vb_genpass_strength_line: 72 cases, 0 with no result, 108 not expressible in types
+  vb_login_page_normalize: 1581 cases, 0 with no result, 18 not expressible in types
+  vb_login_page_of_proposal: 368 cases, 0 with no result, 28 not expressible in types
+  vb_login_page_open: 800 cases, 0 with no result, 16 not expressible in types
+  vb_usage_add: 315 cases, 57 with no result, 12 not expressible in types
+  vb_usage_entry: 145 cases, 0 with no result, 20 not expressible in types
+  vb_usage_summary: 122 cases, 0 with no result, 14 not expressible in types
+  by hand: done
+  a result of 160013 bytes past a buffer of 65536: right
+  `out` overlapping an input: vb_usage_summary: trap 9
+  null pointer with a length: vb_usage_summary: trap 9
+  every schema type, there and back: right
+  200 threads over two libraries: right
+kotlin: 7006 checks, 0 failed
+exit 0

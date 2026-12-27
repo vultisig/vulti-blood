@@ -208,12 +208,14 @@ pub fn accepted(s: mac.sharing.State, member: str, ids: [str]) -> mac.sharing.St
 pub fn end_of_entries(b: [u8]) -> u64 fails { app.call.Fault } {
     let i = mac.wire.In.new(b)
     let broken = app.call.Fault { tag: app.call.BROKEN, why: "logins" }
-    let all = i.entries() ?? { fail broken.clone() }
-    defer app.session.wipe_entries(mut all)
+    let all = i.entries() ?? { fail broken }
     let f = entries_frame(all)
-    defer f.zeroize()
-    if f.len() > b.len() || !std.bytes.eq(f, b[0..f.len()]) { fail broken }
-    f.len()
+    app.session.wipe_entries(mut all)
+    let n = f.len()
+    let same = n <= b.len() && std.bytes.eq(f.view_of(), b[0..n])
+    f.zeroize()
+    if !same { fail broken }
+    n
 }
 
 /// What a member holds that is up to date, and the files it may have. `state`: with the member's own choice in it (`for_member`).

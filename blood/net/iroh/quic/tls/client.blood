@@ -415,7 +415,7 @@ priv fn read_message(mut st: State, msg: [u8]) fails { HandshakeError } {
 /// Queues a ClientHello for the state's group and adds it to the hellos. The schedule is left ready for the ticket it offers.
 priv fn send_client_hello(mut st: State, cookie: [u8]) {
     let share = std.bytes.Bytes.with_capacity(65)
-    push_public_key(st.seed, st.group, mut share)
+    if st.group is .X25519Mlkem768 { push_hybrid_share(st.seed, st.raw[0].fresh.view_of(), mut share) } else { push_public_key(st.seed, st.group, mut share) }
     let start = st.hellos.len()
     if st.offer is .Some(session) {
         let binder_len = session.server.hash.len()
@@ -449,7 +449,8 @@ priv fn on_server_hello(mut st: State, msg: [u8]) fails { HandshakeError } {
     take_answer(mut st, hello.is_resumed, hash)?
     let hellos = std.mem.replace(mut st.hellos, std.bytes.Bytes.new())
     st.transcript.update(hellos)
-    enter_handshake(mut st.schedule, st.seed, st.group, share)?
+    if st.group is .X25519Mlkem768 { enter_hybrid(mut st.schedule, st.seed, st.raw[0].fresh.view_of(), share)? } else { enter_handshake(mut st.schedule, st.seed, st.group, share)? }
+    if st.hello.raw { std.mem.volatile_zero_slice(mut st.raw[0].fresh) }
     // The seed's last use.
     std.mem.volatile_zero(mut st.seed)
     derive_pair(st.schedule, st.transcript, "c hs traffic", "s hs traffic", mut st.client_secret, mut st.server_secret)

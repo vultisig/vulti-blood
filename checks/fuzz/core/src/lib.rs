@@ -118,20 +118,23 @@ const TARGETS: &[Target] = &[
         let (s, d) = (m.summary().unwrap(), l.delta_for(m.summary().unwrap()).unwrap());
         o.extend(match r.below(5) { 0 => s, 1 => d, 2 => pack_summary(s), 3 => pack_delta(d), _ => m.sketch() }); }); o }),
     // A record that the vault's own devices wrote: its body, tagged as they do.
-    ("record", |f| f.v = Some(log::a_vault(20)), |f, b| {
+    ("record", |f| { let v = log::a_vault(20); f.u = Some(v.session(24)); f.v = Some(v); }, |f, b| {
         let v = f.v.as_ref().unwrap(); let t = utf(b);
         let l = VaultLog::new();
         case("vault_log_new", &[], &[], makes(41));
         for (i, one) in t.split('\u{1e}').take(4).enumerate() { let s = v.record(one, true); log::fresh(); log::add(41, &l, &s); }
         log::fresh();
-        reconcile_case(20, v, &l, NOW);
+        reconcile_case(20, v, f.u.as_ref().unwrap(), &l, NOW);
     }, |r| { let mut e = entries::entry(r); if r.chance(4) { e = activity::odd_record(r); } vulti_entry_json(&e) }),
-    ("package", device, |f, b| {
-        let (key, public) = f.key.as_ref().unwrap();
-        pairing::open_package(key, None, public, &sealed_to(public, b, b"vulti/device-package/v1"));
-        pairing::open_note(key, None, public, &sealed_to(public, b, b"vulti/share/v1"));
-        sharing::open(f.soft.as_ref().unwrap(), None, public, &sealed_to(public, b, b"vulti/share/v1"));
-    }, |r| sharing::package_json(r, &[1, 2, 3]).into_bytes()),
+    ("package", device, |f, b| { let (key, public) = f.key.as_ref().unwrap(); pairing::open_package(key, None, public, &sealed_to(public, b, b"vulti/device-package/v1")); },
+        |r| { let n = r.below(4); let e: Vec<Entry> = (0..n).map(|_| pairing::kept(r)).collect(); let p = DevicePackage { mark: "0123456789abcdef".into(), seq: r.below(99), entries: e, recent: vec!["e1".into()] };
+            let mut key = [7; 32]; key[0] = 1; let public = sharing::long(&SoftwareDeviceKey::from_bytes(key).unwrap());
+            pairing::vulti_core_open(&key, &seal_device_package(public, p).unwrap(), b"vulti/device-package/v1").into_bytes() }),
+    ("note", device, |f, b| { let (key, public) = f.key.as_ref().unwrap(); pairing::open_note(key, None, public, &sealed_to(public, b, b"vulti/share/v1")); },
+        |r| { let n = UnsyncedNote { site: entries::some_text(r), username: entries::some_text(r), kind: r.pick(&["add", "edit", "passkey", "file", ""]).into(), at: r.next() >> r.below(64), by: entries::some_text(r) };
+            let mut key = [7; 32]; key[0] = 1; let public = sharing::long(&SoftwareDeviceKey::from_bytes(key).unwrap());
+            pairing::vulti_core_open(&key, &seal_unsynced_note(public, n).unwrap(), b"vulti/share/v1").into_bytes() }),
+    ("shared", device, |f, b| { let public = &f.key.as_ref().unwrap().1; sharing::open(f.soft.as_ref().unwrap(), None, public, &sealed_to(public, b, b"vulti/share/v1")); }, |r| sharing::package_json(r, &[1, 2, 3]).into_bytes()),
     ("backup", |f| { let w = activity::world(2); f.u = Some(activity::session(&w)); f.author = activity::mac(&activity::mac(&[0; 32], &[&w.m]), &[b"vulti/author-key/v3", &[1]]);
         let l = VaultLog::new(); let a = activity::Ask { at: 31, u: f.u.as_ref().unwrap(), vat: 30, v: &w.v };
         f.head = a.u.backup_header(a.v, &w.k[0], &l, vec![], false, NOW).unwrap_or_default(); fresh(); f.w = Some(w); }, |f, b| {
@@ -152,7 +155,11 @@ const TARGETS: &[Target] = &[
             _ => if let Some(i) = pairing::initiator(1, 0, &a) { if let Some(w) = pairing::respond(&i.qr(), &z, &None, 2) {
                 let flips = c.next(); let turn = |mut m: Vec<u8>, f: &[u8]| { for x in f.chunks_exact(3) { let at = (x[0] as usize) << 8 | x[1] as usize; if m.is_empty() { break; } let n = m.len(); m[at % n] ^= x[2]; } m };
                 if let Some(g) = pairing::finish(1, &i, &a, &turn(w.response(), flips), &None, 3) {
-                    if let Some(s) = pairing::complete(2, &w, &turn(g.finish_message.clone(), c.next()), 4) { pairing::open(4, &s, c.0); let x = pairing::seal(3, &g.session, c.0); pairing::open(4, &s, &x); }
+                    if let Some(s) = pairing::complete(2, &w, &turn(g.finish_message.clone(), c.next()), 4) { // A session goes on: what a stranger says, then honest messages both ways, one of them late and one twice.
+                        pairing::open(4, &s, c.0);
+                        let (one, two) = (pairing::seal(3, &g.session, c.0), pairing::seal(3, &g.session, b"two"));
+                        pairing::open(4, &s, &two); pairing::open(4, &s, &one); pairing::open(4, &s, &two); pairing::open(4, &s, &one);
+                        let back = pairing::seal(4, &s, c.0); pairing::open(3, &g.session, &back); pairing::open(3, &g.session, c.0); }
                 }
             } }
         }
@@ -185,13 +192,12 @@ fn sealed_to(public: &[u8], plain: &[u8], aad: &[u8]) -> Vec<u8> {
     s
 }
 fn vulti_entry_json(e: &Entry) -> Vec<u8> { serde_json::to_vec(&vulti_core::vault::Entry::from(e.clone())).unwrap() }
-fn reconcile_case(at: u8, v: &log::V, l: &VaultLog, now: u64) {
+/// `u`: one session for all inputs, in place 24: to unlock for each took half the time.
+fn reconcile_case(at: u8, v: &log::V, u: &Arc<UnlockedVault>, l: &VaultLog, now: u64) {
     // Of two versions with one date the Rust takes the one its hash map gives last: it answers differently from run to run.
     if !reconcile::steady_reconcile(v, l, now) { fresh(); return; }
     fresh();
-    let u = v.session(24);
-    fresh();
-    reconcile::reconcile(reconcile::On { u: (24, &u), v: (at, &v.v) }, (41, l), now).ok();
+    reconcile::reconcile(reconcile::On { u: (24, u), v: (at, &v.v) }, (41, l), now).ok();
     log::log_says(41, l);
 }
 

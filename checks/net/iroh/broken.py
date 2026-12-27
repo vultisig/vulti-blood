@@ -3,7 +3,12 @@
 wants the tests of raw_key_tests.blood or relay_tests.blood to fail each time. W is put back after each."""
 import pathlib, subprocess, sys
 blood, db, w = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood"}
+PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood", "bquic": "bquic/raw_endpoint_tests.blood"}
+RANDOM = [
+    ("a connection's seed comes from the endpoint's", "endpoint_receive.blood", "if !is_raw { secrets.seed = make_secret(mut e) } else if !(take_random(mut e, mut secrets.seed) && take_random(mut e, mut secrets.fresh))", "secrets.seed = make_secret(mut e)\n    if is_raw && !take_random(mut e, mut secrets.fresh)"),
+    ("a client is taken without any", "endpoint.blood", "    if e.random.len() < 32 { return false }\n", "    if e.random.len() < 32 { return true }\n"),
+    ("the same bytes for all", "endpoint.blood", "    e.random.truncate(at)\n", ""),
+]
 RELAY = [
     ("version 3 signs no URL", "client.blood", "if version is .V3 { .Some(c.url.canonical()) } else { .None }", ".None"),
     ("version 2 signs the URL", "client.blood", "if version is .V3 {", "if version is .V3 | .V2 {"),
@@ -33,6 +38,7 @@ CASES = [
     ("X25519's half left out, both sides", "hybrid.blood", "    let _ = std.slice.copy_bytes(mut both[32..], other)\n", ""),
     ("the key of a client told before it is proved", "server.blood", "    st.phase = .ClientProof { key }", "    name_client(mut st.client, key)\n    st.phase = .ClientProof { key }"),
     ("our key kept after the handshake", "client.blood", "    end_raw(std.mem.replace(mut st.raw, Vec.new_linear()))\n", ""),
+    ("ML-KEM's message is the seed's", "server.blood", "st.fresh.view_of(), share,", "st.seed, share,"),
     ("another order of suites", "raw_key.blood", "[.Aes256GcmSha384, .Aes128GcmSha256,", "[.Aes128GcmSha256, .Aes256GcmSha384,"),
     ("a key that isn't the identity's", "raw_key.blood", "if !identities[0].key.matches(spki_range(), identities[0].chain[0])", "if false"),
 ]
@@ -41,7 +47,7 @@ def run(part):
     out = r.stdout + r.stderr
     return r.returncode, out
 missed = total = 0
-for part, cases in (("bquic/tls", CASES), ("relay", RELAY)):
+for part, cases in (("bquic/tls", CASES), ("bquic", RANDOM), ("relay", RELAY)):
     code, out = run(part)
     if code: sys.exit("the whole copy fails:\n" + out[-2000:])
     print(f"{part}, whole:", out.strip().splitlines()[-1])
