@@ -64,9 +64,9 @@ fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0
 /// A switch with a line under its label. Off for good (`on: false` in `live`), it says so and is no button.
 fn switch_row(s: App, mut v: ui.View<Msg>, key: str, one: str, two: str, on: bool, live: bool, c: app.look.Ink, move msg: Msg) {
     if two.is_empty() {
-        v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW }, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
+        v.stack(key, ui.Box { h: .Fixed { pt: SWITCH_ROW } }) { mut v =>
             if !live { v.describe(ui.DISABLED, "") }
-            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick })
+            toggle(s, mut v, "t", one, on, if live { move msg } else { .Tick }, live)
         }
         return
     }
@@ -88,7 +88,7 @@ fn two_lines_or_one(mut v: ui.View<Msg>, one: str, two: str, room: f32, ink: ui.
 /// drawn paler, and a press does nothing.
 fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, move msg: Msg, first: bool = false) {
     let c = app.look.ink(s.dark)
-    v.stack("switch", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { opacity: if live { 1.0 } else { 0.4 } }) }) { mut v =>
+    v.stack("switch", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         if !live { v.describe(ui.DISABLED, "") }
         // Clear on the button itself: a colour round it does not reach its text.
         v.button_box("on", said, .Fill, .Fill, v.style(ui.Style { bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), radius: 6.0 }), if live { move msg } else { .Tick })
@@ -96,7 +96,7 @@ fn share_switch(s: App, mut v: ui.View<Msg>, said: str, on: bool, live: bool, mo
         // `first`: beside the first of two lines, as a `Toggle` in a form.
         v.row("face", ui.Box { h: .Fill, align: if first { ui.Align.Start } else { ui.Align.Center }, justify: .End, pad: ui.Insets { left: 0.0, top: if first { 10.0 } else { 0.0 }, right: 0.0, bottom: 0.0 } }) { mut v =>
             v.decorative()
-            switch_face(mut v, on, c)
+            switch_face(mut v, on, c, live)
         }
     }
 }
