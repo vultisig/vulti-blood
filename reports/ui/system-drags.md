@@ -49,3 +49,18 @@ now and then (fault 2). Tests: 4 new and 1 new, all pass; the app's fast tests o
 - A test that a page with a sheet over it takes no drop, beside the sheet or on it.
 
 **`system-row-click.patch`** (B). A release that was no pull opens the file.
+
+## The click, in the toolkit (`v.on_pull`)
+
+Every control with `v.on_drag` loses its click, on purpose, and upstream tests it: a slider's press has set its value already, and its click is a step up. Sent for every one, each press on a slider would also
+step it (a broken copy shows that). So `on_drag` stays as it is, and a control that is **clicked and can also be pulled away** has its own call from `c08e2f06`: `v.on_pull`, right after the button.
+
+- Until the pointer is more than 4 pt from its press, the app hears nothing. Let go before that, on the control, its own click is sent.
+- After that the app hears `Move`, `End` and `Cancel`, never `Start`, and no click follows, not even when the pointer comes back.
+- 2 tests; the whole `pkg/ui` suite: 2,247 of 2,248, the one being the known `#embed` one. 8 broken copies, all caught. No Mac has run it. Upstream draft: `system-7-pull.md`.
+
+Both patches above are right on the old toolkit and on this one, unchanged: nothing is sent twice. Once the app is pinned to `c08e2f06` or later, a file's row can say it shorter: `v.on_pull` with `.Move => Carry`, `_ => End`, and no
+`pulled` or `msg.clone()` of its own. The key's pages stay with `on_drag`: they make the file ready at the press.
+
+**What can be dragged in the app today** (main at `de4850ce`): the rows of files and notes in the Files list, and nothing else. A folder's row takes drops, but is not dragged, and its click works. The rows of
+logins, of Settings and of every other list are plain buttons. With the patch for 127 also the key's code and picture.

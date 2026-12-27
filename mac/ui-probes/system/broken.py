@@ -7,11 +7,20 @@ U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
 K, T, CT = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood", "pkg/ui/caret_tests.blood"
 AL = "pkg/ui/alert_tests.blood"
+DG, ST, VW = "pkg/ui/drag_tests.blood", "pkg/ui/step.blood", "pkg/ui/view.blood"
 FG, W2 = "pkg/ui/fade_exit_ghost_tests.blood", "pkg/ui/wave_b2_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
 CASES = [ # name, file, old, new, tests that must fail
+ ("pull: a still press sends no click", VW, "                v.reply = ui.engine.last_scoped_msg(v)\n", "                ()\n", [DG]),
+ ("pull: heard before it is one", VW, "            if ev.pulled {\n", "            if ev.pulled || !(ev.kind is .End) {\n", [DG]),
+ ("pull: forgotten when the pointer comes back", ST, "let pulled = dg.pulled || far_from_press(dg, x, y)", "let pulled = far_from_press(dg, x, y)", [DG]),
+ ("pull: a far release without motion clicks", ST, "dg.pulled || far_from_press(dg, px, py) || !let_go_on", "dg.pulled || !let_go_on", [DG]),
+ ("pull: clicks what is no longer under the pointer", ST, " || !let_go_on(w, dg, x, y),", ",", [DG]),
+ ("pull: a shaking hand loses the click", ST, "const PULL_FROM_PT: f32 = 4.0", "const PULL_FROM_PT: f32 = 1.0", [DG]),
+ ("pull: giving up a pull is not told", ST, "rect: dg.rect, pulled: dg.pulled,\n", "rect: dg.rect,\n", [DG]),
+ ("drag: a slider's press also steps it", VW, "pub fn View.on_drag<Msg>(mut v: ui.View<Msg>, send: |ui.DragEvent| -> Option<Msg>) {\n    if ui.engine.mark_draggable_last(mut v) {\n        if ui.engine.take_drag_event(mut v) is .Some(ev) {\n            if send(ev) is .Some(msg) { v.reply = .Some(move msg) }\n", "pub fn View.on_drag<Msg: std.Clone>(mut v: ui.View<Msg>, send: |ui.DragEvent| -> Option<Msg>) {\n    if ui.engine.mark_draggable_last(mut v) {\n        if ui.engine.take_drag_event(mut v) is .Some(ev) {\n            if ev.kind is .End && !ev.pulled { v.reply = ui.engine.last_scoped_msg(v) }\n            else if send(ev) is .Some(msg) { v.reply = .Some(move msg) }\n", [DG]),
  ("older menu's choice accepted", "pkg/ui/app/system.blood", "menu == ui.engine.SYS_MENU_BAR && rev == r.system.bar_rev && r", "menu == ui.engine.SYS_MENU_BAR && r", [A]),
  ("pop-up uses today's messages", "pkg/ui/app/system.blood", ".Some(r.system.popup_msgs[at].clone())\n", ".Some(r.sh.msgs[r.sh.system.popup.msgs[at]].clone())\n", [A]),
  ("pop-up: `closed` choosable as an item", "pkg/ui/app/system.blood", "at + 1u64 < r.system.popup_msgs.len()", "at < r.system.popup_msgs.len()", [A]),
