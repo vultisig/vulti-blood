@@ -35,6 +35,18 @@ Medians, with the least and the most. 4 cores shared by both ends and the relay.
 
 Blood to Blood is faster than iroh to iroh in every column; connecting through the relay is level within the spread. **What this does not say:** the two sides are test programs, not the app; the CPU is that of the whole program, its start included; iroh runs tokio's threads and keeps its machinery for several paths, ours has one thread and one path; there is no loss, no delay and no TLS to the relay. Bad networks are where it can still turn round.
 
+## Size (RAN): stage 1, relay only
+
+What iroh adds to a program that has `blood/net`'s tailcat and TLS already: the same program with and without it, so that what both use counts once. Linux x86-64, release, stripped, bytes.
+
+| Back end | tailcat and TLS | with iroh | iroh adds |
+|---|---:|---:|---:|
+| libllvm | 1,850,864 | 2,808,440 | **957,576** |
+| clang | 1,787,960 | 2,772,792 | **984,832** |
+
+In it are some 330 lines of the test program, and bquic's path for certificates, which we don't use and could take out. Not in it: HTTPS and coming back to the relay, the calls for the app, several paths. The Rust iroh was 11.8 MB in the Mac app (`../without-iroh.md`; another platform, all of its features), so the two are no comparison.
+Source without tests: 13,344 lines of QUIC and its TLS, 12,863 of them bquic's, and 567 of the relay's client. Tests: 20,188.
+
 ## What was added to bquic
 
 250 lines in two new files, `raw_key.blood` and `hybrid.blood`, and about 200 more in its own; `checks/net/iroh/changes.sh` shows each. Its path for certificates is as it was.
