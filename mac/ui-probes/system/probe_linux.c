@@ -15,3 +15,4 @@ uint64_t probe_memory_kb(void) {
     fclose(f);
     return (uint64_t)resident * 4u;
 }
+uint64_t probe_unix(void) { return 17; }

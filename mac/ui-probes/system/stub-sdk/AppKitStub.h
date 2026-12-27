@@ -476,4 +476,10 @@ void CFRelease(const void *_Nonnull o);
 @property(class, readonly, strong) NSNotificationCenter *defaultCenter;
 @end
 extern NSString *const NSWorkspaceDidWakeNotification, *const NSSystemClockDidChangeNotification;
+@interface CAAnimationGroup : CAAnimation
++ (instancetype)animation;
+@property(nullable, copy) NSArray<CAAnimation *> *animations;
+@end
+void CGPathMoveToPoint(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y);
+void CGPathAddQuadCurveToPoint(CGMutablePathRef p, const void *_Nullable m, CGFloat cx, CGFloat cy, CGFloat x, CGFloat y);
 #pragma clang assume_nonnull end

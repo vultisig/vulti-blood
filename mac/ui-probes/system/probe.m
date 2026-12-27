@@ -125,6 +125,7 @@ static NSString *option(NSString *name, NSString *otherwise) {
     return otherwise;
 }
 // Read at the start and at each tick, never in between: a still window must get no message at all.
+uint64_t probe_unix(void) { return (uint64_t)NSDate.date.timeIntervalSince1970; }
 uint64_t probe_tick_ms(void) {
     static double t0;
     double now = CACurrentMediaTime();
@@ -339,6 +340,25 @@ static NSInteger layer_of(NSView *v) {
 static NSView *overlay_view(void) {
     for (NSView *v in window().contentView.subviews) if ([NSStringFromClass(v.class) isEqual:@"UiOverlayMetalView"] && !v.isHidden) return v;
     return nil;
+}
+// The ring and the number that Core Animation runs, nil while Blood draws them.
+static NSView *countdown_view(void) {
+    for (NSView *v in canvas().subviews)
+        if ([NSStringFromClass(v.class) isEqual:@"UiSpinView"] && v.layer.sublayers.count == 2 && [v.layer.sublayers[0] isKindOfClass:[CAShapeLayer class]]) return v;
+    return nil;
+}
+static double g_ring_off;
+static NSMutableSet *g_faces;
+static void watch_countdown(void) {
+    NSView *v = countdown_view();
+    if (!v) return;
+    CAShapeLayer *arc = (CAShapeLayer *)v.layer.sublayers[0].presentationLayer;
+    double in = fmod(NSDate.date.timeIntervalSince1970, 30.0), k = floor(in), part = in - k;
+    double want = k == 0 ? 1.0 : (30.0 - k + (part < 0.25 ? 1.0 - part * 4.0 : 0.0)) / 30.0;
+    if (k == 0 && part < 0.3) return; // it runs all the way round then
+    g_ring_off = fmax(g_ring_off, fabs(arc.strokeEnd - want));
+    id face = v.layer.sublayers[1].presentationLayer.contents;
+    if (face) [g_faces addObject:[NSValue valueWithPointer:(__bridge const void *)face]];
 }
 static NSView *hit(NSPoint in_window) { return [window().contentView.superview hitTest:in_window]; }
 static void step(void (^b)(void)) { [g_steps addObject:[b copy]]; }
@@ -573,6 +593,23 @@ static void plan_check(void) {
     step(^{});
     step(^{
         verdict(@"sheet: closed, the native view is back in the page and the overlay's layer is gone", !g_native.isHiddenOrHasHiddenAncestor && fabs(native_frame().size.height - 90) < 1 && !overlay_view());
+        open_link(@"sysprobe://code");
+        g_faces = [NSMutableSet set];
+    });
+    for (int i = 0; i < 4; i++) step(^{});
+    for (int i = 0; i < 9; i++) step(^{ watch_countdown(); });
+    step(^{
+        double mb = gt_memory().graphics;
+        printf("    countdown: ring off by %.4f of a turn at most, %lu numbers seen in 3 s, %.1f MB of graphics memory\n", g_ring_off, (unsigned long)g_faces.count, mb);
+        verdict(@"countdown: macOS runs it, not Blood", countdown_view() != nil);
+        verdict(@"countdown: the ring is where the clock is", countdown_view() && g_ring_off < 0.01);
+        verdict(@"countdown: its number changes each second", g_faces.count >= 3 && g_faces.count <= 5);
+        verdict(@"countdown: ticks each second keep no drawing memory", mb < 40);
+        open_link(@"sysprobe://page");
+    });
+    step(^{});
+    step(^{
+        verdict(@"countdown: gone with the page's own", !countdown_view());
         // Points of Blood's page: the chip at the right, then the box above it.
         blood_ui_post_event(g_host, 3, 0, 820 * 16, 205 * 16);
         blood_ui_post_event(g_host, 4, 0, 820 * 16, 205 * 16);

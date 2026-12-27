@@ -5,6 +5,7 @@ import subprocess, sys, pathlib
 root = pathlib.Path(sys.argv[1]); only = sys.argv[2:] 
 U, A = "pkg/ui/system_tests.blood", "pkg/ui/app/system_tests.blood"
 H = "pkg/ui/system_host_tests.blood"
+K, T = "pkg/ui/countdown_tests.blood", "pkg/ui/app/typing_tests.blood"
 R = "pkg/ui/secret_residue_tests.blood" # searches the memory of the process
 # Not here: dropping input_owner_live in start_files_leave. Nothing changes for the app, since a view
 # that is gone cannot answer; the check only saves a draw.
@@ -61,6 +62,22 @@ CASES = [ # name, file, old, new, tests that must fail
  ("Mac: the slots not stacked when they move", "pkg/ui/mac/system_mac.inc", "    sys_stack(s, s->window.contentView);\n    [CATransaction commit];", "    [CATransaction commit];", [H]),
  ("Mac: a sheet keeps the keys from its own native view", "pkg/ui/mac/shell_mac.m", " || sys_over_overlay(view)) return false;", ") return false;", [H]),
  ("Mac: an overlay layer for a view that lies above it", "pkg/ui/mac/shell_mac.m", "bool has_sib = shell_has_sibling(s, true);", "bool has_sib = shell_has_sibling(s, false);", [H]),
+ ("countdown: a second that passes is a new picture", "pkg/ui/window/countdown.blood", "rect: std.simd.f32x4.from_array([s.x, s.y, 0.0, 0.0]), byte_off: 0u32, byte_len: 0u32, ", "", [K]),
+ ("countdown: the arc hidden, but at its place", "pkg/ui/window/countdown.blood", "ink: std.simd.f16x4.from_array([none, none, none, none]), ..t }", "ink: std.simd.f16x4.from_array([none, none, none, none]), ..st }", [K]),
+ ("countdown: left out at once", "pkg/ui/window/countdown.blood", "c.counts.out = c.counts.out || c.counts.beside >= SPINS_BESIDE", "c.counts.out = true", [K]),
+ ("countdown: told while it moves", "pkg/ui/window/countdown.blood", "    c.counts.told = same\n", "    c.counts.told = c.counts.fit\n", [K]),
+ ("countdown: a menu over it ignored", "pkg/ui/window/countdown.blood", "        if !stands_free(decl, shown, node, box, x, y, c.radius() - c.width * 0.5 - 1.0) || !stands_free(decl, shown, d.text.to_u64(), box, x, y, 0.0) { return false }\n", "", [K]),
+ ("countdown: cut off by its box ignored", "pkg/ui/window/countdown.blood", "if !ui.engine.is_no_clip(k) && !(box.x", "if false && !(box.x", [K]),
+ ("countdown: another clock's given to the host", "pkg/ui/window/countdown.blood", "if !c.by_clock || c.period", "if c.period", [K]),
+ ("countdown: taken back without the window's transaction", "pkg/ui/window/core.blood", "c.hand_countdowns(decl, shown) || spins_back", "{ let _ = c.hand_countdowns(decl, shown); spins_back }", [K]),
+ ("countdown: no frames asked for", "pkg/ui/window/countdown.blood", "{ c.fit && !c.out }", "{ false && c.fit }", [K]),
+ ("countdown: frames asked for without end", "pkg/ui/window/countdown.blood", "{ c.fit && !c.out }", "{ c.fit }", [K]),
+ ("countdown: stuck in a covered window", "pkg/ui/app/runner.blood", "if r.live[j].sh.core.counts.beside_still() &&", "if false && r.live[j].sh.core.counts.beside_still() &&", [T]),
+ ("C: a countdown's times not checked", "pkg/ui/ui_system.h", " && out->last < out->period;", ";", [H]),
+ ("C: the arc a second behind", "pkg/ui/ui_system.h", "level[n++] = (float)(period - k) / p;", "level[n++] = (float)(period - k + 1u) / p;", [H]),
+ ("Mac: a countdown stands still after sleep", "pkg/ui/mac/system_mac.inc", "selector:@selector(clockMoved:) name:NSWorkspaceDidWakeNotification", "selector:@selector(displayOptionsChanged:) name:NSWorkspaceDidWakeNotification", [H]),
+ ("Mac: a countdown stays where it was before a zoom", "pkg/ui/mac/shell_mac.m", "        sys_make_countdowns(s);\n        sys_rescaled(s);", "        sys_rescaled(s);", [H]),
+ ("Mac: a screen reader's text makes a new picture", "pkg/ui/mac/metal_mac.m", "        TextRun r = runs[i];\n        r.byte_off = 0u;", "        TextRun r = runs[i];", [H]),
  ("C: anything is a picture", "pkg/ui/ui_system.h", "    if (ui_system_picture_kind(data, len) == 0u) return 0u;\n", "", [H]),
  ("C: pictures without a limit", "pkg/ui/ui_system.h", "while (g_sys_pictures.head && (", "while (false && g_sys_pictures.head && (", [H]),
  ("C: menus nested without end", "pkg/ui/ui_system.h", "&& ++depth > UI_SYS_MENU_DEPTH) return false;", "&& ++depth > 1000u) return false;", [H]),

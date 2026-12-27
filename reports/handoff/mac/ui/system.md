@@ -35,7 +35,7 @@ mac/ui-probes/system/build.sh ~/blood-ui /tmp/sysprobe-out
 /tmp/sysprobe-out/sysprobe check; echo "exit $?"
 ```
 
-It must end with **`54 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
+It must end with **`59 ok, 0 failed`** and exit 0. Leave mouse and keyboard alone while it runs. Lines starting with `note:` are what Blood received.
 **Send the whole output.** These lines matter whether the checks pass or not:
 
 - `N pieces at ..., region kind K`: there should be none before the picture, then 6 (one copy, AppKit's own).
@@ -134,10 +134,14 @@ Read in the third run; they are in `blood/ui_app/screens/d_menus.blood`. `menuta
 14. **A native view in a sheet** (from 2782de82). The probe opens a sheet drawn as an overlay with the text view in it, and closes it: the five `sheet:` lines of section 2. By
    hand, in the app: the camera in a sheet shows, moves and closes with it; nothing of the page behind shines through at its edges; the sheet's frosted background is there.
 
+15. **A code's countdown** (from 8f3ae518). The probe shows one for five seconds: the five `countdown:` lines of section 2, and the line before them with how far the ring is from the
+   clock and the memory. By hand, once the app uses it, beside the Swift app: ring, colours and number alike, the red of the last five seconds, the move of the ring at each second.
+   Let the Mac sleep for a minute with a code open: ring, number and code agree at once after waking. With VoiceOver on, the seconds are read as before.
+
 ## 6. Checked on Linux, and what is not
 
-- The whole `pkg/ui` suite at 2782de82: 2,085 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
-- 55 of 55 deliberately broken copies are caught (`mac/ui-probes/system/broken.py`).
+- The whole `pkg/ui` suite at 8f3ae518: 2,161 passed and 1 failed. That one needs clang 19 (`#embed`); the machine has 18.
+- 71 deliberately broken copies: the 16 of the countdown at this commit, the 55 others at 2782de82: all are caught (`mac/ui-probes/system/broken.py`).
 - `mac/ui-probes/system/check-stub.sh <checkout>` is the type-check against the hand-written declarations in `stub-sdk/`.
 - `mac/ui-probes/system/stack-stub.sh <checkout>` runs the host's own stacking of native views against stub classes: 6 of 6.
 - **Known gaps:** a native view in a sheet lies above everything Blood draws, so a menu or an alert over it is covered by it: the app leaves the slot out meanwhile. no pop-up menu, menus or drops on Linux and Windows. Promised files (dragged from Mail, probably Photos) are not accepted as drops. A click straight into a
