@@ -22,6 +22,8 @@ layer Counted(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, said: st
 fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
 fn refused(s: app.stored.Stored) -> bool needs { app.device.Disk, key_shares.Vc } { try { s.save()?; false } catch { _ => true } }
 fn written(new: [app.stored.Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } { try { app.stored.write_all(new)?; true } catch { _ => false } }
+/// How many rounds there were.
+fn waits(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> u64 { std.sync.Shared.with_mutex<Vec<str>, u64>(said, |mut s: Vec<str>| -> u64 { let n: u64 = 0; for x in s { if x == "slots is on the medium" { n += 1 } }; n }) }
 /// How often what was written was written, and all is forgotten: -1 when not every slot was written the same number of times, else that number; and the log's copy.
 /// Get's store is the third number of `three`.
 fn rounds(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64) needs { app.device.Disk } { let (a, b, _) = three(said); (a, b) }
@@ -195,6 +197,22 @@ layer Unsettled(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.d
     fn remove(name: str) { provide { app.device.Memory(files) } { app.device.Disk.remove(name) } }
     fn names(folder: str) -> Vec<str> { provide { app.device.Memory(files) } { app.device.Disk.names(folder) } }
     fn settled(_folder: str) -> bool { false }
+}
+
+test "a new vault and its decoy are written in one round" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, Counted(b.files, said), app.device.Guarded(b.keys), app.device.Fixed(T0 + 100) } {
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let o = a.commit(T0)?
+        a.end()
+        // And one once it is open.
+        assert waits(said) == 2
+        o.end()
+    }
 }
 
 test "with no random order nothing is written and the save is refused; and one that may not be on the medium is not called done" {
