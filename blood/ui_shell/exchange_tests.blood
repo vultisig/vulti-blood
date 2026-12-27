@@ -1,0 +1,12 @@
+namespace ui_shell.exchange
+
+test "a token buys once, and only what it was given for" {
+    let shelf = std.sync.Shared.new_mutex<Shelf>(Shelf { token: Vec.filled(16, 7), frame: .Some([1, 2, 3]) })
+    provide { Rows.Once(shelf) } {
+        assert buy([]) is .None && buy(Vec.filled(15, 7)) is .None && buy(Vec.filled(17, 7)) is .None
+        assert buy(Vec.filled(16, 8)) is .None
+        assert buy(Vec.filled(16, 7)) == .Some([1, 2, 3])
+        assert buy(Vec.filled(16, 7)) is .None
+    }
+    std.sync.Shared.release_mutex<Shelf>(move shelf)
+}
