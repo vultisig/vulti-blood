@@ -904,6 +904,13 @@ other platform is compared with the Blood Mac app. So your branch sets the look 
 so and at which commit. Also coming on main in A's turn: packed translations (`reports/i18n/app.patch`: 1.28 MB to
 221 kB; touches `mac/ui-shell/bundle.sh`): `reports/i18n/size.md`, "For the Mac", is yours after it lands.
 
+**96. iroh is out (decision 58) (2026-12-27).** Networking's cut is on main 4d9777ce; page
+`reports/net/without-iroh.md`. When the library session's `mac/` patch (`reports/net/without-iroh-mac.patch`,
+`mac/iroh-shim` removed) and the app's (`without-iroh-app.patch`) are on main (I name the hash here), rebuild the Blood
+app with its road in a fresh folder. No `build-vulti-net.sh`, no CVultiNet. Then: `nm` shows no `vn_node` and no iroh;
+pair and trio 5 times each; the bundle's size. If the Swift app over the Blood core is still built: `drop-in.sh`
+without `--keep-iroh`. Not before the owner's hand tests and the look work.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
