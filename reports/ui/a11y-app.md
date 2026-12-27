@@ -2,7 +2,7 @@
 
 For the groups A to D. What the Swift app gives: `reports/ui/a11y-app-spec.md`. The toolkit's calls: `reports/ui/a11y.md`.
 
-**14 faults on 119 screens** at a2aa8a89 (2026-12-27); 36 of the screens are new to the check. By group: **A 2, B 5, C 1 (seen on two screens), D 5**; the lists are below.
+**13 faults on 119 screens** at 1e34086a (2026-12-27); 36 of the screens are new to the check. By group: **A 1, B 5, C 1 (seen on two screens), D 5**; the lists are below.
 **No hidden password, card number, one-time setup key or vault name is told, by text or by length, where it is typed in the secure field or masked.** The one exception is the first row.
 
 ```sh
@@ -21,7 +21,6 @@ The older 83 screens, A's grouped column among them, had one fault, a known one.
 | Who | Where | What | How |
 |---|---|---|---|
 | **A** | the picture key | "Choose another picture" is not there (EmergencyViews 275) | known |
-| **A** | the picture key, `way_in.blood` 407 | the picture is a group with "Picture" as its *value* and no name; macOS may not say it | `v.describe_name(..)` in the place of `v.describe(0, ..)`; or `v.describe_role(.Label)` behind it, as elsewhere |
 | **B** | the camera's sheet, 4 screens, `camera.blood` `draw_eye` | the picture is called by the sheet's title, so the title is read twice | leave the name out, or call it "Camera" (a new word). **The helper's Scan page has the same** |
 | **B** | a note's menu | "Show in decoy" is not there (NoteEditor 1230) | comes with the branch `helper/decoy` |
 | **C** | Settings, `devices.blood` 49 | a device's row is a group with a value and no name | `v.describe_combined()` and `v.describe_name("${d.name}, $when")`, as `joining.blood` has it |

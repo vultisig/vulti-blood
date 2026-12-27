@@ -1,9 +1,8 @@
 /// What `a11y_tests.blood` finds and is known: the screen, the fault. Made by `a11y.sh <ws> known`. Mend one, take its line out.
 namespace app.a11y
 
-pub const KNOWN: [(str, str); 14] = [
+pub const KNOWN: [(str, str); 13] = [
     ("the picture key", "swift: button 'Choose another picture' is not there [EmergencyViews 275]")
-    ("the picture key", "role: a group has 'Picture' as its value and no name")
     ("Settings", "role: a group has 'Mac A, This device' as its value and no name")
     ("Export emergency key", "swift: radio button 'Picture', selected is a button here [EmergencyViews 84]")
     ("Export emergency key", "swift: radio button 'QR code' is a button here [EmergencyViews 84]")
