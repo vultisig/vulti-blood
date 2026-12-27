@@ -99,7 +99,7 @@ write `main/codes-out.json` and `main/activity.bin`, each under a lock (`Disk.al
 - The breach check's replies are copied for each report: some 40 KB for each password. Not measured with a large vault.
 - The menus' words in ten languages are the Mac's own, read on one; "Enter Full Screen" alone is from memory.
 - Which folders are packages macOS says, as in the Swift (`Disk.package`); where it says nothing, and on Linux, the name's ending does, a list of 46. Its answer was not seen by this app on a Mac.
-- Under Open With and on the Dock icon the app takes files only once its bundle names their types (`CFBundleDocumentTypes`; the Swift's are in apple/Mac/Info.plist). `bundle.sh --files` puts them in, off by default.
+- Under Open With and on the Dock icon `bundle.sh` offers files to the app as the released one does (decision 44). A real one from there has not come yet.
 - The system's own menu, the drag and the date field were not seen: on Linux the tests stand in for the window's side of them.
 
 ## For the owner
