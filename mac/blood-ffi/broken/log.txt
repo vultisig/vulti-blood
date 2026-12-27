@@ -43,4 +43,3 @@ vault_log_to_bytes|sync/held.blood|s/!text.is_empty() \&\& !has_capital(text)/!t
 vault_log_to_bytes|sync/held.blood|s/    for i in 8 \* n\.\.b\.len() { if b\[i\] \& 0x60 == 0x40 { any = 1 } }//
 vault_log_to_bytes|sync/held.blood|s/letters \* 39/letters * 7/
 vault_log_to_bytes|sync/held.blood|s/for i in 4 \* n\.\.b\.len() {/for i in 4 * n..0 {/
-vault_log_to_bytes|sync/held.blood|s/if h.bytes { digits(mut out, h.b) }/digits(mut out, h.b[..out.len() \/ 2])/
