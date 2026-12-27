@@ -305,6 +305,18 @@ anywhere.
     mend it. It needs sudo: if sudo asks for a password, do NOT work round
     it and change no setting: put the two commands under "Needs the
     owner". Never point it at the real app or a real vault.
+31. **AutoFill on the Blood core** (`reports/handoff/mac/ui/shell.md`
+    section 5, a table of 12 rows; main at `fae9ed54` or later). The
+    extension's class now runs on the Blood app's own fill code. It needs
+    two development profiles that only the owner can make on team
+    243DQ8379V: `org.vulti.blood.probe` (keychain group
+    `243DQ8379V.org.vulti.blood.shared`) and
+    `org.vulti.blood.probe.autofill` (that group and AutoFill). Until the
+    owner has made them: run only `extensions/build.sh` with `--sign`
+    (it does not compile AutoFill.m) and report; put the two profiles
+    under "Needs the owner". The small program that makes a vault of
+    made-up logins does nothing where a vault already is and removes only
+    what it made. Do not switch the extension on in System Settings.
 
 ## Done
 
