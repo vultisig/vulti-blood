@@ -258,15 +258,13 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
 
 /// To the disk, with the decoy's slot if that changed, and what follows a write.
 fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let own = o.stored.sealed()?
+    let own = try { o.stored.saved_with(move decoy)? } catch { e => {
+        // Nobody knows what is there now.
+        o.stored.on_disk = .None
+        fail e
+    } }
     let log = std.mem.replace(mut own.log, [])
-    let on_disk = std.mem.replace(mut own.on_disk, .None)
-    // Until it is written nobody knows what is there.
-    o.stored.on_disk = .None
-    let all: Vec<app.stored.Sealed> = [move own]
-    if move decoy is .Some(d) { all.push(move d) }
-    app.stored.write_all(all)?
-    o.stored.on_disk = move on_disk
+    o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
     app.beside.note_main(o.stored, log, now)
     if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
     // The blobs of deleted files leave this device (VaultOps.swift:106).
@@ -443,6 +441,8 @@ fn Open.told(mut o: Open, mut m: Mirrored) needs { app.device.Disk, key_shares.V
         defer app.call.end(v)
         !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, m.shown)
     } catch { _ => false }
+    // The box is newer than the slots now, and of a vault with a decoy alone.
+    app.places.even()
 }
 
 fn Open.mirrored(mut o: Open, now: u64) -> Option<Mirrored> needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {

@@ -170,11 +170,13 @@ test "a file that lies elsewhere too is written whole, with the rights it had, a
             provide { app.device.Folder(root.clone()) } {
                 assert app.device.again("slots/one", [1, 2, 3]) && app.device.Disk.read("slots/one") == .Some([1, 2, 3])
                 assert rights("$root/slots/one") == 0o600 && opened_up("$root/slots/one")
+                // Of a slot every one is alike; another file keeps what it had.
+                assert app.device.again("main/x", [1]) && opened_up("$root/main/x") && app.device.again("main/x", [2]) && rights("$root/main/x") == 0o644
                 // A name that was left there when the power went.
                 let left = std.os.temp_name("$root/slots", "one", std.os.current_pid().to_i32(), 0)
                 assert (try { std.sys.Fs.write(left, [9])?; true } catch { _ => false })
                 assert app.device.again("slots/one", [4]) && app.device.Disk.read("slots/one") == .Some([4])
-                assert rights("$root/slots/one") == 0o644 && app.device.Disk.names("slots").len() == 2
+                assert rights("$root/slots/one") == 0o600 && app.device.Disk.names("slots").len() == 2
                 // Nowhere to put it.
                 assert (try { std.sys.Fs.write("$dir/b", [1])?; true } catch { _ => false })
             }
@@ -212,5 +214,37 @@ test "with no random order nothing is written and the save is refused; and one t
         assert provide { Unsettled(b.files) } { refused(o.stored) }
         o.stored.save()?
         assert rounds(said) == (1, 0)
+    }
+}
+
+fn saves(n: u64, tag: str, k: u8) -> u64 needs { app.device.Disk, key_shares.Vc } {
+    // What a save wrote is there after it, whoever else is at work: its slot is its own.
+    let kept: u64 = 0
+    for i in 0..n {
+        let b = std.bytes.Bytes.new()
+        for _ in 0..5 { b.push_byte(0) }
+        for _ in 0..4096 { b.push_byte(k) }
+        b.push_u64_le(i)
+        let want = b.view_of()[5..].to_vec()
+        if written([app.stored.Sealed { file: "slots/$tag", bytes: move b }]) && app.device.Disk.read("slots/$tag") == .Some(move want) { kept += 1 }
+    }
+    kept
+}
+
+test "two saves at once: neither puts back what the other wrote" {
+    let dir = provide { std.sys.Host } { std.r#test.TempDir.with_prefix("rounds")? }
+    defer provide { std.sys.Host } { dir.close_quiet() }
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System, ui_shell.times.Times.Plain } {
+        provide { app.places.Two("${dir.path()}/own", "${dir.path()}/group") } {
+            for f in ["aa", "bb", "cc", "dd"] { assert app.device.Disk.write("slots/$f", [1, 2, 3]) }
+            let (a, c): (u64, u64) = (0, 0)
+            scope {
+                let one = fork { saves(40, "aa", 7) }
+                let two = fork { saves(40, "bb", 9) }
+                a = std.tasks.Task.join_ok(move one)
+                c = std.tasks.Task.join_ok(move two)
+            }
+            assert (a, c) == (40, 40) && app.device.Disk.names("slots") == ["aa", "bb", "cc", "dd"]
+        }
     }
 }

@@ -21,7 +21,7 @@ the code is kept after leaving~app/state.blood~/zeroize(mut s.code)/,+1d~the key
 a check without a picture~app/state.blood~s/if s.step == .Picture \&\& s.picture.is_some()/if s.step == .Picture/~the key screens
 the vault is written before the checks~app/core/keys.blood~/^pub fn alone(/s/needs {/needs { app.device.Disk,/; s/^    a.stored.share = with$/    a.stored.share = with; let _ = app.device.Disk.write("slots\/early", [1])/~made, saved
 a wrong name opens nothing~app/core/stored.blood~s/^    let other = load(decoy_slot, name)?/    let other = load(slot, name)?/~made, saved
-a login is not written~app/core/session.blood~s/^    app.stored.write_all(all)?$/    let _ = all/~made, saved
+a login is not written~app/core/stored.blood~s/^    if !round(new) { fail unwritten() }$/    let _ = new/~made, saved
 lock leaves the vault open~app/jobs.blood~/^        .Close { open } =>/,/^        }/s/^            o.end()$//~a save beside the window
 DELETE in any case~app/state.blood~s/== "DELETE"/!= ""/~settings: Delete
 a letter's tile opens nothing~app/state.blood~s/s.letter = if s.letter == letter { "" } else { letter }/s.letter = ""/~a long list

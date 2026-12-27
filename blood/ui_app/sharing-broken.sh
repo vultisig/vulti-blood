@@ -267,6 +267,9 @@ unlock: not noted~app/work.blood~s/if how is .Other { s.unlock_event() }/if fals
 round: with no chance an order that tells~app/core/stored.blood~s/catch { _ => { app.places.even(); return false } }/catch { _ => break }/~with no random order
 round: what changed is waited for by itself~app/core/stored.blood~s/if !app.device.again(file, body(n.bytes)) { good = false }/if !app.device.again(file, body(n.bytes)) || !app.device.Disk.settled("slots") { good = false }/~a save writes every slot once
 round: the last wait is forgotten~app/core/stored.blood~s/^    if !app.device.Disk.settled("slots") { good = false }$//~with no random order
+round: two at once~app/core/stored.blood~s/app.device.Disk.alone(WRITING) { done = try write_held(new) }/done = try write_held(new)/~two saves at once
+round: the box is newer than the slots~app/core/session.blood~s/^    app.places.even()$//~after any unlock
+soon: a slot keeps the rights it had~app/core/device.blood~s/bytes, name.starts_with("slots\/"))/bytes, false)/~a file that lies elsewhere too
 round: the decoy has one of its own~app/core/session.blood~s/^    o.write(std.mem.replace(mut m.new, .None), now)?$/    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }; o.write(.None, now)?/~a save writes every slot once
 round: only what changed is written~app/core/stored.blood~s/if !own { if app.device.Disk.read(file)/if false { if app.device.Disk.read(file)/~a save writes every slot once
 round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round

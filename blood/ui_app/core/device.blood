@@ -48,11 +48,12 @@ fn beside(dir: str, leaf: str) -> Option<(str, std.os.Fd)> needs { std.os.Libc }
 
 /// As `std.os.save_atomic`, whose bytes reach the medium before its name does; but here nobody waits for either (on a Mac F_BARRIERFSYNC in place of
 /// F_FULLFSYNC, and no flush of the folder).
-fn moved_in(path: str, bytes: [u8]) -> bool needs { std.sys.Fs, std.os.Libc } {
+/// `own`: for this account alone, whatever rights the file had; else it keeps them.
+fn moved_in(path: str, bytes: [u8], own: bool) -> bool needs { std.sys.Fs, std.os.Libc } {
     try {
         let dir = std.path.parent(path)?
         std.sys.Fs.make_dir_all(dir)?
-        let mode: u32 = try { std.sys.Fs.stat(path)?.mode.to_u32() & 511 } catch { _ => 384 }
+        let mode: u32 = if own { 384 } else { try { std.sys.Fs.stat(path)?.mode.to_u32() & 511 } catch { _ => 384 } }
         let leaf = path[(path.rfind("/") ?? 0) + 1..].clone()
         let (temp, fd) = beside(dir, leaf)? ?? { return false }
         let done = try { std.os.write_all(fd, bytes)?; if mode != 384 { std.os.fchmod(fd.borrow().raw_fd(), mode)? }; std.os.sync_as(fd, .Ordered)?; true } catch { _ => false }
@@ -149,7 +150,10 @@ pub layer Folder(move root: str): Disk needs { std.sys.Fs, std.os.Libc } {
             true
         } catch { _ => false }
     }
-    fn soon(name: str, bytes: [u8]) -> Option<bool> { .Some(moved_in("$root/$name", bytes)) }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> {
+        // Slots differ in nothing: in a folder of the Swift app's, which has 0644, one that is made here would be the only one with 0600.
+        .Some(moved_in("$root/$name", bytes, name.starts_with("slots/")))
+    }
     /// On a Mac the flush of the folder is F_FULLFSYNC: it has the drive empty the whole of its cache, where the files' bytes are since their own
     /// flushes. On Linux those had each file's bytes on the medium, and this has their names there.
     fn settled(folder: str) -> bool { try { std.os.sync_dir("$root/$folder")?; true } catch { _ => false } }

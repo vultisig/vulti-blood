@@ -145,8 +145,12 @@ fn filler() needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
 
 fn unwritten() -> app.call.Fault { app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
 
+/// One writer in `slots/` at a time, as the Swift's lock (Storage.swift:275): a round reads and rewrites every file, and must not put back a slot that
+/// was saved meanwhile. What is sealed for a slot is sealed in it too, or an older log could come after a newer one. Not to be nested.
+const WRITING: str = "slots"
+
 /// Every slot's file written again, in an order that says nothing.
-fn level() needs { app.device.Disk, key_shares.Vc } { let _ = round([]) }
+fn level() needs { app.device.Disk, key_shares.Vc } { app.device.Disk.alone(WRITING) { let _ = round([]) } }
 
 /// The same, and those of `new` with their new bytes: once each, among the others. False: one of the new was not written.
 /// Each is written alike, its bytes before its name, so that none is cut by a power cut: another may be a vault too. Then once, after the last, it is
@@ -317,7 +321,17 @@ fn newer_in_slot(s: Stored) -> Option<Stored> needs { app.device.Disk } fails { 
 }
 
 /// Writes the whole vault into its slot (`VaultStore.save`).
-pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { write_all([s.sealed()?])? }
+pub fn Stored.save(s: Stored) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } { let _ = s.saved_with(.None)? }
+
+/// The same, with the decoy's slot as it is to be, in one round. What the slot's file is then, and the log in it.
+pub fn Stored.saved_with(s: Stored, move decoy: Option<Sealed>) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let all: Vec<Sealed> = []
+    if move decoy is .Some(d) { all.push(move d) }
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try { all.push(s.sealed()?); write_held(all)? } }
+    if done is .Err(e) { fail e.clone() }
+    all.pop() ?? { fail unwritten() }
+}
 
 /// A slot's file as it is to be (`body` of `bytes`); `log`, the vault's log as it is in it, for whoever keeps that beside it; and what `on_disk` is once it is written.
 pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None }
@@ -338,14 +352,26 @@ pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc
 
 /// All of these in one round over the slots: each file is written once, so that none says by itself what changed.
 pub fn write_all(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) { done = try write_held(new) }
+    if done is .Err(e) { fail e.clone() }
+}
+/// In `WRITING`.
+fn write_held(new: [Sealed]) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     prepare()?
     if !round(new) { fail unwritten() }
     app.device.Disk.remove(NO_VAULT)
 }
 
 fn Stored.write_at(keys: Stored, s: Stored, slot: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
-    let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
-    if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
+    let done: Result<(), app.call.Fault> = .Err(unwritten())
+    app.device.Disk.alone(WRITING) {
+        done = try {
+            let log = app.call.bytes(65536, |mut out| mac.log.vb_mac_vault_log_to_bytes(s.log, mut out))?
+            if !app.device.Disk.write(file_of(slot)?, body(keys.sealed_in(s, slot, log)?)) { fail unwritten() }
+        }
+    }
+    if done is .Err(e) { fail e.clone() }
 }
 
 /// `keys` has the share, the roster and what goes with them; `s` the rest. `log`: the bytes of `s`'s.
