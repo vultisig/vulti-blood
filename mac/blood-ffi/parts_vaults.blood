@@ -1,0 +1,8 @@
+// What the Mac library needs of blood/vaults beside its own functions: a normal name into the
+// caller's room, so that no copy of it is made to be wiped. No logic.
+//
+// EXPERIMENT. Nothing ships.
+namespace vaults
+
+/// `normalize_vault_name` into `out`: how many bytes; `.None` for a name that is refused.
+pub fn normal_into(name: str, mut out: [u8; 264]) -> Option<u64> { put_normal(name, mut out) }
