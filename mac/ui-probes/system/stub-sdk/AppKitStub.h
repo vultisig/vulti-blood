@@ -6,6 +6,7 @@
 #include <math.h>
 #ifndef M_PI // strict C leaves it out, Apple's headers do not
 #define M_PI 3.14159265358979323846
+#define M_PI_2 1.57079632679489661923
 #endif
 #include <stdbool.h>
 #include <stdint.h>
@@ -216,7 +217,7 @@ typedef enum : NSInteger { NSControlStateValueOff = 0, NSControlStateValueOn = 1
 @end
 typedef struct CGPath *CGMutablePathRef; typedef const struct CGPath *CGPathRef;
 typedef struct CGColor *CGColorRef; typedef struct CGColorSpace *CGColorSpaceRef; typedef const struct __CFString *CFStringRef;
-extern const CFStringRef kCGColorSpaceLinearSRGB;
+extern const CFStringRef kCGColorSpaceLinearSRGB, kCGColorSpaceSRGB;
 CGMutablePathRef CGPathCreateMutable(void);
 void CGPathAddArc(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, bool clockwise);
 void CGPathAddRelativeArc(CGMutablePathRef p, const void *_Nullable m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat d);
@@ -418,4 +419,61 @@ enum { NSDatePickerStyleTextField = 2, NSDatePickerElementFlagYearMonthDay = 0xE
 @property(nullable, weak) id target;
 @property(nullable) SEL action;
 @end
+typedef struct CGContext *CGContextRef; typedef struct CGImage *CGImageRef;
+enum { kCGImageAlphaPremultipliedLast = 1, kCGImageAlphaPremultipliedFirst = 2, kCGBitmapByteOrder32Little = 2 << 12 };
+CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
+CGContextRef _Nullable CGBitmapContextCreate(void *_Nullable d, size_t w, size_t h, size_t bits, size_t row, CGColorSpaceRef s, uint32_t info);
+void CGContextSetRGBFillColor(CGContextRef _Nullable c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+void CGContextFillRect(CGContextRef _Nullable c, NSRect r);
+NSRect CGRectMake(CGFloat x, CGFloat y, CGFloat w, CGFloat h);
+CGImageRef _Nullable CGBitmapContextCreateImage(CGContextRef _Nullable c);
+void CGImageRelease(CGImageRef _Nullable i);
+void CGContextRelease(CGContextRef _Nullable c);
+void CGContextScaleCTM(CGContextRef _Nullable c, CGFloat x, CGFloat y);
+void CGContextSetShouldSmoothFonts(CGContextRef _Nullable c, bool on);
+void CGContextSetTextPosition(CGContextRef _Nullable c, CGFloat x, CGFloat y);
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+typedef const struct __attribute__((objc_bridge(NSAttributedString))) __CFAttributedString *CFAttributedStringRef;
+typedef const struct __CTLine *CTLineRef;
+CTLineRef CTLineCreateWithAttributedString(CFAttributedStringRef s);
+double CTLineGetTypographicBounds(CTLineRef l, CGFloat *_Nullable a, CGFloat *_Nullable d, CGFloat *_Nullable g);
+void CTLineDraw(CTLineRef l, CGContextRef _Nullable c);
+extern NSString *const NSFontAttributeName, *const NSForegroundColorAttributeName;
+extern const CGFloat NSFontWeightRegular;
+@interface NSFont : NSObject
++ (NSFont *)monospacedDigitSystemFontOfSize:(CGFloat)s weight:(CGFloat)w;
+@property(readonly) CGFloat ascender, descender;
+@end
+@interface NSColor : NSObject
++ (nullable NSColor *)colorWithCGColor:(CGColorRef)c;
+@property(class, readonly, strong) NSColor *labelColor;
+@end
+@interface NSAttributedString : NSObject
+- (instancetype)initWithString:(NSString *)s attributes:(nullable NSDictionary<NSString *, id> *)a;
+@end
+@interface NSString (Countdown)
++ (instancetype)stringWithFormat:(NSString *)f, ...;
+@end
+extern NSString *const kCAAnimationDiscrete, *const kCAAnimationLinear;
+@interface CAKeyframeAnimation : CAAnimation
++ (instancetype)animationWithKeyPath:(nullable NSString *)k;
+@property(nullable, copy) NSArray *values;
+@property(nullable, copy) NSArray<NSNumber *> *keyTimes;
+@property(copy) NSString *calculationMode;
+@end
+void CFRelease(const void *_Nonnull o);
+@interface NSNumber (Countdown)
++ (NSNumber *)numberWithFloat:(float)f;
+@end
+@interface NSDate (Countdown)
++ (instancetype)date;
+@property(readonly) double timeIntervalSince1970;
+@end
+@interface NSWorkspace (Countdown)
+@property(readonly, getter=isVoiceOverEnabled) BOOL voiceOverEnabled;
+@end
+@interface NSNotificationCenter (Countdown)
+@property(class, readonly, strong) NSNotificationCenter *defaultCenter;
+@end
+extern NSString *const NSWorkspaceDidWakeNotification, *const NSSystemClockDidChangeNotification;
 #pragma clang assume_nonnull end
