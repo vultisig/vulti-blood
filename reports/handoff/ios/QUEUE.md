@@ -169,3 +169,28 @@ ledger (one change a step, measured, kept or reverted): the iPhone app's size an
 (`opt-1.md` to come), and the watch's size and the speed rows over 1.00 (`watch-2.md` to come). Limits I set:
 nothing in cryptographic code or in how the crypto ports are compiled; a flag that would reach them is reported to
 you as a risk, not adopted; a person's speed before bytes (decision 56).
+
+**2b.** `reports/handoff/ios/sim-1.md` and `host-1.md`, commit 851f2431; my changes to `ios/ui_shell` are commit e8ea4896. Run by
+an agent of mine on your code (toolkit `65272463`), on a simulator of my own, headless; I saw the pictures.
+- Unchanged, the Blood archive builds and clang stops with 4 errors, all "use of undeclared identifier `memset_s`"
+  in `pkg/ui/ios/BloodView.m` (whole in `sim-1/build-unchanged.log`). With that mended: one warning, no link error,
+  no crash.
+- `scripts/first.txt` runs to the end on a fresh install (a test vault made, QR and picture key checked, a login
+  saved); `scripts/again.txt` too (restart, opened by picture key, login found). Typing goes through the system
+  keyboard in its "Passwords" form and the fields show dots.
+- Mended in `ios/ui_shell` (commit above): `run.sh` never found the log (`simctl launch --stderr` writes under the
+  simulator's folder); the version is said ("Version 26.6 (1)"); the red look by default (`VB_LOOK=none` for the
+  old); `drive.m` has steps `touch`, `scroll`, `back`, `size`.
+- Toolkit, two commits on top of yours, pushed to a NEW branch of my own, `vulti/ui-ios-mac` of `vultisig/blood`
+  (this line is the "say so before the first push"; I do not push into your `vulti/ui-ios`): `c8b2f3d2` the
+  `memset_s` fix; `1137f818` after the view's size changed and came back the height stayed stale (the keyboard guide
+  was read a frame late), and the scale is now the view's own (a folding phone has two screens). Merge as you see fit.
+- iPhone Duo: on the OUTER screen (466 by 678, insets 0/0/84/34) the app keeps clear and fills the rest. The inner
+  screen and a real fold were NOT seen: the agent could not move the hinge. Mine to do next.
+- Not seen: a finger's fling, the edge swipe, the app switcher's cover, lock on leaving, dark, VoiceOver, a device.
+  Not run after the changes: `entry_tests.blood`, `phone_walk.blood`, `check/`.
+- Wrong on screen: a sheet's dim stops at the safe area; Settings shows Mac rows (SSH agent, menu bar); the login's
+  title is cut ("amber.ex…") beside free room; in a 300 by 500 room the lock screen's last lines run off.
+- Copies of typed secrets left (the agent's list, not audited on the Blood side): UIKit's `insertText:` string, the
+  keyboard's process, the clipboard until it expires. No passphrase or password is in any log (searched).
+- `own_name.blood` still says `org.vulti.blood.screens`; the owner said `org.vulti.blood` for all apps.
