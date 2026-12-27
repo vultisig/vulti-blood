@@ -210,6 +210,7 @@ Both scenes ask the app for a message at every refresh. In `type` most of the 0.
 - **Glyph atlases** begin at 1 MB each in place of 4 and grow between frames, where the CPU writes them: 6 MB less at rest, 3 in a window without emoji. More new letters in one frame than there is room for go into textures
   of their own, as before when the atlas was full.
 - The code's countdown and the caret are the system topic's.
+- **Checked on Linux at `6b9e8120`:** `pkg/ui` 2,156 of 2,157 (the one needs clang 19's `#embed`), 83 of 83 broken copies caught, `system_mac.inc` type-checks against stubs.
 
 ## 3. The recorder
 

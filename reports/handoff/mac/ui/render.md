@@ -115,9 +115,9 @@ Before: `5f311d57` with the Mac's two imports. After: `0c65b09f` (`vulti/ui-rend
 6. CPU, app and window server, for `ring`, `type`, `spin`, `push`: `type` must stay near 9 %. In `ring` the window server draws the arc itself now: more than Swift's 22.8 is a loss, say so.
 7. If time is left: in `sys_spin_view` add `turn.preferredFrameRateRange = CAFrameRateRangeMake(30, 60, 60);` for spinners only and measure the window server in `spin` (22.4 before, Swift 8.6).
 
-## 5d. Fourth run: the second step (about 15 minutes)
+## 5d. Fourth run: the second and third step (about 25 minutes)
 
-Before: `0c65b09f`. After: the hash that the coordinator names. Forecasts: `reports/ui/render.md`, 2d.
+Before: `0c65b09f`. After: **`6b9e8120`** (`vulti/ui-render`, second and third step; holds `vulti/ui-all` at `e63e3896`). Forecasts: `reports/ui/render.md`, 2d and 2f. All ten points apply.
 
 1. **Compile**, macOS, iOS simulator, iPhone SDK; `mac_smoke_tests` (it reads the atlas back, now in shared memory).
 2. **Text is right:** the 34 steps of the picture probe, before against after, pixel by pixel; also many sizes and emoji, after a zoom, and `list10000` while it scrolls. Any torn, missing or speckled letter is a fault
@@ -128,7 +128,7 @@ Before: `0c65b09f`. After: the hash that the coordinator names. Forecasts: `repo
 6. `spin`: window server and pictures a second. `ring` must still show 120.
 7. `./ui-frames all` twice: late frames as in the third run.
 
-**If the hash holds the third step too** (`Drift.Slide` in `canvas.blood` speaks of `s0`), also:
+**The third step:**
 
 8. **Dots along a wire:** the share screen while it sends, or a canvas with a line and three strokes `s0: i / 3, s1: s0 + 0.01, drift: .Slide { period_ns: 1_400_000_000 }`: three dots a third apart, before and after macOS takes them, no
    jump at the hand-over; the same along a `quad_bezier` and an arc.
