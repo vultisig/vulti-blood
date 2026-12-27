@@ -564,3 +564,12 @@ Asked as a list at 12:11 UTC; the owner: "Yes to all".
 6. The finding about the decoy that also holds for the released app
    goes on the owner's list for the security review. Its details are
    kept out of this repository.
+
+## 53. Android bindings begin (2026-12-27)
+
+The owner: "yes start the android bindings session". The session that
+made the Android arm64 size comparison builds the Kotlin interface
+over the Blood core (the app's existing generated interface, name for
+name), the 10 calls the core lacks, and Blood's tailcat behind the
+app's Kotlin interface, proven against the Rust on arm64. In parallel
+with the Mac app. vultisig/vulti is not modified; an experiment.
