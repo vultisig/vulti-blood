@@ -136,7 +136,7 @@ int main(void) {
         for (int k = 0; k < KINDS; k++) for (int set = 0; set < 2 * SETS; set++) one(op, arg, k, set, &worst);
         if (!worst.off && !worst.on) continue;
         char name[96]; snprintf(name, sizeof name, "%s %d", FN[op].name, arg); int ok = 0;
-        for (int i = 0; allowed[i]; i++) ok |= !strcmp(allowed[i], name);
+        size_t m = strlen(name); for (int i = 0; allowed[i]; i++) ok |= !strcmp(allowed[i], name) || (!worst.on && !strncmp(allowed[i], name, m) && !strcmp(allowed[i] + m, " freed"));   /* "freed": in a block alone, not on the stack */
         printf("  %-52s %d off, %d on%s\n", name, worst.off, worst.on, ok ? "" : "   NOT ALLOWED"); left++; bad |= !ok;
     }
     for (int w = 0; w < (int)(sizeof WITHIN / sizeof *WITHIN); w++) {

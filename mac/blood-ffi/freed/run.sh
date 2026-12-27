@@ -16,7 +16,8 @@ if [ ! -x "$w/cases" ]; then
     patch -s -d "$w/tree" -p1 < "$here/marks.patch"
     (cd "$w/tree/mac/differential" && CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$w/target} cargo build --release --locked && cp "${CARGO_TARGET_DIR:-$w/target}/release/vb-mac-cases" "$w/cases")
 fi
-cc -g -O1 -no-pie -I"$lib" "$ffi/test.c" "$lib/libvulti_blood.a" -o "$w/test" -lm -lpthread -ldl
+# -z now, as Blood links a program: else the first call of each C function has the dynamic linker put the registers on the stack, a secret among them.
+cc -g -O1 -no-pie -Wl,-z,now -I"$lib" "$ffi/test.c" "$lib/libvulti_blood.a" -o "$w/test" -lm -lpthread -ldl
 bad=0
 watch() { # name, patterns, program, arguments: its places, without the C program's own and names
     n=$1 p=$2; shift 2; for f in "$w/$n.out" "$w/$n.out.watched" "$w/$n.out.program"; do [ ! -e "$f" ] || rm "$f"; done
@@ -31,7 +32,7 @@ watch() { # name, patterns, program, arguments: its places, without the C progra
 for part in "$@"; do "$w/cases" "${SEED:-3}" 1 "$part" > "$w/in" 2> /dev/null; watch "$part" "$here/marks.txt" bash -c '"$1" < "$2"' _ "$w/test" "$w/in"; grep -hE 'wrong$' "$w/$part.run" | sed 's/^/    /'; done
 t=$root/target/mac-residue
 if [ -d "$t/key" ]; then for s in key ssh emergency cosign opening pairing quick sharing activity log list short; do
-    cc -g -O1 -no-pie -I"$lib" "$ffi/residue_$s.c" "$lib/libvulti_blood.a" -o "$w/residue_$s" -lm -lpthread -ldl
+    cc -g -O1 -no-pie -Wl,-z,now -I"$lib" "$ffi/residue_$s.c" "$lib/libvulti_blood.a" -o "$w/residue_$s" -lm -lpthread -ldl
     case $s in key) watch residue_key "$t/key/patterns" "$w/residue_key" "$t/key/share.json" "$t/key/patterns" ;; ssh) watch residue_ssh "$t/ssh/patterns" "$w/residue_ssh" "$t/ssh" ;; *) watch residue_$s "$t/$s.in" "$w/residue_$s" "$t/$s.in" ;; esac
 done; else echo "no inputs of residue.sh in $t: its programs were NOT watched"; fi
 [ $bad = 0 ] && echo "no secret freed as it is" || { echo "SECRETS FREED, or not all was watched"; exit 1; }
