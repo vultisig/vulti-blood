@@ -56,14 +56,16 @@ If only "status item" fails, look at the menu bar: finding the item uses a priva
 Each `sizes, .. drawn before AppKit went on` line says whether the page of the new size is there when the window has it. If one fails, say what is seen: an old page at the top left for a
 moment, a flash, or nothing. **Send the whole output**, once with "Reduce motion" off and, if a person may switch it, once with it on.
 
-**The start** (decision 45, `reports/ui/system-start.md`; toolkit `48500343` or later), 30 seconds at a load under 2; 21 small windows come and go:
+**The start** (decision 45, `reports/ui/system-start.md`; toolkit `c5cf4a80` or later), 30 seconds at a load under 2; 25 small windows come and go:
 
 ```sh
 /tmp/sysprobe-out/sysprobe start                                       # send the whole table
 BLOOD_UI_START=1 "<the real app>/Contents/MacOS/<its program>" 2>&1 | grep '^start '      # three times, test vault; quit it after each
+# and three times more with BLOOD_UI_METAL_EARLY=1 beside BLOOD_UI_START=1
 ```
 
-In the table, "Metal beside" against "as usual" at the last line, `SEEN`, says whether proposal 1 is worth building; "never run" is the first start after an install. Say too whether the
+In the table, "Metal beside" against "as usual" at the last line, `SEEN`, says whether proposal 1 is worth keeping; "never run" is the first start after an install, with it and without. A step
+with a minus was done earlier there than in the first column, on the other thread. Say too whether the
 line `first frame: its letters` ends with "some left for the next".
 
 **Links that the system opens** need a bundle:

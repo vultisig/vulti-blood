@@ -101,14 +101,6 @@ static NSString *option(NSString *name, NSString *otherwise);
 
 // ---- start: where the time goes until the first frame ----
 
-#if defined(__has_embed)
-#if __has_embed("shaders.metallib") == 1
-static const unsigned char SHADERS[] = {
-#embed "shaders.metallib"
-};
-#define HAS_SHADERS 1
-#endif
-#endif
 static double born(pid_t pid) {
     struct kinfo_proc p;
     size_t len = sizeof(p);
@@ -116,35 +108,9 @@ static double born(pid_t pid) {
     if (sysctl(who, 4u, &p, &len, NULL, 0u) != 0 || len == 0u) return 0;
     return (double)p.kp_proc.p_starttime.tv_sec + (double)p.kp_proc.p_starttime.tv_usec / 1e6;
 }
-// What the toolkit does for Metal on the UI thread, done on another one while AppKit starts: is the
-// window there sooner? Metal keeps what it made for the process, so the toolkit's own calls then find it.
-static void warm_metal(void) {
-#ifdef HAS_SHADERS
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
-        id<MTLDevice> dev = MTLCreateSystemDefaultDevice();
-        static id<MTLCommandQueue> queue;
-        queue = [dev newCommandQueue];
-        id<MTLLibrary> lib = [dev newLibraryWithData:dispatch_data_create(SHADERS, sizeof(SHADERS), NULL, ^{}) error:NULL];
-        NSArray *names = @[ @[ @"quad_vs", @"quad_fs" ], @[ @"glyph_vs", @"glyph_fs" ], @[ @"glyph_vs", @"icon_fs" ], @[ @"stroke_vs", @"stroke_fs" ], @[ @"tri_vs", @"tri_fs" ] ];
-        dispatch_apply(names.count, DISPATCH_APPLY_AUTO, ^(size_t i) {
-            MTLRenderPipelineDescriptor *pd = [MTLRenderPipelineDescriptor new];
-            pd.vertexFunction = [lib newFunctionWithName:names[i][0]];
-            pd.fragmentFunction = [lib newFunctionWithName:names[i][1]];
-            MTLRenderPipelineColorAttachmentDescriptor *c = pd.colorAttachments[0];
-            c.pixelFormat = MTLPixelFormatBGRA8Unorm_sRGB;
-            c.blendingEnabled = YES;
-            c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
-            c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = i == 0 ? MTLBlendFactorOneMinusSource1Alpha : MTLBlendFactorOneMinusSourceAlpha;
-            (void)[dev newRenderPipelineStateWithDescriptor:pd error:NULL];
-        });
-        fprintf(stderr, "start %.2f (beside) Metal made on another thread\n", 1e3 * (NSDate.date.timeIntervalSince1970 - born(getpid())));
-    });
-#endif
-}
 __attribute__((constructor)) static void first_code(void) {
     if (!getenv("BLOOD_UI_START")) return;
     fprintf(stderr, "start %.2f the program's own first code\n", 1e3 * (NSDate.date.timeIntervalSince1970 - born(getpid())));
-    if (getenv("SYSPROBE_WARM")) warm_metal();
 }
 static bool on_screen(pid_t pid) {
     NSArray *all = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
@@ -155,12 +121,13 @@ static bool on_screen(pid_t pid) {
     return false;
 }
 // One start of this program from `exe`: its lines, and when the window server showed its window.
-static NSArray<NSArray *> *one_start(NSURL *exe, bool warm) {
+static NSArray<NSArray *> *one_start(NSURL *exe, bool beside) {
     NSTask *t = [[NSTask alloc] init];
     NSPipe *said = [NSPipe pipe];
     NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy];
     env[@"BLOOD_UI_START"] = @"1";
-    if (warm) env[@"SYSPROBE_WARM"] = @"1";
+    // The toolkit then makes Metal's part on another thread while AppKit starts.
+    env[@"BLOOD_UI_METAL_EARLY"] = beside ? @"1" : @"0";
     t.executableURL = exe;
     t.arguments = @[ @"window", @"for=0" ];
     t.environment = env;
@@ -194,28 +161,29 @@ static void time_starts(void) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     NSURL *me = NSBundle.mainBundle.executableURL;
     NSFileManager *fm = NSFileManager.defaultManager;
-    NSArray<NSString *> *kinds = @[ @"as usual", @"Metal beside", @"never run" ];
+    NSArray<NSString *> *kinds = @[ @"as usual", @"Metal beside", @"never run", @"never run, beside" ];
     NSMutableArray<NSString *> *steps = [NSMutableArray array];
     NSMutableDictionary<NSString *, NSMutableArray<NSNumber *> *> *times = [NSMutableDictionary dictionary];
     (void)one_start(me, false); // the first after a build is not like the others
     char cache[1024] = { 0 };
     (void)confstr(_CS_DARWIN_USER_CACHE_DIR, cache, sizeof(cache));
     for (int round = 0; round < 9; round++) for (NSUInteger k = 0; k < kinds.count; k++) {
-        if (k == 2 && round % 3 != 0) continue;
+        const bool fresh = k >= 2;
+        if (fresh && round % 3 != 0) continue;
         NSURL *exe = me;
-        NSString *name = [NSString stringWithFormat:@"sysprobe-fresh-%d-%d", getpid(), round];
+        NSString *name = [NSString stringWithFormat:@"sysprobe-fresh-%d-%d-%d", getpid(), round, (int)k];
         // Under a name of its own the driver's store of finished pipelines is empty, as after an install.
-        if (k == 2) {
+        if (fresh) {
             exe = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:name]];
             if (![fm copyItemAtURL:me toURL:exe error:nil]) continue;
         }
-        for (NSArray *s in one_start(exe, k == 1)) {
+        for (NSArray *s in one_start(exe, k % 2 == 1)) {
             if (![steps containsObject:s[0]]) [steps addObject:s[0]];
             NSString *key = [NSString stringWithFormat:@"%lu %@", (unsigned long)k, s[0]];
             if (!times[key]) times[key] = [NSMutableArray array];
             [times[key] addObject:s[1]];
         }
-        if (k == 2) {
+        if (fresh) {
             [fm removeItemAtURL:exe error:nil];
             if (cache[0]) [fm removeItemAtPath:[@(cache) stringByAppendingPathComponent:name] error:nil];
         }
@@ -226,12 +194,12 @@ static void time_starts(void) {
         if (isnan(y)) y = middle(times[[@"1 " stringByAppendingString:b]]);
         return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
     }];
-    printf("milliseconds since the process was made, and since the step before; the middle of 9, 9 and 3 starts\n%-52s %18s %18s %18s\n", "",
-        kinds[0].UTF8String, kinds[1].UTF8String, kinds[2].UTF8String);
-    double before[3] = { 0 };
+    printf("milliseconds since the process was made, and since the step before; the middle of 9, 9, 3 and 3 starts\n%-52s %18s %18s %18s %18s\n", "",
+        kinds[0].UTF8String, kinds[1].UTF8String, kinds[2].UTF8String, kinds[3].UTF8String);
+    double before[4] = { 0 };
     for (NSString *s in steps) {
         printf("%-52s", s.UTF8String);
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 4; k++) {
             double v = middle(times[[NSString stringWithFormat:@"%d %@", k, s]]);
             if (isnan(v)) { printf(" %18s", "-"); continue; }
             printf(" %9.1f %+8.1f", v, v - before[k]);
@@ -239,9 +207,6 @@ static void time_starts(void) {
         }
         printf("\n");
     }
-#ifndef HAS_SHADERS
-    printf("built without the shaders: the second column is the first one again\n");
-#endif
     exit(0);
 }
 

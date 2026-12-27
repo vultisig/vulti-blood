@@ -5,7 +5,7 @@ home drawn. The costs in the third column are my guesses, there only to sort by;
 
 ## In short
 
-- **All of it runs on one thread, one step after the other.** Metal's part (device, shaders, pipelines) needs nothing of AppKit's and could run beside it. That is the one proposal that could gain much, and the probe tries it.
+- **All of it runs on one thread, one step after the other.** Metal's part (device, shaders, pipelines) needs nothing of AppKit's and could run beside it. That is the one proposal that could gain much. Render has built it, off unless `BLOOD_UI_METAL_EARLY=1` is set, and the probe times both.
 - **Nothing is compiled from source at the start:** the shaders are built in ready made. What is left is the driver turning them into a pipeline for this GPU, which macOS keeps on the disk: slow once after an install or an update of macOS, fast after that. So a store of our own (`MTLBinaryArchive`) could only help that one start.
 - **The window is shown only after its first frame is drawn.** Right for the eye, but it means every step below delays the window itself.
 
@@ -43,9 +43,9 @@ home drawn. The costs in the third column are my guesses, there only to sort by;
 | 5 | No limit on the first frame's letters | render | a few ms more to the window, but a page that is whole at once. Only if step 16 says that some were left |
 | 6 | A store of finished pipelines in the bundle | nobody yet | a file for each kind of GPU and each macOS. Only if "never run" is far slower, and 1 does not hide it |
 
-**I propose to build 1 and 4 once the figures are here, not before**: if the device takes 3 ms on the owner's Mac, 1 is not worth its lines.
+**1 is built, behind a switch**; the figures decide whether it is on for everybody or goes again. 4 waits for them too.
 
 ## How it is measured
 
 - **`BLOOD_UI_START=1`** before any program made with the toolkit, the real app too: each step says on stderr when it was done, in ms since the kernel made the process. Without it a step costs one comparison. No text of the page, no name of a file is said.
-- **`sysprobe start`**: 21 starts of the probe, about 30 s. Three columns: as usual, with Metal made beside (proposal 1, tried from outside), and under a name never run before, so that the driver's store of pipelines is empty.
+- **`sysprobe start`**: 25 starts of the probe, about 30 s. Four columns: as usual, with proposal 1, and both again under a name never run before, so that the driver's store of pipelines is empty.
