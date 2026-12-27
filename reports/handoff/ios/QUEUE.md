@@ -56,3 +56,8 @@ settle, not me: `own_name.blood` and the plan say `org.vulti.blood.screens` with
 `org.vulti.blood.screens.shared`, and the Mac experiment runs under that today (a changed id there leaves its test
 keychain items and folder behind); whether "all" takes in the Mac app is yours and the first agent's. I register
 nothing until entry C is opened with the ids written out.
+
+**The owner once more (2026-12-27), on whether "all" takes in the Mac app:** "and mac app". So the Mac app's id is
+`org.vulti.blood` too. That is the first agent's work and your queue to write, not mine: I change nothing on the
+Mac side. Known with it (my note): the Mac experiment's test keychain items and folder stay behind under
+`org.vulti.blood.screens`.
