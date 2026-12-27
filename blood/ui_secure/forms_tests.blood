@@ -1,0 +1,38 @@
+/// Which ways of wiping reach the secret itself, and which a silent copy of it (`linux.sh forms`, with copywipes.py). Each
+/// block is looked at when it is freed: a function named `copy_*` must be among those that leave the word, one named `itself_*` must not.
+namespace ui
+
+struct FormBox { t: str, u: str, n: u64 = 0u64 }
+enum FormPut { A { t: str }, B }
+struct FormHeld { code: Option<str> = .None }
+fn FormBox.wipe(mut b: FormBox) { std.text.zeroize(mut b.t); std.text.zeroize(mut b.u) }
+fn form_box() -> FormBox { FormBox { t: hidden_text(), u: hidden_text() } }
+
+@inline(never) priv fn copy_match(mut p: FormPut) { match p { .A { t } => { let x = t; std.text.zeroize(mut x) }, .B => () }; p = .B }
+@inline(never) priv fn copy_is(mut g: FormHeld) { if g.code is .Some(x) { let y = x; std.text.zeroize(mut y) }; g.code = .None }
+@inline(never) priv fn copy_for(move all: Vec<FormBox>) { for b in all { let c = b; c.wipe() } }
+@inline(never) priv fn copy_list(all: Vec<FormBox>) -> u64 { let n = 0u64; for e in all { for t in [e.t, e.u] { n += t.len } }; n }
+/// `.trim()` makes a text of its own, `view str` or not. (`sites.trim` lends.)
+@inline(never) priv fn copy_trim(s: str) -> u64 { let v: view str = s.trim(); form_len(v) }
+fn form_len(s: str) -> u64 { s.len() }
+
+@inline(never) priv fn copy_empty(s: str) -> bool { s.trim().is_empty() }
+@inline(never) priv fn itself_match(mut p: FormPut) { match move std.mem.replace(mut p, .B) { .A { t } => { let x = t; std.text.zeroize(mut x) }, .B => () } }
+@inline(never) priv fn itself_is(mut g: FormHeld) { if std.mem.replace(mut g.code, .None) is .Some(x) { let y = x; std.text.zeroize(mut y) } }
+@inline(never) priv fn itself_owned(move held: FormHeld) { let g = move held; if g.code is .Some(x) { let y = x; std.text.zeroize(mut y) } }
+@inline(never) priv fn itself_for(move all: Vec<FormBox>) { let a = move all; for b in mut a { b.wipe() } }
+@inline(never) priv fn itself_moved(move all: Vec<FormBox>) { for b in move all { let c = move b; c.wipe() } }
+
+test "copy: match of a parameter" { let p: FormPut = .A { t: hidden_text() }; copy_match(mut p) }
+test "copy: is of a parameter's field" { let g = FormHeld { code: .Some(hidden_text()) }; copy_is(mut g) }
+test "copy: for" { let b: Vec<FormBox> = []; b.push(form_box()); copy_for(move b) }
+test "copy: a list of fields" { let b: Vec<FormBox> = []; b.push(form_box()); assert copy_list(b) > 0u64; for x in mut b { x.wipe() } }
+test "copy: trim, and no more than its length" { let s = hidden_text(); assert !copy_empty(s); std.text.zeroize(mut s) }
+test "copy: trim" { let s = hidden_text(); assert copy_trim(s) > 0u64; std.text.zeroize(mut s) }
+test "itself: all" {
+    let p: FormPut = .A { t: hidden_text() }; itself_match(mut p)
+    let g = FormHeld { code: .Some(hidden_text()) }; itself_is(mut g)
+    itself_owned(FormHeld { code: .Some(hidden_text()) })
+    let a: Vec<FormBox> = []; a.push(form_box()); itself_for(move a)
+    let b: Vec<FormBox> = []; b.push(form_box()); itself_moved(move b)
+}

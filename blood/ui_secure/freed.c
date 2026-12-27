@@ -1,6 +1,6 @@
 // Looks into every block at the moment it is freed, before anything can use it again: LD_PRELOAD=freed.so program.
 // FREED_WORD is what to look for, in hex and each byte XORed with 0x5A, so that a search of this program's memory does not find it
-// here; six of its characters in a row count, in UTF-8 and in UTF-16. Each place that frees some is told once, to FREED_TO.
+// here; six of its characters in a row count (FREED_PIECE: how many), in UTF-8 and in UTF-16. Each place that frees some is told once, to FREED_TO.
 // FREED_ONLY: a part of the program's path, so that `blood test` is watched where it runs the tests and not where it compiles.
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -14,11 +14,11 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { PIECE = 6, DEEP = 96, SITES = 4096, MASK = 0x5A };
+enum { DEEP = 96, SITES = 4096, MASK = 0x5A };
 static void (*real_free)(void *);
 static void *(*real_malloc)(size_t);
 static uint8_t word[256];
-static size_t word_len;
+static size_t word_len, PIECE = 6;
 static bool begins[256];
 static uint64_t sites[SITES];
 static size_t site_count;
@@ -53,6 +53,7 @@ __attribute__((constructor)) static void begin(void) {
     void *low;
     size_t size;
     if (pthread_getattr_np(pthread_self(), &a) == 0 && pthread_attr_getstack(&a, &low, &size) == 0) stack_top = (uintptr_t *)((char *)low + size);
+    if (getenv("FREED_PIECE")) PIECE = strtoul(getenv("FREED_PIECE"), NULL, 10);
     size_t len = strlen(w) / 2u;
     for (size_t i = 0; i < len && i < sizeof word; i++) word[i] = (uint8_t)(nibble(w[2 * i]) << 4 | nibble(w[2 * i + 1]));
     for (size_t k = 0; k + PIECE <= len; k++) begins[word[k] ^ MASK] = true;

@@ -12,6 +12,7 @@
 #                    (their libraries are enough, no headers), without a window or a GPU
 #   linux.sh cost    size of a small stripped program and time a key, with a plain field, a secure one and the editor of several lines
 #   linux.sh freed   looks into every block of the toolkit's tests at the moment it is freed, for a piece of their word (freed.c)
+#   linux.sh forms   proves which ways of wiping reach the secret and which a silent copy (forms_tests.blood); copywipes.py finds the latter in sources
 #   linux.sh notes   time a key in a note: today's `v.editor`, the app's `note_text`, and a stand-in for the planned notes editor
 #   linux.sh broken  wrong copies of the toolkit, which its tests must notice (some minutes)
 # BLOOD_SRC is a clone of vultisig/blood at vulti/ui-secure; the first `blood` in PATH is the fork.
@@ -105,6 +106,14 @@ freed)
         echo "$t: $found"
     done
     [ $bad = 0 ] && echo "PASS freed" || { echo "FAIL freed"; exit 1; } ;;
+forms)
+    # The six ways that make a silent copy leave the word, and nothing else does. Then the search of the sources given.
+    t=$BLOOD_SRC/pkg/ui/zz_forms_tests.blood; trap 'rm -rf "$work" "$t"' EXIT; cp "$here/forms_tests.blood" "$t"
+    FREED_OF=zz_forms_tests "$here/linux.sh" freed > "$work/log" 2>&1 || :
+    grep -q 'nobody looked' "$work/log" && { cat "$work/log"; exit 1; }
+    got=$(grep -oE 'ui\.(copy|itself)_[a-z]+' "$work/log" | sort -u | tr '\n' ' ')
+    [ "$got" = "ui.copy_empty ui.copy_for ui.copy_is ui.copy_list ui.copy_match ui.copy_trim " ] || { cat "$work/log"; echo "FAIL forms: $got"; exit 1; }
+    echo "PASS forms: $got" ;;
 notes)
     . "$here/workspace.sh"; notes_workspace "$work"; cd "$work"
     for p in ${NOTES_OF:-bench proto real caret}; do blood build notes.$p.main --release -o "$work/n" >/dev/null; "$work/n"; [ $p = caret ] || "$work/n"; done ;;
@@ -128,5 +137,5 @@ keys)
     clang "$work/fake.o" "$work/keys.o" -L"$gcc" -lobjc -lm -lpthread -Wl,--wrap=__objc_exec_class -o "$work/keys"
     "$work/keys" ;;
 broken) exec "$here/broken.sh" ;;
-*) sed -n '2,16p' "$0"; exit 2 ;;
+*) sed -n "2,17p" "$0"; exit 2 ;;
 esac

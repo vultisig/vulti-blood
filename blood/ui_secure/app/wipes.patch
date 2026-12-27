@@ -1,0 +1,875 @@
+diff --git a/blood/ui_app/core/agent_host.blood b/blood/ui_app/core/agent_host.blood
+index 08090756..783bbcb5 100644
+--- a/blood/ui_app/core/agent_host.blood
++++ b/blood/ui_app/core/agent_host.blood
+@@ -74,7 +74,8 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
+     word(mut b, "$n")
+     for e in c.entries {
+         if e.deleted { continue }
+-        for t in [e.id, e.host, e.username, e.notes, e.label] { word(mut b, t) }
++        // Each by its name: `for t in [e.id, ..]` makes copies that nobody wipes.
++        word(mut b, e.id); word(mut b, e.host); word(mut b, e.username); word(mut b, e.notes); word(mut b, e.label)
+         word(mut b, letters([(e.second_factor.is_some(), "2"), (e.login_url.is_some(), "u"), (e.file.is_some(), "f"), (e.item.is_some(), "i"), (e.passkey.is_some(), "k"), (!e.password.is_empty(), "p"), (e.totp.is_some(), "c"), (e.quick, "q")]))
+         if e.second_factor is .Some(f) { word(mut b, f.method); word(mut b, f.detail) } else { word(mut b, ""); word(mut b, "") }
+         word(mut b, if e.login_url is .Some(u) { u } else { "" })
+@@ -85,7 +86,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
+     }
+     word(mut b, "${c.pending.len()}")
+     for p in c.pending {
+-        for t in [p.record, p.host, p.username] { word(mut b, t) }
++        word(mut b, p.record); word(mut b, p.host); word(mut b, p.username)
+         word(mut b, letters([(p.edit, "e"), (p.retire, "r"), (p.agent_change, "a"), (!p.password.is_empty(), "p")]))
+         word(mut b, "${p.saved_at}")
+         word(mut b, "${p.matches.len()}")
+@@ -94,7 +95,7 @@ fn Lent.vault(l: Lent) -> std.bytes.Bytes {
+     b
+ }
+ 
+-fn Lent.entry(l: Lent, id: str) -> Option<vault.entry.Entry> { if l.open.at(id) is .Some(i) { .Some(l.open.contents.entries[i].clone()) } else { .None } }
++fn Lent.entry(l: Lent, id: str) -> Option<vault.entry.Entry> { if l.open.at(id) is .Some(i) { .Some(l.open.contents.entries[i].twin()) } else { .None } }
+ 
+ /// Whether one more password would push one out of the login's history: decision 34, the user's own must stay. The history
+ /// does not say who set which, so an agent changes no login whose history is full. `new`: a password it had before pushes
+@@ -148,7 +149,7 @@ fn Lent.answer(mut l: Lent, a: Vec<str>) -> std.bytes.Bytes needs { std.tasks.Ta
+         "code" => {
+             let e = l.entry(a[1]) ?? { return good() }
+             defer e.wipe()
+-            let t = e.totp ?? { return good() }
++            let .Some(t) = e.totp else { return good() }
+             // Half of a code is none.
+             if t.piece != 0 { return good() }
+             if app.code_now(t, number(a[2])) is .Some(c) { some(.Some(c.text)) } else { good() }
+diff --git a/blood/ui_app/core/browse.blood b/blood/ui_app/core/browse.blood
+index 035183b0..3017370b 100644
+--- a/blood/ui_app/core/browse.blood
++++ b/blood/ui_app/core/browse.blood
+@@ -18,12 +18,12 @@ pub enum Put {
+     Code { site: str, username: str, code: vault.entry.Totp }
+ }
+ pub fn Put.wipe(mut p: Put) {
+-    match p {
++    // The value itself is taken out: `match p` would give copies, and those would be wiped.
++    match move std.mem.replace(mut p, .Add { site: "", username: "", password: "" }) {
+         .Add { password, .. } => { let x = password; std.text.zeroize(mut x) }
+         .Edit { password, .. } => { let x = password; std.text.zeroize(mut x) }
+         .Code { code, .. } => { let x = code; std.text.zeroize(mut x.secret) }
+     }
+-    p = .Add { site: "", username: "", password: "" }
+ }
+ /// What came of it. `Gone`: there is no such login here. `Pick`: several, by their usernames.
+ pub enum Came { Not, Saved, Gone, Pick { usernames: Vec<str> }, Code { username: str } }
+@@ -50,7 +50,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
+             defer app.quick.wipe(mut all)
+             app.fill.note("get", l.query, all, now)
+             // Logins alone: no file, card or item, and never a code.
+-            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: f.password.clone() }) } }
++            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: vault.text.own(f.password) }) } }
+         }
+     }
+     s
+@@ -59,7 +59,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
+ /// The lookup in the locked activity, as "fill" (`QuickTier.get`).
+ fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Disk, key_shares.Vc } {
+     let all: Vec<app.quick.Found> = []
+-    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: x.password.clone() }) }
++    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: vault.text.own(x.password) }) }
+     app.fill.note("fill", host, all, now)
+     app.quick.wipe(mut all)
+ }
+@@ -135,7 +135,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
+             defer e.wipe()
+             let host = site(e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
+             let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+-            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: password.clone(), notes: "" })?
++            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: vault.text.own(password), notes: "" })?
+             let _ = app.lockbox.record("add", host, "", [], now)
+             .Saved
+         }
+@@ -155,7 +155,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
+                 if username != before { e.changes.push("username") }
+                 if e.changes.is_empty() { e.changes = ["password"] }
+                 let _ = app.inbox.add(e, app.device.Keys.public(), now)?
+-                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: password.clone(), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
++                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: vault.text.own(password), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
+                 let _ = app.lockbox.record("edit", host, "", [], now)
+                 return .Saved
+             }
+@@ -176,7 +176,9 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
+             let t = code.clone()
+             defer std.text.zeroize(mut t.secret)
+             t.alone = if all[k].totp is .Some(had) { had.alone } else { false }
+-            let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, .Some(t.clone()), now)?
++            let own: Option<vault.entry.Totp> = .Some(t.clone())
++            defer { if std.mem.replace(mut own, .None) is .Some(x) { let y = x; std.text.zeroize(mut y.secret) } }
++            let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, own, now)?
+             defer e.wipe()
+             e.edit_of = .Some(all[k].username.clone())
+             e.keeps_password = true
+diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
+index 1ca2113e..8d6247ba 100644
+--- a/blood/ui_app/core/fill.blood
++++ b/blood/ui_app/core/fill.blood
+@@ -34,7 +34,7 @@ pub enum End {
+     /// `listed`: what the system lists for it from now on.
+     Saved { credential_id: Vec<u8>, attestation: Vec<u8>, listed: Key }
+ }
+-pub fn End.wipe(mut e: End) { if e is .Password { password, .. } { let p = password.clone(); std.text.zeroize(mut p) }; e = .Cancel }
++pub fn End.wipe(mut e: End) { if move std.mem.replace(mut e, .Cancel) is .Password { password, .. } { let p = password; std.text.zeroize(mut p) } }
+ 
+ /// A login picked whose code needs another device. `id`: the piece's, for the app; "": none was left.
+ pub struct Waiting { site: str, username: str, id: str, since: u64, late: bool = false, declined: bool = false }
+@@ -353,7 +353,7 @@ fn new_id() -> str needs { key_shares.Vc } fails { app.call.Fault } {
+ 
+ fn note(kind: str, site: str, found: [app.quick.Found], now: u64) needs { app.device.Disk, key_shares.Vc } {
+     let all: Vec<(str, str, str)> = []
+-    for l in found { all.push((l.site.clone(), l.username.clone(), l.password.clone())) }
++    for l in found { all.push((l.site.clone(), l.username.clone(), vault.text.own(l.password))) }
+     let _ = if all.is_empty() { app.lockbox.record("get_none", "", "", [], now) } else { app.lockbox.record(kind, site, "", all, now) }
+     for x in mut all { std.text.zeroize(mut x.2) }
+ }
+@@ -497,7 +497,7 @@ const KEEP_FOR: u64 = 600
+ /// This device's half of a code, left for the app to send to the vault's other devices: `SharedContainer.addedCodesOut`.
+ /// `back`: a sheet waits for the code. Its id; "": it was not left.
+ fn leave_piece(l: app.quick.Found, back: bool, now: u64) -> str needs { app.device.Disk, key_shares.Vc } {
+-    let t = l.totp ?? { return "" }
++    let .Some(t) = l.totp else { return "" }
+     if t.piece == 0 { return "" }
+     let id = app.ssh.uuid()
+     if id.is_empty() { return "" }
+@@ -648,7 +648,7 @@ fn code_logins(entries: [vault.entry.Entry]) -> Vec<(str, str)> {
+     let had = std.BTreeSet.new<str>()
+     for e in entries {
+         if !e.quick || e.deleted || e.host.is_empty() { continue }
+-        let t = e.totp ?? continue
++        let .Some(t) = e.totp else { continue }
+         if t.fixed || (t.secret.is_empty() && t.piece == 0) { continue }
+         let host = sites.clean(e.host)
+         if host.is_empty() { continue }
+diff --git a/blood/ui_app/core/lockbox.blood b/blood/ui_app/core/lockbox.blood
+index 5c15a772..162414e3 100644
+--- a/blood/ui_app/core/lockbox.blood
++++ b/blood/ui_app/core/lockbox.blood
+@@ -148,7 +148,7 @@ fn add_site(mut o: app.session.Open, e: app.session.Event, now: u64) -> bool nee
+     for i in app.browser.logins_on(home, .Some(e.name.clone()), o.contents.entries) {
+         let id = o.contents.entries[i].id.clone()
+         let k = o.at(id) ?? continue
+-        let x = o.contents.entries[k].clone()
++        let x = o.contents.entries[k].twin()
+         defer x.wipe()
+         let with = x.alt_hosts.clone()
+         with.push(alt.clone())
+diff --git a/blood/ui_app/core/quick.blood b/blood/ui_app/core/quick.blood
+index f3b109e2..b9620000 100644
+--- a/blood/ui_app/core/quick.blood
++++ b/blood/ui_app/core/quick.blood
+@@ -106,7 +106,7 @@ fn decoy_of(o: app.session.Open) -> std.bytes.Bytes {
+     let all: Vec<vault.entry.Entry> = []
+     defer app.session.wipe_entries(mut all)
+     if o.contents.decoy is .Some(d) {
+-        if !d.shown.is_empty() { for e in o.contents.entries { if !e.deleted && d.shown.contains(e.id) { let x = e.clone(); x.retired_at = 0; all.push(move x) } } }
++        if !d.shown.is_empty() { for e in o.contents.entries { if !e.deleted && d.shown.contains(e.id) { let x = e.twin(); x.retired_at = 0; all.push(move x) } } }
+     }
+     app.backup.framed(all)
+ }
+diff --git a/blood/ui_app/core/session.blood b/blood/ui_app/core/session.blood
+index 7e255a4d..0316923f 100644
+--- a/blood/ui_app/core/session.blood
++++ b/blood/ui_app/core/session.blood
+@@ -292,7 +292,7 @@ pub fn Open.show(mut o: Open, move c: Contents, index: u64) -> (Contents, u64) {
+ 
+ /// Saves `e` as a change made at `now` (`VaultOps.save`), and what shows of it in the decoy.
+ pub fn Open.save(mut o: Open, e: vault.entry.Entry, now: u64) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+-    let x = e.clone()
++    let x = e.twin()
+     defer x.wipe()
+     x.updated_at = std.num.max(now, e.updated_at + 1)
+     let record = sealed(o.unlocked, o.stored.vault, x)?
+@@ -399,7 +399,7 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
+     b.push_u32_le(wanted)
+     for e in o.contents.entries {
+         if !state.shown.contains(e.id) || e.deleted || e.file.is_some() { continue }
+-        let x = e.clone()
++        let x = e.twin()
+         x.retired_at = 0
+         mac.wire.put_entry(mut b, x)
+         x.wipe()
+diff --git a/blood/ui_app/core/share.blood b/blood/ui_app/core/share.blood
+index 03324d7f..d926fe1b 100644
+--- a/blood/ui_app/core/share.blood
++++ b/blood/ui_app/core/share.blood
+@@ -281,7 +281,7 @@ pub fn Taking.finish(mut t: Taking, mut s: app.App) -> Option<vault.entry.Entry>
+ }
+ 
+ /// What is in the log goes to the disk, with that change if there is one.
+-pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.clone(), move then) } else { s.change([], move then) } }
++pub fn keep(mut s: app.App, record: Option<vault.entry.Entry>, move then: app.Then) { if record is .Some(e) { s.change_one(e.twin(), move then) } else { s.change([], move then) } }
+ 
+ /// The vault holds it now, or not (`app.sharing.saved`).
+ pub fn saved(mut s: app.App, n: u64, good: bool) { if s.sharing.share.n == n && s.sharing.share.step == .Saving { s.sharing.share.step = if good { .Saved } else { .Refused } } }
+@@ -437,5 +437,5 @@ fn done(mut s: app.App, mut h: Host) needs { app.device.Disk, app.link.Link, key
+     if picture is .Some(p) { let x = p.clone(); x.receiving = true; x.done = x.total; x.end = .Done; s.sharing.sending = .Some(x) }
+     s.screen = .Sharing { screen: .ShareEnd { title: s.words.with("Shared with {0}", [name]), good: true } }
+     s.version += 1
+-    if record is .Some(e) { s.change_one(e.clone(), .Nothing) }
++    if record is .Some(e) { s.change_one(e.twin(), .Nothing) }
+ }
+diff --git a/blood/ui_app/core/shares.blood b/blood/ui_app/core/shares.blood
+index cf9f6bfe..d701b956 100644
+--- a/blood/ui_app/core/shares.blood
++++ b/blood/ui_app/core/shares.blood
+@@ -231,7 +231,7 @@ pub fn blobs_for(o: app.session.Open, member: str) -> Vec<str> fails { app.call.
+     if s.place(member).is_none() { return [] }
+     s.for_member(member)
+     let files: Vec<vault.entry.Entry> = []
+-    for e in o.contents.entries { if e.file.is_some() { files.push(e.clone()) } }
++    for e in o.contents.entries { if e.file.is_some() { files.push(e.twin()) } }
+     defer app.session.wipe_entries(mut files)
+     let all = entries_frame(files)
+     defer all.zeroize()
+diff --git a/blood/ui_app/core/ssh.blood b/blood/ui_app/core/ssh.blood
+index 41d930b5..89c629a2 100644
+--- a/blood/ui_app/core/ssh.blood
++++ b/blood/ui_app/core/ssh.blood
+@@ -45,7 +45,7 @@ pub fn keys_in(entries: [vault.entry.Entry], me: u8) -> Vec<Listed> {
+     let out: Vec<Listed> = []
+     for e in entries {
+         if e.deleted { continue }
+-        let it = e.item ?? continue
++        let .Some(it) = e.item else { continue }
+         if it.kind != item.SSH { continue }
+         let signer = it.fields.get_cloned(sshroot.ssh.SIGNER) ?? continue
+         let two = signer == sshroot.ssh.SIGNER_TWO
+diff --git a/blood/ui_app/groups/sharing.blood b/blood/ui_app/groups/sharing.blood
+index 7be17cdd..a1ebe5d3 100644
+--- a/blood/ui_app/groups/sharing.blood
++++ b/blood/ui_app/groups/sharing.blood
+@@ -517,7 +517,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
+         .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
+         .Synced { id, name } => {
+             if !s.open.there() || s.open.stored.decoy { return }
+-            if s.open.synced_record(id, name, s.now)? is .Some(e) { s.change([e.clone()], .Nothing) }
++            if s.open.synced_record(id, name, s.now)? is .Some(e) { s.change([e.twin()], .Nothing) }
+             return
+         }
+         .Take => {
+@@ -759,7 +759,8 @@ pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.
+     if a is .Boxes { .. } {
+         if move a is .Boxes { unlocked, events } {
+             let changed = false
+-            for b in events { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; let c = b; c.zeroize() }
++            let all = move events
++            for b in mut all { if unlocked == s.open.unlocked && app.lockbox.put(mut s.open, b, s.now) { changed = true }; b.zeroize() }
+             if changed { s.fill() }
+         }
+         return
+@@ -820,7 +821,7 @@ pub fn drop_answer(move a: Answer) {
+         .KeyCopy { file } => { let d = move file; d.zeroize() }
+         .KeyThumb { .. } => (),
+         .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
+-        .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
++        .Boxes { events, .. } => { let all = move events; for b in mut all { b.zeroize() } }
+         .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
+     }
+ }
+diff --git a/blood/ui_app/groups/system.blood b/blood/ui_app/groups/system.blood
+index 0cef5d03..d04fc915 100644
+--- a/blood/ui_app/groups/system.blood
++++ b/blood/ui_app/groups/system.blood
+@@ -252,7 +252,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
+         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
+         .Accounts { work } => .Accounts { came: run_accounts(move work) }
+         .Bot { n, reason } => .Bot { n, yes: app.device.Keys.person(reason) }
+-        .Look { n, look, now } => match move try app.browse.look(look, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
++        .Look { n, look, now } => {
++            let l = move look
++            defer l.wipe()
++            match move try app.browse.look(l, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
++        }
+     }
+ }
+ /// The answer of a job that is still wanted.
+diff --git a/blood/ui_app/leftovers.py b/blood/ui_app/leftovers.py
+index 2f9e68b4..81a04ca3 100755
+--- a/blood/ui_app/leftovers.py
++++ b/blood/ui_app/leftovers.py
+@@ -7,7 +7,7 @@ Opens a copy of the walk's vault with its picture, looks at a login in every way
+ and searches the whole process: once held open, to show that the search finds, and once after Lock. The script that works
+ the app never has the password in it. Prints counts and places, never what lies there. Ends with 1 if a secret is
+ still there after Lock."""
+-import os, re, shutil, signal, subprocess, sys, tempfile, time
++import json, os, re, shutil, signal, subprocess, sys, tempfile, time
+ from pathlib import Path
+ 
+ app, base = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve() / "wrong"
+@@ -21,7 +21,13 @@ SAVED = "openentry\tamber.example\npress\tEdit\ntype\t#1\tbob\npress\tSave\nnav\
+ # Written so that neither this file nor the search has them in one piece.
+ FIND = {"password": "Test-1!" + "amber lamp", "password, 8 bytes of it": "1!am" + "ber ", "notes": "first " + "note é ✓", "username": "ada@" + "mail.example",
+         "card number": "41111111" + "11111111", "key's passphrase": "plum-gate" + "-lantern 9",
+-        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line"}
++        "key": "made up key " + "of no use", "one-time code's secret": "JBSWY3DPEHPK3PXP" + "JBSWY3DPEHPK3PXP", "its bytes": "Hello!\xde\xad\xbe\xef" + "Hello!", "a note's text": "slow heron " + "over the weir 58", "file name": "quiet-" + "ledger.txt", "file": "nobody reads " + "this line",
++        "browser's password": "Sent-2? wicker " + "boat 71", "browser's setup key": "KRSXG5CTMVRX" + "EZLUKRSXG5CTMVRXEZLU"}
++# What the browser's extension asks, each in a file beside the vault: the step has only the file's name.
++ASKS = {"query": {"type": "query", "host": "amber.example"}, "find": {"type": "find", "query": "amber"},
++        "save": {"type": "save", "host": "birch.example", "username": "kim", "password": FIND["browser's password"], "url": "https://birch.example/new"},
++        "edit": {"type": "edit", "host": "amber.example", "username": FIND["username"], "new_username": FIND["username"], "password": FIND["browser's password"]},
++        "code": {"type": "add-code", "host": "amber.example", "username": FIND["username"], "text": "otpauth://totp/a?secret=" + FIND["browser's setup key"]}}
+ 
+ def places(pid):
+     out = {k: [] for k in FIND}
+@@ -42,6 +48,7 @@ def run(name, script):
+     with tempfile.TemporaryDirectory(prefix="leftovers") as t:
+         at = Path(t) / "v"; shutil.copytree(made, at)
+         (Path(t) / "s.txt").write_text(script)
++        for k, v in ASKS.items(): (at / f"{k}.json").write_text(json.dumps(v))
+         p = subprocess.Popen([app, "walk", at, Path(t) / "s.txt"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+         end = time.time() + 60
+         while not (at / "held").exists():
+@@ -71,20 +78,26 @@ first.write_text(OPEN + f"nav\tadd\ntype\t#0\twww.amber.example\ntype\t#1\t{FIND
+ well("the login", subprocess.run([app, "walk", made, first], stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout)
+ 
+ VERBOSE = len(sys.argv) > 3
++def ask(*names): return "".join(f"browser\t{n}.json\n" for n in names)
+ COPY = "press\tCopy password\n"
+-missed = [k for k, v in run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\nhold\t4\nend\n").items() if not v and k != "its bytes"]  # decoded for each code, and never kept
++HOLD = "hold\t4\nend\n"
++once = [run("open", OPEN + LOOK % COPY + "press\tFiles\npress\tquiet-ledger\nsleep\t1\n" + HOLD), run("open, and the browser asked", OPEN + ask("code", "edit") + HOLD)]
++missed = [k for k in FIND if not any(f[k] for f in once) and k != "its bytes"]  # decoded for each code, and never kept
+ if missed: sys.exit("the search does not find what is there: " + ", ".join(missed))
+ bad = 0
+ # The note is written in again, and stands under a sheet when it locks.
+ NOTE = "press\tFiles\npress\tslow heron\nsleep\t1\nread\npress\tLink\nsleep\t1\nread\n"
+-for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED)]:
+-    f = run(name, OPEN + what + ("lock\n" if what == NOTE else "press\tLock\n") + "wait\tlocked\t5\nhold\t4\nend\n")
++for name, what in [("locked, only opened", ""), ("locked, a note under a sheet", NOTE), ("locked, page, Reveal, form", LOOK % ""), ("locked, and copied", LOOK % COPY), ("locked, a login saved again", SAVED + "sleep\t1\nopenentry\tamber.example\nnav\tback\n"), ("locked right after Save", SAVED),
++                   ("locked, after what the browser asked", ask("query", "find", "code", "save", "edit"))] + [(f"locked, then the browser's {n}", (n,)) for n in ASKS]:
++    after, what = (ask(*what), "") if isinstance(what, tuple) else ("", what)
++    f = run(name, OPEN + what + ("lock\n" if what == NOTE or "browser" in what else "press\tLock\n") + "wait\tlocked\t5\n" + after + HOLD)
+     for k, v in f.items() if VERBOSE else []:
+         for where, at in v: print(f"    {k}: {where} {at:x}")
+     # A user name and a file's name are short, and Blood keeps a text of up to 23 bytes in its struct: each move of an entry
+     # leaves one, on a stack or in a list that grew, which nobody can wipe. The core gives a password a block of its own for
+     # that (`In.secret`), and no name. A few are such; the toolkit's frames, before `forget_drawn`, were 16 to 19.
+-    left = [k for k in f if len(f[k]) > (6 if k in ("username", "file name") else 0)]
++    # What the browser asks of a locked app ends there: no later work covers it, and as many as 20 were counted.
++    left = [k for k in f if len(f[k]) > ((24 if after else 6) if k in ("username", "file name") else 0)]
+     known = [f"{k} {len(f[k])}" for k in ("username", "file name") if f[k] and k not in left]
+     if known: print("  KNOWN, open: " + ", ".join(known) + " (short texts, the core's to mend)")
+     if left: bad = 1; print("  STILL THERE: " + ", ".join(left))
+diff --git a/blood/ui_app/screens/add_code.blood b/blood/ui_app/screens/add_code.blood
+index 7afadee4..403d24b5 100644
+--- a/blood/ui_app/screens/add_code.blood
++++ b/blood/ui_app/screens/add_code.blood
+@@ -42,13 +42,13 @@ fn drop_code(mut c: Option<vault.entry.Totp>) { if move std.mem.replace(mut c, .
+ /// `addCode`: on that login, in place of any code it had. Refused, the sheet stays with the code.
+ fn link_to(mut s: App, id: str) {
+     let .Some(i) = s.entry(id) else { return }
+-    let e = s.open.contents.entries[i].clone()
++    let e = s.open.contents.entries[i].twin()
+     defer app.session.wipe_entry(mut e)
+     if e.deleted || e.file.is_some() || e.item.is_some() { return }
+     let .Some(t) = s.items.link else { return }
+     if std.mem.replace(mut e.totp, .Some(t.clone())) is .Some(old) { let x = old; std.text.zeroize(mut x.secret) }
+     s.error = ""
+-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
++    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
+ }
+ 
+ /// "New login with this code": the login's form, with what the link says.
+diff --git a/blood/ui_app/screens/b_model.blood b/blood/ui_app/screens/b_model.blood
+index 5b9dba08..f555b48d 100644
+--- a/blood/ui_app/screens/b_model.blood
++++ b/blood/ui_app/screens/b_model.blood
+@@ -462,11 +462,23 @@ pub fn head_of(data: [u8]) -> str {
+     let part = data[0..std.num.min(data.len(), PEEK_BYTES)]
+     let t = std.text.from_utf8_lossy(part)
+     let lines = t.split("\n")
+-    let shown = ""
+-    for i in 0..std.num.min(lines.len(), PEEK_LINES) { if i > 0 { shown.push("\n") }; shown.push(without_return(lines[i])) }
+-    let end = shown.trim_end()
+-    if end.trim().is_empty() { return "" }
+-    if lines.len() > PEEK_LINES || data.len() > PEEK_BYTES { "$end\n…" } else { end }
++    // Room for all, and what it is made of wiped: it is a file of the vault.
++    let shown = std.text.with_capacity(t.len() + 8)
++    defer std.text.zeroize(mut shown)
++    for i in 0..std.num.min(lines.len(), PEEK_LINES) { if i > 0 { shown.push("\n") }; let n = lines[i].len(); shown.push(lines[i][0..if n > 0 && lines[i].byte(n - 1) == '\r' { n - 1 } else { n }]) }
++    let more = lines.len() > PEEK_LINES || data.len() > PEEK_BYTES
++    std.text.zeroize(mut t)
++    for l in mut lines { std.text.zeroize(mut l) }
++    // What `sites.trim` lends, and the space before it.
++    let v: view str = sites.trim(shown)
++    if v.is_empty() { return "" }
++    let at: u64 = 0
++    while at < shown.len() { let d = std.text.decode_char(shown, at); if !sites.is_space(d.c) { break }; at += d.len }
++    let to = at + v.len()
++    let out = std.text.with_capacity(to + 8)
++    out.push(shown[0..to])
++    if more { out.push("\n…") }
++    out
+ }
+ 
+ /// The middle of a picture, as wide to its height as `a` to `b`: its size and its pixels (`scaledToFill`).
+diff --git a/blood/ui_app/screens/d_bots.blood b/blood/ui_app/screens/d_bots.blood
+index 95b991bc..b09daeab 100644
+--- a/blood/ui_app/screens/d_bots.blood
++++ b/blood/ui_app/screens/d_bots.blood
+@@ -95,7 +95,7 @@ pub fn bot_code(s: app.App, member: str, host: str, username: str) -> Option<u64
+     for i in 0..s.open.contents.entries.len() {
+         let e = s.open.contents.entries[i]
+         if e.deleted || e.retired_at != 0 || e.host != host || e.username != username { continue }
+-        let t = e.totp ?? continue
++        let .Some(t) = e.totp else { continue }
+         if t.piece != 0 || t.fixed { continue }
+         if s.system.bots.model.changing(member, e.id, s.now) { return .Some(i) }
+     }
+diff --git a/blood/ui_app/screens/d_browser.blood b/blood/ui_app/screens/d_browser.blood
+index 6e94bce5..ec605c1f 100644
+--- a/blood/ui_app/screens/d_browser.blood
++++ b/blood/ui_app/screens/d_browser.blood
+@@ -212,7 +212,10 @@ fn site_of_page(host: str) -> Option<str> {
+ fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> needs { app.device.Pictures } {
+     let typed = text(m, "text")
+     defer std.text.zeroize(mut typed)
+-    let t = typed.trim()
++    // Not `typed.trim()`: that makes a copy, which nobody wipes. This one lends.
++    let v: view str = sites.trim(typed)
++    let t = vault.text.own(v)
++    defer std.text.zeroize(mut t)
+     if !t.is_empty() { return code_of(t, host) }
+     let images = m.get("images")?
+     if !images.is_array() { return .None }
+@@ -223,8 +226,10 @@ fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> ne
+         n += 1
+         let b = x.own() ?? continue
+         let image = try { std.enc.base64_decode_vec(b, .Standard)? } catch { std.Malformed { .. } => continue }
++        defer image.zeroize()
+         if image.len() > MOST_IMAGE { continue }
+         let s = app.device.Pictures.code_in(image) ?? continue
++        defer std.text.zeroize(mut s)
+         if begins_otpauth(s) { if parsed(s) is .Some(c) { return .Some(c) } }
+     }
+     .None
+@@ -242,7 +247,8 @@ fn parsed(address: str) -> Option<vault.entry.Totp> {
+ /// `SetupCode.parse`.
+ fn code_of(t: str, host: str) -> Option<vault.entry.Totp> {
+     if begins_otpauth(t) { return parsed(t) }
+-    let key = ""
++    // Room for all of it: a text that grows leaves its old block as it was.
++    let key = std.text.with_capacity(t.len() + 1)
+     defer std.text.zeroize(mut key)
+     let i: u64 = 0
+     while i < t.len() {
+@@ -493,7 +499,7 @@ pub fn cards_of(all: [vault.entry.Entry], w: app.words.Words) -> Vec<Card> {
+     let out: Vec<Card> = []
+     for e in all {
+         if e.deleted { continue }
+-        let it = e.item ?? continue
++        let .Some(it) = e.item else { continue }
+         if it.kind != item.CARD { continue }
+         let typed = it.fields.get_cloned("number") ?? ""
+         let number = sites_digits(typed)
+diff --git a/blood/ui_app/screens/d_note.blood b/blood/ui_app/screens/d_note.blood
+index d6260380..092aef6c 100644
+--- a/blood/ui_app/screens/d_note.blood
++++ b/blood/ui_app/screens/d_note.blood
+@@ -201,7 +201,7 @@ fn note_changed(mut s: App, mut c: ui.Cmds<Msg>) {
+ 
+ // ---------------------------------------------------------------- saving
+ 
+-fn no_words(t: str) -> bool { t.trim().is_empty() }
++fn no_words(t: str) -> bool { sites.trim(t).is_empty() }
+ 
+ /// Typing has stopped (`commit`).
+ fn keep_note(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+@@ -244,7 +244,7 @@ fn note_entry(mut s: App, mut n: Note) -> Option<vault.entry.Entry> needs { key_
+     let title = app.note_text.title(t)
+     if s.entry(n.id) is .Some(i) {
+         // `Items.edited`: what a note has not goes.
+-        let x = s.open.contents.entries[i].clone()
++        let x = s.open.contents.entries[i].twin()
+         x.updated_at = std.num.max(s.now, x.updated_at + 1)
+         if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; j.title = title; x.item = .Some(j) }
+         std.text.zeroize(mut x.notes)
+diff --git a/blood/ui_app/screens/d_ssh.blood b/blood/ui_app/screens/d_ssh.blood
+index f2a85b5d..c1a4b51b 100644
+--- a/blood/ui_app/screens/d_ssh.blood
++++ b/blood/ui_app/screens/d_ssh.blood
+@@ -419,7 +419,7 @@ fn form_signer(s: app.App) -> str {
+     if kind != item.SSH { return "" }
+     if s.system.ssh.made is .Some(m) { return m.signer.clone() }
+     let i = s.entry(id) ?? { return "" }
+-    let it = s.open.contents.entries[i].item ?? { return "" }
++    let .Some(it) = s.open.contents.entries[i].item else { return "" }
+     it.fields.get_cloned(sshroot.ssh.SIGNER) ?? ""
+ }
+ pub fn ssh_signs(s: app.App) -> bool { !form_signer(s).is_empty() }
+diff --git a/blood/ui_app/screens/d_work.blood b/blood/ui_app/screens/d_work.blood
+index 4679a357..47b3e88e 100644
+--- a/blood/ui_app/screens/d_work.blood
++++ b/blood/ui_app/screens/d_work.blood
+@@ -107,8 +107,11 @@ fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares
+             return
+         }
+     }
+-    s.system.looking = h.n
+-    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone(), put: h.look.put.clone() }, now: s.now } })
++    let (n, what, query, reason) = (h.n, h.look.what, h.look.query.clone(), h.look.reason.clone())
++    s.system.looking = n
++    // What is to be saved goes with the job, which wipes it: no second one stays here.
++    let put = std.mem.replace(mut s.system.held[0].look.put, .None)
++    let _ = s.start(.App, .System { job: .Look { n, look: app.browse.Look { what, query, reason, put }, now: s.now } })
+ }
+ 
+ /// `Sites.lookupHost`.
+@@ -144,7 +147,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
+             if password.is_empty() { return .Err(fail_with("Not a site")) }
+             let h = site(host) ?? { return .Err(fail_with("Not a site")) }
+             // The page it was saved on is the login's Site, as the Add form has it.
+-            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: password.clone() })) }
++            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: vault.text.own(password) })) }
+             .Ok(ask(s.words.with("Save {0}", [h])))
+         }
+         .Edit { host, before, username, password, site: to } => {
+@@ -157,7 +160,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
+             if !open {
+                 let h = site(at) ?? { return .Err(fail_with("Not a site")) }
+                 if password.is_empty() { return .Err(fail_with("Not a site")) }
+-                return .Ok(putting(s.words.with("Save {0}", [h]), .Edit { site: at, before: before.clone(), username: username.clone(), password: password.clone() }))
++                return .Ok(putting(s.words.with("Save {0}", [h]), .Edit { site: at, before: before.clone(), username: username.clone(), password: vault.text.own(password) }))
+             }
+             if app.browser.logins_on(at, .Some(before.clone()), s.open.contents.entries).is_empty() { return .Err(fail_with("This login is no longer in the vault.")) }
+             .Ok(ask(s.words.with("Save {0}", [site(at) ?? at.clone()])))
+@@ -292,14 +295,14 @@ fn settled(mut s: app.App, n: u64, w: app.browser.Want, mut seen: app.browse.See
+             let from = home(s, host, before)
+             let e = one_on(s, from, before) ?? { return fail_with("This login is no longer in the vault.") }
+             defer e.wipe()
+-            let x = e.clone()
++            let x = e.twin()
+             defer x.wipe()
+             if !to.is_empty() { if app.browser.moved(to, from) is .Some(m) { x.host = m } }
+             // The page stays when it is still one of the login's site.
+             x.login_url = if e.login_url is .Some(u) { login_page.normalize_login_url(u, x.host) } else { Option<str>.None }
+             x.username = username.trim().clone()
+             std.text.zeroize(mut x.password)
+-            x.password = password.clone()
++            x.password = vault.text.own(password)
+             let y = with_history(e, x, s.now)?
+             defer y.wipe()
+             keep(mut s, n, y, false)
+@@ -345,7 +348,7 @@ pub struct Telling { n: u64, id: str, opens: bool, reply: std.bytes.Bytes }
+ /// `e` into the vault, beside the window. `opens`: the app shows the login.
+ fn keep(mut s: app.App, n: u64, e: vault.entry.Entry, opens: bool) {
+     s.system.telling.push(Telling { n, id: e.id.clone(), opens, reply: std.bytes.Bytes.new() })
+-    s.change_one(e.clone(), .Told { n })
++    s.change_one(e.twin(), .Told { n })
+ }
+ 
+ fn telling_at(s: app.App, n: u64) -> Option<u64> { for i in 0..s.system.telling.len() { if s.system.telling[i].n == n { return .Some(i) } }; .None }
+@@ -391,7 +394,7 @@ fn used(mut s: app.App, n: u64, host: str, username: str, on: str) needs { app.d
+     if page is .Some(p) {
+         for id in ids {
+             let i = s.open.at(id) ?? continue
+-            let e = s.open.contents.entries[i].clone()
++            let e = s.open.contents.entries[i].twin()
+             let with = e.alt_hosts.clone()
+             with.push(p.clone())
+             let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(e.host, with) }
+diff --git a/blood/ui_app/screens/files.blood b/blood/ui_app/screens/files.blood
+index b1ed71fa..8160742d 100644
+--- a/blood/ui_app/screens/files.blood
++++ b/blood/ui_app/screens/files.blood
+@@ -138,7 +138,7 @@ fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" }
+ 
+ fn edit_file(mut s: App) {
+     let .Some(i) = s.file_page() else { return }
+-    let e = s.open.contents.entries[i].clone()
++    let e = s.open.contents.entries[i].twin()
+     defer app.session.wipe_entry(mut e)
+     let .Some(f) = e.file else { return }
+     s.close_form()
+@@ -159,7 +159,7 @@ fn save_file(mut s: App, id: str) {
+ /// `VaultFiles.edited`: the label and the notes, nothing else.
+ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+     let .Some(i) = s.entry(id) else { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+-    let e = s.open.contents.entries[i].clone()
++    let e = s.open.contents.entries[i].twin()
+     defer app.session.wipe_entry(mut e)
+     let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
+     let g = f
+@@ -171,7 +171,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
+     e.file = .Some(g)
+     std.text.zeroize(mut e.notes)
+     e.notes = s.typed[NOTES].text()
+-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
++    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
+ }
+ 
+ /// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
+@@ -184,7 +184,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
+         // Closed meanwhile: it is as if nothing was picked.
+         if !s.waits_for_file() { let d = move data; d.zeroize(); app.blobs.remove(blob_id); return }
+         s.items.draft = move data
+-        s.keep_locked(e.clone(), [])
++        s.keep_locked(e.twin(), [])
+         return
+     }
+     try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
+@@ -193,7 +193,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
+     let here = s.waits_for_file()
+     file_back(mut s, move data)
+     let id = e.id.clone()
+-    s.change([e.clone()], if here { .Form { turn: s.items.scan_turn, id, opens: true } } else { .Nothing })
++    s.change([e.twin()], if here { .Form { turn: s.items.scan_turn, id, opens: true } } else { .Nothing })
+ }
+ 
+ /// The form of the file that a job had: open, and nothing else picked since.
+diff --git a/blood/ui_app/screens/held.blood b/blood/ui_app/screens/held.blood
+index 82fabbc1..f45c74b8 100644
+--- a/blood/ui_app/screens/held.blood
++++ b/blood/ui_app/screens/held.blood
+@@ -89,7 +89,7 @@ fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
+         let out: Vec<str> = [s.t("Shared note edited")]
+         let (was, notes) = if now is .Some(i) { let e = s.open.contents.entries[i]; (if e.item is .Some(it) { it.title.clone() } else { "" }, e.notes == p.notes) } else { ("", false) }
+         if p.changes.contains("title") && (now.is_none() || was != title) { out.push(s.words.with("Title: {0}", [if title.is_empty() { s.t("(none)") } else { title.clone() }])) }
+-        if p.changes.contains("notes") && !notes { out.push(if p.notes.trim().is_empty() { s.t("Text removed") } else { held_text(s, "Text: {0}", p.notes) }) }
++        if p.changes.contains("notes") && !notes { out.push(if sites.trim(p.notes).is_empty() { s.t("Text removed") } else { held_text(s, "Text: {0}", p.notes) }) }
+         return out
+     }
+     if p.retire { return [p.username.clone(), s.t("Asked to retire: no longer used")] }
+diff --git a/blood/ui_app/screens/import_codes.blood b/blood/ui_app/screens/import_codes.blood
+index 61badc5a..bfdd2470 100644
+--- a/blood/ui_app/screens/import_codes.blood
++++ b/blood/ui_app/screens/import_codes.blood
+@@ -155,7 +155,7 @@ fn save_codes(mut s: App, turn: u64, save: bool, move plan: Vec<Place>, fault: O
+             let twice = false
+             for e in all { if e.id == to { twice = true } }
+             if !twice {
+-                let e = s.open.contents.entries[k].clone()
++                let e = s.open.contents.entries[k].twin()
+                 e.updated_at = std.num.max(s.now, e.updated_at + 1)
+                 e.totp = .Some(code.clone())
+                 all.push(move e)
+diff --git a/blood/ui_app/screens/items.blood b/blood/ui_app/screens/items.blood
+index 5d5d66a1..51f4dab5 100644
+--- a/blood/ui_app/screens/items.blood
++++ b/blood/ui_app/screens/items.blood
+@@ -39,7 +39,7 @@ fn draw_item(s: App, mut v: ui.View<Msg>, e: vault.entry.Entry, it: vault.entry.
+         }
+         if known is .Some(k) {
+             let some = false
+-            for f in k.fields { if it.fields.get_cloned(f.key).is_some() { some = true } }
++            for f in k.fields { if it.fields.contains(f.key) { some = true } }
+             if some {
+                 titled(mut v, "kind", "", app.system.ssh_says(s, it), c) { mut v =>
+                     for f in k.fields {
+diff --git a/blood/ui_app/state.blood b/blood/ui_app/state.blood
+index 62cfd953..33173354 100644
+--- a/blood/ui_app/state.blood
++++ b/blood/ui_app/state.blood
+@@ -836,7 +836,7 @@ pub fn App.can_save(s: App) -> bool {
+ /// Every entry's own field by the name the detail gives it. The caller wipes it.
+ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
+     if key == "username" { return e.username.clone() }
+-    if key == "password" { return e.password.clone() }
++    if key == "password" { return vault.text.own(e.password) }
+     if key == "site" { return e.host.clone() }
+     if key == "code" {
+         let .Some(t) = e.totp else { return "" }
+@@ -844,7 +844,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
+     }
+     if key.starts_with("past:") {
+         let n = std.num.parse_u64(key[5..]) ?? 0
+-        return if n < e.password_history.len() { e.password_history[n].password.clone() } else { "" }
++        return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
+     }
+     if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
+     ""
+@@ -1245,15 +1245,19 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
+ /// Edit, of the page's entry.
+ fn edit(mut s: App) {
+     let .Some(i) = s.page_entry() else { return }
+-    let e = s.open.contents.entries[i].clone()
++    let e = s.open.contents.entries[i].twin()
++    // In a function of its own: what it holds of `e` is let go before `e` is wiped, or the wipe has a copy made and wipes that.
+     defer e.wipe()
++    fill_form(mut s, e)
++}
++fn fill_form(mut s: App, e: vault.entry.Entry) {
+     s.close_form()
+     // What a field cannot hold it holds whole, unedited (`Typed.set`).
+     let _ = s.typed[NOTES].set(e.notes)
+     if e.item is .Some(it) {
+         let kinds = item.KINDS
+         if item.kind(kinds, it.kind) is .Some(k) {
+-            for f in 0..k.fields.len() { if ITEM + f < TYPED { let _ = s.typed[ITEM + f].set(it.fields.get_cloned(k.fields[f].key) ?? "") } }
++            for f in 0..k.fields.len() { if ITEM + f < TYPED { let x = it.fields.get_cloned(k.fields[f].key) ?? ""; let _ = s.typed[ITEM + f].set(x); std.text.zeroize(mut x) } }
+         }
+         s.fields[SITE].set(it.title)
+         s.sheet = .Item { id: e.id.clone(), kind: it.kind.clone() }
+diff --git a/blood/ui_app/walk.blood b/blood/ui_app/walk.blood
+index eaff1ffb..dba376af 100644
+--- a/blood/ui_app/walk.blood
++++ b/blood/ui_app/walk.blood
+@@ -308,6 +308,23 @@ fn Walk.run_line(mut w: Walk, raw: str) -> (bool, str) needs { app.device.Disk,
+             w.settle()
+             (done.is_empty(), if done.is_empty() { "${all.len()} logins" } else { done })
+         }
++        // browser FILE: one request of the browser's extension, by the helpers' door. Asked and answered as it is there; the reply itself is not said.
++        "browser" => {
++            let b = try { std.sys.Fs.read("${w.dir}/${last(part(a, 1))}")? } catch { _ => return (false, "no file") }
++            let d = app.doors.desk()
++            let there = app.system.open_front(mut w.s, d)
++            let n = app.doors.lay(d, .Browser, true, std.bytes.Bytes.from_vec(b))
++            let r: Option<std.bytes.Bytes> = .None
++            for _ in 0..64 { app.work(mut w.s); w.settle(); r = app.doors.answer_of(d, n); if r.is_some() { break } }
++            app.system.close_front(mut w.s)
++            app.doors.end(move d)
++            let .Some(x) = move r else { return (false, if there { "no answer" } else { "no door" }) }
++            let reply = x
++            defer reply.zeroize()
++            // A refusal has no secret in it.
++            let ok = reply.view_of().starts_with(std.bytes.of_str("{\"ok\":true"))
++            (ok, if ok { "answered" } else { std.text.from_utf8_lossy(reply) })
++        }
+         // addmany COUNT PREFIX: one save of that many made logins.
+         "addmany" => {
+             let all: Vec<vault.entry.Entry> = []
+diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
+index a1ff7d69..a1f3821d 100644
+--- a/blood/ui_app/work.blood
++++ b/blood/ui_app/work.blood
+@@ -272,10 +272,10 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
+         .SaveItem => save_item(mut s)?,
+         .Retire { id, on } => {
+             let .Some(i) = s.entry(id) else { return }
+-            let e = s.open.contents.entries[i].clone()
++            let e = s.open.contents.entries[i].twin()
+             defer e.wipe()
+             e.retired_at = if on { s.now } else { 0 }
+-            s.change_one(e.clone(), .Nothing)
++            s.change_one(e.twin(), .Nothing)
+         }
+         .Decoy { id, on } => {
+             let .Some(i) = s.entry(id) else { return }
+@@ -466,9 +466,9 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
+     defer e.wipe()
+     if s.entry(id) is .Some(i) {
+         // An edit keeps the id, the dates and what the form does not show.
+-        let before = s.open.contents.entries[i].clone()
++        let before = s.open.contents.entries[i].twin()
+         defer before.wipe()
+-        e = before.clone()
++        e = before.twin()
+         // And what was not touched, byte for byte.
+         if !s.untouched(SITE, stored_page(before) ?? before.host) {
+             e.host = std.text.from_utf8_slice(app.call.plain(1024, |mut out| mac.files.vb_mac_site_clean(site, mut out))?) ?? ""
+@@ -476,11 +476,11 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
+         }
+         if !s.untouched(USER, before.username) { std.text.zeroize(mut e.username); e.username = user.trim().clone() }
+         std.text.zeroize(mut e.password)
+-        e.password = password.clone()
++        e.password = vault.text.own(password)
+         std.text.zeroize(mut e.notes)
+-        e.notes = notes.clone()
++        e.notes = vault.text.own(notes)
+         e.quick = s.quick
+-        e.totp = s.totp.clone()
++        if std.mem.replace(mut e.totp, s.totp.clone()) is .Some(t) { let x = t; std.text.zeroize(mut x.secret) }
+         if e.host != before.host || !s.untouched(ALTERNATE, std.text.join(before.alt_hosts, ", ")) { e.alt_hosts = alternates(s.fields[ALTERNATE].value, e.host) }
+         let (a, b) = (app.session.frame(before), app.session.frame(e))
+         defer a.zeroize()
+@@ -504,7 +504,7 @@ fn save_login(mut s: App) needs { app.device.Disk, key_shares.Vc, std.sys.Random
+     e.label = s.label.clone()
+     e.second_factor = s.factor_now(e.second_factor)
+     let at = e.id.clone()
+-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: at, opens: false })
++    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: at, opens: false })
+ }
+ 
+ /// The full login address when there is one: Site is where the login is.
+diff --git a/blood/ui_app/work_items.blood b/blood/ui_app/work_items.blood
+index 16c77b7d..ce607894 100644
+--- a/blood/ui_app/work_items.blood
++++ b/blood/ui_app/work_items.blood
+@@ -102,7 +102,7 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
+     }
+     let e = vault.entry.Entry {}
+     defer app.session.wipe_entry(mut e)
+-    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].clone() }
++    if s.entry(id) is .Some(i) { e = s.open.contents.entries[i].twin() }
+     else {
+         if !id.is_empty() { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
+         e.id = new_id()?
+@@ -114,21 +114,25 @@ fn save_item(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.ca
+     for f in 0..k.fields.len() {
+         if ITEM + f >= TYPED { break }
+         let v = s.typed[ITEM + f].text()
+-        if v.is_empty() { let _ = it.fields.remove(k.fields[f].key) } else { it.fields.insert(k.fields[f].key.clone(), v) }
++        let old = it.fields.remove(k.fields[f].key)
++        if move old is .Some(o) { let x = o; std.text.zeroize(mut x) }
++        if !v.is_empty() { it.fields.insert(k.fields[f].key.clone(), v) }
+     }
+     if !k.types.is_empty() { it.fields.insert("type", s.items.kind_type.clone()) }
+     // The network of a card is told by its number, unless it was chosen.
+     if kind == item.CARD && it.fields.get_cloned("network").is_none() {
+-        if item.card_network(it.fields.get_cloned("number") ?? "") is .Some(n) { it.fields.insert("network", n) }
++        let number = it.fields.get_cloned("number") ?? ""
++        defer std.text.zeroize(mut number)
++        if item.card_network(number) is .Some(n) { it.fields.insert("network", n) }
+     }
+     app.system.ssh_saves(mut s, mut it)
+     e.item = .Some(it)
+     std.text.zeroize(mut e.notes)
+     e.notes = s.typed[NOTES].text()
+-    if !s.open.there() { s.keep_locked(e.clone(), std.mem.replace(mut s.items.sealed, [])); return }
++    if !s.open.there() { s.keep_locked(e.twin(), std.mem.replace(mut s.items.sealed, [])); return }
+     // After Save the list shows the item and opens its detail.
+     let then: Then = .Form { turn: s.items.scan_turn, id: e.id.clone(), opens: true }
+-    if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { s.change_one(e.clone(), move then) } else { save_with_photos(mut s, e.clone(), move then)? }
++    if s.items.sealed.is_empty() && s.items.photos_gone.is_empty() { s.change_one(e.twin(), move then) } else { save_with_photos(mut s, e.twin(), move then)? }
+ }
+ 
+ /// The Edit of a note that somebody shared (`editSharedNoteLocked`): the note as edited goes to them, by its id, with what changed.
+@@ -143,7 +147,7 @@ fn send_note(mut s: App) needs { key_shares.Vc } fails { app.call.Fault } {
+     // Nothing changed: the form is done with.
+     if changes.is_empty() { s.close_form(); return }
+     let it = vault.entry.Item { kind: item.NOTE, title, fields: std.BTreeMap.new(), folder: "" }
+-    let e = vault.entry.Entry { id: new_id()?, item: .Some(it), notes: notes.clone(), created_at: s.now, updated_at: s.now, edit_of: .Some(f.id.clone()), changes }
++    let e = vault.entry.Entry { id: new_id()?, item: .Some(it), notes: vault.text.own(notes), created_at: s.now, updated_at: s.now, edit_of: .Some(f.id.clone()), changes }
+     s.keep_locked(move e, [])
+ }
+ 
+@@ -280,7 +284,7 @@ fn folder_of(e: vault.entry.Entry) -> Option<str> {
+ 
+ /// `FileTree.placed`, as a change made now. The caller wipes it.
+ fn placed(e: vault.entry.Entry, folder: str, now: u64) -> vault.entry.Entry {
+-    let x = e.clone()
++    let x = e.twin()
+     x.updated_at = std.num.max(now, e.updated_at + 1)
+     if std.mem.replace(mut x.file, .None) is .Some(f) { let g = f; g.folder = folder.clone(); x.file = .Some(g) }
+     else if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; if j.kind == item.NOTE { j.folder = folder.clone() }; x.item = .Some(j) }
+@@ -305,10 +309,10 @@ fn named(inside: str, name: str, taken: [str], same: Option<str>) -> Option<str>
+ 
+ fn retire(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+     let .Some(i) = s.entry(id) else { return }
+-    let e = s.open.contents.entries[i].clone()
++    let e = s.open.contents.entries[i].twin()
+     defer app.session.wipe_entry(mut e)
+     e.retired_at = s.now
+-    s.change_one(e.clone(), .Nothing)
++    s.change_one(e.twin(), .Nothing)
+ }
+ 
+ /// Where Open site and Change password on site go (`openSiteUrl`); none for a login with no site.
+diff --git a/mac/blood-ffi/imports.blood b/mac/blood-ffi/imports.blood
+index 2a9a7bdd..b91b12c0 100644
+--- a/mac/blood-ffi/imports.blood
++++ b/mac/blood-ffi/imports.blood
+@@ -370,7 +370,7 @@ pub fn vb_mac_import_not_in(existing: [u8], fresh: [u8], mut out: [u8]) -> i32 {
+ /// `new_login`: the code is a frame, as `Entry.totp`.
+ @export("vb_mac_new_login")
+ pub fn vb_mac_new_login(site: [u8], username: [u8], password: [u8], notes: [u8], quick: u64, code: [u8], page: [u8], now: u64, mut out: [u8]) -> i32 {
+-    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), text(password), text(notes), text(page)) else { return NONE }
++    let (.Some(s), .Some(u), .Some(p), .Some(m), .Some(a)) = (text(site), text(username), vault.text.of_bytes(password), vault.text.of_bytes(notes), text(page)) else { return NONE }
+     let e = vault.entry.Entry {}
+     e.password = p
+     e.notes = m
