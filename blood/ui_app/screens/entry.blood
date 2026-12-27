@@ -215,13 +215,14 @@ const ROUND: f32 = 26.0
 const SHEET: f32 = 470.0
 const SHEET_TOP: f32 = 47.5
 const SHEET_END: f32 = 65.0
-fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0)) }
+/// The Swift app's is a window of its own, and 10 wider than the narrowest one it hangs on; here it ends with that.
+fn App.sheet_wide(s: App) -> f32 { std.num.min(SHEET, std.num.max(s.w, 200.0)) }
 
 /// What lies over the window and dims it, with `body` in the middle: a sheet, an alert.
 @inline
 fn over_all(mut v: ui.View<Msg>, body: |mut ui.View<Msg>| -> ()) {
     let dim = v.style(ui.Style { overlay: true, blocks_input: true, bg: .Some(ui.Color.from_rgb(0, 0.35)) })
-    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 8.0) { mut v => body(mut v) } }
+    v.stack("sheet", ui.Box { style: dim, w: .Fill, h: .Fill }) { mut v => scroll_middle(mut v, "in", 0.0, 0.0) { mut v => body(mut v) } }
 }
 
 /// A sheet as macOS has it: 470 wide, a bar with the title, what is in it, which scrolls, and a bar with the buttons at its
@@ -272,7 +273,7 @@ fn sheet_end(mut v: ui.View<Msg>, c: app.look.Ink, buttons: |mut ui.View<Msg>| -
 
 /// The one field a question has: white, with what is wanted in it.
 fn word_field(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
-    let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
+    let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(6.0, 4.0), radius: 6.0, bg: .Some(if s.dark { c.high } else { ui.Color.from_rgb(0xFFFFFF, 1.0) }), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: app.look.font(app.look.BODY, ui.FACE_REGULAR) })
     v.text_field("f$WORD", hint, s.fields[WORD], ui.FieldSpec { style: st, h: .Fixed { pt: 24.0 } }) { move change => .Edit { at: WORD, change: move change } }
 }
 

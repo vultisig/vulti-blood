@@ -141,7 +141,7 @@ test "a form is a sheet, 470 wide with a bar over and under it; a question is 26
                     w.s.sheet = sheet.clone()
                     w.draw()
                     let panel = at(w, ["sheet", "in", "mid", "panel"])
-                    let wide = std.num.min(470.0, across - 16.0)
+                    let wide = std.num.min(470.0, across)
                     assert near(panel.w, wide) && near(panel.h, std.num.min(tall, high - 16.0)) && near(panel.x, (across - wide) / 2.0)
                     let (top, rows, end) = (at(w, ["sheet", "in", "mid", "panel", "top"]), at(w, ["sheet", "in", "mid", "panel", w.s.rows_key()]), at(w, ["sheet", "in", "mid", "panel", "end"]))
                     assert near(top.h, 47.5) && near(rows.y, panel.y + 47.5) && near(end.h, 64.0) && near(end.y + end.h, panel.y + panel.h) && near(rows.y + rows.h + 1.0, end.y)

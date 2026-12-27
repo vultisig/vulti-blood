@@ -55,7 +55,7 @@ fn typed_field(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, sig
         if s.secure_now(at) && masks && !lines {
             if t.cell is .Some(cell) {
                 // The system's own caret in a secure field is its blue, in the light and in the dark.
-                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
+                let inner = v.style(ui.Style { caret_ink: .Some(if t.shown || at == KEY { c.primary } else { app.look.system_blue() }), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if t.count() == 0 { if page { app.look.prompt_ink(c) } else { c.dim } } else { c.word }), font: app.look.font(pt, ui.FACE_REGULAR), text_align: if page { .None } else { .Some(.Right) } })
                 v.secret_field("in", if page { prompt } else { hint }, cell, t.shown || at == KEY, ui.FieldSpec { style: inner, h: .Fixed { pt: app.look.line_of(pt) } }) { move change => .Secret { at, change: move change } }
                 if !page { v.describe_name(prompt) }
                 // Here, since a key comes to the field that has the focus and not to what is round it.
@@ -160,7 +160,7 @@ fn key_lines(s: App, mut v: ui.View<Msg>, at: u64, prompt: str, hint: str, cell:
     v.stack("in", ui.Box { min_h: 47.5 }) { mut v =>
     if s.typed[at].count() == 0 { key_hint(mut v, if hint.is_empty() { prompt } else { hint }, c) }
     v.scroll("t$at", ui.Box { h: .Hug, max_h: 12.0 * 16.0 }) { mut v =>
-        let st = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word) })
+        let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word) })
         v.secret_editor("in", "", cell, ui.SecretEditorSpec { width: s.sheet_wide() - 60.0, style: st, min_rows: 2u64, font: ui.Font.sized(app.look.BODY, ui.FACE_MONO) }) { move change => .Secret { at, change: move change } }
         v.describe_name(prompt)
     } } }
@@ -176,7 +176,7 @@ fn plain(s: App, mut v: ui.View<Msg>, at: u64, label: str, c: app.look.Ink) {
 }
 
 /// What is typed in a form's field, at the right as on a Mac.
-fn right_text(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Right) }) }
+fn right_text(mut v: ui.View<Msg>, c: app.look.Ink) -> ui.StyleId { v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(c.word), font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Right) }) }
 
 /// The group's own name field (`s.items.name`), in a form.
 fn name_field(s: App, mut v: ui.View<Msg>, label: str, c: app.look.Ink) {

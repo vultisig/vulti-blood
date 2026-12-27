@@ -90,7 +90,7 @@ fn get_field(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.row("get", ui.Box { max_w: 480.0, gap: 10.0, align: .Start }) { mut v =>
         v.row("field", ui.Box { style: v.style(app.look.capsule_field(s.items.typing == .Some(PLAIN + GET), c)), h: .Fixed { pt: 60.0 }, gap: 10.0, align: .Center }) { mut v =>
             app.look.symbol(mut v, "sign", "magnifyingglass", 15.0, c.soft)
-            let st = v.style(ui.Style { caret_ink: .Some(c.primary), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR) })
+            let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), bg: .Some(ui.Color.clear()), border_w: 0.0, pad: ui.Insets.all(0.0), color: .Some(if empty { app.look.prompt_ink(c) } else { c.word }), font: app.look.font(15.0, ui.FACE_REGULAR) })
             v.text_field("site", s.t("Site, App or File"), s.fields[GET], ui.FieldSpec { style: st, h: .Fixed { pt: 19.0 } }) { move change => .Edit { at: GET, change: move change } }
             v.on_key(.Enter, ui.Mods {}, .Get) // RootView.swift:786
             v.on_input() { move e => focus_input(e, GET) }

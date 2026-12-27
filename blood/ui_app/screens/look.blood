@@ -71,6 +71,9 @@ pub fn bar_press(c: Ink) -> ui.Color { let dark = c.text.r > 0.5; plain(dark, c.
 /// The system's ring round its search field, as it is seen over the bar.
 pub fn focus_ring(dark: bool) -> ui.Color { rgb(if dark { 0x205C83 } else { 0x99CFF8 }) }
 
+/// Under the text that is selected in a field, as macOS makes it of the app's own colour.
+pub fn selected(c: Ink) -> ui.Color { rgb(if c.text.r > 0.5 { 0x8B5458 } else { 0xE7B8C0 }) }
+
 /// macOS's own blue, for its secure fields' caret and the search field's.
 pub fn system_blue() -> ui.Color { ui.Color.from_rgb(0x007AFF, 1.0) }
 

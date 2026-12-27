@@ -95,7 +95,7 @@ fn draw_link_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             if !first.is_empty() { app.look.section(mut v, "first", s.t("Suggested"), c) { mut v => for i in first { link_row_to(s, mut v, i, wide, c) } } }
             do_row(s, mut v, "new", "plus", s.t("New login with this code"), app.look.BODY, c, .Items { msg: .LinkNew })
             app.look.section(mut v, "all", s.t("All logins"), c) { mut v =>
-                let st = v.style(ui.Style { caret_ink: .Some(c.primary), pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: body })
+                let st = v.style(ui.Style { caret_ink: .Some(c.primary), selection_ink: .Some(app.look.selected(c)), pad: ui.Insets.xy(10.0, 7.0), radius: 8.0, bg: .Some(c.high), color: .Some(c.word), border_w: 1.0, border: .Some(c.line), font: body })
                 v.text_field("find", s.t("Search"), s.items.name, ui.FieldSpec { style: st }) { move change => .Items { msg: .Name { change: move change } } }
                 for n in 0..std.num.min(rest.len(), LINK_ROWS) { link_row_to(s, mut v, rest[n], wide, c) }
             }
