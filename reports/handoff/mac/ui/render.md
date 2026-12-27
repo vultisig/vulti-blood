@@ -213,3 +213,11 @@ Compare with `d07d9792` where it says "before". No figure below was measured by 
 - `ui-frames pause` now counts the letters for which Metal names no time of display, instead of leaving them out. Their latency only Instruments tells.
 
 **7. Nothing to do:** `motion.sh broken` misses "forgets-too-late" on a Mac because the test that notices it searches the process's own memory, which it does on Linux only; there all 8 are noticed.
+
+## 5j. One thing to look at again (`vulti/ui-motion-2` `3406e069`, on `vulti/ui-all` a280c9a6)
+
+5i is done (`render-mac-6.md`). This branch has its points 2, 3 and 5 only; the lead frame, the covered arc's second attempt and `BLOOD_UI_REST` are out.
+
+- **The badge in `pages`, on the way back:** whole all the way, in 8 pictures. It followed the list, which itself was still off to the left; now it goes straight to where it will stand.
+- `sheet` and `lock` once: 6 late frames as in `d07d9792`, and **no** run of frames whose handing over takes 8 to 9 ms.
+- `mac_smoke_tests`: 9 of 9.
