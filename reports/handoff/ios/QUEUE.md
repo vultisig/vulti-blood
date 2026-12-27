@@ -310,3 +310,17 @@ the first agent's measuring, and what becomes of the first app's keychain items 
 agent's. For iOS it means `4-app-own-name.patch` is superseded: once `ID` in `own_name.blood` is `org.vulti.blood`
 the separate `PHONE_*` names are not needed (`ios/ui_shell/build.sh` already falls back to `ID`), and
 `tests/own_name_tests.blood` must stop refusing that name. Until it lands the iOS workspace keeps patch 4.
+
+**3 (watch), the word lists cut.** `reports/handoff/ios/watch-4.md`, commit 2725445e, by the owner's word. A checked step of the
+watch's own (`watch/words-watch-local.py`, self-test 16 of 16; one line for `drop-in-local.sh` as a patch).
+- **Sizes:** `words/` 1,277,839 to 32,683 bytes; `VultiWatch.app` 3,500,115 to **2,254,959** (the Rust app:
+  12,693,207); the program unchanged (2,062,384). 49 of 1,665 keys kept in each of ten languages, each with the
+  file:line that needs it; no lookup the tool could not resolve (it stops if one appears); the core returns no text
+  the watch translates, so `core.json`'s keys go.
+- **Proof:** 16 states in 11 languages, 176 pairs, the same outside the clock; the real app's first screen in 11,
+the same in every pixel; the app's own lookup gives the same 539 lines from whole and cut lists. A copy with one
+  needed German text removed is caught three ways (the check names key and line; the lookup differs in that line;
+  the picture shows the English).
+- **Not done:** the patched drop-in not run whole; the lists are cut at drop-in time, not at each build (a text
+  added later shows in English unless `--check` runs after the build: a build phase would close it, next); one
+  watch size, default text size; your `watch/drop-in.sh` not patched.
