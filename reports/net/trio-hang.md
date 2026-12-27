@@ -2,7 +2,7 @@
 
 2026-12-27, Linux x86-64, Blood 0.0.23. The Mac's logs: `reports/handoff/mac/road-mac-2/trio/` (main `e1ff7a76`), 3 runs of 5 hang.
 
-**Two faults found by reading, each reproduced here by a test, each fits the hang; both mended. The Mac has since run the trio 5 times without a hang (`../handoff/mac/relay-again-3.md` and the queue; before, 3 of 5 hung). The 66 ms are not explained.**
+**Two faults found by reading, each reproduced here by a test, each fits the hang; both mended. The Mac has since run the trio 5 times without a hang (`../handoff/mac/road-mac-3.md`; before, 3 of 5 hung). The 66 ms are not explained.**
 
 ## What the logs say
 
