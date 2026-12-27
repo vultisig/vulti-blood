@@ -6,7 +6,7 @@ class Port:
     def __init__(self, path, app):
         self.l = C.CDLL(path); a = app + "/android/vault/src/main/assets/ocr/"
         self.find, self.read, self.dict = (np.frombuffer(open(a + n, "rb").read(), "u1") for n in ("det.ort", "rec.ort", "en_dict.txt"))
-        for n, t in (("network", [P, Z] * 5), ("timed", [P, Z] * 4), ("lines", [P, Z] * 4 + [U, U, P, Z]), ("boxes", [P, Z, U, U, P, Z]),
+        for n, t in (("network", [P, Z] * 5), ("timed", [P, Z] * 4), ("lines", [P, Z] * 4 + [U, U, P, Z]), ("lines_timed", [P, Z] * 4 + [U, U, P, Z]), ("boxes", [P, Z, U, U, P, Z]),
                      ("letters", [P, Z, U, U, P, Z, P, Z, P, Z]), ("group", [P, Z] * 3)):
             f = getattr(self.l, "vb_ocr_" + n); f.argtypes = t; f.restype = C.c_int64; setattr(self, "_" + n, f)
         self.out = np.zeros(1 << 22, "u1")
@@ -20,6 +20,8 @@ class Port:
     def lines(self, rgba, w, h, find=None, read=None, letters=None):
         g = lambda a, b: b if a is None else a
         return self._text(self._lines(*p(g(find, self.find)), *p(g(read, self.read)), *p(g(letters, self.dict)), *p(rgba), w, h, *p(self.out)))
+    def lines_timed(self, rgba, w, h, n):
+        t = np.zeros(n + 1, "u8"); assert self._lines_timed(*p(self.find), *p(self.read), *p(self.dict), *p(rgba), w, h, *p(t)) == 0; return t / 1e6
     def boxes(self, q, w, h):
         o = np.zeros(4 * w * h // 10 + 4, "f4"); n = self._boxes(*p(q), w, h, *p(o)); return n if n < 0 else o[:4 * n]
     def letters(self, q, t, c, known):

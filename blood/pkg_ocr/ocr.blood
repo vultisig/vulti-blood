@@ -58,13 +58,16 @@ pub fn Reader.lines(r: Reader, rgba: [u8], w: u64, h: u64) -> Vec<str> needs { s
     let threads = std.num.max(std.num.min(std.tasks.Tasks.width(), cuts.len()), 1)
     for t in 0..threads { turns.push(t) }
     let found: Vec<Vec<(u64, str, f32)>> = std.tasks.par_map_dynamic(turns, 1, { t => some_words(r, photo, cuts, t, threads) })
-    let words: Vec<Word> = []
+    let words: Vec<Word> = Vec.with_capacity(cuts.len())
     let at: Vec<u64> = std.Vec.filled(threads, 0)
     let bad = false
     for i in 0..cuts.len() {
         let t = i % threads
         if at[t] >= found[t].len() || found[t][at[t]].0 != i { bad = true; break }
-        let (text, sure) = (found[t][at[t]].1.clone(), found[t][at[t]].2)
+        // Taken out, not cloned: a short text's clone lies in its owner, and
+        // stays behind wherever that is moved from.
+        let sure = found[t][at[t]].2
+        let text = std.mem.replace(mut found[t][at[t]].1, "")
         at[t] = at[t] + 1
         if blank(text) || sure <= 0.5 { text.zeroize(); continue }
         words.push(Word { x1: cuts[i].x.to_f32(), y1: cuts[i].y.to_f32(), y2: (cuts[i].y + cuts[i].h).to_f32(), text: move text })
@@ -84,7 +87,7 @@ fn blank(s: str) -> bool { for c in s.chars() { if c != 32 { return false } }; t
 /// Words `t`, `t + step`, ... with their number and how sure the reading is;
 /// fewer when one could not be read.
 fn some_words(r: Reader, photo: ocr.image.Image, cuts: [Cut], t: u64, step: u64) -> Vec<(u64, str, f32)> needs { std.tasks.Tasks } {
-    let out: Vec<(u64, str, f32)> = []
+    let out: Vec<(u64, str, f32)> = Vec.with_capacity(cuts.len() / step + 1)
     let room = ocr.run.Room.new()
     let i = t
     while i < cuts.len() {
@@ -181,7 +184,8 @@ fn visit(p: [f32], i: u64, mut seen: Vec<bool>, mut stack: Vec<u64>) {
 /// line, a repeated one once, class 0 none. And the mean share of the
 /// letters kept, 0 for none.
 pub fn letters(p: [f32], steps: u64, classes: u64, all: [str]) -> (str, f32) {
-    // Room for all of it from the start, so that growing leaves no part behind.
+    // Room for all of it from the start, and enough that the letters never lie
+    // in the text's owner: growing and moving leave no part behind.
     let text = std.text.with_capacity(steps * 4 + 24)
     if classes == 0 || p.len() != steps * classes { return (move text, 0.0) }
     let (sum, kept, before) = (0.0f64, 0u64, 0u64)
@@ -213,7 +217,7 @@ pub fn group(words: [Word]) -> Vec<str> {
         if n > 0 && std.f32.abs(lines[n - 1].0 - m) < (words[i].y2 - words[i].y1) * 0.4 { lines[n - 1].1.push(i) }
         else { lines.push((m, [i])) }
     }
-    let out: Vec<str> = []
+    let out: Vec<str> = Vec.with_capacity(lines.len())
     for l in lines {
         // `order`'s place decides between equals, as the sort before did.
         let turn: Vec<(f32, u64)> = []

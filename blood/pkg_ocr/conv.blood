@@ -87,7 +87,7 @@ pub fn conv(s: ocr.model.Step, x: [f32], dims: [u64], bias: [f32], mut aside: Ve
         if s.shape[0] != l.c { fail ocr.file.Bad.Size }
         let one = l.oh * l.ow
         let w = s.packed.view_of()
-        let each = share(l.c)
+        let each = share(l.c, one * l.kh * l.kw)
         std.tasks.par_for_chunks_mut(mut out, each * one, { n, mut part =>
             let from = n * each
             let room: Vec<f32> = std.Vec.filled(padded(l), 0.0)
@@ -100,8 +100,12 @@ pub fn conv(s: ocr.model.Step, x: [f32], dims: [u64], bias: [f32], mut aside: Ve
     }
 }
 
-/// Channels one thread takes at a time.
-fn share(c: u64) -> u64 needs { std.tasks.Tasks } { (c + std.tasks.Tasks.width() - 1) / std.tasks.Tasks.width() }
+/// Products below which handing work to other threads costs more than it
+/// saves.
+const SMALL: u64 = 1_000_000
+
+/// Channels one thread takes at a time, with `each` products in one.
+fn share(c: u64, each: u64) -> u64 needs { std.tasks.Tasks } { if c * each < SMALL / 4 { c } else { (c + std.tasks.Tasks.width() - 1) / std.tasks.Tasks.width() } }
 
 /// The bias, and what the step does to its sums.
 fn finish(mut o: [f32], b: f32, s: ocr.model.Step) {
@@ -127,7 +131,7 @@ fn dense(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], mut aside:
     let one = l.oh * l.ow
     if one == 0 { return }
     let threads = std.tasks.Tasks.width()
-    if threads == 1 || one * rows * l.c * l.kh * l.kw < 400_000 {
+    if threads == 1 || one * rows * l.c * l.kh * l.kw < SMALL {
         if flat { flat_part(s, rows, l, x, bias, 0, line, mut out, one) } else { lines_part(s, rows, l, x, bias, 0, lines, mut out, one) }
         return
     }

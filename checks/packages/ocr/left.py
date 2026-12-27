@@ -4,13 +4,19 @@
 # the search must find those.
 import os, re, sys
 import numpy as np
-from port import Port
+from port import Port, p
 q = Port(sys.argv[2], sys.argv[1]); b = np.fromfile(sys.argv[3], "u1"); w, h = (int(v) for v in b[:8].view("<i4")); px = b[8:].copy()
-hide = lambda a: bytes(np.frombuffer(bytes(a), "u1") ^ 0x5a)
-rows = np.random.default_rng(1).integers(0, h, 40); marks = []
+rows = np.random.default_rng(1).integers(0, h // 2 * 2, 24); marks = []
+# Python leaves its own copies in freed memory, so none is made in the clear.
 for y in rows:
-    r = px[4 * w * y:4 * w * (y + 1)].reshape(w, 4)[:, :3]; s = int(np.abs(np.diff(r.astype(int), axis=0)).sum(1)[:w - 12].argmax()); marks.append(hide(np.ascontiguousarray(r[s:s + 12]).tobytes()))
-n = q.lines(px, w, h); lines = [hide(l) for l in n.split(b"\n") if len(l) > 7]; del n
+    r = px[4 * w * y:4 * w * (y + 1)].reshape(w, 4)[:, :3] ^ 0x5a; s = int(np.abs(np.diff(r.astype(int), axis=0)).sum(1)[:w - 12].argmax()); marks.append(r[s:s + 12].tobytes())
+if w % 2 == 0 and h % 2 == 0 and max(w, h) > 1920: # The first smaller copy: means of two by two (worked in 16 bits).
+    for y in rows // 2:
+        f = lambda k: px[4 * w * (2 * y + k):4 * w * (2 * y + k + 1)].reshape(w, 4)[:, :3].astype("u2"); a = f(0) + f(1); r = (((a[::2] + a[1::2] + 2) >> 2) ^ 0x5a).astype("u1")
+        s = int(np.abs(np.diff(r.astype(int), axis=0)).sum(1)[:w // 2 - 12].argmax()); marks.append(r[s:s + 12].tobytes())
+n = q._lines(*p(q.find), *p(q.read), *p(q.dict), *p(px), w, h, *p(q.out)); ends = [-1, *np.flatnonzero(q.out[:n] == 10), n]
+lines = [(q.out[a + 1:b] ^ 0x5a).tobytes() for a, b in zip(ends, ends[1:]) if b - a > 8]
+lines += [l[16:] for l in lines if len(l) > 24] # The allocator writes over a freed block's first sixteen bytes.
 keep = os.environ.get("LEFT"); rgb = np.ascontiguousarray(px.reshape(-1, 4)[:, :3]) if keep else None
 if not keep: q.out[:] = 0
 b[:] = 0; px[:] = 0

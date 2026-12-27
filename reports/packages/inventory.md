@@ -1,5 +1,7 @@
 # Third-party packages: what each target links, and what becomes Blood
 
+**State, 2026-12-27:** port 1, the card reader, is done on x86-64 (`ocr.md`). Port 2, ZXing, is being written. Port 3, D-Bus, is the Linux desktop session's. PDFBox is not ported: `pdf.md` says what would serve instead. The desktop came into scope after this was written (decision 60).
+
 2026-12-27, for decision 58, point 7. The released app `vultisig/vulti` at `3f6bfc16`, READ. An experiment; nothing ships.
 
 **Three packages of any size are still ours to carry: the Android card reader (ONNX Runtime and two PaddleOCR models), ZXing (QR and PDF417), and PDFBox. The core's crates and tailcat are ported; iroh goes by decision; the rest is the platform's, or goes with the Kotlin.**
@@ -91,12 +93,10 @@ By bytes that leave the app, then by risk.
 
 Baseline of port 1's original here (ONNX Runtime 1.29.0, which this machine had; the app has 1.32.0), Xeon 2.1 GHz with AVX-512, median of 15: finding words at 960 x 608, 277 ms on one thread, 89 on four; reading one word 320 wide, 59 and 19.
 
-## Wanted, not fetched
+## Fetched (decision 59)
 
-| What | From | For |
+| What | From | SHA-256 |
 |---|---|---|
-| `com.google.zxing:core:3.5.3`, jar and sources jar | Maven Central | port 2: the original to read and to run |
-| `com.github.hypfvieh:dbus-java-core:5.2.2`, `dbus-java-transport-native-unixsocket:5.2.2`, `org.slf4j:slf4j-api:2.0.17`, jars and dbus-java's sources | Maven Central | port 3 |
-| `onnxruntime` 1.32.0, the wheel for Linux x86-64, Python 3.13 | PyPI | port 1 against the app's exact version |
-| Blood 0.0.23 for linux-x86_64, to build the fork's `vulti/all-0.0.23` | upstream's releases | the rules' compiler; this machine has 0.0.22 alone |
-| later: Android NDK r29 and qemu-user | dl.google.com, Ubuntu | port 1 on arm64 |
+| `com.google.zxing:core:3.5.3`, jar | Maven Central, SHA-1 as published there | `8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82` |
+| the same, sources | Maven Central | `f983454400d73652ad5236413ba7eba48072e042982a84b10e1468506f4b28ae` |
+| `onnxruntime` 1.32.0, Linux x86-64, Python 3.13 | PyPI | `02ea12a28c069ea8510093d95a7f6ff8126bfd9fc5c0d3381c03b80fb2b424ba` |

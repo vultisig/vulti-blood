@@ -25,5 +25,6 @@ for model, x in ((q.find, np.zeros((1, 3, 32, 32), "f4")), (q.read, np.zeros((1,
         r = q.network(m, x, 1 << 20); c = q.l.blood_last_trap_code()
         if c: traps += 1; print("TRAP", c, q.l.blood_last_trap_msg() if q.l.blood_last_trap_msg.__setattr__("restype", _S) else q.l.blood_last_trap_msg(), "kind", k, "case", n)
         elif isinstance(r, int): refused += 1
+        elif r.size == 0: traps += 1; print('an EMPTY answer, kind', k, 'case', n)
         else: answered += 1
-print(f"seed {sys.argv[3]}: refused {refused}, answered {answered}, traps {traps}"); sys.exit(bool(traps))
+print(f"seed {sys.argv[3]}: refused {refused}, answered {answered}, traps or empty answers {traps}"); sys.exit(bool(traps))
