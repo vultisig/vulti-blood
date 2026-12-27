@@ -298,7 +298,7 @@ pub fn thumb_made(mut s: App, i: u64, move p: app.keys.Pixels) {
 fn draw_thumb(s: App, mut v: ui.View<Msg>, i: u64, side: f32, c: app.look.Ink) {
     let name = s.words.with("{0} picture {1}", [s.t(app.keys.gallery_style(i)), "${i + 1}"])
     v.stack("p$i", ui.Box.fixed(side, side)) { mut v =>
-        v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0 }) }) { mut v =>
+        v.row("face", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(c.card), radius: 8.0, clip_children: true }) }) { mut v =>
             v.decorative()
             for x in s.items.pictures.have { if x.key == thumb_key(i) { v.image("t", ui.Size { w: side, h: side }, x.id) } }
         }
@@ -318,7 +318,7 @@ fn key_picture(s: App, mut v: ui.View<Msg>, w: f32, h: f32, c: app.look.Ink) {
     let shot: Option<ui.ImageId> = .None
     for x in s.items.pictures.have { if x.key == s.key_shot() { shot = .Some(x.id) } }
     let z = s.key_shown(w, h)
-    if shot is .Some(id) { v.image("made", z, id) }
+    if shot is .Some(id) { v.stack("made", ui.Box { style: v.style(ui.Style { radius: 8.0, clip_children: true }), w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h } }) { mut v => v.image("in", z, id) } }
     else { v.row("made", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 8.0 }), w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h }, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "photo", 60.0, c.primary) } }
     v.describe_image(s.t("Picture"))
 }
