@@ -694,6 +694,15 @@ render; VoiceOver over the motion waits for those.
     lies where the thing will be for up to 0.7 s: is that right to
     the ear?), and the swipe: does it feel 1:1, and does it clash
     with macOS's own "Swipe between pages" setting (not read yet)?
+    Entry 72(b), newer (09:50 UTC, main `b49f5d5d`): measure with the
+    NEWER `give-back.patch` TOGETHER with `trim-opened.patch`
+    (both named in `reports/mac/memory-size.md`), and "locked" as
+    well as at rest and after a reconcile. Linux, MB, now / both
+    patches / Rust: at rest 151 / 114 / 119; after a save's
+    reconcile 185 / 129 / 152; locked 128 / 91 / 152; the peak in a
+    reconcile 208 / 191 / 152 (still worse). The patch's price there:
+    a reconcile 0.55 -> 0.65 of the Rust's time, a lock 0.54 -> 0.62.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
