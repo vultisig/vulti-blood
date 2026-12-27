@@ -508,6 +508,26 @@ test "a transfer lives through a relay that drops both sides again and again" {
     provide { std.sys.Random.Live } { assert echoed_with_cuts(12_000_000, 200)? >= 5 }
 }
 
+test "a relay that cannot be reached at all is tried ever more seldom" {
+    provide { std.sys.Random.Live } {
+        let h = hub(0)
+        let (s, c) = two(mut h, PSK)?
+        defer s.close()
+        defer c.close()
+        let now = h.now
+        let tries: u64 = 0
+        // No connection is made, so nothing is joined again: only `lost`, each time the wait is over.
+        while now < h.now + 60_000 {
+            s.lost(now)
+            tries = tries + 1
+            let .Some(t) = s.rejoin_at() else { assert false; return }
+            assert t > now
+            now = t
+        }
+        assert tries > 20 && tries < 50
+    }
+}
+
 test "joining again waits longer each time, and starts afresh once in" {
     provide { std.sys.Random.Live } {
         let h = hub(0)

@@ -25,6 +25,9 @@ pub fn main() -> u8 {
         }
         let (hears, rings) = try { let p = std.os.unix_pair_nonblocking()?; let (x, y) = move p; (std.os.into_raw(move x), std.os.into_raw(move y)) } catch { _ => return 1 }
         o.bell = rings
+        let (by, past) = libtailcat.proxy_from_environment()
+        o.proxy = by
+        o.no_proxy = past
         provide { here.Here, road.Bell.Pipe } { work(move o, hears) }
     }
 }

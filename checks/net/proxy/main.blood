@@ -1,0 +1,13 @@
+// proxyrules FILE: run.sh.
+namespace proxyrules.main
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        let text = std.sys.Fs.read_text(a[a.len() - 1]) catch { _ => return 2 }
+        let (n, by, bad) = libtailcat.otherwise_than_go(text)
+        for i in 0..std.num.min(bad.len(), 20) { let _ = try std.sys.Stdio.write_out("${bad[i]}\n") }
+        let _ = try std.sys.Stdio.write_out("$n cases, $by by a proxy, ${bad.len()} otherwise than Go\n")
+        if bad.len() == 0 && n > 0 { 0 } else { 1 }
+    }
+}

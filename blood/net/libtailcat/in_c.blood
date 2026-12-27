@@ -33,6 +33,7 @@ layer InC.Kept: Kept needs { KeptC, std.sys.Env } {
     fn reading() -> i32 { KeptC.reading() }
     fn read() { KeptC.read() }
     fn file() -> str { if std.os.target() is .Linux || KeptC.from_env() == 1 { std.sys.Env.var("SSL_CERT_FILE") ?? "" } else { "" } }
+    fn proxy() -> (str, str) { proxy_from_environment() }
     /// Tailscale's own name for it.
     fn relay_only() -> bool { if std.sys.Env.var("TS_DEBUG_NEVER_DIRECT_UDP") is .Some(v) { v == "1" || v == "true" } else { false } }
 }

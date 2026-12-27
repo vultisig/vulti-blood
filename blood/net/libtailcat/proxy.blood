@@ -1,0 +1,230 @@
+// The way out through an HTTP proxy, as Go's library takes it: HTTPS_PROXY and NO_PROXY by the rules of golang.org/x/net/http/httpproxy, and
+// CONNECT as derphttp has it (dialNodeUsingProxy). No sockets and no environment in here. Not done: a proxy that is itself spoken to by TLS.
+namespace libtailcat
+
+/// SECRET: `auth`. `tls`: its address begins with https.
+struct Proxy { host: str, port: u16, auth: str, tls: bool }
+
+fn lowered(s: [u8]) -> Vec<u8> { let v = s.to_vec(); for i in 0..v.len() { if v[i] >= 'A' && v[i] <= 'Z' { v[i] += 32 } }; v }
+fn trimmed_of(s: [u8]) -> [u8] {
+    let (a, b) = (0u64, s.len())
+    while a < b && (s[a] == ' ' || s[a] >= 9 && s[a] <= 13) { a = a + 1 }
+    while b > a && (s[b - 1] == ' ' || s[b - 1] >= 9 && s[b - 1] <= 13) { b = b - 1 }
+    s[a..b]
+}
+fn text_from(b: [u8]) -> str { std.bytes.to_str(b) ?? "" }
+fn last_of(s: [u8], c: u8) -> Option<u64> { let at: Option<u64> = .None; for i in 0..s.len() { if s[i] == c { at = .Some(i) } }; at }
+
+fn number_of(b: [u8]) -> Option<u16> {
+    if b.len() == 0 || b.len() > 5 { return .None }
+    let n: u64 = 0
+    for c in b { if c < '0' || c > '9' { return .None }; n = n * 10 + (c - '0').to_u64() }
+    if n > 65535 { .None } else { .Some(n.to_u16()) }
+}
+
+/// `host`, `host:port`, `[v6]:port`: the host without brackets, and what stands for the port. None: neither.
+fn host_and_port(b: [u8]) -> Option<([u8], [u8])> {
+    let none: [u8] = b[0..0]
+    if b.len() > 0 && b[0] == '[' {
+        let .Some(e) = last_of(b, ']') else { return .None }
+        // In brackets without a port it is nothing, as there.
+        if e + 1 == b.len() || b[e + 1] != ':' { return .None }
+        return .Some((b[1..e], b[e + 2..]))
+    }
+    let .Some(c) = last_of(b, ':') else { return .Some((b, none)) }
+    // More than one colon without brackets is no host.
+    for i in 0..c { if b[i] == ':' { return .None } }
+    .Some((b[..c], b[c + 1..]))
+}
+
+/// %41 for A. None for half a one.
+fn unescaped(b: [u8]) -> Option<Vec<u8>> {
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < b.len() {
+        if b[i] != '%' { out.push(b[i]); i = i + 1; continue }
+        if i + 2 >= b.len() { return .None }
+        let (h, l) = (digit(b[i + 1]), digit(b[i + 2]))
+        if h > 15 || l > 15 { return .None }
+        out.push(h * 16 + l)
+        i = i + 3
+    }
+    .Some(out)
+}
+
+fn is_word(c: u8) -> bool { c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' }
+fn is_one(c: u8, of: str) -> bool { last_of(std.bytes.of_str(of), c).is_some() }
+fn up_to(b: [u8], c: u8) -> u64 { let i: u64 = 0; while i < b.len() && b[i] != c { i = i + 1 }; i }
+
+/// An address as Go's url.Parse has it, as far as a proxy needs it. None: it is none. A host can be missing. SECRET: `auth`.
+struct Url { scheme: str, at: bool, host: str, port: str, auth: str }
+
+fn url_of(b: [u8]) -> Option<Url> {
+    let none = Url { scheme: "", at: false, host: "", port: "", auth: "" }
+    for c in b { if c < 32 || c == 127 { return .None } }
+    let hash = up_to(b, '#')
+    if hash < b.len() { if unescaped(b[hash + 1..]) is .None { return .None } }
+    let rest: [u8] = b[..hash]
+    let i: u64 = 0
+    while i < rest.len() && (is_word(rest[i]) || i > 0 && is_one(rest[i], "+-.")) && !(i == 0 && rest[i] <= '9') { i = i + 1 }
+    let scheme = ""
+    if i < rest.len() && rest[i] == ':' {
+        if i == 0 { return .None }
+        scheme = text_from(lowered(rest[..i]))
+        rest = rest[i + 1..]
+    }
+    rest = rest[..up_to(rest, '?')]
+    let first = up_to(rest, '/')
+    if first > 0 || rest.len() == 0 {
+        if !scheme.is_empty() { return .Some(Url { scheme, ..none }) }
+        return if up_to(rest[..first], ':') < first || unescaped(rest) is .None { .None } else { .Some(none) }
+    }
+    if rest.len() < 2 || rest[1] != '/' || scheme.is_empty() && rest.len() > 2 && rest[2] == '/' { return if unescaped(rest) is .None { .None } else { .Some(Url { scheme, ..none }) } }
+    rest = rest[2..]
+    let end = up_to(rest, '/')
+    if unescaped(rest[end..]) is .None { return .None }
+    let place: [u8] = rest[..end]
+    let auth = ""
+    if last_of(place, '@') is .Some(a) {
+        let who = place[..a]
+        place = place[a + 1..]
+        for c in who { if !is_word(c) && !is_one(c, "-._:~!$&'()*+,;=%@") { return .None } }
+        let colon = up_to(who, ':')
+        let .Some(name) = unescaped(who[..colon]) else { return .None }
+        let .Some(word) = unescaped(who[std.num.min(colon + 1, who.len())..]) else { return .None }
+        // Without a password, and without a name, nothing is said, as there.
+        if colon > 0 && colon < who.len() {
+            name.push(':')
+            name.push_bytes(word)
+            auth = std.enc.base64_str(name, .Standard)
+        }
+        word.zeroize()
+        name.zeroize()
+    }
+    for c in place { if c < 128 && !is_word(c) && !is_one(c, "-_.~!$&'()*+,;=:[]<>\"") { return .None } }
+    let (host, port): ([u8], [u8]) = (place, place[0..0])
+    if place.len() > 0 && place[0] == '[' {
+        let .Some(e) = last_of(place, ']') else { return .None }
+        if e + 1 < place.len() { if place[e + 1] != ':' { return .None }; port = place[e + 2..] }
+        host = place[1..e]
+    } else if last_of(place, ':') is .Some(c) {
+        host = place[..c]
+        port = place[c + 1..]
+    }
+    for c in port { if c < '0' || c > '9' { return .None } }
+    .Some(Url { scheme, at: place.len() > 0, host: text_from(host), port: text_from(port), auth })
+}
+
+/// What HTTPS_PROXY says, as httpproxy takes it: a text that is no address with a scheme and a host is tried again behind "http://". None: there
+/// is no proxy. A proxy without a host is one that cannot be reached: as there, a setting that is nonsense is not passed by.
+fn proxy_of(text: str) -> Option<Proxy> {
+    if text.is_empty() { return .None }
+    let first = url_of(std.bytes.of_str(text))
+    let good = false
+    if first is .Some(u) { good = !u.scheme.is_empty() && u.at }
+    if !good { if url_of(std.bytes.of_str("http://$text")) is .Some(u) { first = .Some(u) } }
+    let .Some(u) = first else { return .None }
+    let tls = u.scheme == "https"
+    let port = if u.port.is_empty() { if tls { 443u16 } else { 80 } } else { number_of(std.bytes.of_str(u.port)) ?? 0 }
+    .Some(Proxy { host: if port == 0 { "" } else { u.host }, port, auth: u.auth, tls })
+}
+
+fn bits_of(a: std.sys.IpAddr) -> Vec<u8> {
+    match a {
+        .V4(x) => x.octets().to_vec(),
+        .V6(x) => {
+            let o = x.octets()
+            // ::ffff:1.2.3.4 is 1.2.3.4.
+            let mapped = o[10] == 255 && o[11] == 255
+            for i in 0..10u64 { if o[i] != 0 { mapped = false } }
+            if mapped { o[12..].to_vec() } else { o.to_vec() }
+        },
+    }
+}
+fn address_in(b: [u8]) -> Option<Vec<u8>> { try { .Some(bits_of(std.sys.IpAddr.parse_bytes(b)?)) } catch { std.Malformed { .. } => .None } }
+
+fn same_start(a: [u8], b: [u8], bits: u64) -> bool {
+    if a.len() != b.len() || bits > a.len() * 8 { return false }
+    for i in 0..bits { if (a[i / 8] ^ b[i / 8]) & (128u8 >> (i % 8).to_u8()) != 0 { return false } }
+    true
+}
+
+/// Whether `host` is to be reached past the proxy: this machine, or what NO_PROXY lists.
+fn past_proxy(list: str, host: str, port: u16) -> bool {
+    let h = lowered(trimmed_of(std.bytes.of_str(host)))
+    let ip = address_in(h)
+    if std.bytes.eq(h, "localhost") { return true }
+    if ip is .Some(a) { if a.len() == 4 && a[0] == 127 || a.len() == 16 && same_start(a, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], 128) { return true } }
+    let all = std.bytes.of_str(list)
+    let at: u64 = 0
+    let hit = false
+    while at <= all.len() {
+        let e = at
+        while e < all.len() && all[e] != ',' { e = e + 1 }
+        let p = lowered(trimmed_of(all[at..e]))
+        at = e + 1
+        if p.len() == 0 { continue }
+        if std.bytes.eq(p, "*") { return true }
+        if hit { continue }
+        if last_of(p, '/') is .Some(s) {
+            let bits = number_of(p[s + 1..]) ?? 65535
+            if address_in(p[..s]) is .Some(net) { if bits.to_u64() <= net.len() * 8 {
+                if ip is .Some(a) { hit = same_start(net, a, bits.to_u64()) }
+                continue
+            } }
+        }
+        let name: [u8] = p
+        let its: [u8] = p[0..0]
+        if address_in(p) is .None { if host_and_port(p) is .Some((x, y)) { if last_of(p, ':').is_some() { name = x; its = y } } }
+        let right = its.len() == 0 || (number_of(its) is .Some(n) && n == port)
+        if address_in(name) is .Some(b) {
+            if ip is .Some(a) { hit = right && std.bytes.eq(a, b) }
+            continue
+        }
+        if name.len() > 1 && name[0] == '*' && name[1] == '.' { name = name[1..] }
+        if name.len() == 0 || ip.is_some() { continue }
+        // foo.com: itself and what ends in it; .foo.com: only the latter.
+        let whole = name[0] != '.'
+        let dotted: Vec<u8> = if whole { [46] } else { [] }
+        dotted.push_bytes(name)
+        let ends = h.len() >= dotted.len() && std.bytes.eq(h[h.len() - dotted.len()..], dotted)
+        hit = right && (ends || whole && std.bytes.eq(h, name))
+    }
+    hit
+}
+
+/// The proxy to go through to `host`, if any.
+fn proxy_for(proxy: str, no_proxy: str, host: str, port: u16) -> Option<Proxy> { if past_proxy(no_proxy, host, port) { .None } else { proxy_of(proxy) } }
+
+/// The request for a tunnel. None: a host that could say more to the proxy than its name; it comes from a map or an address.
+fn connect_text(p: Proxy, host: str, port: u16) -> Option<Vec<u8>> {
+    let h = std.bytes.of_str(host)
+    if h.len() == 0 || h.len() > 255 { return .None }
+    let colon = false
+    for c in h {
+        if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-' || c == '_' || c == ':') { return .None }
+        if c == ':' { colon = true }
+    }
+    let to = if colon { "[$host]:$port" } else { "$host:$port" }
+    let out = std.bytes.of_str("CONNECT $to HTTP/1.1\r\nHost: $to\r\n")
+    if !p.auth.is_empty() {
+        out.push_bytes("Proxy-Authorization: Basic ")
+        out.push_bytes(std.bytes.of_str(p.auth))
+        out.push_bytes("\r\n")
+    }
+    out.push_bytes("\r\n")
+    .Some(out)
+}
+
+/// What the proxy may say before the tunnel is there.
+const MOST_SAID: u64 = 65_536
+
+/// Its answer so far. `Some(true)`: the tunnel is there. `Some(false)`: it is not, or something came that belongs to nobody, for behind the
+/// tunnel this side speaks first.
+fn tunnel_there(said: [u8]) -> Option<bool> {
+    let end = std.bytes.find(said, 0, said.len(), "\r\n\r\n")
+    if end == said.len() { return if said.len() > MOST_SAID { .Some(false) } else { .None } }
+    let line = said[..std.bytes.find(said, 0, said.len(), "\r\n")]
+    let good = line.len() >= 12 && std.bytes.eq(line[..7], "HTTP/1.") && (line[7] == '0' || line[7] == '1') && std.bytes.eq(line[8..12], " 200") && (line.len() == 12 || line[12] == ' ')
+    .Some(good && end + 4 == said.len())
+}

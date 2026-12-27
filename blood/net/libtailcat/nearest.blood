@@ -146,12 +146,21 @@ fn travel(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, node: tcaddr.Node, 
     needs { Judge, Kept, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs } fails { Lost } {
     let poller = std.sys.Poll.open() catch { _ => fail Lost {} }
     defer { let _ = try std.sys.Poll.close(mut poller) }
+    let (to, ask) = way_to(node)?
+    defer ask.zeroize()
     let (c, given) = covered(node.host, "", false)?
     let wire = std.bytes.Bytes.new()
-    for a in places(node) {
+    let why = if ask.len() > 0 { NO_ANSWER } else { "" }
+    for a in to {
         // Each address has the whole patience.
         if patience(b, i, true) is .None { break }
         if reached(b, i, mut poller, a) is .Some(fd) {
+            if ask.len() > 0 && !through(mut poller, fd, ask, |mut _own: std.sys.Poller| -> Option<u64> { patience(b, i, false) }) {
+                let _ = try std.sys.Poll.deregister_fd(mut poller, fd.borrow())
+                std.sys.Net.close_quiet(move fd)
+                why = NO_WAY
+                continue
+            }
             let _ = try c.start(mut wire)
             let l = Line { common: b.with_mutex({ mut s => s.common }), fd, cover: c, wire, host: node.host.clone(), question: 0, until: 0, given, met: false }
             defer drop(move l, mut poller)
@@ -160,7 +169,7 @@ fn travel(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, node: tcaddr.Node, 
         }
     }
     c.close(mut wire)
-    fail Lost {}
+    fail Lost { why }
 }
 
 fn reached(b: std.sync.Shared<std.sync.Mutex<Board>>, i: u64, mut poller: std.sys.Poller, a: std.sys.SocketAddr) -> Option<std.os.Fd> needs { std.sys.Net, std.sys.Poll, std.sys.Clock } {

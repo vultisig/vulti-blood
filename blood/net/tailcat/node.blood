@@ -299,6 +299,10 @@ fn broke(mut n: Node, why: State) needs { std.sys.Random } {
     if n.state is .Failed | .RelaySilent { return }
     if n.state is .Up { n.resume = .Up }
     n.state = why
+    put_off(mut n)
+}
+
+fn put_off(mut n: Node) needs { std.sys.Random } {
     n.failures = n.failures + 1
     let f = std.num.min(n.failures, 1000)
     let wait = std.num.min(f * f * BACK_OFF, BACK_OFF_MOST)
@@ -306,9 +310,11 @@ fn broke(mut n: Node, why: State) needs { std.sys.Random } {
     n.again_at = n.clock + wait * (500 + dice) / 1000
 }
 
-/// The connection to the relay is closed, or could not be made.
+/// The connection to the relay is closed, or could not be made. Told once more when the wait is over (another could not be made either), it
+/// counts again and the next wait is longer; before that it does not.
 pub fn Node.lost(mut n: Node, now: u64) needs { std.sys.Random } {
     n.clock = now
+    if n.state is .Failed | .RelaySilent { if now >= n.again_at { put_off(mut n) }; return }
     broke(mut n, .Failed)
 }
 

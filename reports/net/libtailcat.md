@@ -108,7 +108,8 @@ Not like for like: Go's has UDP, IPv6 outside and a garbage-collected runtime. B
 | nearest relay | the app's own code | same | |
 | direct paths by IPv4, through routers, networks changing | yes | same | `direct.md` |
 | direct paths by IPv6 | yes | **missing** | the relay carries where only these would do |
-| out through a proxy; TLS 1.2 to the relay | yes | **missing** | `parity-2.md`, the table to go by |
+| out through a proxy | yes | from the environment; **not** Windows' settings | `parity-2.md` |
+| TLS 1.2 to the relay | yes | **missing** | `parity-2.md`, the table to go by |
 | SACK, CUBIC | yes | yes | `tcp6.md` |
 | UDP, exit nodes, hybrid mode, WebSocket to the relay | yes | missing | the app does not use them |
 | `InsecureForTests` relays | yes | refused | on purpose |

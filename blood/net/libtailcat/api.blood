@@ -322,6 +322,8 @@ fn called(c: Call) needs { std.sys.Clock, Thread, std.sys.Random } fails { Bad }
     let now = millis()
     let relays = c.p.with_mutex({ mut s =>
         s.node[0].call_again(now)
+        // Go too tries at once when there is something to send.
+        if s.node[0].rejoin_at() is .Some(_) { s.asked = true }
         nudge(s)
         s.area.nodes.len()
     })

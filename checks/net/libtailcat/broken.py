@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deliberately broken copies of blood/net/libtailcat, each of which same.py, live.py or again.py must catch:
 broken.py FOLDER_OF_TAILCAT_H REAL.so PEER SCRATCH [NUMBER ...]. About 40 s each; 99 is an unbroken copy, which none may."""
-import os, pathlib, re, shutil, subprocess, sys
+import os, pathlib, re, shlex, shutil, subprocess, sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOP = HERE.parents[2]
@@ -54,6 +54,17 @@ COPIES = [
     ("api.blood", "if c.map is .Some(_) { fail", "if false { fail", "a map for tc_server_new passed over", "nearest"),
     ("nearest.blood", "if m.len() <= relaymap.MAX_MAP { map", "if true { map", "a map of any size", "nearest"),
     ("text.blood", "{ if !f.value.as_str()?.is_empty() { fail invalid(\"invalid relay map\") }; \"\" }", "\"\"", "a map that is text passed over", "nearest"),
+    ("proxy.blood", "        at = e + 1\n", "        at = all.len() + 1\n", "only the first of NO_PROXY heeded", "proxied 'past it'"),
+    ("direct.blood", 'if past.is_empty() { past = std.sys.Env.var("NO_PROXY") ?? "" }', "", "NO_PROXY not read", "proxied 'past it'"),
+    ("engine.blood", "    if found is .Some(w) {", "    if false { let .Some(w) = found else { fail Lost {} }", "the proxy passed by", "proxied \"a name of the proxy's\""),
+    ("engine.blood", "        return (looked_up(p.host, p.port), ask)", "        return (looked_up(p.host, p.port), [])", "the proxy taken for the relay", "proxied plain"),
+    ("proxy.blood", 'std.bytes.eq(line[8..12], " 200")', "true", "any answer taken for a yes", "proxied 'no password'"),
+    ("proxy.blood", "if end == said.len() { return if said.len() > MOST_SAID { .Some(false) } else { .None } }", "if end == said.len() { return .Some(false) }", "an answer in pieces taken for a no", "proxied 'in pieces'"),
+    ("proxy.blood", "if !p.auth.is_empty() {", "if false {", "the password not told", "proxied 'a password'"),
+    ("engine.blood", "                    why = NO_WAY\n", "", "a proxy that says no not told", "proxied 'no password'"),
+    ("nearest.blood", "if ask.len() > 0 && !through(", "if false && !through(", "measured without asking the proxy", "proxied nearest"),
+    ("../tailcat/node.blood", "if now >= n.again_at { put_off(mut n) }; return", "return", "a relay that cannot be reached tried without pause", "proxied 'no password'"),
+    ("api.blood", "if s.node[0].rejoin_at() is .Some(_) { s.asked = true }", "", "a call that waits for the next try", "proxied pressed"),
 ]
 h, real, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:5]]
 only = [int(x) for x in sys.argv[5:]] or range(len(COPIES))
@@ -65,7 +76,7 @@ os.environ["BLOOD_CACHE_DIR"] = str(cache)
 
 def run(cmd, log):
     try:
-        r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True, timeout=150)
+        r = subprocess.run([str(x) for x in cmd], capture_output=True, text=True, timeout=300 if "proxied" in cmd else 150)
     except subprocess.TimeoutExpired:
         return False, "never ends"
     log.write_text(r.stdout + r.stderr)
@@ -106,11 +117,11 @@ for i in only:
         del os.environ["CFLAGS"]
         assert ok, (i, why)
         subprocess.run(["cc", "-shared", "-o", ios, "-Wl,--whole-archive", d / "ios/libtailcat.a", "-Wl,--no-whole-archive", "-pthread", "-lm"], check=True)
-    for b in [by] if by else ["same", "blood-blood", "again", "kept", "refused", "judge", "nearest", "nearest judged"]:
+    for b in [by] if by else ["same", "blood-blood", "again", "kept", "refused", "judge", "nearest", "nearest judged", "proxied"]:
         if b == "same":
             ok, note = run([c / "../tailcat-peer/loopback.sh", "python3", c / "same.py", real, so], d / "run.txt")
         else:
-            ok, note = run([c / "live.sh", real, so, peer, d / "run", *(["nearest"] if b == "nearest judged" else b.split()), *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
+            ok, note = run([c / "live.sh", real, so, peer, d / "run", *(["nearest"] if b == "nearest judged" else shlex.split(b)), *([ios] if b in ("judge", "nearest judged") else [])], d / "run.txt")
         if not ok:
             break
     fine = ok != bool(by) and (hangs or "NO FINDING" not in note)

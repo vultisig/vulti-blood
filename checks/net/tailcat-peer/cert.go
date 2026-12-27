@@ -28,7 +28,7 @@ func relayCert() (rootPEM string, conf *tls.Config) {
 	rootDER, err := x509.CreateCertificate(rand.Reader, root, root, &ca.PublicKey, ca)
 	check(err)
 	own := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "relay test"}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour),
-		IPAddresses: []net.IP{net.ParseIP(relayIP)}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
+		IPAddresses: []net.IP{net.ParseIP(relayIP)}, DNSNames: []string{"relay.example"}, KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true}
 	ownDER, err := x509.CreateCertificate(rand.Reader, own, root, &leaf.PublicKey, ca)
 	check(err)
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootDER})),

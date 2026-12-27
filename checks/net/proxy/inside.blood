@@ -1,0 +1,20 @@
+// Put into the copy of libtailcat that run.sh builds, and nowhere else: its rules are private.
+namespace libtailcat
+
+fn plain(s: str) -> str { std.bytes.to_str(unescaped(std.bytes.of_str(s.replace("+", " "))) ?? []) ?? "" }
+
+/// What main.go printed, line by line: how many, how many of them by a proxy, and those answered otherwise here.
+pub fn otherwise_than_go(text: str) -> (u64, u64, Vec<str>) {
+    let (n, by) = (0u64, 0u64)
+    let bad: Vec<str> = []
+    for line in text.split("\n") {
+        if line.is_empty() { continue }
+        let f = line.split("\t")
+        let port = std.num.parse_u16(f[3]) catch { _ => 0u16 }
+        let got = match proxy_for(plain(f[0]), plain(f[1]), f[2], port) { .Some(p) => "${p.host} ${p.port} ${p.tls} ${p.auth}", .None => "none" }
+        n = n + 1
+        if got != "none" { by = by + 1 }
+        if got != f[4] { bad.push("proxy '${plain(f[0])}' but '${plain(f[1])}' to ${f[2]}:$port: Go ${f[4]}, here $got") }
+    }
+    (n, by, bad)
+}

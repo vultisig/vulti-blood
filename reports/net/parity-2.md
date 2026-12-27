@@ -5,14 +5,14 @@ RAN = run for this report, unless a date or a report is named. READ = read in th
 
 ## Answer
 
-**42 rows: 28 matched, 7 differ, 7 missing.** Eight more things in the question are in neither: the app's Go library is built without them.
+**43 rows: 28 matched, 9 differ, 6 missing** (the proxy moved from missing to differs; one row more, 43). Eight more things in the question are in neither: the app's Go library is built without them.
 
 **Not ready to switch everywhere.** What a person would notice, the worst first:
 
 | | Regression | Who meets it | What it costs them | What closes it |
 |---|---|---|---|---|
-| 1 | **No library for Android, Windows and Intel Macs** | everyone there | no switch there at all; they keep Go | Android: the NDK, a shared library and a judge of certificates, then all of this again there. Windows: linking on Windows, then the same. Intel Mac: upstream makes no static library for it |
-| 2 | **No way out through a company's proxy** | Windows computers with a system proxy; any program started with `HTTPS_PROXY` | tailcat does not work where Go's did; the local network still does | CONNECT before TLS (about 100 lines), and Windows' own proxy settings |
+| 1 | **No library for Windows, Intel Macs and Android's x86_64 and 32-bit ARM** | everyone there | no switch there at all; they keep Go | Android on arm64 is built and ran under qemu, not on a phone (`../android/size-arm64.md`); the other two have no Blood target. Windows: linking on Windows, a judge of certificates, then all of this again there. Intel Mac: upstream makes no static library for it |
+| 2 | **A company's proxy: done for `HTTPS_PROXY`, not for Windows' own settings** | Windows computers with a system proxy | tailcat does not work where Go's did; the local network still does | below, "The proxy" |
 | 3 | **TLS 1.3 alone** | networks whose filter opens TLS and speaks 1.2 to the inside | the same | a second TLS version: new protocol code, advised against. Or say so and accept it |
 | 4 | **No direct path by IPv6** | homes and phones where only IPv6 gets through directly | slower, over the relay, never cut off | addresses from the system (upstream's `std` gives IPv4 alone), a second socket, STUN by IPv6: some days |
 | 5 | **A changed network is looked for every 5 s**, Go is told | whoever moves between networks; phones | up to 5 s more; a phone's battery | the system's notice (`std.sys` has none), or a call from the app, which knows it already |
@@ -44,7 +44,7 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 |---|---|---|---|---|---|
 | 10 | Tailscale's relay protocol over TLS 1.3, post-quantum key exchange | | | MATCHED | 60 of 60 live checks on each back end, all pairings |
 | 11 | TLS 1.2 | yes | **no** | **DIFFERS** (regression 3) | a relay held to 1.2: Go came through, Blood did not |
-| 12 | Through a proxy: `HTTPS_PROXY`, and Windows' settings | yes | **no** | **MISSING** (regression 2). On a Mac Go looks at the environment alone, which an app started from the Finder does not have | Go asked the proxy 4 times, Blood 0 |
+| 12 | Through a proxy: `HTTPS_PROXY`, `NO_PROXY`; on Windows also the system's settings | yes | the environment's; **not Windows' settings, nor a proxy that is itself spoken to by TLS (`https://`)** | **DIFFERS** (regression 2) | 48 of 48, all four pairings; the rules the same as Go's in 2,000,000 made cases |
 | 13 | The relay's certificate: the system's roots, Let's Encrypt's beside them, a refusal told | | | MATCHED; on iOS the app judges (`ios-roots.md`), never run on a phone | 17 of 17, 3 of 3 |
 | 14 | The relay map | read by the library, kept an hour | **by the app** | **DIFFERS** (regression 6): tailcat.dev has no TLS 1.3 | 67 of 67 without the road's part, 76 of 76 with it |
 | 15 | Which relay: nearest, slow one left, one that does not start | in the app | the app's rules, in the library | MATCHED | in 14; the Mac on public relays (`relay-again.md`) |
@@ -88,11 +88,28 @@ Smaller, and not seen to matter: rows 3, 8, 22, 27, 33. **Nobody has checked the
 | 38 | Idle for a minute, server and client | 13 ms of processor, 202 waits, 43 MB | 8 ms, 73 waits, 20 MB | MATCHED | with Python's own in it |
 | 39 | Written to the output: keys, addresses | nothing at all | nothing in good order; "measuring HOST: the relay's certificate..." when one is refused | MATCHED | 0 bytes from both; no secret |
 | 40 | Threads, descriptors and memory after many clients; cancelling | | | MATCHED | 2 of 2, 4 of 4 |
-| 41 | **Systems: Mac (Apple's chips), iPhone, Linux; Android, Windows, Intel Mac** | all | the first three; on an iPhone it has never run | **MISSING** (regression 1). Blood compiles for Windows here up to the linker; for Android it wants the NDK | tried each: `build.sh --target` |
+| 41 | **Systems: Mac (Apple's chips), iPhone, Linux; Android, Windows, Intel Mac** | all | the first three, on an iPhone it has never run; **Android on arm64: built unchanged, all four pairings passed under qemu on Android 12's own C library, never on a phone** | **MISSING** for the rest (regression 1): no Blood target for Android on x86_64 or 32-bit ARM; Windows compiles here up to the linker | `../android/size-arm64.md`; `build.sh --target` |
 | 42 | Read by others; constant time; secrets left in memory | in use for years | **not checked** | **MISSING** | |
+| 43 | Certificates a person or a company added to an Android phone | trusted (`/data/misc/keychain/certs-added`, Go's `crypto/x509/root_linux.go:29`) | **not trusted**: the system's own folder alone | **DIFFERS**, stricter. Behind a company's filter that opens TLS with such a certificate the relay is refused, with the reason told | READ, both |
 
 **In neither**, since the app's Go library is built without them (`build-tags.txt`) or tailcat has no such thing: a control server and login, logout, key expiry, access lists, MagicDNS and names, exit nodes (in the library, not to be reached through its C interface),
 port mapping on the router (UPnP, NAT-PMP, PCP: `ts_omit_portmapper`), Tailscale's UDP relays. **The earlier reports counted port mapping as missing against Go; that was wrong for the app's build.**
+
+## The proxy
+
+**What is there** (`blood/net/libtailcat/proxy.blood`): the relay is asked for by `CONNECT`, with a password if one is given, then TLS to the relay runs inside, so the proxy sees the relay's name and nothing else. The relay's name is not looked up here; the proxy does that. Measuring the relays and reading the map go
+the same way. The library reads the environment as Go does; a Blood program hands it over (`libtailcat.proxy_from_environment`, `Options.proxy`; `road.Options` too). Why it does not work can be asked for: the proxy does not answer, does not let the relay through, or is no address.
+
+**What is not, and what it would take:**
+
+| | Go | For the Blood |
+|---|---|---|
+| **Mac** | reads the environment alone, so an app started from the Finder has no proxy | nothing is lost by switching. To do better: `CFNetworkCopySystemProxySettings` and `CFNetworkCopyProxiesForURL`, two calls in the shell or in Swift, which hand over a text for `Options.proxy`. A setting by script (PAC) needs a third call that runs the company's script and answers later. About a day, and a Mac |
+| **Windows** | asks WinHTTP for the relay's address (`WinHttpGetProxyForUrl`: the settings and the script both), at most 5 s, keeps the last answer; logs in as the Windows user (`Negotiate`, by SSPI) | the same three calls in C beside `tc.c`, and the login: about 200 lines and a Windows computer in a domain to try it. Only when there is a Windows app |
+| **A proxy spoken to by TLS** (`https://` in `HTTPS_PROXY`) | yes | TLS in TLS: the second channel around the first. Refused now, and said so. Rare |
+
+**Found on the way, and mended:** a relay that could not be connected to at all (no network, no such name, a proxy that says no) was tried again **without any pause** after the second time: 9,000 to 18,000 times in some seconds here, where Go tries about 20 times. That was so in every build until today, also for the app
+without a network; what it cost in battery nobody measured. Now it waits as Go does, longer each time up to 5 s, and not at all when somebody calls or the network changes. The earlier checks counted connections to a relay, and there were none.
 
 ## Better than Go
 
@@ -120,7 +137,7 @@ With `parity.py` as it is (needs the Go library and the Blood one, each as a `.d
 2. **Change of network.** While linked: Wi-Fi off and a phone's hotspot on, and back. Seconds until a change comes through, and "direct" or "relay" before and after. Then two networks that give the same address, if there are any.
 3. **Local network refused.** System Settings, Privacy, Local Network: the app off. Codes and sync have to work over the relay; note what macOS asks, and when.
 4. **A network with IPv6 alone** (a hotspot often is): does the Blood reach the relay at all? This is the one row (18) that could turn from slower into broken.
-5. **The proxy**, if ever a company uses the Mac app: started from the Terminal with `HTTPS_PROXY` set, Go's goes through it, Blood's does not. No need to run it.
+5. **The proxy**: nothing to run on a Mac; the environment is read the same way there.
 6. Row 32 again from `dc278344` or later: 25 kB and 250 kB through New York, five runs a side.
 
 ## Run again
@@ -128,4 +145,6 @@ With `parity.py` as it is (needs the Go library and the Blood one, each as a `.d
     . /opt/net/tc/env.sh                                     # blood 0.0.23, Go offline
     H=checks/net/libtailcat; GO=.../libtailcat.so; BLOOD=.../libtailcat.so; PEER=.../tailcat-peer-tls      # README.md there
     $H/live.sh $GO $BLOOD $PEER SCRATCH with python3 $PWD/$H/parity.py $GO $BLOOD real.json many go-blood   # restart many hold mute asleep idle quiet; proxy and oldtls want $PEER at the end
+    $H/live.sh $GO $BLOOD $PEER SCRATCH proxied                                                                # the proxy, all cases; VN_ROAD=... for road
+    checks/net/proxy/run.sh SCRATCH TAILCAT                                                                     # its rules beside Go's
     QUICK=1 $H/homes.sh $GO $BLOOD $PEER SCRATCH nat blood go    # nat hard open noudp lossy; MOVES=1, RELAY_DIES=1

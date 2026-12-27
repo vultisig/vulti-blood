@@ -22,6 +22,10 @@ pub struct Options {
     pub area: str = "",
     pub roots: str = "",
     pub relay_only: bool = false,
+    /// The way out to the relays, as HTTPS_PROXY and NO_PROXY have it (libtailcat.Options). The caller reads the environment or the system's
+    /// settings. SECRET: the first can have a password in it. The local network is never reached by it.
+    pub proxy: str = "",
+    pub no_proxy: str = "",
     /// What `Bell.ring` gets.
     pub bell: i32 = -1,
 }
@@ -170,7 +174,7 @@ pub fn Road.open(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std
 
 /// The same, and `Bell.ring(o.bell)` whenever there is something to look at.
 pub fn Road.open_ringing(move o: Options) -> Road needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.Dns, std.sys.TlsRoots, std.sys.Fs, std.sys.Threads, libtailcat.Trust, nearby.Nearby, Bell } fails { libtailcat.Bad } {
-    let net = libtailcat.Net.new(libtailcat.Options { roots: o.roots.clone(), relay_only: o.relay_only })?
+    let net = libtailcat.Net.new(libtailcat.Options { roots: o.roots.clone(), relay_only: o.relay_only, proxy: o.proxy.clone(), no_proxy: o.no_proxy.clone() })?
     let identity = o.identity.clone()
     let want_server = o.tailcat
     let all = std.sync.Shared.new_mutex<State>(State {

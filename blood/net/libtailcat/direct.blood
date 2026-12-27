@@ -18,6 +18,20 @@ pub struct Options {
     pub roots: str = "",
     /// No direct paths: everything through the relay.
     pub relay_only: bool = false,
+    /// The way to the relays, as HTTPS_PROXY and NO_PROXY have it: "http://proxy.example:3128", "" for none. The caller reads the environment
+    /// or the system's settings. SECRET: it can have a password in it.
+    pub proxy: str = "",
+    pub no_proxy: str = "",
+}
+
+/// For `Options.proxy` and `Options.no_proxy`: what Go's library takes everywhere but on Windows, where it asks the system too. The one in capitals
+/// counts where the other is empty.
+pub fn proxy_from_environment() -> (str, str) needs { std.sys.Env } {
+    let by = std.sys.Env.var("https_proxy") ?? ""
+    if by.is_empty() { by = std.sys.Env.var("HTTPS_PROXY") ?? "" }
+    let past = std.sys.Env.var("no_proxy") ?? ""
+    if past.is_empty() { past = std.sys.Env.var("NO_PROXY") ?? "" }
+    (by, past)
 }
 
 /// Make one, copy it to whatever thread needs it, and close it after the last client and server. It is a number: of no more use
@@ -124,6 +138,12 @@ layer Held(common: u64): Kept needs { std.sys.Clock } {
     fn file() -> str {
         let .Some(all) = shared_of(common, false) else { return "" }
         let r = all.with_mutex({ mut c => c.options.roots.clone() })
+        let_go_of(move all)
+        r
+    }
+    fn proxy() -> (str, str) {
+        let .Some(all) = shared_of(common, false) else { return ("", "") }
+        let r = all.with_mutex({ mut c => (c.options.proxy.clone(), c.options.no_proxy.clone()) })
         let_go_of(move all)
         r
     }
