@@ -417,15 +417,13 @@ Times are +04 (UTC+4), 2026-12-26. Reports under `reports/handoff/mac/`.
   (graphics)" drawing: blood 311.1, bare Metal 170.1; still: 7.1 and 2.1. The three layer cases equal `blood` in every
   column, IOSurface too: whether those options took effect was not checked.
 
-**Links (`otpauth`)** (cloud, 00:57 UTC 27 Dec): main `0a0f7032` makes
-`bundle.sh` register the `otpauth` scheme for `org.vulti.blood`. The real
-Vulti claims the same scheme, so macOS could hand its links to Vulti
-Blood. Do NOT open a bundle built from `0a0f7032` with that entry in its
-Info.plist: build from the commit that makes it opt-in (named here when
-it lands), or delete `CFBundleURLTypes` from the built Info.plist before
-signing. If one was opened already: follow `shell.md` section 3 to
-unregister it and check that links open what they opened before, and
-write it under "Done".
+**Links (`otpauth`)** (cloud, 01:03 UTC 27 Dec): from main `ddcff33d`
+`bundle.sh` registers the `otpauth` scheme only with `--links`, default
+off: build WITHOUT that flag (the real Vulti claims the same scheme).
+Only bundles made by `0a0f7032` up to `ddcff33d` claim it by themselves:
+if you built or opened one, follow `shell.md` section 3 to unregister it
+and check that links open what they opened before, and write it under
+"Done".
 
 **Browser extension in the Blood app's bundle** (cloud, 21:18 UTC): do not
 load the extension from any bundle made before main `564b49ed`: those
