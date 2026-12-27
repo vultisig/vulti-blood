@@ -1,0 +1,389 @@
+// The calls of vulti-ffi that the Mac app does not make and mac/blood-ffi therefore lacks: seven the Android app makes,
+// the others the desktop app, the test programs or nobody. UniFFI's Kotlin looks up all of them when it loads.
+// Over the same ports; what each does is lib.rs, sites.rs, health.rs, behind.rs and ask_first.rs at 3f6bfc16.
+// Built in with mac/blood-ffi/build.sh --with android/core.
+//
+// EXPERIMENT. Nothing ships; no cryptographer has reviewed any of it.
+namespace mac.android
+
+const NONE: i32 = -1
+const TOO_SMALL: i32 = -2
+const OK: u8 = 0
+const MALFORMED: u8 = 1
+const DEVICE_KEY: u8 = 7
+/// What a call that changes something asks for before it does: the longest refusal is under 70.
+const ANY: u64 = 128
+
+fn out_text(s: str, mut out: [u8]) -> i32 {
+    if out.len() < 4 + s.len() { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, s.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], s)
+    4 + s.len().to_i32()
+}
+
+fn out_u32(n: u32, mut out: [u8]) -> i32 {
+    if out.len() < 4 { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, n)
+    4
+}
+
+// ------------------------------------------------------------------- sites
+
+@export("vb_mac_site_typed_host")
+pub fn vb_mac_site_typed_host(address: [u8], mut out: [u8]) -> i32 {
+    let .Some(a) = vault.text.of_bytes(address) else { return NONE }
+    defer std.text.zeroize(mut a)
+    let .Some(h) = provide { mac.imports.List } { sites.typed_host(a) } else { return NONE }
+    defer std.text.zeroize(mut h)
+    out_text(h, mut out)
+}
+
+@export("vb_mac_site_query")
+pub fn vb_mac_site_query(typed: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = vault.text.of_bytes(typed) else { return NONE }
+    defer std.text.zeroize(mut t)
+    let .Some(q) = provide { mac.imports.List } { sites.query(t) } else { return NONE }
+    defer std.text.zeroize(mut q)
+    out_text(q, mut out)
+}
+
+@export("vb_mac_site_from_text")
+pub fn vb_mac_site_from_text(text: [u8], mut out: [u8]) -> i32 {
+    let .Some(t) = vault.text.of_bytes(text) else { return NONE }
+    defer std.text.zeroize(mut t)
+    match provide { mac.imports.List } { sites.from_text(t) } { .Some(a) => out_text(a, mut out), .None => NONE }
+}
+
+// ----------------------------------------------------------------- pairing
+
+/// `code_from_link`: the code of a link, and only of one. It has the offer's secret in it.
+@export("vb_mac_code_from_link")
+pub fn vb_mac_code_from_link(url: [u8], mut out: [u8]) -> i32 {
+    let .Some(u) = vault.text.of_bytes(url) else { return NONE }
+    defer std.text.zeroize(mut u)
+    let code = pairing.unlink_qr(u)
+    if code.len() == sites.trim(u).len() || !code.starts_with("VULTI1:") { return NONE }
+    out_text(code, mut out)
+}
+
+/// `SecureSession.purpose`.
+@export("vb_mac_secure_session_purpose")
+pub fn vb_mac_secure_session_purpose(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<pairing.Session, u8>(h, |s| s.purpose.to_u8()) { .Some(p) => mac.key.tag(p, mut out), .None => mac.held.CLOSED }
+}
+
+/// `SecureSession.confirmation_code`: six digits.
+@export("vb_mac_secure_session_confirmation_code")
+pub fn vb_mac_secure_session_confirmation_code(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<pairing.Session, str>(h, |s| s.code.clone()) { .Some(code) => out_text(code, mut out), .None => mac.held.CLOSED }
+}
+
+/// `roster_fingerprint`: u8 0 and eight digits.
+@export("vb_mac_roster_fingerprint")
+pub fn vb_mac_roster_fingerprint(devices: [u8], vault_public_key: [u8], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(devices)
+    let .Some(n) = i.count(5) else { return NONE }
+    let ids: Vec<u8> = []
+    let keys = mac.pairing.Peers { given: true, all: [] }
+    for _ in 0..n {
+        let (.Some(id), .Some(key)) = (i.byte(), i.bytes()) else { return NONE }
+        ids.push(id)
+        keys.all.push(move key)
+    }
+    if !i.done() { return NONE }
+    let .Some(pins) = mac.pairing.pins_of(keys) else { return mac.pairing.no_identity(mut out) }
+    let r = pairing.Roster.new()
+    let at: u64 = 0
+    for pin in move pins {
+        r.insert(ids[at], move pin)
+        at += 1
+    }
+    if vault_public_key.len() != 97 { return mac.key.refused(MALFORMED, "bad vault key", mut out) }
+    let group = try { key_shares.c384.decode(vault_public_key)? } catch { _ => return mac.key.refused(MALFORMED, "bad vault key", mut out) }
+    if out.len() < 1 { return TOO_SMALL }
+    let wrote = out_text(r.fingerprint(group), mut out[1..])
+    if wrote < 0 { return wrote }
+    out[0] = OK
+    wrote + 1
+}
+
+// ---------------------------------------------------------------- passkeys
+
+@export("vb_mac_passkey_client_data_json")
+pub fn vb_mac_passkey_client_data_json(kind: [u8], challenge: [u8], origin: [u8], mut out: [u8]) -> i32 {
+    let (.Some(k), .Some(o)) = (vault.text.of_bytes(kind), vault.text.of_bytes(origin)) else { return NONE }
+    out_text(passkey.client_data_json(k, challenge, o), mut out)
+}
+
+@export("vb_mac_passkey_aaguid")
+pub fn vb_mac_passkey_aaguid(mut out: [u8]) -> i32 {
+    if out.len() < 20 { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, 16)
+    let _ = std.slice.copy_bytes(mut out[4..20], passkey.AAGUID)
+    20
+}
+
+@export("vb_mac_base64url")
+pub fn vb_mac_base64url(data: [u8], mut out: [u8]) -> i32 {
+    let s = passkey.base64url(data)
+    defer std.text.zeroize(mut s)
+    out_text(s, mut out)
+}
+
+// -------------------------------------------------------- numbers and names
+
+@export("vb_mac_password_bits")
+pub fn vb_mac_password_bits(words: u64, digits: u64, special: u64, mut out: [u8]) -> i32 {
+    if words > 255 || digits > 1 || special > 1 { return NONE }
+    out_u32(genpass.password_bits(genpass.PasswordStyle { words: words.to_u8(), digits: digits == 1, special: special == 1 }), mut out)
+}
+
+@export("vb_mac_activity_box_cells")
+pub fn vb_mac_activity_box_cells(mut out: [u8]) -> i32 { out_u32(actlog.activity.BOX_CELLS.to_u32(), mut out) }
+
+@export("vb_mac_health_old_after_days")
+pub fn vb_mac_health_old_after_days(mut out: [u8]) -> i32 { out_u32((health.OLD_AFTER_SECS / 86400).to_u32(), mut out) }
+
+@export("vb_mac_default_vault_name")
+pub fn vb_mac_default_vault_name(mut out: [u8]) -> i32 { out_text(vaults.DEFAULT_NAME, mut out) }
+
+@export("vb_mac_edit_fields")
+pub fn vb_mac_edit_fields(mut out: [u8]) -> i32 {
+    let b = std.bytes.Bytes.new()
+    mac.wire.put_texts(mut b, vault.EDIT_FIELDS)
+    mac.wire.put(b, mut out)
+}
+
+/// behind.rs `unrecorded_devices`: which of `roster` that sync (1, 2 and 3) are not among `devices`.
+@export("vb_mac_unrecorded_devices")
+pub fn vb_mac_unrecorded_devices(devices: [u8], roster: [u8], mut out: [u8]) -> i32 {
+    let i = mac.wire.In.new(devices)
+    let .Some(n) = i.count(21) else { return NONE }
+    let known: [bool; 256] = [false; 256]
+    for _ in 0..n {
+        let (.Some(id), .Some(_), .Some(_), .Some(_)) = (i.byte(), i.text(), i.u64(), i.u64()) else { return NONE }
+        known[id.to_u64()] = true
+    }
+    if !i.done() { return NONE }
+    let b = std.bytes.Bytes.new()
+    for id in 1u8..4u8 {
+        let there = false
+        for r in roster { if r == id { there = true } }
+        if there && !known[id.to_u64()] { b.push_byte(id) }
+    }
+    if out.len() < 4 + b.len() { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, b.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[4..], b)
+    4 + b.len().to_i32()
+}
+
+// --------------------------------------------------------------- the vault
+
+/// `Vault.create`: `create_vault_unlocked`'s vault alone; its session is ended.
+@export("vb_mac_vault_create")
+pub fn vb_mac_vault_create(share: u64, mut out: [u8]) -> i32 {
+    if out.len() < ANY { return TOO_SMALL }
+    let both: [u8; 128] = [0; 128]
+    let n = mac.opening.vb_mac_create_vault_unlocked(share, mut both)
+    if n < 1 { return n }
+    if both[0] == OK {
+        let _ = mac.objects.vb_mac_object_end(std.bytes.load_u64_le(both, 9), mut out[0..1])
+        let _ = std.slice.copy_bytes(mut out, both[0..9])
+        return mac.held.MADE.to_i32()
+    }
+    std.slice.copy_bytes(mut out, both[0..n.to_u64()]).to_i32()
+}
+
+/// `UnlockedVault.open_entry`. SECRET: u8 0 and the entry.
+@export("vb_mac_unlocked_vault_open_entry")
+pub fn vb_mac_unlocked_vault_open_entry(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_entry_(h, sealed, mut out)
+}
+
+@inline(never)
+fn open_entry_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
+    match move mac.grants.opened_save(h, sealed) {
+        .None => mac.held.CLOSED,
+        .Some(.Err(e)) => mac.opening.failed(e, mut out),
+        .Some(.Ok(x)) => {
+            let e = move x
+            defer mac.wire.wipe(mut e)
+            let b = std.bytes.Bytes.with_capacity(1 + mac.wire.room_of(e))
+            defer b.zeroize()
+            b.push_byte(OK)
+            mac.wire.put_entry(mut b, e)
+            mac.wire.put(b, mut out)
+        },
+    }
+}
+
+// ---------------------------------------------------------- the quick store
+
+/// `quick_find_in_entries`: nobody's Recent. SECRET.
+@export("vb_mac_quick_find_in_entries")
+pub fn vb_mac_quick_find_in_entries(entries: [u8], query: [u8], mut out: [u8]) -> i32 {
+    let none: [u8; 4] = [0; 4]
+    mac.quick.vb_mac_quick_find_in_entries_ranked(entries, none, query, mut out)
+}
+
+@export("vb_mac_quick_store_count")
+pub fn vb_mac_quick_store_count(h: u64, mut out: [u8]) -> i32 {
+    match std.hot.try_with_box<quick.Store, u64>(h, |s| s.len()) {
+        .None => mac.held.CLOSED,
+        .Some(n) => {
+            if out.len() < 8 { return TOO_SMALL }
+            std.bytes.store_u64_le_slice(mut out, 0, n)
+            8
+        },
+    }
+}
+
+/// `QuickStore.add_decoys`: u8 1. 328 random bytes each.
+@export("vb_mac_quick_store_add_decoys")
+pub fn vb_mac_quick_store_add_decoys(h: u64, count: u64, mut out: [u8]) -> i32 {
+    if out.len() < 1 { return TOO_SMALL }
+    if count > 6500000 { return NONE }
+    let random = std.Vec.zeroed_u8(328 * count)
+    let drawn = provide { key_shares.System } { try { key_shares.fill_bytes(mut random)?; true } catch { _ => false } }
+    if !drawn { return NONE }
+    let done = std.hot.try_with_box_mut<quick.Store, bool>(h, |mut s| {
+        let rng = quick.Rng.of(random)
+        try { s.add_decoys(count, mut rng)?; true } catch { _ => false }
+    })
+    match done {
+        .None => mac.held.CLOSED,
+        .Some(false) => NONE,
+        .Some(true) => { out[0] = 1; 1 },
+    }
+}
+
+/// `QuickStore.put` as far as the device's key: the point of the host's slot, as `get` asks for it.
+@export("vb_mac_quick_store_put_begin")
+pub fn vb_mac_quick_store_put_begin(host: [u8], mut out: [u8]) -> i32 { mac.quick.vb_mac_quick_store_get_begin(host, mut out) }
+
+/// The rest of it: u8 0 and u8 1.
+@export("vb_mac_quick_store_put_finish")
+pub fn vb_mac_quick_store_put_finish(h: u64, host: [u8], credentials: [u8], answers: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { put_finish_(h, host, credentials, answers, mut out) }
+}
+
+@inline(never)
+fn put_finish_(h: u64, host: [u8], credentials: [u8], answers: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+    let .Some(site) = mac.slots.text(host) else { return NONE }
+    let .Some(a) = mac.slots.Answers.read(answers) else { return NONE }
+    defer a.wipe()
+    if out.len() < a.room() { return TOO_SMALL }
+    let all: Vec<quick.Credential> = []
+    defer wipe_logins(mut all)
+    let i = mac.wire.In.new(credentials)
+    let .Some(n) = i.count(23) else { return NONE }
+    all.reserve(n)
+    for k in 0..n {
+        all.push(quick.Credential {})
+        if mac.quick.credential_into(mut i, mut all[k]).is_none() { return NONE }
+    }
+    if !i.done() { return NONE }
+    // A nonce, where there is something to write.
+    let nonce: [u8; 24] = [0; 24]
+    let writes = n > 0 && a.good.len() >= 32
+    let drawn = !writes || (try { key_shares.fill_bytes(mut nonce)?; true } catch { _ => false })
+    if !drawn { return NONE }
+    let state = mac.slots.first_turn()
+    let e: Option<Option<quick.Error>> = provide { mac.slots.Told(a.good, state), mac.quick.List } {
+        std.hot.try_with_box_mut<quick.Store, Option<quick.Error>>(h, |mut s| {
+            let rng = quick.Rng.of(nonce)
+            try { s.put(site, all, mut rng)?; .None } catch { e => .Some(e) }
+        })
+    }
+    mac.slots.last_turn(move state)
+    match e {
+        .None => mac.held.CLOSED,
+        .Some(.Some(x)) => mac.slots.failed(x, a, mut out),
+        .Some(.None) => {
+            out[0] = OK
+            out[1] = 1
+            2
+        },
+    }
+}
+
+fn wipe_logins(mut all: Vec<quick.Credential>) { for c in mut all { c.wipe() } }
+
+/// `QuickKeyMemo.copy`: a new memo with the same answers.
+@export("vb_mac_quick_key_memo_copy")
+pub fn vb_mac_quick_key_memo_copy(h: u64, mut out: [u8]) -> i32 {
+    if out.len() < mac.held.MADE { return TOO_SMALL }
+    defer unlock.cover_stack()
+    match move std.hot.try_with_box<mac.quick.Memo, mac.quick.Memo>(h, |m| m.twin()) {
+        .None => mac.held.CLOSED,
+        .Some(m) => mac.quick.hold_memo(move m, mut out),
+    }
+}
+
+// ------------------------------------------------- a grant, at the bot's end
+
+/// ask_first.rs `open_login_grant` as far as the device's key.
+@export("vb_mac_open_login_grant_begin")
+pub fn vb_mac_open_login_grant_begin(own_key: [u8], sealed: [u8], mut out: [u8]) -> i32 { mac.grants.vb_mac_open_share_package_begin(own_key, sealed, mut out) }
+
+/// The rest of it, with what the device's key gave. SECRET: u8 0 and the grant.
+@export("vb_mac_open_login_grant_finish")
+pub fn vb_mac_open_login_grant_finish(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    open_login_grant_(own_key, sealed, shared_secret, mut out)
+}
+
+/// The most logins in one ask, and so in one grant (`MAX_ASK_LOGINS`).
+const MOST_LOGINS: u64 = 50
+
+@inline(never)
+fn open_login_grant_(own_key: [u8], sealed: [u8], shared_secret: [u8], mut out: [u8]) -> i32 {
+    let .Some(own) = mac.grants.key_of(own_key) else { return mac.key.refused(MALFORMED, "bad member key", mut out) }
+    try { let _ = seal.ephemeral_of(sealed)? } catch { e => return mac.grants.refused(e, mut out) }
+    if shared_secret.len() != 32 { return mac.key.refused(DEVICE_KEY, "shared secret must be 32 bytes", mut out) }
+    let x: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut x)
+    let _ = std.slice.copy_bytes(mut x, shared_secret)
+    let plain = std.Vec.zeroed_u8(sealed.len())
+    defer plain.zeroize()
+    let n = try { seal.open_with_x(x, own, sealed, mac.grants.SHARE_AAD, mut plain)? } catch { e => return mac.grants.refused(e, mut out) }
+    // The frame: the ten texts of each login and the head, none longer than its JSON.
+    let b = std.bytes.Bytes.with_capacity(64 + 41 * (n / 40 + 1) + n)
+    defer b.zeroize()
+    let good = grant_of(plain[..n], mut b)
+    let .Some(ours) = good else { return mac.key.refused(MALFORMED, mac.key.BAD_JSON, mut out) }
+    if !ours { return mac.key.refused(MALFORMED, "not a login grant", mut out) }
+    mac.wire.put(b, mut out)
+}
+
+/// `GrantNote`: `.None`, it does not read; false, it is another thing or too long. The grant's own fields lie flat in it.
+fn grant_of(plain: [u8], mut b: std.bytes.Bytes) -> Option<bool> {
+    let doc = key_shares.sjson.Doc.parse(plain, key_shares.sjson.Limits {})?
+    if !doc.root().is_map() { return .None }
+    let m = doc.root().fields(["t", "v", "id", "member", "until", "purpose", "logins"])?
+    let v = m[1]?.as_u64()?
+    if v > 255 { return .None }
+    let tag = m[0]?.own()?
+    b.push_byte(OK)
+    for k in 2..4 { mac.wire.put_text(mut b, m[k]?.own()?) }
+    b.push_u64_le(m[4]?.as_u64()?)
+    mac.wire.put_text(mut b, m[5]?.own()?)
+    let logins = m[6]?
+    if !logins.is_array() { return .None }
+    b.push_u32_le(logins.len().to_u32())
+    let it = logins.elems()
+    while it.next(logins) is .Some(x) {
+        let g = x.fields(["id", "host", "username", "password", "notes", "kind", "title", "key_type", "passphrase", "public"])?
+        for k in 0..10 {
+            // The first four have to be there.
+            if g[k] is .Some(t) {
+                let s = t.own()?
+                mac.wire.put_text(mut b, s)
+                std.text.zeroize(mut s)
+            } else if k < 4 { return .None } else { b.push_u32_le(0) }
+        }
+    }
+    .Some(tag == "login_grant" && v == 1 && logins.len() <= MOST_LOGINS)
+}

@@ -1,0 +1,143 @@
+# The calls the Mac app does not make (android.blood). `store`, `memo`, `share`, `unlocked` and `session` are numbers of objects.
+
+[[functions]]
+name = "site_typed_host"
+params = [{ name = "address", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "site_query"
+params = [{ name = "typed", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "site_from_text"
+params = [{ name = "text", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "code_from_link"
+doc = "SECRET."
+params = [{ name = "url", type = "string" }]
+result = "string"
+none = "nil"
+
+[[functions]]
+name = "secure_session_purpose"
+params = [{ name = "session", type = "u64" }]
+result = "SessionPurpose"
+
+[[functions]]
+name = "secure_session_confirmation_code"
+params = [{ name = "session", type = "u64" }]
+result = "string"
+
+[[functions]]
+name = "roster_fingerprint"
+params = [{ name = "devices", type = "map<u8, bytes>" }, { name = "vault_public_key", type = "bytes" }]
+result = "string"
+throws = "MacError"
+
+[[functions]]
+name = "passkey_client_data_json"
+params = [{ name = "kind", type = "string" }, { name = "challenge", type = "bytes" }, { name = "origin", type = "string" }]
+result = "string"
+
+[[functions]]
+name = "passkey_aaguid"
+result = "bytes"
+
+[[functions]]
+name = "base64url"
+params = [{ name = "data", type = "bytes" }]
+result = "string"
+
+[[functions]]
+name = "password_bits"
+params = [{ name = "style", type = "PasswordStyle", pass = "scalars" }]
+result = "u32"
+
+[[functions]]
+name = "activity_box_cells"
+result = "u32"
+
+[[functions]]
+name = "health_old_after_days"
+result = "u32"
+
+[[functions]]
+name = "default_vault_name"
+result = "string"
+
+[[functions]]
+name = "edit_fields"
+result = "list<string>"
+
+[[functions]]
+name = "unrecorded_devices"
+params = [{ name = "devices", type = "list<DeviceSeen>" }, { name = "roster", type = "bytes" }]
+result = "bytes"
+
+[[functions]]
+name = "vault_create"
+params = [{ name = "share", type = "u64" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "unlocked_vault_open_entry"
+doc = "SECRET."
+params = [{ name = "unlocked", type = "u64" }, { name = "sealed", type = "bytes" }]
+result = "Entry"
+throws = "MacError"
+
+[[functions]]
+name = "quick_find_in_entries"
+doc = "SECRET."
+params = [{ name = "entries", type = "list<Entry>" }, { name = "query", type = "string" }]
+result = "list<FoundLogin>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_count"
+params = [{ name = "store", type = "u64" }]
+result = "u64"
+
+[[functions]]
+name = "quick_store_add_decoys"
+params = [{ name = "store", type = "u64" }, { name = "count", type = "u32" }]
+result = "bool"
+
+[[functions]]
+name = "quick_store_put_begin"
+params = [{ name = "host", type = "string" }]
+result = "list<bytes>"
+throws = "MacError"
+
+[[functions]]
+name = "quick_store_put_finish"
+params = [{ name = "store", type = "u64" }, { name = "host", type = "string" }, { name = "credentials", type = "list<Credential>" }, { name = "key", type = "KeyAnswers" }]
+result = "bool"
+throws = "MacError"
+
+[[functions]]
+name = "quick_key_memo_copy"
+params = [{ name = "memo", type = "u64" }]
+result = "u64"
+throws = "MacError"
+
+[[functions]]
+name = "open_login_grant_begin"
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+
+[[functions]]
+name = "open_login_grant_finish"
+doc = "SECRET."
+params = [{ name = "own_key", type = "bytes" }, { name = "sealed", type = "bytes" }, { name = "shared_secret", type = "bytes" }]
+result = "LoginGrant"
+throws = "MacError"
