@@ -1,0 +1,258 @@
+// The picture key between the devices that hold it (`PictureKeyLink`, EmergencyKey.swift 243-706; docs/APP-PROTOCOL.md "The
+// picture on every device"): after a setup of two devices, and an export with a picture, the sessions stay open while the key's
+// screens are on. The device where the picture was made sends it to the others; all of them say when they have it. The host
+// has a session with each guest, a guest one with the host, which passes on what each guest says.
+//
+// Nothing here is written down. `poll` takes what has come and gives what it means; the screens are key_pictures.blood's, and
+// so are a picture's pixels: reading one takes a second.
+namespace app.picture_link
+
+pub enum Event {
+    /// The picture was made on `by`. `dropped`: none was made here and none is being made, so this device waits for that one.
+    Made { by: str, dropped: bool }
+    /// A picture is here, whole: `found` says whether it is one of this key's. SECRET.
+    Whole { by: str, n: u64, file: Vec<u8> }
+    /// It skipped a piece, or grew too large.
+    Dropped { by: str, n: u64 }
+    Checked { by: str }
+    /// A guest: the host is gone. `made`: a picture was made here.
+    Closed { made: bool }
+    /// Every device has the picture: `settled` may be another.
+    Everywhere
+}
+
+/// A piece of a picture before base64, and what a picture may grow to.
+pub const PIECE: u64 = 262144
+pub const MOST: u64 = 16 << 20
+/// Pieces sent in one round: the window is drawn between them.
+const AT_ONCE: u64 = 2
+
+struct Other { ch: app.pair.Side, got: u64 = 0, maker: bool = false }
+/// SECRET.
+struct Going { n: u64, seq: u64, file: Vec<u8> }
+
+/// SECRET: `key` is the picture key. `end` it.
+pub struct Live {
+    host: bool = false
+    /// What this device calls itself, and the host's name.
+    name: str = ""
+    host_name: str = ""
+    setup: bool = false
+    others: Vec<Other> = []
+    on: bool = false
+    closed: bool = false
+    /// The core's; and whether a picture may still be made with it here. Else it is kept to tell what comes by.
+    key: u64 = 0
+    may_make: bool = false
+    made_on: str = ""
+    // What was made here: how many, and what of them is still to be sent.
+    made: u64 = 0
+    made_here: bool = false
+    going: Vec<Going> = []
+    // What comes: the one being put together, the last whole one, the last that was dropped, and the one that is shown.
+    coming: Option<Going> = .None
+    whole: u64 = 0
+    dropped: u64 = 0
+    shown: u64 = 0
+    // Every device has it: up to which; the host: the highest its maker has begun with.
+    everywhere: u64 = 0
+    begun: u64 = 0
+}
+
+/// `sides`: the host's sessions with the guests, or a guest's with the host. The key is this one's from here on.
+pub fn begin(move sides: Vec<app.pair.Side>, host: bool, key: u64, name: str, host_name: str, setup: bool) -> Live {
+    let l = Live { host, name: name.clone(), host_name: host_name.clone(), setup, on: true, key, may_make: true }
+    for x in move sides { l.others.push(Other { ch: move x }) }
+    l
+}
+
+fn wipe(mut g: Going) { g.file.zeroize(); g.file = [] }
+
+fn Live.forget_coming(mut l: Live) { if move std.mem.replace(mut l.coming, .None) is .Some(g) { let x = move g; wipe(mut x) } }
+
+/// The key's screens end: the sessions close, once what was said has gone. The key is the caller's to end.
+pub fn Live.end(mut l: Live) -> u64 {
+    for o in mut l.others { o.ch.end() }
+    for g in mut l.going { wipe(mut g) }
+    l.forget_coming()
+    let k = l.key
+    l = Live {}
+    k
+}
+
+pub fn Live.sessions(l: Live) -> Vec<str> { let out: Vec<str> = []; for o in l.others { out.push(o.ch.ch.sid.clone()) }; out }
+
+/// The key, while a picture may be made with it here; 0: another device made one, or the session is over.
+pub fn Live.makes(l: Live) -> u64 { if l.may_make { l.key } else { 0 } }
+
+fn Live.mine(l: Live) -> u64 { if l.made_here { l.made } else { l.shown } }
+
+/// The key's screens may be left: every device has the picture that is shown here, or nothing can come any more.
+pub fn Live.settled(l: Live) -> bool { l.closed || l.others.is_empty() || (l.mine() > 0 && l.everywhere >= l.mine()) }
+
+fn Live.say(mut l: Live, m: [u8], but: Option<u64>) needs { app.link.Link } {
+    for i in 0..l.others.len() {
+        if but == .Some(i) { continue }
+        // One that is gone is noticed by `poll`.
+        try { l.others[i].ch.ch.send_whole(m)? } catch { app.call.Fault { .. } => () }
+    }
+}
+
+fn Live.word(l: Live, t: str, n: Option<u64>) -> Vec<u8> {
+    let m = app.link.message(t)
+    m.text("by", l.name)
+    if n is .Some(k) { m.num("n", k) }
+    m.b.push_byte('}')
+    m.b.into_vec()
+}
+
+/// A picture was made here: the others are told, once, and get it as `file`. False: it counts no more, for the session or the
+/// screens ended meanwhile.
+pub fn Live.send(mut l: Live, move file: Vec<u8>) -> bool needs { app.link.Link } {
+    let f = move file
+    if !l.on || !l.may_make { f.zeroize(); return false }
+    if !l.made_here { l.say(l.word("picture_made", .None), .None) }
+    l.made_here = true
+    l.made += 1
+    l.going.push(Going { n: l.made, seq: 0, file: move f })
+    true
+}
+
+/// A check of the picture passed here.
+pub fn Live.checked(mut l: Live) needs { app.link.Link } { if l.on { l.say(l.word("key_checked", .None), .None) } }
+
+/// What `Whole` brought was read: is it a picture of this key? True: it is shown from here on.
+pub fn Live.found(mut l: Live, n: u64, good: bool) -> bool needs { app.link.Link } {
+    // A later one, read first, stays.
+    if !l.on || !good || n <= l.shown { return false }
+    l.shown = n
+    if !l.host { l.say(l.word("picture_got", .Some(n)), .None) }
+    true
+}
+
+/// The next pieces of what was made here.
+fn Live.pass(mut l: Live) needs { app.link.Link } {
+    for _ in 0..AT_ONCE {
+        if l.going.is_empty() { return }
+        let (n, seq) = (l.going[0].n, l.going[0].seq)
+        let all = l.going[0].file.len()
+        let (from, to) = (std.num.min(seq * PIECE, all), std.num.min((seq + 1) * PIECE, all))
+        let m = app.link.message("picture")
+        m.text("by", l.name)
+        m.num("n", n)
+        m.num("seq", seq)
+        m.raw("last", std.bytes.of_str(if to == all { "true" } else { "false" }))
+        m.bytes("data", l.going[0].file[from..to])
+        m.b.push_byte('}')
+        let b = m.b.into_vec()
+        l.say(b, .None)
+        b.zeroize()
+        if to < all { l.going[0].seq += 1; continue }
+        wipe(mut l.going[0])
+        try { let _ = l.going.remove(0)? } catch { _ => () }
+    }
+}
+
+/// One round: some of what was made here goes, and what has come is taken. `hiding`: a picture is being made here now.
+pub fn Live.poll(mut l: Live, hiding: bool) -> Vec<Event> needs { app.link.Link } {
+    let out: Vec<Event> = []
+    if !l.on { return out }
+    l.pass()
+    let i: u64 = 0
+    while i < l.others.len() {
+        let came: Result<Option<app.link.In>, app.call.Fault> = try l.others[i].ch.ch.next()
+        match move came {
+            .Ok(.None) => i += 1,
+            .Ok(.Some(got)) => {
+                let m = move got
+                defer m.wipe()
+                let large = m.t() == "picture"
+                l.take(mut out, m, i, hiding)
+                // The window is drawn between a picture's pieces.
+                if large { i += 1 }
+            }
+            .Err(_) => {
+                l.others[i].ch.end()
+                try { let _ = l.others.remove(i)? } catch { _ => () }
+                if !l.host {
+                    l.closed = true
+                    l.may_make = false
+                    l.forget_coming()
+                    out.push(.Closed { made: l.made_here })
+                }
+            }
+        }
+    }
+    l.count(mut out)
+    out
+}
+
+fn is_false(m: app.link.In, k: str) -> bool { if m.raw(k) is .Some(b) { std.bytes.eq(b, std.bytes.of_str("false")) } else { false } }
+fn number(m: app.link.In, k: str) -> Option<u64> { try { .Some(m.num(k)?) } catch { app.call.Fault { .. } => .None } }
+
+fn Live.take(mut l: Live, mut out: Vec<Event>, m: app.link.In, from: u64, hiding: bool) needs { app.link.Link } {
+    let t = m.t()
+    let by = app.link.clean(m.maybe("by") ?? "")
+    if by.is_empty() { by = app.setup.FALLBACK }
+    if t == "picture_got" { if l.host { if number(m, "n") is .Some(n) { l.others[from].got = std.num.max(l.others[from].got, n) } } }
+    else if t == "picture_everywhere" { if !l.host { if number(m, "n") is .Some(n) { if n > l.everywhere { l.everywhere = n; out.push(.Everywhere) } } } }
+    else if t == "picture_made" || t == "picture" || t == "key_checked" {
+        // The host passes it on as it came, whatever it does with it itself.
+        if l.host && l.others.len() > 1 { let b = m.whole(); l.say(b, .Some(from)); b.zeroize() }
+        if t == "picture" { l.piece(mut out, m, by) }
+        else if t == "key_checked" { out.push(.Checked { by }) }
+        else {
+            l.others[from].maker = true
+            let drops = !l.made_here && !hiding && l.may_make
+            if drops { l.may_make = false; l.made_on = by.clone() }
+            out.push(.Made { by, dropped: drops })
+        }
+    }
+}
+
+/// One piece of another device's picture. They come in their order from 0, and only a later picture than the last is taken.
+fn Live.piece(mut l: Live, mut out: Vec<Event>, m: app.link.In, by: str) {
+    let .Some(n) = number(m, "n") else { return }
+    if l.made_on.is_empty() || by != l.made_on { return }
+    if l.host { l.begun = std.num.max(l.begun, n) }
+    if n <= l.whole || n <= l.dropped { return }
+    let now = std.mem.replace(mut l.coming, .None) ?? Going { n, seq: 0, file: [] }
+    // A piece of one that a later one took the place of.
+    if n < now.n { l.coming = .Some(move now); return }
+    if n > now.n { wipe(mut now); now.n = n; now.seq = 0 }
+    let data = try { m.bytes("data")? } catch { app.call.Fault { .. } => { l.drop(mut out, move now, by); return } }
+    defer data.zeroize()
+    let whole = m.yes("last")
+    if number(m, "seq") != .Some(now.seq) || !(whole || is_false(m, "last")) || now.file.len() + data.len() > MOST { l.drop(mut out, move now, by); return }
+    // Room without a copy left behind.
+    if now.file.len() + data.len() > now.file.cap() {
+        let more = Vec.with_capacity<u8>(std.num.min(2 * (now.file.len() + data.len()), MOST))
+        more.append_cloned(now.file)
+        now.file.zeroize()
+        now.file = more
+    }
+    now.file.append_cloned(data)
+    now.seq += 1
+    if !whole { l.coming = .Some(move now); return }
+    l.whole = n
+    out.push(.Whole { by: by.clone(), n, file: std.mem.replace(mut now.file, []) })
+}
+
+fn Live.drop(mut l: Live, mut out: Vec<Event>, move g: Going, by: str) {
+    let x = move g
+    wipe(mut x)
+    l.dropped = x.n
+    out.push(.Dropped { by: by.clone(), n: x.n })
+}
+
+/// The host: once every device has the picture that is shown here, and no later one is on its way. A guest that made one of
+/// its own has that.
+fn Live.count(mut l: Live, mut out: Vec<Event>) needs { app.link.Link } {
+    if !l.host { return }
+    let n = l.mine()
+    if n == 0 || n <= l.everywhere || (!l.made_here && l.begun > n) { return }
+    for o in l.others { if !o.maker && o.got < n { return } }
+    l.everywhere = n
+    l.say(l.word("picture_everywhere", .Some(n)), .None)
+    out.push(.Everywhere)
+}

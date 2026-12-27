@@ -65,6 +65,8 @@ pub struct State {
     /// A vault being made on several devices, and those that were left: the others are told.
     setup: app.setup.Setup = app.setup.Setup {}
     left: Vec<app.setup.Setup> = []
+    /// The emergency key as a picture, on every device that holds it (screens/key_pictures.blood).
+    pics: app.KeyPictures = app.KeyPictures {}
     /// Add device, whichever part this device has in it. One that was left goes on in
     /// `finishing` if it has saved already; else the others are told.
     adding: app.adding.Adding = app.adding.none()
@@ -177,6 +179,9 @@ pub struct State {
     ShareEnd { title: str, good: bool }
     /// The files that come after the shared logins.
     ShareFiles { done: u64, total: u64 }
+    /// Another device made the picture key; and the host went before one was made.
+    PictureMadeOn { by: str }
+    NoPicture { hint: str }
 }
 
 pub enum Msg {
@@ -211,6 +216,9 @@ pub enum Msg {
     Refresh { yes: bool }
     /// The open vault shows its code, for one more device.
     LinkCode
+    /// The emergency key: a picture or a code; and the same key in another picture.
+    KeyForm { picture: bool }
+    OtherPicture
     // Sharing.
     Give { member: str, give: app.shares.Give }
     AskRemove { id: str }
@@ -310,6 +318,9 @@ pub enum Job {
     OpenShared { file: vault.entry.FileRef, look: bool }
     /// The names of what is shared with this device, after the user check.
     WithMe { reason: str, words: app.words.Words }
+    /// SECRET: the picture key as a PNG, for the other devices; and whether what came from one is a picture of `key`.
+    KeyPng { picture: app.keys.Pixels }
+    KeyCame { n: u64, key: u64, pixels: Option<app.keys.Pixels>, file: Vec<u8> }
 }
 
 /// What goes on once the person has said yes (`App.after_check`). SECRET.
@@ -367,9 +378,12 @@ pub enum Answer {
     NoSharedFile { fault: app.call.Fault }
     /// The person said no (None); or the names, None with no package to open.
     WithMe { yes: bool, names: Option<Vec<str>> }
+    /// SECRET. Empty: it could not be made; none: no picture of this key.
+    KeyCopy { file: Vec<u8> }
+    KeyCame { n: u64, pixels: Option<app.keys.Pixels> }
 }
 
-pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .RefreshAsk { .. } => "refreshask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share | .ShareFiles { .. } => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" } } }
+pub fn Screen.kind(s: Screen) -> str { match s { .SetupCode { slot } => if slot == 0 { "showqr" } else { "setup$slot" }, .Joining { .. } | .Adding => "working", .AddCode => "showqr", .RootAsk => "rootlossask", .RefreshAsk { .. } => "refreshask", .ShareCode => "sharing", .ShareAsk { .. } => "shareask", .Share | .ShareFiles { .. } => "working", .ShareEnd { good, .. } => if good { "finished" } else { "failed" }, .PictureMadeOn { .. } => "picturemadeon", .NoPicture { .. } => "nopicturehere" } }
 
 /// Something of these pages begins: one thing at a time.
 fn begin(mut s: app.App, move d: Do) {
@@ -384,6 +398,8 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.asks.is_empty() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
     if m is .LinkCode { if s.open.there() && s.screen == .Unlocked && !s.by_key && s.sheet == .None { s.todo.push(.Sharing { work: .LinkCode }) }; return }
+    if m is .KeyForm { picture } { if s.offers_picture() && s.screen == .EmergencyForm && !s.is_running("seal") { s.sharing.pics.as_picture = picture; s.typed[app.PHRASE].wipe(); s.typed[app.PHRASE_AGAIN].wipe(); if !picture { c.focus(s.field_id(app.PHRASE)) } }; return }
+    if m is .OtherPicture { if s.can_change_picture() && !s.hiding { s.drop_picture(); s.picture_error = "" }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -415,7 +431,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .OtherPicture | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -614,9 +630,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
     match move r { .Ok(a) => a, .Err(e) => .Failed { fault: e } }
 }
 
-fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random } fails { app.call.Fault } {
+fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm } fails { app.call.Fault } {
     match move j {
         .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
+        .KeyPng { picture } => { let p = move picture; defer p.rgba.zeroize(); .KeyCopy { file: app.device.png_of(p) ?? [] } }
+        .KeyCame { n, key, pixels, file } => .KeyCame { n, pixels: app.read_key_picture(key, move pixels, move file) }
         .Count { entries } => { let (n, size) = app.backup.held(entries); .Counted { n, size } }
         .Csv { entries } => {
             let b = move entries
@@ -697,6 +715,8 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 /// The answer of a job that is still wanted.
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if a is .Inbox { .. } { if move a is .Inbox { inbox, locked } { s.inbox_opened(move inbox, locked) }; return }
+    if a is .KeyCopy { .. } { if move a is .KeyCopy { file } { s.picture_done(move file) }; return }
+    if a is .KeyCame { .. } { if move a is .KeyCame { n, pixels } { s.key_read_back(n, move pixels) }; return }
     if a is .Person { .. } {
         if move a is .Person { yes, then } {
             let on_page = then is .Rename { .. }
@@ -774,7 +794,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } => (),
     }
 }
 
@@ -791,6 +811,8 @@ pub fn drop_answer(move a: Answer) {
         .Person { then, .. } => drop_then(move then),
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .SharedFile { data, .. } => { let d = move data; d.zeroize() }
+        .KeyCopy { file } => { let d = move file; d.zeroize() }
+        .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
         .Boxes { events, .. } => for b in events { let c = b; c.zeroize() },
         .Read { .. } | .Counted { .. } | .Files { .. } | .Merged { .. } | .Failed { .. } | .Lists { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .NoSharedFile { .. } | .WithMe { .. } => (),
     }
@@ -825,6 +847,7 @@ pub fn stopped(mut s: app.App) {
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
     if !s.open.there() { s.sharing.after = []; s.sharing.busy = false; s.sharing.inbox_opening = false }
     leave(mut s)
+    s.end_pictures()
     s.sharing.replacing = .None
     s.sharing.sending_code = false
 }
@@ -842,6 +865,7 @@ fn leave(mut s: app.App) {
 /// What the group does by itself, after each round of work.
 pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.Link, app.device.Panels, app.host.Host, app.Worker, key_shares.Vc } {
     s.poll_setup()
+    s.poll_pictures()
     s.poll_adding()
     s.poll_renaming()
     app.system.poll_export(mut s)
@@ -915,7 +939,7 @@ fn name_folder(mut s: app.App) {
 }
 
 /// Whether the loop has to come back by itself.
-pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || app.auto.moves(s) }
+pub fn waits(s: app.App) -> bool { s.sharing.auto_at.is_some() || s.sharing.setup.on() || s.sharing.pics.live.on || !s.sharing.left.is_empty() || s.sharing.adding.on() || !s.sharing.finishing.is_empty() || s.sharing.renaming.on() || !s.sharing.unrenamed.is_empty() || s.system.export.on() || !s.system.exports_left.is_empty() || s.sharing.share.on() || !s.sharing.unshared.is_empty() || s.sharing.joining.on() || !s.sharing.unjoined.is_empty() || s.fetching().is_some() || app.auto.moves(s) }
 
 pub fn draw_page(s: app.App, mut v: ui.View<app.Msg>, p: Page, c: app.look.Ink) { match p { .Backup => app.draw_backup(s, mut v, c), .Rename => app.draw_rename(s, mut v, c), .Share => app.draw_share(s, mut v, c), .ShareKind { kind, member } => app.draw_share_kind(s, mut v, kind, member, c), .Member { id } => app.draw_member(s, mut v, id, c) } }
 pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink) {
@@ -923,7 +947,7 @@ pub fn draw_sheet(s: app.App, mut v: ui.View<app.Msg>, t: Sheet, c: app.look.Ink
 }
 pub fn draw_screen(s: app.App, mut v: ui.View<app.Msg>, t: Screen, c: app.look.Ink) {
     v.key(.Escape, ui.Mods {}, .Done)
-    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .RefreshAsk { name } => app.draw_refresh_ask(s, mut v, name, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c) }
+    match t { .SetupCode { slot } => app.draw_setup_code(s, mut v, slot, c), .Joining { title, hint } => app.draw_joining(s, mut v, title, hint, c), .AddCode => app.draw_add_code(s, mut v, c), .Adding => app.draw_adding(s, mut v, c), .RootAsk => app.draw_root_ask(s, mut v, c), .RefreshAsk { name } => app.draw_refresh_ask(s, mut v, name, c), .ShareCode => app.draw_share_code(s, mut v, c), .ShareAsk { name } => app.draw_share_ask(s, mut v, name, c), .Share => app.draw_sharing(s, mut v, c), .ShareEnd { title, good } => app.draw_share_end(s, mut v, title, good, c), .ShareFiles { done, total } => app.draw_share_files(s, mut v, done, total, c), .PictureMadeOn { by } => app.draw_made_on(s, mut v, by, c), .NoPicture { hint } => app.draw_no_picture(s, mut v, hint, c) }
 }
 
 /// Settings' first row, over every section.
@@ -953,6 +977,8 @@ pub enum Wanted {
     Folder, FolderName { folder: Vec<u8> }, AutoWritten { mark: app.backup.Mark }
     /// The emergency key's picture or code as a file; and an image that was chosen.
     KeySaved, Image
+    /// The picture key's copy for the other devices; and the pixels of the picture `n` that came from one.
+    KeyCopy, KeyCame { n: u64 }
     /// The code was given to the system's share menu.
     SentCode
 }
@@ -1014,7 +1040,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             s.lay_out()
             s.version += 1
         }
-        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode => app.host.wipe(move a)
+        .Nothing | .Notify | .RelayMap | .RestoreFile | .KeySaved | .Image | .SentCode | .KeyCopy | .KeyCame { .. } => app.host.wipe(move a)
     }
     false
 }
@@ -1030,6 +1056,8 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
         .Notify => { if a is .Yes { app.inbox.now_asked(); s.sharing.reminded = .None; s.count_unsynced() }; app.host.wipe(move a) }
         // No key and no picture of one stays in the app for it.
         .KeySaved => { s.picture_error = if a is .Failed { "Not saved" } else { "" }; app.host.wipe(move a) }
+        .KeyCopy => s.key_copy(move a),
+        .KeyCame { n } => s.key_came(n, move a),
         .Image => { if move app.filer.opened(move a, unwritten())? is .Some(f) { let x = f; s.todo.push(.Image { bytes: move x.bytes }) } }
         .RestoreFile => { s.sharing.busy = false; s.restore_chosen(move a) }
         w => {

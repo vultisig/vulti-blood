@@ -325,9 +325,11 @@ fn draw_name(s: App, mut v: ui.View<Msg>, create: bool, c: app.look.Ink) {
 fn draw_code_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let setup = s.step == .Setup
     page(mut v, 24.0) { mut v =>
+        if s.form_is_picture() { draw_picture_form(s, mut v, c); return }
         app.look.badge(mut v, "qrcode", c)
         app.look.guide(mut v, s.t(if setup { "Make an emergency code" } else { "Your QR code" }), s.t(if setup { "If you lose a device, it gets you back in" } else { "You'll scan it each time you open the vault" }), c)
         v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
+            if s.offers_picture() { draw_forms(s, mut v, c) }
             secret(s, mut v, PHRASE, s.t("Passphrase"), "lock", 60.0, false, true, c)
             secret(s, mut v, PHRASE_AGAIN, s.t("Repeat passphrase"), "lock", 60.0, false, true, c)
             if !s.typed[PHRASE].is_empty() {
@@ -390,8 +392,9 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.scroll("in", ui.Box { h: .Fill }) { mut v => v.col("mid", ui.Box { gap: 16.0, align: .Center, pad: ui.Insets.xy(24.0, 40.0) }) { mut v =>
         let made = s.picture.is_some()
-        let new = s.step == .Made
-        app.look.guide(mut v, s.t(if new { "Your emergency key" } else { "Your picture key" }), if s.hiding || (made && new) { "" } else if made { s.t("Your spare, for when the QR code is lost") } else { s.t("Choose a picture to hide it in") }, c)
+        let (more, new) = (s.step == .Setup, s.step == .Made)
+        let hint = if s.hiding { "" } else if !made { s.t("Choose a picture to hide it in") } else if new || (more && s.sharing.pics.from.is_empty()) { "" } else if more { s.words.with("Made on {0}", [s.called(s.sharing.pics.from)]) } else { s.t("Your spare, for when the QR code is lost") }
+        app.look.guide(mut v, s.t(if more || new { "Your emergency key" } else { "Your picture key" }), hint, c)
         if new && !s.system.keys.line.is_empty() { app.look.hint(mut v, "line", s.system.keys.line, c) }
         if s.hiding {
             ui.kit.spinner(mut v, "busy", 24.0, c.primary)
@@ -399,13 +402,9 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             return
         }
         if made {
-            // The picture itself is not drawn: `ui` takes images through its window, which the tests have not.
-            let st = v.style(ui.Style { bg: .Some(c.high), radius: 8.0 })
-            v.row("made", ui.Box { style: st, w: .Fixed { pt: 280.0 }, h: .Fixed { pt: 280.0 }, align: .Center, justify: .Center }) { mut v =>
-                app.look.symbol(mut v, "s", "photo", 60.0, c.primary)
-            }
-            v.describe(0, s.t("Picture"))
-            app.look.warning(mut v, "warn", s.t(if new { "With one of your devices, this picture opens the vault. Keep it off your devices." } else { "With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code." }), c)
+            draw_key_art(s, mut v, c)
+            if more { draw_shared_key(s, mut v, c); return }
+            app.look.warning(mut v, "warn", s.t(if new { KEY_WARNING } else { "With this device, this picture opens the vault, with no passphrase. Keep it off this device, somewhere other than the QR code." }), c)
             if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
             say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
             if new && !s.system.keys.check { say_button(s, mut v, "done", "Done", .Primary, true, c, .Done) } else { say_button(s, mut v, "check", if new { "Check key" } else { "Check both" }, .Primary, true, c, .ToCheck) }
@@ -427,12 +426,14 @@ fn draw_picture(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 }
             }
         }
+        // The vault is kept, and says that its key is not saved (`keyNotNow`).
+        if more { say_button(s, mut v, "later", "Not now", .Quiet, true, c, .Done) }
     } } }
 }
 
 fn draw_check(s: App, mut v: ui.View<Msg>, code: bool, c: app.look.Ink) {
     let new = s.step == .Made || s.step == .Setup
-    let picture = s.step == .CheckPicture || s.system.keys.hidden != 0
+    let picture = s.checks_picture()
     page(mut v, 24.0) { mut v =>
         app.look.badge(mut v, "checkmark.shield", c)
         app.look.guide(mut v, s.t(if new { if picture { "Check your emergency key" } else { "Check your emergency code" } } else if picture { "Check your picture key" } else { "Check your QR code" }), s.t(if code { "Enter its passphrase" } else if picture { "Choose or drop the picture you saved" } else { "Scan the QR you saved, or choose its image" }), c)

@@ -1,0 +1,385 @@
+/// The emergency key as a picture on every device (core/picture_link.blood, screens/key_pictures.blood; rows 125, 130): the link
+/// by itself with three devices, and the screens of a setup of two, with a key that is really hidden and found again.
+namespace app.key_pictures_tests
+
+const PHRASE: str = "test phrase nine lamps"
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+fn has(t: str, line: str) -> bool { app.screens_tests.has(t, line) }
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new()) }
+fn put(f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, b: [u8]) { std.sync.Shared.with_mutex<app.device.Files, ()>(f, |mut x: app.device.Files| x.set(name, b)) }
+fn get(f: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(f, |mut x: app.device.Files| -> Option<Vec<u8>> { x.get(name) }) ?? [] }
+
+// ------------------------------------------------------------------ the link by itself
+
+/// An open session: the host's side, and the guest's.
+fn session(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, h: u8, g: u8) -> (app.pair.Side, app.pair.Side) needs { key_shares.Vc } fails { app.call.Fault } {
+    let (k, j) = (app.core_tests.soft_of(h)?, app.core_tests.soft_of(g)?)
+    let host = provide { app.device.Software(k), app.link.Wire(wire, "H") } { app.pair.offer(app.pair.PAIR, "blood test one")? }
+    let bare = app.call.text(2048, |mut out| mac.pairing.vb_mac_split_qr(host.qr, mut out))?
+    let guest = provide { app.device.Software(j), app.link.Wire(wire, "G") } { app.pair.dial(bare, app.pair.allowed(.None))? }
+    provide { app.device.Software(k), app.link.Wire(wire, "H") } { let came = host.ch.next()?; if came is .Some(m) { host.hello(m, app.pair.allowed(.None))? } }
+    provide { app.device.Software(j), app.link.Wire(wire, "G") } { let came = guest.ch.next()?; if came is .Some(m) { guest.finish(m)? } }
+    (move host, move guest)
+}
+
+fn word(e: app.picture_link.Event) -> str {
+    match e {
+        .Made { by, dropped } => "made $by $dropped"
+        .Whole { by, n, file } => "whole $by $n ${file.len()} ${if file.is_empty() { 0 } else { file[file.len() - 1] }}"
+        .Dropped { by, n } => "dropped $by $n"
+        .Checked { by } => "checked $by"
+        .Closed { made } => "closed $made"
+        .Everywhere => "everywhere"
+    }
+}
+
+/// `times` rounds of one device; a whole picture is found to be the key's, unless its last byte is 0.
+fn go(mut l: app.picture_link.Live, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, times: u64, hiding: bool) -> str {
+    let out = ""
+    provide { app.link.Wire(wire, l.name.clone()) } {
+        for _ in 0..times { for e in l.poll(hiding) {
+            out.push("${if out.is_empty() { "" } else { ", " }}${word(e)}")
+            if e is .Whole { n, file, .. } { let good = file[file.len() - 1] != 0; let _ = l.found(n, good) }
+        } }
+    }
+    out
+}
+
+fn made_up(len: u64, last: u8) -> Vec<u8> { let b: Vec<u8> = Vec.with_capacity(len); for i in 0..len { b.push((i * 31 % 251).to_u8()) }; b[len - 1] = last; b }
+fn send(mut l: app.picture_link.Live, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move file: Vec<u8>) -> bool { provide { app.link.Wire(wire, l.name.clone()) } { l.send(move file) } }
+
+struct Star { host: app.picture_link.Live, b: app.picture_link.Live, c: app.picture_link.Live }
+fn star(wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>) -> Star needs { key_shares.Vc } fails { app.call.Fault } {
+    let (x, b) = session(wire, 1, 2)?
+    let (y, c) = session(wire, 1, 3)?
+    let mine: Vec<app.pair.Side> = []
+    mine.push(move x)
+    mine.push(move y)
+    let (bs, cs): (Vec<app.pair.Side>, Vec<app.pair.Side>) = ([], [])
+    bs.push(move b)
+    cs.push(move c)
+    // A key of 0 is none: the link never uses it.
+    Star { host: app.picture_link.begin(move mine, true, 0, "Mac A", "Mac A", false), b: app.picture_link.begin(move bs, false, 0, "Phone B", "Mac A", false), c: app.picture_link.begin(move cs, false, 0, "Phone C", "Mac A", false) }
+}
+fn Star.end(mut s: Star) { let _ = s.host.end() + s.b.end() + s.c.end() }
+
+test "three devices: a guest's picture goes to the host and the other guest in pieces, a later one takes its place, and all are told once all have it" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let s = star(wire)?
+        assert !s.host.settled() && !s.b.settled()
+        // 600,000 bytes: three pieces.
+        assert send(mut s.b, wire, made_up(600000, 7))
+        assert go(mut s.b, wire, 2, false) == ""
+        assert go(mut s.host, wire, 5, false) == "made Phone B true, whole Phone B 1 600000 7"
+        // C has not got it yet, and B is not to be left.
+        assert !s.host.settled() && !s.b.settled() && go(mut s.b, wire, 1, false) == ""
+        assert go(mut s.c, wire, 5, false) == "made Phone B true, whole Phone B 1 600000 7" && !s.c.settled()
+        assert go(mut s.host, wire, 1, false) == "everywhere" && s.host.settled()
+        assert go(mut s.b, wire, 1, false) == "everywhere" && go(mut s.c, wire, 1, false) == "everywhere" && s.b.settled() && s.c.settled()
+        // Another picture: `n` is 2, and nobody is settled till it is everywhere. It is said once that one was made.
+        assert send(mut s.b, wire, made_up(1, 9)) && !s.b.settled()
+        assert go(mut s.b, wire, 1, false) == "" && go(mut s.host, wire, 2, false) == "whole Phone B 2 1 9" && go(mut s.c, wire, 2, false) == "whole Phone B 2 1 9"
+        assert go(mut s.host, wire, 1, false) == "everywhere" && go(mut s.b, wire, 1, false) == "everywhere" && s.b.settled()
+        // Neither of the others can make one any more; the check of one is every device's.
+        assert !send(mut s.c, wire, made_up(10, 1)) && s.c.makes() == 0
+        provide { app.link.Wire(wire, "Phone C") } { s.c.checked() }
+        assert go(mut s.host, wire, 1, false) == "checked Phone C" && go(mut s.b, wire, 1, false) == "checked Phone C" && go(mut s.c, wire, 1, false) == "everywhere"
+        s.end()
+    } catch { e => why(e) } }
+}
+
+test "a device that made a picture, or is making one, keeps it; the host counts without a guest that is gone, and a guest knows when the host is" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let s = star(wire)?
+        // The host and B at once; C has none.
+        assert send(mut s.host, wire, made_up(300000, 5)) && send(mut s.b, wire, made_up(20, 6))
+        // Each hears of the other's, and keeps its own.
+        assert go(mut s.host, wire, 3, false) == "made Phone B false" && go(mut s.b, wire, 3, false) == "made Mac A false"
+        assert !s.host.settled() && s.host.made_on.is_empty() && s.b.made_on.is_empty()
+        // C follows the first it hears of, the host's, and takes nothing of B's.
+        assert go(mut s.c, wire, 6, false) == "made Mac A true, whole Mac A 1 300000 5, made Phone B false"
+        // B has one of its own, so C's was the last that was waited for.
+        assert go(mut s.host, wire, 2, false).ends_with("everywhere") && s.host.settled()
+        s.end()
+
+        let t = star(wire)?
+        // One that is just being made here is not given up.
+        assert send(mut t.b, wire, made_up(20, 6)) && go(mut t.b, wire, 1, false) == ""
+        assert go(mut t.host, wire, 2, true) == "made Phone B false" && t.host.made_on.is_empty()
+        assert send(mut t.host, wire, made_up(20, 8)) && go(mut t.host, wire, 1, false) == "" && !t.host.settled()
+        // C goes without a word: B alone counts, and it has its own.
+        put(wire, "over.${t.host.others[1].ch.ch.sid}", [1])
+        assert go(mut t.host, wire, 2, false) == "everywhere" && t.host.others.len() == 1 && t.host.settled()
+        // The host goes: a guest that made none is told so, one that did keeps it.
+        for l in [t.b.others[0].ch.ch.sid.clone(), t.c.others[0].ch.ch.sid.clone()] { put(wire, "over.$l", [1]) }
+        assert go(mut t.b, wire, 9, false).ends_with("closed true") && t.b.settled() && t.b.makes() == 0
+        assert go(mut t.c, wire, 9, false).ends_with("closed false") && t.c.settled() && !send(mut t.c, wire, [1])
+        t.end()
+    } catch { e => why(e) } }
+}
+
+fn raw(mut l: app.picture_link.Live, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, m: str) { provide { app.link.Wire(wire, "raw") } { l.say(std.bytes.of_str(m), .None) } }
+fn bit(n: u64, seq: u64, last: bool) -> str { "{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":$n,\"seq\":$seq,\"last\":$last,\"data\":\"BwcH\"}" }
+
+test "a picture that skips or repeats a piece, says nothing sensible or is not this key's is dropped; a later one still comes" {
+    provide { std.sys.Host, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        let s = star(wire)?
+        let h = s.host
+        // Before anybody said that one was made: passed over.
+        raw(mut h, wire, bit(1, 0, true))
+        raw(mut h, wire, "{\"t\":\"picture_made\",\"by\":\"Mac A\"}")
+        for m in [bit(1, 0, false), bit(1, 2, true), bit(1, 0, true), bit(2, 0, false), bit(2, 0, false), bit(2, 1, true)] { raw(mut h, wire, m) }
+        assert go(mut s.b, wire, 9, false) == "made Mac A true, dropped Mac A 1, dropped Mac A 2"
+        // Pieces of two are not mixed: a later one ends the earlier.
+        for m in [bit(3, 0, false), bit(4, 0, false), bit(3, 1, true), bit(4, 1, true)] { raw(mut h, wire, m) }
+        assert go(mut s.b, wire, 9, false) == "whole Mac A 4 6 7"
+        // No number, no order, no end, no data, another's name, one that is behind.
+        for m in ["{\"t\":\"picture\",\"by\":\"Mac A\"}", "{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":-1,\"seq\":0,\"last\":true,\"data\":\"BwcH\"}", "{\"t\":\"picture\",\"by\":\"Eve\",\"n\":9,\"seq\":0,\"last\":true,\"data\":\"BwcH\"}", bit(4, 0, true), bit(2, 0, true)] { raw(mut h, wire, m) }
+        assert go(mut s.b, wire, 9, false) == ""
+        for m in ["{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":5,\"last\":true,\"data\":\"BwcH\"}", "{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":6,\"seq\":0,\"data\":\"BwcH\"}", "{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":7,\"seq\":0,\"last\":true,\"data\":\"?\"}"] { raw(mut h, wire, m) }
+        assert go(mut s.b, wire, 9, false) == "dropped Mac A 5, dropped Mac A 6, dropped Mac A 7"
+        // One that is no picture of the key is not said to be here; the next is.
+        let n = s.b.others[0].ch.ch.sent
+        raw(mut h, wire, "{\"t\":\"picture\",\"by\":\"Mac A\",\"n\":8,\"seq\":0,\"last\":true,\"data\":\"AAAA\"}")
+        assert go(mut s.b, wire, 2, false) == "whole Mac A 8 3 0" && s.b.others[0].ch.ch.sent == n && s.b.shown == 4
+        raw(mut h, wire, bit(9, 0, true))
+        assert go(mut s.b, wire, 2, false) == "whole Mac A 9 3 7" && s.b.others[0].ch.ch.sent == n + 1 && s.b.shown == 9
+        // Sixteen megabytes, and no more.
+        assert app.picture_link.MOST == 16777216 && app.picture_link.PIECE == 262144
+        s.host = h
+        s.end()
+    } catch { e => why(e) } }
+}
+
+// ------------------------------------------------------------------ the screens
+
+struct Pair { a: app.setup_screens_tests.One, b: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>> }
+fn Pair.rounds(mut p: Pair, n: u64) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } { for _ in 0..n { p.a.turn(p.wire); p.b.turn(p.wire) } }
+fn Pair.end(move p: Pair) { let Pair { a, b, wire } = move p; a.end(); b.end(); std.sync.Shared.release_mutex<app.device.Files>(move wire) }
+
+/// A vault of two devices, just made: both are at the key's form.
+fn pair() -> Pair needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } fails { app.call.Fault } {
+    let p = Pair { a: app.setup_screens_tests.one(1, "Mac A")?, b: app.setup_screens_tests.one(2, "Phone B")?, wire: files() }
+    p.a.create("This computer, a phone", p.wire)
+    p.b.scan(p.a.w.s.sharing.setup.code(), p.wire)
+    p.rounds(8)
+    assert p.a.kind() == "emergencyformtrue" && p.b.kind() == "emergencyformtrue"
+    p
+}
+
+fn own(i: u64) -> Vec<u8> needs { std.tasks.Tasks, picture.Libm, picture.Libmf } { try { app.device.png_of(app.keys.gallery(i, 256)?) ?? [] } catch { app.call.Fault { .. } => [] } }
+fn unsaved(o: app.setup_screens_tests.One) -> bool { o.w.s.open.stored.key_unchecked.is_some() }
+
+@tag("slow") @timeout(ms: 180000)
+test "a setup of two: the guest hides the key in a picture; the host shows it, saves it as it came and checks it, and both have the tick" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let p = pair()?
+        let t = p.a.seen()
+        assert has(t, "AXHeading Make an emergency key") && has(t, "AXStaticText If you lose a device, it gets you back in") && has(t, "AXButton Make key") && has(t, "AXButton Saved on my other device") && !t.contains("Passphrase")
+        assert t.contains("Keep it off your devices.") && say(app.layout.everywhere(mut p.a.w))
+        // The other form, and back.
+        assert p.a.w.press("QR code") == "" && p.a.seen().contains("AXHeading Make an emergency code") && p.a.seen().contains("Repeat passphrase") && has(p.a.seen(), "AXButton Make code (disabled)") && say(app.layout.everywhere(mut p.a.w))
+        assert p.a.w.press("Picture") == "" && p.a.w.press("Make key") == "" && p.b.w.press("Make key") == ""
+        assert p.a.kind() == "emergencypicture" && has(p.a.seen(), "AXHeading Your emergency key") && has(p.a.seen(), "AXButton Not now") && say(app.layout.everywhere(mut p.a.w))
+        // B, in a picture of its own.
+        p.b.w.send(.Image { bytes: own(3) })
+        p.b.turn(p.wire)
+        let u = p.b.seen()
+        assert p.b.w.s.picture.is_some() && has(u, "AXStaticText Waiting for every device to get this picture") && !u.contains("Check key") && has(u, "AXButton Choose another picture") && u.contains("Do not proceed unless all devices have the same key displayed here") && say(app.layout.everywhere(mut p.b.w))
+        // Nor can it be checked by a message.
+        p.b.w.send(.ToCheck)
+        assert p.b.kind() == "emergencypicture"
+        // Its announcement is here, the picture not yet.
+        let late = p.a.w.s.sharing.pics.live.others[0].ch.ch.sid.clone()
+        let held = get(p.wire, "$late.guest.${p.a.w.s.sharing.pics.live.others[0].ch.ch.got + 1}")
+        assert !held.is_empty()
+        std.sync.Shared.with_mutex<app.device.Files, ()>(p.wire, |mut f: app.device.Files| { let _ = f.take("$late.guest.${p.a.w.s.sharing.pics.live.others[0].ch.ch.got + 1}") })
+        let at = p.a.w.s.sharing.pics.live.others[0].ch.ch.got + 1
+        p.a.turn(p.wire)
+        let w = p.a.seen()
+        assert p.a.kind() == "picturemadeon" && has(w, "AXHeading Picture key made on Phone B") && has(w, "AXStaticText Receiving the picture") && !w.contains("Check key") && say(app.layout.everywhere(mut p.a.w))
+        p.a.w.send(.ToCheck)
+        assert p.a.kind() == "picturemadeon"
+        put(p.wire, "$late.guest.$at", held)
+        p.rounds(24)
+        let x = p.a.seen()
+        assert p.a.kind() == "emergencypicture" && has(x, "AXStaticText Made on Phone B") && has(x, "AXButton Check key") && !x.contains("Choose another picture") && has(p.b.seen(), "AXButton Check key")
+        assert p.a.w.s.picture is .Some(_) && p.a.w.s.sharing.pics.live.makes() == 0 && p.b.w.s.sharing.pics.live.makes() != 0
+        // Written as it came, here a PNG, and it is the key.
+        assert p.a.w.press("Save to Files") == ""
+        p.a.turn(p.wire)
+        let file = get(p.a.f, "files/Picture.png")
+        assert !file.is_empty() && std.bytes.eq(file, p.a.w.s.sharing.pics.file) && unsaved(p.a) && unsaved(p.b)
+        assert p.a.w.press("Check key") == "" && has(p.a.seen(), "AXHeading Check your emergency key") && has(p.a.seen(), "AXStaticText Choose or drop the picture you saved")
+        // Another picture is refused, and the check goes on.
+        p.a.w.send(.Image { bytes: own(3) })
+        p.a.turn(p.wire)
+        assert p.a.seen().contains("This picture doesn't open a vault") && unsaved(p.a)
+        p.a.w.send(.Image { bytes: file.clone() })
+        p.a.turn(p.wire)
+        assert p.a.kind() == "finished" && has(p.a.seen(), "AXHeading Emergency key checked") && has(p.a.seen(), "AXStaticText Your vault is ready") && !unsaved(p.a) && !p.a.w.s.sharing.pics.live.on
+        p.b.turn(p.wire)
+        assert p.b.kind() == "finished" && has(p.b.seen(), "AXStaticText Checked on Mac A") && !unsaved(p.b) && p.b.w.s.picture.is_none() && p.b.w.s.setup_key == 0
+        assert p.b.w.press("Done") == "" && p.b.kind() == "unlocked" && p.a.w.press("Done") == "" && p.a.kind() == "unlocked"
+        // Nothing of it is on a disk but the file that was asked for, and no session is kept.
+        p.rounds(2)
+        assert get(p.wire, "keep.Mac A").is_empty() && get(p.wire, "keep.Phone B").is_empty()
+        p.end()
+    } catch { e => why(e) } }
+}
+
+@tag("slow") @timeout(ms: 180000)
+test "the host makes one, and another: the guest, at its code's form, has the last; the host leaves, and what the guest has stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let p = pair()?
+        assert p.b.w.press("QR code") == "" && p.a.w.press("Make key") == ""
+        p.b.w.s.typed[app.PHRASE].set(PHRASE)
+        p.a.w.send(.Image { bytes: own(1) })
+        p.rounds(24)
+        assert p.b.kind() == "emergencypicture" && has(p.b.seen(), "AXStaticText Made on Mac A") && p.b.w.s.typed[app.PHRASE].is_empty()
+        let first = p.b.w.s.sharing.pics.file.clone()
+        // Not for the one that did not make it, whatever the message says.
+        p.b.w.send(.Sharing { msg: .OtherPicture })
+        assert p.b.w.s.picture.is_some() && p.a.w.press("Choose another picture") == "" && has(p.a.seen(), "AXHeading Your emergency key") && p.a.w.s.picture.is_none() && has(p.a.seen(), "AXStaticText Choose a picture to hide it in")
+        p.a.w.send(.Image { bytes: own(5) })
+        p.a.turn(p.wire)
+        assert has(p.a.seen(), "AXStaticText Waiting for every device to get this picture")
+        p.rounds(24)
+        assert has(p.a.seen(), "AXButton Check key") && p.b.w.s.sharing.pics.live.shown == 2 && !std.bytes.eq(first, p.b.w.s.sharing.pics.file)
+        // The window's picture is the second one too.
+        assert p.b.w.s.items.pictures.fresh.len() == 2 && p.b.w.s.items.pictures.fresh[1].key == "key/2"
+        let sid = p.b.w.s.sharing.pics.live.others[0].ch.ch.sid.clone()
+        p.a.w.send(.Done)
+        p.a.turn(p.wire)
+        assert p.a.kind() == "unlocked" && unsaved(p.a) && get(p.wire, "keep.Mac A").is_empty()
+        put(p.wire, "over.$sid", [1])
+        p.b.turn(p.wire)
+        assert p.b.kind() == "emergencypicture" && p.b.w.s.sharing.pics.live.closed && has(p.b.seen(), "AXButton Check key")
+        // Lock: nothing of the key is left.
+        p.b.w.send(.Lock)
+        p.b.turn(p.wire)
+        assert p.b.kind() == "locked" && p.b.w.s.picture.is_none() && p.b.w.s.sharing.pics.file.is_empty() && !p.b.w.s.sharing.pics.live.on && app.pictures_gone(mut p.b.w.s).is_empty() && p.b.w.s.items.pictures.fresh.is_empty()
+        p.end()
+    } catch { e => why(e) } }
+}
+
+fn grey(side: u64) -> app.keys.Pixels { let p = app.keys.Pixels { width: side, height: side }; for i in 0..side * side { let g = 60 + (i * 7 % 120).to_u8(); for x in [g, g, g, 255] { p.rgba.push(x) } }; p }
+/// The picture `n` of the other device's was read, and it is the key's: that takes a minute here, and a second in the program.
+fn found(mut o: app.setup_screens_tests.One, wire: std.sync.Shared<std.sync.Mutex<app.device.Files>>, by: str, n: u64) {
+    o.w.s.sharing.pics.reading.push(app.Arrived { by: by.clone(), n, file: [0xFF, 0xD8, 0xFF, n.to_u8()] })
+    provide { app.link.Wire(wire, o.name.clone()) } { o.w.s.key_read_back(n, .Some(grey(30))) }
+}
+
+@timeout(ms: 60000)
+test "the screens while a picture goes from one device to the other: no way on until both have it; a second one, a refused one, and the check of the other device" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let p = pair()?
+        let t = p.a.seen()
+        assert has(t, "AXHeading Make an emergency key") && has(t, "AXStaticText If you lose a device, it gets you back in") && has(t, "AXButton Make key") && has(t, "AXButton Saved on my other device") && !t.contains("Passphrase")
+        assert t.contains("Keep it off your devices.") && say(app.layout.everywhere(mut p.a.w))
+        assert p.a.w.press("QR code") == "" && p.a.seen().contains("AXHeading Make an emergency code") && p.a.seen().contains("Repeat passphrase") && has(p.a.seen(), "AXButton Make code (disabled)") && say(app.layout.everywhere(mut p.a.w))
+        assert p.b.w.press("Make key") == "" && has(p.b.seen(), "AXHeading Your emergency key") && has(p.b.seen(), "AXButton Not now") && say(app.layout.everywhere(mut p.b.w))
+        // The key is in B's picture, as far as B knows.
+        p.b.w.s.hiding = true
+        p.b.w.s.hidden(grey(24))
+        p.b.turn(p.wire)
+        let u = p.b.seen()
+        assert !p.b.w.s.hiding && p.b.w.s.picture.is_some() && has(u, "AXStaticText Waiting for every device to get this picture") && !u.contains("Check key") && has(u, "AXButton Choose another picture") && u.contains("Do not proceed unless all devices have the same key displayed here") && say(app.layout.everywhere(mut p.b.w))
+        p.b.w.send(.ToCheck)
+        assert p.b.kind() == "emergencypicture"
+        // A, at its code's form, leaves it. What came is a picture and holds no key: it is not shown.
+        p.a.w.s.typed[app.PHRASE].set(PHRASE)
+        p.rounds(4)
+        let w = p.a.seen()
+        assert p.a.kind() == "picturemadeon" && p.a.w.s.typed[app.PHRASE].is_empty() && has(w, "AXHeading Picture key made on Phone B") && has(w, "AXButton Check key") && !w.contains("Receiving") && say(app.layout.everywhere(mut p.a.w))
+        p.b.turn(p.wire)
+        assert p.b.w.s.key_waits()
+        p.a.w.s.sharing.pics.receiving = true
+        assert has(p.a.seen(), "AXStaticText Receiving the picture") && !p.a.seen().contains("Check key") && say(app.layout.everywhere(mut p.a.w))
+        p.a.w.send(.ToCheck)
+        assert p.a.kind() == "picturemadeon"
+        // One that does.
+        found(mut p.a, p.wire, "Phone B", 2)
+        let x = p.a.seen()
+        assert p.a.kind() == "emergencypicture" && has(x, "AXStaticText Made on Phone B") && !x.contains("Choose another picture") && say(app.layout.everywhere(mut p.a.w))
+        p.rounds(2)
+        assert has(p.b.seen(), "AXButton Check key") && has(p.a.seen(), "AXButton Check key")
+        // Written as it came: a JPEG.
+        assert p.a.w.press("Save to Files") == ""
+        p.a.turn(p.wire)
+        assert get(p.a.f, "files/Picture.jpg") == [0xFF, 0xD8, 0xFF, 2]
+        // Only the device that made it can take another; the window's picture is always the last.
+        p.a.w.send(.Sharing { msg: .OtherPicture })
+        assert p.a.w.s.picture.is_some() && p.b.w.press("Choose another picture") == "" && p.b.w.s.picture.is_none() && has(p.b.seen(), "AXStaticText Choose a picture to hide it in")
+        found(mut p.a, p.wire, "Phone B", 3)
+        assert p.a.w.s.items.pictures.fresh.len() == 2 && p.a.w.s.items.pictures.fresh[1].key == "key/2" && p.a.w.s.sharing.pics.file[3] == 3
+        // An earlier one that is read late changes nothing.
+        found(mut p.a, p.wire, "Phone B", 2)
+        assert p.a.w.s.sharing.pics.file[3] == 3
+        p.a.turn(p.wire)
+        // Checked there: the tick here, and the vault says no more that its key is not saved.
+        assert unsaved(p.a) && p.a.w.press("Check key") == "" && has(p.a.seen(), "AXHeading Check your emergency key") && has(p.a.seen(), "AXStaticText Choose or drop the picture you saved")
+        provide { app.link.Wire(p.wire, "Phone B") } { p.b.w.s.sharing.pics.live.checked() }
+        p.a.turn(p.wire)
+        assert p.a.kind() == "finished" && has(p.a.seen(), "AXHeading Emergency key checked") && has(p.a.seen(), "AXStaticText Checked on Phone B") && !unsaved(p.a) && p.a.w.s.picture.is_none() && !p.a.w.s.sharing.pics.live.on && p.a.w.s.sharing.pics.file.is_empty()
+        assert p.a.w.press("Done") == "" && p.a.kind() == "unlocked" && app.pictures_gone(mut p.a.w.s).is_empty() && p.a.w.s.items.pictures.fresh.is_empty()
+        p.a.turn(p.wire)
+        assert get(p.wire, "keep.Mac A").is_empty()
+        // B locks: nothing of the key is left.
+        p.b.w.send(.Lock)
+        p.b.turn(p.wire)
+        assert p.b.kind() == "locked" && !p.b.w.s.sharing.pics.live.on && p.b.w.s.picture_key() == 0
+        p.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "the host is gone before a picture was made: said, and the vault says that its key is not saved; a code is offered still" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let p = pair()?
+        let sid = p.b.w.s.sharing.pics.live.others[0].ch.ch.sid.clone()
+        assert p.b.w.press("Make key") == ""
+        assert p.a.w.press("Saved on my other device") == ""
+        p.a.turn(p.wire)
+        assert p.a.kind() == "unlocked" && !unsaved(p.a)
+        put(p.wire, "over.$sid", [1])
+        p.b.turn(p.wire)
+        let t = p.b.seen()
+        assert p.b.kind() == "nopicturehere" && has(t, "AXHeading No picture was made here") && has(t, "AXStaticText Make it on your other device") && say(app.layout.everywhere(mut p.b.w))
+        assert p.b.w.press("Done") == "" && p.b.kind() == "unlocked" && unsaved(p.b) && !p.b.w.s.sharing.pics.live.on
+        p.end()
+
+        // At the form when the host goes: a code can be made, a picture cannot.
+        let q = pair()?
+        put(q.wire, "over.${q.b.w.s.sharing.pics.live.others[0].ch.ch.sid}", [1])
+        q.b.turn(q.wire)
+        assert q.b.kind() == "emergencyformtrue" && q.b.w.press("Make key") == "" && q.b.kind() == "nopicturehere"
+        q.end()
+    } catch { e => why(e) } }
+}
+
+test "messages that do not belong: no form, no other picture and no check where there is none" {
+    let w = app.screens_tests.at(.EmergencyForm)
+    w.s.step = .Setup
+    // After Add device there is no picture key: the code alone is offered (the Swift offers a picture that does nothing).
+    let t = app.screens_tests.seen(mut w)
+    assert has(t, "AXHeading Make an emergency code") && !has(t, "AXButton Picture")
+    w.send(.Sharing { msg: .KeyForm { picture: true } })
+    assert !w.s.form_is_picture() && has(app.screens_tests.seen(mut w), "AXHeading Make an emergency code")
+    w.s.screen = .Sharing { screen: .PictureMadeOn { by: "Other device" } }
+    w.s.sharing.pics.receiving = true
+    w.send(.ToCheck)
+    w.send(.Sharing { msg: .OtherPicture })
+    assert w.s.screen.kind() == "picturemadeon" && has(app.screens_tests.seen(mut w), "AXHeading Picture key made on Other device")
+    w.s.sharing.pics.receiving = false
+    w.s.sharing.pics.made_on = "Other device"
+    assert w.press("Check key") == "" && w.s.screen == (app.Screen.CheckKey { code: false }) && has(app.screens_tests.seen(mut w), "AXHeading Check your emergency key")
+}

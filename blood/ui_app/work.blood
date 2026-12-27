@@ -239,9 +239,6 @@ pub fn App.heed(mut s: App) needs { app.notices.Notices, app.device.Disk, app.de
     }
 }
 
-/// The key that a picture is to hold: a spare's, or one that was exported.
-fn hides(s: App) -> u64 { if s.step == .Made { s.system.keys.hidden } else { s.alone.picture } }
-
 fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     match move todo {
         .Create => create(mut s)?,
@@ -250,7 +247,7 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             let _ = if s.step == .Setup { s.start(.Run, .Seal { share: s.setup_key, spare: [], passphrase: p, name: s.open.stored.name.clone(), decoy: 0 }) }
                 else { s.start(.Run, .Seal { share: s.alone.code, spare: s.alone.sealed_spare.clone(), passphrase: p, name: s.alone.stored.name.clone(), decoy: s.system.keys.decoy_epoch }) }
         }
-        .Hide { picture } => { let _ = s.start(.Run, .Hide { key: hides(s), gallery: picture }) }
+        .Hide { picture } => { let _ = s.start(.Run, .Hide { key: s.picture_key(), gallery: picture }) }
         .Image { bytes } => look_at(mut s, move bytes),
         .CheckCode => { let _ = s.start(.Run, .Unseal { text: s.scanned.clone(), passphrase: s.typed[PHRASE].text() }) }
         .Commit => commit(mut s)?,
@@ -258,6 +255,8 @@ fn one(mut s: App, move todo: Do) needs { app.device.Disk, app.device.Keys, app.
             let code = s.screen == .EmergencyKey
             // The system makes the file, as the Swift does; the job wipes the pixels, and `picture_error` says what became of it. The picture's name
             // says nothing of a key (`pictureFileName`).
+            // One that another device made is written as it came.
+            if !code && s.key_file() is .Some(f) { s.ask(.Run, .Save { name: f.0, bytes: f.1 }, .Sharing { wanted: .KeySaved }); return }
             if !code {
                 if s.picture is .Some(p) { s.ask(.Run, .Png { pixels: ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() } }, .Way { wanted: .Png { name: "Picture.png" } }) }
                 return
@@ -387,8 +386,10 @@ fn checked(mut s: App, key: u64, picture: bool) needs { app.device.Disk, app.dev
     if s.sharing.replacing.is_some() { s.replace_with(key)?; return }
     defer app.call.end(key)
     if s.step == .Setup {
-        if picture || !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
-        s.key_is_kept()?
+        if !app.keys.fits(key, s.open.stored.share) { fail app.call.Fault { tag: app.call.OTHER, why: s.t("That isn't this vault's key") } }
+        // The other devices' vaults say no more that it is not saved, either.
+        if picture { s.sharing.pics.live.checked() }
+        s.key_was_checked(s.t("Your vault is ready"))?
         return
     }
     if s.step == .Made { app.system.made_checked(mut s, key)?; return }

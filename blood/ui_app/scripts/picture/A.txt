@@ -1,0 +1,24 @@
+wait	locked	8
+press	Add vault
+press	This computer, a phone
+type	Vault name	blood test four
+type	Vault name again	blood test four
+press	Create vault
+wait	showqr	10
+savekey	/x/pic.png
+wait	emergencyformtrue	30
+expect	Make an emergency key	5
+press	Make key
+wait	picturemadeon,emergencypicture	5
+expect	Made on Phone B	100
+expect	Check key	20
+savekey	/x/fromB.png
+press	Check key
+drop	/x/fromB.png
+wait	finished	30
+expect	Your vault is ready	5
+press	Done
+wait	unlocked	5
+sleep	2
+press	Lock
+wait	locked	5

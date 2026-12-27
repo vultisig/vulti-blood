@@ -1,0 +1,310 @@
+// The emergency key as a picture, in a vault on two or three devices (EmergencyModel.swift 140-300, 466-500, 600-640;
+// EmergencyViews.swift 24-120, 226-330, 490-545): every device that took part offers the choice; where the picture is made
+// first, that is the key, and the others show it once it has come and is found to be this key's. `begin_pictures` starts it, for
+// a setup of two devices and for an export; it ends with the key's screens (`App.stop`). What is said between the devices is
+// core/picture_link.blood's.
+namespace app
+
+/// A picture of another device that is being read. SECRET.
+struct Arrived { by: str, n: u64, file: Vec<u8> }
+
+pub struct KeyPictures {
+    live: app.picture_link.Live = app.picture_link.Live {}
+    /// The form: a picture, else a code.
+    as_picture: bool = true
+    /// The device where the picture was made, when that was not here; and whether it may still come.
+    made_on: str = ""
+    receiving: bool = false
+    /// The one that is shown came from there, as this file. SECRET.
+    from: str = ""
+    file: Vec<u8> = []
+    reading: Vec<Arrived> = []
+    /// Made here, while the others' copy of it is made. SECRET.
+    fresh: Option<app.keys.Pixels> = .None
+    /// The number of the picture that the window has.
+    seen: u64 = 0
+}
+
+fn KeyPictures.wipe(mut p: KeyPictures) {
+    p.file.zeroize()
+    for a in mut p.reading { a.file.zeroize() }
+    if move std.mem.replace(mut p.fresh, .None) is .Some(x) { let q = move x; q.rgba.zeroize() }
+}
+
+/// The key's screens are on: `sides` are the open sessions, `key` the core's picture key, both this function's from here on.
+/// `host_name`: what the host calls itself, for a guest.
+pub fn App.begin_pictures(mut s: App, move sides: Vec<app.pair.Side>, host: bool, key: u64, name: str, host_name: str, setup: bool) {
+    s.end_pictures()
+    s.sharing.pics.live = app.picture_link.begin(move sides, host, key, name, host_name, setup)
+}
+
+/// They end: the sessions too, once what was said has gone.
+pub fn App.end_pictures(mut s: App) {
+    let p = std.mem.replace(mut s.sharing.pics, KeyPictures { seen: s.sharing.pics.seen })
+    s.let_go(p.live.end())
+    p.wipe()
+}
+
+/// The key a picture may be made with here now: the setup's of one device, or that of the devices that are here; 0: none.
+fn App.picture_key(s: App) -> u64 { if s.step == .Setup { s.sharing.pics.live.makes() } else if s.step == .Made { s.system.keys.hidden } else { s.alone.picture } }
+
+/// The form offers a picture: after Add device there is no picture key.
+pub fn App.offers_picture(s: App) -> bool { s.step == .Setup && s.sharing.pics.live.on }
+fn App.form_is_picture(s: App) -> bool { s.offers_picture() && s.sharing.pics.as_picture }
+
+/// "Make key", for a picture (`makeSetupKey`).
+fn App.to_picture(mut s: App) {
+    s.typed[PHRASE].wipe()
+    s.typed[PHRASE_AGAIN].wipe()
+    if s.sharing.pics.live.makes() != 0 { s.picture_error = ""; s.screen = .EmergencyPicture }
+    else if s.sharing.pics.live.closed { s.no_picture_here() }
+}
+
+fn App.no_picture_here(mut s: App) {
+    let l = s.sharing.pics.live
+    let hint = if l.setup { s.t("Make it on your other device") } else { s.words.with("Make it on {0}, or export the emergency key again", [s.called(l.host_name)]) }
+    s.screen = .Sharing { screen: .NoPicture { hint } }
+}
+
+/// A name another device gave itself; the one for none is this app's word.
+fn App.called(s: App, name: str) -> str { if name == app.setup.FALLBACK || name.is_empty() { s.t("Other device") } else { name.clone() } }
+
+/// The picture is shown; it is not left while another device may still be waiting for it.
+pub fn App.key_waits(s: App) -> bool { s.step == .Setup && s.sharing.pics.live.on && !s.sharing.pics.live.settled() }
+
+/// The key is on the check as a picture, not as a code.
+fn App.checks_picture(s: App) -> bool { if s.step == .Setup { s.picture.is_some() || !s.sharing.pics.made_on.is_empty() } else { s.step == .CheckPicture || s.system.keys.hidden != 0 } }
+
+/// "Choose another picture" (`chooseAnotherPicture`): the same key, in another one.
+fn App.can_change_picture(s: App) -> bool { s.screen == .EmergencyPicture && s.step == .Setup && s.picture.is_some() && s.sharing.pics.live.makes() != 0 }
+
+/// The picture for the window. Its number is new, so that the one before is not taken for it.
+fn App.show_picture(mut s: App, move p: app.keys.Pixels) {
+    s.drop_picture()
+    s.sharing.pics.seen += 1
+    s.items.pictures.fresh.push(Fresh { key: s.key_shot(), w: p.width, h: p.height, rgba: p.rgba.clone() })
+    s.picture = .Some(move p)
+}
+fn App.key_shot(s: App) -> str { "key/${s.sharing.pics.seen}" }
+
+/// The key is in the picture. With other devices there it is shown once their copy is made: that is what they are told of.
+fn App.hidden(mut s: App, move p: app.keys.Pixels) {
+    if s.step != .Setup { s.hiding = false; s.show_picture(move p); return }
+    let copy = ui_shell.picture.Pixels { width: p.width, height: p.height, rgba: p.rgba.clone() }
+    s.sharing.pics.fresh = .Some(move p)
+    s.ask(.Run, .Jpeg { pixels: copy }, .Sharing { wanted: .KeyCopy })
+}
+
+/// The others' copy: a JPEG, a fifth of the PNG. Where there is no system to make one they get the PNG.
+fn App.key_copy(mut s: App, move a: ui_shell.jobs.Answer) needs { app.host.Host, app.link.Link } {
+    match move a {
+        .Bytes { bytes } => s.picture_done(move bytes),
+        x => {
+            app.host.wipe(move x)
+            if s.sharing.pics.fresh is .Some(p) { let _ = s.start(.Run, .Sharing { job: .KeyPng { picture: p.clone() } }) } else { s.hiding = false }
+        }
+    }
+}
+
+pub fn App.picture_done(mut s: App, move file: Vec<u8>) needs { app.link.Link } {
+    s.hiding = false
+    let made = std.mem.replace(mut s.sharing.pics.fresh, .None)
+    let f = move file
+    let .Some(p) = move made else { f.zeroize(); return }
+    let x = move p
+    if f.is_empty() { x.rgba.zeroize(); s.picture_error = "This picture can't hold the key. Try another, or pick one below"; return }
+    if s.sharing.pics.live.send(move f) { s.show_picture(move x) } else { x.rgba.zeroize() }
+}
+
+/// What the other devices said (`pictureEvent`).
+pub fn App.poll_pictures(mut s: App) needs { app.device.Disk, app.link.Link, key_shares.Vc } {
+    // Not before the vault is open and its key's screens are on.
+    if !s.sharing.pics.live.on || s.step != .Setup { return }
+    for e in move s.sharing.pics.live.poll(s.hiding) {
+        s.version += 1
+        match move e {
+            .Made { by, dropped } => if dropped {
+                s.sharing.pics.receiving = !s.sharing.pics.live.closed
+                s.sharing.pics.made_on = by.clone()
+                if s.screen == .EmergencyForm || (s.screen == .EmergencyPicture && s.picture.is_none()) {
+                    s.typed[PHRASE].wipe()
+                    s.typed[PHRASE_AGAIN].wipe()
+                    if s.menu == MENU_UPLOAD { s.menu = 0 }
+                    s.forget_image()
+                    s.picture_error = ""
+                    s.screen = .Sharing { screen: .PictureMadeOn { by } }
+                }
+            },
+            .Whole { by, n, file } => {
+                s.ask(.Run, .Pixels { image: file.clone(), side: PICTURE_SIDE }, .Sharing { wanted: .KeyCame { n } })
+                s.sharing.pics.reading.push(Arrived { by, n, file: move file })
+            }
+            .Dropped { .. } => if s.picture.is_none() { s.sharing.pics.receiving = false },
+            .Checked { by } => {
+                let hint = s.words.with("Checked on {0}", [s.called(by)])
+                let went: Result<(), app.call.Fault> = try s.key_was_checked(hint)
+                if went is .Err(e) { s.error = s.said(e) }
+                return
+            }
+            .Closed { made } => {
+                s.sharing.pics.receiving = false
+                if !made && s.screen == .EmergencyPicture && s.picture.is_none() {
+                    if s.menu == MENU_UPLOAD { s.menu = 0 }
+                    s.hiding = false
+                    s.forget_image()
+                    s.picture_error = ""
+                    s.no_picture_here()
+                }
+            }
+            .Everywhere => ()
+        }
+    }
+}
+
+/// Its pixels: the system's, or a PNG's by ourselves. Then the key is looked for in them, beside the window.
+fn App.key_came(mut s: App, n: u64, move a: ui_shell.jobs.Answer) needs { app.host.Host } {
+    let pixels: Option<app.keys.Pixels> = match move a {
+        .Pixels { pixels } => { let x = move pixels; .Some(app.keys.Pixels { width: x.width, height: x.height, rgba: std.mem.replace(mut x.rgba, []) }) }
+        x => { app.host.wipe(move x); .None }
+    }
+    for r in s.sharing.pics.reading { if r.n == n {
+        let _ = s.start(.Run, .Sharing { job: .KeyCame { n, key: s.sharing.pics.live.key, pixels: move pixels, file: r.file.clone() } })
+        return
+    } }
+}
+
+/// A job: whether that is a picture of the key. Its pixels, if so.
+pub fn read_key_picture(key: u64, move pixels: Option<app.keys.Pixels>, move file: Vec<u8>) -> Option<app.keys.Pixels> needs { std.tasks.Tasks, picture.Libm } {
+    let f = move file
+    defer f.zeroize()
+    let there: Option<app.keys.Pixels> = match move pixels { .Some(p) => Option<app.keys.Pixels>.Some(move p), .None => provide { app.device.Png } { app.device.Pictures.pixels(f) } }
+    let .Some(got) = move there else { return .None }
+    let p = move got
+    let good = try {
+        let k = app.keys.find(p)?
+        defer app.call.end(k)
+        app.call.flag(|mut out| mac.emergency.vb_mac_emergency_key_is_key_of(k, key, mut out))? == 1
+    } catch { app.call.Fault { .. } => false }
+    if good { .Some(move p) } else { p.rgba.zeroize(); .None }
+}
+
+pub fn App.key_read_back(mut s: App, n: u64, move pixels: Option<app.keys.Pixels>) needs { app.link.Link } {
+    let all: Vec<Arrived> = []
+    let mine: Option<Arrived> = .None
+    for r in move std.mem.replace(mut s.sharing.pics.reading, []) { if r.n == n { mine = .Some(move r) } else { all.push(move r) } }
+    s.sharing.pics.reading = move all
+    let .Some(got) = move mine else { if move pixels is .Some(x) { let p = move x; p.rgba.zeroize() }; return }
+    let r = move got
+    let there = pixels.is_some()
+    if !s.sharing.pics.live.found(n, there) {
+        r.file.zeroize()
+        if move pixels is .Some(x) { let p = move x; p.rgba.zeroize() }
+        if !there && s.picture.is_none() { s.sharing.pics.receiving = false }
+        return
+    }
+    let .Some(p) = move pixels else { return }
+    s.sharing.pics.receiving = false
+    s.sharing.pics.file.zeroize()
+    s.sharing.pics.file = std.mem.replace(mut r.file, [])
+    s.sharing.pics.from = r.by.clone()
+    s.show_picture(move p)
+    if s.screen is .Sharing { screen } { if screen is .PictureMadeOn { .. } { s.screen = .EmergencyPicture } }
+}
+
+/// The key passed its check, here or on another device: the vault says no more that it is not saved, and the tick is shown.
+fn App.key_was_checked(mut s: App, hint: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+    s.key_is_kept()?
+    s.screen = .Finished { title: s.t("Emergency key checked"), hint: hint.clone() }
+}
+
+/// What "Save to Files" writes of a picture that came: as it came. `pictureFileName`: a JPEG, or an older app's PNG.
+fn App.key_file(s: App) -> Option<(str, Vec<u8>)> {
+    let p = s.sharing.pics
+    if s.step != .Setup || p.from.is_empty() { return .None }
+    let png = p.file.len() > 8 && std.bytes.eq(p.file[0..4], [0x89, 'P', 'N', 'G'])
+    .Some((if png { "Picture.png" } else { "Picture.jpg" }, p.file.clone()))
+}
+
+// ----------------------------------------------------------------------------- on the screen
+
+/// Picture or QR code: two segments (EmergencyViews.swift:89-96).
+fn draw_forms(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let back = v.style(ui.Style { bg: .Some(c.card), radius: 7.0, pad: ui.Insets.all(2.0) })
+    v.row("form", ui.Box { style: back, h: .Fixed { pt: 28.0 }, gap: 2.0 }) { mut v =>
+        for (name, is_picture) in [("Picture", true), ("QR code", false)] {
+            let on = s.sharing.pics.as_picture == is_picture
+            let st = v.style(ui.Style { radius: 5.0, font: ui.Font.aligned(app.look.CALLOUT, ui.FACE_MEDIUM, .Center), bg: .Some(if on { c.primary } else { ui.Color.clear() }), color: .Some(if on { c.on_primary } else { c.text }), pad: ui.Insets.xy(6.0, 4.0) })
+            v.button_box(name, s.t(name), .Fill, .Fill, st, .Sharing { msg: .KeyForm { picture: is_picture } })
+            v.describe(if on { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, "")
+        }
+    }
+}
+
+const KEY_WARNING: str = "With one of your devices, this picture opens the vault. Keep it off your devices."
+
+/// The form while a picture is chosen in it.
+fn draw_picture_form(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    app.look.badge(mut v, "key.fill", c)
+    app.look.guide(mut v, s.t("Make an emergency key"), s.t("If you lose a device, it gets you back in"), c)
+    v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 }) { mut v =>
+        draw_forms(s, mut v, c)
+        app.look.warning(mut v, "warn", s.t(KEY_WARNING), c)
+    }
+    v.col("buttons", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        say_button(s, mut v, "go", "Make key", .Primary, true, c, .Submit)
+        say_button(s, mut v, "other", "Saved on my other device", .Quiet, true, c, .SavedElsewhere)
+    }
+}
+
+/// `KeyArt.side`: 220 high, 1.4 times that wide at the most.
+const ART: f32 = 220.0
+
+fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    let .Some(p) = s.picture else { return }
+    let wide = std.num.min(ART * 1.4, std.num.max(s.w - 48.0, 60.0))
+    let shot: Option<ui.ImageId> = .None
+    for x in s.items.pictures.have { if x.key == s.key_shot() { shot = .Some(x.id) } }
+    let z = fitted(Shown { key: "", id: ui.ImageId.none(), w: p.width.to_f32(), h: p.height.to_f32() }, wide, ART)
+    v.stack("art", ui.Box { w: .Fixed { pt: z.w }, h: .Fixed { pt: z.h } }) { mut v =>
+        if shot is .Some(id) { v.image("made", z, id) }
+        else { v.row("made", ui.Box { style: v.style(ui.Style { bg: .Some(c.high), radius: 8.0 }), w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "s", "photo", 60.0, c.primary) } }
+        v.describe_image(s.t("Picture"))
+        if s.can_change_picture() {
+            v.row("other", ui.Box { w: .Fill, h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(8.0) }) { mut v =>
+                v.stack("in", ui.Box.fixed(40.0, 40.0)) { mut v =>
+                    v.button_box("do", s.t("Choose another picture"), .Fill, .Fill, v.style(ui.Style { bg: .Some(c.primary), radius: 20.0, color: .Some(ui.Color.clear()) }), .Sharing { msg: .OtherPicture })
+                    v.row("face", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v => app.look.symbol(mut v, "sign", "photo.on.rectangle.angled", 17.0, c.on_primary) }
+                }
+            }
+        }
+    }
+}
+
+/// Under the picture, in a vault of more devices: what to take care of, and how it goes on.
+fn draw_shared_key(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
+    v.col("warnings", ui.Box { gap: 16.0, max_w: 400.0 }) { mut v =>
+        app.look.warning(mut v, "warn", s.t(KEY_WARNING), c)
+        app.look.warning(mut v, "same", s.t("Do not proceed unless all devices have the same key displayed here"), c)
+    }
+    if !s.picture_error.is_empty() { app.look.hint(mut v, "why", s.t(s.picture_error), c) }
+    say_button(s, mut v, "save", "Save to Files", .Quiet, true, c, .SaveKey)
+    if s.key_waits() { app.look.hint(mut v, "wait", s.t("Waiting for every device to get this picture"), c) }
+    else { say_button(s, mut v, "check", "Check key", .Primary, true, c, .ToCheck) }
+}
+
+/// `PictureMadeElsewhereView`: no way on while the picture is coming, for it takes this screen's place.
+pub fn draw_made_on(s: App, mut v: ui.View<Msg>, by: str, c: app.look.Ink) {
+    page(mut v, 24.0) { mut v =>
+        app.look.badge(mut v, "photo", c)
+        app.look.guide(mut v, s.words.with("Picture key made on {0}", [s.called(by)]), "", c)
+        if s.sharing.pics.receiving {
+            ui.kit.spinner(mut v, "busy", 24.0, c.primary)
+            app.look.hint(mut v, "what", s.t("Receiving the picture"), c)
+        } else { say_button(s, mut v, "check", "Check key", .Primary, true, c, .ToCheck) }
+    }
+}
+
+/// `NoPictureHereView`.
+pub fn draw_no_picture(s: App, mut v: ui.View<Msg>, hint: str, c: app.look.Ink) {
+    notice(s, mut v, "photo", s.t("No picture was made here"), hint, "Done", true, .Done, "", .Done, c)
+}

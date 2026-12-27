@@ -1,0 +1,14 @@
+wait	locked	8
+waitfile	/x/pic.png	30
+drop	/x/pic.png
+wait	emergencyformtrue	30
+press	Make key
+wait	emergencypicture	5
+press	Coast picture 2
+expect	Waiting for every device to get this picture	100
+expect	Check key	60
+expect	Checked on Mac A	60
+press	Done
+wait	unlocked	5
+press	Lock
+wait	locked	5

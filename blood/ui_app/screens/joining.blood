@@ -152,6 +152,14 @@ fn App.setup_step(mut s: App) -> bool needs { app.device.Disk, app.device.Keys, 
     }
     let u = std.mem.replace(mut p.unlocked, 0)
     s.stop()
+    // Two devices: the sessions stay, for the picture key.
+    if p.picture != 0 && p.emergency != 0 {
+        let sides: Vec<app.pair.Side> = []
+        for x in move std.mem.replace(mut p.sides, []) { let y = move x; sides.push(move y.1) }
+        let theirs = ""
+        for j in p.joined { if j.0 == 1 { theirs = j.1.clone() } }
+        s.begin_pictures(move sides, p.host, std.mem.replace(mut p.picture, 0), if p.called.is_empty() { app.link.Link.name() } else { p.called.clone() }, theirs, true)
+    }
     s.open = app.keys.enter(move stored, u, s.now)?
     s.by_key = false
     let key = std.mem.replace(mut p.emergency, 0)

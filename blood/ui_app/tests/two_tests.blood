@@ -136,7 +136,10 @@ test "a second device: added, both open; its new code checked; an unlock by the 
         t.b.typed[app.PHRASE].set(PHRASE)
         do(mut t.b, .Submit)
         turn(mut t.b, t.db, t.kb, t.wire, "Mac B")
-        assert t.b.screen == .Unlocked && t.b.open.stored.key_unchecked.is_none() && t.b.setup_key == 0 && t.b.code.is_empty()
+        // The tick first (`passCheck`), then the list.
+        assert t.b.screen == (app.Screen.Finished { title: "Emergency key checked", hint: "Your vault is ready" }) && t.b.open.stored.key_unchecked.is_none() && t.b.setup_key == 0 && t.b.code.is_empty()
+        do(mut t.b, .Done)
+        assert t.b.screen == .Unlocked
         t.lock()
 
         t.show()

@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 160 are built, 38 in part, 23 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 160 are built, 39 in part, 22 not begun.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -24,9 +24,9 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 |---|---|---|---|---|
 | A: first run, unlock, locked home, list, logins, emergency key, decoy | 57 | 18 | 14 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 34 | 12 | 2 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 34 | 2 | 6 | 42 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 34 | 3 | 5 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 35 | 6 | 1 | 42 |
-| **All** | **160** | **38** | **23** | **221** |
+| **All** | **160** | **39** | **22** | **221** |
 
 How it was counted: A's rows by reading the code today; B's, C's and D's from their reports (`screens-b.md`, `screens-c.md`, `screens-d.md`), and lowered to
 "in part" by A where a button leads to a stand-in or cannot be pressed. So it differs from the groups' own counts: B said 28, 8 and 12 of 48; D 33, 9 and 1 of 43,
@@ -58,7 +58,6 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 56 | "Preparing Get and AutoFill" and "Syncing with your other device" lines | A |
 | 104 | Drop files on the list, a folder, or the Dock icon; "Open With" | B |
 | 111 | A note's menu: move, show in decoy, shared, delete | B |
-| 130 | A new key picture goes to the other device | C |
 | 131 | Make a new code and key (one-device vault); the old key stops working | A |
 | 137 | In the decoy, making an emergency key looks the same, but the key is for show | A |
 | 139 | Use retired logins as decoys (on by default) | A |
@@ -92,8 +91,9 @@ which has row 211 in it (counted here under B, built by D). Rows 86 and 87 are c
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 114 | B | Move a file or folder, by menu or by dragging | no dragging |
-| 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | a picture for a vault of two or three devices (130) |
+| 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more | the form of an export is D's run; after a setup of two devices both are there |
 | 127 | A | Save the key image: file, drag out, or full screen | no dragging out, no full screen of the picture |
+| 130 | C | A new key picture goes to the other device | after a setup of two devices; an export's run (D) hands over to the same `begin_pictures` |
 | 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | no drop, no camera view |
 | 134 | A | "Opened with your key": what to do next | one line, not the page |
 | 138 | A | Show an entry in the decoy | the mark is there; no way to turn it on or off |

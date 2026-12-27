@@ -142,6 +142,7 @@ pub fn App.sessions(s: App) -> Vec<(str, bool)> {
     one_session(mut all, s.flow.ch)
     for f in s.left { one_session(mut all, f.ch) }
     for x in s.sharing.setup.sides { one_session(mut all, x.1.ch) }
+    for sid in s.sharing.pics.live.sessions() { all.push((sid.clone(), false)) }
     for r in s.sharing.left { for x in r.sides { one_session(mut all, x.1.ch) } }
     for x in s.sharing.adding.sides { one_session(mut all, x.ch) }
     for r in s.sharing.finishing { for x in r.sides { one_session(mut all, x.ch) } }

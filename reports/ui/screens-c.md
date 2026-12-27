@@ -43,6 +43,19 @@ Not there: the two queues, so that what a person waits for passes a long log (it
 unlock or session after them does. This device does not say since when it has its own (`tc_at`), which the Swift app reads as "now".
 A session leaves out what is not built: a Swift device reads each of these as "not said".
 
+## The emergency key as a picture, on every device (row 130)
+
+After a setup of two devices the sessions stay open while the key's screens are on. Either device hides the key in a picture; the other gets it, reads it, and shows it only if it holds this
+vault's key. No device goes on until all have it, and a check on one is the check of both. `core/picture_link.blood` is the messages and their rules, for a host with any number of guests;
+`screens/key_pictures.blood` the screens. An export (D's run) starts the same with `App.begin_pictures(sides, host, key, name, host_name, setup)`.
+
+- **The messages are the Swift app's**: `picture_made`, `picture` (pieces of 262,144 bytes, `n` and `seq`), `picture_got`, `picture_everywhere`, `key_checked`, each field read against
+  `PictureKeyLink` (EmergencyKey.swift 243-706 at `3f6bfc16`) and docs/APP-PROTOCOL.md. READ: no Swift app was at the other end.
+- **Checked:** the link with three devices, pieces that are missing, repeated or mixed, and the screens at the four windows and three zooms (6 fast tests); two slow ones where a key is really hidden and
+  found; `picture.sh`, two programs, 38 of 38 lines in 23 s with a release build; 21 broken copies, all caught.
+- **Not checked:** three programs at once (the export is not there yet); a JPEG made by macOS and read back by the other side (here the copy that goes over is a PNG, about 4 MB); the picture drawn in a window.
+- Two pieces go in a round of a tenth of a second, so a PNG of 4 MB takes a second to leave.
+
 ## Checks
 
 | | |
@@ -120,3 +133,7 @@ its part cannot be helped by it yet.
    **Mixed:** a Blood device that takes part refuses, the Swift device that started says the other device stopped, and the vault keeps its old name everywhere. A Swift
    device that takes part in a rename started here does as it does today: this app cannot see what that device has.
 2. **A code that was refused is used up**, as in the Swift app: a device that is not one of the vault's and answers an unlock code ends that unlock. Whoever sees the code can do that. No change proposed.
+
+3. **In the Swift app "Make key" does nothing after Add device.** A one-device vault that gets its second device makes a new key and shows the form with Picture chosen, but no picture key exists in that run
+   (`setupPicture` and `pictureLink` are both nil: AppModel.swift 1656-1672, EmergencyModel.swift 484-498), so the button returns without a word. The QR code works. READ, not run.
+   Here that form offers the code alone. A picture there would need `picture_key` in Add device's messages.

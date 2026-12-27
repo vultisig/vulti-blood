@@ -232,10 +232,31 @@ refresh: the decoy writes~app/core/refresh.blood~s/^    if v.decoy { return fals
 refresh: any P-256 key will do~app/core/refresh.blood~s/whole(pin) \&\& app.pair.same(kept, pin) \&\& /whole(pin) \&\& /~the rules: a pin
 refresh: a half identity will do~app/core/refresh.blood~s/{ pin.len() == app.adding.WHOLE }/{ pin.len() > 0 }/~the rules: a pin
 refresh: another device's key~app/core/refresh.blood~s/if !whole(pin) || !app.pair.same(pin_of(roster, id), pin) { return .None }/if !whole(pin) { return .None }/~the rules: a pin
-refresh: it is not in the activity~app/flow.blood~s/^    if refreshed { let _ = /    if false { let _ = /~a changed ML-DSA key
+refresh: it is not in the activity~app/flow.blood~s/^    if std.mem.replace(mut s.flow.refreshed, false) {/    if false {/~a changed ML-DSA key
 mine: a copy of a shared login is a use of this vault's~app/groups/items.blood~s/ || all\[n\].file.is_some() || all\[n\].shared { return }/ || all[n].file.is_some() { return }/~beside a vault of its own
 code: the vault closes with it~app/flow.blood~s/^    if s.open.there() { s.linked_again(u)?; return }$//~a third device opens
 code: the link there was is lost~app/flow.blood~s/^    if s.flow.on() { s.sharing.links.push(std.mem.replace(mut s.flow, Flow.new())) }$/    s.flow.end()/~a third device opens
+keypic: the host passes nothing on~app/core/picture_link.blood~s/if l.host \&\& l.others.len() > 1 {/if false {/~three devices: a guest
+keypic: only the first piece goes~app/core/picture_link.blood~s/if to < all { l.going\[0\].seq += 1; continue }//~three devices: a guest
+keypic: a second picture is not taken~app/core/picture_link.blood~s/if n <= l.whole || n <= l.dropped { return }/if l.whole > 0 || n <= l.dropped { return }/~three devices: a guest
+keypic: everywhere before the last guest has it~app/core/picture_link.blood~s/if !o.maker \&\& o.got < n { return }/if false { return }/~three devices: a guest
+keypic: a guest that made its own is waited for~app/core/picture_link.blood~s/if !o.maker \&\& o.got < n/if o.got < n/~a device that made a picture
+keypic: what is being made here is given up~app/core/picture_link.blood~s/!l.made_here \&\& !hiding \&\& l.may_make/!l.made_here \&\& l.may_make/~a device that made a picture
+keypic: a guest is not told that the host is gone~app/core/picture_link.blood~s/^                    out.push(.Closed.*$//~a device that made a picture
+keypic: a piece may be missing~app/core/picture_link.blood~s/number(m, "seq") != .Some(now.seq) || //~a picture that skips
+keypic: pieces of two are mixed~app/core/picture_link.blood~s/if n > now.n { wipe(mut now); now.n = n; now.seq = 0 }/if n > now.n { now.n = n }/~a picture that skips
+keypic: another device's name will do~app/core/picture_link.blood~s/if l.made_on.is_empty() || by != l.made_on { return }/if l.made_on.is_empty() { return }/~a picture that skips
+keypic: a picture of another key is said to be here~app/core/picture_link.blood~s/if !l.on || !good || n <= l.shown/if !l.on || n <= l.shown/~a picture that skips
+keypic: no end is an end~app/core/picture_link.blood~s/ || !(whole || is_false(m, "last"))//~a picture that skips
+keypic: left before all have it~app/screens/key_pictures.blood~s/^pub fn App.key_waits(s: App) -> bool { .*$/pub fn App.key_waits(_s: App) -> bool { false }/~the screens while a picture
+keypic: an earlier picture takes a later one's place~app/core/picture_link.blood~s/ || n <= l.shown { return false }/ { return false }/~the screens while a picture
+keypic: the code's words stay in their fields~app/screens/key_pictures.blood~s/^                    s.typed\[PHRASE\].wipe()$//~the screens while a picture
+keypic: a JPEG is called a PNG~app/screens/key_pictures.blood~s/else { "Picture.jpg" }/else { "Picture.png" }/~the screens while a picture
+keypic: the check of the other device is not kept~app/screens/key_pictures.blood~s/^    s.key_is_kept()?$/    s.stop()/~the screens while a picture
+keypic: the device it came to can change it~app/screens/key_pictures.blood~s/ \&\& s.picture.is_some() \&\& s.sharing.pics.live.makes() != 0 }/ \&\& s.picture.is_some() }/~the screens while a picture
+keypic: the choice stays when the host is gone~app/screens/key_pictures.blood~s/if !made \&\& s.screen == .EmergencyPicture/if made \&\& s.screen == .EmergencyPicture/~the host is gone before
+keypic: the sessions close with the setup~app/screens/key_pictures.blood~s/^    s.sharing.pics.live = app.picture_link.begin/    let _ = app.picture_link.begin/~the host is gone before
+keypic: a picture is offered without a key~app/screens/key_pictures.blood~s/s.step == .Setup \&\& s.sharing.pics.live.on }$/s.step == .Setup }/~messages that do not belong: no form
 code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Linked \&\& s.flow.peer == peer { s.hang_up("bye") }/if false { s.hang_up("bye") }/~linked by an older link
 code: opened with a key it is shown too~app/groups/sharing.blood~s/s.screen == .Unlocked \&\& !s.by_key \&\& /s.screen == .Unlocked \&\& /~opened with its key
 code: the foot says one way for all~app/screens/devices.blood~s/if all.all({ x => x.2 == way }) {/if all.len() > 0 || way.is_empty() {/~line: one way said once

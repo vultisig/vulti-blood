@@ -72,6 +72,20 @@ One **test** vault on both apps. Make the Swift scratch build's ML-DSA seed anew
 | 2 | Cancel | both "Denied"; again from 1, Continue: both open |
 | 3 | Lock both, unlock again, each showing the code once | nothing is asked |
 
+## 5. The emergency key as a picture, on both (row 130)
+
+A new **test** vault on two devices, one app each; then once more with the two apps' parts the other way round.
+
+| # | Do | Must be |
+|---|---|---|
+| 1 | Both: Picture, Make key | the choice of a picture on both |
+| 2 | Blood: pick one of the gallery | Blood: the picture and "Waiting for every device to get this picture"; Swift: "Picture key made on ...", then the same picture with "Made on ..." |
+| 3 | Blood: Choose another picture, another one | the Swift app shows the second |
+| 4 | Swift: Save to Files, Check key, that file | the tick on both; Blood: "Checked on ..." |
+| 5 | Again from 1, the picture made on the Swift app | the same; Blood saves `Picture.jpg`, and that file passes the check |
+
+Look also: is the picture itself drawn in Blood's window (not a grey field with a sign), and is anything slow while it goes over?
+
 ## If a step fails
 
 Say which, what each screen says, and what the Swift app logged with `-v` or Console. The record of names and lengths (`screens-c.md`, the
