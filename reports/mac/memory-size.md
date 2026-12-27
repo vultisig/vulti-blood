@@ -13,8 +13,8 @@ MB more than the process had with the slot's bytes read. Each side in a process 
 | the first reconcile, its answer held | 117 | 151 | 112 (peak 151) |
 | at rest: the list and its index | 119 | 151 | 114 |
 | after a reconcile again (each save makes one) | 152 (peak 152) | 185 (peak 208) | 129 (peak 191) |
-| locked | 152 | 128 | 127 |
-| locked, the log and the vault ended too | 152 | 128 | 127 |
+| locked | 152 | 128 | **91** |
+| locked, the log and the vault ended too | 152 | 128 | 91 |
 
 **Blood holds a quarter more at rest than the Rust, and that is mostly not in use.** With what is freed given back to the system (`malloc_trim`, `TRIM=1`): 112 against 107 at rest, 113 against 121 after a reconcile again. After a lock and with all ended: 13 against 5.
 Opening the records on all cores is 5 MB of the 151.
@@ -22,7 +22,10 @@ Opening the records on all cores is 5 MB of the 151.
 Two patches, neither on main:
 
 - `step7/trim-opened.patch`, the port `blood/vault`. `trim_opened` copies every entry the session keeps at each reconcile, also when none goes, as is the rule; the Rust's `retain` moves none. With it nothing is copied then: a reconcile again 116 ms instead of 143 at 10,000 logins, and 12 MB less at the peak. The answers are the same: `reconcile`, `activity`, `log`, `list`, `hold`, `sharing`, two seeds, both back ends, 0 wrong. Its broken copies and the harness are the port's session's.
-- `step7/give-back.patch`, this library. After an answer of over 1 MB it gives free memory back (`std.mem.trim_heap`; on macOS `malloc_zone_pressure_relief`). It costs 15 to 27 ms each time, so each save at 10,000 logins pays it. **Not proposed for main until a Mac has measured it**: it may gain nothing there. Only the memory and the speed were run with it.
+- `step7/give-back.patch`, this library. After an answer of over 1 MB, and at the end of a session that has read 4,000 records or more, it gives free memory back (`std.mem.trim_heap`; on macOS `malloc_zone_pressure_relief`). On Linux Blood then holds less than the Rust at rest, after a save and locked; the peak within a reconcile stays higher (191 against 152).
+  It costs 15 to 27 ms a reconcile: one with a login changed 0.65 of the Rust's time at 10,000 logins, not 0.55; a lock 0.62, not 0.54. **Not proposed for main until a Mac has measured it**: it may gain nothing there. With both patches: `reconcile`, `activity`, `log`, `hold`, one seed, both back ends, 0 wrong in 177,016 cases; the search of memory clean; the app's calls as they were.
+
+Tried and dropped: opening the records 1,024 at a time. No less memory, and the first reconcile was slower (0.18 of the Rust's time, not 0.14).
 
 ## Size
 
