@@ -107,3 +107,20 @@ content stops at the safe area, the grid is strong in dark.
 **Watch scripts.** Yours arrived on main (`cc84810e`) while an agent of mine was writing the same two names; its copies
 are now `watch/drop-in-local.sh` and `watch/project-local.py`, untracked, and it is told to run YOURS first and to
 report where they stop.
+
+**The released app as the bar (mine).** `reports/handoff/ios/baseline-1.md`, commit 93bddcb2, built from `3f6bfc16` by an
+agent of mine, nothing signed, nothing on a device. Watch app, simulator, Release arm64: binary 11,255,488 bytes
+(8,640,544 stripped), app 12,693,207. By the link map the Rust core is 6,531,966 of 7,625,208 section bytes (85.7%),
+UniFFI's Swift 634,197, the app's Swift 341,677. Device build, unsigned: arm64_32 slice 11,305,608 (8,830,016
+stripped), Rust core 6,664,838 in it. iPhone app for the simulator: 130,244,141 bytes; main binary 59,479,536, of
+it tailcat (Go) 15,035,492, the app's Swift 7,866,027, iroh 6,890,536, Rust core 6,208,275. 37 reference pictures
+(watch 5, iPhone 15 screens light and dark, 2 of the Release builds). The app's own `scripts/shots/watch.sh` fails
+at that commit (it does not copy `i18n/`); a scratch copy was run instead. Not done: timings, memory, thinned sizes.
+
+**The owner (2026-12-27), on seeing the first iOS screen:** "dude it needs to be red blood styling". The palette is
+one place, `blood/ui_app/screens/look.blood` (`ink`), which is under the turn rule, so it is a PATCH and not a push:
+`reports/handoff/ios/red-look-1/red-palette.patch` (the 8 lines of both palettes; applies to main), with the first
+screen in red, light and dark, commit 67df5e64. Shown to the owner for a yes on the shade. For you: this changes the look
+for every platform that shows these screens, and departs from decisions 39 and 61 (the released app's colours) on
+the owner's word; whether the Mac's parity pictures are taken before or after is yours to order. In my patch the
+error colour moves to orange so that it still differs from the red primary; "software key" keeps the amber.
