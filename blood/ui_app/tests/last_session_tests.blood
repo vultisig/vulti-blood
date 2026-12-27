@@ -1,0 +1,158 @@
+/// One copy of the folder does not say whose the last session was, the vault's or its decoy's: neither by which files are the newest, nor by a time in them.
+namespace app.last_session_tests
+
+const T0: u64 = 1766700000
+/// What the main vault's sessions write beside the slots: here by name, so that one the app forgets is missed.
+const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
+const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+
+fn says(all: [str], f: str, after: u64, before: u64) -> bool {
+    let at: Option<u64> = .None
+    for i in 0..all.len() { if all[i] == f { at = .Some(i) } }
+    if at is .Some(i) { i >= after && i < before } else { false }
+}
+/// The files that say something: not written in the last round over the slots, or newer than it; Get's stores are always the newest. "": none.
+fn left_out(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str needs { app.device.Disk } {
+    let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { s.clone() })
+    let (ends, last_slot) = (Vec<u64>.new(), 0u64)
+    for i in 0..all.len() { if all[i] == "slots is on the medium" { ends.push(i) }; if all[i].starts_with("slots/") { last_slot = i } }
+    if ends.is_empty() { return "no round" }
+    let begun = if ends.len() > 1 { ends[ends.len() - 2] } else { 0 }
+    let out = ""
+    for f in AMONG { if app.device.Disk.read(f).is_some() && !says(all, f, begun, ends[ends.len() - 1]) { out.push("$f ") } }
+    for f in AFTER { if app.device.Disk.read(f).is_some() && !says(all, f, last_slot, all.len()) { out.push("$f ") } }
+    out
+}
+fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
+fn number(k: str) -> u64 needs { app.device.Disk } { if app.beside.kept() is .Some(m) { app.beside.number(m, k) } else { 0 } }
+
+test "a session of the vault and one of its decoy leave the files beside the slots alike: all are as new as the slots, and the time in the roster is this session's" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.one_round_tests.Counted(b.files, said), app.device.Guarded(b.keys) } {
+        let phrase = "test phrase nine lamps"
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
+        let made = a.commit(T0)?
+        a.end()
+        app.lockbox.ensure()
+        // A login, a save that waited for the vault, and what Get finds.
+        let _ = app.inbox.add(app.core_tests.login("oak.example", "ada", "Test-1!waits", "", T0 + 1)?, app.device.Keys.public(), T0 + 1)?
+        forget(said)
+        assert app.inbox.take(mut made, T0 + 2)? == 1 && app.device.Disk.read(app.inbox.DONE).is_some()
+        assert left_out(said) == ""
+        made.save(app.core_tests.login("elm.example", "ada", "Test-1!saved", "", T0 + 3)?, T0 + 3)?
+        let m = app.quick.memo(made.unlocked)?
+        assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
+        assert left_out(said) == ""
+        // All that is looked at is there. This vault has no signing root: something in its place.
+        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1])
+        assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
+        assert left_out(said) == ""
+        for n in AMONG { assert app.device.Disk.read(n).is_some() }
+        for n in AFTER { assert app.device.Disk.read(n).is_some() }
+        // One that the decoy shows: the box of locked events is told of it.
+        let shown = made.decoy_toggled(made.contents.entries[0].id, true)? ?? { assert false; return }
+        forget(said)
+        made.save(shown, T0 + 4)?
+        assert left_out(said) == "" && number("seen") == T0 + 4
+        app.call.end(m)
+        made.end()
+
+        for name in ["some other name", "blood test one", "some other name"] {
+            // A count of changes elsewhere came meanwhile, and the locked device saved a login itself.
+            let before = number("seen")
+            assert app.beside.take_news(2, .Some([std.enc.base64_str([1, 2, 3], .Standard)]), before, T0 + 5, true) && app.device.Disk.read(app.beside.NEWS).is_some()
+            app.beside.note_mine(["waits"])
+            let was = app.beside.kept() ?? { assert false; return }
+            forget(said)
+            // At T0 + 9.
+            let o = app.core_tests.opens(name, code)?
+            assert left_out(said) == ""
+            // The vault's own public file is as old as it was, after either.
+            assert !says(std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { s.clone() }), app.stored.MAIN, 0, 1 << 40)
+            let decoy = name != "blood test one"
+            assert o.stored.decoy == decoy
+            let now = app.beside.kept() ?? { assert false; return }
+            assert app.beside.number(now, "seen") == T0 + 9 && !now.has("news") && !now.has("newsAt") && app.device.Disk.read(app.beside.NEWS).is_none()
+            if decoy {
+                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves.
+                for k in ["have", "from", "roster", "device"] { assert now.raw(k) == was.raw(k) }
+                assert now.texts("mine") == ["waits"]
+                let key = app.device.Keys.public()
+                let (.Some(x), .Some(y)) = (app.relay.ask_of(was, key), app.relay.ask_of(now, key)) else { assert false; return }
+                let c = app.session.Contents { entries: [app.core_tests.login("ash.example", "ada", "Test-1!other", "", T0 + 6)?, app.core_tests.login("fir.example", "ada", "Test-1!late", "", T0 + 1)?] }
+                assert x.from > 0 && y.from == x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
+                c.wipe()
+                // A change in the decoy, too.
+                forget(said)
+                o.save(app.core_tests.login("bay.example", "ada", "Test-1!decoy", "", T0 + 20)?, T0 + 20)?
+                assert left_out(said) == "" && number("seen") == T0 + 20
+                // No later than what the next session says.
+                app.beside.change() { mut m => m.set_num("seen", T0 + 4); true }
+            }
+            o.end()
+        }
+        app.call.end(code)
+    }
+}
+
+test "without a main vault, or one that nobody noted a time for, another vault's session writes none" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, app.device.Memory(b.files) } {
+        let s = app.stored.Stored.empty()
+        app.beside.note_seen(s, T0)
+        assert app.beside.kept().is_none()
+        assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str(r#"{"v":1,"device":1,"roster":{},"seen":5,"news":1}"#))
+        // No tags: the others would count by the time alone, and it must not move past what this device lacks.
+        app.beside.note_seen(s, T0)
+        assert number("seen") == 5 && number("news") == 1
+    }
+}
+
+fn events(o: app.session.Open) -> str { let out: Vec<str> = []; for e in o.contents.activity { out.push("${e.kind} ${e.site}") }; std.slice.sort_by(mut out, |a, b| std.text.cmp(a, b)); std.text.join(out, "; ") }
+
+/// An event that the decoy may see, in the vault; and a save of both, refused first or not.
+fn there(b: app.items_tests.Bench, refuse: bool) -> str needs { std.tasks.Tasks, std.sys.Random, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+    provide { app.device.Memory(b.files) } {
+        let phrase = "test phrase nine lamps"
+        let f = app.stored.find("blood test one")?
+        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
+        let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
+        let o = a.commit(T0)?
+        a.end()
+        app.lockbox.ensure()
+        o.save(app.core_tests.login("first.example", "ada", "Test-1!first", "", T0 + 10)?, T0 + 10)?
+        let e = o.decoy_toggled(o.contents.entries[0].id, true)? ?? { fail app.call.Fault { tag: 99, why: "toggle" } }
+        o.save(e, T0 + 30)?
+        assert app.lockbox.record("get", "first.example", "", [("first.example", "ada", "Test-1!first")], T0 + 35)
+        assert app.lockbox.take(mut o, T0 + 40)
+        if refuse { assert provide { app.screens_tests.Full(b.files) } { try { o.keep(T0 + 45)?; false } catch { _ => true } } }
+        o.keep(T0 + 50)?
+        let mine = events(o)
+        o.end()
+        // What its own slot has: without the box, which it reads too.
+        app.device.Disk.remove(app.lockbox.BOX)
+        let d = app.core_tests.opens("some other name", code)?
+        assert d.stored.decoy
+        let out = "main [$mine] decoy [${events(d)}] logins ${d.contents.entries.len()}"
+        d.end()
+        app.call.end(code)
+        out
+    }
+}
+
+test "a save that the disk refused takes nothing from the decoy's activity" {
+    let (b, c) = (app.items_tests.bench()?, app.items_tests.bench()?)
+    defer b.end()
+    defer c.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, key_shares.Os, key_shares.System } {
+        let good = provide { app.device.Guarded(b.keys) } { there(b, false)? }
+        let after = provide { app.device.Guarded(c.keys) } { there(c, true)? }
+        assert good == after && good.contains("decoy [get first.example]")
+    }
+}
