@@ -6771,6 +6771,28 @@ public enum VBMac {
         }
     }
 
+    /// `vaultSlotSeal` of `before`, `log` in base64 and `after` put together: a slot's JSON up to
+    /// its log and from it on.
+    public static func vaultSlotSealLog(slot: UInt64, before: Data, log: Data, after: Data) throws -> Data {
+        return try vbSlice(before) { vbP0, vbN0 in
+            try vbSlice(log) { vbP1, vbN1 in
+                try vbSlice(after) { vbP2, vbN2 in
+                    try library.require("vb_mac_vault_slot_seal_log", room: vbN1) {
+                        vb_mac_vault_slot_seal_log(slot, vbP0, vbN0, vbP1, vbN1, vbP2, vbN2, $0, $1)
+                    } read: { r in
+                        let tag = try r.u8()
+                        if tag != 0 {
+                            let error = try MacError(tag: tag, from: &r)
+                            try r.finish()
+                            throw error
+                        }
+                        return try r.bytes()
+                    }
+                }
+            }
+        }
+    }
+
     /// SECRET.
     public static func vaultSlotOpen(slot: UInt64, blob: Data) throws -> Data {
         return try vbSlice(blob) { vbP0, vbN0 in

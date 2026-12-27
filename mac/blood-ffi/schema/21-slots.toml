@@ -63,6 +63,14 @@ throws = "MacError"
 room = "plaintext"
 
 [[functions]]
+name = "vault_slot_seal_log"
+doc = "`vaultSlotSeal` of `before`, `log` in base64 and `after` put together: a slot's JSON up to its log and from it on."
+params = [{ name = "slot", type = "u64" }, { name = "before", type = "bytes" }, { name = "log", type = "bytes" }, { name = "after", type = "bytes" }]
+result = "bytes"
+throws = "MacError"
+room = "log"
+
+[[functions]]
 name = "vault_slot_open"
 doc = "SECRET."
 params = [{ name = "slot", type = "u64" }, { name = "blob", type = "bytes", c_name = "sealed" }]

@@ -103,6 +103,33 @@ fn seal(at: u8, s: &VaultSlot, p: &[u8]) -> Vec<u8> {
     b
 }
 
+fn base64(b: &[u8]) -> Vec<u8> {
+    let of = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    b.chunks(3).flat_map(|c| {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        (0..4).map(move |i| if i > c.len() { b'=' } else { of[(n >> (18 - 6 * i) & 63) as usize] })
+    }).collect()
+}
+/// The library's own call: what the Rust seals of the three put together.
+fn seal_log(at: u8, s: &VaultSlot, before: &[u8], log: &[u8], after: &[u8]) {
+    fresh();
+    let got = s.seal([before, &base64(log), after].concat());
+    case("vault_slot_seal_log", &[before, log, after], &[object(at)], blob(&got));
+    open(at, s, &got.unwrap());
+}
+/// Logs of every length to 200, and about the ends of a bucket, with something about them or nothing.
+fn seal_logs(r: &mut Rng, at: u8, s: &VaultSlot) {
+    let some = |r: &mut Rng, n: usize| -> Vec<u8> { (0..n).map(|_| r.next() as u8).collect() };
+    for n in (0..200).chain(3050..3080).chain([100_000, 100_001, 100_002]) {
+        let log = some(r, n);
+        let (b, a) = (r.below(40) as usize, r.below(40) as usize);
+        let (b, a) = match n % 4 { 0 => (0, a), 1 => (b, 0), _ => (b, a) };
+        let (b, a) = (some(r, b), some(r, a));
+        seal_log(at, s, &b, &log, &a);
+    }
+    for n in 4080..4100 { let b = some(r, n); seal_log(at, s, &b, &[], &[]); let a = some(r, n - 5); seal_log(at, s, &[1], &[2, 3], &a); }
+}
+
 /// The slot of a name, or the decoy's, in place `at`; the key's answer.
 fn slot(at: u8, key: [u8; 32], of: Option<&str>, script: &[Act]) -> Option<(Arc<VaultSlot>, Vec<u8>)> {
     let make = |d: Arc<Dev>| match of { Some(n) => VaultSlot::derive(d, n.into()), None => VaultSlot::decoy(d) };
@@ -168,7 +195,8 @@ pub fn cases(r: &mut Rng, scale: u64) {
         ends(1); ends(2);
     }
     for bad in [object(1), object(200), 0, r.next()] {
-        closed("vault_slot_tag", &[], &[bad]); closed("vault_slot_seal", &[b"x"], &[bad]); closed("vault_slot_open", &[&foreign], &[bad]);
+        closed("vault_slot_tag", &[], &[bad]); closed("vault_slot_seal", &[b"x"], &[bad]); closed("vault_slot_seal_log", &[b"x", b"y", b"z"], &[bad]); closed("vault_slot_open", &[&foreign], &[bad]);
     }
+    seal_logs(r, 9, &far);
     ends(9);
 }

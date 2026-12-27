@@ -283,23 +283,43 @@ pub fn vb_mac_vault_slot_seal(h: u64, plaintext: [u8], mut out: [u8]) -> i32 {
 }
 
 @inline(never)
-fn slot_seal_(h: u64, plaintext: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
+fn slot_seal_(h: u64, plaintext: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } { seal_parts(h, plaintext, [], [], mut out) }
+
+/// `vb_mac_vault_slot_seal` of `before`, `log` in base64 and `after`, one after another: a slot's JSON is that, with
+/// the vault's log in it, which is nearly all of it. The caller has no text of the whole to make, and none to wipe.
+@export("vb_mac_vault_slot_seal_log")
+pub fn vb_mac_vault_slot_seal_log(h: u64, before: [u8], log: [u8], after: [u8], mut out: [u8]) -> i32 {
+    defer unlock.cover_stack()
+    provide { key_shares.System } { slot_seal_log_(h, before, log, after, mut out) }
+}
+
+@inline(never)
+fn slot_seal_log_(h: u64, before: [u8], log: [u8], after: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } { seal_parts(h, before, log, after, mut out) }
+
+fn seal_parts(h: u64, before: [u8], log: [u8], after: [u8], mut out: [u8]) -> i32 needs { key_shares.Vc } {
     let tag: [u8; 64] = [0; 64]
     let key: [u8; 32] = [0; 32]
     defer std.mem.volatile_zero(mut key)
     let there = std.hot.try_with_box<Slot, bool>(h, |s| { tag = s.tag; key = s.key; true })
     if there.is_none() { return mac.held.CLOSED }
+    let text = std.enc.base64_encoded_len(log.len(), .Standard)
+    let long = before.len() + text + after.len()
     // Longer than a u32 can say: the Rust's refusal, before it draws.
-    if plaintext.len() > 4294967295 { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
-    let n = (plaintext.len() + 4 + BUCKET - 1) / BUCKET * BUCKET
+    if long > 4294967295 { return mac.key.refused(MALFORMED, "sealed data is malformed", mut out) }
+    let n = (long + 4 + BUCKET - 1) / BUCKET * BUCKET
     let all = 5 + OVER + n
     if out.len() < all { return TOO_SMALL }
     if all > 2147483647 { return NONE }
-    let padded = std.bytes.Bytes.with_capacity(n)
+    let padded = std.bytes.Bytes.zeroed(n)
     defer padded.zeroize()
-    padded.push_u32_be(plaintext.len().to_u32())
-    padded.push_bytes(plaintext)
-    padded.resize(n, 0)
+    {
+        let to = padded.slice_mut(0, n)
+        std.bytes.store_u32_be_slice(mut to, 0, long.to_u32())
+        let at = 4 + before.len()
+        let _ = std.slice.copy_bytes(mut to[4..at], before)
+        if text > 0 { let _ = std.enc.base64_encode_into(log, .Standard, mut to[at..(at + text)]) }
+        let _ = std.slice.copy_bytes(mut to[(at + text)..(4 + long)], after)
+    }
     let nonce: [u8; 24] = [0; 24]
     try { key_shares.fill_bytes(mut nonce)? } catch { _ => return NONE }
     let sealed = try { let _ = xchacha.seal(key, nonce, tag, padded, mut out[5..all])?; true } catch { _ => false }

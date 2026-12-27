@@ -9,8 +9,12 @@ vault_slot_derive_finish|mac/slots.blood|s/"device key: $r"/"$r"/
 vault_slot_decoy_finish|mac/slots.blood|s/    if a.odd { return mac.key.refused/    if a.odd \&\& a.refused.is_some() { return mac.key.refused/
 vault_slot_tag|mac/slots.blood|s/const KEY_INFO: str = "vulti\/vault-slot\/key\/v1"/const KEY_INFO: str = "vulti\/vault-slot\/tag\/v1"/;s/|s| { tag = s.tag; true }/|s| { tag = s.tag; tag[0] = '0'; true }/
 vault_slot_seal|mac/slots.blood|s/xchacha.seal(key, nonce, tag, padded/xchacha.seal(key, nonce, tag[..32], padded/
-vault_slot_seal|mac/slots.blood|s/(plaintext.len() + 4 + BUCKET - 1)/(plaintext.len() + 4 + BUCKET)/
+vault_slot_seal|mac/slots.blood|s/(long + 4 + BUCKET - 1)/(long + 4 + BUCKET)/
 vault_slot_open|mac/slots.blood|s/    if sealed.len() < OVER { return mac.key.refused(MALFORMED/    if sealed.len() < 24 { return mac.key.refused(MALFORMED/;s/    let room = sealed.len() - OVER/    let room = std.num.max(sealed.len(), OVER) - OVER/
 vault_slot_open|mac/slots.blood|s/if r.take(len.to_u64()) is .Some(plain)/if r.take(std.num.min(len.to_u64(), r.remaining())) is .Some(plain)/
 # More room is asked for than a slot that opens needs.
 vault_slot_open|mac/slots.blood|s/if out.len() + BUCKET + 4 < 5 + room { return TOO_SMALL }/if out.len() < 5 + room { return TOO_SMALL }/
+# A slot sealed from its parts: the log's last letter lost, what is after it left out, the log as it is.
+vault_slot_seal_log|mac/slots.blood|s/let _ = std.enc.base64_encode_into(log, .Standard, mut to\[at..(at + text)\])/let _ = std.enc.base64_encode_into(log, .Standard, mut to[at..(at + text)]); to[at + text - 1] = '='/
+vault_slot_seal_log|mac/slots.blood|s/seal_parts(h, before, log, after, mut out)/seal_parts(h, before, log, [], mut out)/
+vault_slot_seal_log|mac/slots.blood|s/seal_parts(h, before, log, after, mut out)/seal_parts(h, before, [], log, mut out)/

@@ -48,6 +48,7 @@ int main(int argc, char **argv) {
     is(count(vb_mac_vault_slot_derive_begin(S("main"), out, ROOM)), 1, "points of a slot");
     a = in("answers1"); s = took(vb_mac_vault_slot_derive_finish(S("main"), A(a), out, ROOM)); see("a slot alive");
     a = in("state"); LATER; good(n = vb_mac_vault_slot_seal(s, A(a), out, ROOM)); kept = store_it(out + 5, n - 5); see("seal");
+    a = in("state"); LATER; good(vb_mac_vault_slot_seal_log(s, A(a), S("log"), S("}"), out, ROOM)); see("seal, from its parts");
     good(vb_mac_vault_slot_open(s, kept_as_is(kept), kept, out, ROOM)); see("open");
     keep[99] ^= 1; said(vb_mac_vault_slot_open(s, kept_as_is(kept), kept, out, ROOM), 3); see("open refused");
     end(s);

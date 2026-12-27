@@ -914,6 +914,12 @@ int32_t vb_mac_vault_slot_seal(uint64_t slot, const uint8_t *plaintext,
                                size_t plaintext_len, uint8_t *out,
                                size_t out_cap);
 
+int32_t vb_mac_vault_slot_seal_log(uint64_t slot, const uint8_t *before,
+                                   size_t before_len, const uint8_t *log,
+                                   size_t log_len, const uint8_t *after,
+                                   size_t after_len, uint8_t *out,
+                                   size_t out_cap);
+
 int32_t vb_mac_vault_slot_open(uint64_t slot, const uint8_t *sealed,
                                size_t sealed_len, uint8_t *out,
                                size_t out_cap);
