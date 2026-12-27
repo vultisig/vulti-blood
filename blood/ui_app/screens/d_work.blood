@@ -45,6 +45,7 @@ pub fn turn(mut s: app.App) needs { std.tasks.Tasks, app.device.Disk, app.device
     help_once(mut s)
     browsers_turn(mut s)
     ssh_turn(mut s)
+    setup_turn(mut s)
     // What changes the vault is saved beside the window; what comes after it waits for that.
     while !s.saving() {
         let a = next_ask(s) ?? break
@@ -107,8 +108,11 @@ fn start_look(mut s: app.App) needs { app.device.Disk, app.host.Host, key_shares
             return
         }
     }
-    s.system.looking = h.n
-    let _ = s.start(.App, .System { job: .Look { n: h.n, look: app.browse.Look { what: h.look.what, query: h.look.query.clone(), reason: h.look.reason.clone(), put: h.look.put.clone() }, now: s.now } })
+    let (n, what, query, reason) = (h.n, h.look.what, h.look.query.clone(), h.look.reason.clone())
+    s.system.looking = n
+    // What is to be saved goes with the job, which wipes it: no second one stays here.
+    let put = std.mem.replace(mut s.system.held[0].look.put, .None)
+    let _ = s.start(.App, .System { job: .Look { n, look: app.browse.Look { what, query, reason, put }, now: s.now } })
 }
 
 /// `Sites.lookupHost`.
@@ -144,7 +148,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
             if password.is_empty() { return .Err(fail_with("Not a site")) }
             let h = site(host) ?? { return .Err(fail_with("Not a site")) }
             // The page it was saved on is the login's Site, as the Add form has it.
-            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: password.clone() })) }
+            if !open { return .Ok(putting(s.words.with("Add {0}", [h]), .Add { site: login_page.normalize_login_url(url, sites.clean(host)) ?? host.clone(), username: username.clone(), password: vault.text.own(password) })) }
             .Ok(ask(s.words.with("Save {0}", [h])))
         }
         .Edit { host, before, username, password, site: to } => {
@@ -157,7 +161,7 @@ fn weigh(mut s: app.App, w: app.browser.Want) -> Result<app.browse.Look, app.bro
             if !open {
                 let h = site(at) ?? { return .Err(fail_with("Not a site")) }
                 if password.is_empty() { return .Err(fail_with("Not a site")) }
-                return .Ok(putting(s.words.with("Save {0}", [h]), .Edit { site: at, before: before.clone(), username: username.clone(), password: password.clone() }))
+                return .Ok(putting(s.words.with("Save {0}", [h]), .Edit { site: at, before: before.clone(), username: username.clone(), password: vault.text.own(password) }))
             }
             if app.browser.logins_on(at, .Some(before.clone()), s.open.contents.entries).is_empty() { return .Err(fail_with("This login is no longer in the vault.")) }
             .Ok(ask(s.words.with("Save {0}", [site(at) ?? at.clone()])))
@@ -292,14 +296,14 @@ fn settled(mut s: app.App, n: u64, w: app.browser.Want, mut seen: app.browse.See
             let from = home(s, host, before)
             let e = one_on(s, from, before) ?? { return fail_with("This login is no longer in the vault.") }
             defer e.wipe()
-            let x = e.clone()
+            let x = e.twin()
             defer x.wipe()
             if !to.is_empty() { if app.browser.moved(to, from) is .Some(m) { x.host = m } }
             // The page stays when it is still one of the login's site.
             x.login_url = if e.login_url is .Some(u) { login_page.normalize_login_url(u, x.host) } else { Option<str>.None }
             x.username = username.trim().clone()
             std.text.zeroize(mut x.password)
-            x.password = password.clone()
+            x.password = vault.text.own(password)
             let y = with_history(e, x, s.now)?
             defer y.wipe()
             keep(mut s, n, y, false)
@@ -345,7 +349,7 @@ pub struct Telling { n: u64, id: str, opens: bool, reply: std.bytes.Bytes }
 /// `e` into the vault, beside the window. `opens`: the app shows the login.
 fn keep(mut s: app.App, n: u64, e: vault.entry.Entry, opens: bool) {
     s.system.telling.push(Telling { n, id: e.id.clone(), opens, reply: std.bytes.Bytes.new() })
-    s.change_one(e.clone(), .Told { n })
+    s.change_one(e.twin(), .Told { n })
 }
 
 fn telling_at(s: app.App, n: u64) -> Option<u64> { for i in 0..s.system.telling.len() { if s.system.telling[i].n == n { return .Some(i) } }; .None }
@@ -391,7 +395,7 @@ fn used(mut s: app.App, n: u64, host: str, username: str, on: str) needs { app.d
     if page is .Some(p) {
         for id in ids {
             let i = s.open.at(id) ?? continue
-            let e = s.open.contents.entries[i].clone()
+            let e = s.open.contents.entries[i].twin()
             let with = e.alt_hosts.clone()
             with.push(p.clone())
             let clean = provide { mac.files.List } { sites.rules.clean_alt_hosts(e.host, with) }

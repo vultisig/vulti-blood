@@ -201,9 +201,12 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, a
 /// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
 /// `more`: there are more of the members' than one turn looks at.
 pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false }
-pub fn Taken.gone(t: Taken) needs { app.device.Disk } {
+pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
+    if t.names.is_empty() { return }
     for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
     add_done(t.hashes)
+    // That list is newer than the slots now.
+    app.stored.level()
 }
 pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { app.call.Fault } {
     let mine: Vec<str> = []
@@ -250,7 +253,7 @@ fn add_done(new: [str]) needs { app.device.Disk } {
     for h in texts_in(DONE, "done") { if is_hash(h) { all.push(h.clone()) } }
     for h in new { if !all.contains(h) { all.push(h.clone()) } }
     let from = if all.len() > DONE_MOST { all.len() - DONE_MOST } else { 0 }
-    let _ = app.device.Disk.write(DONE, std.bytes.of_str("{\"v\":1,\"done\":[\"${std.text.join(all[from..].to_vec(), "\",\"")}\"]}"))
+    let _ = app.places.put(DONE, std.bytes.of_str("{\"v\":1,\"done\":[\"${std.text.join(all[from..].to_vec(), "\",\"")}\"]}"))
 }
 
 // ------------------------------------------------------- what the Inbox shows

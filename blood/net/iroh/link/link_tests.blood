@@ -1,0 +1,147 @@
+/// The link against upstream's TLS server, in memory. The certificates and the key are upstream's published test ones, no one's, as in
+/// `secure/channel_tests.blood`. The real iroh-relay is in `checks/net/iroh`.
+namespace iroh_link
+
+priv const LEAF: str = "308201443081f7a00302010202146445f627b57a94948f3c64131e6e214494fef625300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a30173115301306035504030c0c6578616d706c652e74657374302a300506032b65700321009da9a7e9e477a5c0f9dda42ba089c15e3c37b6d9fda81bf09f1aa0c904a2c073a34e304c30170603551d110410300e820c6578616d706c652e74657374300c0603551d130101ff04023000300e0603551d0f0101ff04040302078030130603551d25040c300a06082b06010505070301300506032b6570034100d0ca78eaf02afe051646863b2688b30a07a7f6f2eca414957ada67647d2260bea69e1ebbe157661ca9ee736e763d033e3cb9b9db3e589c14c8e47c54714b530a"
+priv const ROOT: str = "3082013f3081f2a003020102021462cd07d49c852b7668efda18059855616aa4603d300506032b6570301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74301e170d3236313231303034353330325a170d3336313230373034353330325a301e311c301a06035504030c13426c6f6f6420544c53205465737420526f6f74302a300506032b657003210058c62fda4dfd055e3c2e597f4d5c9c6358c2eb6662cd0d73780363301e285f9aa3423040301d0603551d0e04160414076157fd2fba4741d3bb0cc313d07d5c6c430b4b300f0603551d130101ff040530030101ff300e0603551d0f0101ff040403020106300506032b65700341009bdf2f5288f5744bd3286f127905bed991649367463a4c28f7fb678aedd9bcfc786a69fbcffe4c786514a66b0145b191b19e6642e3830e57f5be43ab44421a0c"
+priv const KEY: str = "fe342124635834258ddf04d2975d9b352672b8546cfa440f384eedfa1ea9c19a"
+priv const NOW: std.time.Timestamp = std.time.Timestamp { ns: 1_800_000_000_000_000_000 }
+
+priv fn hex(s: str) -> Vec<u8> { std.text.from_hex(s) ?? [] }
+
+priv fn roots() -> std.sync.Shared<tls.TrustStore> {
+    let r = tls.TrustStore.new()
+    r.insert_der(hex(ROOT)) catch { _ => {} }
+    std.sync.Shared.new<tls.TrustStore>(move r)
+}
+
+priv fn url(s: str) -> iroh_relay.RelayUrl fails { iroh_relay.BadUrl } { iroh_relay.RelayUrl.parse(s)? }
+
+priv fn numbers() -> [u8; 128] {
+    let r: [u8; 128] = [0; 128]
+    for i in 0..128 { r[i] = i.to_u8() }
+    r
+}
+
+/// What a relay with that certificate reads after the handshake, and what the link makes of its answer.
+priv struct Met { asked: str = "", why: str = "", hybrid: bool = false, silent: bool = false, same: bool = false }
+
+/// `verdict`: the system judges, and says this.
+priv fn meet(host: str, verdict: Option<bool>, answer: str) -> Met fails { Error, iroh_relay.BadUrl, tls.ServerConfigError } {
+    let u = url("https://$host")?
+    let key = tls.ServerKey.ed25519(tls.array32(hex(KEY)))
+    let server = tls.TlsServer.from_config(tls.ServerConfig { identities: [tls.ServerIdentity { chain: [hex(LEAF)], key, names: ["example.test"] }], fallback: .Some(0) })?
+    defer server.close()
+    let l = if verdict is .Some(_) { Link.judged(u, [1; 32], numbers(), NOW)? } else { Link.new(u, [1; 32], numbers(), roots(), NOW)? }
+    let (up, down, plain) = (std.bytes.Bytes.new(), std.bytes.Bytes.new(), std.bytes.Bytes.new())
+    let events: Vec<iroh_relay.Event> = []
+    let m = Met {}
+    l.start(mut up) catch { e => { m.why = "$e" } }
+    let hs: Option<tls.ServerHandshake> = .Some(server.handshake([9; 32]))
+    let open: Vec<tls.Session> = Vec.new_linear()
+    for _ in 0..6 {
+        match move std.mem.replace(mut hs, .None) {
+            .Some(h) => {
+                let next: Option<tls.ServerProgress> = try h.step(mut up, mut down)
+                match move next {
+                    .Some(.NeedMore { hs: more }) => { drop_hs(std.mem.replace(mut hs, .Some(move more))) }
+                    .Some(.Established { session, .. }) => open.push_linear(move session)
+                    .None => {}
+                }
+            }
+            .None => {}
+        }
+        if !open.is_empty_linear() {
+            let _ = try open[0].open(mut up, mut plain, mut down)
+            if !plain.is_empty() && m.asked == "" {
+                m.asked = std.text.from_utf8_lossy(plain.view_of())
+                // The second half goes as it is, and the server's side of TLS exports the same.
+                let theirs: [u8; 32] = [0; 32]
+                let made = open[0].export("iroh-relay handshake v1", std.crypto.ed25519_public([1; 32]), mut theirs)
+                let login = std.enc.base64_decode_vec(m.asked.split("client-auth-v1: ")[1].split("\r\n")[0], .UrlNoPad) ?? []
+                m.same = made && login.len() == 113 && std.bytes.eq(login.view_of()[97..], theirs[16..])
+                let _ = open[0].seal(std.bytes.of_str(answer).view_of(), mut down)
+            }
+        }
+        if m.why != "" { break }
+        let part = down.view_of().to_vec()
+        down.clear()
+        l.receive(part.view_of(), mut up, mut events) catch { e => { m.why = "$e" } }
+        if verdict is .Some(yes) && l.question() is .Some(chain) {
+            m.silent = up.is_empty() && chain == [hex(LEAF)] && !l.is_up()
+            l.verdict(yes, mut up, mut events) catch { e => { m.why = "$e" } }
+        }
+    }
+    m.hybrid = l.post_quantum()
+    drop_hs(move hs)
+    open.drain_with { move s => s.abort() }
+    l.close(mut up)
+    m
+}
+
+priv fn drop_hs(move h: Option<tls.ServerHandshake>) {
+    match move h {
+        .Some(x) => { let _ = x.abort() }
+        .None => {}
+    }
+}
+
+test "the relay's client speaks inside TLS, and hears" {
+    for judged in [false, true] {
+        let verdict: Option<bool> = if judged { .Some(true) } else { .None }
+        let m = meet("example.test", verdict, "HTTP/1.1 426 Upgrade Required\r\n\r\n")?
+        assert m.asked.starts_with("GET /relay HTTP/1.1\r\n") && m.asked.contains("Host: example.test\r\n") && m.asked.ends_with("\r\n\r\n")
+        assert m.asked.contains("x-iroh-relay-client-auth-v1: ") && m.same
+        assert m.why == "Error.Relay { why: Error.Refused { status: 426 } }" && m.silent == (verdict is .Some(_))
+    }
+}
+
+test "no word to a relay whose certificate isn't good" {
+    let other = meet("other.test", .None, "")?
+    let judged_other = meet("other.test", .Some(true), "")?
+    let no = meet("example.test", .Some(false), "")?
+    for m in [other, judged_other, no] { assert m.asked == "" && m.why == "Error.Tls { why: Error.BadCertificate }" }
+}
+
+test "without TLS only to this machine" {
+    let far: Option<Link> = try Link.new(url("http://relay.example.com")?, [1; 32], numbers(), roots(), NOW)
+    assert far is .None
+    drop_link(move far)
+    let far2: Option<Link> = try Link.judged(url("http://10.0.0.1:3340")?, [1; 32], numbers(), NOW)
+    assert far2 is .None
+    drop_link(move far2)
+    let l = Link.new(url("http://127.0.0.1:3340")?, [1; 32], numbers(), roots(), NOW)?
+    let wire = std.bytes.Bytes.new()
+    l.start(mut wire) catch { _ => {} }
+    assert wire.view_of().starts_with(b"GET /relay HTTP/1.1") && !l.post_quantum() && l.question() is .None && !l.is_up()
+    assert !l.send([2; 32], [1])
+    l.close(mut wire)
+}
+
+priv fn drop_link(move l: Option<Link>) {
+    match move l {
+        .Some(x) => x.close(mut std.bytes.Bytes.new())
+        .None => {}
+    }
+}
+
+/// The first words of a link from these random bytes.
+priv fn hello(u: str, random: [u8; 128]) -> Vec<u8> fails { Error, iroh_relay.BadUrl } {
+    let l = Link.new(url(u)?, [1; 32], random, roots(), NOW)?
+    let wire = std.bytes.Bytes.new()
+    l.start(mut wire) catch { _ => {} }
+    let first = wire.view_of().to_vec()
+    l.close(mut wire)
+    first
+}
+
+test "TLS and the client each have their own part of the random bytes, and use it" {
+    for i in [0u64, 31, 32, 63, 64, 95, 96, 127] {
+        let r = numbers()
+        r[i] = r[i] ^ 1
+        let tls_same = hello("https://example.test", r)? == hello("https://example.test", numbers())?
+        let http_same = hello("http://127.0.0.1:1", r)? == hello("http://127.0.0.1:1", numbers())?
+        // The last 32 make what a false ciphertext is answered with: no word shows them (`tls/hybrid.blood`).
+        assert tls_same == (i < 32 || i >= 96) && http_same == (i >= 32)
+    }
+}

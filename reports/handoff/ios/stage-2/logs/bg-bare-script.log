@@ -1,0 +1,44 @@
+drive: wait 1500: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: press amber.example, lamp: done
+drive: until Copy password: done
+drive: press Reveal: done
+drive: wait 500: done
+drive: shot 1-revealed: done
+drive: out 2-away: done
+drive: shot 3-back: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   165 200 72 31 "VULTI"
+drive:   16 542 226 60 "Site, App or File"
+drive:   252 542 96 60 "Get" button
+drive:   252 612 96 60 "Add" button
+drive:   358 558 28 28 "Help: While locked" button
+drive:   65 692 130 44 "Unlock" button
+drive:   207 692 130 44 "Scan" button
+drive:   138 763 93 14 "Needs your key"
+drive:   236 756 28 28 "Help: Unlocking" button
+drive:   182 804 37 12 "Version 26.6 (1)"
+drive:   348 84 44 44 "Inbox" button
+drive: tree: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: until amber.example, lamp: done
+drive: touch 372 104: done
+drive: wait 900: done
+drive: shot 4-sheet: done
+drive: out 5-away: done
+drive: shot 6-back: done
+drive: end

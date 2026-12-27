@@ -1,0 +1,7 @@
+s04          n=15 proc->gpu 305 [290..338] | cmd->gpu 432 [399..606] | premain 208 [197..228] | main->window 60 | open 1.2 | window->handed 34 | afterInstall proc->gpu 327
+final        n=15 proc->gpu 283 [268..327] | cmd->gpu 395 [378..525] | premain 203 [189..232] | main->window 44 | open 1.2 | window->handed 31 | afterInstall proc->gpu 313
+warm         n=15 proc->gpu 289 [275..325] | cmd->gpu 408 [376..535] | premain 205 [194..236] | main->window 44 | open 1.2 | window->handed 31 | afterInstall proc->gpu 312
+hlto         n=15 proc->gpu 281 [273..295] | cmd->gpu 390 [374..418] | premain 200 [193..211] | main->window 44 | open 1.2 | window->handed 31 | afterInstall proc->gpu 301
+hO2          n=15 proc->gpu 290 [269..314] | cmd->gpu 422 [372..488] | premain 208 [188..226] | main->window 49 | open 1.2 | window->handed 32 | afterInstall proc->gpu 321
+nounw        n=15 proc->gpu 284 [278..323] | cmd->gpu 405 [384..477] | premain 202 [195..228] | main->window 45 | open 1.2 | window->handed 31 | afterInstall proc->gpu 324
+load (7.55859375, 11.37109375, 16.15478515625)

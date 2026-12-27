@@ -449,7 +449,7 @@ test "the gallery to choose from has its pictures: made beside the window, each 
             id += 1
         }
         for _ in 0..3 { p.a.turn(p.wire) }
-        assert p.a.w.s.items.pictures.fresh.is_empty() && p.a.w.s.items.pictures.have.len() == all - 1 && app.pictures_gone(mut p.a.w.s).is_empty()
+        assert !app.thumbs_due(p.a.w.s) && p.a.w.s.items.pictures.fresh.is_empty() && p.a.w.s.items.pictures.have.len() == all - 1 && app.pictures_gone(mut p.a.w.s).is_empty()
         // Each is still a button by its name, the missing one too.
         let t = p.a.seen()
         for i in 0..3 { assert t.contains(" picture ${i + 1}\n") }
@@ -457,4 +457,19 @@ test "the gallery to choose from has its pictures: made beside the window, each 
         assert app.pictures_gone(mut p.a.w.s).len() == all - 1 && p.a.w.s.items.pictures.have.is_empty()
         p.end()
     } catch { e => why(e) } }
+}
+
+test "the gallery comes on by a press, with nothing else under way: the next tick is a turn of work, until all its pictures were asked for" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = app.walk.Walk.new(move app.App.new(app.words.Words.english()), "")
+        w.settle()
+        assert !w.s.looks()
+        w.s.screen = .EmergencyPicture
+        assert !w.s.waits() && w.s.looks()
+        for _ in 0..200 { if w.s.looks() { app.work(mut w.s) } }
+        assert w.s.items.pictures.fresh.len() == app.keys.gallery_count() && !w.s.looks()
+        w.s.end_app()
+    }
 }

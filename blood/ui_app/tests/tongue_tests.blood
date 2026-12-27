@@ -24,6 +24,24 @@ test "the words come from the bundle's own folder, not from where the app was st
             // A language whose table is not there: English, and said so.
             std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nfr-FR"))?
             assert app.words().language == "en"
+            // The bundle's one file of all languages (blood/i18n/pack.py), where a language has none of its own; cut short it is no table.
+            let pack = std.bytes.Bytes.new()
+            pack.push_bytes(std.bytes.of_str("VWP1"))
+            for x in [2u32] { pack.push_u32_le(x) }
+            pack.push_bytes(std.bytes.of_str("keys\0\0\0\0"))
+            for x in [48u32, 12, 12] { pack.push_u32_le(x) }
+            pack.push_bytes(std.bytes.of_str("fr\0\0\0\0\0\0"))
+            for x in [60u32, 12, 12, 1] { pack.push_u32_le(x) }
+            pack.push_bytes(std.bytes.of_str("\x06\0Unlock\x0a\0Ouvrir le "))
+            std.sys.Fs.write("$root/Resources/words.pack", pack.view_of().to_vec())?
+            let f = app.words()
+            assert f.language == "fr" && f.t("Unlock") == "Ouvrir le " && f.t("Lock") == "Lock"
+            std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nde-DE"))?
+            assert app.words().t("Unlock") == "Entsperren"
+            std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nfr-FR"))?
+            for n in 0..pack.len() { assert app.words.Words.read("fr", pack.view_of()[..n]).is_none() }
+            std.sys.Fs.write("$root/Resources/words.pack", pack.view_of()[..71].to_vec())?
+            assert app.words().language == "en"
         }
     }
 }

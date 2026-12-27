@@ -1,0 +1,49 @@
+--- BloodViewController.m (first-screen-1 host copy)
++++ BloodViewController.m (opt-1: text field after the first frame)
+@@ -230,6 +230,16 @@
+ - (instancetype)initWithFrame:(CGRect)frame {
+     if (!(self = [super initWithFrame:frame])) return nil;
+     // Only the system input session lives here. Blood paints the entire field.
++    [self addGestureRecognizer:[[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(hover:)]];
++    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
++    [nc addObserver:self selector:@selector(suspend:) name:UIApplicationWillResignActiveNotification object:nil];
++    [nc addObserver:self selector:@selector(resume:) name:UIApplicationDidBecomeActiveNotification object:nil];
++    return self;
++}
++
++// OPT-1 PROPOSAL: the hidden text field is made after the first frame is handed over, not before it.
++- (void)makeInput {
++    if (_input) return;
+     _input = [[UITextField alloc] initWithFrame:CGRectZero];
+     _input.autocorrectionType = UITextAutocorrectionTypeNo;
+     _input.isAccessibilityElement = NO;
+@@ -237,12 +247,7 @@
+     _input.returnKeyType = UIReturnKeyDone;
+     _input.delegate = self;
+     [self addSubview:_input];
+-    [self addGestureRecognizer:[[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(hover:)]];
+-    NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+-    [nc addObserver:self selector:@selector(edited:) name:UITextFieldTextDidChangeNotification object:_input];
+-    [nc addObserver:self selector:@selector(suspend:) name:UIApplicationWillResignActiveNotification object:nil];
+-    [nc addObserver:self selector:@selector(resume:) name:UIApplicationDidBecomeActiveNotification object:nil];
+-    return self;
++    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(edited:) name:UITextFieldTextDidChangeNotification object:_input];
+ }
+ 
+ - (void)didMoveToWindow {
+@@ -300,6 +305,7 @@
+     _size = size;
+     _scale = scale;
+     [self send:Resize mods:0 a:fixed(size.width) b:fixed(size.height) text:nil];
++    [self makeInput];
+ }
+ 
+ - (void)tick:(CADisplayLink *)link {
+@@ -352,6 +358,7 @@
+ // keyboardLayoutGuide resizes never cancel an in-flight button press or drag.
+ - (void)syncKeyboard:(BOOL)edited {
+     if (_wantsKeyboard) {
++        [self makeInput]; // a first screen that focuses a field gets it at once
+         _mirroring = YES;
+         if (_input.isFirstResponder) {
+             [self mirror:edited];

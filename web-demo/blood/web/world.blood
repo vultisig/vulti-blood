@@ -10,7 +10,11 @@ pub struct Kit {
     table: std.sync.Shared<std.sync.Mutex<app.host.Table>>
     waiting: std.sync.Shared<std.sync.Mutex<Queue>>
     panel: std.sync.Shared<std.sync.Mutex<Panel>>
+    /// Where other programs ask the app (`app.doors`): on a Mac sockets, here the page's own examples.
+    desk: std.sync.Shared<std.sync.Mutex<app.doors.Table>>
     name: str
+    /// Its account on the laptop's Mac; 0: it is no account there.
+    account: u32 = 0
 }
 
 pub struct Dev {
@@ -27,12 +31,20 @@ pub struct Dev {
     fresh: Vec<(u32, app.Fresh)> = []
     last_image: u32 = 0
     at_ns: u64 = 0
+    /// When the idle time was looked at, and when the open sessions were (`main.window`'s timers), in seconds.
+    looked_at: u64 = 0
+    met_at: u64 = 0
+    /// Help's own window, while it is open.
+    help: Option<Help> = .None
+    /// The app was quit, or its window closed; the page shows a way to open it again.
+    quit: bool = false
 }
+pub struct Help { win: ui.Scene<app.Msg>, shell: ui.Window, text: Vec<u8> = [] }
 
 /// What a turn of the app needs, as `app.work` has it.
 pub bundle Given = { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf }
 
-pub struct World { devs: Vec<Dev> = [], kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, air: std.sync.Shared<std.sync.Mutex<Air>> }
+pub struct World { devs: Vec<Dev> = [], fill: Option<Sheet> = .None, kits: Vec<Kit> = [], watch: Watch, canvas: Canvas, common: std.sync.Shared<std.sync.Mutex<Common>>, air: std.sync.Shared<std.sync.Mutex<Air>> }
 
 /// Keys made of the page's random bytes (crypto.getRandomValues), in memory.
 fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault } {
@@ -48,6 +60,8 @@ fn new_keys() -> app.device.Soft needs { key_shares.Vc } fails { app.call.Fault 
     app.device.Soft.of(q, d[32..64], d[64..96])?
 }
 
+const SOCKET: str = "/Users/demo/Library/Application Support/Vulti/ssh-agent.sock"
+
 pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, still: bool) -> bool needs { key_shares.Vc } {
     let k = try { new_keys()? } catch { _ => return false }
     k.strict = true
@@ -55,6 +69,12 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
     s.dark = dark
     s.still = still
     app.system.seen_help(mut s)
+    // The page wakes the app when another program asks, as the bell does on a Mac.
+    s.belled = true
+    s.words.book = app.dates.open()
+    let desk = app.doors.desk()
+    let _ = app.system.open_front(mut s, desk)
+    app.system.ssh_at(mut s, SOCKET)
     let d = Dev {
         s: move s
         win: ui.Scene.open<app.Msg>(1024, width, height)
@@ -67,6 +87,7 @@ pub fn World.add(mut w: World, name: str, width: f32, height: f32, dark: bool, s
         table: std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
         waiting: std.sync.Shared.new_mutex<Queue>(Queue {})
         panel: std.sync.Shared.new_mutex<Panel>(Panel {})
+        desk: move desk
         name: name.clone()
     })
     if still { d.win.prefer(.Reduced) }
@@ -88,6 +109,22 @@ pub fn Dev.waits(d: Dev) -> bool { d.s.waits() || !d.s.todo.is_empty() }
 /// Another device may come by itself: on a Mac the network rings the app's bell for it (`main.window`); here the page looks now and then.
 pub fn Dev.listens(d: Dev) -> bool { d.s.sharing.auto.on }
 
+/// The timers of `main.window`, and what the system told of itself.
+fn Dev.timers(mut d: Dev) needs { Given, app.notices.Notices } {
+    d.s.heed()
+    let now = app.device.Now.seconds()
+    if d.s.open.there() && now >= d.looked_at + app.autolock.LOOK {
+        d.looked_at = now
+        d.s.check_idle((now - std.num.min(d.s.touched_at, now)) * 1000)
+    }
+    if now != d.met_at {
+        d.met_at = now
+        if d.meets() { d.send(.Sharing { msg: .Meet }) }
+        if app.system.box_waits(d.s) { d.send(.Tick) }
+    }
+}
+fn Dev.meets(d: Dev) -> bool { (!d.s.sharing.auto.runs.is_empty() || d.s.sharing.auto.boxes_at > 0 || d.s.sharing.inbox.is_some()) && !d.s.waits() }
+
 /// What `main.window` does after each event: the work, and a message with the time.
 fn Dev.turn(mut d: Dev) needs { Given } {
     if !d.s.todo.is_empty() || d.s.looks() || d.listens() {
@@ -99,6 +136,11 @@ fn Dev.turn(mut d: Dev) needs { Given } {
     }
     if d.s.forget_drawn && !d.s.open.there() { d.s.forget_drawn = false; d.win.forget_drawn() }
     for _id in app.pictures_gone(mut d.s) { }
+    // The size of the system's field for a date: here the browser's.
+    if d.s.items.day_size.is_none() { d.s.items.day_size = .Some(.Some((150.0, 28.0))) }
+    // Help's pictures are on vulti.org: they are not shown here.
+    if d.help.is_none() && d.s.system.about.window { d.help = .Some(Help { win: ui.Scene.open<app.Msg>(8192, 640.0, 560.0), shell: ui.Window.headless(app.look.theme(d.s.dark)) }) }
+    if !d.s.system.about.window { d.help = .None }
     loop {
         let .Some(f) = move app.next_picture(mut d.s) else { break }
         d.last_image += 1
@@ -112,15 +154,66 @@ fn Dev.turn(mut d: Dev) needs { Given } {
 }
 
 /// One event of the page (0: none), the work it left, and the frame.
-pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given } {
+pub fn Dev.step(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) needs { Given, app.notices.Notices } {
     let t_ns = std.num.max(now_ns, d.at_ns)
     d.at_ns = t_ns
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
     if ui.engine.route_event_tick_with(ev, mut d.win, mut d.s, app.draw, heard) { let _ = ui.engine.dispatch_host_event_with(ev, mut d.win, mut d.s, app.draw, heard) }
     if kind == ui.engine.EV_RESIZE { d.send(.Size { info: ui.WindowInfo { w: a.to_f32() / 16.0, h: b.to_f32() / 16.0 } }) }
+    d.carried(kind, a.to_f32() / 16.0, b.to_f32() / 16.0)
+    d.timers()
     d.turn()
+    if app.dates.wants(d.s.words.book) { let now = d.s.now; if app.dates.tell(d.s.words.book, now) { d.s.version += 1; d.send(.Now { at: now }) } }
     let _ = d.win.step_with(d.s, mut d.shell, canvas, app.draw)
     d.gather()
+}
+
+/// A file's row that is carried over the folders, as `Shell.carry` does it on a Mac: the button comes up over one, and it is dropped there.
+fn Dev.carried(mut d: Dev, kind: u32, x: f32, y: f32) {
+    if d.s.items.rows.carry.is_empty() { return }
+    if kind == ui.engine.EV_MOVE { d.win.input_with(mut d.s, .Files { phase: .Over, x, y, item: "${app.CARRIED}${d.s.items.rows.carry}" }, app.draw, heard) }
+}
+
+/// One event of the page for help's window. Its work is done in the device's next turn.
+pub fn Dev.step_help(mut d: Dev, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) {
+    let t_ns = std.num.max(now_ns, d.at_ns)
+    d.at_ns = t_ns
+    let h = move std.mem.replace(mut d.help, .None) ?? { return }
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
+    if ui.engine.route_event_tick_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) { let _ = ui.engine.dispatch_host_event_with(ev, mut h.win, mut d.s, app.system.draw_help_window, heard) }
+    if kind == ui.engine.EV_RESIZE { d.send(.System { msg: .HelpSize { w: a.to_f32() / 16.0 } }) }
+    ui.dispatch_with(mut h.win, mut d.s, .Now { at: d.s.now }, app.system.draw_help_window, heard)
+    let _ = h.win.step_with(d.s, mut h.shell, canvas, app.system.draw_help_window)
+    h.text = if h.shell.core.fb.text.is_empty() { h.win.slab.v.decl.bytes.clone() } else { h.shell.core.fb.text.clone() }
+    d.help = .Some(move h)
+}
+
+/// The app ends, as `main.window` does it, and is there anew with what is on its disk.
+pub fn Dev.again(mut d: Dev, desk: std.sync.Shared<std.sync.Mutex<app.doors.Table>>) needs { Given } {
+    app.system.end_agents(mut d.s)
+    app.system.end_ssh(mut d.s)
+    app.system.close_front(mut d.s)
+    d.s.end_app()
+    // The threads would finish what they were given: here it is done now, or its answer would come to the app that begins (`Queue.shut`).
+    for _ in 0..64 { if move app.Worker.take() is .Some(got) { let (_, a) = move got; app.drop_answer(move a) } }
+    app.dates.close(d.s.words.book)
+    let s = app.App.new(move std.mem.replace(mut d.s.words, app.words.Words.english()))
+    s.dark = d.s.dark
+    s.still = d.s.still
+    app.system.seen_help(mut s)
+    s.belled = true
+    s.words.book = app.dates.open()
+    let _ = app.system.open_front(mut s, desk)
+    app.system.ssh_at(mut s, SOCKET)
+    s.load()
+    let (w, h) = (d.s.w, d.s.h)
+    d.s = move s
+    // A new window: the old one's pointer and focus went with it.
+    d.win = ui.Scene.open<app.Msg>(1024, w, h)
+    if d.s.still { d.win.prefer(.Reduced) }
+    d.help = .None
+    d.quit = false
+    d.send(.Size { info: ui.WindowInfo { w, h } })
 }
 
 pub fn Dev.typed(mut d: Dev, text: str) { d.win.input_with(mut d.s, .Commit { text: text.clone() }, app.draw, heard) }
@@ -141,7 +234,8 @@ fn Dev.gather(mut d: Dev) {
 
 /// Each thing a device held is let go of: its files, its keys, its clipboard.
 fn Kit.close(move d: Kit) {
-    let Kit { files, keys, paper, table, waiting, panel, .. } = move d
+    let Kit { files, keys, paper, table, waiting, panel, desk, .. } = move d
+    app.doors.end(move desk)
     std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
     std.sync.Shared.release_mutex<app.device.Files>(move files)
     std.sync.Shared.release_mutex<app.device.Soft>(move keys)
@@ -160,17 +254,25 @@ fn World.take_away(mut w: World) needs { page.Page } {
         let d = w.devs.pop()?
         d.text.zeroize()
         std.text.zeroize(mut d.clip)
+        app.system.close_front(mut d.s)
+        app.dates.close(d.s.words.book)
         Kit.close(w.kits.pop()?)
     } catch { _ => () }
 }
 pub fn World.close(move w: World) {
-    let World { kits, air, .. } = move w
+    let World { devs, kits, air, common, .. } = move w
+    std.sync.Shared.release_mutex<Common>(move common)
+    for d in mut devs { app.system.close_front(mut d.s); app.dates.close(d.s.words.book) }
     for k in move kits { Kit.close(move k) }
     std.sync.Shared.release_mutex<Air>(move air)
 }
 
 /// The number the page has for the watch.
 pub const WATCH: u32 = 100
+/// And for the laptop's help window. Only a computer has one.
+pub const HELP: u32 = 200
 
 /// Tells the page what a device's frame is made of. An unknown number is the watch.
-fn World.frame(w: World, dev: u32) -> view ui.engine.FrameBuffers from { w } { if dev.to_u64() < w.devs.len() { w.devs[dev.to_u64()].shell.core.fb } else { w.watch.shell.core.fb } }
+fn World.frame(w: World, dev: u32) -> view ui.engine.FrameBuffers from { w } { if dev.to_u64() < w.devs.len() { w.devs[dev.to_u64()].shell.core.fb } else if dev == HELP && w.devs[0].help is .Some(h) { h.shell.core.fb } else if dev == FILL && w.fill is .Some(f) { f.shell.core.fb } else { w.watch.shell.core.fb } }
+fn World.fill_text(w: World) -> Vec<u8> { if w.fill is .Some(f) { f.text.clone() } else { [] } }
+fn World.help_text(w: World) -> Vec<u8> { if w.devs[0].help is .Some(h) { h.text.clone() } else { [] } }

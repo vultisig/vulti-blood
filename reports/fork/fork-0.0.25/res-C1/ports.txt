@@ -19,3 +19,6 @@ clang passkey rc=0 lib=0c4bb2828856ddd2 138s 10 passed 0 failed 0 ignored; clang
 clang pairing rc=0 lib=a491f53d1a937c2a 326s 10 passed 0 failed 0 ignored; clang-pairing.test: 3,005,971 compared, 0 mismatches
 clang pqid rc=0 lib=8da9c011871bb4b5 130s 8 passed 0 failed 0 ignored; clang-pqid.test: 748,298 compared, 0 mismatches
 clang quick rc=0 lib=33f1542efa50e798 307s 13 passed 0 failed 2 ignored; clang-quick.test: 11,659,183 compared, 0 mismatches
+# quick again at main's newer source: tree 7613c0e (has b2e9d4d), same compiler
+own quick rc=0 lib=76dd24f16a7f6c6c 299s 13 passed 0 failed 2 ignored; own-quick.test: 11,659,183 compared, 0 mismatches
+clang quick rc=0 lib=77b69bf6aad7cf5d 271s 13 passed 0 failed 2 ignored; clang-quick.test: 11,659,183 compared, 0 mismatches

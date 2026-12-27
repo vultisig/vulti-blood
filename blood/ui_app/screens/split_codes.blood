@@ -140,7 +140,7 @@ fn code_here(s: App, p: app.pieces.Piece) -> Option<vault.entry.Totp> {
         }
         if e.retired_at != 0 || e.username != p.username { continue }
         let .Some(t) = e.totp else { continue }
-        if (provide { mac.files.List } { sites.rules.site_of_login(sites.clean(e.host)) } ?? "") == p.host { return if t.piece == 0 { .Some(t.clone()) } else { .None } }
+        if (provide { mac.files.List } { sites.rules.site_of_login(sites.clean(e.host)) } ?? "") == p.host { return if t.piece == 0 { .Some(t.twin()) } else { .None } }
     }
     .None
 }
@@ -161,25 +161,26 @@ fn read_totp(f: |mut [u8]| -> i32) -> Option<vault.entry.Totp> {
 }
 
 fn show_code(mut s: App, share: bool) needs { app.device.Disk, app.host.Host, key_shares.Vc } {
-    let a = s.items.asked
-    if a.busy || a.failed || (a.code.is_some() && !share) || (share && !a.back) { return }
-    let .Some(q) = a.piece else { return }
-    let p = q.clone()
+    // By its place each time: a name for it would be a copy, half a code and all, once `s` changes below.
+    if s.items.asked.busy || s.items.asked.failed || (s.items.asked.code.is_some() && !share) || (share && !s.items.asked.back) { return }
+    let .Some(p) = s.piece_asked() else { return }
     defer p.wipe()
     // It is good for ten minutes after it came.
     if s.now >= p.at + app.pieces.KEEP_FOR { ask_failed(mut s); return }
-    if a.code is .Some(t) { let x = t.clone(); code_joined(mut s, x, share); return }
+    if move s.code_asked() is .Some(t) { code_joined(mut s, move t, share); return }
     if s.open.there() {
-        let t = code_here(s, p)
-        if t is .Some(x) { code_joined(mut s, x.clone(), share) } else { ask_failed(mut s) }
+        if move code_here(s, p) is .Some(x) { code_joined(mut s, move x, share) } else { ask_failed(mut s) }
         return
     }
     let wait = app.throttle.check()
     if wait > 0 { s.error = app.throttle.said(s.words, wait); return }
     s.items.asked.busy = true
     let reason = s.words.with(if p.totp.fixed { "Show the CVV for {0}" } else { "Show the code for {0}" }, [p.host.clone()])
-    let _ = s.start(.App, .Items { job: .JoinCode { theirs: p.clone(), reason, share, now: s.now } })
+    let _ = s.start(.App, .Items { job: .JoinCode { theirs: twin_of(p), reason, share, now: s.now } })
 }
+fn twin_of(p: app.pieces.Piece) -> app.pieces.Piece { app.pieces.Piece { id: p.id.clone(), host: p.host.clone(), username: p.username.clone(), totp: p.totp.twin(), at: p.at, back: p.back } }
+fn App.piece_asked(s: App) -> Option<app.pieces.Piece> { if s.items.asked.piece is .Some(q) { .Some(twin_of(q)) } else { .None } }
+fn App.code_asked(s: App) -> Option<vault.entry.Totp> { if s.items.asked.code is .Some(t) { .Some(t.twin()) } else { .None } }
 fn ask_failed(mut s: App) { s.items.asked.failed = true; s.items.asked.busy = false }
 
 /// The two halves as one: the core's.
@@ -226,8 +227,7 @@ fn joined_code(mut s: App, move theirs: app.pieces.Piece, share: bool, move got:
 fn code_joined(mut s: App, move whole: vault.entry.Totp, share: bool) needs { app.device.Disk } {
     let t = move whole
     let me = code_who(s).me
-    let .Some(a) = s.items.asked.piece else { return }
-    let p = a.clone()
+    let .Some(p) = s.piece_asked() else { std.text.zeroize(mut t.secret); return }
     defer p.wipe()
     let gave = s.items.asked.back && s.items.split.give_back(p.id, t, s.now)
     if share && gave {
@@ -291,7 +291,7 @@ fn code_card(s: App, mut v: ui.View<Msg>, t: vault.entry.Totp, large: bool, move
             } else { app.look.say(mut v, "value", s.t("Invalid code"), app.look.BODY, ui.FACE_REGULAR, c.error) }
         }
         if seen is .Some(k) {
-            if k.left is .Some(left) { app.look.ring(mut v, left.to_u32(), k.period.to_u32(), s.words.count(left, "{0} seconds left", []), c) }
+            if k.left is .Some(left) { app.look.ring(mut v, left.to_u32(), k.period.to_u32(), s.now, s.words.count(left, "{0} seconds left", []), c) }
             app.look.icon(mut v, "copy", s.t("Copy code"), "doc.on.doc", c.primary, move copy)
         }
     }
@@ -307,6 +307,7 @@ pub fn draw_code_ask(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         let wide = std.num.min(400.0, s.w - 24.0)
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: wide }, gap: 28.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(p.host)
             v.key(.Escape, ui.Mods {}, .Items { msg: .CloseCode })
             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
                 app.look.middle(mut v, "site", app.look.fit(mut v, p.host, app.look.font(app.look.TITLE, ui.FACE_SEMIBOLD), wide - 64.0), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)

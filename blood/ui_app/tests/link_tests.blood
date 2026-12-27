@@ -88,6 +88,42 @@ test "a connection that is over ends the wait, but not before what had come is t
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
 }
 
+test "a code whose host is nowhere: Other device not found, where one that was there and went is a lost connection" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        for before in [true, false] {
+            let (a, b, c) = (app.setup_screens_tests.one(1, "Mac A")?, app.setup_screens_tests.one(2, "Phone B")?, app.setup_screens_tests.one(3, "Phone C")?)
+            a.create("This computer, a phone", wire)
+            let sid = a.w.s.sharing.setup.sides[0].1.ch.sid.clone()
+            // Over before its `hello` could go, or while the answer is waited for.
+            if before { put(wire, "over.$sid", "nobody") }
+            b.scan(a.w.s.shown_code(), wire)
+            put(wire, "over.$sid", "nobody")
+            b.turn(wire)
+            assert b.kind() == "failed" && b.seen().contains("AXHeading Other device not found") && !b.seen().contains("Connection lost") && !b.w.s.waits()
+            // Of a host nobody says that it was not found.
+            a.turn(wire)
+            assert !a.seen().contains("not found")
+            a.end()
+            b.end()
+            c.end()
+        }
+        // It had answered: then it was there.
+        let g = app.link.Channel { sid: "x", got: 1 }
+        let why = provide { app.link.Wire(wire, "Phone B") } { put(wire, "over.x", "nobody"); try { let _ = g.next()?; "" } catch { e => e.why.clone() } }
+        assert why == "Connection closed"
+    } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }
+}
+
+test "what is wrong at the relay is logged once, and again when it comes back" {
+    let logged = std.sync.Shared.new_mutex<str>("")
+    defer std.sync.Shared.release_mutex<str>(move logged)
+    let said: Vec<str> = []
+    for t in ["", "a", "a", "b", "", "b"] { said.push(app.link.news(logged, t) ?? "-") }
+    assert said == ["-", "a", "-", "b", "-", "b"]
+}
+
 test "a link says every 20 s that it is there, and is lost after 50 s in which nothing came" {
     provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
         let wire = files()

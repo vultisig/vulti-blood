@@ -1,0 +1,18 @@
+// The Android app as one shared library: blood/ui_app's package with another entry, and the toolkit's host in C beside it.
+Package {
+    name: "vulti_app"
+    caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]
+    deps: [
+@DEPS@
+        Dep { name: "ui.android", allow_ffi: true }
+    ]
+    ffi: Ffi {
+        symbols: [@SYMBOLS@, "JNI_OnLoad", "blood_android_*"]
+        common: Link {
+            c_sources: ["android/host/native_activity.c", "android/host/vulkan_android.c", "android/host/vulkan_text_android.c", "android/host/text_android.c", "android/host/text_atlas_android.c", "android/uname.c"]
+            include_dirs: ["android"]
+            c_flags: ["-std=c23", "-DBLOOD_ANDROID_VIEW"]
+            libs: ["android", "log", "m", "dl"]
+        }
+    }
+}

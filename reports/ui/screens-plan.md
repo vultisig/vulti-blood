@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 198 are built, 17 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 212 are built, 6 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,54 +22,41 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 79 | 8 | 1 | 1 | 89 |
-| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
-| C: import, backup, sharing, devices, sync, inbox, co-signers | 37 | 2 | 0 | 3 | 42 |
-| D: SSH agent, browser, AutoFill, agents, settings, help | 40 | 1 | 0 | 1 | 42 |
-| **All** | **198** | **17** | **1** | **5** | **221** |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 85 | 3 | 0 | 1 | 89 |
+| B: generator, codes, passkeys, items, files, notes, folders, health, activity | 48 | 0 | 0 | 0 | 48 |
+| C: import, backup, sharing, devices, sync, inbox, co-signers | 38 | 3 | 0 | 1 | 42 |
+| D: SSH agent, browser, AutoFill, agents, settings, help | 41 | 0 | 1 | 0 | 42 |
+| **All** | **212** | **6** | **1** | **2** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
 **Not to be built here**, five rows: 16 and 174, the Apple Watch, which the Swift app does not offer on a Mac either (D); 118, which the plan leaves in Swift, and 116, which waits for it;
 214, only in a build with iroh. "Not begun" is what is still owed.
-What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133, 156) is in part: A builds it now, with 19 and 20.
+The camera's rows (4, 8, 14, 15, 17, 19, 20, 133, 156) are built: the Scan page and a key's check have its picture, and where it is not allowed the way to the settings (`camera_tests.blood`, on Linux with a stand-in for the camera).
+Put back to "in part" on 27 December, since the code says so: 62 and 65. So were 95, 177, 178 and 179: an open vault's + had no Secret key, and their tests sent the message themselves. The menu has it now, and the tests press it.
 
 ## Not to be built here
 
 - **16** Unlock by a co-signer (Apple Watch) near by. Needs Bluetooth and a watch.
-- **116** Import while locked. In the Swift app what waits is only the token of Apple Passwords' "Export to app" (AppModel.swift 2640 to 2670), so it goes with 118; a CSV opened while locked is a file there, and here.
-- **118** Take logins from Apple Passwords' "Export to app". The plan has it as Swift only.
 - **174** Add a co-signer (Apple Watch). Needs Bluetooth and a watch.
-- **214** On trial: "Use iroh as well as tailcat", with counts of each. Only with iroh.
 
 
 ## Not begun, and who is proposed
 
 | # | Feature | Proposed |
 |---|---|---|
-| 20 | Allow the camera, or open its settings when it was refused | A, on the shell's camera view |
+| 214 | On trial: "Use iroh as well as tailcat", with counts of each | "waits for iroh (decision 66)" |
 
 ## In part, and what is missing
 
 | # | Group | Feature | Missing |
 |---|---|---|---|
-| 4 | A | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved | no camera view |
-| 8 | A | Join as a new device by scanning the code of the first | no camera view: an image alone |
-| 14 | A | Unlock with another device: this Mac scans the code | no camera view: an image alone |
-| 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key | no camera view |
-| 17 | A | A code read from a picture or a dropped image instead of the camera | a drop is not joined to the window; reading a code in a photo is not asked of the Mac here |
 | 39 | A | Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key | "Save to" shared logins; the note's format bar |
-| 107 | B | New note, saved as you type; an empty one goes | over a stand-in for the Mac's text view: `screens-d.md` |
-| 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table | over a stand-in for the Mac's text view |
-| 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
-| 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
-| 111 | B | A note's menu: move, show in decoy, shared, delete | built but for "Show in decoy" (139) |
-| 127 | A | Save the key image: file, drag out, or full screen | no dragging out |
-| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | no drop, no camera view |
-| 156 | C | Join an existing vault as the new device | no camera view: an image alone |
+| 62 | A | Retire a login, and restore it | no "retired" tag in the list's row; a reader is told of it |
+| 65 | A | Label, from the list or "Your own" | no label of one's own ("Your own…"); the Mac's look branch adds it |
+| 116 | C | Import while locked | "with 118" |
+| 118 | C | Take logins from Apple Passwords' "Export to app" | "written whole and tested on Linux; its one Swift file has met no compiler, and nothing of it has run on a Mac" |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
-| 212 | B | Last 100 events of this vault | not written: a locked code given, a device added, the decoy's count |
-| 219 | D | Eleven languages, light and dark | dates in UTC, "2 hours ago" in English alone; the menus' words are provisional |
 
 ## Every row
 
@@ -77,23 +64,23 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 
 | Section | Built | In part | Not begun | Not here | Rows |
 |---|---|---|---|---|---|
-| First run and setup | 10 | 2 | 0 | 0 | 1 b, 2 b, 3 b, 4 p, 5 b, 6 b, 7 b, 8 p, 9 b, 10 b, 11 b, 12 b |
-| Unlock and lock | 10 | 3 | 1 | 1 | 13 b, 14 p, 15 p, 16 x, 17 p, 18 b, 19 b, 20 –, 21 b, 22 b, 23 b, 24 b, 25 b, 26 b, 27 b |
+| First run and setup | 12 | 0 | 0 | 0 | 1 b, 2 b, 3 b, 4 b, 5 b, 6 b, 7 b, 8 b, 9 b, 10 b, 11 b, 12 b |
+| Unlock and lock | 14 | 0 | 0 | 1 | 13 b, 14 b, 15 b, 16 x, 17 b, 18 b, 19 b, 20 b, 21 b, 22 b, 23 b, 24 b, 25 b, 26 b, 27 b |
 | Locked home and Get | 15 | 1 | 0 | 0 | 28 b, 29 b, 30 b, 31 b, 32 b, 33 b, 34 b, 35 b, 36 b, 37 b, 38 b, 39 p, 40 b, 41 b, 42 b, 43 b |
 | The list and search | 14 | 0 | 0 | 0 | 44 b, 45 b, 46 b, 47 b, 48 b, 49 b, 50 b, 51 b, 52 b, 53 b, 54 b, 55 b, 56 b, 57 b |
-| Logins and editing | 14 | 0 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 b, 63 b, 64 b, 65 b, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
+| Logins and editing | 12 | 2 | 0 | 0 | 58 b, 59 b, 60 b, 61 b, 62 p, 63 b, 64 b, 65 p, 66 b, 67 b, 68 b, 69 b, 70 b, 71 b |
 | Passwords and generator | 3 | 0 | 0 | 0 | 72 b, 73 b, 74 b |
 | One-time codes | 11 | 0 | 0 | 0 | 75 b, 76 b, 77 b, 78 b, 79 b, 80 b, 81 b, 82 b, 83 b, 84 b, 85 b |
 | Passkeys | 3 | 0 | 0 | 0 | 86 b, 87 b, 88 b |
 | Cards, IDs, Wi-Fi and secrets | 10 | 0 | 0 | 0 | 89 b, 90 b, 91 b, 92 b, 93 b, 94 b, 95 b, 96 b, 97 b, 98 b |
-| Files, pictures and notes | 8 | 5 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 p, 108 p, 109 p, 110 p, 111 p |
+| Files, pictures and notes | 13 | 0 | 0 | 0 | 99 b, 100 b, 101 b, 102 b, 103 b, 104 b, 105 b, 106 b, 107 b, 108 b, 109 b, 110 b, 111 b |
 | Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
-| Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
+| Import and export | 3 | 2 | 0 | 0 | 115 b, 116 p, 117 b, 118 p, 119 b |
 | Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
-| Emergency key | 11 | 2 | 0 | 0 | 125 b, 126 b, 127 p, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 b, 135 b, 136 b, 137 b |
+| Emergency key | 13 | 0 | 0 | 0 | 125 b, 126 b, 127 b, 128 b, 129 b, 130 b, 131 b, 132 b, 133 b, 134 b, 135 b, 136 b, 137 b |
 | Decoy vault | 5 | 0 | 0 | 0 | 138 b, 139 b, 140 b, 141 b, 142 b |
 | Sharing | 11 | 0 | 0 | 0 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 b, 150 b, 151 b, 152 b, 153 b |
-| Devices and joining | 8 | 1 | 0 | 0 | 154 b, 155 b, 156 p, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
+| Devices and joining | 9 | 0 | 0 | 0 | 154 b, 155 b, 156 b, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
 | Sync | 5 | 1 | 0 | 0 | 163 b, 164 b, 165 p, 166 b, 167 b, 168 b |
 | Inbox and reminders | 3 | 0 | 0 | 0 | 169 b, 170 b, 171 b |
 | Co-signers | 2 | 0 | 0 | 1 | 172 b, 173 b, 174 x |
@@ -102,8 +89,8 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | AutoFill (system) | 4 | 0 | 0 | 0 | 194 b, 195 b, 196 b, 197 b |
 | AI agent tools | 10 | 0 | 0 | 0 | 198 b, 199 b, 200 b, 201 b, 202 b, 203 b, 204 b, 205 b, 206 b, 207 b |
 | Health report | 4 | 0 | 0 | 0 | 208 b, 209 b, 210 b, 211 b |
-| Activity | 0 | 1 | 0 | 0 | 212 p |
-| Settings, help and the app itself | 7 | 1 | 0 | 1 | 213 b, 214 x, 215 b, 216 b, 217 b, 218 b, 219 p, 220 b, 221 b |
+| Activity | 1 | 0 | 0 | 0 | 212 b |
+| Settings, help and the app itself | 8 | 0 | 1 | 0 | 213 b, 214 –, 215 b, 216 b, 217 b, 218 b, 219 b, 220 b, 221 b |
 
 ## Built
 
@@ -112,16 +99,22 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 1 | A | "How Vulti works" sheet on the first start |
 | 2 | A | Choose how many devices the vault gets: one, two or three (three recommended) |
 | 3 | A | Name the vault, typed twice, with a warning that the name can't be recovered |
+| 4 | A | Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved |
 | 5 | A | Make a two-device vault with an emergency key |
 | 6 | A | Make a three-device vault |
 | 7 | A | See each step of joining, with the device names |
+| 8 | A | Join as a new device by scanning the code of the first |
 | 9 | A | Cancel a setup or any other run half way |
 | 10 | A | "No vault on this device. Create one with that name?" (only on a Mac with no vault at all) |
 | 11 | A | Identity problem banner, "Make a new key" |
 | 12 | A | "Software key" mark when the Mac has no Secure Enclave key |
 | 13 | A | Unlock with another device: this Mac shows the code |
+| 14 | A | Unlock with another device: this Mac scans the code |
+| 15 | A | Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key |
+| 17 | A | A code read from a picture or a dropped image instead of the camera |
 | 18 | A | "Not a Vulti code" for any other code; a note for a passkey sign-in code |
 | 19 | A | The camera opens by itself when another device shows a code to scan |
+| 20 | A | Allow the camera, or open its settings when it was refused |
 | 21 | A | Show this vault's code again to link one more device while unlocked (built by C) |
 | 22 | A | Lock button |
 | 23 | A | Locks after 15 idle minutes (10 more while a question waits, not during a run) |
@@ -162,10 +155,8 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 59 | A | See a login |
 | 60 | A | Edit a login |
 | 61 | A | Delete a login |
-| 62 | A | Retire a login, and restore it |
 | 63 | A | Notes on a login |
 | 64 | A | Other addresses of the same login |
-| 65 | A | Label, from the list or "Your own" |
 | 66 | A | Quick access on or off for one login |
 | 67 | A | Password history |
 | 68 | A | When and where it was used |
@@ -207,6 +198,11 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 104 | B | Drop files on the list, a folder, or the Dock icon; "Open With" |
 | 105 | B | Add pictures from a file, Photos, or an iPhone's camera |
 | 106 | B | Look through pictures: arrows, Left and Right, Esc |
+| 107 | B | New note, saved as you type; an empty one goes |
+| 108 | B | Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table |
+| 109 | B | Tick a box and open a link in a note |
+| 110 | B | Pictures inside a note |
+| 111 | B | A note's menu: move, show in decoy, shared, delete |
 | 112 | B | Make, rename and delete a folder |
 | 113 | B | Go in and out of folders |
 | 114 | B | Move a file or folder, by menu or by dragging |
@@ -220,11 +216,13 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 124 | C | Restore on a new device from a backup and the emergency key or another device |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more |
 | 126 | A | Hide the key in a gallery picture or one of your own |
+| 127 | A | Save the key image: file, drag out, or full screen |
 | 128 | A | Check that the saved key works |
 | 129 | A | "Saved on my other device", and "not saved" banner until checked |
 | 130 | A | A new key picture goes to the other device |
 | 131 | A | Make a new code and key (one-device vault); the old key stops working |
 | 132 | A | Keep the backup and key: the last pages of a one-device setup |
+| 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name |
 | 134 | A | "Opened with your key": what to do next |
 | 135 | A | Add a device after opening with the key |
 | 136 | A | Replace a lost device with the emergency key |
@@ -247,6 +245,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 153 | C | A member edits a shared note, or opens a shared file |
 | 154 | C | The vault's devices, with last sync |
 | 155 | C | Add a third device, or replace one |
+| 156 | C | Join an existing vault as the new device |
 | 157 | C | "‹name› will refresh its key" question |
 | 158 | C | "SSH keys for two devices will stop working" question |
 | 159 | C | Rename the vault |
@@ -300,11 +299,13 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 209 | B | Not used in six months, with Retire |
 | 210 | B | Change password on the site |
 | 211 | B | Check passwords against known breaches |
+| 212 | B | Last 100 events of this vault |
 | 213 | D | Settings page |
 | 215 | D | Help topics, and (?) buttons that go after "Got it" |
 | 216 | D | Vulti Help window (Command-?) |
 | 217 | D | Docs, Privacy, Terms and Version |
 | 218 | D | Error message in one alert |
+| 219 | D | Eleven languages, light and dark |
 | 220 | D | Window at least 460 by 600; no "New" menu item |
 | 221 | D | Keys: Return for the main button, Esc for Cancel, note shortcuts |
 
@@ -329,7 +330,7 @@ Kept for its line numbers of the Swift. What it says of what is built, tested, m
 - **The note editor** (107 to 110, 221). The Swift app lays its own format over Apple's text engine (`NSTextView`). `ui` has a field of one
   line. Either an `NSTextView` is embedded (`system`: a native view in a window) or an editor of our own is written: selection, undo,
   input methods, spelling, screen readers. I would embed. No other part of the app is worth an editor of its own.
-- **The camera** (14, 19, 20, 76, 84). `blood/ui_shell/camera.blood` is written and not joined; a view of it must lie in the window. Until then an image is dropped.
+- **The camera** (14, 19, 20, 76, 84). There: `blood/ui_app/screens/camera.blood` runs the shell's camera beside the window, and its picture is a native view in a slot of the page or the sheet.
 - **Automatic sync** (163, 164). No screen of note, and the largest model of the app.
 - **The extensions** (86, 87, 182 to 197) are other programs. This app only has their pages.
 - **Rows out of view.** `ui` draws, and tells a screen reader, only what is in view; `a11y` has it.
@@ -340,7 +341,7 @@ Kept for its line numbers of the Swift. What it says of what is built, tested, m
 |---|---|---|
 | Starting | loading, locked | **there** |
 | A first vault | vaultName, emergencyForm, emergencyKey, emergencyPicture, checkKey, keepBackup, secondDevice, unlocked | **there** |
-| Opening it | keyOpen, emergencyOpen, noSuchVault, hosting, scanning (no camera), working, failed, finished | **there**; approve is shown as working |
+| Opening it | keyOpen, emergencyOpen, noSuchVault, hosting, scanning, working, failed, finished | **there**; approve is shown as working |
 | A second device | showQR | **there** |
 | No vault here | restoreOffer | the line alone; restoring is not built |
 | Setup on several devices | setupQR, pictureMadeOn, noPictureHere, checkScan | not yet |

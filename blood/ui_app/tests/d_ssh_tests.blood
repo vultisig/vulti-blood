@@ -166,8 +166,33 @@ fn both(n: u8) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.L
 }
 
 fn new_form(mut x: Side, two: bool) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
-    x.does(T0 + 60, .AddItem { kind: "ssh" })
-    x.does(T0 + 60, .System { msg: .SshNew { two } })
+    x.to_ssh_form()
+    x.presses(if two { "New key for two devices" } else { "New key on this Mac" })
+}
+
+/// As a person comes to it in an open vault: +, Secret key, its tab. A message of its own would not show that a menu lacks the way.
+fn Side.to_ssh_form(mut x: Side) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    x.s.path = []
+    for t in ["Add", "Secret key", "SSH key"] { x.presses(t) }
+    assert x.s.sheet == (app.Sheet.Item { id: "", kind: "ssh" })
+    assert x.names_no_other()
+}
+
+/// What is up names no other system's settings or lock, were this the app of any of the five.
+fn Side.names_no_other(mut x: Side) -> bool {
+    let w = app.walk.Walk.new(std.mem.replace(mut x.s, app.App.new(app.words.Words.english())), "")
+    let bad = app.os_names.on_each(mut w)
+    x.s = w.s
+    bad.is_empty()
+}
+
+/// Presses what says `t`, on this device's window.
+fn Side.presses(mut x: Side, t: str) needs { key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf, std.sys.Fs, std.os.Libc } {
+    let w = app.walk.Walk.new(std.mem.replace(mut x.s, app.App.new(app.words.Words.english())), "")
+    let said = w.press(t)
+    x.s = w.s
+    assert said == ""
+    x.go(T0 + 60)
 }
 
 fn ssh_items(s: app.App) -> Vec<vault.entry.Entry> { let out: Vec<vault.entry.Entry> = []; for e in s.open.contents.entries { if !e.deleted { if e.item is .Some(it) { if it.kind == "ssh" { out.push(e.clone()) } } } }; out }
@@ -177,7 +202,7 @@ fn scene1(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     // Made on the form, and not saved: it is not kept.
     new_form(mut a, false)
     assert a.keys_kept() == 1 && app.system.ssh_signs(a.s) && a.s.fields[app.SITE].value == "Mac A"
-    assert a.sees("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") && !a.sees("Private key")
+    assert a.sees("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.") && !a.sees("Private key") && a.names_no_other()
     a.does(T0 + 60, .Cancel)
     assert a.keys_kept() == 0 && ssh_items(a.s).is_empty() && a.s.error == ""
     // The keychain refuses to delete one: that is said.
@@ -258,7 +283,7 @@ fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     assert b.list() == "" && b.sees("The key is in another of your devices and never leaves it. Only that device signs with it.")
     assert app.system.ssh_here(b.s, e.id).is_none()
     // Pasted: kept in the vault, and none of the agent's.
-    a.does(T0 + 60, .AddItem { kind: "ssh" })
+    a.to_ssh_form()
     assert a.sees("New key on this Mac") && a.sees("New key for two devices") && a.sees("Private key")
     a.s.typed[app.ITEM + 1].set("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f pasted")
     a.does(T0 + 60, .Save)
@@ -267,7 +292,7 @@ fn scene2(mut a: Side, mut b: Side) needs { key_shares.Vc, std.sys.Random, std.t
     a.s.path = [.Entry { id: e.id.clone() }]
     assert a.keys_kept() == 1
     a.does(T0 + 60, .AskDelete)
-    assert a.sees("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.")
+    assert a.sees("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.") && a.names_no_other()
     a.does(T0 + 60, .Delete)
     assert a.keys_kept() == 0 && a.list() == ""
     // No vault: no list, and no share.

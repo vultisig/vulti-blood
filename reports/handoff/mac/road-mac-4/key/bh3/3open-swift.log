@@ -1,0 +1,32 @@
+       1  at 237044224 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 19:28:44.546 Vulti Blood[52497:74851447] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	148.23
+[vulti] 15:28:44.634 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:44.634 auto browser ready
+     177  ok   wait locked  49 ms    [locked]
+     717  ok   axout AXEnhancedUserInterface  540 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     777  ok   drop newkey.png  60 ms    [working]
+     970  ok   wait emergencyopen  193 ms    [emergencyopen]
+[vulti] 15:28:45.790 auto: not one of this device's hosts
+[vulti] 15:28:45.790 auto: locked: connection dropped: closed
+    1388  ok   sleep 0.4  418 ms    [emergencyopen]
+    1493  ok   type Vault name  105 ms  14 characters, the field holds 14  [emergencyopen]
+[vulti] 15:28:46.028 unlock: files levelled, 5 ms
+[vulti] 15:28:46.028 unlock: inbox taken in, 0 ms
+[vulti] 15:28:46.041 unlock start: vault opened, 12 ms
+[vulti] 15:28:46.041 unlock start: quick memo loaded, 0 ms
+    1660  ok   press Open  166 ms  AXButton Open  [working]
+[vulti] 15:28:46.160 auto browser cancelled
+[vulti] 15:28:46.161 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:46.172 unlock: device started, 143 ms
+[vulti] 15:28:46.172 auto browser ready
+    1903  ok   wait unlocked  243 ms    [unlocked]
+    1903  ok   state   0 ms  screen unlocked, hasMain true, noVault false, entries 1, linked -, error -, checkError -, identity ok, oneDevice false, two true  [unlocked]
+    1903  ok   rows   0 ms  amber.example|ada@mail.example  | query ""  [unlocked]
+[vulti] 15:28:46.404 auto browser cancelled
+[vulti] 15:28:46.412 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+[vulti] 15:28:46.419 auto browser ready
+    2089  ok   press Lock  186 ms  AXButton Lock  [locked]
+    2089  ok   wait locked  0 ms    [locked]
+    2089  DONE
+exit 0

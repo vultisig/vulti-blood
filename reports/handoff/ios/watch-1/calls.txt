@@ -1,0 +1,25 @@
+KeyShare.deviceId                key_share_device_id
+KeyShare.epoch                   key_share_epoch
+KeyShare.fromBytes               key_share_from_bytes
+KeyShare.toBytes                 key_share_to_bytes
+KeyShare.vaultPublicKey          key_share_vault_public_key
+SecureSession.open               secure_session_open
+SecureSession.peerIdentity       secure_session_peer_identity
+SecureSession.seal               secure_session_seal
+SessionResponder.complete        session_responder_complete
+SessionResponder.init            session_responder_new_begin session_responder_new_end session_responder_new_sign
+SessionResponder.response        session_responder_response
+cosignUnlock                     cosign_unlock
+cosignerFirstId                  cosigner_first_id
+cosignerLastId                   cosigner_last_id
+enrollCosigner                   enroll_cosigner
+newPqIdentitySeed                new_pq_identity_seed
+openEnrollPart                   open_enroll_part_begin open_enroll_part_finish
+ownIdentity                      own_identity
+packDelta                        pack_delta
+packSummary                      pack_summary
+readOffer                        read_offer
+splitQr                          split_qr
+unpackSync                       unpack_sync
+14 Swift files of VultiWatch; 23 calls into the core; 28 C functions with object_end and interface_version; header declares 331; missing 0
+functions: vb_mac_cosign_unlock vb_mac_cosigner_first_id vb_mac_cosigner_last_id vb_mac_enroll_cosigner vb_mac_interface_version vb_mac_key_share_device_id vb_mac_key_share_epoch vb_mac_key_share_from_bytes vb_mac_key_share_to_bytes vb_mac_key_share_vault_public_key vb_mac_new_pq_identity_seed vb_mac_object_end vb_mac_open_enroll_part_begin vb_mac_open_enroll_part_finish vb_mac_own_identity vb_mac_pack_delta vb_mac_pack_summary vb_mac_read_offer vb_mac_secure_session_open vb_mac_secure_session_peer_identity vb_mac_secure_session_seal vb_mac_session_responder_complete vb_mac_session_responder_new_begin vb_mac_session_responder_new_end vb_mac_session_responder_new_sign vb_mac_session_responder_response vb_mac_split_qr vb_mac_unpack_sync

@@ -11,8 +11,11 @@ pub layer Clock: app.device.Now needs { page.Page } { fn seconds() -> u64 { page
 /// gives wasm one thread. One job is given away: a key hidden in a picture takes most of a minute of computing, and only pixels come of it.
 /// Other workers of the page do it (`vd_away`, hiding.js), while the app here goes on; `done` holds what came back.
 /// `alone`: there are no such workers.
+/// `shut`: how often in this turn a job was asked for in vain. The app that locks or ends waits for its jobs in a loop (`App.settle`, `all_gone`): there is
+/// no other thread here to do them, so who asks that often gets one, and of a picture that others are at work on the answer that there is none.
 /// `touched`: how often the person's check was asked for since the page looked.
-pub struct Queue { jobs: Vec<(u64, app.Job)> = [], open: bool = false, touched: u32 = 0, done: Vec<(u64, app.Answer)> = [], alone: bool = false }
+pub struct Queue { jobs: Vec<(u64, app.Job)> = [], open: bool = false, touched: u32 = 0, done: Vec<(u64, app.Answer)> = [], alone: bool = false, shut: u32 = 0 }
+const LOOPS: u32 = 6
 /// The next job for this thread.
 pub fn Queue.next(q: Queue) -> Option<u64> { for i in 0..q.jobs.len() { if q.alone || !hides(q.jobs[i].1) { return .Some(i) } }; .None }
 pub fn Queue.away(q: Queue) -> Option<u64> { if q.alone { return .None }; for i in 0..q.jobs.len() { if hides(q.jobs[i].1) { return .Some(i) } }; .None }
@@ -24,12 +27,15 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
         let came = std.sync.Shared.with_mutex<Queue, Option<(u64, app.Answer)>>(waiting, |mut w: Queue| -> Option<(u64, app.Answer)> { if w.done.is_empty() { return .None }; try { .Some(w.done.remove(0)?) } catch { _ => .None } })
         if move came is .Some(a) { return .Some(move a) }
         let next = std.sync.Shared.with_mutex<Queue, Option<(u64, app.Job)>>(waiting, |mut w: Queue| -> Option<(u64, app.Job)> {
-            if !w.open { return .None }
-            let at = w.next()?
+            if !w.open { w.shut += 1; if w.shut < LOOPS { return .None } }
+            let at = w.next() ?? { w.shut += 1; return .None }
             w.open = false
             try { .Some(w.jobs.remove(at)?) } catch { _ => .None }
         })
-        let .Some(n) = move next else { return .None }
+        let .Some(n) = move next else {
+            let id = std.sync.Shared.with_mutex<Queue, u64>(waiting, |mut w: Queue| -> u64 { if w.shut < 10 * LOOPS { return 0 }; let at = w.away() ?? { return 0 }; let n = w.jobs[at].0; w.jobs.retain { j => j.0 != n }; n })
+            return if id == 0 { .None } else { .Some((id, app.Answer.Refused { fault: app.call.Fault { tag: app.call.OTHER, why: "" } })) }
+        }
         let (id, job) = move n
         .Some((id, app.run(move job)))
     }
@@ -38,14 +44,14 @@ pub layer OneByOne(waiting: std.sync.Shared<std.sync.Mutex<Queue>>): app.Worker 
 /// The system: panels, settings, the Trash. What is saved the page hands to the visitor, and what is to be chosen the visitor chooses there.
 pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel: std.sync.Shared<std.sync.Mutex<Panel>>, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>): app.host.Host needs { page.Page } {
     fn start(move job: ui_shell.jobs.Job) -> u64 {
-        let ask: Option<(u32, u64)> = match job { .Open { ask, most } => .Some((asked_kind(ask.kind), most)), .Photos { .. } => .Some((5, 1 << 26)), _ => .None }
-        if ask is .Some(q) {
-            app.host.spent(move job)
+        let j = match move for_the_page(panel, move job) { .Here { job } => move job, .Page { ask } => {
+            let q = move ask
             let n = std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.last })
-            std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.asks.push(Asked { ticket: n, kind: q.0, most: q.1 }))
+            q.ticket = n
+            std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.asks.push(move q))
             return n
-        }
-        let a = answered(panel, move job)
+        } }
+        let a = answered(panel, move j)
         std.sync.Shared.with_mutex<app.host.Table, u64>(table, |mut t: app.host.Table| -> u64 { t.last += 1; t.came.push((t.last, move a)); t.last })
     }
     fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> {
@@ -57,19 +63,42 @@ pub layer Desktop(table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, panel:
             .None
         })
     }
-    fn leave(ticket: u64) { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.asks.retain { x => x.ticket != ticket }); std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.came.retain { x => x.0 != ticket }) }
+    fn leave(ticket: u64) { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.drop_ask(ticket)); std.sync.Shared.with_mutex<app.host.Table, ()>(table, |mut t: app.host.Table| t.came.retain { x => x.0 != ticket }) }
     fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
     fn now(ask: app.host.Now) -> app.host.Said {
         match ask {
-            // No page is opened, no mail written: the demo reaches nothing outside itself.
-            .Site { .. } | .Mail { .. } | .Finder { .. } | .CameraSettings | .SafariSettings { .. } | .Remind { .. } | .OpenAtLogin { .. } | .LookGone => .Yes
-            .Ago { at, now } => { let m = std.num.max(now - at, 0) / 60; .Text { text: if m < 1 { "just now" } else { "$m min ago" } } }
-            .Day { at } => .Text { text: day(at) }
-            .DayAndTime { at } => .Text { text: "${day(at)}, ${clock(at)}" }
-            .When { at, now } => if at / 86400 == now / 86400 { .Text { text: "today" } } else if at / 86400 + 1 == now / 86400 { .Text { text: "yesterday" } } else { .No }
-            .Time { at } => .Text { text: clock(at) }
-            .Size { bytes } => .Text { text: if bytes < 1000 { "$bytes bytes" } else { "${bytes / 1000} KB" } }
-            .Number { n, .. } => .Text { text: "$n" }
+            // Nothing outside the page is opened: it says what a Mac would open.
+            .Site { url } => { tell(panel, "Site", url); .Yes }
+            .SiteIn { url, app: _ } => { tell(panel, "Site", url); .Yes }
+            .Mail { url } => { tell(panel, "Mail", url); .Yes }
+            .Finder { path } => { tell(panel, "Finder", path); .Yes }
+            .CameraSettings => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.no_camera = false); tell(panel, "Camera", ""); .Yes }
+            .SafariSettings { .. } => { tell(panel, "Safari", ""); .Yes }
+            .Remind { oldest, now: _, body } => { if oldest.is_some() { tell(panel, "Remind", body) }; .Yes }
+            .OpenAtLogin { on } => { tell(panel, "Login", if on { "on" } else { "off" }); .Yes }
+            // Chrome and Firefox stand for the browsers of a Mac.
+            .Has { app } => if app == "com.google.Chrome" || app == "org.mozilla.firefox" { .Yes } else { .No }
+            .InstallExtension => .No
+            .LookCopy { name, bytes } => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| { p.look.zeroize(); p.look = bytes.clone(); p.look_name = name.clone() }); .Text { text: "/look/$name" } }
+            .LookGone => { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| { p.look.zeroize(); p.look = []; p.look_name = "" }); .Yes }
+            .CameraView { camera, .. } => { let on = camera.is_some(); std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.camera = on); .Yes }
+            .CameraSees { .. } => {
+                let t = std.sync.Shared.with_mutex<Panel, str>(panel, |mut p: Panel| -> str { std.mem.replace(mut p.seen, "") })
+                // A code of a passkey sign-in is for another program (`Seen.PasskeyCode`).
+                if t.is_empty() { .No } else if t.starts_with("FIDO:/") { .Yes } else { .Text { text: t } }
+            }
+            .Phone { .. } => .Yes
+            .PhonePhoto => {
+                let b = std.sync.Shared.with_mutex<Panel, Option<Vec<u8>>>(panel, |mut p: Panel| -> Option<Vec<u8>> { try { .Some(p.photos.remove(0)?) } catch { _ => .None } })
+                match move b { .Some(bytes) => .Photo { bytes: move bytes }, .None => .No }
+            }
+            .Ago { at, now } => .Text { text: spoken(3, at, std.num.max(now, at)) }
+            .Day { at } => .Text { text: spoken(0, at, 0) }
+            .DayAndTime { at } => .Text { text: spoken(1, at, 0) }
+            .When { at, now } => said(spoken(6, at, now))
+            .Time { at } => .Text { text: spoken(2, at, 0) }
+            .Size { bytes } => .Text { text: spoken(4, bytes.to_i64(), 0) }
+            .Number { n, .. } => .Text { text: spoken(5, n, 0) }
             .Version => .Text { text: "demo" }
             .Device => .Text { text: "This device" }
             .Person => .Text { text: "Demo" }
@@ -93,44 +122,102 @@ fn keep(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, name: str, tex
     std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(name, std.bytes.of_str(text)))
 }
 
-fn two(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
-fn clock(at: i64) -> str { "${two(at / 3600 % 24)}:${two(at / 60 % 60)} UTC" }
-/// The day of a time, by the civil calendar.
-fn day(at: i64) -> str {
-    let z = at / 86400 + 719468
-    let era = z / 146097
-    let doe = z - era * 146097
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
-    let mp = (5 * doy + 2) / 153
-    let m = if mp < 10 { mp + 3 } else { mp - 9 }
-    let y = yoe + era * 400 + (if m <= 2 { 1 } else { 0 })
-    let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    "${doy - (153 * mp + 2) / 5 + 1} ${names[(m - 1).to_u64()]} $y"
+/// As the browser writes it (`Intl`), for the system that a page has not.
+fn spoken(how: u32, at: i64, now: i64) -> str needs { page.Page } {
+    let b: [u8; 128] = [0; 128]
+    let n = page.Page.say(how, at.to_f64(), now.to_f64(), mut b).to_u64()
+    if n > 128 { "" } else { std.text.from_utf8_lossy(b[0..n]) }
 }
+/// A line for the page: what a system would have opened or done.
+fn tell(panel: std.sync.Shared<std.sync.Mutex<Panel>>, what: str, text: str) { std.sync.Shared.with_mutex<Panel, ()>(panel, |mut p: Panel| p.hand(what, std.bytes.of_str(text), TOLD)) }
 
 /// The page's half of the system's panels. `asks`: a panel that is open, until the visitor chooses or closes it; `out`: what the app
 /// wrote or shared, for the page to hand on. SECRET: what is in them is wiped once it is given.
-pub struct Asked { ticket: u64, kind: u32, most: u64 }
+/// `bytes`, `w`, `h`: what the page is to work on; pixels when there is a size.
+pub struct Asked { ticket: u64 = 0, kind: u32, most: u64 = 0, name: str = "", bytes: Vec<u8> = [], w: u64 = 0, h: u64 = 0 }
 pub struct Out { name: str, bytes: Vec<u8>, how: u32 }
-pub struct Panel { asks: Vec<Asked> = [], out: Vec<Out> = [] }
+/// `look`: the file Quick Look shows; `camera`: its picture is up; `seen`: the code it saw; `no_camera`: the person refused it; `photos`: from
+/// an iPhone; `news`: what the system told of itself.
+pub struct Panel { asks: Vec<Asked> = [], out: Vec<Out> = [], look: Vec<u8> = [], look_name: str = "", camera: bool = false, seen: str = "", no_camera: bool = false, photos: Vec<Vec<u8>> = [], news: Vec<ui_shell.lock_on.Event> = [] }
+fn Panel.drop_ask(mut p: Panel, ticket: u64) { for a in mut p.asks { if a.ticket == ticket { a.bytes.zeroize() } }; p.asks.retain { x => x.ticket != ticket } }
 /// `Out.how`: a file the person saved; one the app writes into a kept folder by itself; a text for the share menu.
 const SAVED: u32 = 0
 const KEPT: u32 = 1
 const SHARED: u32 = 2
-/// `Asked.kind`: 1 any file, 2 a picture, 3 a CSV, 4 codes, 5 Photos.
+/// `name` says what a system would have done, the text with what.
+const TOLD: u32 = 3
+/// `Asked.kind`: 1 any file, 2 a picture, 3 a CSV, 4 codes, 5 Photos, 6 Quick Look: these are a person's. From 20 on the page answers by itself, with what a browser can do:
+/// 20 a picture's pixels, 21 a photo to keep, 22 a PNG of pixels, 23 a JPEG of them, 24 a file of vulti.org, 25 a breach list's range, 26 a picture's code, 27 the text in a picture.
+pub const OF_PAGE: u32 = 20
 fn asked_kind(k: ui_shell.panel.Kind) -> u32 { match k { .Any | .Folder => 1, .Image => 2, .Csv => 3, .Codes => 4 } }
 
 fn Panel.hand(mut p: Panel, name: str, bytes: [u8], how: u32) { p.out.push(Out { name: name.clone(), bytes: bytes.to_vec(), how }) }
-fn Panel.wipe(mut p: Panel) { for o in mut p.out { o.bytes.zeroize() } }
+fn Panel.wipe(mut p: Panel) { for o in mut p.out { o.bytes.zeroize() }; for a in mut p.asks { a.bytes.zeroize() }; for b in mut p.photos { b.zeroize() }; p.look.zeroize(); std.text.zeroize(mut p.seen) }
 
 /// What the visitor chose for the panel `ticket`; `chosen` false: it was closed.
 fn answer_of(a: Asked, chosen: bool, name: str, bytes: [u8]) -> ui_shell.jobs.Answer {
     if a.kind == 5 { return .Photos { photos: ui_shell.show.Photos { files: if chosen { [bytes.to_vec()] } else { [] }, missed: 0 } } }
+    // Quick Look was closed.
+    if a.kind == 6 { return if chosen { .Yes } else { .Failed } }
     if !chosen { return .Cancelled }
     if bytes.len() > a.most { return .TooLarge { path: name.clone() } }
     .File { path: name.clone(), bytes: bytes.to_vec() }
 }
+
+/// The answer to a job of the page's own (`OF_PAGE`). `ok` false: it could not. `w` and `h`: `bytes` are pixels.
+fn made_of(a: Asked, ok: bool, w: u64, h: u64, bytes: [u8]) -> ui_shell.jobs.Answer {
+    let pixels = w > 0 && h > 0 && bytes.len() == w * h * 4
+    match a.kind {
+        20 => if ok && pixels { .Pixels { pixels: ui_shell.picture.Pixels { width: w, height: h, rgba: bytes.to_vec() } } } else { .No }
+        21 => if !ok { .No } else if bytes.is_empty() { .TooLarge { path: "" } } else { .Bytes { bytes: bytes.to_vec() } }
+        22 | 23 => if ok { .Bytes { bytes: bytes.to_vec() } } else { .No }
+        26 => {
+            if !ok { return .No }
+            if !pixels { return if bytes.is_empty() { .No } else { .Bytes { bytes: bytes.to_vec() } } }
+            let p = app.keys.Pixels { width: w, height: h, rgba: bytes.to_vec() }
+            defer p.rgba.zeroize()
+            if read_code(p) is .Some(t) { .Bytes { bytes: move t } } else { .No }
+        }
+        // A line for each; one that begins with a tab is what a bar code said.
+        27 => {
+            if !ok { return .No }
+            let r = ui_shell.picture.Read { lines: [], barcode: .None }
+            for x in std.text.from_utf8_lossy(bytes).split("\n") { let l = x.clone(); if l.starts_with("\t") { r.barcode = .Some(l.replace("\t", "").replace("\u{1}", "\n")) } else if !l.is_empty() { r.lines.push(l) } }
+            .Read { read: r }
+        }
+        _ => if ok { .Bytes { bytes: bytes.to_vec() } } else { .Failed }
+    }
+}
+/// The QR code in the pixels, by the app's own reader.
+fn read_code(p: app.keys.Pixels) -> Option<Vec<u8>> { let q = app.qr.found(p)?; app.qr.decode(q) }
+
+/// The width and height a PNG says, or 0.
+fn png_side(b: [u8]) -> u64 { if b.len() < 24 || b[0] != 0x89 || b[1] != 'P' { 0 } else { std.num.max(std.bytes.load_u32_be(b, 16), std.bytes.load_u32_be(b, 20)).to_u64() } }
+
+/// What a person or the page has to do; none: it is answered here (`answered`). Its bytes go with it. A plain PNG that needs no making smaller is read here,
+/// by the app's own reader: of an emergency key's picture every pixel counts.
+fn for_the_page(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jobs.Job) -> Sorted {
+    match move job {
+        .Open { ask, most } => .Page { ask: Asked { kind: asked_kind(ask.kind), most } }
+        .Photos { .. } => .Page { ask: Asked { kind: 5, most: 1 << 26 } }
+        .Look { .. } => {
+            let (name, bytes) = std.sync.Shared.with_mutex<Panel, (str, Vec<u8>)>(panel, |mut p: Panel| -> (str, Vec<u8>) { (p.look_name.clone(), p.look.clone()) })
+            .Page { ask: Asked { kind: 6, name, bytes: move bytes } }
+        }
+        .Pixels { image, side } => if plain_png(image) && png_side(image) <= side { .Here { job: .Pixels { image: move image, side } } } else { .Page { ask: Asked { kind: 20, most: side, bytes: move image } } }
+        .Code { image } => if plain_png(image) { .Here { job: .Code { image: move image } } } else { .Page { ask: Asked { kind: 26, most: 2048, bytes: move image } } }
+        .Photo { image, most } => .Page { ask: Asked { kind: 21, most, bytes: move image } }
+        .Png { pixels } => { let p = move pixels; .Page { ask: Asked { kind: 22, w: p.width, h: p.height, bytes: std.mem.replace(mut p.rgba, []) } } }
+        .Jpeg { pixels } => { let p = move pixels; .Page { ask: Asked { kind: 23, w: p.width, h: p.height, bytes: std.mem.replace(mut p.rgba, []) } } }
+        .Read { image, barcodes } => .Page { ask: Asked { kind: 27, most: if barcodes { 1 } else { 0 }, bytes: move image } }
+        .Fetch { url, most, .. } => .Page { ask: Asked { kind: 24, most, name: url } }
+        .BreachRange { prefix } => .Page { ask: Asked { kind: 25, name: prefix } }
+        x => .Here { job: move x }
+    }
+}
+enum Sorted { Here { job: ui_shell.jobs.Job }, Page { ask: Asked } }
+/// One that the app's own reader takes: eight bits, not interlaced.
+fn plain_png(b: [u8]) -> bool { b.len() > 29 && png_side(b) > 0 && b[24] == 8 && b[28] == 0 }
 
 const SHELF: str = "Saved in this demo"
 
@@ -172,9 +259,13 @@ fn answered(panel: std.sync.Shared<std.sync.Mutex<Panel>>, move job: ui_shell.jo
             defer b.zeroize()
             match move provide { app.device.Png } { app.device.Pictures.pixels(b) } { .Some(p) => { let q = move p; .Pixels { pixels: ui_shell.picture.Pixels { width: q.width, height: q.height, rgba: std.mem.replace(mut q.rgba, []) } } }, .None => .No }
         }
-        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } | .Trash { .. } => .Yes
+        .Camera => if std.sync.Shared.with_mutex<Panel, bool>(panel, |mut p: Panel| -> bool { p.no_camera }) { .No } else { .Camera { camera: ui_shell.camera.stand_in() } }
+        .CameraStop { .. } => .Yes
+        .AutofillSettings => { tell(panel, "AutoFill", ""); .Yes }
+        .AskToNotify | .ListAdd { .. } | .ListPick { .. } | .ListClear | .List { .. } => .Yes
+        .Trash { path } => { tell(panel, "Trash", path); .Yes }
         .SafariOn { .. } => .Unknown
-        // No camera and no network: the app shows what it shows where these are not there.
+        // A PDF's page (`.Page`): no browser gives it to a page. The app shows what it shows where a system cannot.
         x => { app.host.spent(move x); .Failed }
     }
 }
@@ -203,4 +294,9 @@ pub layer Touched(soft: std.sync.Shared<std.sync.Mutex<app.device.Soft>>, waitin
     fn ssh_make() -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { s.new_ssh() }) }
     fn ssh_sign(blob: [u8], message: [u8]) -> Vec<u8> { std.sync.Shared.with_mutex<app.device.Soft, Vec<u8>>(soft, |mut s: app.device.Soft| -> Vec<u8> { if s.may() { s.sign_ssh(blob, message) } else { [] } }) }
     fn ssh_drop(blob: [u8]) -> bool { std.sync.Shared.with_mutex<app.device.Soft, bool>(soft, |mut s: app.device.Soft| -> bool { s.drop_ssh(blob) }) }
+}
+
+/// What the system told of itself, by the page's own buttons.
+pub layer News(panel: std.sync.Shared<std.sync.Mutex<Panel>>): app.notices.Notices {
+    fn next() -> Option<ui_shell.lock_on.Event> { std.sync.Shared.with_mutex<Panel, Option<ui_shell.lock_on.Event>>(panel, |mut p: Panel| -> Option<ui_shell.lock_on.Event> { try { .Some(p.news.remove(0)?) } catch { _ => .None } }) }
 }

@@ -1,0 +1,93 @@
+// DEMO (web-demo): the panel that AutoFill shows over a website or an app, `app.fill` as it is: on a Mac a program of its own that the system starts
+// beside the app, with the same files and keys. Here the page is the system: it names the site, shows the panel, and takes what comes of it.
+namespace app.web
+
+pub struct Sheet { f: app.fill.Flow, win: ui.Scene<app.fill.Msg>, shell: ui.Window, text: Vec<u8> = [], heard: Vec<app.fill.Msg> = [], at_ns: u64 = 0, shown: bool = false }
+
+/// The number the page has for it.
+pub const FILL: u32 = 201
+/// A press on a passkey there cannot be: it only draws anew.
+const NONE: u64 = 1 << 60
+
+fn draw_fill(s: Told, mut v: ui.View<app.fill.Msg>) { app.fill.draw(s.f, mut v) }
+/// The panel's state while its scene is worked: what is typed goes in at once, what is pressed waits for the turn.
+struct Told { f: app.fill.Flow, heard: Vec<app.fill.Msg> = [] }
+fn told_fill(mut s: Told, move m: app.fill.Msg, move c: ui.Cmds<app.fill.Msg>) -> ui.Cmds<app.fill.Msg> {
+    match move m {
+        .Type { change } => { let _ = s.f.typed.apply_change(change) }
+        .PickKey { i } => if i != NONE { s.heard.push(.PickKey { i }) }
+        x => s.heard.push(move x)
+    }
+    c
+}
+
+pub fn Sheet.open(move ask: app.fill.Ask, move words: app.words.Words, dark: bool) -> Sheet {
+    let f = app.fill.Flow.open(move ask, move words)
+    f.dark = dark
+    Sheet { f: move f, win: ui.Scene.open<app.fill.Msg>(512, app.fill.WIDE, app.fill.HIGH), shell: ui.Window.headless(app.look.theme(dark)) }
+}
+
+/// One event, the work it left, and the frame. A lookup is made in the turn after the frame that says "busy".
+pub fn step_fill(move s: Sheet, canvas: Canvas, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32) -> Sheet needs { Given } {
+    let Sheet { f, win, shell, text, at_ns, shown, heard } = move s
+    let t = Told { f: move f, heard: move heard }
+    let t_ns = std.num.max(now_ns, at_ns)
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns }
+    if ui.engine.route_event_tick_with(ev, mut win, mut t, draw_fill, told_fill) { let _ = ui.engine.dispatch_host_event_with(ev, mut win, mut t, draw_fill, told_fill) }
+    let now = app.device.Now.seconds()
+    for m in move std.mem.replace(mut t.heard, []) { app.fill.on(mut t.f, move m, now) }
+    app.fill.turn(mut t.f, now)
+    if shown { if std.mem.replace(mut t.f.task, .None) is .Some(job) { let got = app.fill.run(move job, t.f.words, now); app.fill.land(mut t.f, move got, now) } }
+    ui.dispatch_with(mut win, mut t, .PickKey { i: NONE }, draw_fill, told_fill)
+    let _ = win.step_with(t, mut shell, canvas, draw_fill)
+    text = if shell.core.fb.text.is_empty() { win.slab.v.decl.bytes.clone() } else { shell.core.fb.text.clone() }
+    let Told { f: g, .. } = move t
+    Sheet { shown: g.task.is_some(), f: move g, win: move win, shell: move shell, text: move text, at_ns: t_ns }
+}
+
+/// What went to the website, for the page: its kind and its parts, parted by tabs. SECRET.
+fn ended(e: app.fill.End) -> str {
+    match e {
+        .Cancel => "cancel", .NoLogin => "nologin", .Failed => "failed", .Exists => "exists"
+        .Password { username, password } => "password\t$username\t$password"
+        .Code { code } => "code\t$code"
+        .SignedIn { credential_id, user_handle, data, signature } => "signed\t${app.ssh.hex(credential_id)}\t${app.ssh.hex(user_handle)}\t${app.ssh.hex(data)}\t${app.ssh.hex(signature)}"
+        .Saved { credential_id, attestation, .. } => "saved\t${app.ssh.hex(credential_id)}\t${app.ssh.hex(attestation)}"
+    }
+}
+
+/// Opens it over a page of `site`, on the laptop. `kind`: 0 its password's field, 1 its code's, 2 it asks for a passkey (`data`: 32 bytes to sign), 3 it wants a new
+/// one for `user` (`data`: its number for the account).
+@export("vd_fill")
+pub fn vd_fill(w: u64, kind: u32, site: [u8], user: [u8], data: [u8], language: [u8], json: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if x.devs.is_empty() { return 0 }
+        let at = std.text.from_utf8_lossy(site)
+        let hash = data.to_vec()
+        let ask: app.fill.Ask = match kind {
+            0u32 => .Login { site: at }
+            1u32 => .Code { site: at }
+            2u32 => .SignIn { rp_id: at.clone(), allow: [], hash, site: .Some(at.clone()) }
+            _ => .Save { rp_id: at, user_name: std.text.from_utf8_lossy(user), user_handle: data.to_vec(), hash, excluded: [] }
+        }
+        let words = app.words.Words.read(std.text.from_utf8_lossy(language), json) ?? app.words.Words.english()
+        if std.mem.replace(mut x.fill, .None) is .Some(old) { let o = old; o.f.wipe() }
+        x.fill = .Some(Sheet.open(move ask, move words, x.devs[0].s.dark))
+        1
+    }
+}
+
+/// What came of it, once: the panel is gone then. 0: it is still open. SECRET.
+@export("vd_filled")
+pub fn vd_filled(w: u64, mut out: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        let s = move std.mem.replace(mut x.fill, .None) ?? { return 0 }
+        if s.f.end.is_none() { x.fill = .Some(move s); return 0 }
+        let t = if s.f.end is .Some(e) { ended(e) } else { "" }
+        let n = std.slice.copy_bytes(mut out, t).to_u32()
+        std.text.zeroize(mut t)
+        s.f.wipe()
+        s.text.zeroize()
+        n
+    }
+}

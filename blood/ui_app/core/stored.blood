@@ -156,8 +156,13 @@ fn level() needs { app.device.Disk, key_shares.Vc } { app.device.Disk.alone(WRIT
 /// Each is written alike, its bytes before its name, so that none is cut by a power cut: another may be a vault too. Then once, after the last, it is
 /// waited for until all are on the medium: a wait at the changed one alone would single it out.
 fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
-    let files = app.device.Disk.names("slots")
-    for n in new { let own = n.file["slots/".len()..].clone(); if !files.contains(own) { files.push(own) } }
+    let files: Vec<str> = []
+    for f in app.device.Disk.names("slots") { files.push("slots/$f") }
+    for n in new { if !files.contains(n.file) { files.push(n.file.clone()) } }
+    let log: Option<u64> = .None
+    for i in 0..new.len() { if new[i].main { log = .Some(i) } }
+    // What only the main vault's sessions change is written in each round, so that none says whose the last one was.
+    for f in app.places.AMONG { files.push(f.clone()) }
     let at = files.len()
     while at > 1 {
         let r: [u8; 4] = [0; 4]
@@ -169,15 +174,26 @@ fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
     }
     let good = true
     for f in files {
-        let file = "slots/$f"
+        if !f.starts_with("slots/") {
+            if f == app.beside.LOG && log is .Some(i) { app.device.Disk.alone(f) { let _ = app.device.again(f, new[i].log) } } else { same_again(f) }
+            continue
+        }
         let own = false
-        for n in new { if n.file == file { own = true; if !app.device.again(file, body(n.bytes)) { good = false } } }
-        if !own { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } }
+        for n in new { if n.file == f { own = true; if !app.device.again(f, body(n.bytes)) { good = false } } }
+        if !own { if app.device.Disk.read(f) is .Some(b) { let _ = app.device.again(f, b) } }
     }
+    after()
     if !app.device.Disk.settled("slots") { good = false }
     app.places.even()
     good
 }
+
+/// The files that come after a round, in their order; and the two halves of them, for the making of Get's stores.
+fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f) } }
+pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
+pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
+/// A new file with the same bytes, if there is one.
+fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } } }
 
 // ---------------------------------------------------------------- reading
 
@@ -334,7 +350,10 @@ pub fn Stored.saved_with(s: Stored, move decoy: Option<Sealed>) -> Sealed needs 
 }
 
 /// A slot's file as it is to be (`body` of `bytes`); `log`, the vault's log as it is in it, for whoever keeps that beside it; and what `on_disk` is once it is written.
-pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None }
+pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None
+    /// The main vault's: the copy of its log is written in the same round.
+    main: bool = false
+}
 
 /// Nothing is written yet. SECRET is nothing of it.
 pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -343,11 +362,11 @@ pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc
         let at = move n
         defer at.end()
         let bytes = at.sealed_in(s, s.slot, log)?
-        return Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log }
+        return Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, main: app.beside.is_main(s) }
     }
     let bytes = s.sealed_in(s, s.slot, log)?
     let on_disk = OnDisk { mark: mark_of(body(bytes)), recent: s.recent.clone() }
-    Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, on_disk: .Some(move on_disk) }
+    Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, on_disk: .Some(move on_disk), main: app.beside.is_main(s) }
 }
 
 /// All of these in one round over the slots: each file is written once, so that none says by itself what changed.
@@ -472,7 +491,8 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
         app.beside.clear()
     }
-    let ok = app.device.Disk.write(MAIN, blob) && app.device.Disk.write(ROSTER, std.bytes.of_str("${s.roster.len()}"))
+    // Only what is not so already: these keep their own times, and an unlock of the main vault would leave them the newest.
+    let ok = app.places.put_new(MAIN, blob) && app.places.put_new(ROSTER, std.bytes.of_str("${s.roster.len()}"))
     if !ok { fail unwritten() }
     if new { app.beside.keep_empty_log()? }
 }

@@ -1,0 +1,5 @@
+/Users/dev/Dev/Vulti/blood-ios-src/pkg/ui/ios/BloodView.m:340:26: error: property 'traitCollection' not found on object of type 'BloodView *'
+  340 |     CGFloat scale = self.traitCollection.displayScale;
+      |                          ^
+1 error generated.
+exit 1

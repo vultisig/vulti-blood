@@ -1,0 +1,24 @@
+# the page covered by other windows; pictures of the window alone 1 s after each mark: s3 showed 651 160 and 5, s4 465 592 and 21, s6 686 612 and 26. Read 4 s after each mark:
+dk mark list 242616.100 window seen 0
+dk mark page 242629.182 window seen 0
+dk mark s1 242638.205 window seen 0
+dk   AXStaticText [485 190 59 18] 651 160
+dk   AXStaticText [554 184 30 30] 28 seconds left
+dk mark s2 242651.259 window seen 0
+dk   AXStaticText [485 190 59 18] 651 160
+dk   AXStaticText [554 184 30 30] 15 seconds left
+dk mark s3 242664.314 window seen 0
+dk   AXStaticText [485 190 59 18] 651 160
+dk   AXStaticText [554 184 30 30] 2 seconds left
+dk mark s4 242677.370 window seen 0
+dk   AXStaticText [485 190 59 18] 465 592
+dk   AXStaticText [554 184 30 30] 19 seconds left
+dk mark s5 242690.427 window seen 0
+dk   AXStaticText [485 190 59 18] 465 592
+dk   AXStaticText [554 184 30 30] 6 seconds left
+dk mark s6 242703.482 window seen 0
+dk   AXStaticText [485 190 59 18] 686 612
+dk   AXStaticText [554 184 30 30] 23 seconds left
+dk mark s7 242716.537 window seen 0
+dk   AXStaticText [485 190 59 18] 686 612
+dk   AXStaticText [554 184 30 30] 10 seconds left

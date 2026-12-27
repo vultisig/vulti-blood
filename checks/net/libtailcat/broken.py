@@ -68,6 +68,7 @@ COPIES = [
     ("tc.c", "RTMGRP_IPV4_IFADDR | RTMGRP_IPV6_IFADDR | RTMGRP_IPV4_ROUTE | RTMGRP_IPV6_ROUTE}", "0}", "the system not asked to tell", "changed"),
     ("engine.blood", "        for e in events { if e.token.raw == 4 { listened(mut air) } }\n", "", "the word not heard, and no rest either", "changed"),
     ("engine.blood", "if e is .TooOld { fail Lost { why: TOO_OLD } }", "", "a relay of TLS 1.2 not told", "refused"),
+    ("engine.blood", "fn Line.broke(l: Line) -> Lost { if l.cover.ready() { Lost {} } else { Lost { why: HUNG_UP } } }", "fn Line.broke(_l: Line) -> Lost { Lost {} }", "a relay that hangs up not told", "refused"),
     ("nearest.blood", "if missed {", "if kept_ms.is_none() {", "one of another map taken for the kept", "nearest"),
     ("nearest.blood", "if kept_ms.is_none() { quiet = k.silent; missed = true }", "if kept_ms.is_none() { missed = true }", "a start without a network ends the silence", "nearest"),
     ("engine.blood", "if disco.is_v6(e) { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else {", "if false { std.sys.SocketAddr.v6(std.sys.Ipv6Addr.from_octets(e.ip), e.port) } else {", "an IPv6 address taken for an IPv4 one", "six"),

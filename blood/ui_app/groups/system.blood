@@ -47,6 +47,8 @@ pub struct State {
     lapsed: bool = false
     /// The SSH agent (screens/d_ssh.blood).
     ssh: Ssh = Ssh {}
+    /// How an agent is set up, on the health page (screens/d_setup.blood).
+    setup: AgentSetup = AgentSetup {}
     /// The help sheets (screens/d_help.blood).
     help: Help = Help {}
     /// Docs, Privacy, Terms and the version (screens/d_docs.blood); the browsers here (screens/d_browsers.blood).
@@ -138,6 +140,9 @@ pub enum Msg {
     ExportKey
     NewKeys
     Account { msg: AccountMsg }
+    /// Password health: which agent, and the text for it copied.
+    Setup { which: Setup }
+    CopyPrompt
 }
 /// What needs the device or the core, right after the turn. Short: see `Job`.
 pub enum Do { ShareAccount { id: u32 }, Allow, AllowSite { yes: bool }, EndAgent, SshAgent { on: bool }, SshNew { two: bool }, SshAnswer { how: How }, HelpDone { topic: Topic }, LoadHelp, Site { url: str }, Steps { browser: u64 }, StepDo { browser: u64, folder: bool }, Breach { on: bool }, BotDecline, BotAsk { member: str, first: bool }, BotAlways { member: str, id: str, on: bool }, BotEnd { id: str }, RemoveCosigner { id: u8 }, ExportKey, NewKeys { removing: u8 } }
@@ -198,6 +203,8 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .KeyKind { picture } => { s.system.keys.picture = picture; if !picture { c.focus(s.field_id(app.PHRASE)) } }
         .ExportKey => if key_ready(s) { s.todo.push(.System { work: .ExportKey }) }
         .Account { msg } => on_account(mut s, msg)
+        .Setup { which } => choose_setup(mut s, which)
+        .CopyPrompt => copy_prompt(mut s, mut c)
         .NewKeys => s.todo.push(.System { work: .NewKeys { removing: 0 } })
         .SshEnd { from, key_id } => end_allowed(mut s) { a => a.from == from && app.ssh.hex(a.key_id) == key_id }
     }
@@ -252,7 +259,11 @@ pub fn run(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.
         .NewKeys { a, b } => { defer app.call.end(a); defer app.call.end(b); .NewKeys { made: app.renew.reshare(a, b)? } }
         .Accounts { work } => .Accounts { came: run_accounts(move work) }
         .Bot { n, reason } => .Bot { n, yes: app.device.Keys.person(reason) }
-        .Look { n, look, now } => match move try app.browse.look(look, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
+        .Look { n, look, now } => {
+            let l = move look
+            defer l.wipe()
+            match move try app.browse.look(l, now) { .Ok(seen) => .Looked { n, seen, why: "" }, .Err(e) => .Looked { n, seen: app.browse.Seen {}, why: if e.why.is_empty() { "Failed" } else { e.why } } }
+        }
     }
 }
 /// The answer of a job that is still wanted.

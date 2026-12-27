@@ -1,0 +1,98 @@
+// The iPhone's entry as BloodView works it, on a computer without a screen: by the names that VoiceOver has and the keyboard's own events. The window
+// is the toolkit's headless one, so nothing here says how it looks, or that a phone runs it.
+namespace app.phone_walk
+
+pub struct Rig { h: u64, at: u64, folder: str }
+
+pub fn Rig.send(mut r: Rig, kind: u32, mods: u32, a: i32, b: i32, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { r.at += 8333333; app.event(r.h, kind, mods, a, b, r.at, true, text) }
+pub fn Rig.tick(mut r: Rig) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { r.send(ui.engine.EV_TICK, 0, 0, 0, []) }
+fn sixteenths(x: f32) -> i32 { (x * 16.0).to_i32() }
+
+/// What VoiceOver has: role, name and id of each part that is seen.
+fn Rig.seen(r: Rig) -> Vec<(u8, str, u64)> {
+    std.hot.with_box_mut<app.Phone, Vec<(u8, str, u64)>>(r.h, |mut d: app.Phone| -> Vec<(u8, str, u64)> {
+        let (all, whole, gone, bytes) = (Vec.new<ui.engine.A11yNode>(), Vec.new<ui.engine.A11yNode>(), Vec.new<u64>(), Vec.new<u8>())
+        ui.ios.visible(d.view.window, mut all)
+        let _ = d.view.window.a11y.pack_full(mut whole, mut gone, mut bytes)
+        let out = Vec.new<(u8, str, u64)>()
+        for n in whole { for a in all { if a.id == n.id { out.push((n.role, std.text.from_utf8_slice(bytes[n.label_at.to_u64()..(n.label_at + n.label_len).to_u64()]) ?? "?", n.id)) } } }
+        out
+    })
+}
+pub fn Rig.tree(r: Rig) -> str { let out = ""; for x in r.seen() { out = "$out${x.0} ${x.1}\n" }; out }
+
+/// VoiceOver's press on the first control of that name, as drive.m does it. False: there is none.
+pub fn Rig.press(mut r: Rig, name: str) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    for x in r.seen() {
+        if x.1 != name || x.0 == 5 || x.0 == 6 { continue }
+        let _ = r.send(ui.engine.EV_A11Y_ACTION, if x.0 == 8 || x.0 == 72 { ui.engine.A11Y_ACT_FOCUS } else { ui.engine.A11Y_ACT_PRESS }, half(x.2), half(x.2 >> 32), [])
+        let _ = r.tick()
+        return true
+    }
+    false
+}
+/// The low 32 bits, as a C int has them.
+fn half(id: u64) -> i32 { let x = id & 0xFFFFFFFF; if x < 0x80000000 { x.to_i32() } else { (x.to_i64() - 0x100000000).to_i32() } }
+
+/// As the keyboard does: a letter, and a frame.
+pub fn Rig.type(mut r: Rig, text: str) needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { for i in 0..text.len() { let _ = r.send(ui.engine.EV_COMMIT, 0, 0, 0, [text.byte(i)]); let _ = r.tick() } }
+
+/// A line of a script; drive.m has the same words in the simulator. False: there is no such thing, or it did not come.
+///   press NAME, type TEXT, until NAME (two minutes at most), wait MS, picture (one is chosen), choose FILE (one that the app saved), leave (the app goes to the background)
+///   shot NAME (nothing here: the simulator's picture), out NAME (as leave: in the simulator the app goes to the background and comes back)
+pub fn Rig.go(mut r: Rig, line: str) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    let gap = line.find(" ") ?? line.len()
+    let rest: str = if gap < line.len() { line[gap + 1..].clone() } else { "" }
+    let ok = match line[0..gap] {
+        "" => true
+        "press" => r.press(rest)
+        "type" => { r.type(rest); true }
+        "until" => { for _ in 0..12000 { if r.has(rest) { break }; r.pause(10) }; r.has(rest) }
+        "wait" => { r.pause(std.num.parse_u64(rest) ?? 0); true }
+        "tree" => true
+        "shot" => true
+        "out" => { app.left(r.h); true }
+        "leave" => { app.left(r.h); true }
+        "picture" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 3, 0, []); true }
+        "choose" => { let _ = r.send(ui.ios.EV_EXTERNAL, 0, 4, 0, std.bytes.of_str(rest)); true }
+        _ => false
+    }
+    for _ in 0..3 { let _ = r.tick() }
+    ok
+}
+/// What the vault's name holds, and what kind of field the keyboard is for. For the tests.
+pub fn Rig.typed(r: Rig) -> str { std.hot.with_box_mut<app.Phone, str>(r.h, |mut d: app.Phone| -> str { d.front.s.typed[app.NAME].text() }) }
+pub fn Rig.typing(r: Rig) -> u32 { std.hot.with_box_mut<app.Phone, u32>(r.h, |mut d: app.Phone| -> u32 { d.view.typing() }) }
+fn Rig.has(r: Rig, name: str) -> bool { for x in r.seen() { if x.1 == name { return true } }; false }
+fn Rig.pause(mut r: Rig, ms: u64) needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { std.sys.Clock.sleep(std.time.nanos(ms * 1000000)); let _ = r.tick() }
+
+/// A phone of 402 by 874 points, with an island and a home indicator, over an empty folder or one that a run before left.
+pub fn Rig.open(at: str) -> Rig needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+    let r = Rig { h: app.opened(std.bytes.of_str("$at\n$at\nen-GB\nlight")), at: 1000, folder: at.clone() }
+    if r.h == 0 { return r }
+    let _ = r.send(ui.ios.EV_EDGES, 0, 0, 0, [0, 0, 0, 0, 0x90, 3, 0, 0, 0, 0, 0, 0, 0x20, 2, 0, 0, 0, 0, 0, 0])
+    let _ = r.send(ui.engine.EV_RESIZE, 0, sixteenths(402.0), sixteenths(874.0), [])
+    for _ in 0..4 { let _ = r.tick() }
+    r
+}
+pub fn Rig.close(move r: Rig) -> bool needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } { app.closed(r.h) }
+
+/// phone-walk FOLDER SCRIPT...    each script is a start of its own; then what is on the screen. For a TEST folder. As a program and not a test it is fast enough to
+/// make a key's picture.
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
+        let a = std.os.args()
+        if a.len() < 2 || !a[0].starts_with("/") { std.sys.Stdio.eprintln("phone-walk FOLDER SCRIPT..."); return 2 }
+        let bad: u8 = 0
+        for path in a[1..] {
+            let text = try { std.sys.Fs.read_text(path)? } catch { _ => return 5 }
+            let r = Rig.open(a[0])
+            if r.h == 0 { return 3 }
+            for line in text.lines() { if !line.starts_with("#") && !r.go(line) { std.sys.Stdio.eprintln("$path: NO: $line"); bad = 6; break } }
+            try { std.sys.Stdio.write_out("== $path\n${r.tree()}")? } catch { _ => () }
+            let _ = r.close()
+            if bad != 0 { return bad }
+        }
+        bad
+    }
+}

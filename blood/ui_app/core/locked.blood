@@ -48,7 +48,7 @@ fn kept(mut w: Save, mut queued: bool) -> bool needs { app.device.Disk, app.devi
     if !w.photos.is_empty() { photos_first(mut w, to, mut queued)? }
     let _ = app.inbox.add_in(if w.shared { app.inbox.MEMBER } else { "main" }, w.e, to, w.now)?
     queued = true
-    if store is .Some(b) { let _ = app.device.Disk.write(file, b) }
+    if store is .Some(b) { let _ = app.places.put(file, b) }
     // A file's is not recorded (QuickTier.swift:600), nor what is for another person (660, 693).
     if w.e.file.is_none() && !w.shared {
         let site = if w.e.item is .Some(it) { app.inbox.title_of(it) } else { host }

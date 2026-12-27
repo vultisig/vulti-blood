@@ -1,0 +1,114 @@
+/// Password health, "Let an agent change them" (HealthViews.swift 220 to 244): which agent, and the text that sets Vulti up in it
+/// (`AgentMCP.Setup`, AgentMCP.swift 208 to 281). The text is for the agent, in English in every language, as in the Swift.
+/// Not here: a part of the text cannot be selected with the pointer, as in the Swift; Copy prompt takes all of it.
+namespace app.system
+
+/// On this Mac by vulti-mcp, and the extension fills; `Remote`: a bot on its own server, by vulti-agent.
+@derive(Copy, Eq) pub enum Setup { Claude, Codex, Other, Remote }
+const SETUPS: [Setup; 4] = [Setup.Claude, Setup.Codex, Setup.Other, Setup.Remote]
+
+/// What the page keeps. `helper`: where this copy of the app has its vulti-mcp, the one the app accepts.
+pub struct AgentSetup { which: Setup = .Claude, helper: str = "" }
+
+const COPIED: str = "agent/prompt"
+
+fn Setup.name(k: Setup) -> str { match k { .Claude => "Claude Code", .Codex => "Codex", .Other => "Other", .Remote => "Grok bot / remote" } }
+fn download(arch: str) -> str { "https://github.com/vultisig/vulti/releases/latest/download/vulti-agent-linux-$arch.tar.gz" }
+
+/// How the agent starts Vulti's MCP server.
+fn Setup.snippet(k: Setup, helper: str) -> str {
+    match k {
+        .Claude => "claude mcp add --scope user vulti -- ${if helper.contains(" ") { "'$helper'" } else { helper.clone() }}"
+        .Codex => "[mcp_servers.vulti]\ncommand = \"$helper\""
+        .Other | .Remote => {
+            let b = std.bytes.Bytes.new()
+            b.push_str("{\"mcpServers\":{\"vulti\":{")
+            if k == .Remote { b.push_str("\"args\":[\"mcp\"],") }
+            b.push_str("\"command\":")
+            std.json.push_str(mut b, helper)
+            b.push_str("}}}")
+            b.into_str_lossy()
+        }
+    }
+}
+
+/// What the person copies to the agent: install Vulti, then do the job.
+pub fn Setup.prompt(k: Setup, helper: str) -> str {
+    if k == .Remote {
+        let all: Vec<str> = [
+            "Install Vulti's agent, join the logins I share with you, then change their weak and reused passwords.\n\n1. Install it once on your server. Java is included. Keep the extracted folder together.\ncurl -fsSL ${download("x64")} | tar xz\nOn an ARM server: ${download("arm64")}\n\n"
+            "2. I will send you a share code. Run this as soon as you get it, while I keep the code on my screen, with your own name and the code:\nvulti-agent/bin/vulti-agent --name \"YOUR NAME\" join 'CODE'\nVulti asks me whether to share with you.\n\n"
+            "3. Add this local (stdio) MCP server, with the full path to the vulti-agent folder:\n${k.snippet("/full/path/vulti-agent/bin/vulti-agent")}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n"
+            "4. vulti_list shows each login and the health of its password. Pick the ones to change, and ask for all of them at once with vulti_need_logins, purpose \"change\"; I allow it in Vulti. Then for each: sign in with vulti_get, make a new password with vulti_generate_password, save it with vulti_edit BEFORE you submit it on the site, then submit it. When a site asks for a 2FA code, get it with vulti_need_code. Tell me which passwords you changed."
+        ]
+        return std.text.join(all, "")
+    }
+    let install = match k { .Claude => "Run this in Terminal: ", .Codex => "Add this to ~/.codex/config.toml:\n", _ => "Add this local (stdio) MCP server to your MCP settings:\n" }
+    let all: Vec<str> = [
+        "Install Vulti's MCP server, then change my weak and reused passwords.\n\n1. Install it (once). $install${k.snippet(helper)}\nIf the vulti tools do not show up until you restart, tell me and I will restart you.\n\n"
+        "2. Use my Chrome with the Vulti extension in it (Claude in Chrome, or a browser MCP server that attaches to my Chrome, such as Chrome DevTools MCP). A new browser profile has no Vulti extension.\n\n"
+        "3. Vulti is unlocked. Use the vulti tools to change my weak and reused passwords. Vulti asks me which logins you may change."
+    ]
+    std.text.join(all, "")
+}
+
+/// Once, when the page is on: the bundle this app runs from.
+fn setup_turn(mut s: app.App) needs { app.host.Host } {
+    if !s.system.setup.helper.is_empty() || !s.path.contains(.Health) { return }
+    let t = app.host.Host.now(.Tongue).text()
+    let inside = t[0..t.find("\n") ?? t.len()]
+    // Outside a bundle there is none: its bare name.
+    s.system.setup.helper = if inside.ends_with("/Resources") { "${inside[0..inside.len() - 10]}/MacOS/vulti-mcp" } else { "vulti-mcp" }
+    s.version += 1
+}
+
+fn choose_setup(mut s: app.App, k: Setup) {
+    if s.system.setup.which == k { return }
+    s.system.setup.which = k
+    // Another text: this one is not copied.
+    if s.copied == COPIED { s.copied = "" }
+}
+fn copy_prompt(mut s: app.App, mut c: ui.Cmds<app.Msg>) {
+    if s.system.setup.helper.is_empty() { return }
+    s.todo.push(.CopyPlain { text: s.system.setup.which.prompt(s.system.setup.helper) })
+    s.copied = COPIED
+    s.copies += 1
+    c.after(std.time.Duration { ns: app.COPIED_FOR * 1000000000 }, .CopiedOver { n: s.copies })
+}
+
+fn step(mut v: ui.View<app.Msg>, n: u64, text: str, c: app.look.Ink) {
+    v.row("step$n", ui.Box { gap: 10.0, pad: ui.Insets.xy(0.0, 6.0) }) { mut v =>
+        app.look.say(mut v, "n", "$n", app.look.CALLOUT, ui.FACE_SEMIBOLD, c.primary)
+        app.look.wrap(mut v, "t", text, app.look.BODY, c.text)
+    }
+}
+
+pub fn draw_setup(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    // The helper that an agent runs is a computer's.
+    if !s.words.os.computer() { return }
+    let k = s.system.setup.which
+    let far = k == .Remote
+    let foot = s.t(if far {
+        "A bot on its own server gets the passwords and notes of the logins you allow it, for the time you pick or always, and nothing else. It never holds a 2FA secret: it asks your devices for a code, which you send or decline. Remove it under Sharing to stop it."
+    } else {
+        "For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it."
+    })
+    app.titled(mut v, "setup", s.t("Let an agent change them"), foot, c) { mut v =>
+        let names: Vec<str> = []
+        let at: u64 = 0
+        for i in 0..SETUPS.len() { names.push(SETUPS[i].name()); if SETUPS[i] == k { at = i } }
+        v.col("which", ui.Box { gap: 6.0, pad: ui.Insets.xy(0.0, 8.0) }) { mut v =>
+            app.look.say(mut v, "t", s.t("Agent"), app.look.BODY, ui.FACE_REGULAR, c.text)
+            ui.kit.segments(mut v, "agent", names, at, s.room(0.0), app.look.theme(s.dark)) { i => .System { msg: .Setup { which: SETUPS[i] } } }
+        }
+        step(mut v, 1, s.t(if far { "Copy this to the bot (Grok bot, Muse, Dot, or any bot on its own server). It installs Vulti's agent from the latest release, joins, then changes them." } else { "Copy this to your agent. It installs Vulti's MCP server, then changes them." }), c)
+        let box = v.style(ui.Style { bg: .Some(c.surface), radius: 8.0, pad: ui.Insets.all(12.0) })
+        v.col("prompt", ui.Box { style: box, w: .Fill }) { mut v => app.look.wrap(mut v, "t", k.prompt(s.system.setup.helper), app.look.CALLOUT, c.text) }
+        let done = s.copied == COPIED
+        v.row("copy", ui.Box { w: .Fill, justify: .End, pad: ui.Insets.xy(0.0, 6.0) }) { mut v => app.look.button(mut v, "b", s.t(if done { "Copied" } else { "Copy prompt" }), .Filled, true, c, .System { msg: .CopyPrompt }) }
+        if far {
+            step(mut v, 2, s.t("Share the logins it may change: mark them Shared, or turn on Logins in Sharing. A new bot is on Ask first: it sees which passwords need changing, never the passwords, until you allow it. Then Show share code, Copy code, and send the code to the bot. Keep the code open, and Share when Vulti asks."), c)
+            step(mut v, 3, s.t("When the bot asks to change passwords, untick any you want to keep, and Allow. Each new password waits under pending saves until you Update it."), c)
+        } else { step(mut v, 2, s.t("Keep Vulti unlocked. When Vulti asks which logins the agent may change, pick them, and Allow."), c) }
+    }
+}

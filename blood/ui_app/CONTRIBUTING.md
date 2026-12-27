@@ -15,6 +15,16 @@ For the screen sessions. The app as it is: `reports/ui/screens-plan.md`. The rul
 A shared file that lacks something: tell session A (or the coordinator) what you need, or add a line yourself in a commit of its own, rebased, with nothing renamed, reordered or reformatted.
 Most of the time you need not: **your `groups/` file is wired in already.** The emergency key's screens (`way_in`) stay with A.
 
+## A text or a step that differs by system
+
+The screens are written in the released Mac app's English, and `core/os.blood` is the one place where another system says something else: `ROWS` has the Mac's
+text and what iOS, Android, Linux and Windows say instead, in the released apps' words, which have translations. `s.t`, `with` and `count` ask it; a screen does
+nothing. How the person is checked is `words.check()` in a sentence and `t("Touch ID")` under a picture.
+What a system has not at all (the SSH agent, Safari's extension, other accounts) its screen leaves out: `s.words.os.agent()`, `.apple()`, `.phone()`, `.computer()`.
+Which system it is: `core/this_os.blood`, one line, which each system's workspace replaces by its own.
+`names.py` (first in `push.sh`) refuses a text that names something of a Mac's and has no row. The sweep of all screens draws each page on all five systems and
+looks for another's names (`tests/os_names.blood`); a page the sweep has not asks `app.os_names.on_each(mut w)`.
+
 ## The shape
 
 - `on(state, message)` changes state, and nothing else. It opens no file, uses no key, calls nothing slow.
@@ -131,7 +141,7 @@ blood/ui_app/pair.sh $OUT <that folder> <new>     # two devices: 185 good
 - A test counts its own group's jobs, not `s.jobs.len()`: the others start theirs.
 - Push: your files by name, never `git add -A`; commit, then `push.sh <a workspace of its own>`: it rebases, builds, runs the fast tests and pushes only what is green. Never by force.
 - `push.sh` also asks the fork's 0.0.25 (`next.sh`), which refuses what 0.0.23 lets through: `for b in all { let x = b; x.zeroize() }` wipes a copy, and the secret stays; so does a `match` or `if .. is` over a value that is borrowed or used later. Write `for b in mut all { b.zeroize() }`, or `match move ..`. `let x = all[0]; x.zeroize()` is wrong too; no compiler says so, `next.sh` looks for it as text. `next.known` names the functions known on the day this began; take yours out as you mend it, and add none.
-- Landed: `push.sh` runs no slow test, so whoever has pushed under `blood/` runs `slow.sh <a workspace of its own>` on what is on main then (four minutes on 4 idle cores), and says within the hour what it said: "slow: 11 tests, 0 failed", or which failed. A red one is mended or reported before anything else of yours.
+- Landed: `push.sh` runs no slow test, so whoever has pushed under `blood/` runs `slow.sh <a workspace of its own>` on what is on main then (seven minutes on 4 idle cores; one after another, so that a pass is a pass), and says within the hour what it said: "slow: 11 tests, 0 failed", or which failed. A red one is mended or reported before anything else of yours.
 
 ## The window
 

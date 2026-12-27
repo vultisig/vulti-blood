@@ -1,0 +1,88 @@
+// **The seam for words and steps that differ by system.** The screens are written in the released Mac app's English. `Words` asks `Os.says` for each text, so
+// that a screen names no other system's settings, keys or lock: what the released app of that system says instead, which has its translations too, stands in
+// `ROWS`, one row for each text that names something of the Mac's. A new such text needs a row, or `names.py` and the sweep of the screens fail.
+// What a system has not at all is not a matter of words: its screen asks `Os.phone`, `Os.agent` and the like, and leaves it out.
+namespace app.os
+
+@derive(Copy, Eq, Show) pub enum Os { Mac, Ios, Android, Linux, Windows }
+
+pub fn Os.apple(o: Os) -> bool { o == .Mac || o == .Ios }
+pub fn Os.phone(o: Os) -> bool { o == .Ios || o == .Android }
+/// Browsers take the app's own extension, and other accounts of the computer have the app too.
+pub fn Os.computer(o: Os) -> bool { !o.phone() }
+/// The SSH agent, and a key made in this device's hardware for it.
+pub fn Os.agent(o: Os) -> bool { o == .Mac }
+
+/// The text is not shown there: its screen leaves it out.
+const NONE: str = "-"
+/// It is the same as on a Mac.
+const SAME: str = "="
+
+const ANDROID_FILL: str = "Choose Vulti as your autofill service in Settings. In Chrome, also allow another service."
+const BROWSERS: str = "Add the Vulti extension in Chrome, Edge, Brave or Firefox. Its button sits in the toolbar."
+const NO_CAMERA: str = "Vulti is not allowed to use the camera. Turn on Camera in Settings."
+const SCAN_BY_PHONE: str = "Scan it with your phone's Camera app, then choose Vulti."
+const UNSYNCED: str = "{0} passwords saved on this phone haven't synced yet. Open Vulti near your other devices to sync them."
+const UNSYNCED_PC: str = "{0} passwords saved on this computer haven't synced yet. Open Vulti near your other devices to sync them."
+const KEY_HERE: str = "The key is in this device and never leaves it."
+const DELETES: str = "Deletes it from all your devices, and the key from this device. Nothing signs with it again."
+const KEY_STAYS: str = "The SSH key was not deleted from this device."
+const UNWRITTEN: str = "This device's keys can't be written now. Try again."
+const TAP_SHARE: str = "To add someone, tap Show share code. They scan it with their device."
+
+/// The Mac's text; then iOS's, Android's, Linux's and Windows's.
+pub const ROWS: [(str, [str; 4]); 36] = [
+    // How the person is checked: as a name in a sentence, then under a picture. On Android the released app has whole sentences.
+    ("Touch ID", ["Face ID", "Fingerprint", "Password", "Windows Hello"])
+    ("To unlock, scan your other device's code, then {0}.", [SAME, "To unlock, scan your other device's code, then your fingerprint.", SAME, SAME])
+    ("Unlock, type your vault name, then {0}. A code appears.", [SAME, "Unlock, type your vault name, then your fingerprint. A code appears.", SAME, SAME])
+    ("Get finds a login without unlocking, with just {0}.", [SAME, "Get finds a login without unlocking, with just your fingerprint.", SAME, SAME])
+    // The panel over another app, which Apple's systems alone have.
+    ("Sign in with Touch ID", [NONE, NONE, NONE, NONE])
+    ("You sign in to {0} with Touch ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", ["You sign in to {0} with Face ID, no password. The passkey joins your vault at its next unlock and works on your other devices then.", NONE, NONE, NONE])
+    // Filling in.
+    ("System Settings › General › AutoFill & Passwords", ["Settings › General › AutoFill & Passwords", NONE, NONE, NONE])
+    ("Turn on Vulti in {0}. Once per device.", [SAME, ANDROID_FILL, NONE, NONE])
+    ("Turn on Vulti in {0}.", [SAME, ANDROID_FILL, NONE, NONE])
+    ("Safari and apps", [SAME, "AutoFill", NONE, NONE])
+    ("Safari extension", [NONE, NONE, NONE, NONE])
+    ("On. Click Vulti in Safari's toolbar on a login page.", [NONE, NONE, NONE, NONE])
+    ("Get, Search and Save from Safari's toolbar. Nothing to download.", [NONE, NONE, NONE, NONE])
+    ("Open Safari's settings, Extensions.", [NONE, NONE, NONE, NONE])
+    ("Open Safari Settings", [NONE, NONE, NONE, NONE])
+    ("Allow it on every website: Edit Websites, then Allow for Other Websites. Otherwise Safari asks on each site.", [NONE, NONE, NONE, NONE])
+    ("Optional: in Safari, choose View, Customize Toolbar to put Vulti where you want it.", [NONE, NONE, NONE, NONE])
+    ("Chrome, Edge, Brave, Arc and Firefox", [NONE, NONE, "Chrome, Edge, Brave and Firefox", "Chrome, Edge, Brave and Firefox"])
+    ("Add the Vulti extension from this Mac, nothing to download. Each fill asks for {0}.", [NONE, NONE, "Add the Vulti extension. Each fill asks for {0}.", "Add the Vulti extension. Each fill asks for {0}."])
+    ("In Settings, AutoFill, click your browser for its steps: nothing to download. Its button sits in the toolbar.", [NONE, NONE, BROWSERS, BROWSERS])
+    ("In Passwords, choose Export to app, then Vulti. No file needed.", [SAME, NONE, NONE, NONE])
+    ("Or import a CSV export, then delete the file.", [SAME, "Import a CSV export, then delete the file.", "Import a CSV export, then delete the file.", "Import a CSV export, then delete the file."])
+    ("To add someone, click Show share code. They scan it with their device. Or share with another account here in Settings.", [TAP_SHARE, TAP_SHARE, SAME, SAME])
+    // The camera.
+    ("Vulti is not allowed to use the camera. Allow it in System Settings, then open this again.", [NO_CAMERA, NO_CAMERA, NO_CAMERA, NO_CAMERA])
+    ("That's a passkey sign-in code. Scan it with your iPhone's Camera app, then choose Vulti.", ["That's a passkey sign-in code. Scan it with the Camera app, then choose Vulti.", "That's a passkey sign-in code: scan it here, in the camera app.", SCAN_BY_PHONE, SCAN_BY_PHONE])
+    // This device.
+    ("Not in your vault on this Mac yet.", ["Not in your vault on this phone yet.", "Not in your vault on this phone yet.", "Not in your vault on this computer yet.", "Not in your vault on this computer yet."])
+    ("{0} passwords saved on this Mac haven't synced yet. Open Vulti near your other devices to sync them.", [UNSYNCED, UNSYNCED, UNSYNCED_PC, UNSYNCED_PC])
+    ("Other accounts on this computer", [NONE, NONE, SAME, SAME])
+    ("For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, DeepSeek) cannot run it; their models can, through a tool like these. No tool gives the agent a password: the Vulti extension fills them in on each site, where an agent that reads the page can see them. Every new password waits under pending saves until the agent says the site took it.", [NONE, NONE, "", ""])
+    // A file that is thrown away: a phone has no trash.
+    ("Move CSV to Trash", ["Delete CSV", "Delete CSV", SAME, SAME])
+    ("Moved to the Trash", ["Deleted", "Deleted", SAME, SAME])
+    ("Empty the Trash too.", ["", "", SAME, SAME])
+    // Keys. The two texts that are the app's own have no translation, on a Mac or elsewhere.
+    ("The key is in this Mac and never leaves it. Touch ID each time ssh or git uses it.", [KEY_HERE, KEY_HERE, KEY_HERE, KEY_HERE])
+    ("Deletes it from all your devices, and the key from this Mac. Nothing signs with it again.", [DELETES, DELETES, DELETES, DELETES])
+    ("The keychain did not delete the SSH key from this Mac.", [KEY_STAYS, KEY_STAYS, KEY_STAYS, KEY_STAYS])
+    ("This device's keychain can't be written now. Unlock it and try again.", [SAME, UNWRITTEN, UNWRITTEN, UNWRITTEN])
+]
+
+/// `en` as the app of this system says it, in English still.
+pub fn Os.says(o: Os, en: str) -> str {
+    let at: u64 = match o { .Mac => return en.clone(), .Ios => 0, .Android => 1, .Linux => 2, .Windows => 3 }
+    for r in ROWS { if r.0 == en { return if r.1[at] == SAME || r.1[at] == NONE { en.clone() } else { r.1[at].clone() } } }
+    en.clone()
+}
+
+/// Keys as they are named on this system, in a text that is translated already: the browsers' shortcut is the only one the screens name.
+pub fn Os.keys(o: Os, text: str) -> str { if !o.apple() && text.contains("⌘⇧L") { text.replace("⌘⇧L", "Ctrl+Shift+L") } else { text.clone() } }

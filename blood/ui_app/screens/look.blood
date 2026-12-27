@@ -216,22 +216,14 @@ pub fn rule<Msg>(mut v: ui.View<Msg>, key: str, c: Ink) {
     v.decorative()
 }
 
-/// The seconds left as a ring, red for the last five (`CountdownRing`).
-pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, said: str, c: Ink) {
-    v.stack("ring", ui.Box.fixed(30.0, 30.0)) { mut v =>
-        v.canvas_static("arc", ui.Size { w: 30.0, h: 30.0 }) { mut g =>
-            let at = ui.canvas.Pt.new(15.0, 15.0)
-            let up: f32 = -1.5707964
-            let turn: f32 = 6.2831855
-            g.arc(at, 13.0, up, up + turn, ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(c.line) })
-            let ink = if left <= 5 { c.error } else { c.primary }
-            g.arc(at, 13.0, up, up + turn * left.to_f32() / std.num.max(period, 1).to_f32(), ui.canvas.StrokeStyle { width: 3.0, ..ui.canvas.StrokeStyle.plain(ink) })
-        }
-        v.row("in", ui.Box { h: .Fill, align: .Center, justify: .Center }) { mut v =>
-            v.decorative()
-            say(mut v, "left", "$left", 10.0, ui.FACE_TABULAR_MONO, c.soft)
-        }
-    }
+/// Whether what has `left` seconds ends as this device's clock comes to a multiple of `period`.
+pub fn by_clock(left: u32, period: u32, now: u64) -> bool { period != 0 && (now + left.to_u64()) % period.to_u64() == 0 }
+
+/// The seconds left as a ring, red for the last five (`CountdownRing`). macOS runs it by its own clock, so that no picture of the
+/// window is made each second; `now`, in Unix seconds, says whether that clock is what is counted: a code's time ends at a
+/// multiple of its period. What ends at another time is drawn here each second.
+pub fn ring<Msg>(mut v: ui.View<Msg>, left: u32, period: u32, now: u64, said: str, c: Ink) {
+    v.countdown("ring", ui.Countdown { left, period, ink: c.primary, late: c.error, track: c.line, text: c.soft, by_clock: by_clock(left, period, now) })
     v.describe(0, said)
     v.describe_role(.Label)
 }

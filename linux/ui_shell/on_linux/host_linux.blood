@@ -1,0 +1,185 @@
+// What the app asks of the system, answered by the Linux desktop. In the Linux app's workspace alone (../workspace.sh), beside the app's own stand-in
+// `app.host.Desk`, which still answers what is not here: it is named where that is so.
+namespace app.host_linux
+
+/// This app's own names on Linux, apart from the released app's (vulti, /opt/vulti, org.vulti.desktop.verify) as on the Mac (app.own_name).
+pub const ENTRY: str = "vulti-blood"
+pub const ACTION: str = "org.vulti.blood.desktop.verify"
+pub const RING: str = "vulti-blood"
+
+struct Out { n: u64, answer: ui_shell.jobs.Answer }
+/// What waits for an answer. `left`: nobody wants it any more, and it is wiped when it comes.
+pub struct Desk { last: u64 = 0, came: Vec<Out> = [], left: Vec<u64> = [] }
+
+/// What is asked, and by which number.
+pub struct Asked { n: u64, job: ui_shell.jobs.Job }
+/// What a thread for them is given. There are a few: a dialog may keep one for as long as it stands open.
+pub struct Hand { line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, bell: Option<ui_shell.bell.Bell>, root: str, data: str, buses: linux_shell.ask.Buses }
+pub const HANDS: u64 = 3
+
+/// Where things lie. `own`: the app's folder. `res`: the program's resources (words, symbols, the extension); "" outside an installation.
+pub struct Places { own: str, res: str, home: str, data: str, buses: linux_shell.ask.Buses }
+
+pub fn places() -> Places needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let data = std.sys.Env.var("XDG_DATA_HOME") ?? ""
+    // The XDG rules: what is no whole path is as if it were not there.
+    if !data.starts_with("/") { data = "$home/.local/share" }
+    let own = try { std.os.self_path()? } catch { _ => "" }
+    let res = "${std.path.parent(std.path.parent(own) ?? "") ?? ""}/share/vulti-blood"
+    let there = try { std.sys.Fs.exists("$res/words")? } catch { _ => false }
+    Places { own: "$data/$ENTRY", res: if there { res } else { std.sys.Env.var("VULTI_RESOURCES") ?? "" }, home, data, buses: linux_shell.ask.buses() }
+}
+
+/// Seconds east of UTC here at that moment.
+pub fn offset(at: i64) -> i64 needs { std.sys.Clock } { try { std.sys.Clock.zone_offset(std.time.Timestamp { ns: at * 1000000000 })? } catch { _ => 0 } }
+fn yes(b: bool) -> app.host.Said { if b { .Yes } else { .No } }
+
+/// Nobody waits for this thread. What it leaves behind is a few bytes, until the app ends.
+pub fn on_its_own(move t: std.sys.Thread<()>) { match move std.hot.try_box_new_shared<std.sys.Thread<()>>(move t) { .Ok(_) => (), .Err(back) => std.sys.Thread.join(move back) } }
+
+/// The toolkit's Linux host starts the desktop's opener (system_linux.inc): links of three kinds and whole paths, nothing else.
+pub shareable extern service Opener { priv fn open_with(what: [u8]) -> u64 = "blood_linux_open_with_desktop" }
+fn opened(what: str) -> bool needs { Opener } { Opener.open_with(std.bytes.of_str(what)) == 1 }
+
+pub layer Linux(line: std.sync.Shared<std.sync.Channel<Asked>>, desk: std.sync.Shared<std.sync.Mutex<Desk>>, move at: Places, table: std.sync.Shared<std.sync.Mutex<app.host.Table>>, shown: std.sync.Shared<std.sync.Mutex<u32>>): app.host.Host needs { std.sys.Fs, std.os.Libc, std.sys.Env, std.sys.Clock, std.sys.Net, Opener } {
+    fn start(move job: ui_shell.jobs.Job) -> u64 {
+        let n = std.sync.Shared.with_mutex<Desk, u64>(desk, |mut d: Desk| -> u64 { d.last += 1; d.last })
+        let one: Option<Asked> = .Some(Asked { n, job: move job })
+        let went = false
+        line.with({ c => if move std.mem.replace(mut one, .None) is .Some(x) { match move c.try_send(move x) { .Ok(_) => went = true, .Err(_) => () } } })
+        if went { n } else { 0 }
+    }
+    fn answer(ticket: u64) -> Option<ui_shell.jobs.Answer> { taken(desk, ticket) }
+    fn leave(ticket: u64) {
+        if move taken(desk, ticket) is .Some(a) { app.host.plain(move a); return }
+        std.sync.Shared.with_mutex<Desk, ()>(desk, |mut d: Desk| d.left.push(ticket))
+    }
+    fn end(move a: ui_shell.jobs.Answer) { app.host.plain(move a) }
+    fn now(ask: app.host.Now) -> app.host.Said {
+        match ask {
+            .Site { url } => yes((url.lower().starts_with("https://") || url.lower().starts_with("http://")) && opened(url))
+            .Mail { url } => yes(url.lower().starts_with("mailto:") && opened(url))
+            .Finder { path } => yes(path.starts_with("/") && opened(std.path.parent(path) ?? "/"))
+            .Device => { let n = try { std.sys.Fs.read_text("/proc/sys/kernel/hostname")?.trim().clone() } catch { _ => "" }; let c = n[0..n.find(".") ?? n.len()].clone(); .Text { text: if c.is_empty() { "PC" } else { c } } }
+            .Person => .Text { text: std.sys.Env.var("USER") ?? "" }
+            .Tongue => .Text { text: "${at.res}\n${tongues()}" }
+            // The app's own way with them, in each of its languages (app.words): nothing of the system's is as good without its locales installed.
+            .Ago { .. } | .Day { .. } | .DayAndTime { .. } | .Number { .. } => .No
+            .Time { at: t } => { let s = t + offset(t); let two = "${s / 60 % 60 + 100}"; .Text { text: "${s / 3600 % 24}:${two[1..]}" } }
+            .When { at: t, now } => { let d = (now + offset(now)) / 86400 - (t + offset(t)) / 86400; if d == 0 { .Text { text: "today" } } else if d == 1 { .Text { text: "yesterday" } } else { .No } }
+            .Size { bytes } => .Text { text: size(bytes) }
+            .Version => { let v = try { std.sys.Fs.read_text("${at.res}/version")?.trim().clone() } catch { _ => "" }; if v.is_empty() { .No } else { .Text { text: v } } }
+            .Exchange | .CameraSettings | .SafariSettings { .. } | .Phone { .. } | .PhonePhoto | .OpenAtLogin { .. } | .CameraSees { .. } | .CameraView { .. } => .No
+            .Remind { oldest, now, body } => { app.remind_linux.keep(at.own, oldest, body); app.remind_linux.look(at.own, at.buses, shown, now); .Yes }
+            // Files in the app's own folder: nothing secret, and a link in it is not followed out of it.
+            .Flag { .. } | .SetFlag { .. } | .Kept { .. } | .Keep { .. } | .Item { .. } | .SetItem { .. } | .Boot | .LookCopy { .. } | .LookGone | .InstallExtension | .Has { .. } | .SiteIn { .. } =>
+                provide { app.host.Desk(at.own.clone(), table) } { app.host.Host.now(ask) }
+        }
+    }
+}
+
+fn taken(desk: std.sync.Shared<std.sync.Mutex<Desk>>, n: u64) -> Option<ui_shell.jobs.Answer> {
+    std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+        for i in 0..d.came.len() { if d.came[i].n == n { return try { let Out { answer, .. } = d.came.remove(i)?; .Some(move answer) } catch { _ => .None } } }
+        .None
+    })
+}
+
+/// The person's languages, best first, a line for each: LANGUAGE's list, else the one of the messages. "C" and "POSIX" are none.
+fn tongues() -> str needs { std.sys.Env } {
+    let one = (std.sys.Env.var("LC_ALL") ?? "")
+    if one.is_empty() { one = (std.sys.Env.var("LC_MESSAGES") ?? "") }
+    if one.is_empty() { one = (std.sys.Env.var("LANG") ?? "") }
+    let plain = one[0..one.find(".") ?? one.len()].clone()
+    if plain == "C" || plain == "POSIX" { return "" }
+    let list = (std.sys.Env.var("LANGUAGE") ?? "")
+    if list.is_empty() { plain } else { list.replace(":", "\n") }
+}
+
+/// As the desktop's file windows write it: thousands, not 1,024.
+pub fn size(n: u64) -> str {
+    if n < 1000 { return "$n bytes" }
+    let (x, unit): (u64, str) = if n < 1_000_000 { (n / 100, "KB") } else if n < 1_000_000_000 { (n / 100_000, "MB") } else { (n / 100_000_000, "GB") }
+    if x >= 100 || x % 10 == 0 { "${x / 10} $unit" } else { "${x / 10}.${x % 10} $unit" }
+}
+
+// ------------------------------------------------------------------ what waits, each on a thread of its own
+
+/// Until there will be no more.
+pub fn work(move h: Hand) needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let Hand { line, desk, bell, root, data, buses } = move h
+    loop {
+        let next: Option<Asked> = .None
+        line.with({ c => next = match move try c.recv() { .Ok(x) => .Some(move x), .Err(_) => .None } })
+        let .Some(asked) = move next else { break }
+        let Asked { n, job } = move asked
+        let a = done(move job, root, data, buses)
+        let late = std.sync.Shared.with_mutex<Desk, Option<ui_shell.jobs.Answer>>(desk, |mut d: Desk| -> Option<ui_shell.jobs.Answer> {
+            if d.left.contains(n) { d.left.retain { x => x != n }; return .Some(std.mem.replace(mut a, .Failed)) }
+            d.came.push(Out { n, answer: std.mem.replace(mut a, .Failed) })
+            .None
+        })
+        if move late is .Some(x) { app.host.plain(move x) }
+        ui_shell.bell.ring(bell)
+    }
+    let_go(move line, move desk)
+}
+pub fn let_go(move line: std.sync.Shared<std.sync.Channel<Asked>>, move desk: std.sync.Shared<std.sync.Mutex<Desk>>) {
+    std.sync.Shared.release_with<std.sync.Channel<Asked>>(move line, |move c| std.sync.Channel.release(move c))
+    std.sync.Shared.release_mutex<Desk>(move desk)
+}
+
+fn picked(at: linux_shell.ask.Buses, ask: ui_shell.panel.Ask) -> Result<Vec<str>, bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let title: str = if ask.message.is_empty() { "Vulti" } else { ask.message.clone() }
+    let said = match ask.kind {
+        .Image => linux_shell.portal.open(at, "", title, ask.many, false, [("PNG, JPEG", ["*.png", "*.jpg", "*.jpeg"])])
+        .Csv => linux_shell.portal.open(at, "", title, ask.many, false, [("CSV", ["*.csv", "*.txt"])])
+        _ => linux_shell.portal.open(at, "", title, ask.many, ask.kind == .Folder, [])
+    }
+    match move said { .Paths { all } => .Ok(all), .Cancelled => .Err(true), .Nobody => .Err(false) }
+}
+
+fn done(move job: ui_shell.jobs.Job, root: str, data: str, at: linux_shell.ask.Buses) -> ui_shell.jobs.Answer needs { std.sys.Fs, std.os.Libc, std.sys.Net, std.sys.Clock } {
+    match move job {
+        .Open { ask, most } => match move picked(at, ask) {
+            .Err(closed) => if closed { .Cancelled } else { .Failed }
+            .Ok(all) => {
+                let path = all[0].clone()
+                match app.device.given_there(path) {
+                    .File { size } => if size > most { .TooLarge { path } } else { match move app.device.given_whole(path, most) { .Some(bytes) => .File { path, bytes: move bytes }, .None => .Failed } }
+                    _ => .Failed
+                }
+            }
+        }
+        .Folder { ask } => match move picked(at, ask) { .Err(closed) => if closed { .Cancelled } else { .Failed }, .Ok(all) => .Folder { path: all[0].clone(), bookmark: std.bytes.of_str(all[0]) } }
+        .Save { name, bytes } => {
+            let b = move bytes
+            defer b.zeroize()
+            match move linux_shell.portal.save(at, "", "Vulti", name) {
+                .Paths { all } => if try { std.os.save_atomic(all[0], b)?; true } catch { _ => false } { .Saved { path: all[0].clone() } } else { .Failed }
+                .Cancelled => .Cancelled
+                .Nobody => .Failed
+            }
+        }
+        .Trash { path } => if app.trash_linux.put(data, path) { .Yes } else { .No }
+        .Where { bookmark } => { let p: str = std.text.from_utf8_slice(bookmark) ?? ""; if app.device.given_there(p) is .Folder { .. } { .Text { text: p } } else { .No } }
+        .AskToNotify => .Yes
+        // STAND-INS still, of `app.host.Desk`: codes and pixels of a PNG alone; no other picture, no PDF, no camera, no page of the web.
+        .Code { image } => app.host.by_itself(root, .Code { image: move image })
+        .Pixels { image, side } => app.host.by_itself(root, .Pixels { image: move image, side })
+        .Photo { image, most } => app.host.by_itself(root, .Photo { image: move image, most })
+        .Read { image, barcodes } => app.host.by_itself(root, .Read { image: move image, barcodes })
+        .Page { pdf, side } => app.host.by_itself(root, .Page { pdf: move pdf, side })
+        .Png { pixels } => app.host.by_itself(root, .Png { pixels: move pixels })
+        .Jpeg { pixels } => app.host.by_itself(root, .Jpeg { pixels: move pixels })
+        .Write { bookmark, name, bytes } => app.host.by_itself(root, .Write { bookmark: move bookmark, name, bytes: move bytes })
+        .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } => .Failed
+        // Not on Linux: the system's AutoFill and its list, Safari, a photo library, Touch ID (`Keys.person` asks polkit), a share menu.
+        .List { passkeys, logins } => { app.host.spent(.List { passkeys: move passkeys, logins: move logins }); .Failed }
+        // Apple's own way for logins from app to app.
+        .Exchange { token } => { let b = move token; b.zeroize(); .Failed }
+        .Share { what, at: _ } => { what.wipe(); .Failed }
+        .ListAdd { .. } | .ListPick { .. } | .ListClear | .SafariOn { .. } | .AutofillSettings | .Photos { .. } | .Touch { .. } => .Failed
+    }
+}

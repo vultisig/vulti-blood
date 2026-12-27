@@ -1,0 +1,54 @@
+/// Against a real dbus-daemon, which bus.sh starts and names in DBUS_SESSION_BUS_ADDRESS; without one, only the address is tested.
+namespace dbus.bus_tests
+
+test "an address names its sockets, in their order" {
+    let s = dbus.bus.sockets("unix:path=/tmp/a%20b,guid=12;tcp:host=x;unix:guid=1,path=/run/b")
+    assert s.len() == 2 && s[0] == "/tmp/a b" && s[1] == "/run/b"
+    for bad in ["", "unix:", "unix:path=", "unix:path=rel", "unix:path=/a%2", "unix:path=/a%zz", "unix:path=/a%00b"] { assert dbus.bus.sockets(bad).is_empty() }
+}
+
+fn there() -> Option<dbus.bus.Bus> needs { std.sys.Env, std.os.Libc, std.sys.Net, std.sys.Clock } {
+    if std.sys.Env.var("DBUS_TEST").is_none() { return .None }
+    match move try dbus.bus.open(dbus.bus.session_address()) { .Ok(b) => .Some(move b), .Err(_) => .None }
+}
+fn to_bus(member: str, move body: Vec<dbus.wire.Value>) -> dbus.wire.Message { dbus.wire.Message { path: "/org/freedesktop/DBus", interface: "org.freedesktop.DBus", to: "org.freedesktop.DBus", member: member.clone(), body: move body } }
+
+fn text_at(m: dbus.wire.Message) -> str { if m.at(0) is .Some(v) { v.text() } else { "" } }
+fn error_of(mut b: dbus.bus.Bus, to: str) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock } { match move try b.call(to_bus("GetNameOwner", [dbus.wire.text(to)]), 5000) { .Err(f) => f.name(), .Ok(_) => "" } }
+
+/// What went wrong, or "".
+fn run(mut b: dbus.bus.Bus, mut c: dbus.bus.Bus) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { dbus.bus.Fault } {
+    if !b.name.starts_with(":") || b.name == c.name { return "names" }
+    if text_at(b.call(to_bus("GetNameOwner", [dbus.wire.text("org.freedesktop.DBus")]), 2000)?) != "org.freedesktop.DBus" { return "a call" }
+    if error_of(mut b, "no.such.name") != "org.freedesktop.DBus.Error.NameHasNoOwner" { return "an error" }
+    b.listen("type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='org.vulti.test'")?
+    let _ = c.call(to_bus("RequestName", [dbus.wire.text("org.vulti.test"), .U32 { v: 0 }]), 2000)?
+    let .Some(heard) = b.next(2000)? else { return "a signal" }
+    if heard.member != "NameOwnerChanged" || text_at(heard) != "org.vulti.test" { return "which signal" }
+    if (b.next(50)?).is_some() { return "one signal" }
+    // `c` is there and does not look: its caller does not wait for ever.
+    let began = std.sys.Clock.now()
+    let late = match move try b.call(dbus.wire.Message { path: "/", interface: "x.y", member: "Z", to: "org.vulti.test" }, 200) { .Err(f) => f is .Late, .Ok(_) => false }
+    let took = std.sys.Clock.now() - began
+    if !late || took < 190_000_000 || took > 2_000_000_000 { return "late" }
+    // Once it looks it says that there is nothing here; an answer that comes too late is dropped.
+    if (c.next(100)?).is_some() || (b.next(100)?).is_some() { return "nothing kept" }
+    let big: str = "x"
+    for _ in 0..17 { let twice = "$big$big"; big = twice }
+    if error_of(mut b, big).is_empty() { return "a large message" }
+    if text_at(b.call(to_bus("GetNameOwner", [dbus.wire.text("org.vulti.test")]), 2000)?) != c.name { return "after it" }
+    ""
+}
+
+test "a real bus: names, a call, an error, a signal, nobody answering, a large message" {
+    provide { std.sys.Host, std.os.Libc } {
+        if std.sys.Env.var("DBUS_TEST").is_none() { return }
+        let .Some(b) = move there() else { assert false; return }
+        let .Some(c) = move there() else { b.close(); assert false; return }
+        let said = match move try run(mut b, mut c) { .Ok(s) => s, .Err(_) => "the bus went away" }
+        b.close()
+        c.close()
+        if !said.is_empty() { let _ = try std.sys.Stdio.write_out("failed at: $said\n") }
+        assert said.is_empty()
+    }
+}

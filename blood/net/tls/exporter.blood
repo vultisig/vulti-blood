@@ -1,0 +1,36 @@
+/// VULTI: TLS 1.3's exporter (RFC 8446 section 7.5; RFC 5705): bytes that both ends of a session can make and nobody else, bound to it.
+/// Not from upstream. iroh logs in to its relays with it. The early exporter, of 0-RTT, is not here.
+namespace tls
+
+/// exporter_master_secret = Derive-Secret(Master Secret, "exp master", ClientHello..server Finished), into the first bytes of `out`.
+/// `ks` is at the Master Secret, and `transcript` ends with the server's Finished.
+priv fn exporter_master(ks: KeySchedule, transcript: Sha2, mut out: [u8; 48]) requires ks.hash == transcript.alg() && ks.hash.len() <= 48 {
+    let n = ks.hash.len()
+    let digest: [u8; 64] = [0; 64]
+    defer zeroize_bytes(mut digest)
+    transcript.finish_into(mut digest[0..n])
+    ks.derive("exp master", digest[0..n], mut out[0..n])
+}
+
+/// TLS-Exporter(label, context, out.len) = HKDF-Expand-Label(Derive-Secret(exporter_master_secret, label, ""), "exporter",
+/// Hash(context), out.len).
+priv fn exported(hash: HashAlg, master: [u8], label: str, context: [u8], mut out: [u8])
+    requires hash.len() <= 48 && master.len == hash.len() && label.len >= 1 && label.len <= 249 && out.len <= 255 * hash.len() {
+    let n = hash.len()
+    let digest: [u8; 64] = [0; 64]
+    let secret: [u8; 48] = [0; 48]
+    defer zeroize_bytes(mut secret)
+    hash_into(hash, "", mut digest[0..n])
+    derive_secret(hash, master, label, digest[0..n], mut secret[0..n])
+    hash_into(hash, context, mut digest[0..n])
+    hkdf_expand_label(hash, secret[0..n], "exporter", digest[0..n], mut out)
+}
+
+/// Fills `out` with this session's exported bytes for `label` and `context`. An empty context is the same as none (section 7.5).
+/// The caller wipes `out`. False, and `out` as it was, if the session has failed or was ended: its secrets are gone.
+pub fn Session.export(s: Session, label: str, context: [u8], mut out: [u8]) -> bool requires label.len >= 1 && label.len <= 249 && out.len <= 8160 {
+    if hs_dead(s.state) { return false }
+    let hash = s.state.suite.hash()
+    exported(hash, s.state.exporter[0..hash.len()], label, context, mut out)
+    true
+}

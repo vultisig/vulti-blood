@@ -1,0 +1,85 @@
+// DEMO (web-demo), STAND-IN: the folder that the accounts of one Mac share (`ui_shell.shared.Folder`), in the page's memory: who writes a file owns it, and any
+// account reads it. The laptop is account 501; a second account of it (the page's "Second account") is 502. A phone has none.
+namespace app.web
+
+pub struct Common { files: Vec<(str, u32, Vec<u8>)> = [] }
+
+pub layer Together(common: std.sync.Shared<std.sync.Mutex<Common>>, mine: u32): ui_shell.shared.Folder {
+    fn me() -> u32 { mine }
+    fn name_of(account: u32) -> Option<str> { match account { 501u32 => .Some("Ada"), 502u32 => .Some("Ben"), _ => .None } }
+    fn read(path: str, most: u64) -> Option<ui_shell.shared.Owned> { common.with_mutex { mut c => let out: Option<ui_shell.shared.Owned> = .None; for f in c.files { if f.0 == path && f.2.len() <= most { out = .Some(ui_shell.shared.Owned { owner: f.1, bytes: f.2.clone() }) } }; out } }
+    fn owner(path: str, most: u64) -> Option<u32> { common.with_mutex { mut c => let out: Option<u32> = .None; for f in c.files { if f.0 == path && f.2.len() <= most { out = .Some(f.1) } }; out } }
+    fn names(path: str) -> Vec<str> {
+        common.with_mutex { mut c =>
+            let out: Vec<str> = []
+            let at = if path.is_empty() { "" } else { "$path/" }
+            for f in c.files { if f.0.starts_with(at) { let rest = f.0[at.len()..].clone(); let n = rest[0..rest.find("/") ?? rest.len()].clone(); if !out.contains(n) { out.push(n) } } }
+            out.sort()
+            out
+        }
+    }
+    fn write(path: str, bytes: [u8]) -> bool {
+        common.with_mutex { mut c =>
+            c.files.retain { f => f.0 != path }
+            c.files.push((path.clone(), mine, bytes.to_vec()))
+            true
+        }
+    }
+    // Its own, or in a folder it may write in, as `sticky` folders are not used there.
+    fn remove(path: str) -> bool { common.with_mutex { mut c => c.files.retain { f => f.0 != path }; true } }
+    fn remove_folder(_path: str) -> bool { true }
+}
+
+/// The device's disk, with that folder when it is an account of the laptop: `app.accounts.Beside` for one who may have none.
+pub layer Disks(common: std.sync.Shared<std.sync.Mutex<Common>>, account: u32): app.device.Disk needs { app.device.Disk } {
+    fn read(name: str) -> Option<Vec<u8>> { app.device.Disk.read(name) }
+    fn write(name: str, bytes: [u8]) -> bool { app.device.Disk.write(name, bytes) }
+    fn soon(name: str, bytes: [u8]) -> Option<bool> { app.device.Disk.soon(name, bytes) }
+    fn settled(folder: str) -> bool { app.device.Disk.settled(folder) }
+    fn remove(name: str) { app.device.Disk.remove(name) }
+    fn names(folder: str) -> Vec<str> { app.device.Disk.names(folder) }
+    fn changed(name: str) -> u64 { app.device.Disk.changed(name) }
+    fn alone(name: str, f: || -> ()) { app.device.Disk.alone(name, f) }
+    fn one_time(names: [str]) { app.device.Disk.one_time(names) }
+    fn given(path: str) -> app.device.Given { app.device.Disk.given(path) }
+    fn given_bytes(path: str, most: u64) -> Option<Vec<u8>> { app.device.Disk.given_bytes(path, most) }
+    fn package(path: str) -> Option<bool> { app.device.Disk.package(path) }
+    fn others(asked: app.accounts.Ask) -> app.accounts.Told { if account == 0 { .Nothing } else { provide { Together(common, account) } { app.accounts.ask(asked) } } }
+}
+
+/// STAND-IN for a bot's computer (`vulti-agent`, a program with a network of its own): the member with the device name `name` is made a bot in the open
+/// vault of `dev`, as its program says of itself when it joins; and it asks for logins in its own words, laid before the app where a session's message
+/// comes in. What it is given, the app sends to that member as to any. The answer: 0 no such member, or the vault is locked; 1 made a bot; 2 asked.
+@export("vd_bot")
+pub fn vd_bot(w: u64, dev: u32, name: [u8], change: u32, reason: [u8], id: [u8]) -> u32 {
+    on_world(w, 0u32) { mut x =>
+        if dev.to_u64() >= x.devs.len() { return 0 }
+        let d = dev.to_u64()
+        if !x.devs[d].s.open.there() { return 0 }
+        let who = std.text.from_utf8_lossy(name)
+        let r = app.shares.state(x.devs[d].s.open)
+        let member = ""
+        let bot = false
+        for m in r.members { if m.name == who { member = m.id.clone(); bot = m.agent } }
+        if member.is_empty() { return 0 }
+        let now = x.devs[d].s.now
+        if !bot {
+            for i in 0..r.members.len() { if r.members[i].id == member { r.members[i].agent = true; r.members[i].ask = true } }
+            let e = try { app.shares.record(r, now)? } catch { _ => return 0 }
+            x.devs[d].s.change_one(e, .Nothing)
+            return 1
+        }
+        let k = app.system.bot_now(x.devs[d].s, member) ?? { return 0 }
+        let ids = ""
+        for l in k.logins { ids.push("${if ids.is_empty() { "" } else { "," }}\"${l.id}\"") }
+        let b = std.bytes.Bytes.new()
+        b.push_str("{\"t\":\"login_ask\",\"id\":\"${std.text.from_utf8_lossy(id)}\",\"purpose\":\"${if change != 0 { "change" } else { "use" }}\",\"logins\":[$ids],\"reason\":")
+        std.json.push_str(mut b, std.text.from_utf8_lossy(reason))
+        b.push_str("}")
+        let way: u64 = 0
+        for run in x.devs[d].s.sharing.auto.runs { if run.member == member { way = run.way } }
+        let m = try { app.link.read(b.view_of())? } catch { _ => return 0 }
+        let _ = app.system.heard_bot(mut x.devs[d].s, way, member, m)
+        2
+    }
+}

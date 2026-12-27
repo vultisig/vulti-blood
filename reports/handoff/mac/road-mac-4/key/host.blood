@@ -1,0 +1,32 @@
+wait	locked	8
+press	Unlock
+wait	namefalse	3
+type	Vault name	blood test one
+press	Unlock
+wait	hosting	10
+savekey	/x/u2.png
+wait	unlocked	30
+expect	Linked to Test Mac Swift	10
+sleep	5
+expect	not saved	5
+press	Export emergency key
+expect	Needs both devices	3
+press	Export
+wait	showqr	15
+savekey	/x/u3.png
+wait	emergencypicture	45
+state
+press	picture 3
+expect	Check key	60
+savekey	/x/newkey.png
+press	Check key
+expect	Check your emergency key	5
+drop	/x/newkey.png
+expect	Emergency key checked	30
+press	Done
+wait	unlocked	5
+state
+sleep	4
+press	Lock
+wait	locked	5
+end

@@ -9,24 +9,18 @@ priv const HYBRID_SHARE: u64 = mlkem.EK_LEN + 32
 /// The server's: the ciphertext, then the u-coordinate.
 priv const HYBRID_ANSWER: u64 = mlkem.CT_LEN + 32
 
-/// ML-KEM's two seeds by the rule for every other private value here (`seed_bytes`), with the labels `mlkem768 d` and `mlkem768 z`;
-/// so the key is not kept while the server is waited for, but made again. The caller wipes `dk`.
-priv fn hybrid_keys(seed: [u8; 32], mut ek: [u8], mut dk: [u8]) requires ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
-    let d: [u8; 32] = [0; 32]
-    let z: [u8; 32] = [0; 32]
-    defer zeroize_bytes(mut d)
-    defer zeroize_bytes(mut z)
-    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 d", mut d)
-    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 z", mut z)
+/// `fresh` is ML-KEM's two seeds, d and then z: 64 random bytes of their own, as Go and iroh draw them, not of the handshake's `seed` as every
+/// other private value here is. They are kept while the server is waited for, not the key, which is made again. The caller wipes `dk`.
+priv fn hybrid_keys(fresh: [u8; 64], mut ek: [u8], mut dk: [u8]) requires ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
     // Its only fault is a wrong length.
-    mlkem.keygen_internal(d, z, mut ek, mut dk) catch { _ => { assert false } }
+    mlkem.keygen_internal(fresh[0..32], fresh[32..64], mut ek, mut dk) catch { _ => { assert false } }
 }
 
 /// Appends both entries of key_share: group, length, share, twice.
-priv fn hybrid_push_shares(seed: [u8; 32], mut out: std.bytes.Bytes) {
+priv fn hybrid_push_shares(seed: [u8; 32], fresh: [u8; 64], mut out: std.bytes.Bytes) {
     let ek: [u8; 1184] = [0; 1184]
     let dk: [u8; 2400] = [0; 2400]
-    hybrid_keys(seed, mut ek, mut dk)
+    hybrid_keys(fresh, mut ek, mut dk)
     zeroize_bytes(mut dk)
     let scalar: [u8; 32] = [0; 32]
     hs_private_into(seed, Group.X25519, .Client, mut scalar)
@@ -44,7 +38,7 @@ priv fn hybrid_push_shares(seed: [u8; 32], mut out: std.bytes.Bytes) {
 priv fn hs_shares_len(group: Group) -> u64 { group.share_len() + if group is .X25519Mlkem768 { 4 + 32 } else { 0 } }
 
 /// The secret: ML-KEM's, then X25519's. `both` is wiped if it fails.
-priv fn hybrid_shared(seed: [u8; 32], answer: [u8], mut both: [u8; 64]) fails { RuleBroken } {
+priv fn hybrid_shared(seed: [u8; 32], fresh: [u8; 64], answer: [u8], mut both: [u8; 64]) fails { RuleBroken } {
     if answer.len != HYBRID_ANSWER { fail RuleBroken { rule: .BadKeyShare } }
     let scalar: [u8; 32] = [0; 32]
     hs_private_into(seed, Group.X25519, .Client, mut scalar)
@@ -56,7 +50,7 @@ priv fn hybrid_shared(seed: [u8; 32], answer: [u8], mut both: [u8; 64]) fails { 
     } }
     let ek: [u8; 1184] = [0; 1184]
     let dk: [u8; 2400] = [0; 2400]
-    hybrid_keys(seed, mut ek, mut dk)
+    hybrid_keys(fresh, mut ek, mut dk)
     let ok = try { mlkem.decaps_internal(dk, answer[0..mlkem.CT_LEN], mut both[0..32])?; true } catch { _ => false }
     zeroize_bytes(mut dk)
     let _ = std.slice.copy_bytes(mut both[32..64], other.bytes)
@@ -79,8 +73,24 @@ priv fn hybrid_enter(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_ear
     zeroize_bytes(mut both)
 }
 
-/// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
-pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }
+/// The Handshake Secret from X25519MLKEM768's secret, ML-KEM's 32 bytes and then X25519's, for a handshake that is not this package's
+/// (blood/net/iroh: QUIC has no records). Once, right after `early`. Wipes `both`.
+pub fn KeySchedule.enter_handshake_hybrid(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_early { hybrid_enter(mut ks, mut both) }
+
+/// Offers X25519MLKEM768 before the others. Before the first `step`. `fresh`: 64 random bytes for this handshake alone, wiped by it as its seed
+/// is; the caller wipes its copy.
+pub fn TlsHandshake.offer_hybrid(move hs: TlsHandshake, fresh: [u8; 64]) -> TlsHandshake {
+    let TlsHandshake { state } = hs
+    match move state {
+        .Start { plan } => {
+            let p = move plan
+            p.fresh = fresh
+            p.cfg.hybrid = true
+            TlsHandshake { state: .Start { plan: p } }
+        }
+        other => { assert false; TlsHandshake { state: move other } }
+    }
+}
 
 /// Its handshakes tell the server's certificates (`ClientConfig.keep_certs`).
 pub fn Client.tell_certs(mut c: Client) { c.cfg.keep_certs = true }

@@ -118,6 +118,33 @@ def ways():
         ok("  both close", h.end()[0] == 0 and g.end()[0] == 0)
 
 
+def released():
+    """What the released apps give out and this one has no use for: an iroh address inside the tailcat address, or alone."""
+    import base64
+    vn = b"vn" + b"ab" * 32 + b",https://relay.example/"
+    h = Road("lt")
+    h.address()
+    plain = open(h.address_file).read().strip()
+    raw = base64.urlsafe_b64decode(plain[2:] + "=" * (-len(plain[2:]) % 4))
+    ok("this device gives out no iroh address", b"\x62vn" not in raw)
+    open("both", "w").write("tc" + base64.urlsafe_b64encode(bytes([raw[0] + 1]) + raw[1:] + b"\x62vn\x78" + bytes([len(vn)]) + vn).decode().rstrip("="))
+    open("alone", "wb").write(vn)
+    h("keep ae01:1")
+    g = Road("t", "Phone")
+    took, why = met(h, g, "ae01", "both")
+    ok("a tailcat address with an iroh one in it: dialled by tailcat", took is not None and took < 5 and talk(h, g, "ae01", (50, 70_000)), why)
+    g.end()
+    h("keep ae02:1")
+    g = Road("t", "Phone")
+    g("dial ae02 alone"), g(f"send ae02 g 0 ={hello('ae02')}")
+    ok("an iroh address alone: not dialled, over at once", g("over ae02 2000") == "over" and g("lost ae02") == "not found")
+    g.end()
+    g = Road("lt", "Phone")
+    took, why = met(h, g, "ae02", "alone")
+    ok("  and found on the local network", took is not None and took < 5 and g("way ae02 local 5000") == "way local", why)
+    g.end(), h.end()
+
+
 def two_hosts():
     """Two devices with codes on one network: the guest asks both, one says no."""
     a, b, g = Road("l", "One"), Road("l", "One", 47823), Road("l", "Phone")
@@ -444,6 +471,44 @@ def refused():
     ok("  the guest gives up at once when told", g.end()[1].startswith("closed") and h.end()[0] == 0)
 
 
+def told_why():
+    """A relay that will not talk to us: what the app can say of it."""
+    def bad(kind):
+        import ssl
+        subprocess.run("openssl req -x509 -newkey rsa:2048 -nodes -keyout old.key -out old.pem -days 9 -subj /CN=old", shell=True, check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain("old.pem", "old.key")
+        ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+        at = socket.create_server(("127.0.0.1", 0), backlog=64)
+
+        def run():
+            while True:
+                c = at.accept()[0]
+                try:
+                    if kind == "old":
+                        ctx.wrap_socket(c, server_side=True)
+                    else:
+                        c.recv(65536)
+                except OSError:
+                    pass
+                c.close()
+
+        threading.Thread(target=run, daemon=True).start()
+        return at.getsockname()[1]
+
+    for kind, says in (("old", "speaks no TLS 1.3"), ("deaf", "ended the connection before it was secured")):
+        open(f"{kind}.json", "w").write(json.dumps(region(bad(kind))))
+        h = Road("t", area=f"{kind}.json")
+        h("keep ad01:1")
+        ok(f"{kind}: the host is told what is wrong at its relay", h.address().startswith("address") and says in h("trouble 5000"))
+        ok("  and has no session to call lost", h("lost ad01") == "no")
+        g = Road("t", "Phone")
+        ok("  a guest with a good relay knows of nothing", g("trouble 1500") == "trouble")
+        g(f"dial ad01 {h.address_file}"), g(f"send ad01 g 0 ={hello('ad01')}")
+        ok("  until its dial to the bad one has failed: not found, and why", g("over ad01 40000") == "over" and g("lost ad01") == "not found" and says in g("trouble 0"), (g("lost ad01"), g("trouble 0")))
+        h.end(), g.end()
+
+
 def nobody():
     h = Road("t")
     h.address()
@@ -455,6 +520,7 @@ def nobody():
     ok("nobody there: not over after 20 s", g("over dd01 20000") == "not over" and l("over dd02 0") == "not over")
     r = g("over dd01 15000"), l("over dd02 5000")
     ok("  but after 30", r == ("over", "over") and 29 < time.monotonic() - began < 33, f"{r} {time.monotonic() - began:.1f} s")
+    ok("  not found, and nothing said of the relay", (g("lost dd01"), l("lost dd02"), g("trouble 0")) == ("not found", "not found", "trouble"))
     ok("  a late frame is not taken", g("send dd01 g 1 5") == "refused" and g("next dd01 g 0 0") == "nothing")
     g.end(), l.end()
 
@@ -643,7 +709,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, released=released, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

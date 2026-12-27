@@ -1,0 +1,127 @@
+--- a/mac/swift/App/Core.swift	2026-12-27 22:13:35
++++ b/mac/swift/App/Core.swift	2026-12-27 22:13:35
+@@ -177,6 +177,17 @@
+         }
+     }
+ 
++    /// `held` for one object, which most calls have: no array is made, nothing is sorted.
++    @inline(__always)
++    func held<T>(_ body: (UInt64) throws -> T) throws -> T {
++        lock.lock(); defer { lock.unlock() }
++        guard let n = number else { throw VultiError.Other(reason: "Vulti no longer holds this. Lock and unlock again.") }
++        do { return try body(n) } catch let trap as VBTrap {
++            number = nil; Blood.log.error("\(String(describing: self.kind), privacy: .public) is lost")
++            throw trap
++        }
++    }
++
+     func close() {
+         lock.lock(); defer { lock.unlock() }
+         guard let n = number else { return }
+@@ -301,25 +312,25 @@
+ extension QuickStore {
+     public func get(key: DeviceKeyProvider, host: String) throws -> [Credential] {
+         let asked = Asked(key, try Blood.call("QuickStore.get") { try VBMac.quickStoreGetBegin(host: host) })
+-        return try asked.finish("QuickStore.get") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreGetFinish(store: n[0], host: host, key: a) } }
++        return try asked.finish("QuickStore.get") { a in try object.held { n in try VBMac.quickStoreGetFinish(store: n, host: host, key: a) } }
+     }
+ 
+     public func find(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+         let asked = Asked(key, try Blood.call("QuickStore.find") { try VBMac.quickStoreFindBegin(query: query) })
+-        return try asked.finish("QuickStore.find") { a in try BloodObject.held([object]) { n in try VBMac.quickStoreFindFinish(store: n[0], query: query, key: a) } }
++        return try asked.finish("QuickStore.find") { a in try object.held { n in try VBMac.quickStoreFindFinish(store: n, query: query, key: a) } }
+     }
+ 
+     public func findWithFiles(key: DeviceKeyProvider, query: String) throws -> [FoundLogin] {
+         let asked = Asked(key, try Blood.call("QuickStore.findWithFiles") { try VBMac.quickStoreFindWithFilesBegin(query: query) })
+         return try asked.finish("QuickStore.findWithFiles") { a in
+-            try BloodObject.held([object]) { n in try VBMac.quickStoreFindWithFilesFinish(store: n[0], query: query, key: a) }
++            try object.held { n in try VBMac.quickStoreFindWithFilesFinish(store: n, query: query, key: a) }
+         }
+     }
+ 
+     public func passkeys(key: DeviceKeyProvider, rpId: String, allow: [Data]) throws -> [Passkey] {
+         let asked = Asked(key, try Blood.call("QuickStore.passkeys") { try VBMac.quickStorePasskeysBegin(rpId: rpId) })
+         return try asked.finish("QuickStore.passkeys") { a in
+-            try BloodObject.held([object]) { n in try VBMac.quickStorePasskeysFinish(store: n[0], rpId: rpId, allow: allow, key: a) }
++            try object.held { n in try VBMac.quickStorePasskeysFinish(store: n, rpId: rpId, allow: allow, key: a) }
+         }
+     }
+ 
+@@ -333,9 +344,9 @@
+ 
+     /// The key is asked while nothing is lent: a person may take their time.
+     private func save(_ key: DeviceKeyProvider, _ name: StaticString, _ begin: (UInt64) throws -> UInt64) throws {
+-        let save = BloodObject(try Blood.call(name) { try BloodObject.held([object]) { n in try begin(n[0]) } }, kind: "save")
++        let save = BloodObject(try Blood.call(name) { try object.held { n in try begin(n) } }, kind: "save")
+         defer { save.close() }
+-        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([save]) { n in try VBMac.quickSavePoints(save: n[0]) } })
++        let asked = Asked(key, try Blood.call(name) { try save.held { n in try VBMac.quickSavePoints(save: n) } })
+         _ = try asked.finish(name) { a in try BloodObject.held([save, object]) { n in try VBMac.quickSaveFinish(save: n[0], key: a) } }
+     }
+ 
+@@ -356,7 +367,7 @@
+     private static func rebuilt(_ key: DeviceKeyProvider, _ name: StaticString, _ memo: [BloodObject], _ begin: ([UInt64]) throws -> UInt64) throws -> QuickStore {
+         let rebuild = BloodObject(try Blood.call(name) { try BloodObject.held(memo, begin) }, kind: "rebuild")
+         defer { rebuild.close() }
+-        let asked = Asked(key, try Blood.call(name) { try BloodObject.held([rebuild]) { n in try VBMac.quickRebuildPoints(rebuild: n[0]) } })
++        let asked = Asked(key, try Blood.call(name) { try rebuild.held { n in try VBMac.quickRebuildPoints(rebuild: n) } })
+         return try QuickStore(number: asked.finish(name) { a in try BloodObject.held([rebuild] + memo) { n in try VBMac.quickRebuildFinish(rebuild: n[0], key: a) } })
+     }
+ }
+@@ -379,18 +390,18 @@
+     }
+ 
+     public func qr() -> String {
+-        Blood.must("SessionInitiator.qr") { try BloodObject.held([object]) { n in try VBMac.sessionInitiatorQr(initiator: n[0]) } }
++        Blood.must("SessionInitiator.qr") { try object.held { n in try VBMac.sessionInitiatorQr(initiator: n) } }
+     }
+ 
+     public func finish(response: Data, allowedPeers: [Data]?) throws -> InitiatorResult {
+         let step = BloodObject(try Blood.call("SessionInitiator.finish") {
+-            try BloodObject.held([object]) { n in try VBMac.sessionInitiatorFinishBegin(initiator: n[0], response: response, allowedPeers: allowedPeers) }
++            try object.held { n in try VBMac.sessionInitiatorFinishBegin(initiator: n, response: response, allowedPeers: allowedPeers) }
+         }, kind: "finishing")
+         defer { step.close() }
+         let seed = try identity.pqSeed()
+-        let message = try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishSign(finishing: n[0], pqSeed: seed) } }
++        let message = try Blood.call("SessionInitiator.finish") { try step.held { n in try VBMac.sessionInitiatorFinishSign(finishing: n, pqSeed: seed) } }
+         let signature = try identity.sign(message: message)
+-        return made(try Blood.call("SessionInitiator.finish") { try BloodObject.held([step]) { n in try VBMac.sessionInitiatorFinishEnd(finishing: n[0], signature: signature) } })
++        return made(try Blood.call("SessionInitiator.finish") { try step.held { n in try VBMac.sessionInitiatorFinishEnd(finishing: n, signature: signature) } })
+     }
+ }
+ 
+@@ -400,9 +411,9 @@
+         defer { step.close() }
+         let point = try identity.publicKey(), seed = try identity.pqSeed()
+         let message = try Blood.call("SessionResponder.init") {
+-            try BloodObject.held([step]) { n in try VBMac.sessionResponderNewSign(answering: n[0], publicKey: point, pqSeed: seed) }
++            try step.held { n in try VBMac.sessionResponderNewSign(answering: n, publicKey: point, pqSeed: seed) }
+         }
+         let signature = try identity.sign(message: message)
+-        try self.init(number: Blood.call("SessionResponder.init") { try BloodObject.held([step]) { n in try VBMac.sessionResponderNewEnd(answering: n[0], signature: signature) } })
++        try self.init(number: Blood.call("SessionResponder.init") { try step.held { n in try VBMac.sessionResponderNewEnd(answering: n, signature: signature) } })
+     }
+ }
+--- a/mac/swift/App/binding.py	2026-12-27 22:13:35
++++ b/mac/swift/App/binding.py	2026-12-27 22:13:35
+@@ -128,13 +128,15 @@
+     if [b[:2] for b in bp] != want or result != "Void" and gives != back: die(f"{name} differs:\n  {[b[:2] for b in bp]} -> {gives}\n  {want} -> {back}")
+     objects = (["object"] if own else []) + [f"{p}{'?' if k.endswith('?') else ''}.object" for p, k, _ in params if is_class(k)]
+     args, n = [], 0
+-    if own: args.append(f"{bp[0][0]}: n[0]"); n = 1
++    one = len(objects) == 1   # one object: `BloodObject.held(_:)` for it alone, which makes no array
++    if own: args.append(f"{bp[0][0]}: {'n' if one else 'n[0]'}"); n = 1
+     for p, k, _ in params:
+-        if is_class(k): args.append(f"{p}: n[{n}]"); n += 1
++        if is_class(k): args.append(f"{p}: {'n' if one else f'n[{n}]'}"); n += 1
+         else: args.append(f"{p}: {tick(p)}")
+     inner = f"try VBMac.{blood_name}({', '.join(args)})"
+     if any("?" in o for o in objects): die(f"{name}: an object that may be missing: by hand")
+-    if objects: inner = f"try BloodObject.held([{', '.join(objects)}]) {{ n in {inner} }}"
++    if one: inner = f"try {objects[0]}.held {{ n in {inner} }}"
++    elif objects: inner = f"try BloodObject.held([{', '.join(objects)}]) {{ n in {inner} }}"
+     line = f"{'try Blood.call' if throws else 'Blood.must'}(\"{name}\") {{ {inner} }}"
+     if result == "Void": return f"_ = {line}"
+     if result in CLASSES: return f"{'try ' if throws else ''}{result}(number: {line.removeprefix('try ')})"

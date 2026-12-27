@@ -1,0 +1,67 @@
+// The app as a person starts it on Windows, in the place of core/real_app.blood: one of it for each account, its files in %LOCALAPPDATA%, other devices by the
+// local network and tailcat. All of its names are core/own_name's.
+//
+// STAND-IN, as on Android: this device's keys are software keys in a file of that folder. The released app's are CNG's (the TPM's where there is one) behind
+// Windows Hello; they come with the shell (reports/windows/plan.md). Until then: FOR TEST VAULTS ALONE.
+namespace app
+
+const USAGE: str = "vulti walk FOLDER SCRIPT... | window FOLDER | plain FILE"
+
+pub shareable extern service One {
+    fn hold(security: u64, own: i32, name: std.ffi.CStr) -> u64 = "CreateMutexA"
+    fn last_error() -> u32 = "GetLastError"
+    fn find(class: u64, title: std.ffi.CStr) -> u64 = "FindWindowA"
+    fn show(window: u64, how: i32) -> i32 = "ShowWindow"
+    fn front(window: u64) -> i32 = "SetForegroundWindow"
+    fn iconic(window: u64) -> i32 = "IsIconic"
+}
+const ALREADY_EXISTS: u32 = 183
+const RESTORE: i32 = 9
+
+fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Random, std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.TlsRoots, ui.WindowHost, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Vc, std.Unsafe } {
+    let local = std.sys.Env.var("LOCALAPPDATA") ?? ""
+    if local.is_empty() { return 3 }
+    // Held until the program ends, and never closed: the installer looks for it too (windows/pkg/installer.nsi).
+    let first = provide { One } {
+        let _ = One.hold(0, 0, c"Local\\org.vulti.blood.screens")
+        let first = One.last_error() != ALREADY_EXISTS
+        if !first {
+            let w = One.find(0, c"Vulti")
+            if w != 0 { if One.iconic(w) != 0 { let _ = One.show(w, RESTORE) }; let _ = One.front(w) }
+        }
+        first
+    }
+    if !first { return 0 }
+    let folder = "$local\\${app.own_name.NAME}"
+    let k = try { soft(folder)? } catch { _ => return 5 }
+    // As with real keys: what forgot to ask fails here too.
+    k.strict = true
+    let keys = std.sync.Shared.new_mutex<app.device.Soft>(move k)
+    let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+    defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+    defer std.sync.Shared.release_mutex<app.device.Soft>(move keys)
+    defer std.sync.Shared.with_mutex<app.device.Soft, ()>(keys, |mut s: app.device.Soft| s.key.wipe())
+    let paper = std.sync.Shared.new_mutex<app.device.Paper>(app.device.Paper { text: "", secret: false, copies: 0 })
+    defer std.sync.Shared.release_mutex<app.device.Paper>(move paper)
+    provide { app.device.Folder(folder.clone()), app.device.Guarded(keys), app.device.Scrap(paper), app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, app.host.Desk(folder.clone(), table), std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
+        let bell = ui_shell.bell.Bell.new()
+        let called = std.sys.Env.var("COMPUTERNAME") ?? "PC"
+        let store = app.net_identity.test_store()
+        let held = app.net_identity.read(store)
+        defer held.wipe()
+        let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+        app.by_proxy(mut o)
+        match move (try open_road(move o)) {
+            .Ok(way) => {
+                let r = move way
+                let logged = std.sync.Shared.new_mutex<str>("")
+                defer std.sync.Shared.release_mutex<str>(move logged)
+                let code = provide { app.link.Real(r, held, store, logged) } { beside(folder, bell) }
+                r.close()
+                code
+            }
+            // It opens all the same, with no other device in reach.
+            .Err(_) => provide { app.link.Shelf("$folder\\link", called) } { beside(folder, bell) }
+        }
+    }
+}

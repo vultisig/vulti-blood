@@ -68,6 +68,8 @@ pub enum Now {
     Boot
     /// The app opens at login, or no more.
     OpenAtLogin { on: bool }
+    /// Another app exported its logins to this one (Passwords > Export to app): the token that buys them, in hex, once. No: nothing came.
+    Exchange
 }
 
 /// The `View.surface` in which the camera's picture lies.
@@ -185,7 +187,7 @@ fn name(j: ui_shell.jobs.Job) -> str {
         .Open { .. } => "open", .Folder { .. } => "folder", .Save { .. } => "save", .Trash { .. } => "trash", .Write { .. } => "write", .Where { .. } => "where"
         .Code { .. } => "code", .Pixels { .. } => "pixels", .Page { .. } => "page", .Photo { .. } => "photo", .Read { .. } => "read", .Photos { .. } => "photos"
         .Touch { .. } => "touch", .Look { .. } => "look", .Png { .. } => "png", .Jpeg { .. } => "jpeg", .Camera => "camera", .CameraStop { .. } => "camera stop"
-        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
+        .Fetch { .. } => "fetch", .BreachRange { .. } => "breach", .Exchange { .. } => "exchange", .AskToNotify => "notify", .SafariOn { .. } => "safari", .AutofillSettings => "autofill"
         .Share { .. } => "share", .List { .. } => "list", .ListAdd { .. } => "list add", .ListPick { .. } => "list pick", .ListClear => "list clear"
     }
 }
@@ -234,6 +236,12 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
                 if ok { .Yes } else { .No }
             }
             .OpenAtLogin { .. } => .Yes
+            // The token lies in the folder's file `token`, in hex, and is there once; what it buys, in `exported`.
+            .Exchange => {
+                let t = try { std.sys.Fs.read_text("$root/token")? } catch { _ => return .No }
+                try { std.os.unlink("$root/token")? } catch { _ => () }
+                .Text { text: t.trim().clone() }
+            }
             .Version => .No
             .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
@@ -270,6 +278,7 @@ pub fn spent(move j: ui_shell.jobs.Job) {
         .Read { image, barcodes: _ } => { let b = move image; b.zeroize() }
         .Png { pixels } => { let p = move pixels; p.wipe() }
         .Share { what, at: _ } => what.wipe()
+        .Exchange { token } => { let b = move token; b.zeroize() }
         .Jpeg { pixels } => { let p = move pixels; p.wipe() }
         .Open { .. } | .Folder { .. } | .Trash { .. } | .Where { .. } | .Photos { .. } | .Look { .. } | .Camera | .CameraStop { .. } | .Fetch { .. } | .BreachRange { .. } | .Touch { .. } => ()
         .AskToNotify | .SafariOn { .. } | .AutofillSettings | .ListAdd { .. } | .ListPick { .. } | .ListClear => ()
@@ -328,6 +337,14 @@ fn by_itself(root: str, move job: ui_shell.jobs.Job) -> ui_shell.jobs.Answer nee
         .Photos { .. } | .Camera | .CameraStop { .. } | .Touch { .. } | .AutofillSettings => .Failed
         // `<root>/web/vulti.org/help.json` for a page of the web, for a test; no file, no reply.
         .Fetch { url, accept, most } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.page(url, accept, most, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
+        // What another app exported lies in the folder's file `exported`, and is there once.
+        .Exchange { token } => {
+            let t = move token
+            t.zeroize()
+            let b = try { std.sys.Fs.read("$root/exported")? } catch { _ => return .Failed }
+            try { std.os.unlink("$root/exported")? } catch { _ => () }
+            .Bytes { bytes: move b }
+        }
         .BreachRange { prefix } => match move provide { ui_shell.fetch.Web.Folder("$root/web") } { ui_shell.fetch.breach_range(prefix, .None) } { .Some(bytes) => .Bytes { bytes: move bytes }, .None => .Failed }
     }
 }

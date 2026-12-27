@@ -1,3 +1,124 @@
+--- a/exporter.blood
++++ b/exporter.blood
+@@ -0,0 +1,36 @@
++/// VULTI: TLS 1.3's exporter (RFC 8446 section 7.5; RFC 5705): bytes that both ends of a session can make and nobody else, bound to it.
++/// Not from upstream. iroh logs in to its relays with it. The early exporter, of 0-RTT, is not here.
++namespace tls
++
++/// exporter_master_secret = Derive-Secret(Master Secret, "exp master", ClientHello..server Finished), into the first bytes of `out`.
++/// `ks` is at the Master Secret, and `transcript` ends with the server's Finished.
++priv fn exporter_master(ks: KeySchedule, transcript: Sha2, mut out: [u8; 48]) requires ks.hash == transcript.alg() && ks.hash.len() <= 48 {
++    let n = ks.hash.len()
++    let digest: [u8; 64] = [0; 64]
++    defer zeroize_bytes(mut digest)
++    transcript.finish_into(mut digest[0..n])
++    ks.derive("exp master", digest[0..n], mut out[0..n])
++}
++
++/// TLS-Exporter(label, context, out.len) = HKDF-Expand-Label(Derive-Secret(exporter_master_secret, label, ""), "exporter",
++/// Hash(context), out.len).
++priv fn exported(hash: HashAlg, master: [u8], label: str, context: [u8], mut out: [u8])
++    requires hash.len() <= 48 && master.len == hash.len() && label.len >= 1 && label.len <= 249 && out.len <= 255 * hash.len() {
++    let n = hash.len()
++    let digest: [u8; 64] = [0; 64]
++    let secret: [u8; 48] = [0; 48]
++    defer zeroize_bytes(mut secret)
++    hash_into(hash, "", mut digest[0..n])
++    derive_secret(hash, master, label, digest[0..n], mut secret[0..n])
++    hash_into(hash, context, mut digest[0..n])
++    hkdf_expand_label(hash, secret[0..n], "exporter", digest[0..n], mut out)
++}
++
++/// Fills `out` with this session's exported bytes for `label` and `context`. An empty context is the same as none (section 7.5).
++/// The caller wipes `out`. False, and `out` as it was, if the session has failed or was ended: its secrets are gone.
++pub fn Session.export(s: Session, label: str, context: [u8], mut out: [u8]) -> bool requires label.len >= 1 && label.len <= 249 && out.len <= 8160 {
++    if hs_dead(s.state) { return false }
++    let hash = s.state.suite.hash()
++    exported(hash, s.state.exporter[0..hash.len()], label, context, mut out)
++    true
++}
+--- a/handshake/client.blood
++++ b/handshake/client.blood
+@@ -70,6 +70,9 @@
+     let read_secret: [u8; 48] = [0; 48]
+     let write_secret: [u8; 48] = [0; 48]
+     hs_traffic(flight.schedule, flight.transcript, .Application, mut write_secret, mut read_secret)
++    // VULTI PATCH: exporter.blood.
++    let exporter: [u8; 48] = [0; 48]
++    exporter_master(flight.schedule, flight.transcript, mut exporter)
+     if !flight.ccs_sent { push_dummy_ccs(mut tx) }
+     if flight.cert_request {
+         // RFC 8446 §4.4.2: empty context and empty certificate list.
+@@ -84,11 +87,12 @@
+     let read = HalfConn.from_secret(flight.suite, read_secret[0..n])
+     let write = HalfConn.from_secret(flight.suite, write_secret[0..n])
+     let state = TrafficState {
+-        suite: flight.suite, role: .Client, read, write, read_secret, write_secret,
++        suite: flight.suite, role: .Client, read, write, read_secret, write_secret, exporter,
+         inbox: std.bytes.Bytes.new(), peer_closed: false, idle: 0,
+     }
+     zeroize_bytes(mut read_secret)
+     zeroize_bytes(mut write_secret)
++    zeroize_bytes(mut exporter)
+     hs_wipe_flight(mut flight)
+     Progress.Established { session: hs_established(move state), peer }
+ }
+@@ -355,7 +359,7 @@
+ }
+ 
+ /// Overwrites the seed every private key and random byte of a handshake comes from.
+-priv fn hs_wipe_plan(mut p: HelloPlan) { zeroize_bytes(mut p.seed) }
++priv fn hs_wipe_plan(mut p: HelloPlan) { zeroize_bytes(mut p.seed); zeroize_bytes(mut p.fresh) }
+ 
+ /// Overwrites what a ClientHello that is out holds of a secret: its plan's seed. The transcript
+ /// and the inbox hold what went over the wire in the clear.
+@@ -384,6 +388,7 @@
+     t.write.retire()
+     zeroize_bytes(mut t.read_secret)
+     zeroize_bytes(mut t.write_secret)
++    zeroize_bytes(mut t.exporter)
+     zeroize_buffer(mut t.inbox)
+     t.key_update_tail = .None
+ }
+--- a/handshake/server.blood
++++ b/handshake/server.blood
+@@ -78,6 +78,7 @@
+     zeroize_bytes(mut f.client_hs_secret)
+     zeroize_bytes(mut f.read_secret)
+     zeroize_bytes(mut f.write_secret)
++    zeroize_bytes(mut f.exporter)
+     zeroize_buffer(mut f.inbox)
+ }
+ 
+@@ -262,14 +263,18 @@
+     let read_secret: [u8; 48] = [0; 48]
+     let write_secret: [u8; 48] = [0; 48]
+     hs_traffic(schedule, transcript, .Application, mut read_secret, mut write_secret)
++    // VULTI PATCH: exporter.blood.
++    let exporter: [u8; 48] = [0; 48]
++    exporter_master(schedule, transcript, mut exporter)
+     hs_wipe_schedule(mut schedule)
+     hs_disarm_schedule(move schedule)
+     let flight = ServerFlight {
+-        suite, group, transcript, read, client_hs_secret, read_secret, write_secret,
++        suite, group, transcript, read, client_hs_secret, read_secret, write_secret, exporter,
+         inbox: std.bytes.Bytes.new(), idle: 0, alpn: ch.alpn, early_data: ch.early_data, early_left: if ch.early_data { RECORD_MAX_PLAIN } else { 0 },
+     }
+     zeroize_bytes(mut read_secret)
+     zeroize_bytes(mut write_secret)
++    zeroize_bytes(mut exporter)
+     zeroize_bytes(mut client_hs_secret)
+     flight
+ }
+@@ -497,7 +502,7 @@
+     let write = HalfConn.from_secret(flight.suite, flight.write_secret[0..n])
+     let state: TrafficState = TrafficState {
+         suite: flight.suite, role: ConnectionRole.Server, read, write,
+-        read_secret: flight.read_secret, write_secret: flight.write_secret,
++        read_secret: flight.read_secret, write_secret: flight.write_secret, exporter: flight.exporter,
+         inbox: std.bytes.Bytes.new(), peer_closed: false, idle: 0,
+     }
+     let peer = ServerPeer { suite: flight.suite, group: flight.group, alpn: std.mem.replace<Option<str>>(mut flight.alpn, Option.None) }
 --- a/handshake/server_wire.blood
 +++ b/handshake/server_wire.blood
 @@ -339,7 +339,7 @@
@@ -65,8 +186,8 @@
 +    if st.group is .X25519Mlkem768 {
 +        let both: [u8; 64] = [0; 64]
 +        defer zeroize_bytes(mut both)
-+        hybrid_shared(st.plan.seed, msg[share.at..share.end], mut both)?
-+        zeroize_bytes(mut st.plan.seed)
++        hybrid_shared(st.plan.seed, st.plan.fresh, msg[share.at..share.end], mut both)?
++        hs_wipe_plan(mut st.plan)
 +        st.transcript.push_bytes(msg)
 +        let schedule = KeySchedule.early(suite.hash())
 +        hybrid_enter(mut schedule, mut both)
@@ -75,6 +196,15 @@
      let scalar: [u8; 32] = [0; 32]
      hs_private_into(st.plan.seed, st.group, .Client, mut scalar)
      let shared = Secret32.from_array([0u8; 32])
+@@ -269,7 +283,7 @@
+         }
+     }
+     // The seed's last use: every private key and random byte of this handshake came from it.
+-    zeroize_bytes(mut st.plan.seed)
++    hs_wipe_plan(mut st.plan)
+     st.transcript.push_bytes(msg)
+     let schedule = KeySchedule.early(suite.hash())
+     hs_enter_handshake(mut schedule, mut shared)
 @@ -532,7 +546,8 @@
      if certs.len() == 0 { fail RuleBroken { rule: Rule.Decode } }
      let leaf_span: std.bytes.Span = certs[0]
@@ -105,7 +235,16 @@
  /// Takes one whole message of the server's flight and moves `wait` on: the one place the
 --- a/handshake.blood
 +++ b/handshake.blood
-@@ -58,6 +58,8 @@
+@@ -13,6 +13,8 @@
+     priv cfg: ClientHandshakeConfig
+     /// Every random byte this handshake uses is `seed_bytes(seed, ..)`.
+     priv seed: [u8; 32]
++    /// VULTI PATCH: but for ML-KEM's (hybrid.blood).
++    priv fresh: [u8; 64]
+     priv now: std.time.Timestamp
+ }
+ 
+@@ -58,6 +60,8 @@
      priv write: HalfConn
      /// Protected handshake content that is not yet a whole message.
      priv inbox: std.bytes.Bytes
@@ -114,7 +253,16 @@
      /// Index into `cfg.alpn` for the ALPN protocol EncryptedExtensions chose.
      priv alpn: Option<u64>
      /// Whether the server sent a CertificateRequest (§4.3.2), answered with an empty Certificate
-@@ -343,7 +345,7 @@
+@@ -98,6 +102,8 @@
+     /// `suite.hash().len()` bytes: what a KeyUpdate ratchets (§7.2).
+     priv read_secret: [u8; 48]
+     priv write_secret: [u8; 48]
++    /// VULTI PATCH: exporter.blood. The same for as long as the session lives.
++    priv exporter: [u8; 48]
+     /// Post-handshake content that is not yet a whole message: a NewSessionTicket may span records.
+     priv inbox: std.bytes.Bytes
+     /// Set by the peer's close_notify: nothing it sends afterwards is read.
+@@ -343,7 +349,7 @@
  priv fn hs_private_into(seed: [u8; 32], group: Group, role: ConnectionRole, mut out: [u8; 32])
      requires group != Group.Secp384r1 {
      match group {
@@ -123,7 +271,7 @@
          .Secp256r1 => {
              loop (i: u64 = 0) {
                  let label = if role is .Client { "p256 $i" } else { "server p256 $i" }
-@@ -362,7 +364,7 @@
+@@ -362,7 +368,7 @@
      match group {
          .X25519 => { let p = std.crypto.x25519_public(k); let _ = std.slice.copy_bytes(mut out[0..32], p); 32u64 }
          .Secp256r1 => { p256_public_into(k, mut out); 65u64 }
@@ -132,7 +280,7 @@
      }
  }
  
-@@ -391,7 +393,7 @@
+@@ -391,7 +397,7 @@
                  }
              }
              .Secp256r1 => p256_shared_into(k, peer, mut out)?
@@ -141,7 +289,7 @@
          }
      } catch {
          BadKeyShare { .. } => {
-@@ -467,6 +469,7 @@
+@@ -467,6 +473,7 @@
      hs_close_len(mut out, versions, 2)
      let groups: u64 = hs_open_ext(mut out, HsExt.SupportedGroups)
      let named: u64 = hs_open_len(mut out, 2)
@@ -149,15 +297,15 @@
      for g in GROUPS { push_be16(mut out, g.code()) }
      hs_close_len(mut out, named, 2)
      hs_close_len(mut out, groups, 2)
-@@ -482,6 +485,7 @@
+@@ -482,6 +489,7 @@
      hs_close_len(mut out, sigs, 2)
      let key_share: u64 = hs_open_ext(mut out, HsExt.KeyShare)
      let shares: u64 = hs_open_len(mut out, 2)
-+    if group is .X25519Mlkem768 { hybrid_push_shares(plan.seed, mut out) } else {
++    if group is .X25519Mlkem768 { hybrid_push_shares(plan.seed, plan.fresh, mut out) } else {
      push_be16(mut out, group.code())
      let share: u64 = hs_open_len(mut out, 2)
      let scalar: [u8; 32] = [0; 32]
-@@ -489,6 +493,7 @@
+@@ -489,6 +497,7 @@
      hs_push_share(scalar, group, mut out)
      zeroize_bytes(mut scalar)
      hs_close_len(mut out, share, 2)
@@ -165,7 +313,7 @@
      hs_close_len(mut out, shares, 2)
      hs_close_len(mut out, key_share, 2)
      if plan.cfg.alpn.len() > 0 {
-@@ -544,7 +549,7 @@
+@@ -544,7 +553,7 @@
      let scheme_count: u64 = if cfg.sig_schemes.len() == 0 { SIG_SCHEMES.len } else { cfg.sig_schemes.len() }
      let cert_only_bytes: u64 = 2 * SIG_CERT_ONLY.len
      if scheme_count > (0xfff9 - cert_only_bytes) / 2 { return false }
@@ -174,19 +322,19 @@
      sni_ext + fixed + alpn_ext <= 0xffff
  }
  
-@@ -792,9 +797,9 @@
+@@ -792,9 +801,9 @@
  priv fn hs_established(move state: TrafficState) -> Session { Session { guard: SessionGuard.open(), state } }
  
  priv fn hs_config(move cfg: ClientConfig) -> ClientHandshakeConfig {
 -    let ClientConfig { server_name, roots, alpn, sig_schemes } = cfg
-+    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, hybrid, keep_certs } = cfg
++    let ClientConfig { server_name, roots, alpn, sig_schemes, judged_outside, keep_certs } = cfg
      ClientHandshakeConfig {
 -        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes,
-+        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid, keep_certs,
++        server_name, roots: std.sync.Shared.new<TrustStore>(move roots), alpn, sig_schemes, judged_outside, hybrid: false, keep_certs,
      }
  }
  
-@@ -804,6 +809,9 @@
+@@ -804,6 +813,9 @@
          roots: std.sync.Shared.share<TrustStore>(cfg.roots),
          alpn: cfg.alpn.clone(),
          sig_schemes: cfg.sig_schemes.clone(),
@@ -196,7 +344,16 @@
      }
  }
  
-@@ -826,13 +834,12 @@
+@@ -815,7 +827,7 @@
+ /// A client handshake for an owned per-handshake config, with nothing sent yet: the first `step`
+ /// writes ClientHello. `seed` is 32 fresh random bytes and `now` the certificate validation time.
+ priv fn hs_with_config(move cfg: ClientHandshakeConfig, seed: [u8; 32], now: std.time.Timestamp) -> TlsHandshake {
+-    TlsHandshake { state: HandshakeState.Start { plan: HelloPlan { cfg, seed, now } } }
++    TlsHandshake { state: HandshakeState.Start { plan: HelloPlan { cfg, seed, fresh: [0; 64], now } } }
+ }
+ 
+ /// Builds a reusable client around an existing shared trust store and one origin's connection
+@@ -826,13 +838,12 @@
      move alpn: Vec<str>,
      move sig_schemes: Vec<SigScheme>,
  ) -> Client {
@@ -214,7 +371,7 @@
  /// Starts a handshake that shares this client's trust store. The client remains usable for more
 --- a/hybrid.blood
 +++ b/hybrid.blood
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,96 @@
 +/// VULTI: X25519MLKEM768 for the client (draft-ietf-tls-ecdhe-mlkem, group 0x11ec): ML-KEM-768 (FIPS 203) and X25519 at once, so that
 +/// what is recorded today stays closed unless both are broken. Upstream has no ML-KEM; this one is `blood/mlkem`, an experiment that no
 +/// cryptographer has read. The hello is as Go's: the hybrid share, then one for X25519 alone with the same key
@@ -226,24 +383,18 @@
 +/// The server's: the ciphertext, then the u-coordinate.
 +priv const HYBRID_ANSWER: u64 = mlkem.CT_LEN + 32
 +
-+/// ML-KEM's two seeds by the rule for every other private value here (`seed_bytes`), with the labels `mlkem768 d` and `mlkem768 z`;
-+/// so the key is not kept while the server is waited for, but made again. The caller wipes `dk`.
-+priv fn hybrid_keys(seed: [u8; 32], mut ek: [u8], mut dk: [u8]) requires ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
-+    let d: [u8; 32] = [0; 32]
-+    let z: [u8; 32] = [0; 32]
-+    defer zeroize_bytes(mut d)
-+    defer zeroize_bytes(mut z)
-+    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 d", mut d)
-+    hkdf_expand(HashAlg.Sha256, seed, "mlkem768 z", mut z)
++/// `fresh` is ML-KEM's two seeds, d and then z: 64 random bytes of their own, as Go and iroh draw them, not of the handshake's `seed` as every
++/// other private value here is. They are kept while the server is waited for, not the key, which is made again. The caller wipes `dk`.
++priv fn hybrid_keys(fresh: [u8; 64], mut ek: [u8], mut dk: [u8]) requires ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
 +    // Its only fault is a wrong length.
-+    mlkem.keygen_internal(d, z, mut ek, mut dk) catch { _ => { assert false } }
++    mlkem.keygen_internal(fresh[0..32], fresh[32..64], mut ek, mut dk) catch { _ => { assert false } }
 +}
 +
 +/// Appends both entries of key_share: group, length, share, twice.
-+priv fn hybrid_push_shares(seed: [u8; 32], mut out: std.bytes.Bytes) {
++priv fn hybrid_push_shares(seed: [u8; 32], fresh: [u8; 64], mut out: std.bytes.Bytes) {
 +    let ek: [u8; 1184] = [0; 1184]
 +    let dk: [u8; 2400] = [0; 2400]
-+    hybrid_keys(seed, mut ek, mut dk)
++    hybrid_keys(fresh, mut ek, mut dk)
 +    zeroize_bytes(mut dk)
 +    let scalar: [u8; 32] = [0; 32]
 +    hs_private_into(seed, Group.X25519, .Client, mut scalar)
@@ -261,7 +412,7 @@
 +priv fn hs_shares_len(group: Group) -> u64 { group.share_len() + if group is .X25519Mlkem768 { 4 + 32 } else { 0 } }
 +
 +/// The secret: ML-KEM's, then X25519's. `both` is wiped if it fails.
-+priv fn hybrid_shared(seed: [u8; 32], answer: [u8], mut both: [u8; 64]) fails { RuleBroken } {
++priv fn hybrid_shared(seed: [u8; 32], fresh: [u8; 64], answer: [u8], mut both: [u8; 64]) fails { RuleBroken } {
 +    if answer.len != HYBRID_ANSWER { fail RuleBroken { rule: .BadKeyShare } }
 +    let scalar: [u8; 32] = [0; 32]
 +    hs_private_into(seed, Group.X25519, .Client, mut scalar)
@@ -273,7 +424,7 @@
 +    } }
 +    let ek: [u8; 1184] = [0; 1184]
 +    let dk: [u8; 2400] = [0; 2400]
-+    hybrid_keys(seed, mut ek, mut dk)
++    hybrid_keys(fresh, mut ek, mut dk)
 +    let ok = try { mlkem.decaps_internal(dk, answer[0..mlkem.CT_LEN], mut both[0..32])?; true } catch { _ => false }
 +    zeroize_bytes(mut dk)
 +    let _ = std.slice.copy_bytes(mut both[32..64], other.bytes)
@@ -296,8 +447,24 @@
 +    zeroize_bytes(mut both)
 +}
 +
-+/// Its handshakes offer X25519MLKEM768 before the others (`ClientConfig.hybrid`).
-+pub fn Client.offer_hybrid(mut c: Client) { c.cfg.hybrid = true }
++/// The Handshake Secret from X25519MLKEM768's secret, ML-KEM's 32 bytes and then X25519's, for a handshake that is not this package's
++/// (blood/net/iroh: QUIC has no records). Once, right after `early`. Wipes `both`.
++pub fn KeySchedule.enter_handshake_hybrid(mut ks: KeySchedule, mut both: [u8; 64]) requires ks.is_early { hybrid_enter(mut ks, mut both) }
++
++/// Offers X25519MLKEM768 before the others. Before the first `step`. `fresh`: 64 random bytes for this handshake alone, wiped by it as its seed
++/// is; the caller wipes its copy.
++pub fn TlsHandshake.offer_hybrid(move hs: TlsHandshake, fresh: [u8; 64]) -> TlsHandshake {
++    let TlsHandshake { state } = hs
++    match move state {
++        .Start { plan } => {
++            let p = move plan
++            p.fresh = fresh
++            p.cfg.hybrid = true
++            TlsHandshake { state: .Start { plan: p } }
++        }
++        other => { assert false; TlsHandshake { state: move other } }
++    }
++}
 +
 +/// Its handshakes tell the server's certificates (`ClientConfig.keep_certs`).
 +pub fn Client.tell_certs(mut c: Client) { c.cfg.keep_certs = true }
@@ -350,7 +517,16 @@
      }
  }
  
-@@ -951,6 +954,14 @@
+@@ -910,6 +913,8 @@
+     priv client_hs_secret: [u8; 48]
+     priv read_secret: [u8; 48]
+     priv write_secret: [u8; 48]
++    /// VULTI PATCH: exporter.blood.
++    priv exporter: [u8; 48]
+     priv alpn: Option<str>
+     priv early_data: bool
+     priv early_left: u64
+@@ -951,6 +956,12 @@
      /// Signature schemes offered in `signature_algorithms`, most preferred first; empty offers
      /// `SIG_SCHEMES` in order.
      pub sig_schemes: Vec<SigScheme> = []
@@ -358,8 +534,6 @@
 +    /// its use, and has to sign the handshake; `PeerInfo.certs` then has the chain, and THE CALLER HAS TO
 +    /// have it judged before it uses the session for anything.
 +    pub judged_outside: bool = false
-+    /// VULTI PATCH: X25519MLKEM768 is offered first (hybrid.blood).
-+    pub hybrid: bool = false
 +    /// VULTI PATCH: `PeerInfo.certs` is wanted, also without `judged_outside`.
 +    pub keep_certs: bool = false
  }

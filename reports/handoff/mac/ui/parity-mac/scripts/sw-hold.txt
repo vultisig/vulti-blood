@@ -1,0 +1,14 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e85/sw/x/picture.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	400
+end

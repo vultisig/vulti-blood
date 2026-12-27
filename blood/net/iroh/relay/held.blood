@@ -1,0 +1,31 @@
+/// Packets for a relay that is lost. As in iroh the first 64 wait until it is back, but a dial that takes longer than 3 seconds
+/// throws away what there is every 3 seconds. Without them QUIC would only go on with its next probe, which can be far off by then.
+namespace iroh_relay
+
+priv const HELD_MOST: u64 = 64
+priv const HELD_NS: u64 = 3_000_000_000
+
+pub struct HeldPacket { pub to: [u8; 32], pub ecn: u8, pub bytes: Vec<u8> }
+
+pub struct Held {
+    priv packets: Vec<HeldPacket> = []
+    /// How often it was emptied during this dial.
+    priv emptied: u64 = 0
+}
+
+pub fn Held.new() -> Held { Held {} }
+
+/// A packet that `Client.send` can't take now. Dropped if there are 64.
+pub fn Held.put(mut h: Held, to: [u8; 32], packet: [u8], ecn: u8 = 0) {
+    if h.packets.len() < HELD_MOST { h.packets.push(HeldPacket { to, ecn, bytes: packet.to_vec() }) }
+}
+
+/// Throws away what is too old. `since` is `Stay.dialling_since`.
+pub fn Held.age(mut h: Held, since: Option<std.time.Instant>, now: std.time.Instant) {
+    let times = if since is .Some(t) { now.ns.saturating_sub(t.ns) / HELD_NS } else { 0 }
+    if times > h.emptied { h.packets.clear() }
+    h.emptied = times
+}
+
+/// All of them, oldest first, for a relay that is back.
+pub fn Held.take(mut h: Held) -> Vec<HeldPacket> { std.mem.replace(mut h.packets, []) }

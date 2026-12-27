@@ -1,0 +1,83 @@
+dst: caught=yes by: f_rebuild_and_read g_edits h_damaged_content i_damaged_stores k_platform_key the_cores_known_answers 
+    rebuild_and_read: cases=2000 compared=10346 mismatches=1917
+    edits: cases=500 compared=3801 mismatches=2146
+    damaged_content: cases=2000 compared=7810 mismatches=5786
+    damaged_stores: cases=2000 compared=8000 mismatches=3586
+    platform_key: cases=200 compared=3676 mismatches=348
+step: caught=yes by: f_rebuild_and_read 
+    rebuild_and_read: cases=2000 compared=10346 mismatches=235
+short_blob: caught=yes by: i_damaged_stores 
+    damaged_stores: cases=2000 compared=8000 mismatches=274
+whole_code: caught=yes by: h_damaged_content 
+    damaged_content: cases=2000 compared=7810 mismatches=2
+merge_passkey: caught=yes by: g_edits h_damaged_content i_damaged_stores 
+    edits: cases=500 compared=3801 mismatches=5
+    damaged_content: cases=2000 compared=7810 mismatches=5
+    damaged_stores: cases=2000 compared=8000 mismatches=5
+boundary: caught=yes by: f_rebuild_and_read g_edits i_damaged_stores 
+    rebuild_and_read: cases=2000 compared=10346 mismatches=4
+    edits: cases=500 compared=3801 mismatches=41
+    damaged_stores: cases=2000 compared=8000 mismatches=2
+extra_operation: caught=yes by: f_rebuild_and_read k_platform_key 
+    rebuild_and_read: cases=2000 compared=10346 mismatches=1035
+    platform_key: cases=200 compared=3676 mismatches=199
+slot_key: caught=yes by: what_is_left 
+utf8: caught=yes by: h_damaged_content i_damaged_stores j_damaged_arguments 
+    damaged_content: cases=2000 compared=7810 mismatches=41
+    damaged_stores: cases=2000 compared=8000 mismatches=42
+    damaged_arguments: cases=4000 compared=12000 mismatches=124
+site_digits: caught=yes by: d_hosts 
+    hosts: cases=10000 compared=50000 mismatches=269
+site_hex: caught=yes by: d_hosts e_entries f_rebuild_and_read g_edits k_platform_key 
+    hosts: cases=10000 compared=50000 mismatches=1242
+    entries: cases=4000 compared=24000 mismatches=67
+    rebuild_and_read: cases=2000 compared=10346 mismatches=95
+    edits: cases=500 compared=3801 mismatches=59
+    platform_key: cases=200 compared=3676 mismatches=12
+site_capital: caught=yes by: d_hosts e_entries f_rebuild_and_read g_edits h_damaged_content i_damaged_stores j_damaged_arguments k_platform_key 
+    hosts: cases=10000 compared=50000 mismatches=2322
+    entries: cases=4000 compared=24000 mismatches=239
+    rebuild_and_read: cases=2000 compared=10346 mismatches=260
+    edits: cases=500 compared=3801 mismatches=118
+    damaged_content: cases=2000 compared=7810 mismatches=30
+    damaged_stores: cases=2000 compared=8000 mismatches=21
+    damaged_arguments: cases=4000 compared=12000 mismatches=2
+    platform_key: cases=200 compared=3676 mismatches=45
+site_fourth: caught=yes by: d_hosts e_entries f_rebuild_and_read g_edits j_damaged_arguments k_platform_key 
+    hosts: cases=10000 compared=50000 mismatches=242
+    entries: cases=4000 compared=24000 mismatches=35
+    rebuild_and_read: cases=2000 compared=10346 mismatches=45
+    edits: cases=500 compared=3801 mismatches=29
+    damaged_arguments: cases=4000 compared=12000 mismatches=1
+    platform_key: cases=200 compared=3676 mismatches=1
+site_group: caught=yes by: d_hosts 
+    hosts: cases=10000 compared=50000 mismatches=159
+site_hundred: caught=yes by: d_hosts 
+    hosts: cases=10000 compared=50000 mismatches=23
+site_space: caught=yes by: k_platform_key 
+    platform_key: cases=200 compared=3676 mismatches=3
+site_empty: caught=yes by: d_hosts e_entries f_rebuild_and_read g_edits j_damaged_arguments k_platform_key 
+    hosts: cases=10000 compared=50000 mismatches=237
+    entries: cases=4000 compared=24000 mismatches=225
+    rebuild_and_read: cases=2000 compared=10346 mismatches=62
+    edits: cases=500 compared=3801 mismatches=11
+    damaged_arguments: cases=4000 compared=12000 mismatches=7
+    platform_key: cases=200 compared=3676 mismatches=38
+short_cloned: caught=yes by: what_is_left 
+title_cloned: caught=yes by: what_is_left 
+ecdh_not_cleared: caught=yes by: what_is_left 
+hosts_unsorted: caught=yes by: e_entries f_rebuild_and_read 
+    entries: cases=4000 compared=24000 mismatches=208
+    rebuild_and_read: cases=2000 compared=10346 mismatches=33
+names_unsorted: caught=yes by: e_entries f_rebuild_and_read k_platform_key 
+    entries: cases=4000 compared=24000 mismatches=569
+    rebuild_and_read: cases=2000 compared=10346 mismatches=242
+    platform_key: cases=200 compared=3676 mismatches=21
+slots_unsorted: caught=yes by: f_rebuild_and_read k_platform_key 
+    rebuild_and_read: cases=2000 compared=10346 mismatches=1006
+    platform_key: cases=200 compared=3676 mismatches=98
+file_name_left: caught=yes by: what_is_left 
+label_moved: caught=no by: 
+label_key_left: caught=yes by: what_is_left 
+files_unsorted: caught=yes by: e_entries 
+    entries: cases=4000 compared=24000 mismatches=3

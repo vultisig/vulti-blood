@@ -1,0 +1,9 @@
+# The daily reminder of saves that are not on the other devices yet, when the app does not run at 10:00 (linux/ui_shell/on_linux/remind_linux.blood). It looks
+# once, shows one notice where a save has waited more than twelve hours, and ends when that is clicked or closed, after an hour at most.
+[Unit]
+Description=Vulti Blood: remind about passwords not synced yet
+ConditionPathExists=/opt/vulti-blood/bin/vulti-blood
+
+[Service]
+Type=simple
+ExecStart=/opt/vulti-blood/bin/vulti-blood --remind

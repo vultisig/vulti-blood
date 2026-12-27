@@ -1,0 +1,7 @@
+drive: wait 2000: done
+drive: shot a-dark: done
+drive: wait 5000: done
+drive: shot b-light: done
+drive: wait 5000: done
+drive: shot c-dark: done
+drive: end

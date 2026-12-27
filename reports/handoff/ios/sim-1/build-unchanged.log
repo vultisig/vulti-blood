@@ -1,0 +1,25 @@
+gathered 181 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+ok: built vulti_app -> SCRATCH/cloud/objects-sim/libapp.a
+SCRATCH/cloud/work/pkg/ui/ios/BloodView.m:202:9: error: use of undeclared identifier 'memset_s'; did you mean 'memset'?
+  202 |         memset_s(held.mutableBytes, held.length, 0, held.length);
+      |         ^~~~~~~~
+      |         memset
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/usr/include/_string.h:84:3: note: 'memset' declared here
+   84 |                 memset(void *_LIBC_SIZE(__len) __b, int __c, size_t __len);
+      |                 ^
+SCRATCH/cloud/work/pkg/ui/ios/BloodView.m:202:53: error: too many arguments to function call, expected 3, have 4
+  202 |         memset_s(held.mutableBytes, held.length, 0, held.length);
+      |         ~~~~~~~~                                    ^~~~~~~~~~~
+SCRATCH/cloud/work/pkg/ui/ios/BloodView.m:620:5: error: use of undeclared identifier 'memset_s'; did you mean 'memset'?
+  620 |     memset_s(all, n, 0, n);
+      |     ^~~~~~~~
+      |     memset
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/usr/include/_string.h:84:3: note: 'memset' declared here
+   84 |                 memset(void *_LIBC_SIZE(__len) __b, int __c, size_t __len);
+      |                 ^
+SCRATCH/cloud/work/pkg/ui/ios/BloodView.m:620:25: error: too many arguments to function call, expected 3, have 4
+  620 |     memset_s(all, n, 0, n);
+      |     ~~~~~~~~            ^
+4 errors generated.
+exit 1

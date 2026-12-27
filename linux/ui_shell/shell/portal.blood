@@ -1,0 +1,99 @@
+/// The desktop's own file dialogs and its dark setting, by the portal (org.freedesktop.portal.Desktop): GNOME's, KDE's or GTK's, whichever the person has.
+namespace linux_shell.portal
+
+const NAME: str = "org.freedesktop.portal.Desktop"
+const PATH: str = "/org/freedesktop/portal/desktop"
+const CHOOSER: str = "org.freedesktop.portal.FileChooser"
+const SETTINGS: str = "org.freedesktop.portal.Settings"
+
+/// `Nobody`: no portal is there, or it broke off.
+pub enum Chosen { Paths { all: Vec<str> }, Cancelled, Nobody }
+
+/// Patterns for the names of files: `[("Images", ["*.png"])]`.
+fn filters(all: [(str, [str])]) -> dbus.wire.Value {
+    let out: Vec<dbus.wire.Value> = []
+    for f in all {
+        let globs: Vec<dbus.wire.Value> = []
+        for g in f.1 { globs.push(.Struct { items: [.U32 { v: 0 }, dbus.wire.text(either_case(g))] }) }
+        out.push(.Struct { items: [dbus.wire.text(f.0), .Array { of: "(us)", items: move globs }] })
+    }
+    .Array { of: "(sa(us))", items: move out }
+}
+/// `*.png` as `*.[pP][nN][gG]`: a camera writes IMG.JPG, and patterns mind the case.
+pub fn either_case(glob: str) -> str {
+    let s: str = ""
+    for i in 0..glob.len() { let c = glob.byte(i); if c >= 'a' && c <= 'z' { s.push("["); s.push_byte(c); s.push_byte(c - 32); s.push("]") } else { s.push_byte(c) } }
+    s
+}
+
+/// The path of a `file://` address of this computer.
+pub fn path_of(uri: str) -> Option<str> {
+    if !uri.starts_with("file:///") { return .None }
+    let b = std.bytes.Bytes.new()
+    let i: u64 = 7
+    while i < uri.len() {
+        if uri.byte(i) == '%' {
+            if i + 3 > uri.len() { return .None }
+            let n = std.num.parse_u64_radix(uri[i + 1..i + 3], 16) ?? return .None
+            if n == 0 { return .None }
+            b.push_byte(n.to_u8())
+            i += 3
+        } else { b.push_byte(uri.byte(i)); i += 1 }
+    }
+    match try b.to_str() { .Ok(s) => .Some(s), .Err(_) => .None }
+}
+
+/// The dialog, until the person is done with it. `parent`: "x11:<window in hex>" or "wayland:<handle>", "" for none.
+fn dialog(at: linux_shell.ask.Buses, member: str, parent: str, title: str, move options: Vec<(str, dbus.wire.Value)>) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let .Some(b) = move linux_shell.ask.bus(at, .Session) else { return .Nobody }
+    // The answer comes as a signal of a place that is known beforehand: listened to first, so that a fast answer is not missed.
+    let token = "vulti${std.sys.Clock.now()}"
+    let own = b.name[1..].clone()
+    let request = "/org/freedesktop/portal/desktop/request/${own.replace(".", "_")}/$token"
+    let o = move options
+    o.push(("handle_token", dbus.wire.text(token)))
+    let out: Chosen = try {
+        b.listen("type='signal',sender='$NAME',interface='org.freedesktop.portal.Request',member='Response'")?
+        let r = b.call(linux_shell.ask.to(NAME, PATH, "$CHOOSER.$member", [dbus.wire.text(parent), dbus.wire.text(title), dbus.wire.table(move o)]), 30_000)?
+        // An old portal names a place of its own.
+        let place = if r.at(0) is .Some(v) { v.text() } else { request.clone() }
+        let said: Chosen = .Nobody
+        // As long as the person takes.
+        loop {
+            let .Some(m) = b.next(60_000)? else { continue }
+            if m.member != "Response" || (m.path != place && m.path != request) { continue }
+            let code = if m.at(0) is .Some(v) { v.whole() ?? 2 } else { 2 }
+            if code == 1 { said = .Cancelled; break }
+            if code != 0 { break }
+            let all: Vec<str> = []
+            if m.at(1) is .Some(t) { if t.at("uris") is .Some(u) { for i in 0..u.plain().count() { if u.plain().item(i) is .Some(x) { if path_of(x.text()) is .Some(p) { all.push(p) } } } } }
+            said = if all.is_empty() { .Nobody } else { .Paths { all: move all } }
+            break
+        }
+        said
+    } catch { _ => .Nobody }
+    b.close()
+    out
+}
+
+/// Files to open, or one folder.
+pub fn open(at: linux_shell.ask.Buses, parent: str, title: str, many: bool, folder: bool, kinds: [(str, [str])]) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let o: Vec<(str, dbus.wire.Value)> = [("multiple", .Bool { v: many }), ("directory", .Bool { v: folder }), ("modal", .Bool { v: true })]
+    if !kinds.is_empty() { o.push(("filters", filters(kinds))) }
+    dialog(at, "OpenFile", parent, title, move o)
+}
+/// Where to save; the dialog has asked about a file that is there.
+pub fn save(at: linux_shell.ask.Buses, parent: str, title: str, name: str) -> Chosen needs { std.os.Libc, std.sys.Net, std.sys.Clock } { dialog(at, "SaveFile", parent, title, [("current_name", dbus.wire.text(name)), ("modal", .Bool { v: true })]) }
+
+/// Whether the person wants dark windows. None: nobody says.
+pub fn dark(mut b: dbus.bus.Bus) -> Option<bool> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    // ReadOne since version 2; Read, with one variant more around the value, before it.
+    for m in ["ReadOne", "Read"] { match move try b.call(linux_shell.ask.to(NAME, PATH, "$SETTINGS.$m", [dbus.wire.text("org.freedesktop.appearance"), dbus.wire.text("color-scheme")]), 3000) { .Ok(r) => if r.at(0) is .Some(v) { return .Some(v.whole() == .Some(1)) }, .Err(_) => () } }
+    .None
+}
+pub fn listen(mut b: dbus.bus.Bus) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } { try { b.listen("type='signal',interface='$SETTINGS',member='SettingChanged',arg0='org.freedesktop.appearance'")?; true } catch { _ => false } }
+pub fn changed(m: dbus.wire.Message) -> Option<bool> {
+    if m.interface != SETTINGS || m.member != "SettingChanged" { return .None }
+    if m.at(1) is .Some(k) { if k.text() != "color-scheme" { return .None } }
+    if m.at(2) is .Some(v) { .Some(v.whole() == .Some(1)) } else { .None }
+}

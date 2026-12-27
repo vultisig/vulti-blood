@@ -1,0 +1,9 @@
+_blood$vulti_mac_picture.gallery.scene_c5f5666be9c706e417c64f2dc2939750$e0b5450a0b005d7ed63ba26318e6adc6 from <scratch>/build/sym/Release-watchsimulator/libvulti_blood.a[2](prelink.o)
+  _blood$vulti_mac_picture.gallery.render_f60b1b76f7c1d5f1e3a67e4394e5169$3ed5776ef86e4e7b30586e4b6e2f164f from <scratch>/build/sym/Release-watchsimulator/libvulti_blood.a[2](prelink.o)
+    _blood$vulti_mac_picture.gallery.gallery_bd382780b9512e747c4d3f83102bc8$1545b96629c8c8c48601ba6461f0776c from <scratch>/build/sym/Release-watchsimulator/libvulti_blood.a[2](prelink.o)
+      _vb_mac_emergency_gallery_picture from <scratch>/build/sym/Release-watchsimulator/libvulti_blood.a[2](prelink.o)
+        _$s10VultiWatch9VBLibraryC4call_4room_4readxSgSS_Sis5Int32VSpys5UInt8VG_SitXExAA8VBReaderVzKXEtKlF10Foundation4DataV_Tg504$s10a69Watch5VBMacO23emergencyGalleryPicture5index5width6height10Foundation4k20Vs6UInt32V_A2LtKFZs5g6VSpys5H11VG_SitXEfU_s0T0VA2T0lamnopqrkst2V_uv7KFZAjA8I9VzKXEfU0_Tf1nnnccn_n from <scratch>/build/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/vulti_ffi.o
+          _$s10VultiWatch23emergencyGalleryPicture5index5width6height10Foundation4DataVs6UInt32V_A2JtF from <scratch>/build/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/vulti_ffi.o
+_vb_mac_plan_code_import from <scratch>/build/sym/Release-watchsimulator/libvulti_blood.a[2](prelink.o)
+  _$s10VultiWatch5VBMacO14planCodeImport7entries5codesSayAC0E9PlacementOGSayAC5EntryVG_SayAC4TotpVGtKFZTf4nnd_n from <scratch>/build/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/vulti_ffi.o
+    _$s10VultiWatch14planCodeImport7entries5codesSayAA5VBMacO0D9PlacementOGSayAF5EntryVG_SayAF4TotpVGtF from <scratch>/build/obj/Vulti.build/Release-watchsimulator/VultiWatch.build/Objects-normal/arm64/vulti_ffi.o

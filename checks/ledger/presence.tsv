@@ -1,0 +1,829 @@
+1	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+1	ios	yes	apple/Shared/UI/RootView.swift	
+2	android	yes	android/vault/src/main/java/com/vulti/app/ui/SetupChoice.kt	also offers one device with a watch
+2	ios	yes	apple/Shared/UI/RootView.swift	also offers one device with a watch
+3	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+3	ios	yes	apple/Shared/UI/RootView.swift	
+4	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+4	ios	yes	apple/Shared/UI/AppModel.swift	
+5	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+5	ios	yes	apple/Shared/UI/AppModel.swift	
+6	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+6	ios	yes	apple/Shared/UI/AppModel.swift	
+7	android	yes	android/vault/src/main/java/com/vulti/app/ui/JoinSteps.kt	
+7	ios	yes	apple/Shared/UI/RootView.swift	
+8	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+8	ios	yes	apple/Shared/UI/AppModel.swift	
+9	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+9	ios	yes	apple/Shared/UI/AppModel.swift	
+10	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+10	ios	yes	apple/Shared/UI/RootView.swift	
+11	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+11	ios	yes	apple/Shared/UI/RootView.swift	
+12	android	part	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	Settings shows Key storage (Software/TEE/StrongBox); no home mark
+12	ios	yes	apple/Shared/UI/RootView.swift	
+13	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+13	ios	yes	apple/Shared/UI/AppModel.swift	
+14	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+14	ios	yes	apple/Shared/UI/AppModel.swift	
+15	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+15	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+16	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	Wear OS watch
+16	ios	yes	apple/Shared/UI/CosignerModel.swift	
+16	watch	yes	apple/Watch/WatchModel.swift	the watch is the co-signer that answers
+16	wear	yes	android/watch/src/main/java/com/vulti/watch/WatchModel.kt	the watch is the co-signer that answers
+17	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	Choose image; no drop
+17	ios	yes	apple/Shared/UI/EmergencyViews.swift	chooses a picture; no drop on the phone
+18	android	part	android/vault/src/main/java/com/vulti/app/Controller.kt	"Not a Vulti code"; no passkey sign-in note
+18	ios	yes	apple/Phone/QRScanner.swift	
+19	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+19	ios	yes	apple/Shared/UI/AppModel.swift	
+20	android	part	android/vault/src/main/java/com/vulti/app/MainActivity.kt	asks for the camera; no button to the settings when refused
+20	ios	yes	apple/Phone/QRScanner.swift	
+21	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+21	ios	yes	apple/Shared/UI/AppModel.swift	
+22	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+22	ios	yes	apple/Shared/UI/VaultViews.swift	
+23	android	yes	android/vault/src/main/java/com/vulti/engine/AutoLock.kt	
+23	ios	yes	apple/Shared/Core/AutoLock.swift	
+24	android	yes	android/vault/src/main/java/com/vulti/app/VultiApp.kt	locks when the app goes to the background
+24	ios	yes	apple/Phone/VultiPhoneApp.swift	locks when the app goes to the background
+27	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+27	ios	yes	apple/Shared/UI/AppModel.swift	
+28	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+28	autofill	yes	apple/Shared/Extension/QuickViews.swift	iOS and Android: Get for the asked site, one device check
+28	chrome	part	extension/popup.js	Get for this site and a search; needs the desktop app
+28	ios	yes	apple/Shared/UI/RootView.swift	
+28	safari	part	extension/popup.js	Get for this site and a search; needs the desktop app
+29	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+29	ios	yes	apple/Shared/UI/RootView.swift	
+30	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+30	ios	yes	apple/Shared/UI/RootView.swift	
+31	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+31	chrome	yes	extension/popup.js	
+31	ios	yes	apple/Shared/UI/RootView.swift	
+31	safari	yes	extension/popup.js	
+32	android	yes	android/vault/src/main/java/com/vulti/app/VultiApp.kt	clipboard cleared 60 s after copy
+32	ios	yes	apple/Shared/Core/Clipboard.swift	clipboard item expires after 60 s; nothing extra at quit
+33	android	yes	android/vault/src/main/java/com/vulti/engine/Quick.kt	
+33	autofill	yes	apple/Shared/Core/GetThrottle.swift	iOS, Mac and Android share the Get rate limit
+33	ios	yes	apple/Shared/Core/GetThrottle.swift	
+34	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+34	chrome	yes	extension/popup.js	edit from the popup, also while the app is locked
+34	ios	yes	apple/Shared/UI/RootView.swift	
+34	safari	yes	extension/popup.js	edit from the popup, also while the app is locked
+35	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+35	ios	yes	apple/Shared/UI/RootView.swift	
+36	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+36	ios	yes	apple/Shared/UI/RootView.swift	
+37	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+37	ios	yes	apple/Shared/UI/RootView.swift	
+38	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+38	chrome	yes	extension/popup.js	
+38	ios	yes	apple/Shared/UI/RootView.swift	
+38	safari	yes	extension/popup.js	
+39	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+39	ios	yes	apple/Shared/UI/RootView.swift	
+40	android	part	android/vault/src/main/java/com/vulti/app/ShareActivity.kt	files shared to Vulti are saved; no drop on the home
+40	ios	part	apple/Shared/UI/RootView.swift	drop code is shared; a phone gets files by share sheet/Open with
+41	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+41	ios	yes	apple/Shared/UI/RootView.swift	
+42	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+42	ios	yes	apple/Shared/UI/AppModel.swift	
+43	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+43	ios	yes	apple/Shared/UI/RootView.swift	
+44	android	yes	android/vault/src/main/java/com/vulti/app/ui/LongList.kt	
+44	ios	yes	apple/Shared/UI/VaultViews.swift	
+45	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+45	ios	yes	apple/Shared/UI/VaultViews.swift	
+46	android	yes	android/vault/src/main/java/com/vulti/app/ui/FileExplorer.kt	
+46	ios	yes	apple/Shared/UI/VaultViews.swift	
+47	android	yes	android/vault/src/main/java/com/vulti/engine/ListModel.kt	
+47	ios	yes	apple/Shared/UI/VaultViews.swift	
+48	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+48	ios	yes	apple/Shared/UI/VaultViews.swift	
+49	ios	yes	apple/Shared/UI/VaultViews.swift	
+50	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+50	autofill	yes	apple/Shared/Extension/QuickViews.swift	Recent first: group on iOS, mark on Android
+50	chrome	yes	extension/popup.js	Recent first in the login list
+50	ios	yes	apple/Shared/UI/VaultViews.swift	
+50	safari	yes	extension/popup.js	Recent first in the login list
+51	android	yes	android/vault/src/main/java/com/vulti/app/ui/LongList.kt	
+51	ios	yes	apple/Shared/UI/VaultViews.swift	
+52	android	part	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	label and username groups fold; no Show more
+52	ios	yes	apple/Shared/UI/VaultViews.swift	
+53	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	long press menu; Move to in the files explorer
+53	ios	yes	apple/Shared/UI/VaultViews.swift	long press menu
+54	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+54	ios	yes	apple/Shared/UI/VaultViews.swift	
+55	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+55	ios	yes	apple/Shared/UI/VaultViews.swift	
+56	android	part	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	"Preparing" line and "Getting your vault from"; no syncing line
+56	ios	yes	apple/Shared/UI/VaultViews.swift	
+57	android	yes	android/vault/src/main/java/com/vulti/app/ui/Inbox.kt	
+57	ios	yes	apple/Shared/UI/Common.swift	
+58	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+58	ios	yes	apple/Shared/UI/VaultViews.swift	
+59	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+59	ios	yes	apple/Shared/UI/VaultViews.swift	
+60	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+60	ios	yes	apple/Shared/UI/VaultViews.swift	
+61	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+61	ios	yes	apple/Shared/UI/VaultViews.swift	
+62	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+62	ios	yes	apple/Shared/UI/VaultViews.swift	
+63	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+63	ios	yes	apple/Shared/UI/VaultViews.swift	
+64	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+64	ios	yes	apple/Shared/UI/VaultViews.swift	
+65	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+65	ios	yes	apple/Shared/UI/VaultViews.swift	
+66	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+66	ios	yes	apple/Shared/UI/VaultViews.swift	
+67	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+67	ios	yes	apple/Shared/UI/VaultViews.swift	
+68	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+68	ios	yes	apple/Shared/UI/VaultViews.swift	
+69	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+69	ios	yes	apple/Shared/UI/VaultViews.swift	
+70	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+70	ios	yes	apple/Shared/UI/VaultViews.swift	
+71	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+71	ios	yes	apple/Shared/UI/VaultViews.swift	
+72	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+72	autofill	part	apple/Shared/Extension/QuickViews.swift	iOS save form only: Generate, no options
+72	chrome	yes	extension/popup.js	
+72	ios	yes	apple/Shared/UI/VaultViews.swift	
+72	safari	yes	extension/popup.js	
+73	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+73	chrome	yes	extension/popup.js	also a longest-length box
+73	ios	yes	apple/Shared/UI/VaultViews.swift	
+73	safari	yes	extension/popup.js	also a longest-length box
+74	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+74	ios	yes	apple/Shared/UI/VaultViews.swift	
+75	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+75	chrome	yes	extension/popup.js	
+75	ios	yes	apple/Shared/UI/VaultViews.swift	
+75	safari	yes	extension/popup.js	
+76	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+76	ios	yes	apple/Shared/UI/VaultViews.swift	
+77	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+77	ios	yes	apple/Shared/UI/VaultViews.swift	
+78	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+78	ios	yes	apple/Shared/UI/VaultViews.swift	
+79	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+79	ios	yes	apple/Shared/UI/VaultViews.swift	
+80	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+80	ios	yes	apple/Shared/UI/RootView.swift	
+80	watch	part	apple/Watch/WatchModel.swift	sends its half of a split code; asks and shows nothing
+80	wear	part	android/watch/src/main/java/com/vulti/watch/WatchModel.kt	sends its half of a split code; asks and shows nothing
+81	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+81	ios	yes	apple/Shared/UI/RootView.swift	
+82	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+82	chrome	yes	extension/popup.js	
+82	ios	yes	apple/Shared/UI/RootView.swift	
+82	safari	yes	extension/popup.js	
+83	android	yes	android/vault/src/main/java/com/vulti/app/MainActivity.kt	
+83	ios	yes	apple/Shared/UI/CodeLinkViews.swift	
+84	android	yes	android/vault/src/main/java/com/vulti/app/ui/CodeImportScreen.kt	
+84	ios	yes	apple/Shared/UI/ImportViews.swift	
+85	android	yes	android/vault/src/main/java/com/vulti/app/ui/CodeImportScreen.kt	
+85	ios	yes	apple/Shared/UI/ImportViews.swift	
+86	autofill	yes	apple/AutoFill/CredentialProviderViewController.swift	iOS 17+, Android 14+ (app/Passkeys.kt), Mac
+87	autofill	yes	apple/AutoFill/CredentialProviderViewController.swift	iOS 17+, Android 14+ (app/Passkeys.kt), Mac
+88	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+88	ios	yes	apple/Shared/UI/VaultViews.swift	
+89	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+89	ios	yes	apple/Shared/UI/ItemViews.swift	
+90	android	yes	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt	live camera scan
+90	ios	yes	apple/Shared/UI/ItemViews.swift	takes a photo with the scan camera
+91	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+91	ios	yes	apple/Shared/UI/ItemViews.swift	
+92	android	yes	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt	live camera scan
+92	ios	yes	apple/Shared/UI/ItemViews.swift	takes a photo with the scan camera
+93	android	yes	android/vault/src/main/java/com/vulti/app/ui/WifiScan.kt	
+93	ios	yes	apple/Shared/UI/ItemViews.swift	
+94	android	yes	android/vault/src/main/java/com/vulti/app/ui/WifiScan.kt	
+94	ios	yes	apple/Shared/UI/ItemViews.swift	
+95	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+95	ios	yes	apple/Shared/UI/ItemViews.swift	
+96	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+96	ios	yes	apple/Shared/UI/ItemViews.swift	
+97	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+97	ios	yes	apple/Shared/UI/ItemViews.swift	
+98	android	yes	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt	
+98	ios	yes	apple/Shared/UI/ItemViews.swift	
+99	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+99	ios	yes	apple/Shared/UI/FileViews.swift	
+100	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+100	ios	yes	apple/Shared/UI/FileViews.swift	
+101	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	preview and Export
+101	ios	yes	apple/Shared/UI/FileViews.swift	
+102	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+102	ios	yes	apple/Shared/UI/FileViews.swift	
+103	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+103	ios	yes	apple/Shared/UI/FileViews.swift	
+104	android	part	android/vault/src/main/java/com/vulti/app/ShareActivity.kt	Open with/share to Vulti; no Dock or desktop drop
+104	ios	part	apple/Shared/UI/RootView.swift	Open with/share to Vulti; no Dock or desktop drop
+105	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	camera and system photo picker
+105	ios	yes	apple/Shared/UI/PhotoViews.swift	
+106	android	part	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt	swipes an item's photos; no arrow keys or Esc
+106	ios	part	apple/Shared/UI/PhotoViews.swift	swipes; no arrow keys or Esc
+107	android	yes	android/vault/src/main/java/com/vulti/app/ui/NoteScreen.kt	
+107	ios	yes	apple/Shared/UI/NoteEditor.swift	
+108	android	yes	android/vault/src/main/java/com/vulti/notes/NoteEditor.kt	
+108	ios	yes	apple/Shared/UI/NoteEditor.swift	
+109	android	yes	android/vault/src/main/java/com/vulti/notes/NoteEditor.kt	
+109	ios	yes	apple/Shared/UI/NoteEditor.swift	
+110	android	yes	android/vault/src/main/java/com/vulti/app/ui/NoteScreen.kt	
+110	ios	yes	apple/Shared/UI/NoteEditor.swift	
+111	android	part	android/vault/src/main/java/com/vulti/app/ui/NoteScreen.kt	decoy, shared, delete; no move
+111	ios	yes	apple/Shared/UI/NoteEditor.swift	
+112	android	yes	android/vault/src/main/java/com/vulti/app/ui/FileExplorer.kt	
+112	ios	yes	apple/Shared/UI/VaultViews.swift	
+113	android	yes	android/vault/src/main/java/com/vulti/app/ui/FileExplorer.kt	
+113	ios	yes	apple/Shared/UI/VaultViews.swift	
+114	android	yes	android/vault/src/main/java/com/vulti/app/ui/FileDrag.kt	
+114	ios	yes	apple/Shared/UI/VaultViews.swift	
+115	android	yes	android/vault/src/main/java/com/vulti/app/ui/Export.kt	
+115	ios	yes	apple/Shared/UI/ImportViews.swift	
+116	ios	yes	apple/Shared/UI/AppModel.swift	
+117	android	part	android/vault/src/main/java/com/vulti/app/ui/Export.kt	Delete CSV; no Trash
+117	ios	part	apple/Shared/UI/ImportViews.swift	Delete CSV removes it; no Trash
+118	ios	yes	apple/Shared/UI/AppModel.swift	iOS 26 credential exchange
+119	android	yes	android/vault/src/main/java/com/vulti/app/ui/Export.kt	
+119	ios	yes	apple/Shared/UI/BackupViews.swift	
+120	android	yes	android/vault/src/main/java/com/vulti/app/ui/Export.kt	
+120	ios	yes	apple/Shared/UI/BackupViews.swift	
+121	android	yes	android/vault/src/main/java/com/vulti/app/ui/Export.kt	
+121	ios	yes	apple/Shared/UI/BackupViews.swift	
+122	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+122	ios	yes	apple/Shared/UI/BackupViews.swift	
+123	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+123	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+124	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+124	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+125	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+125	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+126	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+126	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+127	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	save image, Save to Files, full screen; no drag out
+127	ios	yes	apple/Shared/UI/EmergencyViews.swift	file, Photos, full screen; no drag out
+128	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+128	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+129	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+129	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+130	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+130	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+131	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+131	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+132	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+132	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+133	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+133	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+134	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+134	ios	yes	apple/Shared/UI/EmergencyViews.swift	
+135	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+135	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+136	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+136	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+137	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+137	ios	yes	apple/Shared/UI/EmergencyModel.swift	
+138	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+138	ios	yes	apple/Shared/UI/VaultViews.swift	
+139	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+139	ios	yes	apple/Shared/UI/VaultViews.swift	
+140	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+140	ios	yes	apple/Shared/UI/AppModel.swift	
+141	android	yes	android/vault/src/main/java/com/vulti/engine/VaultSession.kt	
+141	ios	yes	apple/Shared/Core/VaultOps.swift	
+142	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+142	ios	yes	apple/Shared/UI/AppModel.swift	
+143	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+143	ios	yes	apple/Shared/UI/VaultViews.swift	
+144	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	
+144	ios	yes	apple/Shared/UI/VaultViews.swift	
+145	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+145	ios	yes	apple/Shared/UI/SharingModel.swift	
+146	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+146	ios	yes	apple/Shared/UI/SharingModel.swift	
+147	android	yes	android/vault/src/main/java/com/vulti/app/ui/ShareGraph.kt	
+147	ios	yes	apple/Shared/UI/RootView.swift	
+148	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+148	ios	yes	apple/Shared/UI/SharingModel.swift	
+150	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+150	ios	yes	apple/Shared/UI/VaultViews.swift	
+151	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+151	ios	yes	apple/Shared/UI/VaultViews.swift	
+152	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+152	ios	yes	apple/Shared/UI/SharingModel.swift	
+153	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+153	ios	yes	apple/Shared/UI/AppModel.swift	
+154	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+154	ios	yes	apple/Shared/UI/VaultViews.swift	
+155	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+155	ios	yes	apple/Shared/UI/AppModel.swift	
+156	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+156	ios	yes	apple/Shared/UI/AppModel.swift	
+157	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+157	ios	yes	apple/Shared/UI/AppModel.swift	
+158	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+158	ios	yes	apple/Shared/UI/AppModel.swift	
+159	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+159	ios	yes	apple/Shared/UI/VaultViews.swift	
+160	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+160	ios	yes	apple/Shared/UI/LostDeviceViews.swift	
+161	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+161	ios	yes	apple/Shared/UI/VaultViews.swift	
+162	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+162	ios	yes	apple/Shared/UI/VaultViews.swift	
+163	android	yes	android/vault/src/main/java/com/vulti/engine/AutoSync.kt	only while the app is in the foreground
+163	ios	yes	apple/Shared/UI/AutoSyncModel.swift	only while the app is in the foreground
+164	android	yes	android/vault/src/main/java/com/vulti/engine/AutoSync.kt	
+164	ios	yes	apple/Shared/UI/AutoSyncModel.swift	
+165	android	yes	android/vault/src/main/java/com/vulti/engine/Tailcat.kt	
+165	ios	yes	apple/Shared/Core/Tailcat.swift	
+166	android	yes	android/vault/src/main/java/com/vulti/engine/Link.kt	
+166	ios	yes	apple/Shared/Core/Link.swift	
+167	android	yes	android/vault/src/main/java/com/vulti/app/ui/VaultList.kt	
+167	ios	yes	apple/Shared/UI/VaultViews.swift	
+168	android	yes	android/vault/src/main/java/com/vulti/engine/Repin.kt	
+168	ios	yes	apple/Shared/Core/Refresh.swift	
+169	android	yes	android/vault/src/main/java/com/vulti/app/ui/Inbox.kt	
+169	ios	yes	apple/Shared/UI/InboxViews.swift	
+170	android	yes	android/vault/src/main/java/com/vulti/app/Reminder.kt	
+170	ios	yes	apple/Shared/Core/UnsyncedReminder.swift	
+171	android	yes	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	
+171	chrome	yes	extension/popup.js	
+171	ios	yes	apple/Shared/UI/UnsyncedViews.swift	
+171	safari	yes	extension/popup.js	
+172	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+172	ios	yes	apple/Shared/UI/VaultViews.swift	
+173	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	
+173	ios	yes	apple/Shared/UI/CosignerModel.swift	
+173	watch	part	apple/Watch/WatchHome.swift	Stop helping on the watch; removal is on the phone
+173	wear	part	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt	Stop helping on the watch; removal is on the phone
+174	android	yes	android/vault/src/main/java/com/vulti/app/Controller.kt	Wear OS watch
+174	ios	yes	apple/Shared/UI/CosignerModel.swift	the only platform besides Android that adds one
+174	watch	yes	apple/Watch/WatchModel.swift	accepts being added
+174	wear	yes	android/watch/src/main/java/com/vulti/watch/WatchModel.kt	accepts being added
+178	ios	yes	apple/Shared/UI/ItemViews.swift	
+179	android	yes	android/vault/src/main/java/com/vulti/app/ui/EntryScreens.kt	private and public key fields to paste; copy
+179	ios	yes	apple/Shared/UI/ItemViews.swift	
+181	ios	yes	apple/Shared/UI/RootView.swift	approves another device's signing ask
+183	chrome	yes	extension/background.js	popup or Ctrl/Cmd+Shift+L
+183	safari	yes	extension/background.js	popup or Ctrl/Cmd+Shift+L
+184	chrome	yes	extension/popup.js	
+184	safari	yes	extension/popup.js	
+185	chrome	yes	extension/popup.js	
+185	safari	yes	extension/popup.js	
+186	autofill	yes	android/vault/src/main/java/com/vulti/app/Autofill.kt	Android save request; iOS 26.2+ too; not on Mac
+186	chrome	yes	extension/background.js	
+186	safari	yes	extension/background.js	
+187	chrome	yes	extension/popup.js	
+187	safari	yes	extension/popup.js	
+188	autofill	yes	android/vault/src/main/java/com/vulti/app/FillActivity.kt	Android only: fills a card while unlocked
+188	chrome	yes	extension/background.js	
+188	safari	yes	extension/background.js	
+189	autofill	yes	android/vault/src/main/java/com/vulti/app/FillActivity.kt	fills a code; asks the other device (Android, iOS 18, Mac 15)
+189	chrome	yes	extension/background.js	
+189	safari	yes	extension/background.js	
+190	chrome	yes	extension/background.js	
+190	safari	yes	extension/background.js	
+191	autofill	yes	android/vault/src/main/java/com/vulti/app/FillActivity.kt	adds the address as an alternate site (Android, iOS, Mac)
+191	chrome	yes	extension/background.js	
+191	safari	yes	extension/background.js	
+192	safari	yes	apple/SafariExtension/SafariWebExtensionHandler.swift	same popup, relayed to the Mac app
+194	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+194	ios	yes	apple/Shared/UI/VaultViews.swift	
+195	autofill	yes	apple/AutoFill/CredentialProviderViewController.swift	iOS, Android, Mac
+196	autofill	yes	apple/Shared/Extension/QuickViews.swift	similar-site warning and search (iOS, Mac; Android search)
+197	autofill	yes	apple/AutoFill/CredentialProviderViewController.swift	iOS 18+, Android, Mac 15
+201	chrome	part	extension/background.js	fills the agent's armed change in the page; rest is in the app
+201	safari	part	extension/background.js	fills the agent's armed change in the page; rest is in the app
+202	chrome	part	extension/background.js	fills the armed sign-in and reports what the page did
+202	safari	part	extension/background.js	fills the armed sign-in and reports what the page did
+206	android	yes	android/vault/src/main/java/com/vulti/app/ui/LoginAskScreens.kt	
+206	ios	yes	apple/Shared/UI/LoginAskViews.swift	
+207	android	yes	android/vault/src/main/java/com/vulti/app/ui/LoginAskScreens.kt	
+207	ios	yes	apple/Shared/UI/LoginAskViews.swift	
+208	android	yes	android/vault/src/main/java/com/vulti/app/ui/HealthScreens.kt	
+208	ios	yes	apple/Shared/UI/HealthViews.swift	
+209	android	yes	android/vault/src/main/java/com/vulti/app/ui/HealthScreens.kt	
+209	ios	yes	apple/Shared/UI/HealthViews.swift	
+210	android	yes	android/vault/src/main/java/com/vulti/app/ui/HealthScreens.kt	
+210	ios	yes	apple/Shared/UI/HealthViews.swift	
+211	android	yes	android/vault/src/main/java/com/vulti/app/ui/HealthScreens.kt	
+211	ios	yes	apple/Shared/UI/HealthViews.swift	
+212	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+212	ios	yes	apple/Shared/UI/VaultViews.swift	
+213	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+213	ios	yes	apple/Shared/UI/VaultViews.swift	
+214	android	yes	android/vault/src/main/java/com/vulti/app/ui/SettingsScreens.kt	
+214	ios	yes	apple/Shared/UI/VaultViews.swift	
+215	android	yes	android/vault/src/main/java/com/vulti/app/ui/Help.kt	
+215	ios	yes	apple/Shared/UI/HelpViews.swift	
+216	android	part	android/vault/src/main/java/com/vulti/app/ui/HelpScreens.kt	Docs screen; no window or shortcut
+216	ios	part	apple/Shared/UI/HelpViews.swift	Docs pages under Settings; no Command-? window
+217	android	yes	android/vault/src/main/java/com/vulti/app/ui/HelpScreens.kt	
+217	ios	yes	apple/Shared/UI/HelpViews.swift	
+217	watch	part	apple/Watch/WatchHome.swift	version only
+217	wear	part	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt	version only
+218	android	part	android/vault/src/main/java/com/vulti/app/ui/Screens.kt	errors shown as result screens and lines, not one alert
+218	ios	yes	apple/Shared/UI/RootView.swift	
+219	android	yes	android/vault/src/main/java/com/vulti/engine/Words.kt	
+219	autofill	yes	apple/Shared/Extension/QuickViews.swift	same translated words as the apps
+219	chrome	yes	extension/_locales	eleven languages; popup follows light or dark
+219	ios	yes	apple/Shared/Core/Words.swift	
+219	safari	yes	extension/_locales	eleven languages; popup follows light or dark
+219	watch	part	apple/Shared/Core/Words.swift	eleven languages; the watch screen is dark only
+219	wear	part	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt	languages from Settings; the watch screen is dark only
+1	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	opens by itself once
+2	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/SetupChoice.kt	
+3	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+4	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	QR+passphrase or picture key, both checked
+5	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+6	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+7	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/JoinSteps.kt	
+8	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+9	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+10	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+13	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+14	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+15	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+17	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	open a picture, drop it, or paste
+18	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+19	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+21	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+22	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+23	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+24	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxSession.kt	
+25	linux	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	closing quits and locks; no SSH agent
+26	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SingleInstance.kt	
+27	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+28	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/Polkit.kt	polkit account password
+29	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+30	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+31	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+32	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxClipboard.kt	
+33	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+34	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+35	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+36	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+37	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+38	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+39	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+40	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+41	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+42	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+43	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+44	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+45	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+46	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+47	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+48	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+50	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+51	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+52	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	label groups fold; no Show more
+53	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+54	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	vault, shared, decoy; no "with me"
+55	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+56	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	waiting/fetching lines; no "Preparing Get and AutoFill"
+57	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+58	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+59	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+60	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+61	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+62	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+63	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+64	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+65	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+66	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+67	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+68	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+69	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+70	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+71	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+72	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+73	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+74	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+75	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+76	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	from a picture of the QR only, no camera
+77	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+78	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+79	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+80	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+81	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+82	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+83	linux	yes	desktop/packaging/linux/vulti.desktop	otpauth:// handler installed by the package
+84	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	from pictures of the export QRs, no camera
+85	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+88	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	shows and removes a passkey
+89	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+91	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+92	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	reads only the barcode on a licence, from a picture
+93	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	by hand, or from a picture of its code
+94	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+95	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+96	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+97	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+98	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+99	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+100	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+101	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	in-app preview and Export; no Quick Look
+102	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+103	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+104	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	drop on list or folder; no Dock or Open With
+105	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	from a file or Take Photo; no photo library or phone
+106	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+107	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+108	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+109	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+110	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+111	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	Move to is on the list row, not in the note menu
+112	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+113	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+114	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileDrag.kt	
+115	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+117	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+119	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+120	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+121	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+122	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+123	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+124	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+125	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+126	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+127	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	save file or full screen; no drag out
+128	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+129	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+130	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/KeyLink.kt	
+131	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+132	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+133	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+134	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+135	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+136	linux	part	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	through Add device after opening with the key
+137	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+138	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+139	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+140	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+141	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+142	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+143	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+144	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+145	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+146	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+147	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/ShareGraph.kt	
+148	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+149	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	accounts on the same computer
+150	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+151	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+152	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	
+153	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+154	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+155	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+156	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+158	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+159	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+161	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/TpmKeys.kt	TPM, else system keyring
+162	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+163	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+164	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+165	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+166	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+167	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+168	linux	yes	android/vault/src/main/java/com/vulti/engine/Store.kt	
+169	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+170	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxNotifications.kt	notification; timer when app is closed
+171	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+179	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+182	linux	part	desktop/src/main/kotlin/com/vulti/desktop/platform/linux/LinuxPlatform.kt	registers host; Settings status and help, no step sheet
+183	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+184	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+185	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+186	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+187	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+188	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+189	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+190	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+191	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+193	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+198	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	through vulti-relay mcp
+199	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+200	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+201	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+202	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+203	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+204	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+205	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+206	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LoginAsks.kt	
+207	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+208	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+209	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+210	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+211	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+212	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+213	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+214	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	only in a build with iroh
+215	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Help.kt	
+216	linux	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	Help menu and docs pages; no Ctrl+? window
+217	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	
+218	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+219	linux	yes	i18n	
+220	linux	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	minimum 460 by 560
+221	linux	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+1	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	opens by itself once
+2	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/SetupChoice.kt	
+3	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+4	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	QR+passphrase or picture key, both checked
+5	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+6	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SetupHost.kt	
+7	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/JoinSteps.kt	
+8	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+9	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+10	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+13	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+14	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+15	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+17	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	open a picture, drop it, or paste
+18	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+19	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+21	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+22	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+23	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+24	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsSession.kt	
+25	windows	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	closing quits and locks; no SSH agent
+26	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SingleInstance.kt	
+27	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+28	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsHello.kt	Windows Hello
+29	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+30	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+31	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+32	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsClipboard.kt	
+33	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+34	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+35	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+36	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+37	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+38	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+39	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+40	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+41	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+42	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+43	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+44	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+45	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+46	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+47	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+48	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+50	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+51	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LongList.kt	
+52	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	label groups fold; no Show more
+53	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+54	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	vault, shared, decoy; no "with me"
+55	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+56	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	waiting/fetching lines; no "Preparing Get and AutoFill"
+57	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+58	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+59	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+60	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+61	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+62	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+63	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+64	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+65	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+66	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+67	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+68	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+69	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+70	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+71	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+72	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+73	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+74	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+75	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Common.kt	
+76	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	from a picture of the QR only, no camera
+77	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+78	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+79	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+80	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+81	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+82	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+84	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	from pictures of the export QRs, no camera
+85	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+88	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	shows and removes a passkey
+89	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+91	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+92	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	reads only the barcode on a licence, from a picture
+93	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	by hand, or from a picture of its code
+94	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+95	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+96	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+97	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+98	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+99	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+100	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+101	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	in-app preview and Export; no Quick Look
+102	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+103	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+104	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	drop on list or folder; no Dock or Open With
+105	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	from a file or Take Photo; no photo library or phone
+106	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+107	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+108	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+109	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+110	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	
+111	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/NoteScreen.kt	Move to is on the list row, not in the note menu
+112	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+113	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileExplorer.kt	
+114	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/FileDrag.kt	
+115	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+117	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+119	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+120	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+121	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+122	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+123	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+124	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+125	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+126	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+127	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	save file or full screen; no drag out
+128	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+129	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+130	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/KeyLink.kt	
+131	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+132	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+133	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Key.kt	
+134	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+135	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+136	windows	part	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	through Add device after opening with the key
+137	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+138	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+139	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+140	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+141	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+142	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+143	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+144	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+145	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+146	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+147	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/ShareGraph.kt	
+148	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+149	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	accounts on the same computer
+150	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+151	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+152	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/SharedFolder.kt	
+153	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+154	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+155	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+156	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+158	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+159	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+161	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsKeys.kt	TPM, else software key
+162	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+163	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+164	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+165	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+166	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/DesktopModel.kt	
+167	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+168	windows	yes	android/vault/src/main/java/com/vulti/engine/Store.kt	
+169	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+170	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/platform/common/TrayReminder.kt	tray message while the app runs
+171	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Locked.kt	
+179	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Forms.kt	
+182	windows	part	desktop/src/main/kotlin/com/vulti/desktop/platform/windows/WindowsPlatform.kt	registers host; Settings status and help, no step sheet
+183	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+184	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+185	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+186	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+187	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+188	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+189	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+190	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+191	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/BrowserBridge.kt	
+193	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/WindowsCaller.kt	
+198	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	through vulti-relay mcp
+199	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+200	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Agent.kt	
+201	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+202	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+203	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+204	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+205	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/core/AgentMcpLocal.kt	
+206	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/LoginAsks.kt	
+207	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+208	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+209	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+210	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+211	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Health.kt	
+212	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Vault.kt	
+213	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	
+214	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Settings.kt	only in a build with iroh
+215	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Help.kt	
+216	windows	part	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	Help menu and docs pages; no Ctrl+? window
+217	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/Docs.kt	
+218	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	
+219	windows	yes	i18n	
+220	windows	part	desktop/src/main/kotlin/com/vulti/desktop/Main.kt	minimum 460 by 560
+221	windows	yes	desktop/src/main/kotlin/com/vulti/desktop/ui/App.kt	

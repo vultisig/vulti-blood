@@ -17,7 +17,6 @@ fn Topic.title(t: Topic, w: app.words.Words) -> str {
     }
 }
 
-const TOUCH: str = "Touch ID"
 fn autofill_settings(w: app.words.Words) -> str { w.t("System Settings › General › AutoFill & Passwords") }
 
 /// The lines, and which picture goes with each (`app.sketch`).
@@ -26,29 +25,30 @@ fn Topic.panels(t: Topic, w: app.words.Words) -> Vec<(str, app.sketch.Picture)> 
         .HowItWorks => [
             (w.t("Your vault lives on 3 devices, or on 2 and an emergency key. Each holds one key piece."), .ThreeDevices)
             (w.t("Any 2 pieces together unlock it. One alone can't, so a lost device is safe."), .TwoOfThree)
-            (w.with("To unlock, scan your other device's code, then {0}.", [TOUCH.clone()]), .QuickUnlock)
+            (w.with("To unlock, scan your other device's code, then {0}.", [w.check()]), .QuickUnlock)
         ]
         .Unlocking => [
-            (w.with("Unlock, type your vault name, then {0}. A code appears.", [TOUCH.clone()]), .UnlockSteps)
+            (w.with("Unlock, type your vault name, then {0}. A code appears.", [w.check()]), .UnlockSteps)
             (w.t("Scan it with another device. Changes sync while both are open."), .LinkedOpen)
         ]
         .WhileLocked => [
-            (w.with("Get finds a login without unlocking, with just {0}.", [TOUCH.clone()]), .GetLocked)
+            (w.with("Get finds a login without unlocking, with just {0}.", [w.check()]), .GetLocked)
             (w.t("Add saves now. It joins the vault at the next unlock."), .AddLocked)
         ]
-        .Autofill => [
+        // Where there are browsers alone, their sheet is this one.
+        .Autofill => if !w.os.apple() && w.os.computer() { Topic.Chrome.panels(w) } else { [
             (w.with("Turn on Vulti in {0}. Once per device.", [autofill_settings(w)]), .AutofillSwitch)
             (w.t("In a login field, pick Vulti. One match fills; similar sites ask first."), .FillField)
-        ]
+        ] }
         .Chrome => [
             (w.t("In Settings, AutoFill, click your browser for its steps: nothing to download. Its button sits in the toolbar."), .ChromeAdd)
-            (w.with("On a login page, click it or press ⌘⇧L, then {0}. That site only.", [TOUCH.clone()]), .ChromeFill)
+            (w.with("On a login page, click it or press ⌘⇧L, then {0}. That site only.", [w.check()]), .ChromeFill)
             (w.t("After you sign in, it offers to save the login to Vulti."), .ChromeSave)
         ]
-        .Importing => [
+        .Importing => if !w.os.apple() { [(w.t("Or import a CSV export, then delete the file."), .CsvImport)] } else { [
             (w.t("In Passwords, choose Export to app, then Vulti. No file needed."), .ExportToApp)
             (w.t("Or import a CSV export, then delete the file."), .CsvImport)
-        ]
+        ] }
         .NewDevice => [
             (w.t("Lost or replacing a device?"), .LostDevice)
             (w.t("Your other two devices, or one and your emergency key, bring in the new one."), .BringIn)
@@ -137,6 +137,7 @@ fn draw_help(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
             v.describe_dialog()
+            v.describe_name(t.title(s.words))
             v.key(.Escape, ui.Mods {}, .System { msg: .HelpClose { got: false } })
             v.key(.Enter, ui.Mods {}, .System { msg: .HelpClose { got: true } })
             v.scroll("in", ui.Box { w: .Fill, h: .Fill, gap: 18.0, align: .Center, pad: ui.Insets.xy(20.0, 24.0) }) { mut v =>
@@ -171,6 +172,7 @@ fn draw_error(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets.all(20.0) })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(280.0, s.w - 24.0) }, gap: 12.0, align: .Center }) { mut v =>
             v.describe_dialog()
+            v.describe_name(s.t("Error"))
             v.key(.Escape, ui.Mods {}, .System { msg: .ErrorSeen })
             v.key(.Enter, ui.Mods {}, .System { msg: .ErrorSeen })
             app.look.middle(mut v, "title", s.t("Error"), app.look.BODY, ui.FACE_SEMIBOLD, c.text)

@@ -1,0 +1,605 @@
+diff --git a/blood/ui_app/core/beside.blood b/blood/ui_app/core/beside.blood
+index ca63307d..6881aa2d 100644
+--- a/blood/ui_app/core/beside.blood
++++ b/blood/ui_app/core/beside.blood
+@@ -57,6 +57,28 @@ pub fn is_main(s: app.stored.Stored) -> bool needs { app.device.Disk } {
+ /// `log`: the log's bytes, as they were just written with the vault.
+ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.Disk } {
+     if !is_main(s) { return }
++    note_seen(s, now)
++    let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
++    if !same { let _ = app.places.put(LOG, log) }
++}
++
++/// The same without the log, which goes with the vault in its round (`app.stored.round`). Of another vault, a decoy: the time alone, or it would say
++/// that this session was not the main vault's. The others count what changed by `have` and `from`, which stay, so they still tell all that this
++/// device lacks; what was already told is dropped as after any unlock, and comes again. `mine` stays: those saves still wait.
++pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
++    if !is_main(s) {
++        let moved = false
++        change() { mut m =>
++            if number(m, "seen") == 0 || number(m, "from") == 0 || number(m, "seen") > now { return false }
++            m.set_num("seen", now)
++            m.drop("news")
++            m.drop("newsAt")
++            moved = true
++            true
++        }
++        if moved { app.device.Disk.remove(NEWS) }
++        return
++    }
+     let m = app.link.In {}
+     m.set_num("v", 1)
+     m.set_num("device", s.device.to_u64())
+@@ -77,9 +99,6 @@ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.D
+     app.device.Disk.remove(NEWS)
+     // Its own uses are in the vault by its box; what is told from now on is later than this.
+     app.device.Disk.alone(app.relay.OWN_USES) { app.device.Disk.remove(app.relay.OWN_USES) }
+-    let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
+-    // All of it is in the slot too.
+-    if !same { let _ = app.device.again(LOG, log) }
+ }
+ 
+ /// The files of a main vault that is not it any more (`clearSyncFiles`).
+@@ -92,7 +111,7 @@ pub fn keep_empty_log() needs { app.device.Disk } fails { app.call.Fault } {
+     if app.device.Disk.read(LOG).is_some() { return }
+     let l = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
+     defer app.call.end(l)
+-    let _ = app.device.Disk.write(LOG, app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_to_bytes(l, mut out))?)
++    let _ = app.places.put(LOG, app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_to_bytes(l, mut out))?)
+ }
+ 
+ // ------------------------------------------------------- seen, mine and have
+diff --git a/blood/ui_app/core/fill.blood b/blood/ui_app/core/fill.blood
+index 72f1eb60..aca1aa63 100644
+--- a/blood/ui_app/core/fill.blood
++++ b/blood/ui_app/core/fill.blood
+@@ -450,7 +450,7 @@ fn upsert(s: u64, host: str, was: Option<str>, c: [u8]) needs { app.device.Disk,
+     defer a.zeroize()
+     let _ = app.call.checked(256, |mut out| mac.quick.vb_mac_quick_save_finish(w, a, mut out))?
+     let b = app.call.bytes(65536, |mut out| mac.quick.vb_mac_quick_store_to_bytes(s, mut out))?
+-    if !app.device.Disk.write(app.quick.STORE, b) { fail app.call.Fault { tag: app.call.OTHER, why: "not written" } }
++    if !app.places.put(app.quick.STORE, b) { fail app.call.Fault { tag: app.call.OTHER, why: "not written" } }
+ }
+ 
+ /// The answer of `f`'s task.
+diff --git a/blood/ui_app/core/inbox.blood b/blood/ui_app/core/inbox.blood
+index d04a5304..ebdd8d8f 100644
+--- a/blood/ui_app/core/inbox.blood
++++ b/blood/ui_app/core/inbox.blood
+@@ -201,9 +201,12 @@ pub fn take(mut o: app.session.Open, now: u64) -> u64 needs { std.tasks.Tasks, a
+ /// The saves whose records are in the vault's log now. They stay where they are until the vault is on the disk: then `gone`.
+ /// `more`: there are more of the members' than one turn looks at.
+ pub struct Taken { names: Vec<str> = [], hashes: Vec<str> = [], more: bool = false }
+-pub fn Taken.gone(t: Taken) needs { app.device.Disk } {
++pub fn Taken.gone(t: Taken) needs { app.device.Disk, key_shares.Vc } {
++    if t.names.is_empty() { return }
+     for n in t.names { for end in ["bin", "note", "meta", "notes"] { app.device.Disk.remove("$FOLDER/$n.$end") } }
+     add_done(t.hashes)
++    // That list is newer than the slots now.
++    app.stored.level()
+ }
+ pub fn into_log(o: app.session.Open) -> Taken needs { app.device.Disk } fails { app.call.Fault } {
+     let mine: Vec<str> = []
+@@ -250,7 +253,7 @@ fn add_done(new: [str]) needs { app.device.Disk } {
+     for h in texts_in(DONE, "done") { if is_hash(h) { all.push(h.clone()) } }
+     for h in new { if !all.contains(h) { all.push(h.clone()) } }
+     let from = if all.len() > DONE_MOST { all.len() - DONE_MOST } else { 0 }
+-    let _ = app.device.Disk.write(DONE, std.bytes.of_str("{\"v\":1,\"done\":[\"${std.text.join(all[from..].to_vec(), "\",\"")}\"]}"))
++    let _ = app.places.put(DONE, std.bytes.of_str("{\"v\":1,\"done\":[\"${std.text.join(all[from..].to_vec(), "\",\"")}\"]}"))
+ }
+ 
+ // ------------------------------------------------------- what the Inbox shows
+diff --git a/blood/ui_app/core/places.blood b/blood/ui_app/core/places.blood
+index 65b0c0dc..19c83866 100644
+--- a/blood/ui_app/core/places.blood
++++ b/blood/ui_app/core/places.blood
+@@ -84,10 +84,21 @@ fn place(own: str, group: str, name: str) -> Option<(str, str)> {
+     .Some((root.clone(), at))
+ }
+ 
+-/// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked (Storage.swift:311).
+-pub const BESIDE: [str; 9] = ["quick.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json"]
++/// Beside the slots: what tells by its time whether an unlock was the vault's or its decoy's, or that something was written while locked.
++pub const BESIDE: [str; 15] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin", "main/activity.bin", "main/uses.bin", "main/main.log", "main/inbox.log", "main/activity-peers.json", "main/news.json", "main/relay.json", "main/roster.json", "main/done.json"]
++/// Of these, what a session of the main vault writes and no other session does. Each round over the slots writes them again: the numbers that a disk gives
++/// its files count up, and would say which files the last session wrote. The first go among the slots; the others after them and in this
++/// order, as the main vault's session writes them once it is saved: the SSH agent's, then the stores of Get.
++pub const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
++pub const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
+ 
+-/// Gives every slot's file, the folder they lie in and those nine one creation, modification and access time (Storage.swift:302-314): the newest that any of them
++/// The same bytes as they are there: nothing is written, or the file would be newer than what no other session writes.
++pub fn put_new(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { app.device.Disk.read(name) == .Some(bytes.to_vec()) || put(name, bytes) }
++
++/// A file of `AMONG` or `AFTER` is written with nobody else between: a round, which reads it and writes it again, would put back what was there before.
++pub fn put(name: str, bytes: [u8]) -> bool needs { app.device.Disk } { let ok = false; app.device.Disk.alone(name) { ok = app.device.Disk.write(name, bytes) }; ok }
++
++/// Gives every slot's file, the folder they lie in and those beside them one creation, modification and access time: the newest that any of them
+ /// has. For the end of each rewriting of the slots, each unlock, real or decoy, and each rebuild of the store. It changes no file, so it may run beside a save.
+ pub fn even() needs { app.device.Disk } {
+     let all: Vec<str> = []
+diff --git a/blood/ui_app/core/quick.blood b/blood/ui_app/core/quick.blood
+index 0be5dbb5..523799dd 100644
+--- a/blood/ui_app/core/quick.blood
++++ b/blood/ui_app/core/quick.blood
+@@ -138,7 +138,7 @@ pub fn rebuild(w: Work) -> Vec<u8> needs { app.device.Disk, app.device.Keys, key
+     let b = made(halves.view_of()[1..], w.recent, w.memo, w.unlocked)?
+     still(w.unlocked)?
+     let kept = app.call.plain(65536, |mut out| mac.quick.vb_mac_quick_key_memo_seal(w.memo, w.unlocked, app.device.Keys.public(), mut out))?
+-    if !(app.device.Disk.write(STORE, b) && app.device.Disk.write(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
++    if !(app.places.put(STORE, b) && app.places.put(MEMO, kept)) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+     // Locked just now, or a full disk: the one from before stays until the next unlock makes it (QuickTier.swift:940).
+     // Then it is not known what the two were made of, and the next change makes both.
+     try { decoy_store(w, kept)?; now } catch { _ => [] }
+@@ -154,7 +154,7 @@ fn decoy_store(w: Work, kept: [u8]) needs { app.device.Disk, app.device.Keys, ke
+     // No marks of Recent: that follows the real vault.
+     let none = std.bytes.Bytes.new()
+     none.push_u32_le(0)
+-    if !app.device.Disk.write(DECOY, made(halves.view_of()[1..], none, memo, w.unlocked)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
++    if !app.places.put(DECOY, made(halves.view_of()[1..], none, memo, w.unlocked)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+ }
+ 
+ /// The store out of what another device brought while this one is locked (app.brought). The memo of the open vault stays.
+@@ -163,7 +163,7 @@ pub fn from_entries(entries: [u8], recent: [u8]) needs { app.device.Disk, app.de
+ pub fn entries_into(file: str, entries: [u8], recent: [u8]) needs { app.device.Disk, app.device.Keys, key_shares.Vc } fails { app.call.Fault } {
+     let memo = app.call.made(|mut out| mac.quick.vb_mac_quick_key_memo_new(mut out))?
+     defer app.call.end(memo)
+-    if !app.device.Disk.write(file, made(entries, recent, memo, 0)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
++    if !app.places.put(file, made(entries, recent, memo, 0)?) { fail app.call.Fault { tag: app.call.BROKEN, why: "not written" } }
+ }
+ 
+ /// Locked meanwhile: it ends here, and what it held of the logins is wiped sooner. The Swift goes on to the end
+diff --git a/blood/ui_app/core/session.blood b/blood/ui_app/core/session.blood
+index 62b56119..1b328864 100644
+--- a/blood/ui_app/core/session.blood
++++ b/blood/ui_app/core/session.blood
+@@ -250,26 +250,25 @@ pub fn Open.keep(mut o: Open, now: u64) needs { std.tasks.Tasks, app.device.Disk
+     let m = if move ready is .Some(x) { move x } else { Mirrored {} }
+     defer std.text.zeroize(mut m.what)
+     defer m.shown.zeroize()
++    // Before the round, which writes the box again with all else.
++    let _ = o.told(mut m)
+     o.write(std.mem.replace(mut m.new, .None), now)?
+-    o.told(mut m)
+     if failed is .Some(e) { fail e }
+ }
+ 
+ /// To the disk, with the decoy's slot if that changed, and what follows a write.
+ fn Open.write(mut o: Open, move decoy: Option<app.stored.Sealed>, now: u64) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
++    // First what lies beside the slots, so that the round is the last that writes: it says of no file that it is newer than another.
++    app.beside.note_seen(o.stored, now)
++    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
+     let own = try { o.stored.saved_with(move decoy)? } catch { e => {
+         // Nobody knows what is there now.
+         o.stored.on_disk = .None
+         fail e
+     } }
+-    let log = std.mem.replace(mut own.log, [])
+     o.stored.on_disk = std.mem.replace(mut own.on_disk, .None)
+-    app.beside.note_main(o.stored, log, now)
+-    if app.beside.is_main(o.stored) { app.beside.note_have(o.contents, now) }
+     // The blobs of deleted files leave this device (VaultOps.swift:106).
+     for g in o.contents.gone_blobs { app.blobs.remove(g) }
+-    // What was written beside the slots since they were.
+-    app.places.even()
+ }
+ 
+ fn Open.read(mut o: Open, now: u64) needs { std.tasks.Tasks, key_shares.Vc } fails { app.call.Fault } {
+@@ -416,8 +415,8 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
+     let m = o.mirrored(now)? ?? { return }
+     defer std.text.zeroize(mut m.what)
+     defer m.shown.zeroize()
+-    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? }
+-    o.told(mut m)
++    let wrote = o.told(mut m)
++    if move std.mem.replace(mut m.new, .None) is .Some(d) { app.stored.write_all([move d])? } else if wrote { app.stored.level() }
+     if m.real { o.reconcile(now)? }
+ }
+ 
+@@ -425,17 +424,17 @@ pub fn Open.keep_decoy(mut o: Open, now: u64) needs { std.tasks.Tasks, app.devic
+ /// `what`: what its activity is made of, and `shown`, the entries it shows, framed (SECRET), for the box of locked events.
+ struct Mirrored { new: Option<app.stored.Sealed> = .None, real: bool = false, what: str = "", state: Vec<u8> = [], shown: std.bytes.Bytes = std.bytes.Bytes.new() }
+ 
+-/// Once it is on the disk. The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
+-fn Open.told(mut o: Open, mut m: Mirrored) needs { app.device.Disk, key_shares.Vc } {
+-    if m.state.is_empty() || (m.what == o.activity_for && o.box_told) { return }
++/// The box learns the decoy's key and logins, so that the decoy sees the locked lookups it may see.
++/// Whether it may have been written: it is newer than the slots then, and of a vault with a decoy alone, until the next round.
++fn Open.told(mut o: Open, mut m: Mirrored) -> bool needs { app.device.Disk, key_shares.Vc } {
++    if m.state.is_empty() || (m.what == o.activity_for && o.box_told) { return false }
+     o.activity_for = std.mem.replace(mut m.what, "")
+     o.box_told = try {
+         let v = app.call.made(|mut out| mac.opening.vb_mac_vault_from_bytes(m.state, mut out))?
+         defer app.call.end(v)
+         !o.stored.is_main()? || app.lockbox.show_decoy(o.unlocked, v, m.shown)
+     } catch { _ => false }
+-    // The box is newer than the slots now, and of a vault with a decoy alone.
+-    app.places.even()
++    true
+ }
+ 
+ fn Open.mirrored(mut o: Open, now: u64) -> Option<Mirrored> needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+diff --git a/blood/ui_app/core/ssh.blood b/blood/ui_app/core/ssh.blood
+index 9e5343e7..3441d67c 100644
+--- a/blood/ui_app/core/ssh.blood
++++ b/blood/ui_app/core/ssh.blood
+@@ -108,11 +108,11 @@ pub fn me() -> u8 needs { app.device.Disk } { let n = std.num.parse_u64(std.text
+ /// root leaves no share behind. False: not written.
+ pub fn keep(o: app.session.Open) -> bool needs { app.device.Disk, app.device.Keys, key_shares.Vc } {
+     let me = o.stored.device
+-    let ok = app.device.Disk.write(LIST, encode(keys_in(o.contents.entries, me))) && app.device.Disk.write(ME, std.bytes.of_str("$me"))
++    let ok = app.places.put_new(LIST, encode(keys_in(o.contents.entries, me))) && app.places.put_new(ME, std.bytes.of_str("$me"))
+     let share = o.stored.share
+     let sealed = if has_root(share) { try { app.call.bytes(4096, |mut out| mac.ssh.vb_mac_key_share_ssh_sealed_share(share, app.device.Keys.public(), mut out))? } catch { _ => [] } } else { Vec<u8>.new() }
+     if sealed.is_empty() { app.device.Disk.remove(ROOT); return ok }
+-    app.device.Disk.write(ROOT, sealed) && ok
++    app.places.put(ROOT, sealed) && ok
+ }
+ 
+ /// "New key for two devices" (`sshNewKey`): its id and its blob. Nothing of it is on any device but the item.
+diff --git a/blood/ui_app/core/stored.blood b/blood/ui_app/core/stored.blood
+index ba102d23..c96a630c 100644
+--- a/blood/ui_app/core/stored.blood
++++ b/blood/ui_app/core/stored.blood
+@@ -156,8 +156,13 @@ fn level() needs { app.device.Disk, key_shares.Vc } { app.device.Disk.alone(WRIT
+ /// Each is written alike, its bytes before its name, so that none is cut by a power cut: another may be a vault too. Then once, after the last, it is
+ /// waited for until all are on the medium: a wait at the changed one alone would single it out.
+ fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
+-    let files = app.device.Disk.names("slots")
+-    for n in new { let own = n.file["slots/".len()..].clone(); if !files.contains(own) { files.push(own) } }
++    let files: Vec<str> = []
++    for f in app.device.Disk.names("slots") { files.push("slots/$f") }
++    for n in new { if !files.contains(n.file) { files.push(n.file.clone()) } }
++    let log: Option<u64> = .None
++    for i in 0..new.len() { if new[i].main { log = .Some(i) } }
++    // What only the main vault's sessions change is written in each round, so that none says whose the last one was.
++    for f in app.places.AMONG { files.push(f.clone()) }
+     let at = files.len()
+     while at > 1 {
+         let r: [u8; 4] = [0; 4]
+@@ -169,16 +174,27 @@ fn round(new: [Sealed]) -> bool needs { app.device.Disk, key_shares.Vc } {
+     }
+     let good = true
+     for f in files {
+-        let file = "slots/$f"
++        if !f.starts_with("slots/") {
++            if f == app.beside.LOG && log is .Some(i) { app.device.Disk.alone(f) { let _ = app.device.again(f, new[i].log) } } else { same_again(f) }
++            continue
++        }
+         let own = false
+-        for n in new { if n.file == file { own = true; if !app.device.again(file, body(n.bytes)) { good = false } } }
+-        if !own { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } }
++        for n in new { if n.file == f { own = true; if !app.device.again(f, body(n.bytes)) { good = false } } }
++        if !own { if app.device.Disk.read(f) is .Some(b) { let _ = app.device.again(f, b) } }
+     }
++    after()
+     if !app.device.Disk.settled("slots") { good = false }
+     app.places.even()
+     good
+ }
+ 
++/// The files that come after a round, in their order; and the two halves of them, for the making of Get's stores.
++fn after() needs { app.device.Disk } { for f in app.places.AFTER { same_again(f) } }
++pub fn agent_again() needs { app.device.Disk } { for f in app.places.AFTER[..3] { same_again(f) } }
++pub fn stores_again() needs { app.device.Disk } { for f in app.places.AFTER[3..] { same_again(f) } }
++/// A new file with the same bytes, if there is one.
++fn same_again(file: str) needs { app.device.Disk } { app.device.Disk.alone(file) { if app.device.Disk.read(file) is .Some(b) { let _ = app.device.again(file, b) } } }
++
+ // ---------------------------------------------------------------- reading
+ 
+ /// What a slot holds, opened. SECRET.
+@@ -334,7 +350,10 @@ pub fn Stored.saved_with(s: Stored, move decoy: Option<Sealed>) -> Sealed needs
+ }
+ 
+ /// A slot's file as it is to be (`body` of `bytes`); `log`, the vault's log as it is in it, for whoever keeps that beside it; and what `on_disk` is once it is written.
+-pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None }
++pub struct Sealed { file: str, bytes: std.bytes.Bytes, log: Vec<u8> = [], on_disk: Option<OnDisk> = .None
++    /// The main vault's: the copy of its log is written in the same round.
++    main: bool = false
++}
+ 
+ /// Nothing is written yet. SECRET is nothing of it.
+ pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+@@ -343,11 +362,11 @@ pub fn Stored.sealed(s: Stored) -> Sealed needs { app.device.Disk, key_shares.Vc
+         let at = move n
+         defer at.end()
+         let bytes = at.sealed_in(s, s.slot, log)?
+-        return Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log }
++        return Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, main: app.beside.is_main(s) }
+     }
+     let bytes = s.sealed_in(s, s.slot, log)?
+     let on_disk = OnDisk { mark: mark_of(body(bytes)), recent: s.recent.clone() }
+-    Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, on_disk: .Some(move on_disk) }
++    Sealed { file: file_of(s.slot)?, bytes: move bytes, log: move log, on_disk: .Some(move on_disk), main: app.beside.is_main(s) }
+ }
+ 
+ /// All of these in one round over the slots: each file is written once, so that none says by itself what changed.
+@@ -472,7 +491,8 @@ pub fn Stored.set_main(s: Stored) needs { app.device.Disk } fails { app.call.Fau
+         for n in app.device.Disk.names(app.inbox.FOLDER) { if n.ends_with(".note") || n.ends_with(".notes") { app.device.Disk.remove("${app.inbox.FOLDER}/$n") } }
+         app.beside.clear()
+     }
+-    let ok = app.device.Disk.write(MAIN, blob) && app.device.Disk.write(ROSTER, std.bytes.of_str("${s.roster.len()}"))
++    // Only what is not so already: these keep their own times, and an unlock of the main vault would leave them the newest.
++    let ok = app.places.put_new(MAIN, blob) && app.places.put_new(ROSTER, std.bytes.of_str("${s.roster.len()}"))
+     if !ok { fail unwritten() }
+     if new { app.beside.keep_empty_log()? }
+ }
+diff --git a/blood/ui_app/groups/sharing.blood b/blood/ui_app/groups/sharing.blood
+index e9233a3a..8f56c21f 100644
+--- a/blood/ui_app/groups/sharing.blood
++++ b/blood/ui_app/groups/sharing.blood
+@@ -268,7 +268,7 @@ pub fn again(mut s: app.App, synced: Option<(u8, str)>) {
+ }
+ 
+ /// In `App.saved`: the vault shows what it holds now.
+-pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk } {
++pub fn saved(mut s: app.App, then: After, good: bool) needs { app.device.Disk, key_shares.Vc } {
+     match then {
+         .Imported { n } => {
+             s.sharing.busy = false
+diff --git a/blood/ui_app/jobs.blood b/blood/ui_app/jobs.blood
+index b6638f22..4915451c 100644
+--- a/blood/ui_app/jobs.blood
++++ b/blood/ui_app/jobs.blood
+@@ -361,7 +361,11 @@ fn run_(move job: Job) -> Answer needs { app.device.Disk, app.device.Keys, app.h
+         .Quick { work } => {
+             let w = move work
+             defer w.wipe()
++            // The order in which these files come after a round (`app.places.AFTER`) is the same when the stores are made anew, and when they need not be.
++            app.stored.agent_again()
++            let had = w.had.clone()
+             let of = app.quick.rebuild(w)?
++            if of == had { app.stored.stores_again() }
+             app.places.even()
+             // And the system's list of passkeys and codes (UnlockedDevice.swift:793), for the window's thread to ask.
+             let all: Vec<vault.entry.Entry> = []
+diff --git a/blood/ui_app/saves.blood b/blood/ui_app/saves.blood
+index ab0819fd..1f364351 100644
+--- a/blood/ui_app/saves.blood
++++ b/blood/ui_app/saves.blood
+@@ -96,7 +96,7 @@ fn run_save(move open: app.session.Open, move all: Vec<vault.entry.Entry>, notes
+ 
+ /// It is done, or refused. Then what was typed stays in its form; and where the vault has it though the disk has not,
+ /// the form goes on as an edit of it, or another try would make a second one.
+-fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk } fails { app.call.Fault } {
++fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Contents, move frames: Frames, index: u64, move kept: app.session.Kept, fault: Option<app.call.Fault>, then: Then) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
+     let (c, x) = (move contents, move frames)
+     if !s.open.there() || s.open.unlocked != of { if then is .Told { n } { app.system.saved(mut s, n, fault) }; x.wipe(); s.old.contents.push(move c); s.let_go(index); return }
+     s.open.keep_kept(move kept)
+diff --git a/blood/ui_app/sharing-broken.sh b/blood/ui_app/sharing-broken.sh
+index a9c64dcf..e0d40652 100755
+--- a/blood/ui_app/sharing-broken.sh
++++ b/blood/ui_app/sharing-broken.sh
+@@ -284,6 +284,15 @@ round: the use of a new login has one of its own~app/saves.blood~s/if then is .F
+ lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
+ lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
+ soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
++last session: the files after a round are left as they were~app/core/stored.blood~s/^    after()$//~leave the files beside the slots alike
++last session: the log and the roster too~app/core/stored.blood~s/^    for f in app.places.AMONG { files.push(f.clone()) }$//~leave the files beside the slots alike
++last session: another vault's moves no time~app/core/beside.blood~s/^            m.set_num("seen", now)$//~leave the files beside the slots alike
++last session: another vault's keeps the count~app/core/beside.blood~s/^            m.drop("news")$//~leave the files beside the slots alike
++last session: the time moves with no tags~app/core/beside.blood~s/ || number(m, "from") == 0 || / || /~or one that nobody noted a time for
++last session: the box is not written again~app/core/places.blood~/^pub const AMONG/s/"main.activity.bin"/"main\/main.log"/~leave the files beside the slots alike
++last session: the list of taken saves is the newest~app/core/inbox.blood~s/^    app.stored.level()$//~leave the files beside the slots alike
++last session: an unlock writes the main vault's file anew~app/core/places.blood~s/app.device.Disk.read(name) == .Some(bytes.to_vec()) || put/put/~leave the files beside the slots alike
++last session: the roster keeps its own time~app/core/places.blood~s/, "main.roster.json", "main.done.json"\]$/, "main\/done.json", "main\/done.json"]/~have one time
+ soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
+ L
+ if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
+diff --git a/blood/ui_app/tests/last_session_tests.blood b/blood/ui_app/tests/last_session_tests.blood
+new file mode 100644
+index 00000000..b7e74783
+--- /dev/null
++++ b/blood/ui_app/tests/last_session_tests.blood
+@@ -0,0 +1,115 @@
++/// One copy of the folder does not say whose the last session was, the vault's or its decoy's: neither by which files are the newest, nor by a time in them.
++namespace app.last_session_tests
++
++const T0: u64 = 1766700000
++/// What the main vault's sessions write beside the slots: here by name, so that one the app forgets is missed.
++const AMONG: [str; 4] = ["main/main.log", "main/roster.json", "main/activity.bin", "main/done.json"]
++const AFTER: [str; 6] = ["ssh-keys.json", "ssh-device", "ssh-root.bin", "quick.bin", "quick-memo.bin", "quick-decoy.bin"]
++
++fn says(all: [str], f: str, after: u64, before: u64) -> bool {
++    let at: Option<u64> = .None
++    for i in 0..all.len() { if all[i] == f { at = .Some(i) } }
++    if at is .Some(i) { i >= after && i < before } else { false }
++}
++/// The files that say something: not written in the last round over the slots, or newer than it; Get's stores are always the newest. "": none.
++fn left_out(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> str needs { app.device.Disk } {
++    let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { s.clone() })
++    let (ends, last_slot) = (Vec<u64>.new(), 0u64)
++    for i in 0..all.len() { if all[i] == "slots is on the medium" { ends.push(i) }; if all[i].starts_with("slots/") { last_slot = i } }
++    if ends.is_empty() { return "no round" }
++    let begun = if ends.len() > 1 { ends[ends.len() - 2] } else { 0 }
++    let out = ""
++    for f in AMONG { if app.device.Disk.read(f).is_some() && !says(all, f, begun, ends[ends.len() - 1]) { out.push("$f ") } }
++    for f in AFTER { if app.device.Disk.read(f).is_some() && !says(all, f, last_slot, all.len()) { out.push("$f ") } }
++    out
++}
++fn forget(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) { std.sync.Shared.with_mutex<Vec<str>, ()>(said, |mut s: Vec<str>| s.clear()) }
++fn number(k: str) -> u64 needs { app.device.Disk } { if app.beside.kept() is .Some(m) { app.beside.number(m, k) } else { 0 } }
++
++test "a session of the vault and one of its decoy leave the files beside the slots alike: all are as new as the slots, and the time in the roster is this session's" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    let said: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
++    defer std.sync.Shared.release_mutex<Vec<str>>(move said)
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.one_round_tests.Counted(b.files, said), app.device.Guarded(b.keys) } {
++        let phrase = "test phrase nine lamps"
++        let f = app.stored.find("blood test one")?
++        let a = app.keys.alone("blood test one", f.slot, f.decoy_slot, T0)?
++        let code = app.keys.open_code(a.seal_code(phrase)?, phrase)?
++        let made = a.commit(T0)?
++        a.end()
++        app.lockbox.ensure()
++        // A login, a save that waited for the vault, and what Get finds.
++        let _ = app.inbox.add(app.core_tests.login("oak.example", "ada", "Test-1!waits", "", T0 + 1)?, app.device.Keys.public(), T0 + 1)?
++        forget(said)
++        assert app.inbox.take(mut made, T0 + 2)? == 1 && app.device.Disk.read(app.inbox.DONE).is_some()
++        assert left_out(said) == ""
++        made.save(app.core_tests.login("elm.example", "ada", "Test-1!saved", "", T0 + 3)?, T0 + 3)?
++        let m = app.quick.memo(made.unlocked)?
++        assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
++        assert left_out(said) == ""
++        // All that is looked at is there. This vault has no signing root: something in its place.
++        assert app.ssh.keep(made) && app.device.Disk.write("ssh-root.bin", [1])
++        assert app.run(.Quick { work: app.quick.work_of(made, m) }) is .Rebuilt { .. }
++        assert left_out(said) == ""
++        for n in AMONG { assert app.device.Disk.read(n).is_some() }
++        for n in AFTER { assert app.device.Disk.read(n).is_some() }
++        // One that the decoy shows: the box of locked events is told of it.
++        let shown = made.decoy_toggled(made.contents.entries[0].id, true)? ?? { assert false; return }
++        forget(said)
++        made.save(shown, T0 + 4)?
++        assert left_out(said) == "" && number("seen") == T0 + 4
++        app.call.end(m)
++        made.end()
++
++        for name in ["some other name", "blood test one", "some other name"] {
++            // A count of changes elsewhere came meanwhile, and the locked device saved a login itself.
++            let before = number("seen")
++            assert app.beside.take_news(2, .Some([std.enc.base64_str([1, 2, 3], .Standard)]), before, T0 + 5, true) && app.device.Disk.read(app.beside.NEWS).is_some()
++            app.beside.note_mine(["waits"])
++            let was = app.beside.kept() ?? { assert false; return }
++            forget(said)
++            // At T0 + 9.
++            let o = app.core_tests.opens(name, code)?
++            assert left_out(said) == ""
++            // The vault's own public file is as old as it was, after either.
++            assert !says(std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { s.clone() }), app.stored.MAIN, 0, 1 << 40)
++            let decoy = name != "blood test one"
++            assert o.stored.decoy == decoy
++            let now = app.beside.kept() ?? { assert false; return }
++            assert app.beside.number(now, "seen") == T0 + 9 && !now.has("news") && !now.has("newsAt") && app.device.Disk.read(app.beside.NEWS).is_none()
++            if decoy {
++                // What the others count by is as it was: they tell all that this device lacks, and none of its own saves.
++                for k in ["have", "from", "roster", "device"] { assert now.raw(k) == was.raw(k) }
++                assert now.texts("mine") == ["waits"]
++                let key = app.device.Keys.public()
++                let (.Some(x), .Some(y)) = (app.relay.ask_of(was, key), app.relay.ask_of(now, key)) else { assert false; return }
++                let c = app.session.Contents { entries: [app.core_tests.login("ash.example", "ada", "Test-1!other", "", T0 + 6)?, app.core_tests.login("fir.example", "ada", "Test-1!late", "", T0 + 1)?] }
++                assert x.from > 0 && y.from == x.from && app.auto.news_for(c, x).0 == 2 && app.auto.news_for(c, y).0 == 2
++                c.wipe()
++                // A change in the decoy, too.
++                forget(said)
++                o.save(app.core_tests.login("bay.example", "ada", "Test-1!decoy", "", T0 + 20)?, T0 + 20)?
++                assert left_out(said) == "" && number("seen") == T0 + 20
++                // No later than what the next session says.
++                app.beside.change() { mut m => m.set_num("seen", T0 + 4); true }
++            }
++            o.end()
++        }
++        app.call.end(code)
++    }
++}
++
++test "without a main vault, or one that nobody noted a time for, another vault's session writes none" {
++    let b = app.items_tests.bench()?
++    defer b.end()
++    provide { std.sys.Host, std.os.Libc, app.device.Memory(b.files) } {
++        let s = app.stored.Stored.empty()
++        app.beside.note_seen(s, T0)
++        assert app.beside.kept().is_none()
++        assert app.device.Disk.write(app.beside.ROSTER, std.bytes.of_str(r#"{"v":1,"device":1,"roster":{},"seen":5,"news":1}"#))
++        // No tags: the others would count by the time alone, and it must not move past what this device lacks.
++        app.beside.note_seen(s, T0)
++        assert number("seen") == 5 && number("news") == 1
++    }
++}
+diff --git a/blood/ui_app/tests/one_round_tests.blood b/blood/ui_app/tests/one_round_tests.blood
+index 5345a02f..a0ba7fc6 100644
+--- a/blood/ui_app/tests/one_round_tests.blood
++++ b/blood/ui_app/tests/one_round_tests.blood
+@@ -25,7 +25,7 @@ fn written(new: [app.stored.Sealed]) -> bool needs { app.device.Disk, key_shares
+ /// How many rounds there were.
+ fn waits(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> u64 { std.sync.Shared.with_mutex<Vec<str>, u64>(said, |mut s: Vec<str>| -> u64 { let n: u64 = 0; for x in s { if x == "slots is on the medium" { n += 1 } }; n }) }
+ /// How often what was written was written, and all is forgotten: -1 when not every slot was written the same number of times, else that number; and the log's copy.
+-/// Get's store is the third number of `three`.
++/// Get's store is the third number of `three`: once in each round, and once when it is made.
+ fn rounds(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64) needs { app.device.Disk } { let (a, b, _) = three(said); (a, b) }
+ fn three(said: std.sync.Shared<std.sync.Mutex<Vec<str>>>) -> (i64, u64, u64) needs { app.device.Disk } {
+     let all = std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(said, |mut s: Vec<str>| -> Vec<str> { std.mem.replace(mut s, []) })
+@@ -77,8 +77,8 @@ test "a save writes every slot once and the log's copy once, whether the decoy c
+         // And no more than the vault's own, when nothing of the decoy changes.
+         was = bytes(b.files)
+         o.reconcile(T0 + 40)?
+-        // The log is as it was: its copy is not written again.
+-        assert rounds(said) == (1, 0) && differ(was, bytes(b.files)) == 1
++        // The log is as it was; its copy is written again all the same, as each file that a round has.
++        assert rounds(said) == (1, 1) && differ(was, bytes(b.files)) == 1
+         // What is on the disk is what the vault holds, and the decoy has the one login.
+         let v = app.stored.find("blood test one")?
+         let .Some(s) = move v.vault else { assert false; return }
+@@ -111,19 +111,19 @@ test "a new login is one round, with its use in it; Lock writes nothing after it
+         w.settle()
+         let id = ""
+         for e in w.s.open.contents.entries { if e.host == "saved.example" { id = e.id.clone() } }
+-        assert !id.is_empty() && three(said) == (1, 1, 1)
++        assert !id.is_empty() && three(said) == (1, 1, 2)
+         // Its use is in the vault, for the other devices.
+         let used = false
+         for u in w.s.open.contents.last_used { if u.0 == id { used = true } }
+         assert used
+         w.send(.Open { id: id.clone() })
+         w.settle()
+-        // Within the hour nothing of it is new to the others, and Get's store would be the same.
+-        assert three(said) == (0, 0, 0)
++        // Within the hour nothing of it is new to the others, and Get's store would be the same: no round, and its file with the same bytes.
++        assert three(said) == (0, 0, 1)
+         // One that was not used today: its use is a round, and Get's store is made once, after it.
+         for e in w.s.open.contents.entries { if e.host == "amber.example" { w.s.path = []; w.send(.Open { id: e.id.clone() }); break } }
+         w.settle()
+-        assert three(said) == (1, 1, 1)
++        assert three(said) == (1, 1, 2)
+         w.send(.Lock)
+         w.settle()
+         assert w.s.screen == .Locked && rounds(said) == (0, 0)
+@@ -231,7 +231,7 @@ test "with no random order nothing is written and the save is refused; and one t
+         assert rounds(said) == (0, 0) && differ(was, bytes(b.files)) == 0
+         assert provide { Unsettled(b.files) } { refused(o.stored) }
+         o.stored.save()?
+-        assert rounds(said) == (1, 0)
++        assert rounds(said) == (1, 1)
+     }
+ }
+ 
+diff --git a/blood/ui_app/tests/places_tests.blood b/blood/ui_app/tests/places_tests.blood
+index c5283e6b..cf3dfa32 100644
+--- a/blood/ui_app/tests/places_tests.blood
++++ b/blood/ui_app/tests/places_tests.blood
+@@ -29,7 +29,7 @@ test "every name of the app lies where the Swift app has it, and no two on one p
+         for (name, _) in TABLE { if name == n { there = true } }
+         if !there { assert "not in the table" == n }
+     }
+-    for n in app.places.BESIDE { assert place(n).starts_with("G ") }
++    for n in app.places.BESIDE { assert place(n) != "-" }
+     // Out of the folder, or on another's place: no name.
+     for bad in ["", "/etc/hosts", "../x", "slots/../../x", "main/../x", "main//x", "main/", "main/.", "a/./b", "main/quick.bin", "main/ssh-root.bin", "a\0b"] { assert place(bad) == "-" }
+ }
+@@ -79,11 +79,11 @@ test "one disk over two folders: written, read, listed and removed where it belo
+     } }
+ }
+ 
+-test "the slots, their folder and the nine files beside them have one time; no other file's is touched" {
++test "the slots, their folder and the files beside them have one time; no other file's is touched" {
+     provide { std.sys.Host, std.os.Libc, key_shares.Os, key_shares.System } { provide { ui_shell.times.Times.Plain } {
+         two() { own, group =>
+             provide { app.places.Two(own.clone(), group.clone()) } {
+-                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/relay.json", "quick-memo.bin", "main/vault.bin", "blobs/7"]
++                let all = ["slots/a", "slots/b", "slots/c", "quick.bin", "main/activity.bin", "main/roster.json", "main/device.bin", "main/vault.bin", "blobs/7"]
+                 for i in 0..all.len() {
+                     let n = all[i]
+                     assert app.device.Disk.write(n, [1])
+@@ -94,8 +94,8 @@ test "the slots, their folder and the nine files beside them have one time; no o
+                 let _ = ui_shell.times.Times.set("$own/slots", 900000000000000000)
+                 app.places.even()
+                 let want: i64 = (1000000000 + 5 * 86400) * 1000000000 + 5
+-                for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/relay.json"] { assert at(p) == want }
+-                assert at("$group/quick-memo.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
++                for p in ["$own/slots", "$own/slots/a", "$own/slots/b", "$own/slots/c", "$group/quick.bin", "$group/activity.bin", "$group/roster.json"] { assert at(p) == want }
++                assert at("$group/device.bin") == want + 86400000000000 && at("$group/vault.bin") == want + 2 * 86400000000000 && at("$own/blobs/7") == want + 3 * 86400000000000
+                 // The files are as they were, and none was made for a name that is not there.
+                 assert app.device.Disk.read("slots/b") == .Some([1]) && !there("$group/uses.bin")
+             }

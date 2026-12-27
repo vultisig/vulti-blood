@@ -54,6 +54,7 @@ def run(tag, each, env={}):
     if bad or len(out) < len(STEPS): sys.exit(f"{tag}: did not go as written: " + "; ".join(bad) + ("" if bad else said[-800:]))
     shutil.rmtree(d); return out
 
+NEAR = []
 def look(p, i):
     c = dict.fromkeys(WORDS, 0)
     with open(f"/proc/{p.pid}/mem", "rb", 0) as mem:
@@ -63,7 +64,10 @@ def look(p, i):
             a = int(m[1], 16)
             try: mem.seek(a); b = mem.read(int(m[2], 16) - a)
             except OSError: continue
-            for k, w in WORDS.items(): c[k] += b.count(w.encode())
+            for k, w in WORDS.items():
+                c[k] += b.count(w.encode())
+                # A copy that is left after Lock: what lies around it names the record it was in. These are test values.
+                if ENDS.get(i) == "locked" and (o := b.find(w.encode())) >= 0: NEAR.append(f"{i} {k}, {m[4] or 'no name'} +{o:x}: {b[max(0, o - 64):o].hex(' ', 4)} | {len(w)} | {b[o + len(w.encode()):][:64].hex(' ', 4)}")
     return c
 
 def freed(k):
@@ -94,6 +98,7 @@ for i, s in enumerate(STEPS):
     elif name in first: more = {k: v - first[name][k] for k, v in there[i].items() if v > first[name][k]}
     else: first[name] = there[i]; more = {}
     if more: wrong += 1; print(f"{i:3} {name}, left after `{text}`: {say(more)}" + ("" if name == "locked" else " more than the first time"))
+for l in NEAR[:12]: print("    " + l)
 total = sum(at[-1] for at, _ in gone.values())
 for k, (at, calls) in gone.items():
     if at[-1]: print(f"{k}: freed as it was in {at[-1]} places"); [print("    " + c) for c in calls[:12]]

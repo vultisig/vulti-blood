@@ -1,9 +1,11 @@
 #!/bin/sh
 # The slow tests, which push.sh does not run: those that hide a key in a picture, or hold values at the edge of what fits. Whoever has pushed under
-# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About four minutes on 4 idle cores.
+# blood/ runs it on what is on main then, and says what it said (CONTRIBUTING.md). About seven minutes on 4 idle cores.
 #   slow.sh <a workspace of its own; it is made anew>        VB_MADE=1: it is there already, and tested as it is
-# All of them in one release program, 4 side by side at most; one that failed runs once more, alone, since beside others on a busy machine it may
-# only have run over its time. A line for each: ok, ok alone, FAILED. Exit 1 with one that failed, 2 when they could not be run.
+# All of them in one release program, one after another: hiding a key in a picture uses every core by itself, and with four side by side (until
+# 2026-12-27) the longest took 140 of its 180 seconds on an idle machine, so that on a busy one it failed and passed alone. Now the longest takes 84.
+# One that fails has failed; it runs once more only to say whether it does so again. A line for each: ok, FAILED. Exit 1 with one that failed, 2 when
+# they could not be run.
 set -u
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace}
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
@@ -12,6 +14,7 @@ if [ -z "${VB_MADE:-}" ]; then
     rm -rf "$ws"; sh "$here/workspace.sh" "$ws" > /dev/null || exit 2
 fi
 cd "$ws" || exit 2
+export BLOOD_JOBS=1
 four=; [ "$(getconf _NPROCESSORS_ONLN)" -gt 4 ] && command -v taskset > /dev/null && four='taskset -c 0-3'
 exec python3 - "$four" <<'P'
 import json, pathlib, re, subprocess, sys
@@ -27,15 +30,12 @@ all = run("app", "--tag", "slow")
 want = sum(len(re.findall(r'^@tag\("slow"\)', f.read_text(), re.M)) for f in pathlib.Path("app").rglob("*.blood"))
 bad = 0
 for c in all["choices"]:
-    said = "ok"
+    print(f"{'ok' if good(c) else 'FAILED':9} {c['name']}", flush=True)
     if not good(c):
-        again = run(c["name"])
-        said = "ok alone" if again["ok"] and again["picked"] == 1 else "FAILED"
-    print(f"{said:9} {c['name']}", flush=True)
-    if said == "FAILED":
         bad += 1
-        o = again["choices"][0]
-        print("          " + (o["refusal"] or o["observation"]["detail"] or o["observation"]["stop"]).splitlines()[0][:400], flush=True)
+        print("          " + (c["refusal"] or c["observation"]["detail"] or c["observation"]["stop"]).splitlines()[0][:400], flush=True)
+        again = run(c["name"])
+        print("          once more: " + ("it passed" if again["ok"] and again["picked"] == 1 else "it failed again"), flush=True)
 print(f"slow: {len(all['choices'])} tests, {bad} failed")
 if len(all["choices"]) != want or not want: sys.exit(print(f"slow: {want} tests have the tag") or 2)
 sys.exit(1 if bad else 0)

@@ -1,0 +1,676 @@
+namespace bquic
+
+/// Builds a packet and sends it in a datagram of its own.
+priv fn send_at(mut r: Recovery, space: Space, kind: SentKind, ms: u64) {
+    let number = r.spaces[space_index(space)].next_number
+    // Each packet carries one byte, at the offset equal to its number.
+    let frames: [SentFrame] = [.Crypto(ByteRange { start: number, end: number + 1 })]
+    packet_built(mut r, space, kind, 100, frames, true)
+    datagrams_sent(mut r, 1, at_ms(ms))
+}
+
+/// Receives an ACK frame. `ranges` is lowest first and `delay` is in units of 8 us.
+priv fn ack_at(mut r: Recovery, space: Space, ranges: [AckRange], delay: u64, ms: u64) fails { Unencodable, FrameError, TransportError, NotFound } {
+    let out = std.bytes.Bytes.new()
+    write_ack(mut out, ranges, delay, .None)?
+    let at: u64 = 0
+    let .Some(.Ack { largest, delay: sent, ranges: walk, .. }) = next_frame(out, mut at, .Initial)? else { fail NotFound {} }
+    ack_received(mut r, space, out, largest, sent, walk, at_ms(ms))?
+}
+
+priv fn only(number: u64) -> [AckRange; 1] { [AckRange { smallest: number, largest: number }] }
+
+/// The packets whose frames these are, given what `send_at` puts in each.
+priv fn numbers_of(frames: Vec<SentFrame>) -> Vec<u64> {
+    let numbers: Vec<u64> = []
+    for f in frames { if f is .Crypto(range) { numbers.push(range.start) } }
+    numbers.sort()
+    numbers
+}
+
+/// A confirmed connection whose RTT is exactly 80 ms: the time threshold is 90 ms and the PTO is
+/// 240 ms, plus the peer's max_ack_delay of 25 ms. Packet 0 was sent at 0 and acknowledged at 80.
+priv fn steady() -> Recovery fails { Unencodable, FrameError, TransportError, NotFound } {
+    let r = Recovery { role: .Client }
+    confirm_handshake(mut r, at_ms(0))
+    send_at(mut r, .Application, .Eliciting, 0)
+    ack_at(mut r, .Application, only(0), 0, 80)?
+    r
+}
+
+test "a packet is lost once one three later is acknowledged" {
+    let r = steady()?
+    for _ in 1..=4 { send_at(mut r, .Application, .Eliciting, 100) }
+    ack_at(mut r, .Application, only(3), 0, 180)?
+    assert numbers_of(r.acked) == [3] && r.resend.is_empty()
+    // 1 and 2 are still in flight, as is 4.
+    assert bytes_in_flight(r) == 300
+    ack_at(mut r, .Application, only(4), 0, 180)?
+    assert numbers_of(r.resend) == [1]
+    assert bytes_in_flight(r) == 100
+}
+
+test "a packet is lost once the time threshold passes, to the nanosecond" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    send_at(mut r, .Application, .Eliciting, 110)
+    ack_at(mut r, .Application, only(2), 0, 189)?
+    // 9/8 of the latest sample, 79 ms, is less than 9/8 of the smoothed 79.875 ms.
+    let due = std.time.Instant { ns: at_ms(100).ns + 79_875_000 / 8 * 9 }
+    assert r.timer == .Some(due) && r.resend.is_empty()
+    assert timer_fired(mut r, std.time.Instant { ns: due.ns - 1 }) is .None
+    assert timer_fired(mut r, due) == .Some(.Lost(.Application))
+    assert numbers_of(r.resend) == [1]
+    assert bytes_in_flight(r) == 0 && r.timer is .None
+}
+
+test "an ACK that arrives after the time threshold declares the loss itself" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    send_at(mut r, .Application, .Eliciting, 180)
+    ack_at(mut r, .Application, only(2), 0, 260)?
+    assert numbers_of(r.resend) == [1]
+}
+
+test "acknowledged packets count once" {
+    let r = steady()?
+    for _ in 1..=5 { send_at(mut r, .Application, .Eliciting, 100) }
+    ack_at(mut r, .Application, [AckRange { smallest: 0, largest: 2 }, AckRange { smallest: 4, largest: 5 }], 0, 180)?
+    assert numbers_of(r.acked) == [1, 2, 4, 5]
+    let rtt = r.rtt
+    ack_at(mut r, .Application, [AckRange { smallest: 0, largest: 2 }, AckRange { smallest: 4, largest: 5 }], 0, 185)?
+    assert r.acked.is_empty() && r.resend.is_empty() && r.rtt == rtt
+    ack_at(mut r, .Application, [AckRange { smallest: 0, largest: 5 }], 0, 186)?
+    // The largest was already acknowledged, so there is no new sample.
+    assert numbers_of(r.acked) == [3] && r.rtt == rtt
+    assert bytes_in_flight(r) == 0 && r.timer is .None
+}
+
+test "acknowledging a packet that was never sent is a violation" {
+    let r = steady()?
+    let failed: Option<()> = try ack_at(mut r, .Application, only(1), 0, 90)
+    assert failed is .None
+    let failed: Option<()> = try ack_at(mut r, .Application, [AckRange { smallest: 0, largest: MAX_VARINT }], MAX_VARINT, 90)
+    assert failed is .None
+    // Built isn't sent.
+    packet_built(mut r, .Application, .Eliciting, 100, [], true)
+    let failed: Option<()> = try ack_at(mut r, .Application, only(1), 0, 90)
+    assert failed is .None
+    datagrams_sent(mut r, 1, at_ms(90))
+    ack_at(mut r, .Application, only(1), 0, 170)?
+}
+
+test "RTT samples need an ack-eliciting packet, and use the largest one" {
+    let r = steady()?
+    let rtt = r.rtt
+    send_at(mut r, .Application, .Passive, 100)
+    ack_at(mut r, .Application, only(1), 0, 900)?
+    assert r.rtt == rtt
+    send_at(mut r, .Application, .Eliciting, 1000)
+    send_at(mut r, .Application, .Passive, 1010)
+    ack_at(mut r, .Application, [AckRange { smallest: 2, largest: 3 }], 0, 1090)?
+    assert r.rtt.latest == std.time.millis(80)
+}
+
+test "the peer's ACK delay is only limited once the handshake is confirmed" {
+    for confirmed in [false, true] {
+        let r = Recovery { role: .Client }
+        set_peer_ack_delay(mut r, 4, std.time.millis(10))
+        if confirmed { confirm_handshake(mut r, at_ms(0)) }
+        send_at(mut r, .Handshake, .Eliciting, 0)
+        ack_at(mut r, .Handshake, only(0), 0, 80)?
+        send_at(mut r, .Handshake, .Eliciting, 100)
+        // 2500 units of 16 us are 40 ms.
+        ack_at(mut r, .Handshake, only(1), 2500, 260)?
+        let adjusted = if confirmed { 150 } else { 120 }
+        assert r.rtt.smoothed == std.time.Duration { ns: (7 * 80 + adjusted) * 1_000_000 / 8 }
+        // An absurd delay is ignored instead of overflowing.
+        send_at(mut r, .Handshake, .Eliciting, 300)
+        ack_at(mut r, .Handshake, only(2), MAX_VARINT, 400)?
+        assert r.rtt.latest == std.time.millis(100)
+    }
+}
+
+test "the delay of an Initial ACK is ignored" {
+    let r = Recovery { role: .Server }
+    send_at(mut r, .Initial, .Eliciting, 0)
+    ack_at(mut r, .Initial, only(0), 0, 80)?
+    send_at(mut r, .Initial, .Eliciting, 100)
+    // The peer claims 40 ms.
+    ack_at(mut r, .Initial, only(1), 5000, 260)?
+    assert r.rtt.smoothed == std.time.millis(90)
+}
+
+test "the timer handles the space whose loss comes first" {
+    let r = Recovery { role: .Server }
+    for space in [Space.Handshake, .Initial] {
+        // Handshake packets go first, at 0, and Initial ones at 30.
+        let ms: u64 = if space is .Initial { 30 } else { 0 }
+        send_at(mut r, space, .Eliciting, ms)
+        send_at(mut r, space, .Eliciting, ms)
+    }
+    ack_at(mut r, .Handshake, only(1), 0, 80)?
+    ack_at(mut r, .Initial, only(1), 0, 110)?
+    // 9/8 of 80 ms, measured before the second ACK and unchanged by it.
+    assert r.timer == .Some(at_ms(90))
+    assert timer_fired(mut r, at_ms(110)) == .Some(.Lost(.Handshake))
+    assert r.timer == .Some(at_ms(120))
+    assert timer_fired(mut r, at_ms(120)) == .Some(.Lost(.Initial))
+    assert bytes_in_flight(r) == 0
+}
+
+test "each PTO doubles the next, and an ACK resets it" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    assert r.timer == .Some(at_ms(365))
+    assert timer_fired(mut r, at_ms(364)) is .None
+    assert timer_fired(mut r, at_ms(365)) == .Some(.Probe(.Application))
+    // Nothing is lost.
+    assert r.resend.is_empty() && bytes_in_flight(r) == 100
+    assert r.timer == .Some(at_ms(100 + 2 * 265))
+    resend_oldest(mut r, .Application)
+    assert numbers_of(r.resend) == [1]
+    send_at(mut r, .Application, .Eliciting, 365)
+    assert r.timer == .Some(at_ms(365 + 2 * 265))
+    assert timer_fired(mut r, at_ms(895)) == .Some(.Probe(.Application))
+    assert r.timer == .Some(at_ms(365 + 4 * 265))
+    send_at(mut r, .Application, .Eliciting, 895)
+    // The time threshold comes before any PTO, and without backoff.
+    ack_at(mut r, .Application, only(2), 0, 445)?
+    assert numbers_of(r.resend) == [1]
+    // The RTT of 80 ms has been confirmed: variation 30, so the PTO is 80 + 120 + 25.
+    assert r.timer == .Some(at_ms(895 + 225))
+}
+
+test "backoff never overflows" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    for _ in 0..100 {
+        let .Some(at) = r.timer else { fail NotFound {} }
+        assert timer_fired(mut r, at) is .Some(.Probe { .. })
+    }
+}
+
+test "a client probes to unblock the server until a Handshake packet is acknowledged" {
+    let r = Recovery { role: .Client }
+    send_at(mut r, .Initial, .Eliciting, 0)
+    assert r.timer == .Some(at_ms(999))
+    assert timer_fired(mut r, at_ms(999)) == .Some(.Probe(.Initial))
+    send_at(mut r, .Initial, .Eliciting, 1000)
+    // The RTT is 80 ms, and an Initial ACK doesn't reset the backoff.
+    ack_at(mut r, .Initial, [AckRange { smallest: 0, largest: 1 }], 0, 1080)?
+    assert bytes_in_flight(r) == 0
+    assert r.timer == .Some(at_ms(1080 + 2 * 240))
+    r.has_handshake_keys = true
+    assert timer_fired(mut r, at_ms(1560)) == .Some(.Probe(.Handshake))
+    assert r.timer == .Some(at_ms(1560 + 4 * 240))
+    send_at(mut r, .Handshake, .Eliciting, 1560)
+    ack_at(mut r, .Handshake, only(0), 0, 1640)?
+    assert r.timer is .None
+    // This one resets it: 80 + 4 * 30.
+    send_at(mut r, .Handshake, .Eliciting, 1700)
+    assert r.timer == .Some(at_ms(1900))
+}
+
+test "a server with nothing in flight has no timer" {
+    let r = Recovery { role: .Server }
+    send_at(mut r, .Initial, .Eliciting, 0)
+    assert timer_fired(mut r, at_ms(999)) == .Some(.Probe(.Initial))
+    ack_at(mut r, .Initial, only(0), 0, 1000)?
+    assert r.timer is .None
+    // An Initial ACK does reset a server's backoff.
+    send_at(mut r, .Initial, .Eliciting, 2000)
+    assert r.timer == .Some(at_ms(2000 + 3000))
+}
+
+test "1-RTT packets are only probed for once the handshake is confirmed" {
+    let r = Recovery { role: .Server }
+    send_at(mut r, .Application, .Eliciting, 0)
+    assert r.timer is .None
+    send_at(mut r, .Handshake, .Eliciting, 100)
+    assert r.timer == .Some(at_ms(1099))
+    discard_space(mut r, .Handshake, at_ms(200))
+    assert r.timer is .None
+    confirm_handshake(mut r, at_ms(200))
+    assert r.timer == .Some(at_ms(999 + 25))
+}
+
+test "the timer follows the earliest space" {
+    let r = Recovery { role: .Server }
+    send_at(mut r, .Handshake, .Eliciting, 0)
+    send_at(mut r, .Initial, .Eliciting, 10)
+    assert timer_fired(mut r, at_ms(999)) == .Some(.Probe(.Handshake))
+    send_at(mut r, .Handshake, .Eliciting, 999)
+    assert r.timer == .Some(at_ms(10 + 2 * 999))
+    // Discarding a space takes its packets out of flight and resets the backoff.
+    discard_space(mut r, .Initial, at_ms(1000))
+    assert bytes_in_flight(r) == 200
+    assert r.timer == .Some(at_ms(999 + 999))
+    assert next_number(r, .Initial) == .Some(1)
+}
+
+test "clocks start when a datagram is sent, not when it is built" {
+    let r = Recovery { role: .Client }
+    packet_built(mut r, .Initial, .Eliciting, 600, [], false)
+    packet_built(mut r, .Handshake, .Eliciting, 600, [], true)
+    packet_built(mut r, .Handshake, .Eliciting, 1200, [], true)
+    assert bytes_in_flight(r) == 2400
+    // The socket is blocked for longer than the PTO.
+    datagrams_sent(mut r, 0, at_ms(5000))
+    assert r.timer is .None && timer_fired(mut r, at_ms(5000)) is .None
+    datagrams_sent(mut r, 1, at_ms(6000))
+    assert r.timer == .Some(at_ms(6999))
+    ack_at(mut r, .Handshake, only(0), 0, 6050)?
+    assert r.rtt.latest == std.time.millis(50)
+    let failed: Option<()> = try ack_at(mut r, .Handshake, only(1), 0, 6050)
+    assert failed is .None
+    datagrams_sent(mut r, 1, at_ms(7000))
+    ack_at(mut r, .Handshake, only(1), 0, 7060)?
+    assert r.rtt.latest == std.time.millis(60)
+}
+
+test "unsent datagrams are dropped once every key they used is gone" {
+    let r = Recovery { role: .Client }
+    packet_built(mut r, .Initial, .Eliciting, 1200, [], true)
+    packet_built(mut r, .Initial, .Passive, 600, [], false)
+    packet_built(mut r, .Handshake, .Eliciting, 600, [], true)
+    packet_built(mut r, .Initial, .Eliciting, 1200, [], true)
+    assert take_stale_datagram(mut r) is .None
+    discard_space(mut r, .Initial, at_ms(0))
+    assert take_stale_datagram(mut r) == .Some(0)
+    assert take_stale_datagram(mut r) == .Some(1)
+    assert take_stale_datagram(mut r) is .None
+    assert bytes_in_flight(r) == 600
+    // What remains is the coalesced datagram.
+    datagrams_sent(mut r, 1, at_ms(10))
+    ack_at(mut r, .Handshake, only(0), 0, 90)?
+    assert bytes_in_flight(r) == 0
+}
+
+test "a peer that never acknowledges ACKs can't make us remember them all" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    for _ in 0..1000 { send_at(mut r, .Application, .Passive, 100) }
+    send_at(mut r, .Application, .Eliciting, 100)
+    assert queue_len(r.spaces[2].packets) <= MAX_PASSIVE_PACKETS + 2
+    // Both the ones remembered and the ones that aren't can be acknowledged.
+    ack_at(mut r, .Application, [AckRange { smallest: 0, largest: 1002 }], 0, 180)?
+    assert numbers_of(r.acked).len() == MAX_PASSIVE_PACKETS + 2 && r.resend.is_empty()
+    assert queue_len(r.spaces[2].packets) == 0 && bytes_in_flight(r) == 0
+}
+
+test "lost packets that weren't in flight are forgotten quietly" {
+    let r = steady()?
+    send_at(mut r, .Application, .Passive, 95)
+    send_at(mut r, .Application, .Padded, 100)
+    assert bytes_in_flight(r) == 100
+    send_at(mut r, .Application, .Eliciting, 100)
+    ack_at(mut r, .Application, only(3), 0, 180)?
+    // Only the padded packet is waited for.
+    assert r.timer == .Some(at_ms(190))
+    assert timer_fired(mut r, at_ms(190)) == .Some(.Lost(.Application))
+    assert numbers_of(r.resend) == [2] && bytes_in_flight(r) == 0
+}
+
+test "packet numbers run out instead of wrapping" {
+    let r = Recovery { role: .Client }
+    r.spaces[2].next_number = MAX_VARINT - 1
+    send_at(mut r, .Application, .Eliciting, 0)
+    assert next_number(r, .Application) is .None
+    ack_at(mut r, .Application, only(MAX_VARINT - 1), 0, 80)?
+    assert numbers_of(r.acked) == [MAX_VARINT - 1]
+}
+
+test "sent packets match a list of what became of each" {
+    verify.property(seed: 250, trials: 400) { mut t =>
+        let r = Recovery { role: .Server }
+        confirm_handshake(mut r, at_ms(0))
+        // 0 is in flight, 1 acknowledged and 2 lost.
+        let state: Vec<u8> = []
+        let sent_at: Vec<u64> = []
+        let ms: u64 = 0
+        for _ in 0..t.uint_span(1, 60) {
+            ms += t.pick(30)
+            if state.is_empty() || t.bool() {
+                send_at(mut r, .Application, .Eliciting, ms)
+                state.push(0)
+                sent_at.push(ms)
+                continue
+            }
+            // Acknowledge up to three random ranges.
+            let marks: Vec<bool> = Vec.filled(state.len(), false)
+            for _ in 0..t.uint_span(1, 3) {
+                let from = t.pick(state.len())
+                for i in from..t.uint_span(from, std.num.min<u64>(from + 5, state.len() - 1)) + 1 { marks[i] = true }
+            }
+            let ranges: Vec<AckRange> = []
+            for i in 0..marks.len() {
+                if !marks[i] { continue }
+                if i > 0 && marks[i - 1] {
+                    let last = ranges.len() - 1
+                    ranges[last].largest = i
+                } else {
+                    ranges.push(AckRange { smallest: i, largest: i })
+                }
+            }
+            let ok: Option<()> = try ack_at(mut r, .Application, ranges, 0, ms)
+            if ok is .None { return false }
+            let acked: Vec<u64> = []
+            for i in 0..marks.len() {
+                if marks[i] && state[i] == 0 {
+                    acked.push(i)
+                    state[i] = 1
+                }
+            }
+            if numbers_of(r.acked) != acked { return false }
+            // The estimator has its own tests.
+            // So has `Patience`, which grew if any of these was taken for lost before.
+            let limit = loss_delay(r.rtt, r.patience.eighths).ns.to_u64()
+            let top = state.len()
+            while top > 0 && state[top - 1] != 1 { top -= 1 }
+            let lost: Vec<u64> = []
+            if !acked.is_empty() || !r.late.is_empty() {
+                for i in 0..top {
+                    if state[i] == 0 && (i + 1 + r.patience.packets <= top || (ms - sent_at[i]) * 1_000_000 >= limit) {
+                        lost.push(i)
+                        state[i] = 2
+                    }
+                }
+            }
+            if numbers_of(r.resend) != lost { return false }
+            let in_flight: u64 = 0
+            for s in state { if s == 0 { in_flight += 100 } }
+            if bytes_in_flight(r) != in_flight { return false }
+        }
+        true
+    }
+}
+
+/// Sends 20 packets, loses one, and gets ACKs for the rest from a real receiver.
+@budget(max_heap_allocs: 0)
+priv fn exchange_acks(mut r: Recovery, mut seen: ReceivedNumbers, mut frame: std.bytes.Bytes, ms: u64) -> u64 fails { Unencodable, FrameError, TransportError } {
+    let lost: u64 = 0
+    for i in 0..20 {
+        let number = r.spaces[2].next_number
+        packet_built(mut r, .Application, .Eliciting, 1200, [.Crypto(ByteRange { start: number, end: number + 1 }), .Ack { largest: number }], true)
+        datagrams_sent(mut r, 1, at_ms(ms + i))
+        if i == 3 { continue }
+        record_received(mut seen, number, true, at_ms(ms + i))
+        if i % 4 != 0 { continue }
+        frame.clear()
+        write_received_ack(mut seen, mut frame, at_ms(ms + i), 1200)?
+        let at: u64 = 0
+        let .Some(.Ack { largest, delay, ranges, .. }) = next_frame(frame, mut at, .OneRtt)? else { continue }
+        ack_received(mut r, .Application, frame, largest, delay, ranges, at_ms(ms + i))?
+        for f in r.acked { if f is .Ack { largest: known } { forget_received(mut seen, known) } }
+        lost += r.resend.len()
+    }
+    lost
+}
+
+test "sending and acknowledging packets don't allocate once warm" {
+    let r = Recovery { role: .Client, acked: Vec.with_capacity(200), resend: Vec.with_capacity(200), unsent: Vec.with_capacity(8) }
+    confirm_handshake(mut r, at_ms(0))
+    r.spaces[2].packets.items.reserve(200)
+    r.spaces[2].frames.items.reserve(400)
+    r.spaces[2].lost.reserve(MAX_LOST_PACKETS + 20)
+    let seen = received(25)
+    seen.ranges.reserve(MAX_RECEIVED_RANGES + 1)
+    let frame = std.bytes.Bytes.with_capacity(600)
+    // Two frames of one packet each time.
+    for i in 0..50 { assert exchange_acks(mut r, mut seen, mut frame, 100 * i)? == 2 }
+}
+
+test "an ACK for a packet that wasn't remembered still finds older losses" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    for _ in 0..70 { send_at(mut r, .Application, .Passive, 101) }
+    // Packet 71 is over MAX_PASSIVE_PACKETS. Packet 1 is far below it.
+    ack_at(mut r, .Application, only(71), 0, 110)?
+    assert numbers_of(r.resend) == [1]
+}
+
+/// Ten packets, one per millisecond from 100 on, of a connection whose window is 100,000 bytes and whose first
+/// three are taken for lost.
+priv fn overtaken() -> Recovery fails { Unencodable, FrameError, TransportError, NotFound } {
+    let r = steady()?
+    r.window.size = 100_000
+    r.is_held = true
+    for i in 0..10 { send_at(mut r, .Application, .Eliciting, 100 + i) }
+    ack_at(mut r, .Application, only(6), 0, 185)?
+    r
+}
+
+test "losses that turn out to be delays give the window back" {
+    let r = overtaken()?
+    assert numbers_of(r.resend) == [1, 2, 3] && r.window.size == 70_000
+    // While one of them may be lost, the cut stands.
+    ack_at(mut r, .Application, [AckRange { smallest: 2, largest: 3 }, AckRange { smallest: 6, largest: 6 }], 0, 186)?
+    assert r.window.size == 70_000 && r.late.len() == 2
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 3 }, AckRange { smallest: 6, largest: 6 }], 0, 187)?
+    assert r.window.size == 100_000 && r.window.threshold == std.u64.MAX && r.window.recovery_from is .None
+    // Nothing is counted twice.
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 6 }], 0, 188)?
+    assert r.late.is_empty() && bytes_in_flight(r) == 400
+
+    // A real loss still counts.
+    for i in 0..10 { send_at(mut r, .Application, .Eliciting, 200 + i) }
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 10 }, AckRange { smallest: 12, largest: 20 }], 0, 290)?
+    assert numbers_of(r.resend) == [11] && r.window.size <= 71_000
+}
+
+test "a late packet gives back the stage that the window was in, unless it has grown further" {
+    let before = Window { size: 100_000, threshold: 70_000, peak: 120_000, prior: 110_000, counted_at: .Some(at_ms(90)), age_ns: 5, rise: 2.0, friendly: 90_000.0 }
+    for grown in [false, true] {
+        let r = steady()?
+        r.window = before.clone()
+        for i in 0..4 { send_at(mut r, .Application, .Eliciting, 100 + i) }
+        ack_at(mut r, .Application, only(4), 0, 185)?
+        assert numbers_of(r.resend) == [1] && r.window.size == 70_000 && r.window.peak == 85_000
+        if grown { r.window.size = 100_001 }
+        let cut = r.window.clone()
+        ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 1 }, AckRange { smallest: 4, largest: 4 }], 0, 186)?
+        // The time since the cut doesn't count.
+        assert r.late.len() == 1 && r.window == (if grown { cut } else { Window { counted_at: .Some(at_ms(186)), ..before.clone() } })
+    }
+}
+
+test "a peer that holds back its ACKs doesn't end slow start, but a queue does" {
+    for held in [true, false] {
+        let r = steady()?
+        // Rounds of ten packets. From the third on every ACK comes 20 ms later, and says so if it was held back.
+        for round in 0..6 {
+            let from = 1000 + 200 * round
+            let first = r.spaces[2].next_number
+            for i in 0..10 { send_at(mut r, .Application, .Eliciting, from + i) }
+            let late: u64 = if round < 2 { 0 } else { 20 }
+            for i in 0..10 { ack_at(mut r, .Application, [AckRange { smallest: 0, largest: first + i }], if held { late * 125 } else { 0 }, from + i + 80 + late)? }
+        }
+        assert r.window.start.baseline.is_some() == !held
+    }
+}
+
+test "a pause between a cut and its undoing doesn't count as growth" {
+    let r = steady()?
+    r.window = Window { size: 100_000, threshold: 70_000, peak: 120_000, counted_at: .Some(at_ms(90)), age_ns: 5 }
+    for i in 0..4 { send_at(mut r, .Application, .Eliciting, 100 + i) }
+    ack_at(mut r, .Application, only(4), 0, 185)?
+    assert r.window.size == 70_000
+    end_sending(mut r, false, at_ms(185))
+    // Ten seconds later there is much to send, and then packet 1 turns out to be late.
+    send_at(mut r, .Application, .Eliciting, 10_000)
+    end_sending(mut r, true, at_ms(10_000))
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 5 }], 0, 10_080)?
+    assert r.window.peak == 120_000 && r.window.age_ns == 5 && r.window.size < 101_000
+}
+
+test "a cut stands if only the losses before it were delays" {
+    let r = overtaken()?
+    // Packet 4 is lost in earnest, in the same recovery period.
+    ack_at(mut r, .Application, only(7), 0, 186)?
+    assert numbers_of(r.resend) == [4]
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 3 }, AckRange { smallest: 5, largest: 7 }], 0, 187)?
+    assert r.window.size < 80_000
+    // A new period has begun, and what is known of the last one says nothing about it.
+    let r = overtaken()?
+    for i in 0..10 { send_at(mut r, .Application, .Eliciting, 190 + i) }
+    ack_at(mut r, .Application, only(14), 0, 275)?
+    let cut = r.window.size
+    assert cut < 50_000
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 3 }, AckRange { smallest: 14, largest: 14 }], 0, 276)?
+    assert r.window.size == cut
+    // Not even if fewer were lost in the new one.
+    let r = overtaken()?
+    for i in 0..4 { send_at(mut r, .Application, .Eliciting, 190 + i) }
+    ack_at(mut r, .Application, [AckRange { smallest: 4, largest: 10 }, AckRange { smallest: 12, largest: 14 }], 0, 270)?
+    let cut = r.window.size
+    assert numbers_of(r.resend) == [11] && cut < 50_000
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 10 }, AckRange { smallest: 12, largest: 14 }], 0, 271)?
+    assert r.late.len() == 3 && r.window.size == cut
+}
+
+test "a path that reorders is given more time, but only as much as it needed" {
+    let r = overtaken()?
+    ack_at(mut r, .Application, [AckRange { smallest: 3, largest: 6 }], 0, 186)?
+    // Packet 3 came after packet 6, and within 9/8 of an RTT.
+    assert r.patience == Patience { packets: 4, eighths: 1 }
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 6 }], 0, 199)?
+    // Packets 1 and 2 were sent 99 and 98 ms before, and 9/8 of an RTT are 90.
+    assert r.patience == Patience { packets: 6, eighths: 2 }
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 10 }], 0, 200)?
+    for i in 0..10 { send_at(mut r, .Application, .Eliciting, 300 + i) }
+    ack_at(mut r, .Application, only(16), 0, 385)?
+    assert r.resend.is_empty()
+    ack_at(mut r, .Application, only(17), 0, 386)?
+    assert numbers_of(r.resend) == [11]
+    // It says nothing about another path.
+    change_path(mut r, r.spaces[2].next_number, at_ms(390))
+    assert r.patience == Patience {}
+    ack_at(mut r, .Application, [AckRange { smallest: 11, largest: 17 }], 0, 391)?
+    assert r.patience == Patience {} && r.late.is_empty()
+}
+
+test "only what went to the new address counts on a new path" {
+    let r = steady()?
+    // Packets 1 to 5 went to the old address, and packet 5 only to the socket's queue. Then 6 to 9 followed.
+    for number in 1..10 { packet_built(mut r, .Application, .Eliciting, 100, [.Crypto(ByteRange { start: number, end: number + 1 })], true) }
+    datagrams_sent(mut r, 4, at_ms(100))
+    change_path(mut r, 6, at_ms(110))
+    assert numbers_of(r.resend) == [1, 2, 3, 4, 5] && bytes_in_flight(r) == 400 && !(r.timer is .Some(_))
+    datagrams_sent(mut r, 5, at_ms(120))
+    assert r.spaces[2].eliciting == 4 && r.timer is .Some(_)
+    // The first four were still on their way, which is no news. The others measure the new path.
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 4 }], 0, 130)?
+    assert r.acked.is_empty() && r.resend.is_empty() && r.window == Window {} && r.rtt == RttEstimator {}
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 5 }, AckRange { smallest: 7, largest: 9 }], 0, 150)?
+    assert numbers_of(r.acked) == [7, 8, 9] && r.rtt.latest == std.time.millis(30)
+    // Packet 6 costs a part of the window, but only until it turns out to be late.
+    assert numbers_of(r.resend) == [6] && r.window.size < INITIAL_WINDOW
+    ack_at(mut r, .Application, [AckRange { smallest: 6, largest: 9 }], 0, 151)?
+    assert r.window.size >= INITIAL_WINDOW && bytes_in_flight(r) == 0
+}
+
+test "a new path doesn't wait for a loss on the old one" {
+    for first in [1u64, 4] {
+        let r = steady()?
+        for i in 0..3 { send_at(mut r, .Application, .Eliciting, 100 + i) }
+        ack_at(mut r, .Application, only(2), 0, 181)?
+        // Packet 1 will be lost 90 ms after it was sent.
+        assert r.timer == .Some(at_ms(190))
+        change_path(mut r, first, at_ms(186))
+        send_at(mut r, .Application, .Eliciting, 187)
+        if first == 4 {
+            // Three RTTs of 333 ms, and max_ack_delay.
+            assert r.spaces[2].loss_at is .None && r.timer == .Some(at_ms(187 + 999 + 25))
+        } else {
+            // It went to the new address, whose RTT isn't known yet.
+            assert r.timer == .Some(after(100, 374_625_000))
+        }
+    }
+}
+
+test "a packet for another address doesn't measure this path" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    send_at(mut r, .Application, .Elsewhere, 100)
+    let before = r.rtt
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 2 }], 0, 105)?
+    assert numbers_of(r.acked) == [1] && r.rtt == before && bytes_in_flight(r) == 0
+}
+
+test "a packet for another address doesn't make those before it late" {
+    let r = steady()?
+    for i in 0..3 { send_at(mut r, .Application, .Eliciting, 100) }
+    send_at(mut r, .Application, .Elsewhere, 100)
+    change_path(mut r, 1, at_ms(101))
+    let probe = r.timer
+    ack_at(mut r, .Application, only(4), 0, 105)?
+    assert r.resend.is_empty() && r.window == Window {} && r.timer == probe && r.spaces[2].loss_at is .None
+    // Nor beside others, next to it or not.
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 1 }, AckRange { smallest: 4, largest: 4 }], 0, 110)?
+    assert numbers_of(r.acked) == [1] && r.spaces[2].largest_acked == .Some(1) && r.spaces[2].loss_at is .None
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 1 }, AckRange { smallest: 3, largest: 4 }], 0, 115)?
+    assert numbers_of(r.acked) == [3] && r.spaces[2].largest_acked == .Some(3) && r.resend.is_empty() && r.window.size >= INITIAL_WINDOW
+    // Packet 2 is, once others that took its way are three ahead.
+    for i in 0..2 { send_at(mut r, .Application, .Eliciting, 120) }
+    ack_at(mut r, .Application, [AckRange { smallest: 3, largest: 5 }], 0, 125)?
+    assert numbers_of(r.resend) == [2]
+}
+
+test "nor do several, however often they are acknowledged" {
+    let r = steady()?
+    for i in 0..3 { send_at(mut r, .Application, .Eliciting, 100) }
+    send_at(mut r, .Application, .Elsewhere, 100)
+    ack_at(mut r, .Application, only(4), 0, 105)?
+    send_at(mut r, .Application, .Elsewhere, 106)
+    ack_at(mut r, .Application, only(4), 0, 107)?
+    ack_at(mut r, .Application, [AckRange { smallest: 4, largest: 5 }], 0, 108)?
+    assert r.resend.is_empty() && r.window.size == INITIAL_WINDOW && r.spaces[2].largest_acked == .Some(0)
+    ack_at(mut r, .Application, [AckRange { smallest: 2, largest: 2 }, AckRange { smallest: 4, largest: 5 }], 0, 109)?
+    assert numbers_of(r.acked) == [2] && r.spaces[2].largest_acked == .Some(2) && r.resend.is_empty()
+    // A client that moves for ever doesn't make the list grow.
+    for i in 0..100 { send_at(mut r, .Application, .Elsewhere, 110) }
+    assert r.spaces[2].elsewhere.len() == MAX_ELSEWHERE
+}
+
+test "a loss from before a cut doesn't undo it, though found at the same time" {
+    let r = overtaken()?
+    assert r.window.size == 70_000
+    for i in 0..10 { send_at(mut r, .Application, .Eliciting, 190 + i) }
+    // In one batch, packet 4 is lost without a new cut, and packet 11 with one.
+    ack_at(mut r, .Application, [AckRange { smallest: 5, largest: 10 }], 0, 275)?
+    assert numbers_of(r.resend) == [4] && r.window.size >= 70_000
+    ack_at(mut r, .Application, [AckRange { smallest: 5, largest: 10 }, AckRange { smallest: 12, largest: 14 }], 0, 275)?
+    let cut = r.window.size
+    assert numbers_of(r.resend) == [11] && cut < 50_000
+    ack_at(mut r, .Application, [AckRange { smallest: 4, largest: 10 }, AckRange { smallest: 12, largest: 14 }], 0, 276)?
+    assert r.late.len() == 1 && r.window.size == cut
+    // Packet 11 does.
+    ack_at(mut r, .Application, [AckRange { smallest: 4, largest: 14 }], 0, 277)?
+    assert r.window.size >= 70_000
+}
+
+test "neither patience nor what is remembered of lost packets has no end" {
+    let r = steady()?
+    for _ in 0..3000 { send_at(mut r, .Application, .Eliciting, 100) }
+    ack_at(mut r, .Application, only(3000), 0, 180)?
+    assert r.resend.len() == 2997 && r.spaces[2].lost.len() == MAX_LOST_PACKETS
+    assert r.spaces[2].lost[0].number == 2742 && r.spaces[2].lost[255].number == 2997
+    let cut = r.window.size
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 3000 }], 0, 200)?
+    // Most were forgotten, so they count as lost.
+    assert r.late.len() == MAX_LOST_PACKETS && r.window.size == cut && r.patience.packets == 259
+
+    let r = steady()?
+    for _ in 0..3000 { send_at(mut r, .Application, .Eliciting, 100) }
+    r.patience.packets = 2900
+    ack_at(mut r, .Application, only(3000), 0, 180)?
+    assert r.resend.len() == 100
+    r.patience.packets = 900
+    ack_at(mut r, .Application, [AckRange { smallest: 1, largest: 1 }, AckRange { smallest: 3000, largest: 3000 }], 0, 5000)?
+    assert r.late.len() == 1 && r.patience.eighths == MAX_EIGHTHS
+    // Two of the longest delays later nobody waits for them any more.
+    send_at(mut r, .Application, .Eliciting, 100_000)
+    ack_at(mut r, .Application, only(3001), 0, 100_080)?
+    assert r.spaces[2].lost.is_empty() || r.spaces[2].lost[0].lost_at == at_ms(100_080)
+}

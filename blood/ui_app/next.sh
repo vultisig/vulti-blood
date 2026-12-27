@@ -29,6 +29,12 @@ if [ ! -x "$R/fork/blood" ]; then
     bash "$fork/setup.sh" fork > "$R/setup.out" 2>&1 || { tail -5 "$R/setup.out" >&2; rm -f "$R/fork/blood"; ask "it could not be built ($R/setup.out)"; }
 fi
 [ "$(git -C "$R/src-fork" rev-parse HEAD)" = "$AT" ] || ask "$R/src-fork is not at $AT"
+# The toolkit at workspace.sh's pin, which app-check.sh wants there too: that commit alone, out of the clone that is here. A clone made without its old files
+# (`--filter=blob:none`) has that one's, since it is checked out, and what is between can come neither from it nor from GitHub.
+pin=$(sed -n 's/^PIN=//p' "$here/workspace.sh")
+if ! git -C "$R/src-fork" cat-file -e "$pin" 2> /dev/null && git -C "${BLOOD_SRC:-/}" cat-file -e "$pin" 2> /dev/null; then
+    git -C "$R/src-fork" fetch -q --update-shallow --depth 1 "$(cd "$BLOOD_SRC" && pwd)" "$pin" || ask "the toolkit at $pin does not come out of $BLOOD_SRC"
+fi
 # The same bytes wherever it is built, on Linux for x86-64.
 if [ "$(uname -sm)" = "Linux x86_64" ] && [ "$(sha256sum < "$R/fork/blood" | cut -c1-64)" != $SUM ]; then ask "$R/fork/blood is not the compiler it should be"; fi
 rm -rf "$ws"

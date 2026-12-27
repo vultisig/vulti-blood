@@ -1,0 +1,41 @@
+namespace linux_shell.shell_tests
+
+fn signal(path: str, name: str, move body: Vec<dbus.wire.Value>) -> dbus.wire.Message { let m = linux_shell.ask.to("", path, name, move body); m.kind = .Signal; m }
+
+const MINE: str = "/org/freedesktop/login1/session/_31"
+fn changed(path: str, key: str, on: bool) -> dbus.wire.Message { signal(path, "org.freedesktop.DBus.Properties.PropertiesChanged", [dbus.wire.text("org.freedesktop.login1.Session"), dbus.wire.table([(key.clone(), .Bool { v: on })]), .Array { of: "s", items: [] }]) }
+fn say(m: dbus.wire.Message) -> Option<linux_shell.session.Event> { linux_shell.session.meaning(m, MINE) }
+fn note(name: str, n: u32) -> dbus.wire.Message { signal("/org/freedesktop/Notifications", "org.freedesktop.Notifications.$name", [.U32 { v: n }, dbus.wire.text("default")]) }
+
+test "when a process began is read past any name" {
+    let tail = "S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 777 20 21"
+    assert linux_shell.person.started("12 (vulti) $tail") == .Some(777)
+    assert linux_shell.person.started("12 (a) 9 b ) (c)) $tail\n") == .Some(777)
+    assert linux_shell.person.started("12 (vulti) S 1 2").is_none() && linux_shell.person.started("").is_none()
+}
+
+test "what locks the vault, and what does not" {
+    assert say(changed(MINE, "LockedHint", true)) == .Some(.ScreenLocked)
+    assert say(changed(MINE, "LockedHint", false)).is_none()
+    assert say(changed(MINE, "Active", false)) == .Some(.OtherAccount)
+    assert say(changed(MINE, "Active", true)).is_none()
+    assert say(changed("/org/freedesktop/login1/session/_32", "LockedHint", true)).is_none()
+    assert say(signal(MINE, "org.freedesktop.login1.Session.Lock", [])) == .Some(.ScreenLocked)
+    assert say(signal("/other", "org.freedesktop.login1.Session.Lock", [])).is_none()
+    assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [.Bool { v: true }])) == .Some(.Sleep)
+    assert say(signal("/org/freedesktop/login1", "org.freedesktop.login1.Manager.PrepareForSleep", [.Bool { v: false }])).is_none()
+    assert say(signal("/x", "org.gnome.ScreenSaver.ActiveChanged", [.Bool { v: true }])) == .Some(.ScreenLocked)
+    assert say(signal("/x", "org.gnome.ScreenSaver.ActiveChanged", [])).is_none()
+}
+
+test "a dialog's address becomes a path, or none" {
+    assert linux_shell.portal.path_of("file:///home/a/b%20c%C3%BC.png") == .Some("/home/a/b cü.png")
+    for bad in ["file://host/a", "http://x/a", "file:///a%", "file:///a%0", "file:///a%00b", "file:///a%zz", "file:///%FF"] { assert linux_shell.portal.path_of(bad).is_none() }
+    assert linux_shell.portal.either_case("*.png") == "*.[pP][nN][gG]"
+}
+
+test "a notice hears of itself alone" {
+    assert linux_shell.notice.meaning(note("ActionInvoked", 4), 4) == .Some(.Clicked)
+    assert linux_shell.notice.meaning(note("NotificationClosed", 4), 4) == .Some(.Closed)
+    assert linux_shell.notice.meaning(note("ActionInvoked", 5), 4).is_none() && linux_shell.notice.meaning(note("ActionInvoked", 0), 0).is_none()
+}

@@ -229,11 +229,11 @@ pub fn Model.half_came(mut m: Model, p: app.pieces.Piece, ask: str, member: str,
         if x.id != ask { continue }
         if x.host != p.host || x.username != p.username { return false }
         x.wipe()
-        x.theirs = .Some(p.totp.clone())
+        x.theirs = .Some(p.totp.twin())
         x.piece = p.id.clone()
         return true
     }
-    m.pending.push(Pending { id: ask.clone(), member_id: "", member: member.clone(), agent: agent.clone(), host: p.host.clone(), username: p.username.clone(), at: now, theirs: .Some(p.totp.clone()), piece: p.id.clone() })
+    m.pending.push(Pending { id: ask.clone(), member_id: "", member: member.clone(), agent: agent.clone(), host: p.host.clone(), username: p.username.clone(), at: now, theirs: .Some(p.totp.twin()), piece: p.id.clone() })
     true
 }
 

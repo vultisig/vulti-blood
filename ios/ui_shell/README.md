@@ -1,0 +1,22 @@
+# Vulti's iPhone app with Blood's screens on Blood's core
+
+EXPERIMENT, for test vaults alone: nothing ships, no cryptographer has read any of it, the device's keys lie in a file of the app's folder. What is there and what is missing: `reports/ios/ui-plan.md`.
+
+| | |
+|---|---|
+| `entry.blood` | in the place of `blood/ui_app/main.blood`: what the toolkit's `BloodView` calls |
+| `main.m` | the scene, the cover in the app switcher, what wakes the app |
+| `workspace.sh`, `package.blood` | `blood/ui_app`'s workspace, made one iOS library. The toolkit is branch `vulti/ui-ios` of `vultisig/blood` at `PIN` |
+| `build.sh` | the app without an Xcode project: the simulator's, or an unsigned one for a phone |
+| `run.sh`, `drive.m`, `scripts/` | works it in a simulator by a script, with pictures |
+| `phone_walk.blood`, `entry_tests.blood` | the same scripts on any computer, without a screen |
+| `check/` | reads the Objective-C on a computer without Xcode, against headers that are NOT Apple's |
+
+```sh
+export BLOOD_SRC=<vultisig/blood with vulti/ui-ios> BLOOD_STD_STORE=<its std>
+ios/ui_shell/workspace.sh $W && cd $W
+blood test app                                                     # 3 tests
+blood build app.phone_walk.main --release -o walk && ./walk $PWD/folder $S/first.txt $S/again.txt      # S=ios/ui_shell/scripts, whole paths
+```
+
+`first.txt`: a fresh install, a vault with a picture key and a code, a login saved, the background, which locks it. `again.txt`: started again, opened with the picture key, the login read.

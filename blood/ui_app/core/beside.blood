@@ -57,6 +57,28 @@ pub fn is_main(s: app.stored.Stored) -> bool needs { app.device.Disk } {
 /// `log`: the log's bytes, as they were just written with the vault.
 pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.Disk } {
     if !is_main(s) { return }
+    note_seen(s, now)
+    let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
+    if !same { let _ = app.places.put(LOG, log) }
+}
+
+/// The same without the log, which goes with the vault in its round (`app.stored.round`). Of another vault, a decoy: the time alone, or it would say
+/// that this session was not the main vault's. The others count what changed by `have` and `from`, which stay, so they still tell all that this
+/// device lacks; what was already told is dropped as after any unlock, and comes again. `mine` stays: those saves still wait.
+pub fn note_seen(s: app.stored.Stored, now: u64) needs { app.device.Disk } {
+    if !is_main(s) {
+        let moved = false
+        change() { mut m =>
+            if number(m, "seen") == 0 || number(m, "from") == 0 || number(m, "seen") > now { return false }
+            m.set_num("seen", now)
+            m.drop("news")
+            m.drop("newsAt")
+            moved = true
+            true
+        }
+        if moved { app.device.Disk.remove(NEWS) }
+        return
+    }
     let m = app.link.In {}
     m.set_num("v", 1)
     m.set_num("device", s.device.to_u64())
@@ -77,9 +99,6 @@ pub fn note_main(s: app.stored.Stored, log: [u8], now: u64) needs { app.device.D
     app.device.Disk.remove(NEWS)
     // Its own uses are in the vault by its box; what is told from now on is later than this.
     app.device.Disk.alone(app.relay.OWN_USES) { app.device.Disk.remove(app.relay.OWN_USES) }
-    let same = if app.device.Disk.read(LOG) is .Some(b) { std.bytes.eq(b, log) } else { false }
-    // All of it is in the slot too.
-    if !same { let _ = app.device.again(LOG, log) }
 }
 
 /// The files of a main vault that is not it any more (`clearSyncFiles`).
@@ -92,7 +111,7 @@ pub fn keep_empty_log() needs { app.device.Disk } fails { app.call.Fault } {
     if app.device.Disk.read(LOG).is_some() { return }
     let l = app.call.made(|mut out| mac.log.vb_mac_vault_log_new(mut out))?
     defer app.call.end(l)
-    let _ = app.device.Disk.write(LOG, app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_to_bytes(l, mut out))?)
+    let _ = app.places.put(LOG, app.call.bytes(1024, |mut out| mac.log.vb_mac_vault_log_to_bytes(l, mut out))?)
 }
 
 // ------------------------------------------------------- seen, mine and have

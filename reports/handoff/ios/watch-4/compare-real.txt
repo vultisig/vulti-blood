@@ -1,0 +1,2 @@
+state launch: 11 different pictures over 11 languages
+11 pairs: 11 the same in every pixel, 0 the same outside the clock, 0 DIFFERENT

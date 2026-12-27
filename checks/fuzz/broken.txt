@@ -1,0 +1,15 @@
+# target|file in the gathered package|edit (sed). Each must be found by its target; the first are traps, the rest wrong answers.
+sync|sync/packed.blood|s/^    if n > p.b.len() - p.at { return .None }$//
+codefile|code_import/code_import.blood|s/^    if n > d.len() - at { fail .NotCodeExport }$//
+otp|totp/totp.blood|s/secret: encode_secret(v), fixed: true/secret: encode_secret(value), fixed: true/
+wifi|item/item.blood|s/quoted \&\& value.len() >= 2/quoted \&\& value.len() > 2/
+pairtext|pairing/pairing.blood|s/if b.len() != OFFER_LEN || b\[0\] != VERSION/if b.len() != OFFER_LEN/
+site|sites/sites.blood|s/if c == 0x3C2 { 0x3C3 } else { c }/c/
+site|psl/psl.blood|s/ || (above \& STAR != 0 \&\& marks \& NO_STAR == 0)//
+backuphead|actlog/backup.blood|s/len < 64 || len > MAX_HEADER/len < 65 || len > MAX_HEADER/
+ssh|sshroot/ssh.blood|s/if r.u32_be().is_none() || !r.is_empty()/if r.u32_be().is_none()/
+ssh|sshroot/ssh.blood|s/if start < bytes.len() \&\& bytes\[start\] >= 0x80/if false/
+note|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
+handshake|pairing/pairing.blood|s/s.send.counter = s.send.counter + 1//
+barcode|idscan/idscan.blood|s/std.num.min(txt.len(), 40)/std.num.min(txt.len(), 41)/
+zone|idscan/idscan.blood|s/if !contradicted(printed, it.field("number")) {/if true {/

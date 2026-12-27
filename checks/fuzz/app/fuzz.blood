@@ -1,0 +1,50 @@
+// What the browser extension sends, as the app reads it (blood/ui_app/screens/d_browser.blood), and what is said back.
+namespace app.fuzz
+
+layer NoPictures: app.device.Pictures {
+    fn code_in(image: [u8]) -> Option<str> { .Some(std.text.from_utf8_lossy(image)) }
+}
+
+fn json(b: [u8]) -> bool { key_shares.sjson.Doc.parse_text(b, key_shares.sjson.Limits {}) is .Some(_) }
+
+/// 1; another number is a promise that does not hold.
+@export("fz_browser")
+pub fn fz_browser(d: [u8]) -> i32 {
+    if d.len() == 0 { return 1 }
+    let from_browser = d[0] & 1 != 0
+    provide { NoPictures } {
+        match move app.browser.read(d[1..], from_browser) {
+            .Err(b) => if json(b) { 1 } else { 2 },
+            .Ok(w) => {
+                if w is .AgentFill { .. } { if !from_browser { return 3 } }
+                // The page's own texts, put into every kind of answer: it stays JSON.
+                let t = match w {
+                    .Query { host } | .Cards { host } | .AgentFill { host } => host.clone(),
+                    .Find { query } => query.clone(),
+                    .Save { username, .. } | .Used { username, .. } | .CodeAsk { username, .. } => username.clone(),
+                    .Edit { site, .. } => site.clone(),
+                    .CodeState { id } => id.clone(),
+                    .AgentFilled { rotation, .. } => rotation.clone(),
+                    _ => "a",
+                }
+                let code: Option<vault.entry.Totp> = if w is .AddCode { code, .. } { .Some(code.clone()) } else { .None }
+                let all: Vec<app.browser.Answer> = [
+                    .Failed { why: t.clone() }
+                    .Logins { all: [app.browser.Login { username: t.clone(), password: t.clone(), home: t.clone(), totp: code.clone() }, app.browser.Login { username: t.clone(), recent: true }], now: 1_800_000_000 }
+                    .Found { all: [app.browser.Found { site: t.clone(), username: t.clone(), password: t.clone(), shared: true }] }
+                    .Saved { locked: true, site: t.clone() }
+                    .CodeAdded { username: t.clone(), locked: false, code: code.clone(), now: 1_800_000_000 }
+                    .Pick { usernames: [t.clone(), "", t.clone()] }
+                    .Cards { all: [app.browser.Card { title: t.clone(), holder: t.clone(), number: t.clone(), expiry: t.clone(), cvv: t.clone() }] }
+                    .Used { code: t.clone(), added: true }
+                    .Asked { id: t.clone() }
+                    .State { state: .Given { code: t.clone(), left: 3, next: t.clone(), period: 30 } }
+                    .Fill { fill: .Some(app.browser.Fill { rotation: t.clone(), form: t.clone(), username: t.clone(), current: t.clone(), new: .Some(t.clone()), code: .Some(t.clone()) }) }
+                ]
+                w.wipe()
+                for a in move all { if !json(app.browser.reply(move a)) { return 4 } }
+                1
+            },
+        }
+    }
+}

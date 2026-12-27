@@ -1,0 +1,27 @@
+drive: wait 1000: done
+drive:   the view is 300 by 400
+drive: size 300 400: done
+drive: wait 1500: done
+drive:   the view is 466 by 678
+drive: size 0 0: done
+drive: wait 2500: done
+drive:   room 466 by 678 in a window of 466 by 678, at 3x; inside 0 0 84 34 (left top right bottom)
+drive:   160 2 61 12 "software key"
+drive:   155 138 72 31 "VULTI"
+drive:   31 185 288 14 "A private vault for passwords, files and 2FA codes"
+drive:   323 179 28 28 "Help: How Vulti works" button
+drive:   126 484 130 44 "Scan" button
+drive:   71 548 240 56 "Add vault" button
+drive:   172 624 37 12 "Version 26.6 (1)"
+drive: tree: done
+drive: wait 3000: done
+drive:   room 466 by 678 in a window of 466 by 678, at 3x; inside 0 0 84 34 (left top right bottom)
+drive:   160 2 61 12 "software key"
+drive:   155 138 72 31 "VULTI"
+drive:   31 185 288 14 "A private vault for passwords, files and 2FA codes"
+drive:   323 179 28 28 "Help: How Vulti works" button
+drive:   126 484 130 44 "Scan" button
+drive:   71 548 240 56 "Add vault" button
+drive:   172 624 37 12 "Version 26.6 (1)"
+drive: tree: done
+drive: end

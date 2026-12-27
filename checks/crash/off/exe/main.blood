@@ -1,0 +1,51 @@
+// secret/exe with the Linux calls of reports/crash/switch-off.md made from Blood itself, first in main.
+namespace crash_off;
+
+extern service Off {
+    fn prctl(option: i32, a: u64, b: u64, c: u64, d: u64) -> i32 = "prctl";
+    fn open(path: std.ffi.CStr, flags: i32) -> i32 = "open";
+    fn dup2(from: i32, to: i32) -> i32 = "dup2";
+    fn signal(sig: i32, handler: u64) -> u64 = "signal";
+    fn dlsym(handle: u64, name: std.ffi.CStr) -> u64 = "dlsym";
+}
+
+/// First in `main`, before any secret is read. The handler is libc's own `_exit`: it gets the signal's number.
+fn switch_off() needs { Off } {
+    // PR_SET_DUMPABLE 0
+    let _ = Off.prctl(4i32, 0u64, 0u64, 0u64, 0u64)
+    // O_WRONLY, onto stderr
+    let _ = Off.dup2(Off.open(c"/dev/null", 1i32), 2i32)
+    let exit_now: u64 = Off.dlsym(0u64, c"_exit")
+    // SIGILL, SIGTRAP, SIGABRT, SIGBUS, SIGFPE, SIGSEGV
+    let signals: [i32; 6] = [4i32, 5i32, 6i32, 7i32, 8i32, 11i32]
+    for k in 0..6u64 { let _ = Off.signal(signals[k], exit_now) }
+}
+
+// 1: an index made from a secret byte. 2: a pointer made from five secret bytes. 3: a pointer that holds no secret.
+@inline(never)
+fn crash(stack: [u8; 32], mode: u64) -> u64 needs { std.Unsafe } {
+    if mode == 1u64 {
+        let xs: [u64; 4] = [1u64, 2u64, 3u64, 4u64]
+        return xs[stack[0].to_u64() + 100u64]
+    }
+    let addr: u64 = 0x1234560u64
+    if mode == 2u64 {
+        addr = 0u64
+        for k in 0..5u64 { addr = addr | (stack[k].to_u64() << (8u64 * k).to_u32()) }
+    }
+    std.ffi.Ptr.from_raw<u64>(addr).read()
+}
+
+fn main() -> u8 needs { std.sys.Env } {
+    provide { Off } { switch_off() }
+    let a = std.os.args()
+    let mode: u64 = a.len()
+    let stack: [u8; 32] = [0u8; 32]
+    let heap: Vec<u8> = []
+    for i in 0..32u64 {
+        stack[i] = ((i * 37u64 + 101u64 ^ mode) & 0xFFu64).to_u8()
+        heap.push(((i * 91u64 + 17u64 ^ mode) & 0xFFu64).to_u8())
+    }
+    let v = provide { std.Unsafe } { crash(stack, mode) }
+    ((v + stack[31].to_u64() + heap[31].to_u64()) & 0xFFu64).to_u8()
+}

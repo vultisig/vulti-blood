@@ -11,11 +11,13 @@
 | One-time codes | 75-85 | 11 | 0 | 0 |
 | Passkeys | 86-88 | 3 | 0 | 0 | 86 and 87 are group D's and `shell`'s, in the AutoFill extension |
 | Cards, IDs, Wi-Fi, secrets | 89-98 | 10 | 0 | 0 |
-| Files, pictures, notes | 99-111 | 8 | 5 | 0 | 104, and 107-111 in part, are group D's |
+| Files, pictures, notes | 99-111 | 13 | 0 | 0 | 104 and 107-111 are group D's |
 | Folders | 112-114 | 3 | 0 | 0 |
 | Health report | 208-211 | 4 | 0 | 0 | 211 is group D's |
-| Activity | 212 | 0 | 1 | 0 |
-| **All** | **48** | **42** | **6** | **0** | in part: 107-111, 212 |
+| Activity | 212 | 1 | 0 | 0 |
+| **All** | **48** | **48** | **0** | **0** | |
+
+Each row is reached from the list and the locked home by pressing and typing alone (`tests/reach_tests.blood`); before 2026-12-27 some tests sent the message themselves, which hid that 95 had no way in (it has one since 9585768a).
 
 "Built": it works in the tests below. It does not say that it looks as the Swift does; see "Looks".
 Of the 42, group D and `shell` built five (86, 87, 104, 211, the dragging of 114), and D the date field of 91. 10 were built by the first screens session (72, 73, 75, 77, 78, 89, 95, 96, 97 and 208). Rows 89, 95, 96, 97 and 208 are made anew here.
@@ -151,7 +153,7 @@ The two tests with the tag `slow` pass, but the picture key's takes longer than 
 - **What is done while locked** is group D's (`core/lockbox.blood`): the box, always of one size and sealed to the vault, and what an unlock takes out of it. Added here: a copy of what Get found, which goes to Recent; an unlock with another
   device, with its name; and the decoy's part. The decoy has as many records as the vault and sees only the lookups of logins it shows (VaultOps.swift 40-75). It is kept only when the events or an entry it shows changed; then a save takes 1 ms longer (12 against 11, 300 logins).
 - A device added is noted, on the device that adds and on the others.
-- **In part:** "Decoy now shows N logins" is not written yet: it waits for the decoy's switch (138, 139). A device's keys pinned anew are noted by group C.
+- "Decoy now shows N logins" is written since the decoy's switch is there (138, 139; `tests/decoy_tests.blood`). A device's keys pinned anew are noted by group C.
 - The locked home puts the login first that was used last since the lock. Each event has its day and time as the system says them, UTC where it says nothing.
 
 ## Passwords (72-74), VaultViews.swift 1240-1500
@@ -201,11 +203,35 @@ Still missing on our pages: "Show in decoy" (group A's 138); "Let an agent chang
 | 40 | `LockedDropTarget`, `receiveFiles` | was built by group D (`d_drops.blood`), with its tests |
 | 137 | `makeNewKeys` EmergencyModel.swift 672-706 | group D builds it with 131 |
 
-## Waiting for others
+## What v26.7 to v26.9 changed in these rows
 
-| What | Rows | From |
+Read in the Swift alone, `0b8304aa` (where the released line and ours part) against `v26.9` (`fd40ba8`). Our pin `3f6bfc16` is 327 commits on
+another line from the same point, so it is neither older nor newer: of our pages it alone has "No row of this file has a password" (85's neighbour,
+the CSV import), the list's counts made in the core, and a card's last four digits only from eight digits on. Those would be lost by a plain move
+to `v26.9`. Nothing below is built: our pages follow the pin until it moves.
+
+**What works in another way, owed:**
+
+| Rows | v26.9 | What Blood needs |
 |---|---|---|
-| Open a link in the notes | 109, 69 | `system` |
-| An image from the state into the window (`Window.upload_image`) | 98, 101, 106 | the first screens session |
-| The text view for notes, in a slot | 107-110 | `system` |
-| Row "Activity" in Settings | 212 | group D |
+| 82, both sides | An ask is of one vault (its mark) and goes to that vault's owners alone; an answer over another vault's session is dropped (`CodeAsks.swift`, `mark`) | the mark in the ask, its key and the sessions: with two vaults on one device (upgrade session) |
+| 82, the owner | A login on a subdomain, alone of its username on its site, is known by an ask that names the site alone (`codeLogins`, `"*." + site`) | the same second hash in what a locked device keeps, and the same match |
+| 82, the owner | The ask has a Decline button; before, closing it was the only way (`MemberAskSheet`) | a button, Esc on it |
+| 81, 82 | The asks for a code are one design with a bot's and SSH's: title, detail, main and quiet button (`RequestSheet`, `RequestMain`, `RequestQuiet` in HomeViews.swift), in the colour of the vault that is asked | look: after the Mac's branch |
+| 86, 87 | Only the vault in front is listed with the system; the other one's list waits in the keychain (`PasskeyList.parking`) and changes over in turn, never crossed | with two vaults: `passkeys.blood` and the AutoFill library |
+| 86 | A passkey that comes from a member or a bot is refused (V-04) | the check where a shared save is taken (sharing), and a test |
+| 75, 96 | A copied secret is marked for clipboard managers, stays on this Mac and goes when Vulti quits (V-26) | **nothing**: the toolkit's `copy_secret` does all three |
+
+**Words alone**, by page; each new text is shorter:
+
+| Page | Rows | Texts |
+|---|---|---|
+| Health | 208-211 | the line under Reused and Weak is gone; under Not used, under the breach switch, "Breach check incomplete", under Change password, under "Same password as this login" |
+| Health, "Let an agent change them" | group D's | four |
+| Password form | 72-74 | "Turn off what a site does not allow…" is gone; the line under Alternate sites |
+| A login's page | 88, 209 | the line under a passkey; Retire has no tooltip; past passwords have no line under them |
+| Import codes | 84, 85 | the last sentence, on encrypted backups, is gone |
+| Secret keys | 95 | two (in `d_ssh.blood`) |
+| Activity | 212 | the line under the events no longer says how many there are |
+
+No change in 76-80, 83, 89-94, 97-114: cards, IDs, Wi-Fi, files, photos, notes, folders.

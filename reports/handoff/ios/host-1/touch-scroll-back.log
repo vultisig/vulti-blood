@@ -1,0 +1,76 @@
+drive: until Unlock: done
+drive: press Unlock: done
+drive: until Choose your key: done
+drive: choose Picture.png: done
+drive: until Open: done
+drive: press Vault name: done
+drive: type: done
+drive: press Open: done
+drive: wait 1000: done
+drive: touch 372 104: done
+drive: wait 1200: done
+drive: scroll 300 200 500: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   8 153 386 612 "Settings"
+drive:   56 168 60 18 "Settings"
+drive:   38 234 66 16 "SSH agent"
+drive:   38 259 326 64 "SSH agent, ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login." button
+drive:   38 353 104 16 "Password health"
+drive:   38 379 326 36 "Check for breached passwords" button
+drive:   38 425 326 39 "Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."
+drive:   38 494 326 51 "Sharing, Off" button
+drive:   38 575 40 16 "Decoy"
+drive:   38 601 326 51 "Use retired logins as decoy, The decoy vault also shows every retired login." button
+drive:   38 682 61 16 "This vault"
+drive:   308 723 66 24 "Done" button
+drive: tree: done
+drive: scroll -120 200 500: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   8 153 386 612 "Settings"
+drive:   56 168 60 18 "Settings"
+drive:   64 206 251 16 "Safari extension"
+drive:   64 224 251 26 "Get, Search and Save from Safari's toolbar. Nothing to download."
+drive:   323 215 41 26 "Add" button
+drive:   64 270 264 16 "Chrome, Edge, Brave, Arc and Firefox"
+drive:   64 288 264 26 "Add the Vulti extension from this Mac, nothing to download. Each fill asks for Touch ID."
+drive:   336 278 28 28 "Help: Vulti in Chrome, Edge, Brave, Arc and Firefox" button
+drive:   38 354 66 16 "SSH agent"
+drive:   38 379 326 64 "SSH agent, ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login." button
+drive:   38 473 104 16 "Password health"
+drive:   38 499 326 36 "Check for breached passwords" button
+drive:   38 545 326 39 "Sends Have I Been Pwned the first 5 characters of each password's SHA-1 hash, never the password, and compares the rest here."
+drive:   38 614 326 51 "Sharing, Off" button
+drive:   38 695 40 9 "Decoy"
+drive:   308 723 66 24 "Done" button
+drive: tree: done
+drive: back: done
+drive: wait 800: done
+drive:   room 402 by 874 in a window of 402 by 874, at 3x; inside 0 62 0 34 (left top right bottom)
+drive:   170 64 61 12 "software key"
+drive:   96 86 75 36 "Lock" button
+drive:   183 95 32 18 "Vulti"
+drive:   290 90 28 28 "Sort" button
+drive:   324 90 28 28 "Inbox" button
+drive:   358 90 28 28 "Settings" button
+drive:   20 134 362 36 "Search"
+drive:   32 204 85 24 "phone one" button
+drive:   117 204 64 24 "shared" button
+drive:   180 204 59 24 "decoy" button
+drive:   252 202 28 28 "Help: Your vault" button
+drive:   320 205 26 22 "Passwords" button
+drive:   346 205 26 22 "Files" button
+drive:   57 258 313 31 "No backup yet. Your keys don't hold your passwords; a backup does."
+drive:   32 299 66 26 "Back up" button
+drive:   114 299 67 26 "Not now" button
+drive:   20 356 362 36 "Password health" button
+drive:   55 422 44 16 "Recent"
+drive:   20 448 362 51 "amber.example, lamp" button
+drive:   30 529 9 16 "A"
+drive:   20 555 362 51 "amber.example, lamp" button
+drive:   326 730 56 56 "Add" button
+drive:   109 816 114 13 "Opened with your key"
+drive:   231 810 85 26 "Add device" button
+drive: tree: done
+drive: end

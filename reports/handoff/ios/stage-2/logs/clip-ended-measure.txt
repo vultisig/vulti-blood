@@ -1,0 +1,6 @@
+ended: at 1798397819.0 the board holds 2 bytes
+ended: at 1798397827.1 the board holds 4 bytes
+ended: at 1798397829.3 the board holds 11 bytes
+ended: the app was ended 2 s after; running: 0
+ended: at 1798397889.3 the board holds 0 bytes
+ended: gone 60.0 s after the copy was seen

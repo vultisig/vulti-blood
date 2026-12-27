@@ -1,0 +1,46 @@
+/// When the vault locks by itself, as the released app hears of it (LinuxSession.kt): logind says that the session is locked, that another one took the
+/// screen, or that the computer goes to sleep; and the screen savers' own signal, for lockers that logind does not hear of.
+namespace linux_shell.session
+
+@derive(Copy, Eq, Show) pub enum Event { Sleep, OtherAccount, ScreenLocked }
+
+const LOGIN: str = "org.freedesktop.login1"
+
+/// What a signal means for this session, whose place at logind is `mine`. None: nothing.
+pub fn meaning(m: dbus.wire.Message, mine: str) -> Option<Event> {
+    if m.interface == "org.freedesktop.login1.Manager" && m.member == "PrepareForSleep" { return if m.at(0) is .Some(v) { if v.yes() == .Some(true) { .Some(.Sleep) } else { .None } } else { .None } }
+    if m.interface == "org.freedesktop.login1.Session" && m.member == "Lock" && m.path == mine { return .Some(.ScreenLocked) }
+    if m.interface == "org.freedesktop.DBus.Properties" && m.member == "PropertiesChanged" && m.path == mine {
+        let .Some(new) = m.at(1) else { return .None }
+        if new.at("LockedHint") is .Some(v) { if v.yes() == .Some(true) { return .Some(.ScreenLocked) } }
+        if new.at("Active") is .Some(v) { if v.yes() == .Some(false) { return .Some(.OtherAccount) } }
+        return .None
+    }
+    if (m.interface == "org.freedesktop.ScreenSaver" || m.interface == "org.gnome.ScreenSaver") && m.member == "ActiveChanged" { if m.at(0) is .Some(v) { if v.yes() == .Some(true) { return .Some(.ScreenLocked) } } }
+    .None
+}
+
+/// This session's place at logind: by XDG_SESSION_ID, else the one it finds for the caller, else by this process.
+fn own(mut b: dbus.bus.Bus, login: str) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let ways: Vec<dbus.wire.Message> = []
+    if !login.is_empty() { ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSession", [dbus.wire.text(login)])) }
+    ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSession", [dbus.wire.text("auto")]))
+    ways.push(linux_shell.ask.to(LOGIN, "/org/freedesktop/login1", "$LOGIN.Manager.GetSessionByPID", [.U32 { v: std.os.current_pid() }]))
+    for w in move ways { match move try b.call(move w, 3000) { .Ok(r) => if r.at(0) is .Some(v) { return v.text() }, .Err(_) => () } }
+    ""
+}
+
+/// Ears on a bus. None where there is no such bus.
+pub fn listen(at: linux_shell.ask.Buses, w: linux_shell.ask.Which) -> Option<(dbus.bus.Bus, str)> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let b = linux_shell.ask.bus(at, w)?
+    let mine: str = ""
+    let ok = try {
+        if w == .System {
+            mine = own(mut b, at.login)
+            b.listen("type='signal',sender='$LOGIN',interface='$LOGIN.Manager',member='PrepareForSleep'")?
+            if !mine.is_empty() { b.listen("type='signal',sender='$LOGIN',path='$mine'")? }
+        } else { for i in ["org.freedesktop.ScreenSaver", "org.gnome.ScreenSaver"] { b.listen("type='signal',interface='$i',member='ActiveChanged'")? } }
+        true
+    } catch { _ => false }
+    if ok { .Some((move b, mine)) } else { b.close(); .None }
+}

@@ -124,7 +124,7 @@ fn note_locks(mut s: App) needs { app.device.Disk, app.device.Keys, app.device.B
     let rest: Vec<Do> = []
     for d in move std.mem.replace(mut s.todo, []) {
         match move d {
-            .Items { work } => match move work { .LeaveNote { note } => { let _ = try left_note(mut s, move note); s.settle() }, w => rest.push(.Items { work: move w }) }
+            .Items { work } => match move work { .LeaveNote { note } => { let _ = try left_note(mut s, move note); s.settle_on() }, w => rest.push(.Items { work: move w }) }
             x => rest.push(move x)
         }
     }
@@ -201,7 +201,7 @@ fn note_changed(mut s: App, mut c: ui.Cmds<Msg>) {
 
 // ---------------------------------------------------------------- saving
 
-fn no_words(t: str) -> bool { t.trim().is_empty() }
+fn no_words(t: str) -> bool { sites.trim(t).is_empty() }
 
 /// Typing has stopped (`commit`).
 fn keep_note(mut s: App) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
@@ -244,7 +244,7 @@ fn note_entry(mut s: App, mut n: Note) -> Option<vault.entry.Entry> needs { key_
     let title = app.note_text.title(t)
     if s.entry(n.id) is .Some(i) {
         // `Items.edited`: what a note has not goes.
-        let x = s.open.contents.entries[i].clone()
+        let x = s.open.contents.entries[i].twin()
         x.updated_at = std.num.max(s.now, x.updated_at + 1)
         if std.mem.replace(mut x.item, .None) is .Some(it) { let j = it; j.title = title; x.item = .Some(j) }
         std.text.zeroize(mut x.notes)

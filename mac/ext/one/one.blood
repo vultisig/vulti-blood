@@ -1,0 +1,6 @@
+// The app and AutoFill in one library, so that the bundle has the core once: the app's program is main.c, the extension's is AutoFill.m, and both call this.
+namespace app.one
+
+/// `main` of the app, on the thread that calls it, which must be the process's first.
+@export("vulti_app_main")
+pub fn vulti_app_main() -> i32 { app.main().to_i32() }

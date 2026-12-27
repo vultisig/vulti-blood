@@ -408,6 +408,10 @@ pub struct App {
     still: bool = false
     /// The window is to ask how long nobody has touched anything.
     look_idle: bool = false
+    /// Since when a Lock waits for a save, in Unix seconds. 0: none does.
+    lock_from: u64 = 0
+    /// How many times more a Lock looks whether what is being saved is done (`App.settle`).
+    patience: u64 = 0
     touched_at: u64 = 0
     /// The vault was locked: the toolkit is to forget the pictures it holds.
     forget_pictures: bool = false
@@ -445,6 +449,8 @@ pub struct App {
     late: Vec<(u64, app.Answer)> = []
     /// This turn has copied every login once (`ask_report`): the next copy is the next turn's (`keep_quick`).
     copied_all: bool = false
+    /// A save was shown in this turn.
+    landed: bool = false
     frames: app.Frames = app.Frames {}
     /// When the vault was last read again (`catch_up`).
     behind_at: u64 = 0
@@ -537,6 +543,7 @@ pub fn App.clear_fields(mut s: App) {
 
 /// The vault is closed: `Lock` and the end of the app.
 pub fn App.close(mut s: App) {
+    s.lock_from = 0
     s.forget_pictures = true
     s.forget_drawn = true
     s.let_key = true
@@ -560,6 +567,7 @@ pub fn App.close(mut s: App) {
     s.own_uses = app.uses.Mine {}
     s.used_before = std.Map.new()
     s.used_said = .None
+    app.dates.forget(s.words.book)
     s.by_key = false
     s.let_go(s.key_share)
     s.key_share = 0
@@ -843,7 +851,7 @@ pub fn App.can_save(s: App) -> bool {
 /// Every entry's own field by the name the detail gives it. The caller wipes it.
 pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     if key == "username" { return e.username.clone() }
-    if key == "password" { return e.password.clone() }
+    if key == "password" { return vault.text.own(e.password) }
     if key == "site" { return e.host.clone() }
     if key == "code" {
         let .Some(t) = e.totp else { return "" }
@@ -851,7 +859,7 @@ pub fn App.value(s: App, e: vault.entry.Entry, key: str) -> str {
     }
     if key.starts_with("past:") {
         let n = std.num.parse_u64(key[5..]) ?? 0
-        return if n < e.password_history.len() { e.password_history[n].password.clone() } else { "" }
+        return if n < e.password_history.len() { vault.text.own(e.password_history[n].password) } else { "" }
     }
     if e.item is .Some(it) { return it.fields.get_cloned(key) ?? "" }
     ""
@@ -1026,7 +1034,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
         .RevealRow { row } => s.show_line(row),
-        .Big { on } => s.big = on && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some())),
+        .Big { on } => { app.key_dragged(mut s, false, false); s.big = on && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some())) }
         .Row { from, to } => if from < s.lines.len() { let i = s.row_after(from, to); s.show_line(i); c.focus(s.row_id(i)) },
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {
@@ -1139,6 +1147,8 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
             app.items.heard_system(mut s, ev, mut c)
             app.sharing.heard_system(mut s, ev, mut c)
             app.system.heard_system(mut s, ev, mut c)
+            // A site's setup link has its key in it.
+            if move ev is .OpenLink { link } { let x = move link; std.text.zeroize(mut x) }
         }
         .Look { dark } => { s.dark = dark; s.version += 1 }
         .Size { info } => {
@@ -1256,8 +1266,12 @@ fn submit(mut s: App, mut _c: ui.Cmds<Msg>) {
 /// Edit, of the page's entry.
 fn edit(mut s: App) {
     let .Some(i) = s.page_entry() else { return }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
+    // In a function of its own: what it holds of `e` is let go before `e` is wiped, or the wipe has a copy made and wipes that.
     defer e.wipe()
+    fill_form(mut s, e)
+}
+fn fill_form(mut s: App, e: vault.entry.Entry) {
     s.close_form()
     // What a field cannot hold it holds whole, unedited (`Typed.set`).
     let _ = s.typed[NOTES].set(e.notes)
@@ -1278,6 +1292,6 @@ fn edit(mut s: App) {
     s.quick = e.quick
     s.label = e.label.clone()
     if e.second_factor is .Some(f) { s.factor = f.method.clone(); s.fields[FACTOR].set(f.detail) }
-    s.totp = e.totp.clone()
+    s.totp = if e.totp is .Some(t) { .Some(t.twin()) } else { .None }
     s.sheet = .Login { id: e.id.clone() }
 }

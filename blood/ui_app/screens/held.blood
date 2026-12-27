@@ -89,7 +89,7 @@ fn held_lines(s: App, p: app.session.Pending, now: Option<u64>) -> Vec<str> {
         let out: Vec<str> = [s.t("Shared note edited")]
         let (was, notes) = if now is .Some(i) { let e = s.open.contents.entries[i]; (if e.item is .Some(it) { it.title.clone() } else { "" }, e.notes == p.notes) } else { ("", false) }
         if p.changes.contains("title") && (now.is_none() || was != title) { out.push(s.words.with("Title: {0}", [if title.is_empty() { s.t("(none)") } else { title.clone() }])) }
-        if p.changes.contains("notes") && !notes { out.push(if p.notes.trim().is_empty() { s.t("Text removed") } else { held_text(s, "Text: {0}", p.notes) }) }
+        if p.changes.contains("notes") && !notes { out.push(if sites.trim(p.notes).is_empty() { s.t("Text removed") } else { held_text(s, "Text: {0}", p.notes) }) }
         return out
     }
     if p.retire { return [p.username.clone(), s.t("Asked to retire: no longer used")] }

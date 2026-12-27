@@ -1,0 +1,455 @@
+/// Packets sent in one packet number space (RFC 9002 sections 6.1 and A.1).
+namespace bquic
+
+/// When a packet counts as lost, though a later one was acknowledged (RFC 9002 section 6.1). It starts from
+/// what the RFC recommends, and grows on a path that reorders more than that: see `learn_patience`.
+@derive(Copy, Eq, Show)
+priv struct Patience {
+    /// How many packets later that one was: kPacketThreshold.
+    pub packets: u64 = 3
+    /// How many eighths of an RTT, on top of a whole one, have passed since it was sent: kTimeThreshold.
+    pub eighths: u64 = 1
+}
+
+/// The most that `Patience.packets` grows to. An ACK may have to move as many packets.
+priv const MAX_PACKET_THRESHOLD: u64 = 1000
+
+/// The most that `Patience.eighths` grows to: two RTTs in all.
+priv const MAX_EIGHTHS: u64 = 8
+
+/// The most packets remembered that went to another address. There is one for each move.
+priv const MAX_ELSEWHERE: u64 = 8
+
+/// The most packets remembered that were lost.
+priv const MAX_LOST_PACKETS: u64 = 256
+
+/// The most packets remembered that aren't ack-eliciting. A peer can make us send any number of
+/// them without ever acknowledging one. Those over the limit are never in flight.
+priv const MAX_PASSIVE_PACKETS: u64 = 64
+
+/// Something a packet carried that matters once it is acknowledged or lost. Frames that need
+/// neither, such as PING, are left out.
+@derive(Copy, Eq, Show)
+priv enum SentFrame {
+    /// An ACK frame. Once acknowledged, pass `largest` to `forget_received`. Never sent again.
+    Ack { largest: u64 }
+    /// CRYPTO data of the same level as the packet.
+    Crypto { range: ByteRange }
+    /// A RETIRE_CONNECTION_ID frame.
+    RetireConnectionId { sequence: u64 }
+    HandshakeDone
+    /// A STREAM frame, and whether it ended the stream.
+    Stream { stream: Stream, range: ByteRange, fin: bool }
+    ResetStream { stream: Stream }
+    StopSending { stream: Stream }
+    MaxData { max: u64 }
+    MaxStreamData { stream: Stream, max: u64 }
+    /// `kind` is an index into `Streams.kinds`.
+    MaxStreams { kind: u64, max: u64 }
+    DataBlocked { limit: u64 }
+    StreamDataBlocked { stream: Stream, limit: u64 }
+    StreamsBlocked { kind: u64, limit: u64 }
+    /// Size probe `number`, and nothing else. `size` is that of its datagram. Never sent again.
+    SizeProbe { number: u64, size: u64 }
+    /// Messages, however many. Never sent again (RFC 9221 section 5.2).
+    Messages
+}
+
+/// How a packet counts (RFC 9002 section 2).
+@derive(Copy, Eq, Show)
+priv enum SentKind {
+    /// Ack-eliciting, and so in flight.
+    Eliciting
+    /// The same, but larger than the path may carry. Its loss is no sign of congestion (RFC 9000 section
+    /// 14.4).
+    SizeProbe
+    /// In flight only because it has PADDING, including any that `seal_packet` added.
+    Padded
+    /// Nothing but ACK and CONNECTION_CLOSE frames, or one that `is_spare`. Not in flight.
+    Passive
+    /// One for another address than the path's. It isn't remembered, so it says nothing about the path.
+    Elsewhere
+}
+
+priv fn is_eliciting(kind: SentKind) -> bool { kind is .Eliciting | .SizeProbe }
+
+/// A packet that is neither acknowledged nor lost.
+@derive(Copy)
+priv struct SentPacket {
+    priv number: u64
+    /// Meaningless until the packet is sent.
+    priv sent_at: std.time.Instant = std.time.Instant { ns: 0 }
+    /// Where its frames start, counting every frame of this space.
+    priv first_frame: u64
+    priv frame_count: u32
+    priv bytes: u32
+    priv kind: SentKind
+}
+
+/// A packet in flight that was taken for lost. It may only be late.
+@derive(Copy)
+priv struct LostPacket {
+    pub number: u64
+    pub bytes: u64
+    pub sent_at: std.time.Instant
+    pub lost_at: std.time.Instant
+    /// `Recovery.period` once the loss was counted.
+    pub period: u64 = 0
+}
+
+/// Items added at the back and dropped from the front. Unlike `std.VecDeque`, they can be changed
+/// in place.
+priv struct Queue<T> {
+    priv items: Vec<T> = []
+    /// How many of `items` have been dropped.
+    priv head: u64 = 0
+}
+
+priv fn queue_len<T>(q: Queue<T>) -> u64 { q.items.len() - q.head }
+
+/// Drops the first `count` items. Each is moved at most once on average.
+priv fn drop_queued<T: std.Copy>(mut q: Queue<T>, count: u64) {
+    q.head += count
+    let left = q.items.len() - q.head
+    if q.head < left { return }
+    q.items.copy_within(0, q.head, left)
+    q.items.truncate(left)
+    q.head = 0
+}
+
+/// The packets sent in one packet number space.
+priv struct SentPackets {
+    /// The number of the next packet to build.
+    pub next_number: u64 = 0
+    /// The largest number whose datagram really went out.
+    pub largest_sent: Option<u64> = .None
+    /// The largest number the peer has acknowledged, but for `elsewhere`.
+    pub largest_acked: Option<u64> = .None
+    /// The last packets above `largest_acked` that went to another address. They may have overtaken those
+    /// before them just because their way was shorter, so an ACK for one doesn't make those lost.
+    priv elsewhere: Vec<u64> = []
+    /// The size of the packets in flight, counting those built but not sent yet.
+    pub bytes_in_flight: u64 = 0
+    /// When the next packet will be lost by the time threshold.
+    pub loss_at: Option<std.time.Instant> = .None
+    /// Ack-eliciting packets that were sent and are still in flight.
+    priv eliciting: u64 = 0
+    priv last_eliciting_at: std.time.Instant = std.time.Instant { ns: 0 }
+    /// In order of number. The first `sent` have been sent.
+    priv packets: Queue<SentPacket> = Queue {}
+    priv sent: u64 = 0
+    /// How many of `packets` aren't ack-eliciting.
+    priv passive: u64 = 0
+    priv frames: Queue<SentFrame> = Queue {}
+    /// How many frames were dropped from the front of `frames`.
+    priv frames_gone: u64 = 0
+    /// The last packets that were lost, in order of number.
+    priv lost: Vec<LostPacket> = []
+    pub large: LargeLosses = LargeLosses {}
+}
+
+/// Records packet `next_number`, now sealed. `bytes` is its size on the wire.
+@inline(always)
+priv fn add_built(mut s: SentPackets, kind: SentKind, bytes: u64, frames: [SentFrame]) {
+    let number = s.next_number
+    s.next_number += 1
+    if kind is .Elsewhere {
+        let top = s.largest_acked ?? 0
+        s.elsewhere.retain { n => n > top }
+        if s.elsewhere.len() == MAX_ELSEWHERE { s.elsewhere.drop_front(1) }
+        s.elsewhere.push(number)
+        return
+    }
+    if !is_eliciting(kind) {
+        if s.passive == MAX_PASSIVE_PACKETS { return }
+        s.passive += 1
+    }
+    if !(kind is .Passive) { s.bytes_in_flight += bytes }
+    let first_frame = s.frames_gone + queue_len(s.frames)
+    for f in frames { s.frames.items.push(f) }
+    s.packets.items.push(SentPacket { number, first_frame, frame_count: frames.len().to_u32(), bytes: bytes.to_u32(), kind })
+}
+
+/// Starts the clock of every packet up to `number` that hadn't been sent.
+priv fn mark_sent(mut s: SentPackets, number: u64, now: std.time.Instant) {
+    s.largest_sent = .Some(std.num.max<u64>(s.largest_sent ?? 0, number))
+    while s.sent < queue_len(s.packets) {
+        let i = s.packets.head + s.sent
+        if s.packets.items[i].number > number { return }
+        s.packets.items[i].sent_at = now
+        s.sent += 1
+        if is_eliciting(s.packets.items[i].kind) {
+            s.eliciting += 1
+            s.last_eliciting_at = now
+        }
+    }
+}
+
+/// What an ACK frame newly acknowledged.
+@derive(Copy, Eq, Show)
+priv struct NewlyAcked {
+    pub any: bool = false
+    /// When the packet to measure the RTT with was sent, if there is one (RFC 9002 section 5.1).
+    pub rtt_from: Option<std.time.Instant> = .None
+    /// The size of those that were in flight and sent after `take_ack`'s `since`.
+    pub bytes: u64 = 0
+}
+
+/// Processes the `largest` and `ranges` of an ACK frame in `payload`, and adds the frames of the
+/// packets it newly acknowledges to `acked`. `detect_lost` must follow if there were any. `since` is
+/// when the last recovery period began: packets sent up to then don't count in `bytes`.
+///
+/// Acknowledging a packet that wasn't sent, or not yet, is a `ProtocolViolation` (RFC 9000 section
+/// 13.1). Nothing has changed then.
+priv fn take_ack(mut s: SentPackets, payload: [u8], largest: u64, ranges: AckRanges, since: Option<std.time.Instant>, mut acked: Vec<SentFrame>) -> NewlyAcked
+    fails { TransportError } {
+    if !(s.largest_sent is .Some(top) && largest <= top) { fail .ProtocolViolation }
+    // A new largest number counts even if its packet was over MAX_PASSIVE_PACKETS: older ones may be
+    // lost now.
+    let result = NewlyAcked {}
+    if largest_here(s, payload, largest, ranges) is .Some(top) && !(s.largest_acked is .Some(before) && top <= before) {
+        s.largest_acked = .Some(top)
+        result.any = true
+    }
+    let eliciting = false
+    let largest_at: Option<std.time.Instant> = .None
+    // Every packet here in a range is new, since they are taken out. So this takes no longer than there are
+    // ranges and new packets, but for moving those that stay, of which `detect_lost` leaves no more below the
+    // largest acknowledged number than `Patience.packets`.
+    let gone: u64 = 0
+    // Those from here on have moved up by `gone`, or needn't.
+    let settled = s.sent
+    let walk = ranges
+    while settled > 0 && next_ack_range(payload, mut walk) is .Some(r) {
+        let end = packets_below(s, r.largest + 1, settled)
+        let from = packets_below(s, r.smallest, end)
+        if from == end { continue }
+        let i = end
+        while i > from {
+            i -= 1
+            let p = s.packets.items[s.packets.head + i]
+            leave_flight(mut s, p)
+            copy_frames(s, p, mut acked)
+            if is_eliciting(p.kind) { eliciting = true }
+            large_acked(mut s.large, p.number, p.bytes.to_u64())
+            if p.kind is .Eliciting { s.large.carried = std.num.max<u64>(s.large.carried, p.bytes.to_u64()) }
+            if !(p.kind is .Passive) && !(since is .Some(at) && p.sent_at <= at) { result.bytes += p.bytes.to_u64() }
+            if p.number == largest { largest_at = .Some(p.sent_at) }
+        }
+        result.any = true
+        move_up(mut s, end, settled, gone)
+        gone += end - from
+        settled = from
+    }
+    move_up(mut s, 0, settled, gone)
+    drop_packets(mut s, gone)
+    if eliciting { result.rtt_from = largest_at }
+    result
+}
+
+/// The largest number that an ACK frame acknowledges, but for `elsewhere`.
+priv fn largest_here(s: SentPackets, payload: [u8], largest: u64, ranges: AckRanges) -> Option<u64> {
+    if !s.elsewhere.contains(largest) { return .Some(largest) }
+    let walk = ranges
+    while next_ack_range(payload, mut walk) is .Some(r) {
+        let number = r.largest
+        while number > r.smallest && s.elsewhere.contains(number) { number -= 1 }
+        if !s.elsewhere.contains(number) { return .Some(number) }
+    }
+    .None
+}
+
+/// Moves the packets that an ACK frame acknowledges, though they were taken for lost, to `late`.
+priv fn take_late(mut s: SentPackets, payload: [u8], ranges: AckRanges, mut late: Vec<LostPacket>) {
+    if s.lost.is_empty() { return }
+    let before = late.len()
+    let walk = ranges
+    let range = next_ack_range(payload, mut walk)
+    let i = s.lost.len()
+    while i > 0 {
+        i -= 1
+        let p = s.lost[i]
+        while range is .Some(r) && r.smallest > p.number { range = next_ack_range(payload, mut walk) }
+        let .Some(r) = range else { break }
+        if p.number <= r.largest { late.push(p) }
+    }
+    // Lowest last, as they are met here.
+    let next = late.len()
+    if next == before { return }
+    // If large ones were late, so may the others be.
+    let since = s.large.since
+    if late[before..].any({ p => p.bytes > BASE_DATAGRAM && p.number >= since }) { s.large.count = 0 }
+    s.lost.retain { p =>
+        let is_late = next > before && late[next - 1].number == p.number
+        if is_late { next -= 1 }
+        !is_late
+    }
+}
+
+/// Moves the packets in `from..to` up by `gone` places.
+priv fn move_up(mut s: SentPackets, from: u64, to: u64, gone: u64) {
+    if gone == 0 || from == to { return }
+    s.packets.items.copy_within(s.packets.head + from + gone, s.packets.head + from, to - from)
+}
+
+/// How many of the first `count` packets have a number below `number`.
+priv fn packets_below(s: SentPackets, number: u64, count: u64) -> u64 {
+    // Most ACKs are for the oldest packets.
+    let from: u64 = 0
+    let to = std.num.min<u64>(count, 4)
+    while to < count && s.packets.items[s.packets.head + to - 1].number < number {
+        from = to
+        to = std.num.min<u64>(2 * to, count)
+    }
+    while from < to {
+        let middle = (from + to) / 2
+        if s.packets.items[s.packets.head + middle].number < number { from = middle + 1 } else { to = middle }
+    }
+    from
+}
+
+/// What the loss of packets says about the path.
+@derive(Copy, Eq, Show)
+priv struct NewlyLost {
+    /// When the last of them was sent, not counting those that weren't in flight.
+    pub latest: Option<std.time.Instant> = .None
+    /// The longest time between two ack-eliciting ones such that everything sent in between was lost
+    /// too (RFC 9002 section 7.6.2).
+    pub span: std.time.Duration = std.time.Duration { ns: 0 }
+    /// How many were in flight.
+    pub count: u64 = 0
+}
+
+/// Removes the packets that are lost, and adds their frames to `lost` (RFC 9002 section 6.1). Sets
+/// `loss_at` if others will be. A packet is lost if one `threshold` later was acknowledged, or any later one
+/// and `delay` has passed. Only packets sent after `sampled_at`, the time of the first RTT sample, count
+/// for the `span` of the result.
+priv fn detect_lost(mut s: SentPackets, threshold: u64, delay: std.time.Duration, sampled_at: Option<std.time.Instant>, now: std.time.Instant, mut lost: Vec<SentFrame>) -> NewlyLost {
+    s.loss_at = .None
+    let result = NewlyLost {}
+    let .Some(top) = s.largest_acked else { return result }
+    // The run of lost packets that the walk is in: its lowest number so far, and when its last
+    // ack-eliciting packet was sent.
+    let run_from: Option<u64> = .None
+    let run_end: Option<std.time.Instant> = .None
+    // They are sent in order of number, so those that are lost come first.
+    let gone: u64 = 0
+    while gone < s.sent {
+        let p = s.packets.items[s.packets.head + gone]
+        if p.number > top || (top - p.number < threshold && later(p.sent_at, delay) > now) { break }
+        gone += 1
+    }
+    // One that is later still would have been too late for any `Patience`.
+    let old: u64 = 0
+    while old < s.lost.len() && later(later(s.lost[old].lost_at, delay), delay) <= now { old += 1 }
+    s.lost.drop_front(old)
+    let known = s.lost.len()
+    let i = gone
+    while i > 0 {
+        i -= 1
+        let p = s.packets.items[s.packets.head + i]
+        leave_flight(mut s, p)
+        // A missing number may have been acknowledged before.
+        if run_from != .Some(p.number + 1) { run_end = .None }
+        run_from = .Some(p.number)
+        if p.kind is .SizeProbe {
+            copy_frames(s, p, mut lost)
+            continue
+        }
+        if p.kind is .Eliciting && sampled_at is .Some(from) && p.sent_at > from {
+            if run_end is .None { run_end = .Some(p.sent_at) }
+            if run_end is .Some(end) { result.span = std.num.max<std.time.Duration>(result.span, std.time.since(p.sent_at, end)) }
+        }
+        // Only packets in flight can be lost. The others are just forgotten.
+        if p.kind is .Passive { continue }
+        copy_frames(s, p, mut lost)
+        large_lost(mut s.large, p.number, p.bytes.to_u64())
+        result.count += 1
+        s.lost.push(LostPacket { number: p.number, bytes: p.bytes.to_u64(), sent_at: p.sent_at, lost_at: now })
+        if result.latest is .None { result.latest = .Some(p.sent_at) }
+    }
+    // Packets are lost in order of number, but for the way this walk goes.
+    let end = s.lost.len()
+    for k in 0..(end - known) / 2 {
+        let p = s.lost[known + k]
+        s.lost[known + k] = s.lost[end - 1 - k]
+        s.lost[end - 1 - k] = p
+    }
+    s.lost.drop_front(s.lost.len().saturating_sub(MAX_LOST_PACKETS))
+    drop_packets(mut s, gone)
+    // The next to be lost, if any packet after it was acknowledged. Few are passive.
+    for i in 0..s.sent {
+        let p = s.packets.items[s.packets.head + i]
+        if p.number > top { break }
+        if p.kind is .Passive { continue }
+        s.loss_at = .Some(later(p.sent_at, delay))
+        break
+    }
+    result
+}
+
+/// Drops the first `count` packets, which are no longer in flight, and their frames.
+priv fn drop_packets(mut s: SentPackets, count: u64) {
+    drop_queued(mut s.packets, count)
+    s.sent = s.sent.saturating_sub(count)
+    let first = if queue_len(s.packets) > 0 { s.packets.items[s.packets.head].first_frame } else { s.frames_gone + queue_len(s.frames) }
+    drop_queued(mut s.frames, first - s.frames_gone)
+    s.frames_gone = first
+}
+
+/// Whether an ack-eliciting packet is in flight or was built.
+priv fn has_eliciting(s: SentPackets) -> bool { queue_len(s.packets) > s.passive }
+
+/// Stops counting a packet that was sent.
+priv fn leave_flight(mut s: SentPackets, p: SentPacket) {
+    if is_eliciting(p.kind) { s.eliciting -= 1 } else { s.passive -= 1 }
+    if p.kind is .Passive { return }
+    s.bytes_in_flight -= p.bytes.to_u64()
+}
+
+priv fn copy_frames(s: SentPackets, p: SentPacket, mut out: Vec<SentFrame>) {
+    let at = s.frames.head + p.first_frame - s.frames_gone
+    for i in at..at + p.frame_count.to_u64() { out.push(s.frames.items[i]) }
+}
+
+/// Adds the frames of the `count` oldest ack-eliciting packets in flight to `out`, but for size probes.
+priv fn copy_oldest(s: SentPackets, count: u64, mut out: Vec<SentFrame>) {
+    let left = count
+    for i in 0..s.sent {
+        if left == 0 { return }
+        let p = s.packets.items[s.packets.head + i]
+        if !(p.kind is .Eliciting) { continue }
+        copy_frames(s, p, mut out)
+        left -= 1
+    }
+}
+
+/// Forgets every packet below number `first`, sent or not, and adds their frames to `lost`. If one is
+/// acknowledged later, that is ignored.
+priv fn forget_before(mut s: SentPackets, first: u64, mut lost: Vec<SentFrame>) {
+    let count: u64 = 0
+    while count < queue_len(s.packets) {
+        let p = s.packets.items[s.packets.head + count]
+        if p.number >= first { break }
+        // `eliciting` doesn't count those that weren't sent.
+        if count >= s.sent && is_eliciting(p.kind) { s.eliciting += 1 }
+        leave_flight(mut s, p)
+        copy_frames(s, p, mut lost)
+        count += 1
+    }
+    drop_packets(mut s, count)
+    s.lost = []
+    s.large = LargeLosses {}
+}
+
+/// Forgets every packet, sent or not, and frees the room they took. Numbers are still never used twice.
+priv fn forget_sent(mut s: SentPackets) {
+    s.packets = Queue {}
+    s.frames = Queue {}
+    s.lost = []
+    s.sent = 0
+    s.passive = 0
+    s.eliciting = 0
+    s.bytes_in_flight = 0
+    s.loss_at = .None
+}

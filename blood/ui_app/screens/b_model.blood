@@ -464,11 +464,23 @@ pub fn head_of(data: [u8]) -> str {
     let part = data[0..std.num.min(data.len(), PEEK_BYTES)]
     let t = std.text.from_utf8_lossy(part)
     let lines = t.split("\n")
-    let shown = ""
-    for i in 0..std.num.min(lines.len(), PEEK_LINES) { if i > 0 { shown.push("\n") }; shown.push(without_return(lines[i])) }
-    let end = shown.trim_end()
-    if end.trim().is_empty() { return "" }
-    if lines.len() > PEEK_LINES || data.len() > PEEK_BYTES { "$end\n…" } else { end }
+    // Room for all, and what it is made of wiped: it is a file of the vault.
+    let shown = std.text.with_capacity(t.len() + 8)
+    defer std.text.zeroize(mut shown)
+    for i in 0..std.num.min(lines.len(), PEEK_LINES) { if i > 0 { shown.push("\n") }; let n = lines[i].len(); shown.push(lines[i][0..if n > 0 && lines[i].byte(n - 1) == '\r' { n - 1 } else { n }]) }
+    let more = lines.len() > PEEK_LINES || data.len() > PEEK_BYTES
+    std.text.zeroize(mut t)
+    for l in mut lines { std.text.zeroize(mut l) }
+    // What `sites.trim` lends, and the space before it.
+    let v: view str = sites.trim(shown)
+    if v.is_empty() { return "" }
+    let at: u64 = 0
+    while at < shown.len() { let d = std.text.decode_char(shown, at); if !sites.is_space(d.c) { break }; at += d.len }
+    let to = at + v.len()
+    let out = std.text.with_capacity(to + 8)
+    out.push(shown[0..to])
+    if more { out.push("\n…") }
+    out
 }
 
 /// The middle of a picture, as wide to its height as `a` to `b`: its size and its pixels (`scaledToFill`).

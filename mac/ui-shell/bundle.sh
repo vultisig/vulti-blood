@@ -8,7 +8,7 @@
 #     --screens            **for the app of blood/ui_app, always**: its own name and id (blood/ui_app/core/own_name.blood); it starts in no other bundle
 #     --version V --build N   26.6 and 1
 #     --helper FILE        a program for Contents/MacOS (vulti-mcp, vulti-native-host); may be given again
-#     --words FOLDER       i18n/words, --core FILE i18n/core.json
+#     --words FOLDER       i18n/words, packed into Resources/words.pack (blood/i18n/pack.py), with en.json as it is; --core FILE is taken and not copied: nothing reads it
 #     --extension FOLDER   the browser extension of vultisig/vulti: the copy gets the experiment's own key, name and host
 #     --icon FILE.icns
 #     --plugin X.appex     a finished extension for Contents/PlugIns, signed already with its own entitlements; again
@@ -17,18 +17,21 @@
 #     --profile FILE       a provisioning profile for ID. Only with it does the app get its keychain group and AutoFill
 #     --links              the app claims otpauth: links, as the released app does: **on the owner's word alone**
 #     --no-files           with --screens "Open With" and the Dock offer files to the app, as the released app's (the owner, decision 44): this leaves that out.
+#     --exports            the app takes what another exports: Passwords > Export to app (NSUserActivityTypes). It then stands in the person's list there,
+#                          so for the owner's bundle alone, and it needs a --plugin made with --exports too. Never for a probe
 #     --files              the same for an app that is made without --screens; never for a probe
 #     --no-sign            leave it unsigned: all that a machine other than a Mac can do
 # It installs nothing, registers nothing with Launch Services, asks Apple for nothing, and refuses the real app's names.
 set -eu
 die() { echo "bundle: $*" >&2; exit 1; }
-name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; files=; screens=0
+name="Vulti Blood"; id=org.vulti.blood; version=26.6; build=1; team=243DQ8379V; sign=-; dosign=1; claim=0; exports=; files=; screens=0
 exe= out= words= core= extension= icon= profile=
 lists=$(mktemp -d); trap 'rm -rf "$lists"' EXIT; : > "$lists/helpers"; : > "$lists/plugins"
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-sign) dosign=0; shift; continue ;;
         --links) claim=1; shift; continue ;;
+        --exports) exports=1; shift; continue ;;
         --files) files=1; shift; continue ;;
         --no-files) files=0; shift; continue ;;
         --screens) screens=1; name=$("$(dirname "$0")/own-name.sh" NAME); id=$("$(dirname "$0")/own-name.sh" ID); shift; continue ;;
@@ -63,8 +66,8 @@ if [ -e "$app" ]; then
 fi
 c="$app/Contents"; mkdir -p "$c/MacOS" "$c/Resources"
 cp "$exe" "$c/MacOS/$bin"; chmod 755 "$c/MacOS/$bin"
-[ -z "$words" ] || cp -R "$words" "$c/Resources/words"
-[ -z "$core" ] || cp "$core" "$c/Resources/core.json"
+# English reads its plurals from its own small file: the whole pack would make its start slower.
+[ -z "$words" ] || { python3 "$here/../../blood/i18n/pack.py" "$words" "$c/Resources/words.pack"; mkdir -p "$c/Resources/words"; cp "$words/en.json" "$c/Resources/words/"; }
 [ -z "$extension" ] || python3 "$here/extension/own.py" make "$extension" "$c/Resources/BrowserExtension"
 iconkey=
 if [ -n "$icon" ]; then cp "$icon" "$c/Resources/AppIcon.icns"; iconkey="<key>CFBundleIconFile</key><string>AppIcon</string>"; fi
@@ -87,6 +90,8 @@ links=
 # With --screens or --files, the document types of the released app (apple/Mac/Info.plist:9-54 at 3f6bfc16), each as an alternate: macOS then lists the app under "Open With"
 # and its Dock icon takes files. An alternate gives way to every program that owns a type, but a file that no other program opens may then open here
 # by a double click, and the app stands in the person's menus beside the released one.
+activity=
+[ -z "$exports" ] || case "$id" in *.probe|*.probe.*) die "--exports is for the app, not a probe" ;; *) activity='<key>NSUserActivityTypes</key><array><string>ASCredentialExchangeActivity</string></array>' ;; esac
 types=
 [ -n "$files" ] || files=$screens
 [ $files = 0 ] || case "$id" in *.probe|*.probe.*) die "--files is for the app, not a probe" ;; esac
@@ -96,9 +101,7 @@ kinds() { printf '<dict><key>CFBundleTypeName</key><string>%s</string><key>CFBun
     <array>$(kinds File public.image public.audiovisual-content public.text public.archive com.adobe.pdf public.composite-content public.spreadsheet public.presentation \
         public.font public.executable public.disk-image public.database public.calendar-event public.contact)$(kinds "Any file" public.item public.data public.content)</array>"
 
-# What Xcode made from project.yml's `Vulti` target, with the experiment's names. Not claimed yet, because a build that
-# is only tried must not come up in the person's menus: the import
-# from Passwords (NSUserActivityTypes).
+# What Xcode made from project.yml's `Vulti` target, with the experiment's names.
 cat > "$c/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -117,6 +120,7 @@ cat > "$c/Info.plist" <<P
     <key>CFBundleShortVersionString</key><string>$version</string>
     $links
     $types
+    $activity
     <key>CFBundleVersion</key><string>$build</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>

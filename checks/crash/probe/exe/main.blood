@@ -1,0 +1,25 @@
+// Deliberate crashes, one per argument: a failed bounds check, a bad pointer, a stack of named frames.
+namespace crash_exe;
+
+@inline(never)
+fn read_past_end(i: u64) -> u64 {
+    let xs: [u64; 4] = [1u64, 2u64, 3u64, 4u64]
+    xs[i]
+}
+
+@inline(never)
+fn read_bad_pointer(addr: u64) -> u64 needs { std.Unsafe } {
+    std.ffi.Ptr.from_raw<u64>(addr).read()
+}
+
+@inline(never)
+fn middle(mode: u64) -> u64 needs { std.Unsafe } {
+    if mode == 1u64 { return read_past_end(mode + 8u64) + 1u64 }
+    read_bad_pointer(0x1234560u64 + mode) + 1u64
+}
+
+fn main() -> u8 needs { std.sys.Env } {
+    let a = std.os.args()
+    let mode: u64 = a.len()
+    provide { std.Unsafe } { (middle(mode) & 0xFFu64).to_u8() }
+}

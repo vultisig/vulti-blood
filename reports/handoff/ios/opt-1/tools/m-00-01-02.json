@@ -1,0 +1,1343 @@
+{
+ "raw": {
+  "s00": {
+   "after_install": [
+    {
+     "proc_to_gpu_ms": 332.56,
+     "cmd_to_gpu_ms": 438.11583518981934,
+     "premain_ms": 207.26,
+     "main_to_window_ms": 59.75,
+     "blood_open_ms": 14.359999999999957,
+     "window_to_handed_ms": 55.460000000000036,
+     "shaders_font_ms": 8.659999999999968,
+     "proc_to_handed_ms": 322.47,
+     "marks": {
+      "host: main entered": 207.26,
+      "host: scene connecting": 239.06,
+      "host: window up": 267.01,
+      "host: before blood_ios_open": 272.04,
+      "host: blood_ios_open done": 286.4,
+      "Metal: the device": 287.09,
+      "Metal: the queue": 287.48,
+      "host: before first event": 289.54,
+      "the first font": 296.14,
+      "first frame: laid out": 302.29,
+      "first frame: its letters": 320.35,
+      "first frame: a picture to draw into": 321.63,
+      "first frame: the other pipelines": 322.33,
+      "first frame: handed over": 322.47,
+      "host: first event returned": 322.59,
+      "first frame: drawn by the GPU": 332.56
+     }
+    },
+    {
+     "proc_to_gpu_ms": 317.97,
+     "cmd_to_gpu_ms": 421.1559295654297,
+     "premain_ms": 200.34,
+     "main_to_window_ms": 59.08000000000001,
+     "blood_open_ms": 14.639999999999986,
+     "window_to_handed_ms": 50.21999999999997,
+     "shaders_font_ms": 8.54000000000002,
+     "proc_to_handed_ms": 309.64,
+     "marks": {
+      "host: main entered": 200.34,
+      "host: scene connecting": 232.53,
+      "host: window up": 259.42,
+      "host: before blood_ios_open": 264.22,
+      "host: blood_ios_open done": 278.86,
+      "Metal: the device": 279.56,
+      "Metal: the queue": 279.83,
+      "host: before first event": 281.73,
+      "the first font": 288.37,
+      "first frame: laid out": 294.48,
+      "first frame: its letters": 307.88,
+      "first frame: a picture to draw into": 308.89,
+      "first frame: the other pipelines": 309.51,
+      "first frame: handed over": 309.64,
+      "host: first event returned": 309.76,
+      "first frame: drawn by the GPU": 317.97
+     }
+    }
+   ],
+   "cold": [
+    {
+     "proc_to_gpu_ms": 292.86,
+     "cmd_to_gpu_ms": 418.23816299438477,
+     "premain_ms": 195.99,
+     "main_to_window_ms": 56.359999999999985,
+     "blood_open_ms": 1.330000000000041,
+     "window_to_handed_ms": 31.859999999999985,
+     "shaders_font_ms": 2.6100000000000136,
+     "proc_to_handed_ms": 284.21,
+     "marks": {
+      "host: main entered": 195.99,
+      "host: scene connecting": 226.22,
+      "host: window up": 252.35,
+      "host: before blood_ios_open": 257.09,
+      "host: blood_ios_open done": 258.42,
+      "Metal: the device": 258.62,
+      "Metal: the queue": 259.01,
+      "host: before first event": 261.24,
+      "the first font": 261.62,
+      "first frame: laid out": 265.03,
+      "first frame: its letters": 281.72,
+      "first frame: a picture to draw into": 283.21,
+      "first frame: the other pipelines": 284.04,
+      "first frame: handed over": 284.21,
+      "host: first event returned": 284.3,
+      "first frame: drawn by the GPU": 292.86
+     }
+    },
+    {
+     "proc_to_gpu_ms": 294.6,
+     "cmd_to_gpu_ms": 413.4488105773926,
+     "premain_ms": 200.44,
+     "main_to_window_ms": 57.26999999999998,
+     "blood_open_ms": 1.2900000000000205,
+     "window_to_handed_ms": 28.430000000000007,
+     "shaders_font_ms": 2.319999999999993,
+     "proc_to_handed_ms": 286.14,
+     "marks": {
+      "host: main entered": 200.44,
+      "host: scene connecting": 231.45,
+      "host: window up": 257.71,
+      "host: before blood_ios_open": 262.58,
+      "host: blood_ios_open done": 263.87,
+      "Metal: the device": 264.1,
+      "Metal: the queue": 264.37,
+      "host: before first event": 266.28,
+      "the first font": 266.69,
+      "first frame: laid out": 270.53,
+      "first frame: its letters": 284.34,
+      "first frame: a picture to draw into": 285.39,
+      "first frame: the other pipelines": 286.03,
+      "first frame: handed over": 286.14,
+      "host: first event returned": 286.27,
+      "first frame: drawn by the GPU": 294.6
+     }
+    },
+    {
+     "proc_to_gpu_ms": 298.04,
+     "cmd_to_gpu_ms": 421.63586616516113,
+     "premain_ms": 204.55,
+     "main_to_window_ms": 58.02999999999997,
+     "blood_open_ms": 1.2699999999999818,
+     "window_to_handed_ms": 27.5,
+     "shaders_font_ms": 2.1399999999999864,
+     "proc_to_handed_ms": 290.08,
+     "marks": {
+      "host: main entered": 204.55,
+      "host: scene connecting": 235.76,
+      "host: window up": 262.58,
+      "host: before blood_ios_open": 267.68,
+      "host: blood_ios_open done": 268.95,
+      "Metal: the device": 269.11,
+      "Metal: the queue": 269.38,
+      "host: before first event": 271.14,
+      "the first font": 271.52,
+      "first frame: laid out": 274.8,
+      "first frame: its letters": 288.45,
+      "first frame: a picture to draw into": 289.45,
+      "first frame: the other pipelines": 289.99,
+      "first frame: handed over": 290.08,
+      "host: first event returned": 290.16,
+      "first frame: drawn by the GPU": 298.04
+     }
+    },
+    {
+     "proc_to_gpu_ms": 287.84,
+     "cmd_to_gpu_ms": 399.0929126739502,
+     "premain_ms": 197.92,
+     "main_to_window_ms": 55.140000000000015,
+     "blood_open_ms": 1.1899999999999977,
+     "window_to_handed_ms": 26.70999999999998,
+     "shaders_font_ms": 2.259999999999991,
+     "proc_to_handed_ms": 279.77,
+     "marks": {
+      "host: main entered": 197.92,
+      "host: scene connecting": 226.91,
+      "host: window up": 253.06,
+      "host: before blood_ios_open": 257.68,
+      "host: blood_ios_open done": 258.87,
+      "Metal: the device": 259.04,
+      "Metal: the queue": 259.3,
+      "host: before first event": 261.14,
+      "the first font": 261.56,
+      "first frame: laid out": 264.83,
+      "first frame: its letters": 278.15,
+      "first frame: a picture to draw into": 279.14,
+      "first frame: the other pipelines": 279.67,
+      "first frame: handed over": 279.77,
+      "host: first event returned": 279.86,
+      "first frame: drawn by the GPU": 287.84
+     }
+    },
+    {
+     "proc_to_gpu_ms": 300.63,
+     "cmd_to_gpu_ms": 439.92090225219727,
+     "premain_ms": 206.69,
+     "main_to_window_ms": 54.94,
+     "blood_open_ms": 1.25,
+     "window_to_handed_ms": 30.769999999999982,
+     "shaders_font_ms": 2.3799999999999955,
+     "proc_to_handed_ms": 292.4,
+     "marks": {
+      "host: main entered": 206.69,
+      "host: scene connecting": 236.38,
+      "host: window up": 261.63,
+      "host: before blood_ios_open": 266.48,
+      "host: blood_ios_open done": 267.73,
+      "Metal: the device": 267.91,
+      "Metal: the queue": 268.25,
+      "host: before first event": 270.25,
+      "the first font": 270.63,
+      "first frame: laid out": 273.92,
+      "first frame: its letters": 290.62,
+      "first frame: a picture to draw into": 291.7,
+      "first frame: the other pipelines": 292.3,
+      "first frame: handed over": 292.4,
+      "host: first event returned": 292.49,
+      "first frame: drawn by the GPU": 300.63
+     }
+    },
+    {
+     "proc_to_gpu_ms": 289.11,
+     "cmd_to_gpu_ms": 399.3268013000488,
+     "premain_ms": 191.77,
+     "main_to_window_ms": 54.28999999999999,
+     "blood_open_ms": 1.1999999999999886,
+     "window_to_handed_ms": 33.49000000000001,
+     "shaders_font_ms": 2.569999999999993,
+     "proc_to_handed_ms": 279.55,
+     "marks": {
+      "host: main entered": 191.77,
+      "host: scene connecting": 221.07,
+      "host: window up": 246.06,
+      "host: before blood_ios_open": 250.72,
+      "host: blood_ios_open done": 251.92,
+      "Metal: the device": 252.1,
+      "Metal: the queue": 252.47,
+      "host: before first event": 254.68,
+      "the first font": 255.04,
+      "first frame: laid out": 258.81,
+      "first frame: its letters": 277.14,
+      "first frame: a picture to draw into": 278.49,
+      "first frame: the other pipelines": 279.42,
+      "first frame: handed over": 279.55,
+      "host: first event returned": 279.63,
+      "first frame: drawn by the GPU": 289.11
+     }
+    },
+    {
+     "proc_to_gpu_ms": 286.71,
+     "cmd_to_gpu_ms": 392.9932117462158,
+     "premain_ms": 192.18,
+     "main_to_window_ms": 53.56,
+     "blood_open_ms": 1.299999999999983,
+     "window_to_handed_ms": 32.40999999999997,
+     "shaders_font_ms": 2.460000000000008,
+     "proc_to_handed_ms": 278.15,
+     "marks": {
+      "host: main entered": 192.18,
+      "host: scene connecting": 221.03,
+      "host: window up": 245.74,
+      "host: before blood_ios_open": 250.46,
+      "host: blood_ios_open done": 251.76,
+      "Metal: the device": 251.9,
+      "Metal: the queue": 252.23,
+      "host: before first event": 254.34,
+      "the first font": 254.69,
+      "first frame: laid out": 257.84,
+      "first frame: its letters": 276.01,
+      "first frame: a picture to draw into": 277.38,
+      "first frame: the other pipelines": 278.02,
+      "first frame: handed over": 278.15,
+      "host: first event returned": 278.23,
+      "first frame: drawn by the GPU": 286.71
+     }
+    },
+    {
+     "proc_to_gpu_ms": 284.49,
+     "cmd_to_gpu_ms": 396.0990905761719,
+     "premain_ms": 191.26,
+     "main_to_window_ms": 54.140000000000015,
+     "blood_open_ms": 1.1899999999999977,
+     "window_to_handed_ms": 30.200000000000017,
+     "shaders_font_ms": 2.329999999999984,
+     "proc_to_handed_ms": 275.6,
+     "marks": {
+      "host: main entered": 191.26,
+      "host: scene connecting": 220.47,
+      "host: window up": 245.4,
+      "host: before blood_ios_open": 250.26,
+      "host: blood_ios_open done": 251.45,
+      "Metal: the device": 251.62,
+      "Metal: the queue": 251.96,
+      "host: before first event": 253.91,
+      "the first font": 254.29,
+      "first frame: laid out": 257.49,
+      "first frame: its letters": 273.71,
+      "first frame: a picture to draw into": 274.88,
+      "first frame: the other pipelines": 275.49,
+      "first frame: handed over": 275.6,
+      "host: first event returned": 275.68,
+      "first frame: drawn by the GPU": 284.49
+     }
+    },
+    {
+     "proc_to_gpu_ms": 296.39,
+     "cmd_to_gpu_ms": 403.56922149658203,
+     "premain_ms": 197.92,
+     "main_to_window_ms": 56.45000000000002,
+     "blood_open_ms": 1.2199999999999704,
+     "window_to_handed_ms": 32.69,
+     "shaders_font_ms": 2.3799999999999955,
+     "proc_to_handed_ms": 287.06,
+     "marks": {
+      "host: main entered": 197.92,
+      "host: scene connecting": 228.59,
+      "host: window up": 254.37,
+      "host: before blood_ios_open": 259.18,
+      "host: blood_ios_open done": 260.4,
+      "Metal: the device": 260.57,
+      "Metal: the queue": 260.91,
+      "host: before first event": 262.9,
+      "the first font": 263.29,
+      "first frame: laid out": 266.55,
+      "first frame: its letters": 284.63,
+      "first frame: a picture to draw into": 286.1,
+      "first frame: the other pipelines": 286.94,
+      "first frame: handed over": 287.06,
+      "host: first event returned": 287.15,
+      "first frame: drawn by the GPU": 296.39
+     }
+    },
+    {
+     "proc_to_gpu_ms": 294.01,
+     "cmd_to_gpu_ms": 411.2558364868164,
+     "premain_ms": 196.36,
+     "main_to_window_ms": 56.31999999999999,
+     "blood_open_ms": 1.25,
+     "window_to_handed_ms": 32.39999999999998,
+     "shaders_font_ms": 2.480000000000018,
+     "proc_to_handed_ms": 285.08,
+     "marks": {
+      "host: main entered": 196.36,
+      "host: scene connecting": 225.6,
+      "host: window up": 252.68,
+      "host: before blood_ios_open": 257.68,
+      "host: blood_ios_open done": 258.93,
+      "Metal: the device": 259.19,
+      "Metal: the queue": 259.56,
+      "host: before first event": 261.6,
+      "the first font": 262.04,
+      "first frame: laid out": 265.61,
+      "first frame: its letters": 282.97,
+      "first frame: a picture to draw into": 284.33,
+      "first frame: the other pipelines": 284.96,
+      "first frame: handed over": 285.08,
+      "host: first event returned": 285.18,
+      "first frame: drawn by the GPU": 294.01
+     }
+    }
+   ]
+  },
+  "s01": {
+   "after_install": [
+    {
+     "proc_to_gpu_ms": 324.29,
+     "cmd_to_gpu_ms": 435.63008308410645,
+     "premain_ms": 204.59,
+     "main_to_window_ms": 58.78,
+     "blood_open_ms": 12.019999999999982,
+     "window_to_handed_ms": 52.24000000000001,
+     "shaders_font_ms": 9.25,
+     "proc_to_handed_ms": 315.61,
+     "marks": {
+      "host: main entered": 204.59,
+      "host: scene connecting": 236.76,
+      "host: window up": 263.37,
+      "host: before blood_ios_open": 268.23,
+      "host: blood_ios_open done": 280.25,
+      "Metal: the device": 280.65,
+      "Metal: the queue": 281.1,
+      "host: before first event": 283.49,
+      "the first font": 290.35,
+      "first frame: laid out": 296.22,
+      "first frame: its letters": 313.87,
+      "first frame: a picture to draw into": 314.95,
+      "first frame: the other pipelines": 315.51,
+      "first frame: handed over": 315.61,
+      "host: first event returned": 315.7,
+      "first frame: drawn by the GPU": 324.29
+     }
+    },
+    {
+     "proc_to_gpu_ms": 315.54,
+     "cmd_to_gpu_ms": 433.76684188842773,
+     "premain_ms": 199.71,
+     "main_to_window_ms": 54.56999999999999,
+     "blood_open_ms": 13.310000000000002,
+     "window_to_handed_ms": 52.67999999999998,
+     "shaders_font_ms": 9.360000000000014,
+     "proc_to_handed_ms": 306.96,
+     "marks": {
+      "host: main entered": 199.71,
+      "host: scene connecting": 228.69,
+      "host: window up": 254.28,
+      "host: before blood_ios_open": 258.88,
+      "host: blood_ios_open done": 272.19,
+      "Metal: the device": 272.7,
+      "Metal: the queue": 273.12,
+      "host: before first event": 275.05,
+      "the first font": 282.48,
+      "first frame: laid out": 287.93,
+      "first frame: its letters": 305.25,
+      "first frame: a picture to draw into": 306.32,
+      "first frame: the other pipelines": 306.86,
+      "first frame: handed over": 306.96,
+      "host: first event returned": 307.06,
+      "first frame: drawn by the GPU": 315.54
+     }
+    }
+   ],
+   "cold": [
+    {
+     "proc_to_gpu_ms": 296.17,
+     "cmd_to_gpu_ms": 411.4511013031006,
+     "premain_ms": 195.42,
+     "main_to_window_ms": 59.420000000000016,
+     "blood_open_ms": 1.2899999999999636,
+     "window_to_handed_ms": 31.98999999999998,
+     "shaders_font_ms": 2.6299999999999955,
+     "proc_to_handed_ms": 286.83,
+     "marks": {
+      "host: main entered": 195.42,
+      "host: scene connecting": 227.3,
+      "host: window up": 254.84,
+      "host: before blood_ios_open": 259.79,
+      "host: blood_ios_open done": 261.08,
+      "Metal: the device": 261.33,
+      "Metal: the queue": 261.73,
+      "host: before first event": 263.92,
+      "the first font": 264.36,
+      "first frame: laid out": 267.86,
+      "first frame: its letters": 284.96,
+      "first frame: a picture to draw into": 286.07,
+      "first frame: the other pipelines": 286.72,
+      "first frame: handed over": 286.83,
+      "host: first event returned": 286.92,
+      "first frame: drawn by the GPU": 296.17
+     }
+    },
+    {
+     "proc_to_gpu_ms": 293.23,
+     "cmd_to_gpu_ms": 403.4841060638428,
+     "premain_ms": 193.93,
+     "main_to_window_ms": 56.16999999999999,
+     "blood_open_ms": 1.2799999999999727,
+     "window_to_handed_ms": 34.07000000000002,
+     "shaders_font_ms": 2.5299999999999727,
+     "proc_to_handed_ms": 284.17,
+     "marks": {
+      "host: main entered": 193.93,
+      "host: scene connecting": 224.05,
+      "host: window up": 250.1,
+      "host: before blood_ios_open": 255.0,
+      "host: blood_ios_open done": 256.28,
+      "Metal: the device": 256.49,
+      "Metal: the queue": 256.85,
+      "host: before first event": 258.99,
+      "the first font": 259.38,
+      "first frame: laid out": 262.65,
+      "first frame: its letters": 281.6,
+      "first frame: a picture to draw into": 283.13,
+      "first frame: the other pipelines": 284.01,
+      "first frame: handed over": 284.17,
+      "host: first event returned": 284.25,
+      "first frame: drawn by the GPU": 293.23
+     }
+    },
+    {
+     "proc_to_gpu_ms": 290.67,
+     "cmd_to_gpu_ms": 396.06189727783203,
+     "premain_ms": 196.66,
+     "main_to_window_ms": 57.25,
+     "blood_open_ms": 1.2300000000000182,
+     "window_to_handed_ms": 27.26000000000002,
+     "shaders_font_ms": 2.1999999999999886,
+     "proc_to_handed_ms": 281.17,
+     "marks": {
+      "host: main entered": 196.66,
+      "host: scene connecting": 227.07,
+      "host: window up": 253.91,
+      "host: before blood_ios_open": 259.0,
+      "host: blood_ios_open done": 260.23,
+      "Metal: the device": 260.43,
+      "Metal: the queue": 260.75,
+      "host: before first event": 262.56,
+      "the first font": 262.95,
+      "first frame: laid out": 266.24,
+      "first frame: its letters": 279.49,
+      "first frame: a picture to draw into": 280.51,
+      "first frame: the other pipelines": 281.07,
+      "first frame: handed over": 281.17,
+      "host: first event returned": 281.26,
+      "first frame: drawn by the GPU": 290.67
+     }
+    },
+    {
+     "proc_to_gpu_ms": 306.84,
+     "cmd_to_gpu_ms": 415.8930778503418,
+     "premain_ms": 201.24,
+     "main_to_window_ms": 60.81,
+     "blood_open_ms": 1.2300000000000182,
+     "window_to_handed_ms": 35.879999999999995,
+     "shaders_font_ms": 2.8000000000000114,
+     "proc_to_handed_ms": 297.93,
+     "marks": {
+      "host: main entered": 201.24,
+      "host: scene connecting": 233.93,
+      "host: window up": 262.05,
+      "host: before blood_ios_open": 270.03,
+      "host: blood_ios_open done": 271.26,
+      "Metal: the device": 271.56,
+      "Metal: the queue": 271.96,
+      "host: before first event": 274.32,
+      "the first font": 274.76,
+      "first frame: laid out": 278.28,
+      "first frame: its letters": 295.95,
+      "first frame: a picture to draw into": 297.02,
+      "first frame: the other pipelines": 297.77,
+      "first frame: handed over": 297.93,
+      "host: first event returned": 298.07,
+      "first frame: drawn by the GPU": 306.84
+     }
+    },
+    {
+     "proc_to_gpu_ms": 287.2,
+     "cmd_to_gpu_ms": 392.76814460754395,
+     "premain_ms": 193.31,
+     "main_to_window_ms": 56.22,
+     "blood_open_ms": 1.1699999999999875,
+     "window_to_handed_ms": 29.099999999999994,
+     "shaders_font_ms": 2.2900000000000205,
+     "proc_to_handed_ms": 278.63,
+     "marks": {
+      "host: main entered": 193.31,
+      "host: scene connecting": 223.68,
+      "host: window up": 249.53,
+      "host: before blood_ios_open": 254.09,
+      "host: blood_ios_open done": 255.26,
+      "Metal: the device": 255.43,
+      "Metal: the queue": 255.76,
+      "host: before first event": 257.66,
+      "the first font": 258.05,
+      "first frame: laid out": 261.34,
+      "first frame: its letters": 276.97,
+      "first frame: a picture to draw into": 277.98,
+      "first frame: the other pipelines": 278.53,
+      "first frame: handed over": 278.63,
+      "host: first event returned": 278.71,
+      "first frame: drawn by the GPU": 287.2
+     }
+    },
+    {
+     "proc_to_gpu_ms": 297.44,
+     "cmd_to_gpu_ms": 413.82694244384766,
+     "premain_ms": 198.11,
+     "main_to_window_ms": 60.46999999999997,
+     "blood_open_ms": 1.2900000000000205,
+     "window_to_handed_ms": 29.370000000000005,
+     "shaders_font_ms": 2.660000000000025,
+     "proc_to_handed_ms": 287.95,
+     "marks": {
+      "host: main entered": 198.11,
+      "host: scene connecting": 230.54,
+      "host: window up": 258.58,
+      "host: before blood_ios_open": 263.69,
+      "host: blood_ios_open done": 264.98,
+      "Metal: the device": 265.24,
+      "Metal: the queue": 265.53,
+      "host: before first event": 267.74,
+      "the first font": 268.19,
+      "first frame: laid out": 271.71,
+      "first frame: its letters": 286.21,
+      "first frame: a picture to draw into": 287.25,
+      "first frame: the other pipelines": 287.81,
+      "first frame: handed over": 287.95,
+      "host: first event returned": 288.04,
+      "first frame: drawn by the GPU": 297.44
+     }
+    },
+    {
+     "proc_to_gpu_ms": 300.57,
+     "cmd_to_gpu_ms": 410.6309413909912,
+     "premain_ms": 197.29,
+     "main_to_window_ms": 62.20000000000002,
+     "blood_open_ms": 1.259999999999991,
+     "window_to_handed_ms": 32.56,
+     "shaders_font_ms": 2.670000000000016,
+     "proc_to_handed_ms": 292.05,
+     "marks": {
+      "host: main entered": 197.29,
+      "host: scene connecting": 230.81,
+      "host: window up": 259.49,
+      "host: before blood_ios_open": 264.75,
+      "host: blood_ios_open done": 266.01,
+      "Metal: the device": 266.25,
+      "Metal: the queue": 266.64,
+      "host: before first event": 268.85,
+      "the first font": 269.31,
+      "first frame: laid out": 273.08,
+      "first frame: its letters": 290.16,
+      "first frame: a picture to draw into": 291.23,
+      "first frame: the other pipelines": 291.91,
+      "first frame: handed over": 292.05,
+      "host: first event returned": 292.15,
+      "first frame: drawn by the GPU": 300.57
+     }
+    },
+    {
+     "proc_to_gpu_ms": 296.66,
+     "cmd_to_gpu_ms": 424.81493949890137,
+     "premain_ms": 198.37,
+     "main_to_window_ms": 57.22,
+     "blood_open_ms": 1.2099999999999795,
+     "window_to_handed_ms": 32.27000000000001,
+     "shaders_font_ms": 2.580000000000041,
+     "proc_to_handed_ms": 287.86,
+     "marks": {
+      "host: main entered": 198.37,
+      "host: scene connecting": 229.11,
+      "host: window up": 255.59,
+      "host: before blood_ios_open": 260.92,
+      "host: blood_ios_open done": 262.13,
+      "Metal: the device": 262.4,
+      "Metal: the queue": 262.78,
+      "host: before first event": 264.93,
+      "the first font": 265.36,
+      "first frame: laid out": 268.81,
+      "first frame: its letters": 286.13,
+      "first frame: a picture to draw into": 287.18,
+      "first frame: the other pipelines": 287.76,
+      "first frame: handed over": 287.86,
+      "host: first event returned": 287.94,
+      "first frame: drawn by the GPU": 296.66
+     }
+    },
+    {
+     "proc_to_gpu_ms": 303.58,
+     "cmd_to_gpu_ms": 413.3260250091553,
+     "premain_ms": 197.28,
+     "main_to_window_ms": 61.28,
+     "blood_open_ms": 1.3500000000000227,
+     "window_to_handed_ms": 35.00999999999999,
+     "shaders_font_ms": 2.7199999999999704,
+     "proc_to_handed_ms": 293.57,
+     "marks": {
+      "host: main entered": 197.28,
+      "host: scene connecting": 229.67,
+      "host: window up": 258.56,
+      "host: before blood_ios_open": 263.89,
+      "host: blood_ios_open done": 265.24,
+      "Metal: the device": 265.58,
+      "Metal: the queue": 265.87,
+      "host: before first event": 268.09,
+      "the first font": 268.59,
+      "first frame: laid out": 272.13,
+      "first frame: its letters": 291.0,
+      "first frame: a picture to draw into": 292.47,
+      "first frame: the other pipelines": 293.41,
+      "first frame: handed over": 293.57,
+      "host: first event returned": 293.66,
+      "first frame: drawn by the GPU": 303.58
+     }
+    },
+    {
+     "proc_to_gpu_ms": 290.61,
+     "cmd_to_gpu_ms": 391.27492904663086,
+     "premain_ms": 193.59,
+     "main_to_window_ms": 55.22,
+     "blood_open_ms": 1.240000000000009,
+     "window_to_handed_ms": 32.02999999999997,
+     "shaders_font_ms": 2.569999999999993,
+     "proc_to_handed_ms": 280.84,
+     "marks": {
+      "host: main entered": 193.59,
+      "host: scene connecting": 223.23,
+      "host: window up": 248.81,
+      "host: before blood_ios_open": 253.54,
+      "host: blood_ios_open done": 254.78,
+      "Metal: the device": 254.96,
+      "Metal: the queue": 255.31,
+      "host: before first event": 257.52,
+      "the first font": 257.88,
+      "first frame: laid out": 261.4,
+      "first frame: its letters": 278.31,
+      "first frame: a picture to draw into": 279.8,
+      "first frame: the other pipelines": 280.7,
+      "first frame: handed over": 280.84,
+      "host: first event returned": 280.93,
+      "first frame: drawn by the GPU": 290.61
+     }
+    }
+   ]
+  },
+  "s03": {
+   "after_install": [
+    {
+     "proc_to_gpu_ms": 309.76,
+     "cmd_to_gpu_ms": 424.17407035827637,
+     "premain_ms": 195.04,
+     "main_to_window_ms": 56.41,
+     "blood_open_ms": 11.550000000000011,
+     "window_to_handed_ms": 49.54000000000002,
+     "shaders_font_ms": 8.550000000000011,
+     "proc_to_handed_ms": 300.99,
+     "marks": {
+      "host: main entered": 195.04,
+      "host: scene connecting": 225.96,
+      "host: window up": 251.45,
+      "host: before blood_ios_open": 256.14,
+      "host: blood_ios_open done": 267.69,
+      "Metal: the device": 268.07,
+      "Metal: the queue": 268.43,
+      "host: before first event": 270.49,
+      "the first font": 276.98,
+      "first frame: laid out": 282.23,
+      "first frame: its letters": 298.96,
+      "first frame: a picture to draw into": 300.27,
+      "first frame: the other pipelines": 300.89,
+      "first frame: handed over": 300.99,
+      "host: first event returned": 301.08,
+      "first frame: drawn by the GPU": 309.76
+     }
+    },
+    {
+     "proc_to_gpu_ms": 325.2,
+     "cmd_to_gpu_ms": 438.4281635284424,
+     "premain_ms": 202.12,
+     "main_to_window_ms": 61.44,
+     "blood_open_ms": 13.180000000000007,
+     "window_to_handed_ms": 52.44,
+     "shaders_font_ms": 9.399999999999977,
+     "proc_to_handed_ms": 316.0,
+     "marks": {
+      "host: main entered": 202.12,
+      "host: scene connecting": 235.43,
+      "host: window up": 263.56,
+      "host: before blood_ios_open": 268.64,
+      "host: blood_ios_open done": 281.82,
+      "Metal: the device": 282.33,
+      "Metal: the queue": 282.67,
+      "host: before first event": 284.77,
+      "the first font": 292.07,
+      "first frame: laid out": 297.82,
+      "first frame: its letters": 314.18,
+      "first frame: a picture to draw into": 315.29,
+      "first frame: the other pipelines": 315.9,
+      "first frame: handed over": 316.0,
+      "host: first event returned": 316.1,
+      "first frame: drawn by the GPU": 325.2
+     }
+    }
+   ],
+   "cold": [
+    {
+     "proc_to_gpu_ms": 289.97,
+     "cmd_to_gpu_ms": 396.8939781188965,
+     "premain_ms": 194.42,
+     "main_to_window_ms": 56.55000000000001,
+     "blood_open_ms": 1.2699999999999818,
+     "window_to_handed_ms": 29.659999999999997,
+     "shaders_font_ms": 2.329999999999984,
+     "proc_to_handed_ms": 280.63,
+     "marks": {
+      "host: main entered": 194.42,
+      "host: scene connecting": 224.98,
+      "host: window up": 250.97,
+      "host: before blood_ios_open": 255.76,
+      "host: blood_ios_open done": 257.03,
+      "Metal: the device": 257.25,
+      "Metal: the queue": 257.56,
+      "host: before first event": 259.54,
+      "the first font": 259.89,
+      "first frame: laid out": 263.22,
+      "first frame: its letters": 278.96,
+      "first frame: a picture to draw into": 279.96,
+      "first frame: the other pipelines": 280.53,
+      "first frame: handed over": 280.63,
+      "host: first event returned": 280.7,
+      "first frame: drawn by the GPU": 289.97
+     }
+    },
+    {
+     "proc_to_gpu_ms": 292.16,
+     "cmd_to_gpu_ms": 414.6111011505127,
+     "premain_ms": 195.54,
+     "main_to_window_ms": 55.34,
+     "blood_open_ms": 1.2799999999999727,
+     "window_to_handed_ms": 32.920000000000016,
+     "shaders_font_ms": 2.670000000000016,
+     "proc_to_handed_ms": 283.8,
+     "marks": {
+      "host: main entered": 195.54,
+      "host: scene connecting": 225.58,
+      "host: window up": 250.88,
+      "host: before blood_ios_open": 255.75,
+      "host: blood_ios_open done": 257.03,
+      "Metal: the device": 257.23,
+      "Metal: the queue": 257.62,
+      "host: before first event": 259.88,
+      "the first font": 260.29,
+      "first frame: laid out": 263.51,
+      "first frame: its letters": 282.04,
+      "first frame: a picture to draw into": 283.11,
+      "first frame: the other pipelines": 283.69,
+      "first frame: handed over": 283.8,
+      "host: first event returned": 283.88,
+      "first frame: drawn by the GPU": 292.16
+     }
+    },
+    {
+     "proc_to_gpu_ms": 282.32,
+     "cmd_to_gpu_ms": 383.0440044403076,
+     "premain_ms": 189.41,
+     "main_to_window_ms": 54.44,
+     "blood_open_ms": 1.2800000000000011,
+     "window_to_handed_ms": 30.17999999999998,
+     "shaders_font_ms": 2.549999999999983,
+     "proc_to_handed_ms": 274.03,
+     "marks": {
+      "host: main entered": 189.41,
+      "host: scene connecting": 218.5,
+      "host: window up": 243.85,
+      "host: before blood_ios_open": 248.37,
+      "host: blood_ios_open done": 249.65,
+      "Metal: the device": 249.88,
+      "Metal: the queue": 250.24,
+      "host: before first event": 252.44,
+      "the first font": 252.79,
+      "first frame: laid out": 255.97,
+      "first frame: its letters": 272.4,
+      "first frame: a picture to draw into": 273.37,
+      "first frame: the other pipelines": 273.93,
+      "first frame: handed over": 274.03,
+      "host: first event returned": 274.1,
+      "first frame: drawn by the GPU": 282.32
+     }
+    },
+    {
+     "proc_to_gpu_ms": 284.52,
+     "cmd_to_gpu_ms": 391.6938304901123,
+     "premain_ms": 189.85,
+     "main_to_window_ms": 53.66,
+     "blood_open_ms": 1.240000000000009,
+     "window_to_handed_ms": 32.610000000000014,
+     "shaders_font_ms": 2.460000000000008,
+     "proc_to_handed_ms": 276.12,
+     "marks": {
+      "host: main entered": 189.85,
+      "host: scene connecting": 218.36,
+      "host: window up": 243.51,
+      "host: before blood_ios_open": 248.12,
+      "host: blood_ios_open done": 249.36,
+      "Metal: the device": 249.51,
+      "Metal: the queue": 249.89,
+      "host: before first event": 251.97,
+      "the first font": 252.35,
+      "first frame: laid out": 255.52,
+      "first frame: its letters": 273.67,
+      "first frame: a picture to draw into": 275.11,
+      "first frame: the other pipelines": 276.0,
+      "first frame: handed over": 276.12,
+      "host: first event returned": 276.2,
+      "first frame: drawn by the GPU": 284.52
+     }
+    },
+    {
+     "proc_to_gpu_ms": 297.63,
+     "cmd_to_gpu_ms": 410.30097007751465,
+     "premain_ms": 198.78,
+     "main_to_window_ms": 56.639999999999986,
+     "blood_open_ms": 1.3199999999999932,
+     "window_to_handed_ms": 33.20000000000002,
+     "shaders_font_ms": 2.5400000000000205,
+     "proc_to_handed_ms": 288.62,
+     "marks": {
+      "host: main entered": 198.78,
+      "host: scene connecting": 229.18,
+      "host: window up": 255.42,
+      "host: before blood_ios_open": 260.2,
+      "host: blood_ios_open done": 261.52,
+      "Metal: the device": 261.72,
+      "Metal: the queue": 262.09,
+      "host: before first event": 264.2,
+      "the first font": 264.63,
+      "first frame: laid out": 268.12,
+      "first frame: its letters": 286.5,
+      "first frame: a picture to draw into": 287.84,
+      "first frame: the other pipelines": 288.51,
+      "first frame: handed over": 288.62,
+      "host: first event returned": 288.7,
+      "first frame: drawn by the GPU": 297.63
+     }
+    },
+    {
+     "proc_to_gpu_ms": 295.97,
+     "cmd_to_gpu_ms": 405.61509132385254,
+     "premain_ms": 197.89,
+     "main_to_window_ms": 54.890000000000015,
+     "blood_open_ms": 1.2300000000000182,
+     "window_to_handed_ms": 33.47,
+     "shaders_font_ms": 2.4399999999999977,
+     "proc_to_handed_ms": 286.25,
+     "marks": {
+      "host: main entered": 197.89,
+      "host: scene connecting": 227.42,
+      "host: window up": 252.78,
+      "host: before blood_ios_open": 257.71,
+      "host: blood_ios_open done": 258.94,
+      "Metal: the device": 259.11,
+      "Metal: the queue": 259.54,
+      "host: before first event": 261.61,
+      "the first font": 261.98,
+      "first frame: laid out": 265.2,
+      "first frame: its letters": 283.75,
+      "first frame: a picture to draw into": 285.2,
+      "first frame: the other pipelines": 286.11,
+      "first frame: handed over": 286.25,
+      "host: first event returned": 286.33,
+      "first frame: drawn by the GPU": 295.97
+     }
+    },
+    {
+     "proc_to_gpu_ms": 288.67,
+     "cmd_to_gpu_ms": 394.7339057922363,
+     "premain_ms": 194.68,
+     "main_to_window_ms": 54.56,
+     "blood_open_ms": 1.2800000000000011,
+     "window_to_handed_ms": 30.589999999999975,
+     "shaders_font_ms": 2.5399999999999636,
+     "proc_to_handed_ms": 279.83,
+     "marks": {
+      "host: main entered": 194.68,
+      "host: scene connecting": 223.81,
+      "host: window up": 249.24,
+      "host: before blood_ios_open": 253.9,
+      "host: blood_ios_open done": 255.18,
+      "Metal: the device": 255.41,
+      "Metal: the queue": 255.8,
+      "host: before first event": 257.96,
+      "the first font": 258.34,
+      "first frame: laid out": 261.58,
+      "first frame: its letters": 278.18,
+      "first frame: a picture to draw into": 279.19,
+      "first frame: the other pipelines": 279.73,
+      "first frame: handed over": 279.83,
+      "host: first event returned": 279.9,
+      "first frame: drawn by the GPU": 288.67
+     }
+    },
+    {
+     "proc_to_gpu_ms": 290.43,
+     "cmd_to_gpu_ms": 397.442102432251,
+     "premain_ms": 196.83,
+     "main_to_window_ms": 54.869999999999976,
+     "blood_open_ms": 1.2299999999999613,
+     "window_to_handed_ms": 30.079999999999984,
+     "shaders_font_ms": 2.3899999999999864,
+     "proc_to_handed_ms": 281.78,
+     "marks": {
+      "host: main entered": 196.83,
+      "host: scene connecting": 226.19,
+      "host: window up": 251.7,
+      "host: before blood_ios_open": 256.23,
+      "host: blood_ios_open done": 257.46,
+      "Metal: the device": 257.62,
+      "Metal: the queue": 257.99,
+      "host: before first event": 260.0,
+      "the first font": 260.38,
+      "first frame: laid out": 263.54,
+      "first frame: its letters": 280.04,
+      "first frame: a picture to draw into": 281.12,
+      "first frame: the other pipelines": 281.68,
+      "first frame: handed over": 281.78,
+      "host: first event returned": 281.88,
+      "first frame: drawn by the GPU": 290.43
+     }
+    },
+    {
+     "proc_to_gpu_ms": 326.55,
+     "cmd_to_gpu_ms": 518.82004737854,
+     "premain_ms": 201.77,
+     "main_to_window_ms": 80.86999999999998,
+     "blood_open_ms": 1.3000000000000114,
+     "window_to_handed_ms": 35.25,
+     "shaders_font_ms": 4.2900000000000205,
+     "proc_to_handed_ms": 317.89,
+     "marks": {
+      "host: main entered": 201.77,
+      "host: scene connecting": 254.34,
+      "host: window up": 282.64,
+      "host: before blood_ios_open": 287.33,
+      "host: blood_ios_open done": 288.63,
+      "Metal: the device": 288.92,
+      "Metal: the queue": 289.28,
+      "host: before first event": 291.53,
+      "the first font": 293.57,
+      "first frame: laid out": 296.99,
+      "first frame: its letters": 315.51,
+      "first frame: a picture to draw into": 316.85,
+      "first frame: the other pipelines": 317.74,
+      "first frame: handed over": 317.89,
+      "host: first event returned": 317.97,
+      "first frame: drawn by the GPU": 326.55
+     }
+    },
+    {
+     "proc_to_gpu_ms": 312.13,
+     "cmd_to_gpu_ms": 491.81604385375977,
+     "premain_ms": 204.58,
+     "main_to_window_ms": 63.099999999999994,
+     "blood_open_ms": 1.25,
+     "window_to_handed_ms": 35.02999999999997,
+     "shaders_font_ms": 3.0599999999999454,
+     "proc_to_handed_ms": 302.71,
+     "marks": {
+      "host: main entered": 204.58,
+      "host: scene connecting": 239.22,
+      "host: window up": 267.68,
+      "host: before blood_ios_open": 272.6,
+      "host: blood_ios_open done": 273.85,
+      "Metal: the device": 274.06,
+      "Metal: the queue": 274.47,
+      "host: before first event": 277.06,
+      "the first font": 277.53,
+      "first frame: laid out": 281.83,
+      "first frame: its letters": 300.5,
+      "first frame: a picture to draw into": 301.86,
+      "first frame: the other pipelines": 302.57,
+      "first frame: handed over": 302.71,
+      "host: first event returned": 302.81,
+      "first frame: drawn by the GPU": 312.13
+     }
+    }
+   ]
+  }
+ },
+ "summary": {
+  "s00": {
+   "after_install": {
+    "proc_to_gpu_ms": {
+     "median": 325.3,
+     "min": 318.0,
+     "max": 332.6,
+     "n": 2
+    },
+    "cmd_to_gpu_ms": {
+     "median": 429.6,
+     "min": 421.2,
+     "max": 438.1,
+     "n": 2
+    },
+    "premain_ms": {
+     "median": 203.8,
+     "min": 200.3,
+     "max": 207.3,
+     "n": 2
+    },
+    "main_to_window_ms": {
+     "median": 59.4,
+     "min": 59.1,
+     "max": 59.8,
+     "n": 2
+    },
+    "blood_open_ms": {
+     "median": 14.5,
+     "min": 14.4,
+     "max": 14.6,
+     "n": 2
+    },
+    "window_to_handed_ms": {
+     "median": 52.8,
+     "min": 50.2,
+     "max": 55.5,
+     "n": 2
+    },
+    "shaders_font_ms": {
+     "median": 8.6,
+     "min": 8.5,
+     "max": 8.7,
+     "n": 2
+    },
+    "proc_to_handed_ms": {
+     "median": 316.1,
+     "min": 309.6,
+     "max": 322.5,
+     "n": 2
+    }
+   },
+   "cold": {
+    "proc_to_gpu_ms": {
+     "median": 293.4,
+     "min": 284.5,
+     "max": 300.6,
+     "n": 10
+    },
+    "cmd_to_gpu_ms": {
+     "median": 407.4,
+     "min": 393.0,
+     "max": 439.9,
+     "n": 10
+    },
+    "premain_ms": {
+     "median": 197.1,
+     "min": 191.3,
+     "max": 206.7,
+     "n": 10
+    },
+    "main_to_window_ms": {
+     "median": 55.7,
+     "min": 53.6,
+     "max": 58.0,
+     "n": 10
+    },
+    "blood_open_ms": {
+     "median": 1.2,
+     "min": 1.2,
+     "max": 1.3,
+     "n": 10
+    },
+    "window_to_handed_ms": {
+     "median": 31.3,
+     "min": 26.7,
+     "max": 33.5,
+     "n": 10
+    },
+    "shaders_font_ms": {
+     "median": 2.4,
+     "min": 2.1,
+     "max": 2.6,
+     "n": 10
+    },
+    "proc_to_handed_ms": {
+     "median": 284.6,
+     "min": 275.6,
+     "max": 292.4,
+     "n": 10
+    }
+   }
+  },
+  "s01": {
+   "after_install": {
+    "proc_to_gpu_ms": {
+     "median": 319.9,
+     "min": 315.5,
+     "max": 324.3,
+     "n": 2
+    },
+    "cmd_to_gpu_ms": {
+     "median": 434.7,
+     "min": 433.8,
+     "max": 435.6,
+     "n": 2
+    },
+    "premain_ms": {
+     "median": 202.2,
+     "min": 199.7,
+     "max": 204.6,
+     "n": 2
+    },
+    "main_to_window_ms": {
+     "median": 56.7,
+     "min": 54.6,
+     "max": 58.8,
+     "n": 2
+    },
+    "blood_open_ms": {
+     "median": 12.7,
+     "min": 12.0,
+     "max": 13.3,
+     "n": 2
+    },
+    "window_to_handed_ms": {
+     "median": 52.5,
+     "min": 52.2,
+     "max": 52.7,
+     "n": 2
+    },
+    "shaders_font_ms": {
+     "median": 9.3,
+     "min": 9.2,
+     "max": 9.4,
+     "n": 2
+    },
+    "proc_to_handed_ms": {
+     "median": 311.3,
+     "min": 307.0,
+     "max": 315.6,
+     "n": 2
+    }
+   },
+   "cold": {
+    "proc_to_gpu_ms": {
+     "median": 296.4,
+     "min": 287.2,
+     "max": 306.8,
+     "n": 10
+    },
+    "cmd_to_gpu_ms": {
+     "median": 411.0,
+     "min": 391.3,
+     "max": 424.8,
+     "n": 10
+    },
+    "premain_ms": {
+     "median": 197.0,
+     "min": 193.3,
+     "max": 201.2,
+     "n": 10
+    },
+    "main_to_window_ms": {
+     "median": 58.3,
+     "min": 55.2,
+     "max": 62.2,
+     "n": 10
+    },
+    "blood_open_ms": {
+     "median": 1.2,
+     "min": 1.2,
+     "max": 1.4,
+     "n": 10
+    },
+    "window_to_handed_ms": {
+     "median": 32.1,
+     "min": 27.3,
+     "max": 35.9,
+     "n": 10
+    },
+    "shaders_font_ms": {
+     "median": 2.6,
+     "min": 2.2,
+     "max": 2.8,
+     "n": 10
+    },
+    "proc_to_handed_ms": {
+     "median": 287.3,
+     "min": 278.6,
+     "max": 297.9,
+     "n": 10
+    }
+   }
+  },
+  "s03": {
+   "after_install": {
+    "proc_to_gpu_ms": {
+     "median": 317.5,
+     "min": 309.8,
+     "max": 325.2,
+     "n": 2
+    },
+    "cmd_to_gpu_ms": {
+     "median": 431.3,
+     "min": 424.2,
+     "max": 438.4,
+     "n": 2
+    },
+    "premain_ms": {
+     "median": 198.6,
+     "min": 195.0,
+     "max": 202.1,
+     "n": 2
+    },
+    "main_to_window_ms": {
+     "median": 58.9,
+     "min": 56.4,
+     "max": 61.4,
+     "n": 2
+    },
+    "blood_open_ms": {
+     "median": 12.4,
+     "min": 11.6,
+     "max": 13.2,
+     "n": 2
+    },
+    "window_to_handed_ms": {
+     "median": 51.0,
+     "min": 49.5,
+     "max": 52.4,
+     "n": 2
+    },
+    "shaders_font_ms": {
+     "median": 9.0,
+     "min": 8.6,
+     "max": 9.4,
+     "n": 2
+    },
+    "proc_to_handed_ms": {
+     "median": 308.5,
+     "min": 301.0,
+     "max": 316.0,
+     "n": 2
+    }
+   },
+   "cold": {
+    "proc_to_gpu_ms": {
+     "median": 291.3,
+     "min": 282.3,
+     "max": 326.6,
+     "n": 10
+    },
+    "cmd_to_gpu_ms": {
+     "median": 401.5,
+     "min": 383.0,
+     "max": 518.8,
+     "n": 10
+    },
+    "premain_ms": {
+     "median": 196.2,
+     "min": 189.4,
+     "max": 204.6,
+     "n": 10
+    },
+    "main_to_window_ms": {
+     "median": 55.1,
+     "min": 53.7,
+     "max": 80.9,
+     "n": 10
+    },
+    "blood_open_ms": {
+     "median": 1.3,
+     "min": 1.2,
+     "max": 1.3,
+     "n": 10
+    },
+    "window_to_handed_ms": {
+     "median": 32.8,
+     "min": 29.7,
+     "max": 35.2,
+     "n": 10
+    },
+    "shaders_font_ms": {
+     "median": 2.5,
+     "min": 2.3,
+     "max": 4.3,
+     "n": 10
+    },
+    "proc_to_handed_ms": {
+     "median": 282.8,
+     "min": 274.0,
+     "max": 317.9,
+     "n": 10
+    }
+   }
+  }
+ },
+ "load": [
+  5.90380859375,
+  17.21435546875,
+  25.880859375
+ ]
+}

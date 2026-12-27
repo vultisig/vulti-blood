@@ -12,5 +12,5 @@ key_share_sealed_key|mac/key.blood|s/.Some(sealed.to_vec())/.None/
 key_share_public_shares|mac/key.blood|s/b.push_bytes(share.root_public().to_json())/b.push_str("{}")/
 key_share_has_signing_root|mac/key.blood|s/mut b| mac.wire.put_flag(mut b, k.share.has_root()), mut out/mut b| mac.wire.put_flag(mut b, k.share.sealed_key.is_some()), mut out/
 key_share_signing_epoch|mac/key.blood|s/k.share.root_public().epoch/7/
-key_share_vault_public_key|mac/key.blood|s/decode_key(short)?, false/decode_key(short)?, true/
+key_share_vault_public_key|mac/parts_c384.blood|s/encode(p.a, false/encode(p.a, true/
 object_end|mac/objects.blood|s/|| mac.held.end<mac.key.Key>.*/|| false/

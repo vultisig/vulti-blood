@@ -1,0 +1,6 @@
+// What the browser's reader asks of the rest of the app (blood/ui_app/core/device.blood, state.blood), without a window.
+namespace app.device
+
+pub service Pictures {
+    fn code_in(image: [u8]) -> Option<str>;
+}

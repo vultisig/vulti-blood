@@ -1,0 +1,18 @@
+| Call | A, µs | B, µs | B / A | A least | B least | B / A, least | A most | B most |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| cosignerFirstId and cosignerLastId | 0.02 | 0.02 | 1.00 | 0.02 | 0.02 | 1.00 | 0.02 | 0.02 |
+| splitQr, with a vault's name | 0.23 | 0.23 | 1.00 | 0.23 | 0.23 | 1.00 | 0.26 | 0.26 |
+| readOffer | 13.58 | 13.56 | 1.00 | 13.33 | 13.42 | 1.01 | 14.63 | 14.70 |
+| SessionResponder.init, pinned, and response | 498.53 | 498.37 | 1.00 | 484.38 | 478.98 | 0.99 | 538.94 | 589.97 |
+| a whole session, both ends | 1429.89 | 1560.78 | 1.09 | 1406.65 | 1421.67 | 1.01 | 1607.35 | 1677.44 |
+| openEnrollPart | 96.24 | 96.35 | 1.00 | 92.64 | 90.92 | 0.98 | 100.59 | 101.42 |
+| enrollCosigner | 420.64 | 446.40 | 1.06 | 399.49 | 398.17 | 1.00 | 456.87 | 463.80 |
+| KeyShare.fromBytes | 6.93 | 7.08 | 1.02 | 6.91 | 6.69 | 0.97 | 7.51 | 7.63 |
+| KeyShare.toBytes | 2.16 | 2.09 | 0.97 | 2.06 | 2.02 | 0.98 | 2.33 | 2.31 |
+| KeyShare.deviceId, epoch, vaultPublicKey | 11.15 | 10.86 | 0.97 | 10.72 | 10.53 | 0.98 | 11.82 | 12.19 |
+| cosignUnlock | 356.63 | 344.28 | 0.97 | 332.53 | 326.39 | 0.98 | 431.75 | 367.50 |
+| SecureSession.seal, 300 bytes | 1.84 | 1.84 | 1.00 | 1.78 | 1.76 | 0.99 | 2.00 | 1.85 |
+| SecureSession.open, 300 bytes, with the phone's seal | 3.54 | 3.62 | 1.02 | 3.48 | 3.59 | 1.03 | 4.17 | 3.90 |
+| SecureSession.seal, 60000 bytes | 42.40 | 43.30 | 1.02 | 40.44 | 40.93 | 1.01 | 48.42 | 45.74 |
+| SecureSession.open, 60000 bytes, with the phone's seal | 87.45 | 84.44 | 0.97 | 83.44 | 81.13 | 0.97 | 94.53 | 107.26 |
+| newPqIdentitySeed | 2.16 | 2.16 | 1.00 | 2.13 | 2.13 | 1.00 | 2.36 | 2.50 |

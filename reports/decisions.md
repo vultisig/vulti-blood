@@ -626,3 +626,123 @@ roles on every control, the main flows by keyboard and by VoiceOver,
 no crash with VoiceOver on, and what the released app already does.
 No further refinements or Mac reruns for it; the accessibility session
 lands what is finished and stops.
+
+## 58. The whole product to Blood (2026-12-27)
+
+The owner: "more agents let's go 1) finish mac app 100% to blood and
+verified visuals 2) then get it on ios, any stuff missing in upstream,
+put on our fork 3) 100% to android 4) extensions (safari, autofill,
+chrome) as much to blood as possible, same core 5) wasm app (for our
+demo) 100% working 6) watchOS target (keep swift ui if u need, but must
+wrap our blood core) 7) any packages (like android card reader) port to
+blood 8) remove IROH from now ... feature parity, visual parity, faster
+then legacy, bug-free".
+
+So: the bar for every target is the released app's features and look,
+faster than it, measured on that target. iroh goes out of the Blood
+apps (decision 32, the Rust shim, is withdrawn); tailcat and the local
+network carry everything. What upstream lacks goes on our fork and is
+asked for upstream as before. The usage limit of decision 55 is lifted
+by "more agents"; reports stay short.
+
+## 59. Sessions may download what they need (2026-12-27)
+
+The owner: "yes your agents can download what they need". So a child
+session need not ask before fetching a tool or an original to compare
+against (a toolchain, an SDK, an emulator, a reference library, test
+vectors): official source, pinned version, only what the task needs,
+written in its report with source, version and SHA-256. Unchanged: no
+new dependency goes into what the app ships without the owner; a host
+the environment refuses is not worked round.
+
+## 60. Linux and Windows too (2026-12-27)
+
+The owner: "get linux and windows 100% blood apps done as well, full
+commit". The released desktop apps for Linux and Windows are the bar,
+as decision 58 sets it for the other platforms. Linux is proven on the
+cloud machines, which are the target. Windows has no machine yet: what
+runs under Wine is said to be Wine, and a list of what needs a real
+Windows machine is kept for the owner. The Linux desktop's packages
+(D-Bus; PDF reading to be costed) are in scope for the packages
+session.
+
+## 61. One look: the Mac's (2026-12-27)
+
+The owner: "just get visual parity on the mac app, and then *all* apps
+will thus be visual parity to each other". So the look is measured
+against a released app on the Mac only (decision 39). Every other
+platform shows the same Blood screens and is compared with the Blood
+Mac app, not with its own released Kotlin or Swift app: no pixel
+comparison against those. What stays per platform: the released app's
+FEATURES, the platform's own manners (keyboard, back, safe areas,
+system dialogs, window sizes: decision 41), and faster than the
+released app there.
+
+## 62. The Linux package may carry wgpu-native (2026-12-27)
+
+Asked whether the Linux package may ship with wgpu-native (upstream's
+renderer for Linux, Rust, MIT or Apache-2.0, 5.99 MB stripped) as its
+one foreign library for now, the owner: "yes go". A renderer of our
+own is costed in the Linux plan and may replace it later.
+
+## 63. No crash reports; testing instead (2026-12-27)
+
+The owner: "all good, no crash reports, will be a selling point, let's
+just make sure this thing is completely bug free with massive amounts
+of testing". So the apps send no crash report of any kind and write
+none of their own; system dumps that could carry the vault's memory are
+switched off where the platform lets us. Symbol files are kept per
+build for our own testing only. In its place: fuzzing of every parser,
+long random walks through the app with a model beside it, upgrade and
+mixed-version runs.
+
+## 64. iroh comes back, in Blood (2026-12-27)
+
+The owner: "start an iroh port, but check upstream blood repos for any
+useful work we can copy in". This lifts decision 26's parking. iroh as
+the app uses it is ported to Blood beside tailcat, sharing TLS, the
+post-quantum group, primitives and sockets with `blood/net`; upstream's
+and others' Blood work is surveyed first and preferred where it meets
+our requirements (decision 20). Staged: relay-only first, then direct
+paths. Until it is proven, the app stays without iroh (decision 58).
+
+## 65. Wear OS starts now (2026-12-27)
+
+The owner: "start the wearOS port work". This ends decision 55's wait:
+the Wear OS app goes onto the Blood core now (arm64-v8a, and
+armeabi-v7a through the fork, following upstream's work on that
+target). Its Kotlin screens may stay, as the Apple Watch's Swift ones
+(decision 58). Decision 54's bar holds: faster than the Rust for the
+same target.
+
+## 66. iroh back in every app (2026-12-27)
+
+The owner: "make sure iroh option is put back in all apps". So decision
+58's "remove iroh" holds only until the Blood port (decision 64) is
+proven: then iroh returns as the second way beside tailcat in every
+app that had it (Mac, iOS, Android, Linux, Windows), with what the
+released app shows of it (the joined address, Settings' switch). No
+Rust iroh comes back: the Blood port or nothing. Lost meanwhile: as
+`reports/net/without-iroh.md` says.
+
+## 67. The bar is the released apps, not the pin alone (2026-12-27)
+
+Found by the upgrade session: the port's reference commit 3f6bfc16
+(decision 19) branched off before 26.7, and every released app since
+26.7 keeps its store under `homes/0`; the Blood app looked at the root
+only and did not find such a vault (nothing was destroyed). The owner's
+rule "Nothing a released version stored may become unreadable" and
+decision 55 (do as the released app does) settle it without asking:
+the Blood apps must open, and leave readable for the released app,
+what v26.7 to v26.9 store on each platform, and must offer what those
+versions offer. The differences are listed in
+`reports/upgrade/pin-to-released.md` and worked off; the core stays
+compared against the Rust of the version whose format it reads.
+
+## 68. A Windows runner for the Windows app (2026-12-27)
+
+Asked: may the Windows session add a GitHub Actions workflow file to
+this repository. The owner: "yes". Limits set by the coordinator: this
+repository only; no secrets, signing, publishing or release; actions
+pinned by commit id; read-only permissions; test vaults only. The TPM
+and Windows Hello still need a real PC.

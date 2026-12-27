@@ -11,8 +11,8 @@ pub struct Drops {
     held: Vec<app.drops.Held> = []
 }
 
-/// Where a dropped picture is a code or a key to read.
-fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .CheckScan }
+/// Where a dropped picture is a code or a key to read, or the picture to hide the key in (EmergencyViews.swift 376).
+fn App.reads_images(s: App) -> bool { s.screen is .Scanning || s.screen is .KeyOpen || s.screen is .CheckKey { .. } || s.screen == .CheckScan || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding) }
 
 fn files_given(mut s: App, paths: [str]) {
     s.items.drops.over = false

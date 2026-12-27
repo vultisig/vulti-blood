@@ -1,0 +1,13 @@
+diff --git a/blood/ui_app/saves.blood b/blood/ui_app/saves.blood
+index a8b176b0..0495cb49 100644
+--- a/blood/ui_app/saves.blood
++++ b/blood/ui_app/saves.blood
+@@ -124,7 +124,7 @@ fn App.saved(mut s: App, of: u64, read: bool, move contents: app.session.Content
+         .Photos { n } => if fault.is_none() { s.notice = s.words.count(n, "{0} photos added", []) }
+         .Codes { turn, n } => if turn == s.items.codes.turn && fault.is_none() {
+             s.items.codes.wipe()
+-            s.items.codes.done = .Some(n)
++            s.items.codes.done = .Some(n + 1)
+         }
+         .Told { n } => app.system.saved(mut s, n, fault)
+         .TakenIn { paths } => if fault.is_none() { app.accounts.taken_in(paths) }

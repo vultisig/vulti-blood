@@ -81,7 +81,7 @@ index 69f262c..41f6c9b 100644
 +    /// The relay map, a JSON object as its server sent it, or an empty one. The app reads it, for the library speaks TLS 1.3 alone and
 +    /// tailcat.dev does not.
 +    private static func readMap() async -> JSON {
-+        guard let url = URL(string: relayMapURL) else { return [:] }
++        guard let url = URL(string: Tailcat.relayMapURL) else { return [:] }
 +        var request = URLRequest(url: url)
 +        request.timeoutInterval = 5
 +        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return [:] }

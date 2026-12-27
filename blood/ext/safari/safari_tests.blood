@@ -1,0 +1,35 @@
+namespace safari
+
+/// The app's side is played by what already waits in the pair when the message is sent: what came of it, what is in the answer's room, and what the app got.
+fn answered(answer: [u8], room: u64) -> (i64, Vec<u8>, Vec<u8>) needs { std.os.Libc } fails { std.os.Errno } {
+    let (mine, app) = std.os.unix_pair()?
+    let _ = relay.write_all(app, answer)
+    let out: Vec<u8> = Vec.filled(room, 0)
+    let n = exchange(mine, b"{\"type\":\"status\"}", mut out)
+    std.os.close_quiet(move mine)
+    let seen = relay.frame_room()
+    let _ = relay.read_frame(app, 0, mut seen)
+    std.os.close_quiet(move app)
+    (n, out, relay.body(seen).to_vec())
+}
+
+test "a message goes out whole and its answer comes back; one that is too long, empty or no frame is no answer" {
+    provide { std.os.Libc } {
+        let (n, out, seen) = answered(b"\x02\x00\x00\x00{}", 8)?
+        assert n == 2 && std.bytes.eq(out[0..2], b"{}") && std.bytes.eq(seen, b"{\"type\":\"status\"}")
+        assert answered(b"\x02\x00\x00\x00{}", 1)?.0 == NO_ANSWER
+        assert answered(b"\x00\x00\x00\x00", 8)?.0 == NO_ANSWER
+        assert answered(b"\xff\xff\xff\xff", 8)?.0 == CLOSED
+    }
+}
+
+test "nobody at the socket is told with the system's number; what is no message goes nowhere" {
+    let out: [u8; 8] = [0; 8]
+    assert vulti_safari_relay(b"/nowhere/at/all.sock", b"{}", mut out) == NOBODY - 2
+    for (path, message) in [("", "{}"), ("/nowhere", "")] { assert vulti_safari_relay(std.bytes.of_str(path), std.bytes.of_str(message), mut out) == NOT_A_MESSAGE }
+}
+
+test "what a page asks by itself never starts the app" {
+    for m in ["{\"type\":\"agent-fill\",\"host\":\"a.b\"}", "{\"type\":\"agent-sites\"}", "{\"x\":1,\"type\" : \"code-ask-status\"}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 2 }
+    for m in ["{\"type\":\"query\"}", "{\"type\":\"code-ask\"}", "{\"type\":\"status\",\"x\":{\"type\":\"agent-fill\"}}", "{}"] { assert vulti_safari_starts(std.bytes.of_str(m)) == 1 }
+}

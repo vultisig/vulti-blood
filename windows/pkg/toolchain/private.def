@@ -1,0 +1,15 @@
+LIBRARY api-ms-win-crt-private-l1-1-0.dll
+EXPORTS
+memchr
+memcmp
+memcpy
+memmove
+strchr
+strrchr
+strstr
+wcschr
+wcsrchr
+wcsstr
+__C_specific_handler
+longjmp
+_setjmp == __intrinsic_setjmp

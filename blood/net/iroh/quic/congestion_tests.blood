@@ -1,0 +1,525 @@
+namespace bquic
+
+/// Builds and sends a full datagram, if that is allowed.
+priv fn send_full(mut r: Recovery, at: std.time.Instant) -> bool {
+    begin_sending(mut r, at)
+    if send_allowance(r, .Application) == 0 { return false }
+    packet_built(mut r, .Application, .Eliciting, BASE_DATAGRAM, [], true)
+    datagrams_sent(mut r, 1, at)
+    true
+}
+
+/// Sends as much as is allowed, and says that there is more. Returns the number of datagrams.
+priv fn send_burst(mut r: Recovery, at: std.time.Instant) -> u64 {
+    let count: u64 = 0
+    while send_full(mut r, at) { count += 1 }
+    end_sending(mut r, true, at)
+    count
+}
+
+/// `send_burst` as if there were no pacer.
+priv fn fill_window(mut r: Recovery, ms: u64) -> u64 {
+    let count: u64 = 0
+    loop {
+        r.pacer = Pacer {}
+        if send_allowance(r, .Application) == 0 { break }
+        packet_built(mut r, .Application, .Eliciting, BASE_DATAGRAM, [], true)
+        datagrams_sent(mut r, 1, at_ms(ms))
+        count += 1
+    }
+    end_sending(mut r, true, at_ms(ms))
+    count
+}
+
+priv fn range(smallest: u64, largest: u64) -> [AckRange; 1] { [AckRange { smallest, largest }] }
+
+test "the window is full when a datagram more would go over it" {
+    let r = steady()?
+    r.pacer = Pacer { budget: 20_000 }
+    packet_built(mut r, .Application, .Eliciting, 9 * 1200, [], true)
+    assert send_allowance(r, .Application) == 1200
+    packet_built(mut r, .Application, .Eliciting, 1, [], true)
+    // 1199 bytes are left, and one that is built counts like one that is sent.
+    assert send_allowance(r, .Application) == 0
+    // An ACK-only packet takes nothing.
+    let r = steady()?
+    r.pacer = Pacer {}
+    packet_built(mut r, .Application, .Passive, 1200, [], true)
+    assert send_allowance(r, .Application) == 12_000
+}
+
+test "slow start grows by what is acknowledged" {
+    let r = steady()?
+    assert fill_window(mut r, 100) == 10
+    ack_at(mut r, .Application, range(1, 4), 0, 180)?
+    assert r.window.size == 12_000 + 4 * 1200
+}
+
+/// Acknowledges a window for each RTT, two datagrams at a time, up to `end_ms`.
+priv fn grow_until(mut w: Window, rtt_ms: u64, mut ms: u64, end_ms: u64) {
+    while ms < end_ms {
+        let count = w.size / 2400
+        for i in 1..=count { grow_window(mut w, w.size / count, std.time.millis(rtt_ms.to_i64()), after(ms, rtt_ms * 1_000_000 * i / count)) }
+        ms += rtt_ms
+    }
+}
+
+/// Whether the window is so many datagrams, give or take one in 400.
+priv fn is_about(w: Window, datagrams: f64) -> bool {
+    let off = w.size.to_f64() / 1200.0 - datagrams
+    off.abs() < datagrams / 400.0
+}
+
+test "on a long path the window follows the curve of RFC 9438 figure 1" {
+    // 1000 datagrams, cut to 700. K is the cube root of 300 / 0.4: 9.086 s.
+    let w = Window { size: 1_200_000 }
+    assert shrink_window(mut w, at_ms(1), at_ms(2)) && w.size == 840_000
+    let ms: u64 = 0
+    for (seconds, datagrams) in [(1u64, 788.5f64), (3, 909.9), (5, 972.7), (9, 1000.0), (12, 1009.9), (15, 1082.8), (20, 1520.2)] {
+        grow_until(mut w, 100, mut ms, seconds * 1000)
+        assert is_about(w, datagrams)
+    }
+}
+
+test "on a short path the window grows as Reno's would" {
+    // 100 datagrams, cut to 70. It gains 9/17 of one per RTT, and once it is back at 100, after 56.7 RTTs, a
+    // whole one (RFC 9438 section 4.3). The curve would be at 87 after a second.
+    let w = Window { size: 120_000 }
+    shrink_window(mut w, at_ms(1), at_ms(2))
+    let ms: u64 = 0
+    for (rtts, datagrams) in [(20u64, 80.6f64), (50, 96.5), (100, 143.3)] {
+        grow_until(mut w, 10, mut ms, rtts * 10)
+        assert is_about(w, datagrams)
+    }
+}
+
+test "the window grows by no more than half per RTT" {
+    // The curve has long left it behind.
+    let w = Window { size: 120_000, threshold: 1, peak: 120_000, counted_at: .Some(at_ms(0)), age_ns: 100_000_000_000 }
+    grow_window(mut w, 60_000, std.time.millis(100), at_ms(50))
+    assert w.size == 150_000
+}
+
+test "a loss before the last peak lowers the next one" {
+    let w = Window { size: 100_000 }
+    shrink_window(mut w, at_ms(1), at_ms(2))
+    assert w.peak == 100_000 && w.prior == 100_000 && w.size == 70_000
+    w.size = 80_000
+    shrink_window(mut w, at_ms(3), at_ms(4))
+    // 0.85 of 80,000 (RFC 9438 section 4.7).
+    assert w.peak == 68_000 && w.prior == 80_000 && w.size == 56_000
+    w.size = 90_000
+    shrink_window(mut w, at_ms(5), at_ms(6))
+    assert w.peak == 90_000
+}
+
+test "time without data to send doesn't count towards growth" {
+    let w = Window { size: 1_200_000 }
+    shrink_window(mut w, at_ms(1), at_ms(2))
+    let ms: u64 = 0
+    grow_until(mut w, 100, mut ms, 1000)
+    // Nothing is sent for an hour.
+    let before = w.age_ns
+    skip_growth(mut w, at_ms(3_599_900))
+    grow_window(mut w, 2400, std.time.millis(100), at_ms(3_600_000))
+    assert w.age_ns == before + 100_000_000
+    // In each of ten seconds, the window is only full for the last 10 ms.
+    for i in 1..=10 {
+        skip_growth(mut w, at_ms(3_600_000 + 1000 * i - 10))
+        grow_window(mut w, 2400, std.time.millis(100), at_ms(3_600_000 + 1000 * i))
+    }
+    assert w.age_ns == before + 200_000_000
+}
+
+test "an ACK that finds the window underused stops its clock" {
+    for waits in [false, true] {
+        let r = steady()?
+        r.window = Window { size: 100_000, threshold: 70_000, peak: 100_000, counted_at: .Some(at_ms(100)) }
+        send_full(mut r, at_ms(150))
+        end_sending(mut r, waits, at_ms(150))
+        ack_at(mut r, .Application, only(1), 0, 230)?
+        // From when there was enough to send.
+        assert r.window.counted_at == .Some(at_ms(230)) && r.window.age_ns == (if waits { 80_000_000 } else { 0 })
+    }
+}
+
+test "the clock runs from when there is enough to send, however rare the ACKs are" {
+    let r = steady()?
+    r.window = Window { size: 100_000, threshold: 70_000, peak: 100_000, counted_at: .Some(at_ms(100)) }
+    // One datagram, a pause, and then much.
+    send_full(mut r, at_ms(150))
+    end_sending(mut r, false, at_ms(150))
+    send_full(mut r, at_ms(220))
+    end_sending(mut r, true, at_ms(220))
+    ack_at(mut r, .Application, only(1), 0, 230)?
+    assert r.window.age_ns == 10_000_000
+    // Three RTTs without an ACK, and there is always more.
+    send_full(mut r, at_ms(235))
+    end_sending(mut r, true, at_ms(235))
+    ack_at(mut r, .Application, only(2), 0, 470)?
+    assert r.window.age_ns == 250_000_000
+}
+
+test "no window, RTT or time makes the sums trap" {
+    let ends = [0u64, 1, 1200, 1 << 32, 1 << 62, std.u64.MAX - 1, std.u64.MAX]
+    for size in ends { for bytes in ends { for time in ends { for rtt in [0i64, 1, 1 << 40, std.i64.MAX] {
+        let d = std.time.Duration { ns: rtt }
+        let at = std.time.Instant { ns: time }
+        for threshold in [0u64, std.u64.MAX] {
+            let w = Window { size, threshold, peak: bytes }
+            grow_window(mut w, bytes, d, at_ms(0))
+            grow_window(mut w, bytes, d, at)
+            watch_delay(mut w, at, d, at)
+            grow_window(mut w, bytes, d, at_ms(0))
+            shrink_window(mut w, at, at)
+            for _ in 0..3 { grow_window(mut w, bytes, d, at) }
+            assert w.size >= min_window(BASE_DATAGRAM)
+            collapse_window(mut w)
+            grow_window(mut w, bytes, d, at)
+        }
+    } } } }
+}
+
+/// Acknowledges a round of `count` packets whose RTT is `rtt_ms`.
+priv fn pass_round(mut w: Window, mut ms: u64, rtt_ms: u64, count: u64) {
+    let sent = at_ms(ms)
+    ms += rtt_ms
+    for _ in 0..count { watch_delay(mut w, sent, std.time.millis(rtt_ms.to_i64()), at_ms(ms)) }
+}
+
+test "the first slow start ends when the RTT stays longer (RFC 9406)" {
+    // An eighth of 80 ms is 10.
+    let w = Window {}
+    let ms: u64 = 0
+    pass_round(mut w, mut ms, 80, 8)
+    pass_round(mut w, mut ms, 89, 8)
+    assert w.start.baseline is .None
+    // Seven samples are too few to tell.
+    pass_round(mut w, mut ms, 120, 7)
+    assert w.start.baseline is .None
+    pass_round(mut w, mut ms, 80, 8)
+    pass_round(mut w, mut ms, 90, 8)
+    assert w.start.baseline == .Some(std.time.millis(90))
+    // Now it grows by a quarter.
+    grow_window(mut w, 12_000, std.time.millis(80), at_ms(ms))
+    assert w.size == 15_000
+    // It was a passing delay.
+    let same = w.clone()
+    let same_ms = ms
+    pass_round(mut same, mut same_ms, 95, 8)
+    pass_round(mut same, mut same_ms, 89, 8)
+    grow_window(mut same, 12_000, std.time.millis(80), at_ms(same_ms))
+    assert same.size == 27_000
+    // The next one gets as many rounds as the first.
+    for _ in 0..5 { pass_round(mut same, mut same_ms, 110, 8) }
+    assert same.start.baseline.is_some() && same.threshold == std.u64.MAX
+    pass_round(mut same, mut same_ms, 110, 1)
+    assert same.threshold == 27_000
+    // A loss ends this too, or later slow starts would be as slow.
+    let lost = w.clone()
+    shrink_window(mut lost, at_ms(ms), at_ms(ms))
+    collapse_window(mut lost)
+    grow_window(mut lost, 2400, std.time.millis(80), at_ms(ms))
+    assert lost.size == 4800
+    // It wasn't. The fifth round since then ends when the next one begins.
+    for _ in 0..4 { pass_round(mut w, mut ms, 95, 8) }
+    assert w.threshold == std.u64.MAX
+    pass_round(mut w, mut ms, 95, 1)
+    assert w.threshold == 15_000 && w.prior == 15_000
+    // The curve starts flat.
+    grow_window(mut w, 1200, std.time.millis(80), at_ms(ms))
+    assert w.peak == 15_000 && w.size < 15_200
+}
+
+test "on a short path a few milliseconds more don't end slow start, and on a long one 16 do" {
+    for (rtt, longer, ends) in [(1u64, 4u64, false), (1, 5, true), (400, 415, false), (400, 416, true)] {
+        let w = Window {}
+        let ms: u64 = 0
+        pass_round(mut w, mut ms, rtt, 8)
+        pass_round(mut w, mut ms, longer, 8)
+        assert w.start.baseline.is_some() == ends
+    }
+}
+
+test "the window doesn't grow while there is room left in it" {
+    // Whether something waits, how many are sent, and the window after they are acknowledged.
+    for (waits, count, size) in [(false, 9u64, 12_000u64), (false, 10, 24_000), (true, 9, 12_000 + 9 * 1200)] {
+        let r = steady()?
+        for _ in 0..count { send_full(mut r, at_ms(100)) }
+        end_sending(mut r, waits, at_ms(100))
+        ack_at(mut r, .Application, range(1, count), 0, 180)?
+        assert r.window.size == size
+    }
+}
+
+test "one loss episode cuts the window once" {
+    let r = steady()?
+    r.window.size = 24_000
+    assert fill_window(mut r, 100) == 20
+    // 1 and 2 are lost.
+    ack_at(mut r, .Application, range(3, 5), 0, 180)?
+    assert r.window.size == 16_800 && r.window.threshold == 16_800
+    // One datagram may go at once, though 15 are in flight. 21 is sent in the recovery period.
+    assert bytes_in_flight(r) == 18_000 && fill_window(mut r, 181) == 1
+    // More losses from the same flight, and ACKs of the rest of it, change nothing.
+    ack_at(mut r, .Application, range(9, 20), 0, 190)?
+    assert r.window.size == 16_800
+    assert fill_window(mut r, 191) == 13
+    // 21 ends the period, and from then on the window grows.
+    ack_at(mut r, .Application, range(21, 34), 0, 270)?
+    assert r.window.size > 17_200 && r.window.size < 17_600
+    fill_window(mut r, 271)
+    // A loss from after it is a new event.
+    ack_at(mut r, .Application, range(38, 38), 0, 351)?
+    assert r.window.size > 12_000 && r.window.size < 12_400
+}
+
+test "the window never falls below two datagrams" {
+    let w = Window { size: 3000 }
+    assert shrink_window(mut w, at_ms(1), at_ms(2)) && w.size == 2400 && w.threshold == 2100
+}
+
+test "losing packets that weren't in flight is no sign of congestion" {
+    let r = steady()?
+    send_at(mut r, .Application, .Passive, 100)
+    for _ in 0..3 { send_at(mut r, .Application, .Eliciting, 100) }
+    ack_at(mut r, .Application, range(4, 4), 0, 180)?
+    assert r.window.size == 12_000 && bytes_in_flight(r) == 200
+}
+
+test "a loss found by the timer counts too" {
+    let r = steady()?
+    send_at(mut r, .Application, .Eliciting, 100)
+    send_at(mut r, .Application, .Eliciting, 105)
+    ack_at(mut r, .Application, only(2), 0, 185)?
+    assert r.window.size == 12_000
+    let .Some(at) = r.timer else { fail NotFound {} }
+    assert timer_fired(mut r, at) == .Some(.Lost(.Application)) && r.window.size == 8400
+}
+
+/// Sends a packet at each of these times and has only the last acknowledged. Returns the window.
+priv fn window_after(times: [u64], more: [AckRange]) -> u64 fails { Unencodable, FrameError, TransportError, NotFound } {
+    let r = steady()?
+    r.window.size = 100_000
+    for ms in times { send_at(mut r, .Application, .Eliciting, ms) }
+    let ranges: Vec<AckRange> = []
+    for a in more { ranges.push(a) }
+    ranges.push(AckRange { smallest: times.len(), largest: times.len() })
+    ack_at(mut r, .Application, ranges, 0, times[times.len() - 1] + 80)?
+    r.window.size
+}
+
+test "persistent congestion follows RFC 9002 section 7.6" {
+    // After the last ACK the RTT is 80 ms and varies by 30, so three of 80 + 120 + 25 ms count.
+    assert window_after([100, 300, 100 + 675, 2000], [])? == 70_000
+    assert window_after([100, 300, 100 + 676, 2000], [])? == min_window(BASE_DATAGRAM)
+    // The first was sent as the RTT was first measured, not after.
+    assert window_after([80, 300, 80 + 676, 2000], [])? == 70_000
+    // One in between was acknowledged.
+    assert window_after([100, 300, 1000, 2000], only(2))? == 70_000
+}
+
+test "a packet acknowledged earlier interrupts persistent congestion" {
+    let r = steady()?
+    r.window.size = 100_000
+    for ms in [100u64, 101, 1000, 2000] { send_at(mut r, .Application, .Eliciting, ms) }
+    ack_at(mut r, .Application, only(2), 0, 181)?
+    // 1 and 3 are lost together, 900 ms apart, but 2 arrived.
+    ack_at(mut r, .Application, only(4), 0, 2080)?
+    assert r.window.size == 70_000
+}
+
+test "after persistent congestion the window is in slow start again" {
+    let r = steady()?
+    r.window.size = 100_000
+    for ms in [100u64, 1000, 2000] { send_at(mut r, .Application, .Eliciting, ms) }
+    ack_at(mut r, .Application, only(3), 0, 2080)?
+    assert fill_window(mut r, 2100) == 2
+    ack_at(mut r, .Application, range(4, 5), 0, 2180)?
+    assert r.window.size == 2 * min_window(BASE_DATAGRAM)
+    // It ends at 0.7 of what the window was, and the old peak is forgotten (RFC 9438 section 4.8).
+    r.window.size = 70_000
+    grow_window(mut r.window, 1200, std.time.millis(80), at_ms(2300))
+    assert r.window.peak == 70_000 && r.window.size < 71_200
+}
+
+test "discarded packets leave the window without being lost" {
+    let r = Recovery { role: .Client }
+    for _ in 0..10 { packet_built(mut r, .Handshake, .Eliciting, 1200, [], true) }
+    datagrams_sent(mut r, 10, at_ms(0))
+    r.pacer = Pacer {}
+    assert send_allowance(r, .Handshake) == 0
+    discard_space(mut r, .Handshake, at_ms(10))
+    assert send_allowance(r, .Handshake) == 12_000 && r.window == Window {}
+}
+
+test "1-RTT data leaves room for Handshake data until the handshake is confirmed" {
+    let r = Recovery { role: .Server }
+    packet_built(mut r, .Handshake, .Eliciting, 1200, [], true)
+    let count: u64 = 0
+    while send_allowance(r, .Application) > 0 {
+        packet_built(mut r, .Application, .Eliciting, 1200, [], true)
+        count += 1
+    }
+    assert count == 7 && send_allowance(r, .Handshake) == 2400
+    // Even if the window shrinks to nothing, handshake data that no timer covers may go.
+    collapse_window(mut r.window)
+    assert send_allowance(r, .Handshake) == 0
+    discard_space(mut r, .Handshake, at_ms(0))
+    assert send_allowance(r, .Handshake) == 1200 && send_allowance(r, .Application) == 0
+
+    let r = Recovery { role: .Client }
+    confirm_handshake(mut r, at_ms(0))
+    assert send_allowance(r, .Application) == 12_000
+}
+
+priv fn after(ms: u64, ns: u64) -> std.time.Instant { std.time.Instant { ns: at_ms(ms).ns + ns } }
+
+test "the pacer lets out ten datagrams, then a batch for each pause" {
+    // 5/4 of 12000 bytes per 100 ms: a datagram takes 8 ms.
+    let r = Recovery { role: .Client }
+    confirm_handshake(mut r, at_ms(0))
+    r.rtt.smoothed = std.time.millis(100)
+    r.window.size = 12_000
+    assert send_burst(mut r, at_ms(1000)) == 10
+    discard_space(mut r, .Application, at_ms(1000))
+    assert pacer_opens(r, .Application) == .Some(at_ms(1008))
+    assert send_burst(mut r, std.time.Instant { ns: at_ms(1008).ns - 1 }) == 0
+    assert send_burst(mut r, at_ms(1008)) == 1
+
+    // 15000 bytes per ms: sixteen datagrams take 1.28 ms.
+    r.window.size = 1_200_000
+    r.pacer.budget = 0
+    assert pacer_opens(r, .Application) == .Some(after(1009, 280_000))
+    assert send_burst(mut r, after(1009, 280_000)) == 16
+    // A driver that is 1 ms late loses nothing, but no more than that is made up for: 34200 bytes.
+    assert send_burst(mut r, after(1011, 560_000)) == 28
+    assert r.pacer.budget == 600
+    assert send_burst(mut r, at_ms(1100)) == 28
+
+    // On a short path a pause is an eighth of the RTT, and there is always one.
+    r.rtt.smoothed = std.time.Duration { ns: 200_000 }
+    assert pacer_opens(r, .Application) == .Some(after(1100, 25_000))
+    for ns in [1000i64, 0] {
+        r.rtt.smoothed = std.time.Duration { ns }
+        assert pacer_opens(r, .Application) == .Some(after(1100, 1000))
+    }
+    assert send_full(mut r, after(1100, 1000))
+}
+
+test "a long idle time earns no more than the first burst" {
+    let r = steady()?
+    r.window.size = 100 * 1200
+    assert send_burst(mut r, at_ms(3_600_000)) == 10
+    // With a full window only an ACK helps, not time.
+    let r = steady()?
+    assert send_burst(mut r, at_ms(100)) == 10 && pacer_opens(r, .Application) is .None
+}
+
+test "over an RTT the pacer lets out 5/4 of the window" {
+    // Datagrams, and the RTT in ms.
+    for (window, rtt) in [(2u64, 100u64), (10, 40), (50, 25), (333, 90), (3000, 200), (400, 2)] {
+        let r = Recovery { role: .Client }
+        confirm_handshake(mut r, at_ms(0))
+        r.rtt.smoothed = std.time.millis(rtt.to_i64())
+        r.window.size = window * 1200
+        r.pacer.budget = 0
+        r.pacer.paused = true
+        r.pacer.filled_at = at_ms(0)
+        let now = at_ms(0)
+        let sent: u64 = 0
+        while now < at_ms(10 * rtt) {
+            let next = pause_end(r.pacer, r.window, r.rtt.smoothed)
+            assert next.ns - now.ns >= std.num.min<u64>(1_000_000, rtt * 1_000_000 / 8)
+            now = next
+            begin_sending(mut r, now)
+            while !r.pacer.paused {
+                spend_paced(mut r.pacer, 1200, 1200)
+                sent += 1
+            }
+        }
+        // The last pause may end just after the time is up.
+        let want = window * 25 / 2
+        assert sent + 1 >= want && sent <= want + want / 100 + 16
+    }
+}
+
+test "the application is held to the pacer, but ACKs, probes and closes aren't" {
+    let p = confirmed_pair()?
+    defer wipe_pair(move p)
+    let batch = Batch.new()
+    p.client.recovery.window.size = 100 * 1200
+    queue_data(mut p.client.output[2], stream_bytes(0, 60_000))
+    assert p.client.transmit(mut batch, at_ms(1000)) && batch.items.len() == 10
+    // The socket has them still, so there is nothing to wake up for but the connection's own timers.
+    let idle = p.client.deadline()
+    assert idle is .Some(at) && at > at_ms(10_000)
+    p.client.sent(mut batch, 10, at_ms(1000))
+    let .Some(opens) = p.client.deadline() else { fail NotFound {} }
+    assert opens >= at_ms(1001) && opens < at_ms(1010)
+    assert !p.client.transmit(mut batch, at_ms(1000)) && p.client.deadline() == .Some(opens)
+
+    // Two PINGs make an ACK due at once. It goes alone.
+    tell(mut p, 1000, b"\x01")?
+    tell(mut p, 1000, b"\x01")?
+    assert p.client.transmit(mut batch, at_ms(1000)) && batch.items.len() == 1 && batch.items[0].len < 60
+    p.client.sent(mut batch, 1, at_ms(1000))
+    assert p.client.deadline() == .Some(opens) && p.client.recovery.spaces[2].eliciting == 10
+    p.client.probe[2] = true
+    assert p.client.transmit(mut batch, at_ms(1000)) && batch.items.len() == 1
+    p.client.sent(mut batch, 1, at_ms(1000))
+
+    // On time, without `receive` or anything else in between.
+    let .Some(opens) = p.client.deadline() else { fail NotFound {} }
+    p.client.expire(opens)
+    assert p.client.transmit(mut batch, opens) && batch.items.len() > 0
+    p.client.sent(mut batch, batch.items.len(), opens)
+    p.client.disconnect(0, "", opens)
+    assert p.client.transmit(mut batch, opens) && batch.items.len() == 1
+}
+
+test "a large window goes out in batches, and the pacer counts them as one" {
+    let p = confirmed_pair()?
+    defer wipe_pair(move p)
+    let batch = Batch.new()
+    // Room for 150 datagrams, and more than that to send.
+    p.client.recovery.window.size = 1000 * 1200
+    p.client.recovery.rtt.smoothed = std.time.millis(10)
+    p.client.recovery.pacer = Pacer { budget: 150 * 1200, filled_at: at_ms(1000) }
+    queue_data(mut p.client.output[2], stream_bytes(0, 250_000))
+    let counts: Vec<u64> = []
+    while p.client.transmit(mut batch, at_ms(1000)) {
+        counts.push(batch.items.len())
+        p.client.sent(mut batch, batch.items.len(), at_ms(1000))
+    }
+    // As many as fit in 64 KB each time.
+    assert counts == [54, 54, 42]
+    assert p.client.deadline() is .Some(at) && at > at_ms(1000) && at < at_ms(1100)
+}
+
+test "what came due while the socket was busy still wakes the driver" {
+    let p = confirmed_pair()?
+    defer wipe_pair(move p)
+    let batch = Batch.new()
+    p.client.recovery.window.size = 100 * 1200
+    queue_data(mut p.client.output[2], stream_bytes(0, 60_000))
+    // The ACK for this PING may wait for 25 ms.
+    tell(mut p, 1000, b"\x01")?
+    p.client.transmit(mut batch, at_ms(1001))
+    // Sending takes longer than the pacer's pause.
+    p.client.sent(mut batch, batch.items.len(), at_ms(1200))
+    assert p.client.deadline() is .Some(at) && at <= at_ms(1200)
+    p.client.expire(at_ms(1200))
+    assert !is_late(p.client, at_ms(1200)) && p.client.transmit(mut batch, at_ms(1200))
+    p.client.sent(mut batch, batch.items.len(), at_ms(1200))
+
+    // The same for an ACK that comes due in the meantime.
+    let q = confirmed_pair()?
+    defer wipe_pair(move q)
+    q.client.ping()
+    q.client.transmit(mut batch, at_ms(1000))
+    tell(mut q, 1001, b"\x01")?
+    let .Some(due) = q.client.seen[2].ack_at else { fail NotFound {} }
+    q.client.sent(mut batch, 1, at_ms(1100))
+    assert due < at_ms(1100) && q.client.deadline() == .Some(due)
+}

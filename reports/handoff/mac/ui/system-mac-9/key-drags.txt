@@ -1,0 +1,579 @@
+dk == home
+dk == form
+dk == the code out, plain, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: -, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the code out, other events right behind, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take woken at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the code out, press and motion together, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take burst at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the code out, slowly, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: written, 12669 bytes, 968 by 968, same as the bytes offered: yes, same as the first: yes, a QR code: yes, 622 characters, begins VULTI: yes
+dk take slow at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the code let go over nothing, 3 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: not asked for, let go over nothing
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: not asked for, let go over nothing
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Emergency code.png" type public.png: not asked for, let go over nothing
+dk take plain at @Vulti code: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == a click on the code
+dk == shut again
+dk == a file that is no picture
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk That file: there
+dk == pictures dropped on Choose a picture, 10 times, held and at once in turn
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop quick at @Choose a picture on UiMetalView: entered yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop quick at @Choose a picture on UiMetalView: entered yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop quick at @Choose a picture on UiMetalView: entered yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop quick at @Choose a picture on UiMetalView: entered yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop slow at @Choose a picture on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk drop quick at @Choose a picture on UiMetalView: entered yes, at the end yes, taken
+dk Your picture key: there
+dk Choose another picture: there
+dk Choose a picture to hide: not there
+dk == the picture out, plain, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: -, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 6
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the picture out, other events right behind, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take woken at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the picture out, press and motion together, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take burst at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the picture out, slowly, 10 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: written, 4271176 bytes, 2048 by 1536, same as the bytes offered: yes, same as the first: yes, a QR code: no
+dk take slow at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk == the picture let go over nothing, 3 times
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: not asked for, let go over nothing
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: not asked for, let go over nothing
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk begin asked: 1 item(s), with event type 6; NSApp's last is type 15
+dk offered on a pasteboard of my own (written): com.apple.NSFilePromiseItemMetaData, com.apple.pasteboard.promised-file-name, com.apple.pasteboard.promised-suggested-file-name, com.apple.pasteboard.promised-file-content-type, dyn.ah62d4rv4gu8yc6durvwwa3xmrvw1gkdusm1044pxqyuha2pxsvw0e55bsmwca7d3sbwu, Apple files promise pasteboard type, com.apple.pasteboard.NSFilePromiseID, public.png, Apple PNG pasteboard type, public.tiff, NeXT TIFF v4.0 pasteboard type
+dk picture at the pointer: yes, frame 32 by 32
+dk file "Picture.png" type public.png: not asked for, let go over nothing
+dk take plain at @Picture: a drag began, once
+dk after its end the pasteboard holds 0 types
+dk NOT FOUND Check key
+dk NOT FOUND Next
+dk NOT FOUND Done
+dk == after
+exit 0

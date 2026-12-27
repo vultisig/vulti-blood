@@ -1,0 +1,58 @@
+/// Password health, "Let an agent change them".
+namespace app.setup_tests
+
+const HELPER: str = "/Applications/Vulti Blood.app/Contents/MacOS/vulti-mcp"
+const LEAD: [app.system.Setup; 4] = [app.system.Setup.Claude, .Codex, .Other, .Remote]
+
+/// Of the four texts as the Swift has them, for that path: made out of AgentMCP.swift itself, not of ours.
+const SWIFT: [str; 4] = [
+    "a211452574649c7b35a237251d8ac5e5277a1f7d04f0014ed2b3ecfd9fd46ad1"
+    "4c7cf01ed2840341b703b0c2cd7a86aa3b43896cdd3fa7b054a95866b7ed2a1f"
+    "dfec280797b1b4d85995f666c1a177695fc8f62f225b509f54744692de72e9d9"
+    "d5ab26abd1f27281a120fe5b8487077ac51b04aaa96785fcbe9e4704442a53a0"
+]
+
+test "the text for each agent is the Swift app's, byte for byte" {
+    for i in 0..LEAD.len() { assert std.enc.hex_str(std.crypto.sha256(std.bytes.of_str(LEAD[i].prompt(HELPER)))) == SWIFT[i] }
+    // A path with a quote or a backslash in it is still JSON; one with no space needs no quotes in Terminal.
+    assert app.system.Setup.Other.snippet("/a\"b") == "{\"mcpServers\":{\"vulti\":{\"command\":\"/a\\\"b\"}}}"
+    assert app.system.Setup.Claude.snippet("/a/vulti-mcp").ends_with("-- /a/vulti-mcp")
+}
+
+/// The app in its bundle.
+layer Bundle: app.host.Host {
+    fn start(move job: ui_shell.jobs.Job) -> u64 { let j = move job; app.host.spent(move j); 0 }
+    fn answer(_ticket: u64) -> Option<ui_shell.jobs.Answer> { .None }
+    fn leave(_ticket: u64) { }
+    fn end(move _a: ui_shell.jobs.Answer) { }
+    fn now(ask: app.host.Now) -> app.host.Said { if ask is .Tongue { .Text { text: "/Applications/Vulti Blood.app/Contents/Resources\nen-AU" } } else { .No } }
+}
+
+test "the health page: an agent is chosen, its text is there and copied whole, and the mark goes with another choice or after its seconds" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, Bundle, app.device.Fixed(1766700100), app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none") } {
+        let w = app.walk.Walk.new(move app.items_tests.full()?, "")
+        w.settle()
+        assert w.press("Password health") == ""
+        w.settle()
+        assert w.s.system.setup.helper == HELPER
+        let t = app.screens_tests.seen(mut w)
+        assert app.screens_tests.has(t, "AXHeading Let an agent change them") && t.contains("claude mcp add --scope user vulti -- '$HELPER'") && t.contains("Keep Vulti unlocked.")
+        for k in LEAD {
+            assert w.press(k.name()) == "" && w.s.system.setup.which == k
+            // The last one's mark is gone, or there were no such button.
+            assert w.press("Copy prompt") == ""
+            assert w.s.todo.len() == 1 && w.s.todo[0] is .CopyPlain { text } && text == k.prompt(HELPER)
+            w.settle()
+            assert w.frame("Copied").is_some() && w.frame("Copy prompt").is_none()
+            assert app.layout.everywhere(mut w) == ""
+        }
+        assert app.screens_tests.seen(mut w).contains("Remove it under Sharing to stop it.") && !app.screens_tests.seen(mut w).contains("Keep Vulti unlocked.")
+        let n = w.s.copies
+        w.send(.CopiedOver { n })
+        w.draw()
+        assert w.frame("Copy prompt").is_some()
+        w.s.close()
+    }
+}

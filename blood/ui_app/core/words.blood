@@ -28,12 +28,75 @@ pub struct Words {
     one: std.Map<str, str>
     /// By the text, a bar and the plural's form.
     many: std.Map<str, str>
+    /// The dates the system has written so far (`app.dates`); 0: none, and `Words.day` has its own way.
+    book: u64 = 0
+    /// Whose words and steps they are (`app.os`): this program's system, but in a test of another's.
+    os: app.os.Os = app.this_os.OS
 }
 
 pub fn Words.english() -> Words { Words { one: std.Map.new(), many: std.Map.new() } }
 
-/// The table in `json`, over English where it lacks a text. None: not a table.
+fn le32(b: [u8], at: u64) -> u64 { b[at].to_u64() | (b[at + 1].to_u64() << 8) | (b[at + 2].to_u64() << 16) | (b[at + 3].to_u64() << 24) }
+
+/// The block of that name in a words.pack (blood/i18n/pack.py), unpacked. None: not there, or the pack is not whole.
+fn block(pack: [u8], name: str) -> Option<Vec<u8>> {
+    if pack.len() < 8 { return .None }
+    let blocks = le32(pack, 4)
+    if blocks > 64 || 8 + 20 * blocks > pack.len() { return .None }
+    let want: [u8] = name
+    if want.len() > 8 { return .None }
+    for i in 0..blocks {
+        let d = 8 + 20 * i
+        let same = want.len() == 8 || pack[d + want.len()] == 0
+        for j in 0..want.len() { if pack[d + j] != want[j] { same = false } }
+        if !same { continue }
+        let (at, size, raw) = (le32(pack, d + 8), le32(pack, d + 12), le32(pack, d + 16))
+        if at + size > pack.len() || size > raw || raw > 4194304 { return .None }
+        if size == raw { return .Some(pack[at..at + size].to_vec()) }
+        let out: Option<Vec<u8>> = try { .Some(std.compress.deflate.inflate_zlib(pack[at..at + size], std.compress.deflate.Options { max_out: raw, size_hint: raw })?) } catch { _ => .None }
+        let .Some(o) = out else { return .None }
+        if o.len() != raw { return .None }
+        return .Some(move o)
+    }
+    .None
+}
+
+fn text(b: [u8], at: u64, n: u64) -> Option<str> { try { .Some(std.bytes.to_str(b[at..at + n])?) } catch { std.Malformed { .. } => .None } }
+
+/// The same table as `read` makes of a language's JSON, out of a words.pack. None: no such language in it, or it is not whole.
+fn packed(language: str, pack: [u8]) -> Option<Words> {
+    if language == "keys" { return .None }
+    let keys = block(pack, "keys")?
+    let values = block(pack, language)?
+    let k: [u8] = keys
+    let v: [u8] = values
+    if k.len() < 4 { return .None }
+    let n = le32(k, 0)
+    if n > 65536 || 4 + 2 * n > k.len() || 2 * n > v.len() { return .None }
+    let w = Words { language: language.clone(), one: std.Map.with_capacity(n), many: std.Map.with_capacity(256) }
+    let (key_at, value_at) = (4 + 2 * n, 2 * n)
+    for i in 0..n {
+        let kn = k[4 + 2 * i].to_u64() | (k[5 + 2 * i].to_u64() << 8)
+        let vn = v[2 * i].to_u64() | (v[2 * i + 1].to_u64() << 8)
+        if key_at + kn > k.len() || value_at + vn > v.len() { return .None }
+        if vn > 0 {
+            let t = text(v, value_at, vn)?
+            let form: Option<u64> = .None
+            // The \x01 before a form is within its last six bytes.
+            for j in (if kn > 6 { kn - 6 } else { 0 })..kn { if k[key_at + j] == 1 { form = .Some(j) } }
+            if form is .Some(j) { w.many.insert("${text(k, key_at, j)?}|${text(k, key_at + j + 1, kn - j - 1)?}", t) }
+            else { w.one.insert(text(k, key_at, kn)?, t) }
+        }
+        key_at += kn
+        value_at += vn
+    }
+    if key_at != k.len() || value_at != v.len() { return .None }
+    .Some(w)
+}
+
+/// The table in `json`, over English where it lacks a text. `json` is a language's JSON file, or a whole words.pack. None: not a table.
 pub fn Words.read(language: str, json: [u8]) -> Option<Words> {
+    if json.len() >= 4 && json[0] == 'V' && json[1] == 'W' && json[2] == 'P' && json[3] == '1' { return packed(language, json) }
     let doc = key_shares.sjson.Doc.parse_text(json, key_shares.sjson.Limits {})?
     let r = doc.root()
     if !r.is_object() { return .None }
@@ -51,7 +114,12 @@ pub fn Words.read(language: str, json: [u8]) -> Option<Words> {
 
 fn plain(en: str) -> view str { en[0..en.find("||") ?? en.len()] }
 
+/// `en` is the Mac's text; what is said is this system's (`app.os`).
 pub fn Words.t(w: Words, en: str) -> str {
+    if w.os != .Mac { return w.os.keys(w.stands(w.os.says(en))) }
+    w.stands(en)
+}
+fn Words.stands(w: Words, en: str) -> str {
     if w.one.get_view(en) is .Some(t) { if !t.is_empty() { return t.to_owned() } }
     plain(en).clone()
 }
@@ -75,6 +143,8 @@ fn put(text: str, values: [str]) -> str {
     out
 }
 
+/// How this system checks the person, as a name in a sentence. Under a picture it is `t("Touch ID")`.
+pub fn Words.check(w: Words) -> str { if w.os == .Linux { w.stands("your password") } else { w.t("Touch ID") } }
 pub fn Words.with(w: Words, en: str, values: [str]) -> str { put(w.t(en), values) }
 
 /// The plural form for whole numbers (CLDR), as Words.swift has them.
@@ -88,7 +158,8 @@ fn form(language: str, n: u64) -> str {
 }
 
 /// A count: {0} is `n`, {1} on are `values`.
-pub fn Words.count(w: Words, n: u64, en: str, values: [str]) -> str {
+pub fn Words.count(w: Words, n: u64, mac: str, values: [str]) -> str {
+    let en = w.os.says(mac)
     let all: Vec<str> = ["$n"]
     for i in 0..values.len() { all.push(values[i].clone()) }
     let t = w.many.get_view("$en|${form(w.language, n)}")
@@ -97,9 +168,9 @@ pub fn Words.count(w: Words, n: u64, en: str, values: [str]) -> str {
 
 const MONTHS: [str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-/// A day: "3 Mar 2026", or 2026-03-03 where the language is another. In UTC: the
-/// system's own way with dates, and its time zone, wait for the `shell` session.
+/// A day as the system writes it. Until it has, and where nobody asks it: "3 Mar 2026", or 2026-03-03 where the language is another, in UTC.
 pub fn Words.day(w: Words, seconds: u64) -> str {
+    if app.dates.said(w.book, seconds, .Day, 0) is .Some(t) { return t }
     // Howard Hinnant's days to a civil date, from 0000-03-01.
     let z = seconds / 86400 + 719468
     let era = z / 146097

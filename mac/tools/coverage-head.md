@@ -15,7 +15,7 @@ each module's report. That a call is "covered" says an export does the work, not
     `bank.com`. `list_model` files a title that starts with a line break under `#`, the Rust under its letter, and says `FILE` for a file
     with no type where the Rust gives no text. `login_page` and `code_import` find a login's site by the older rule.
 - **Agent tools** (`agent_tools.rs`) are not in `align-core`. Only the ask-first grants are.
-- **iroh** (`vulti-net`) and tailcat are not in vulti-ffi. The app links them beside it, and Blood has nothing for them.
+- **tailcat** is not in vulti-ffi; Blood's is `blood/net`. **iroh** (`vulti-net`) is not in vulti-ffi either and is not in the Blood apps (`reports/net/without-iroh.md`).
 
 **Status.** *Covered*: one export does it; converting records is allowed. *Export missing*: all the logic is in Blood, no single export
 does it. *Logic missing*: some of it is in no Blood file. *Glue*: no logic. The worst that applies counts.

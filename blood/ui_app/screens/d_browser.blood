@@ -212,7 +212,10 @@ fn site_of_page(host: str) -> Option<str> {
 fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> needs { app.device.Pictures } {
     let typed = text(m, "text")
     defer std.text.zeroize(mut typed)
-    let t = typed.trim()
+    // Not `typed.trim()`: that makes a copy, which nobody wipes. This one lends.
+    let v: view str = sites.trim(typed)
+    let t = vault.text.own(v)
+    defer std.text.zeroize(mut t)
     if !t.is_empty() { return code_of(t, host) }
     let images = m.get("images")?
     if !images.is_array() { return .None }
@@ -223,8 +226,10 @@ fn setup_code(m: key_shares.sjson.Val, host: str) -> Option<vault.entry.Totp> ne
         n += 1
         let b = x.own() ?? continue
         let image = try { std.enc.base64_decode_vec(b, .Standard)? } catch { std.Malformed { .. } => continue }
+        defer image.zeroize()
         if image.len() > MOST_IMAGE { continue }
         let s = app.device.Pictures.code_in(image) ?? continue
+        defer std.text.zeroize(mut s)
         if begins_otpauth(s) { if parsed(s) is .Some(c) { return .Some(c) } }
     }
     .None
@@ -242,7 +247,8 @@ fn parsed(address: str) -> Option<vault.entry.Totp> {
 /// `SetupCode.parse`.
 fn code_of(t: str, host: str) -> Option<vault.entry.Totp> {
     if begins_otpauth(t) { return parsed(t) }
-    let key = ""
+    // Room for all of it: a text that grows leaves its old block as it was.
+    let key = std.text.with_capacity(t.len() + 1)
     defer std.text.zeroize(mut key)
     let i: u64 = 0
     while i < t.len() {
@@ -488,26 +494,36 @@ pub fn logins_on(page: str, username: Option<str>, all: [vault.entry.Entry]) -> 
 /// The site an edit moves a login to, or none when it is the one it has (`BrowserLogins.moved`).
 pub fn moved(to: str, from: str) -> Option<str> { let t = sites.clean(to); if t == sites.clean(from) { .None } else { .Some(t) } }
 
+// A field in a block of its own, which `wipe_cards` can wipe.
+fn own_of(it: vault.entry.Item, k: str) -> str {
+    let t = it.fields.get_cloned(k) ?? ""
+    defer std.text.zeroize(mut t)
+    vault.text.own(t)
+}
+
 /// The open vault's cards that have a number (`BrowserCard.of`).
 pub fn cards_of(all: [vault.entry.Entry], w: app.words.Words) -> Vec<Card> {
-    let out: Vec<Card> = []
+    // Its whole room at once: a list that grows leaves its short texts in the block it had.
+    let out: Vec<Card> = Vec.with_capacity(all.len())
     for e in all {
         if e.deleted { continue }
-        let it = e.item ?? continue
+        let .Some(it) = e.item else { continue }
         if it.kind != item.CARD { continue }
-        let typed = it.fields.get_cloned("number") ?? ""
+        let typed = own_of(it, "number")
         let number = sites_digits(typed)
         std.text.zeroize(mut typed)
         if number.is_empty() { continue }
         out.push(Card {
-            title: app.listing.item_title(it, w).0, holder: it.fields.get_cloned("cardholder") ?? "", number
-            expiry: it.fields.get_cloned("expiry") ?? "", cvv: it.fields.get_cloned("cvv") ?? ""
+            title: app.listing.item_title(it, w).0, holder: own_of(it, "cardholder"), number
+            expiry: own_of(it, "expiry"), cvv: own_of(it, "cvv")
         })
     }
     out
 }
 
-pub fn wipe_cards(mut all: Vec<Card>) { for k in mut all { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv) } }
+pub fn wipe_cards(mut all: Vec<Card>) {
+    for k in mut all { std.text.zeroize(mut k.number); std.text.zeroize(mut k.cvv); std.text.zeroize(mut k.expiry); std.text.zeroize(mut k.holder) }
+}
 
 fn sites_digits(s: str) -> str {
     let out = std.bytes.Bytes.with_capacity(s.len() + 1)

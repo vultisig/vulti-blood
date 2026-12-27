@@ -35,6 +35,10 @@ const SHAPES = {
   'xmark.circle.fill': ['f' + ROUND, 'wM8.500 8.500l7 7M15.500 8.500l-7 7'], 'checkmark.circle.fill': ['f' + ROUND, 'wM7.500 12.500l3 3 6-6.500'], 'exclamationmark.circle.fill': ['f' + ROUND, 'wM12 7v6M12 16.500v.01'], 'questionmark.circle.fill': ['f' + ROUND, 'wM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .8-1 1.700M12 16.800v.01'],
   'questionmark.circle': [ROUND, 'M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .8-1 1.700M12 16.800v.01'], 'ellipsis.circle': [ROUND, 'M8 12h.01M12 12h.01M16 12h.01'], 'number.circle': [ROUND, 'M10.500 8l-1 8M14.500 8l-1 8M8.500 10.500h7.500M8 13.500h7.500'], 'circle.fill': 'f' + ROUND, 'info.circle': [ROUND, 'M12 11v6M12 7.500v.01'],
   'exclamationmark.triangle.fill': ['fM12 3l10 18H2z', 'wM12 9v6M12 18v.01'], 'exclamationmark.octagon.fill': ['fM8 3h8l5 5v8l-5 5H8l-5-5V8z', 'wM12 7v6M12 16.500v.01'],
+  'bold': 'M7 5h6a3.500 3.500 0 0 1 0 7H7zM7 12h7a3.500 3.500 0 0 1 0 7H7z', 'italic': 'M10 5h8M6 19h8M14 5l-4 14', 'strikethrough': 'M4 12h16M16.500 8c-.5-2-2.300-3-4.500-3-2.600 0-4.500 1.300-4.500 3.500 0 1.500 1 2.700 2.500 3.500M7 15.500c.5 2.200 2.500 3.500 5 3.500 2.700 0 4.800-1.400 4.800-3.700 0-1.500-.7-2.500-1.800-3.300', 'checklist': 'M4 6l1.500 1.500L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M11 6.500h9M11 13.500h9M11 20.500h9', 'link': 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1', 'tablecells': 'M4 5h16v14H4zM4 10h16M4 14.500h16M10 5v14',
+  'creditcard': 'M3 6h18v12H3zM3 10h18M6 15h4', 'pencil': 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', 'clock': ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M12 7v5l3 2'], 'wifi': 'M3 9.500a13 13 0 0 1 18 0M6 13a8.500 8.500 0 0 1 12 0M9 16.300a4 4 0 0 1 6 0M12 19.500h.01',
+  'touchid': ['M6 11a6 6 0 0 1 12 0v2', 'M9 20c1-2.500 1-5 1-8a2 2 0 0 1 4 0c0 3.500 0 6-1.500 9', 'M6 17c.6-1.700.700-3.500.700-5M17.300 17c-.200 1-.500 2-.9 3'], 'terminal': ['M3 5h18v14H3z', 'M7 9l3 3-3 3M12 15h5'],
+  'camera': ['M4 7h4l2-3h4l2 3h4v12H4z', 'M12 9.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7z'], '1.circle': ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M10.500 9.500L12.500 8v8'], '2.circle': ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M9.800 10c0-3 4.400-2.600 4.400 0 0 2-4.400 3.500-4.400 6h4.600'],
   'photo': 'M4 5h16v14H4zM4 16l5-5 4 4 3-2.500 4 3.500M15.500 9h.01', 'keyboard': ['M3 6h18v12H3z', 'M7 10h.01M11 10h.01M15 10h.01M8 14h8'], 'key': KEY, 'key.fill': KEY, 'key.horizontal.fill': KEY, 'key.horizontal': KEY, 'key.viewfinder': ['M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4', 'M11 14a2.500 2.500 0 1 1 0-4l1 1.500h5v2h-5z'],
   'lock.fill': ['fM6 11h12v9H6z', 'M8.500 11V8a3.500 3.500 0 0 1 7 0v3'], 'lock': LOCK, 'lock.open.fill': ['fM6 11h12v9H6z', 'M8.500 11V7a3.500 3.500 0 0 1 6.800-1'], 'lock.open': 'M6 11h12v9H6zM8.500 11V7a3.500 3.500 0 0 1 6.800-1', 'lock.shield.fill': ['f' + SHIELD, 'wM9 12h6v4H9zM10.500 12v-1.500a1.500 1.500 0 0 1 3 0V12'],
   'shield.lefthalf.filled': [SHIELD, 'fM12 3v18c-4.500-1.500-8-5-8-10V6z'], 'checkmark.shield.fill': ['f' + SHIELD, 'wM8.500 12l2.500 2.500 4.500-5'], 'stop.fill': 'fM6 6h12v12H6z', 'ellipsis': 'M6 12h.01M12 12h.01M18 12h.01', 'tray': 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5', 'safari': [ROUND, 'M15.500 8.500l-2 5-5 2 2-5z'], 'checkmark.shield': [SHIELD, 'M8.500 12l2.500 2.500 4.500-5'], 'exclamationmark.shield': [SHIELD, 'M12 8v5M12 16v.01'],
@@ -55,7 +59,7 @@ function shapes(name) {
   let s = paths.get(name)
   if (!s) {
     let raw = SHAPES[name]
-    if (!raw) { missing.add(name); raw = 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' }
+    if (!raw) { (name && missing.add(name)); raw = 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' }
     s = [].concat(raw).map(t => ({ how: t[0] === 'f' || t[0] === 'w' ? t[0] : 's', path: new Path2D(t[0] === 'f' || t[0] === 'w' ? t.slice(1) : t) }))
     paths.set(name, s)
   }

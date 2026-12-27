@@ -419,7 +419,7 @@ fn form_signer(s: app.App) -> str {
     if kind != item.SSH { return "" }
     if s.system.ssh.made is .Some(m) { return m.signer.clone() }
     let i = s.entry(id) ?? { return "" }
-    let it = s.open.contents.entries[i].item ?? { return "" }
+    let .Some(it) = s.open.contents.entries[i].item else { return "" }
     it.fields.get_cloned(sshroot.ssh.SIGNER) ?? ""
 }
 pub fn ssh_signs(s: app.App) -> bool { !form_signer(s).is_empty() }
@@ -486,7 +486,7 @@ fn new_key(mut s: app.App, two: bool) needs { app.device.Keys, app.link.Link, ke
 /// The key of an item that is in this device's hardware: it goes with the item. Asked before the item is deleted.
 pub fn ssh_here(s: app.App, id: str) -> Option<Vec<u8>> {
     let i = s.entry(id)?
-    let it = s.open.contents.entries[i].item?
+    let .Some(it) = s.open.contents.entries[i].item else { return .None }
     if it.kind != item.SSH || !signs_here(s, it) { return .None }
     app.ssh.blob_of(it.fields.get_cloned("public_key")?)
 }
@@ -522,9 +522,9 @@ pub fn draw_ssh_form(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) -> bo
     }
     // A locked form makes no key (ItemViews.swift:190).
     if !id.is_empty() || !s.open.there() { return false }
-    app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
+    if s.words.os.agent() { app.titled(mut v, "here", "", s.t("Made in this Mac and never leaves it: Touch ID each time ssh or git uses it. Or paste a key below to keep it in the vault."), c) { mut v =>
         app.do_row(s, mut v, "make", "touchid", s.t("New key on this Mac"), app.look.BODY, c, .System { msg: .SshNew { two: false } })
-    }
+    } }
     if s.system.ssh.can_two {
         app.titled(mut v, "two", "", s.t("No device holds this key: two of your devices sign with it together, and each asks you first."), c) { mut v =>
             app.do_row(s, mut v, "make", "key.horizontal", s.t("New key for two devices"), app.look.BODY, c, .System { msg: .SshNew { two: true } })
@@ -540,6 +540,7 @@ fn config_lines(s: app.App) -> str { "Host *\n  IdentityAgent \"${s.system.ssh.p
 
 /// Settings, SSH agent (VaultViews.swift 2115 to 2143).
 pub fn draw_ssh_settings(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
+    if !s.words.os.agent() { return }
     app.look.section(mut v, "ssh", s.t("SSH agent"), c) { mut v =>
         told_press(mut v, "on", "", s.t("SSH agent"), s.t("ssh and git sign with your SSH keys through Vulti. Vulti stays in the menu bar and opens at login."), c.text, .Some(s.system.ssh.on), c, .System { msg: .SshAgent { on: !s.system.ssh.on } })
         if !s.system.ssh.on { return }
@@ -561,6 +562,7 @@ fn draw_ssh_ask(s: app.App, mut v: ui.View<app.Msg>, c: app.look.Ink) {
         let st = v.style(ui.Style { overlay: true, bg: .Some(c.surface), radius: 12.0, border_w: 1.0, border: .Some(c.line), pad: ui.Insets { left: 32.0, top: 36.0, right: 32.0, bottom: 28.0 } })
         v.col("panel", ui.Box { style: st, w: .Fixed { pt: std.num.min(400.0, s.w - 24.0) }, gap: 28.0 }) { mut v =>
             v.describe_dialog()
+            v.describe_name(short(a.what.line(s.words), 300))
             v.key(.Escape, ui.Mods {}, .System { msg: .SshAnswer { how: .Decline } })
             v.col("what", ui.Box { gap: 6.0, align: .Center }) { mut v =>
                 app.look.middle(mut v, "line", short(a.what.line(s.words), 300), app.look.TITLE, ui.FACE_SEMIBOLD, c.primary)

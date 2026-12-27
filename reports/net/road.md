@@ -101,7 +101,7 @@ waited on it.
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 124 of 124, 17 of 17 parts (one back end since the last line was added) |
+| `checks/net/road/road.py`, both back ends | 137 of 137, 19 of 19 parts (one back end since the last 14 were added) |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
 | Broken copies, `broken.py` | 45 of 45 caught, an unbroken one not; 2 more since, caught |
 | The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed, and automatic sync 26 of 26 each (main `2aaadbf0`). With both ways switched off 55 lines of `pair.sh` fail, so it was the network |

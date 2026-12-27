@@ -1,0 +1,85 @@
+/// VULTI: X25519MLKEM768 (group 0x11ec), ML-KEM-768 and X25519 at once. Not from bquic. The client's half does what
+/// `blood/net/tls/hybrid.blood` does, with the same labels; the server's is new. ML-KEM is `blood/mlkem`.
+///
+/// ML-KEM's random bytes are the caller's, fresh from the system for each handshake, as iroh draws them, and not derived from the
+/// handshake's seed. The client keeps them until the server answers, and makes its long key from them a second time.
+namespace bquic.tls
+
+/// A client's share: ML-KEM's key, then X25519's. A server's: the ciphertext, then X25519's.
+priv const HYBRID_SHARE: u64 = mlkem.EK_LEN + 32
+priv const HYBRID_ANSWER: u64 = mlkem.CT_LEN + 32
+
+/// The caller wipes `dk`.
+priv fn hybrid_keys(fresh: [u8], mut ek: [u8], mut dk: [u8]) requires fresh.len == 64 && ek.len == mlkem.EK_LEN && dk.len == mlkem.DK_LEN {
+    // Its only fault is a wrong length.
+    mlkem.keygen_internal(fresh[..32], fresh[32..], mut ek, mut dk) catch { _ => { assert false } }
+}
+
+/// Appends a client's share.
+priv fn push_hybrid_share(seed: [u8; 32], fresh: [u8], mut out: std.bytes.Bytes) {
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    hybrid_keys(fresh, mut ek, mut dk)
+    std.mem.volatile_zero(mut dk)
+    out.push_bytes(ek)
+    push_public_key(seed, .X25519, mut out)
+}
+
+/// Appends a second KeyShareEntry, for X25519 alone with the same key, for a server without the hybrid.
+priv fn push_plain_share(share: [u8], mut out: std.bytes.Bytes) requires share.len() == HYBRID_SHARE {
+    out.push_u16_be(tls.Group.X25519.code())
+    let entry = open_len(mut out, 2)
+    out.push_bytes(share[mlkem.EK_LEN..])
+    close_len(mut out, entry, 2)
+}
+
+/// The group a ServerHello has a share of, if it has any.
+priv fn answered_group(msg: [u8], key_share: Option<Reader>) -> Option<tls.Group> fails { HandshakeError } {
+    let .Some(entry) = key_share else { return .None }
+    known_group(take_u16(mut entry, msg)?, true)
+}
+
+/// X25519 between our key from `seed` and `share`, into `out`.
+priv fn plain_half(seed: [u8; 32], share: [u8], mut out: [u8; 32]) fails { HandshakeError } {
+    let key: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut key)
+    private_key(seed, .X25519, mut key)
+    // Refuses an all-zero result (RFC 8446 section 7.4.2).
+    try { std.crypto.x25519_shared_into(key, tls.array32(share), mut out)? } catch { _ => fail broken(.BadKeyShare) }
+}
+
+/// Moves a client's schedule to the Handshake Secret, with ML-KEM's secret and then X25519's.
+priv fn enter_hybrid(mut schedule: Schedule, seed: [u8; 32], fresh: [u8], answer: [u8]) fails { HandshakeError } {
+    if answer.len() != HYBRID_ANSWER { fail broken(.BadKeyShare) }
+    let both: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut both)
+    let other: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut other)
+    plain_half(seed, answer[mlkem.CT_LEN..], mut other)?
+    let ek: [u8; 1184] = [0; 1184]
+    let dk: [u8; 2400] = [0; 2400]
+    defer std.mem.volatile_zero(mut dk)
+    hybrid_keys(fresh, mut ek, mut dk)
+    mlkem.decaps_internal(dk, answer[..mlkem.CT_LEN], mut both[..32]) catch { _ => fail broken(.InternalError) }
+    let _ = std.slice.copy_bytes(mut both[32..], other)
+    advance_schedule(mut schedule, both)
+}
+
+/// The same for a server, which also makes its share of the client's: appended to `public`. `m` is ML-KEM's random message.
+priv fn answer_hybrid(mut schedule: Schedule, seed: [u8; 32], m: [u8], share: [u8], mut public: std.bytes.Bytes) fails { HandshakeError } {
+    if share.len() != HYBRID_SHARE { fail broken(.BadKeyShare) }
+    // Nobody gave us any. Better no connection than one that can be guessed.
+    if m.len() != 32 { fail broken(.InternalError) }
+    let both: [u8; 64] = [0; 64]
+    defer std.mem.volatile_zero(mut both)
+    let other: [u8; 32] = [0; 32]
+    defer std.mem.volatile_zero(mut other)
+    plain_half(seed, share[mlkem.EK_LEN..], mut other)?
+    let ciphertext: [u8; 1088] = [0; 1088]
+    // A key that isn't one (FIPS 203 section 7.2).
+    mlkem.encaps(share[..mlkem.EK_LEN], m, mut ciphertext, mut both[..32]) catch { _ => fail broken(.BadKeyShare) }
+    let _ = std.slice.copy_bytes(mut both[32..], other)
+    public.push_bytes(ciphertext)
+    push_public_key(seed, .X25519, mut public)
+    advance_schedule(mut schedule, both)
+}

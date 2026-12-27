@@ -1,0 +1,5 @@
+# The real iroh-relay 1.7.0 with --dev, on loopback alone: plain HTTP, no metrics (they want IPv6).
+enable_relay = true
+http_bind_addr = "127.0.0.1:3340"
+enable_metrics = false
+enable_quic_addr_discovery = false

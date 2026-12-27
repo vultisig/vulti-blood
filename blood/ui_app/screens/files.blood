@@ -140,7 +140,7 @@ fn failed() -> app.call.Fault { app.call.Fault { tag: app.call.OTHER, why: "" } 
 
 fn edit_file(mut s: App) {
     let .Some(i) = s.file_page() else { return }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
     defer app.session.wipe_entry(mut e)
     let .Some(f) = e.file else { return }
     s.close_form()
@@ -161,7 +161,7 @@ fn save_file(mut s: App, id: str) {
 /// `VaultFiles.edited`: the label and the notes, nothing else.
 fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fails { app.call.Fault } {
     let .Some(i) = s.entry(id) else { fail app.call.Fault { tag: app.call.OTHER, why: s.t("Deleted") } }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
     defer app.session.wipe_entry(mut e)
     let .Some(f) = std.mem.replace(mut e.file, .None) else { return }
     let g = f
@@ -173,7 +173,7 @@ fn file_edited(mut s: App, id: str) needs { app.device.Disk, key_shares.Vc } fai
     e.file = .Some(g)
     std.text.zeroize(mut e.notes)
     e.notes = s.typed[NOTES].text()
-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
+    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
 }
 
 /// The blob is in the store: now its entry. Refused, the form is as it was, for another try.
@@ -186,7 +186,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
         // Closed meanwhile: it is as if nothing was picked.
         if !s.waits_for_file() { let d = move data; d.zeroize(); app.blobs.remove(blob_id); return }
         s.items.draft = move data
-        s.keep_locked(e.clone(), [])
+        s.keep_locked(e.twin(), [])
         return
     }
     try { e.id = new_id()? } catch { f => { app.blobs.remove(blob_id); file_back(mut s, move data); fail f } }
@@ -195,7 +195,7 @@ fn file_sealed(mut s: App, move data: Vec<u8>, move file: vault.entry.FileRef, m
     let here = s.waits_for_file()
     file_back(mut s, move data)
     let id = e.id.clone()
-    s.change([e.clone()], if here { .Form { turn: s.items.scan_turn, id, opens: true } } else { .Nothing })
+    s.change([e.twin()], if here { .Form { turn: s.items.scan_turn, id, opens: true } } else { .Nothing })
 }
 
 /// The form of the file that a job had: open, and nothing else picked since.

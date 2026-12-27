@@ -117,8 +117,15 @@ macOS's own setting "Swipe between pages", and inside `View.scope`.
 
 Colour under the pointer still changes at once, as the Mac's own lists do.
 
-**On a Mac (`d07d9792`, `render-mac-5.md`):** `push`, `pages`, `rows` 0 late frames; **`sheet` and `lock` 6 each, over the bar**; at Lock one plain box in every picture filmed; the swipe follows one to one, but the page turned see-through as it left. Mended in `4c2c2f58`, not run on a Mac yet (`render.md` 5i).
-**Still so:** in `pages` the page that leaves lies over the flying badge for a moment; the first letter after a rest comes 5 to 9 ms late, cause unknown.
+**On a Mac (`render-mac-5.md`, `render-mac-6.md`):** `push`, `pages`, `rows` 0 to 2 late frames; at Lock one plain box in every picture filmed; the swipe follows one to one and leaves clean; a frame without a drawable comes again.
+
+**Known differences, listed and left:**
+
+- **`sheet` and `lock`: about 6 late frames in 6 s**, one at each start after a short rest: the second picture is shown 16.7 ms after the first, however early it is handed over. A second frame sent at once did not help and made later ones wait 8 to 9 ms; taken out.
+  What is left would be to hold the first picture back by one refresh. Not done: a person feels a late answer more than one double-length step at its start.
+- **The first letter after a rest of 2.6 s comes 5 to 9 ms later** than one in flow. Handing it over with the window's transaction changes nothing. Cause unknown.
+- **Two arcs in a picture of a wholly covered window**, 8 of 8. Nobody sees it on the display; the second attempt changed nothing and is taken out.
+- In `pages` the page that leaves lies over the flying badge for a moment.
 
 ## 6. What it costs, and the bar
 

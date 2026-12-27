@@ -32,7 +32,7 @@ letters are counted in pairs of 46~app/core/qr.blood~s/LETTERS.byte(x \/ 45)/LET
 digits lose their noughts~app/core/qr.blood~s/if k >= 2 { out.push/if x >= 10 { out.push/~a code as Core Image makes one
 a part that is cut off is taken~app/core/qr.blood~s/if at + n > 8 \* b.len() { return .None }/if at + n > 8 * b.len() { return .Some(0) }/~a code as Core Image makes one
 the code's mask is wrong~app/core/qr.blood~s/4 => (x \/ 3 + y \/ 2)/4 => (x \/ 2 + y \/ 2)/~a code of another
-the key's picture has no large one~app/state.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_some())), *$/),/~the key screens
+the key's picture has no large one~app/state.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_some())) }$/) }/~the key screens
 quitting leaves the copied password~app/state.blood~s/c.forget_copied(); c.quit()/c.quit()/~the window closes
 a stranger's answer is taken~app/core/refresh.blood~s/^    id != 0 \&\& id != v.device .*$/    true/~a stranger gets no finish
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device
@@ -83,10 +83,30 @@ a deleted vault leaves one slot more~app/core/stored.blood~s/^        if app.dev
 what was copied stays in the app after Lock~app/state.blood~s/^    if s.clip is .Some(cell) { cell.clear() }$//~a login's page masks
 a question is not left at Cancel~app/jobs.blood~s/if a.ticket != 0 { s.left_asks.push(a.ticket) }/if a.ticket != 0 { }/~what the system is asked
 an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { rest(); .*$/.Busy => return false,/~an object in use
-Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
+Lock ends nothing that a job may use~app/jobs.blood~s/^    if s.old_waits() .*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted {/if false {/~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
+the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
+the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOTE { menu_item/k.kind != item.NOTE \&\& k.kind != item.SECRET { menu_item/~a key made on this Mac goes with its item
+a site's page asks the list for its rows' corners~app/screens/entry.blood~s/false, c, Edge { boxed: true, .*}) }$/false, c, s.edge(g.2[k].to_u64())) }/~a site with two accounts
+the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
+the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
+full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
+full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
+full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
+full disk: the vault goes on loan twice~app/work.blood~s/^    if !s.saving() {$/    if true {/~a disk that does not answer
+systems: the Mac's words on each of them~app/core/words.blood~s/if w.os != .Mac {/if false {/~as a screen reader and the Tab key have them
+systems: Linux has an SSH agent in the menu bar~app/screens/d_ssh.blood~s/^    if !s.words.os.agent() { return }$//~as a screen reader and the Tab key have them
+systems: Windows has Safari's extension~app/screens/d_browsers.blood~s/if os.apple() { told_row/if true { told_row/~as a screen reader and the Tab key have them
+systems: a phone has the browsers' extension~app/screens/d_browsers.blood~s/^        if os.phone() { return }$//~as a screen reader and the Tab key have them
+systems: a key made in this Mac, on Android~app/screens/d_ssh.blood~s/if s.words.os.agent() { app.titled/if true { app.titled/~a key made on this Mac goes with its item
+systems: the Mac's keychain on Linux~app/core/os.blood~s/^    ("This device's keychain can't.*$/    ("no such text", [SAME, SAME, SAME, SAME])/~a lost key is said over every screen
+systems: the Mac's keys on Windows~app/core/words.blood~s/return w.os.keys(w.stands(w.os.says(en)))/return w.stands(w.os.says(en))/~on each system
+systems: the count of what waits says this Mac~app/core/words.blood~s/^    let en = w.os.says(mac)$/    let en = mac/~each system's words
+systems: Linux asks for a fingerprint~app/core/words.blood~s/if w.os == .Linux {/if false {/~each system's words
+systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~s/if !w.os.apple() \&\& w.os.computer() {/if false {/~every help sheet
+systems: Passwords' export on Windows~app/screens/d_help.blood~s/.Importing => if !w.os.apple() {/.Importing => if false {/~every help sheet
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
@@ -102,7 +122,7 @@ a check that was refused counts as yes~app/screens/d_work.blood~s/else if !x.yes
 no check is asked~app/core/browse.blood~s/if !app.device.Keys.person(l.reason) { return Seen {} }//~each after one check
 two checks at once~app/screens/d_work.blood~s/^    if s.system.looking != 0 { return }$//~one check at a time
 a save after the lock~app/screens/d_work.blood~s/if !open { return fail_with("Not saved") }//~a lock while the person
-a card's PIN is told~app/screens/d_browser.blood~s/cvv: it.fields.get_cloned("cvv")/cvv: it.fields.get_cloned("pin")/~each after one check
+a card's PIN is told~app/screens/d_browser.blood~s/cvv: own_of(it, "cvv")/cvv: own_of(it, "pin")/~each after one check
 a passkey, item or retired login is edited~app/screens/d_browser.blood~s/if e.deleted || e.retired_at != 0 || e.file.is_some() || e.item.is_some() || e.passkey.is_some() { continue }//~which logins a page changes
 a page of a look-alike host~app/screens/d_browser.blood~s/if (sites.rules.site_of_login(at) ?? "") != key { continue }/if !at.contains(key) { continue }/~which logins a page changes
 the code's secret goes out~app/screens/d_browser.blood~s/o.text("code", c.text)/o.text("code", t.secret)/~a login for the page
@@ -304,7 +324,7 @@ breach: the replies stay after Lock~app/groups/system.blood~s/; forget_ranges(mu
 breach: the report does not count with the replies~app/groups/items.blood~s/app.health_with(all, used, now, ranges)/app.health_with(all, used, now, std.BTreeMap.new())/~the breach check: off
 browser: a refusal in the app's language~app/screens/d_work.blood~s/app.throttle.said(app.words.Words.english(), wait)/app.throttle.said(s.words, wait)/~AutoFill: the browser
 ssh: a key that the keychain keeps is not told~app/screens/d_ssh.blood~s/s.error = s.t(KEY_STAYS)/let _ = 0u64/~
-a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.clone(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
+a change: the form goes before the disk has it~app/work.blood~s/^    s.change_one(e.twin(), .Form.*$/    s.close_form(); s.change_one(e.clone(), .Nothing); let _ = at.len()/~a save that is refused
 a change: refused, the next try makes another login~app/saves.blood~s/if here { now_an_edit(mut s, id) }/()/~a save that is refused
 what needs a key does not wait for it~app/work.blood~s/if s.own.wait || (s.saving()/if (s.saving()/~a locked keychain is asked again
 a locked keychain is asked at every turn~app/own_keys.blood~s/s.own.again_at = s.now + 2; return/s.own.again_at = 1; return/~a locked keychain is asked again
@@ -356,7 +376,7 @@ times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
 sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
-at rest: the locked device's activity is never read~app/work.blood~s/{ s.waits() || app.system.box_waits(s) }/{ s.waits() }/~a window at rest after an unlock
+at rest: the locked device's activity is never read~app/work.blood~s/ || app.system.box_waits(s) || / || /~a window at rest after an unlock
 accounts: a file of anybody counts~app/core/accounts.blood~s/if owner == from { return .Some(move bytes) }/if from != 0 { return .Some(move bytes) }/~a card of an account
 accounts: a card of another account's number is listed~app/core/accounts.blood~s/ || m.num("uid")? != id.to_u64()//~a card of an account
 accounts: a key that is none is shared with~app/core/accounts.blood~s/ || !app.share.is_key(key) { return .None }/ { return .None }/~a card of an account
@@ -379,23 +399,66 @@ accounts: a file no longer shared stays in the folder~app/core/accounts.blood~s/
 accounts: a blob is written before it is the shared one's~app/core/accounts.blood~s/if is_from("$folder\/$b", mine, blob.MAX_BLOB) { continue }/if app.device.Disk.others(.Names { path: folder.clone() }) is .Names { all } { if all.contains(b) { continue } }/~a shared file is read where
 accounts: Not now holds till the next look alone~app/screens/d_accounts.blood~s/put_off: a.put_off.clone()/put_off: []/; s/s.system.accounts.offers = look.offers.clone()/s.system.accounts.offers = look.offers.clone(); s.system.accounts.put_off = []/~a package counts from its owner
 a new key: the cursor is not in its passphrase~app/screens/d_export.blood~s/v.col("fields", ui.Box { gap: 14.0, max_w: 400.0 })/v.col("form", ui.Box { gap: 14.0, max_w: 400.0 })/~more screens as a screen reader
+exchange: a token counts each time it comes~app/core/exchange.blood~s/ \&\& came != s.sharing.exchange.last {/ {/~an export from another app: shown
+exchange: it is fetched while the vault is locked~app/core/exchange.blood~s/^    if !s.open.there() { return }$//~an export while the vault is locked
+exchange: nobody is told to unlock~app/core/exchange.blood~s/^        if !s.open.there() { s.notice = .*$//~an export while the vault is locked
+exchange: a refusal says nothing~app/core/exchange.blood~s/x => { app.host.wipe(move x); s.error = s.t(LOST) }/x => { app.host.wipe(move x) }/~an export while the vault is locked
+exchange: it takes a form's place~app/groups/sharing.blood~s/let over = plan.exchanged \&\& s.sheet != .None/let over = false/~an export that comes over a form
+exchange: the sheet speaks of a file for the Trash~app/screens/backup.blood~s/^            if p.exchanged { return }$//~an export from another app: shown
+exchange: a passkey alone is not counted~app/core/exchange.blood~s/if more == 0 { c.skipped += 1 }//~the items of the Swift's own test
+exchange: the issuer is not the title where there is none~app/core/exchange.blood~s/if c.issuer.is_empty() { title.clone() } else { c.issuer.clone() }/c.issuer.clone()/~an item with several logins
+exchange: the second login has no code~app/core/exchange.blood~s/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp) }/for l in x.logins { row(mut to, x.title, x.url, l.0, l.1, x.notes, x.otp); x.otp.clear() }/~an item with several logins
+exchange: what was read of an item stays~app/core/exchange.blood~/^fn item(/,/^}/s/^    defer x.wipe()$//~a wipe leaves nothing
+setup: no choice of the agent~app/screens/d_setup.blood~s/^            ui.kit.segments(mut v, "agent".*$//~the health page: an agent
+setup: the text is not copied~app/screens/d_setup.blood~s/^    s.todo.push(.CopyPlain.*$//~the health page: an agent
+setup: the mark stays with another choice~app/screens/d_setup.blood~s/^    if s.copied == COPIED .*$//~the health page: an agent
+setup: the app does not say where its helper is~app/screens/d_work.blood~s/^    setup_turn(mut s)$//~the health page: an agent
+setup: a path with a space is not quoted~app/screens/d_setup.blood~s/helper.contains(" ")/false/~text for each agent
+setup: the page has no such section~app/screens/health.blood~s/^            app.system.draw_setup(s, mut v, c)$//~the health page: an agent
+reach: an agent's All and None are not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "\(all\|none\)".*$//~an agent's two questions
+reach: an agent's Allow is not there~app/screens/d_agent.blood~s/^            app.look.button(mut v, "allow".*$//~an agent's two questions
+reach: an SSH ask cannot be allowed for a while~app/screens/d_ssh.blood~s/^                app.look.button(mut v, "allow".*$//~another device's SSH ask
+reach: a bot's page is not under Sharing~app/screens/sharing.blood~s/^        app.system.draw_bot(s, mut v, id, c)$//~a bot: its ask is ticked
+reach: a co-signer has no Remove~app/screens/d_cosign.blood~s/^            app.say_button(s, mut v, "remove".*$//~Settings lists them under
+reach: an account here has no Share~app/screens/d_accounts.blood~s/^                app.say_button(s, mut v, "share".*$//~an account of this Mac: listed
+dates: what a draw wants is not asked for~app/core/dates.blood~s/^        if !b.wants.contains((at, kind)) .*$//~days as the system writes
+dates: a day the system does not say is asked for ever~app/core/dates.blood~s/^            b.have.insert(key(w.0, w.1), .*$/            if !text.is_empty() { b.have.insert(key(w.0, w.1), (minute(w.1, now), text.clone())) }/~days as the system writes
+dates: they stay after Lock~app/state.blood~s/^    app.dates.forget(s.words.book)$//~days as the system writes
+dates: nobody looks for them~app/work.blood~s/ || app.dates.wants(s.words.book) }/ }/~a turn of the window's work asks
+dates: a turn does not ask~app/work.blood~s/^    if app.dates.tell(.*$//~a turn of the window's work asks
+dates: how long ago is never asked again~app/core/dates.blood~s/if kind == .Ago { now \/ 60 } else { 0 }/0/~how long ago: what
+dates: a day and a moment are one~app/core/dates.blood~s/.DayTime => 1/.DayTime => 0/~how long ago: what
+dates: the book grows for ever~app/core/dates.blood~s/^            if b.have.len() >= MOST .*$//~a book holds
 wipe: a save's password, a copy of it~app/core/browse.blood~s/match move std.mem.replace(mut p, .Add {[^}]*}) {/match p {/; s/let x = move password/let x = password/; s/let x = move code/let x = code/~a wipe leaves nothing
 wipe: what goes back to the page, a copy of it~app/core/fill.blood~s/match move std.mem.replace(mut e, .Cancel) {/match e {/; s/let p = move password;/let p = password;/; s/let c = move code;/let c = code;/~a wipe leaves nothing
 wipe: the codes the system lists are copied~app/core/fill.blood~s/let .Some(t) = e.totp else { continue }/let t = e.totp ?? continue/~a wipe leaves nothing
 wipe: the half that is left is copied~app/core/fill.blood~s/let .Some(t) = l.totp else { return "" }/let t = l.totp ?? { return "" }/~a wipe leaves nothing
 wipe: an agent's code is copied~app/core/agent_host.blood~s/let .Some(t) = e.totp else { return good() }/let t = e.totp ?? { return good() }/~a wipe leaves nothing
 wipe: an agent's notes go through a list~app/core/agent_host.blood~s/^        word(mut b, e.notes)$/        for t in [e.notes] { word(mut b, t) }/~a wipe leaves nothing
+wipe: an older note is put together as it grows~app/core/note_text.blood~s/^    let b = std.bytes.Bytes.with_capacity(4 + t.len() + notes.len())$/    let b = std.bytes.Bytes.new(); b.push_str(notes); b.clear()/~a wipe leaves nothing
 wipe: a word for an agent goes by a copy~app/core/agent_host.blood~s/fn word(mut b: std.bytes.Bytes, s: str) { room(mut b, s.len()); b.push_str(s) }/fn word(mut b: std.bytes.Bytes, s: str) { field(mut b, std.bytes.of_str(s)) }/~a wipe leaves nothing
 wipe: an agent's address is copied~app/core/agent_host.blood~s/if e.login_url is .Some(u) { word(mut b, u) } else { word(mut b, "") }/word(mut b, if e.login_url is .Some(u) { u } else { "" })/~a wipe leaves nothing
 wipe: an agent's login keeps its file's name~app/core/agent_host.blood~s/defer app.session.wipe_entry(mut e)/defer e.wipe()/~a wipe leaves nothing
 wipe: the panel's password goes through a list~app/core/fill_panel.blood~s/part(mut b, "value", p.value)/for x in [p.value.clone()] { part(mut b, "value", x) }/~a wipe leaves nothing
 wipe: an event nobody waits for, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; c.zeroize() }/for b in events { let c = b; c.zeroize() }/~a wipe leaves nothing
 wipe: an event that landed, a copy of it~app/groups/sharing.blood~s/for b in move events { let c = move b; if/for b in events { let c = b; if/~a wipe leaves nothing
+wipe: an agent's password, a copy of it~app/core/agent_host.blood~s/if n == 0 { word(mut b, e.password) } else { word(mut b, e.password_history\[n - 1\].password) }/word(mut b, if n == 0 { e.password } else { e.password_history[n - 1].password })/~a wipe leaves nothing
+wipe: the fields of a page's fill stay~app/screens/d_agent.blood~s/^    defer app.agents.wipe_all(mut f)$//~a wipe leaves nothing
+wipe: a card's holder stays~app/screens/d_browser.blood~s/ std.text.zeroize(mut k.holder) }/ }/~a wipe leaves nothing
+wipe: a card's field, a copy of it~app/screens/d_browser.blood~/^fn own_of(/,/^}/s/^    defer .*$//~a wipe leaves nothing
+wipe: a note's letters stay after its title~app/core/note_text.blood~/^fn title_in(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
+wipe: a note's letters stay after its pictures~app/core/note_text.blood~/^pub fn pictures(/,/^}/s/^    defer forget(mut t)$//~a wipe leaves nothing
 wipe: what sign-in found keeps its notes~app/core/quick.blood~s/^    std.text.zeroize(mut f.notes)$//~a wipe leaves nothing
+check: the restored vault's is not kept~app/groups/sharing.blood~s/.Ok(alone) => { app.device.Keys.keep(); /.Ok(alone) => { /~slow:a vault restored from its backup, its code and its picture, by the screens
 check: the restored vault's is let go of~app/screens/restore.blood~s/^    s.keep_check()$//~a restore that is left
 check: a yes after Cancel is kept~app/jobs.blood~s/if answer.kept() \&\& /if false \&\& /~a check that comes at once
 wipe: the panel's bytes grow~app/core/fill_panel.blood~s/let b = std.bytes.Bytes.with_capacity(room)/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
 wipe: the half that is left grows~app/core/fill.blood~s/let b = std.bytes.Bytes.with_capacity(128 + 6 \* (host.*$/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
+rest: a code's seconds are drawn here, a picture each~app/screens/look.blood~s/by_clock: by_clock(left, period, now) })/by_clock: false })/~one picture for as long
+rest: what another clock counts is left to this one~app/screens/look.blood~s/{ period != 0 \&\& (now + left.to_u64()) % period.to_u64() == 0 }/{ period != 0 }/~ends at another time than
+drag: the key's file stays when it is let go~app/screens/key_drag.blood~/^    if !held {/,/^    }/s/^        s.sharing.key_drag.file.zeroize()$//; /^    if !held {/,/^    }/s/^        s.sharing.key_drag.file = \[\]$//~a key's file for a drag that is over
+drag: the key goes out though its page is gone~app/screens/key_drag.blood~s/if !there { p.forget(); s.sharing.key_drag.out = .None }; return/return/~a key's file for a drag that is over
+drag: a picture dropped on the key's page is kept as a file~app/screens/d_drops.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_none() \&\& !s.hiding) }/ }/~a picture dropped where one is chosen
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"
@@ -408,7 +471,11 @@ one() {
         cp "$ws/$file" "$to/keep$k"
         sed "$how" "$to/keep$k" > "$ws/$file"
         if cmp -s "$to/keep$k" "$ws/$file"; then echo "NOT BROKEN  $what"; continue; fi
-        out=$(cd "$ws" && blood test app -k "$test" --skip-tag slow 2>&1)
+        # A test of the slow ones, `slow:` before its name: built for speed, a minute each.
+        case $test in slow:*) out=$(cd "$ws" && blood test app -k "${test#slow:}" --tag slow --release --timeout 300000 2>&1);;
+            *) out=$(cd "$ws" && blood test app -k "$test" --skip-tag slow 2>&1);; esac
+        # None of that name: nothing was tried.
+        echo "$out" | grep -q 'picked=0' && { echo "NO TEST  $what"; cp "$to/keep$k" "$ws/$file"; continue; }
         if echo "$out" | grep -qE 'refused=[1-9]'; then echo "DOES NOT BUILD  $what"; echo "$out" | grep rejected | head -2
         elif echo "$out" | grep -qE 'failed=[1-9]'; then echo "caught  $what"
         else echo "MISSED  $what"; fi

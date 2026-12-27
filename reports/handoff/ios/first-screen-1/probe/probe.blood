@@ -1,0 +1,41 @@
+namespace probe
+
+@derive(Copy, Eq)
+enum Msg { Tap }
+
+struct P { taps: u64 = 0 }
+struct Held { p: P, view: ui.ios.Surface<Msg> }
+
+fn draw(s: P, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box { w: .Fill, h: .Fill, style: v.style(ui.Style { bg: .Some(ui.Color.srgb(255u8, 255u8, 255u8, 1.0)), pad: ui.Insets.all(24.0) }), gap: 16.0 }) { v =>
+        v.text("title", "Blood on iOS", v.style(ui.Style { font: ui.Font { scale: 1.6 } }))
+        v.text("line", "Drawn by pkg/ui through BloodViewController", ui.StyleId.none())
+        v.text("count", "Taps: ${s.taps}", ui.StyleId.none())
+        v.button_box("tap", "Tap me", .Fixed(160.0), .Fixed(44.0), ui.StyleId.none(), .Tap)
+    }
+}
+
+fn on(mut s: P, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match m { .Tap => { s.taps = s.taps + 1 } }
+    c
+}
+
+@export("blood_ios_open") pub fn open(_snapshot: [u8]) -> u64 {
+    std.hot.box_new<Held>(Held { p: P {}, view: ui.ios.Surface.new<Msg>(256, .Light) })
+}
+
+@export("blood_ios_close") pub fn close(h: u64) -> bool { std.hot.box_drop<Held>(h); true }
+
+@export("blood_ios_snapshot") pub fn snapshot(_h: u64, mut _out: [u8]) -> u64 { 0 }
+
+@export("blood_ios_event")
+pub fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, _still: bool, _text: [u8]) -> u32 {
+    let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
+    provide { ui.WindowHost } {
+        std.hot.with_box_mut<Held, u32>(h, |mut d: Held| -> u32 {
+            ui.ios.route_with(mut d.view.window, mut d.p, ev, draw, on)
+            if kind == ui.engine.EV_TICK || kind == ui.engine.EV_RESIZE { d.view.frame_with(d.p, h, draw) }
+            d.view.requests(0, false)
+        })
+    }
+}

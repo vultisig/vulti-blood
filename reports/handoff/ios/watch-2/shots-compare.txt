@@ -1,0 +1,4 @@
+01-ask.png / 01-ask.png: differ: 338 pixels in 347,39..383,63 of 416x496
+02-ready.png / 02-ready.png: differ: 338 pixels in 347,39..383,63 of 416x496
+03-unlocked.png / 03-unlocked.png: differ: 978 pixels in 299,39..383,63 of 416x496
+04-code.png / 04-code.png: differ: 978 pixels in 299,39..383,63 of 416x496

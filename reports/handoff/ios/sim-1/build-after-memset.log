@@ -1,0 +1,15 @@
+gathered 181 files, 225 copies left out
+331 functions of the core, called as Blood; 172 wait for an object in use
+ok: built vulti_app -> SCRATCH/cloud/objects-sim/libapp.a
+ROOT/vulti-blood-ios/ios/ui_shell/main.m:52:29: warning: 'atomic' attribute on property 'window' does not match the property inherited from 'UIWindowSceneDelegate' [-Wproperty-attribute-mismatch]
+   52 | @property(strong) UIWindow *window;
+      |                             ^
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIWindowScene.h:85:51: note: property declared here
+   85 | @property (nullable, nonatomic, strong) UIWindow *window;
+      |                                                   ^
+1 warning generated.
+build: __getdirentries64 is in it (reports/ios/ui-plan.md)
+SCRATCH/cloud/Vulti Blood Screens.app: replacing existing signature
+made: SCRATCH/cloud/Vulti Blood Screens.app
+13663152 bytes, not stripped
+exit 0

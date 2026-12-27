@@ -128,6 +128,7 @@ enum { NSFileWriteUnknownError = 512 };
 + (instancetype)errorWithDomain:(NSErrorDomain)d code:(NSInteger)c userInfo:(nullable NSDictionary *)u;
 @end
 @interface NSNotification : NSObject
+@property(readonly) id object;
 @end
 @interface NSNotificationCenter : NSObject
 - (void)addObserver:(id)o selector:(SEL)s name:(nullable NSString *)n object:(nullable id)obj;

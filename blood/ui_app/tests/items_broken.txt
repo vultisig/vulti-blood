@@ -56,7 +56,7 @@ scan: any form is filled from any picture~app/screens/scan.blood~s/{ turn == s.i
 scan: what is typed is overwritten~app/screens/scan.blood~s/if s.fields\[SITE\].value.trim().is_empty() \&\& !code.issuer/if !code.issuer/~a setup code from a picture
 scan: only a small link is one~app/screens/scan.blood~s/t\[0..10\].lower() == "otpauth:\/\/"/t.starts_with("otpauth:\/\/")/~a setup code from a picture
 scan: the card's number stays hidden from its owner~app/screens/scan.blood~s/if s.fill_field("number", c.number) is .Some(at) { .* }$/ }/~a card's photo: its number
-scan: an open network keeps the old password~app/screens/scan.blood~s/            let _ = s.fill_field(k, v)$/            if !v.is_empty() { let _ = s.fill_field(k, v) }/~a Wi-Fi code
+scan: an open network keeps the old password~app/screens/scan.blood~s/for k in \["ssid", "password"\] {/for k in ["ssid"] {/~a Wi-Fi code
 scan: a picture scanned twice counts twice~app/screens/scan.blood~s/if !b.2.contains(got.0) { b.2.push(got.0) }/b.2.push(got.0)/~codes from pictures
 scan: the same code twice~app/screens/scan.blood~s/if same_code(c, f) { there = true }//~codes from pictures
 scan: the second question fails at once~app/jobs.blood~/if s.asks\[i\].job.is_some() { i += 1; continue }/d~a Wi-Fi code
@@ -130,7 +130,7 @@ asks: a login not shared is shown as passed on~app/core/code_asks.blood~s/if !al
 asks: closing declines nothing~app/screens/member_codes.blood~s/^        s.items.asks.decline(m.id, s.now, mut done)$//~the owner's sheet
 asks: a code given is not noted~app/screens/member_codes.blood~s/if s.open.there() { s.note(.*/if s.open.there() { }/~the owner's sheet
 asks: an open vault gives without a look at who gets it~app/screens/member_codes.blood~s/ \&\& ids.contains(e.id)//~the owner's sheet
-asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.clone())$//~a locked device: its half
+asks: a locked device sends its half to nobody~app/core/code_asks.blood~s/x.theirs = .Some(p.totp.twin())$//~a locked device: its half
 asks: the member's row shows no code~app/screens/way_in.blood~s/if f.owner_code { owner_code_row(s, mut v, f, c) }//~a locked device: its half
 asks: what is for our own devices goes to a member~app/core/auto.blood~s/((r.step == .Kept \&\& !elsewhere(r) \&\& (to == 0/((r.step == .Kept \&\& (to == 0/~a member's session
 asks: a locked device ends before the answer~app/core/auto.blood~s/if !app.holds_code_ask(s, r.codes) { bye(mut r); return }/{ bye(mut r); return }/~a member's session
@@ -185,3 +185,9 @@ rows: another row is carried while one is~app/screens/d_rowmenu.blood~s/if !s.it
 rows: a drag that never ended holds the next one~app/screens/d_rowmenu.blood~s/^                .Start | .Cancel => /                .Start => .None\n                .Cancel => /~a held file's row
 rows: a click on a file does nothing~app/screens/d_rowmenu.blood~s/^                .End => .*/                .End => .Some(Msg.Items { msg: .Row { msg: .End } })/~a file's row is opened by a click
 rows: a pull that comes back opens the file~app/screens/d_rowmenu.blood~s/if s.items.rows.carry.is_empty() .. !pulled(e) { msg.clone() }/if !pulled(e) { msg.clone() }/~a file's row is opened by a click
+opening: a use is a save after the save~app/saves.blood~s/for e in s.uses_to_share() { all.push(e.clone()) }//~opening and saving: the page is drawn
+reach: no Card in the + menu, which every test but this makes by a message~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.CARD \&\& k.kind != item.NOTE/~every row of cards
+reach: no Secret key in the locked home's + menu~app/screens/locked_forms.blood~s/k.kind != item.NOTE .. k.kind != item.CARD { kind_item/k.kind != item.NOTE \&\& k.kind != item.CARD \&\& k.kind != item.SECRET { kind_item/~every row of cards
+reach: an unused login has no Retire on the health page~app/screens/health.blood~/"retire", "Retire"/d~every row of cards
+opening: the vault from before a save is let go of at the next event~app/work.blood~s/ .. s.old_waits()//~opening and saving: the page is drawn
+reach: no Secret key in an open vault's + menu, as it was~app/screens/list.blood~s/if k.group == k.kind .. k.kind != item.NOTE/if k.group == k.kind \&\& k.kind != item.SECRET \&\& k.kind != item.NOTE/~every row of cards

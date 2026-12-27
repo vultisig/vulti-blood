@@ -1,0 +1,18 @@
+       1  at 236990938 started, org.vulti.blood.second, Test Mac Swift, limit 150.0 s
+2026-12-27 19:27:51.260 Vulti Blood[52205:74846650] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to TMPDIR
+RESULT	0	launch: window on the screen (window server)	139.45
+[vulti] 15:27:51.343 auto browser ready
+[vulti] 15:27:51.345 tailcat: server did not start (tailcat status 5: fetching DERPMap for region -1: Get "http://127.0.0.1:9/none": dial tcp 127.0.0.1:9: connect: connection refused)
+     170  ok   wait locked  46 ms    [locked]
+     718  ok   axout AXEnhancedUserInterface  548 ms  trusted true, set -25208, windows 0 1, 22 elements  [locked]
+     788  ok   drop picture.png  70 ms    [working]
+     979  ok   wait emergencyopen  191 ms    [emergencyopen]
+[vulti] 15:27:52.575 auto: not one of this device's hosts
+[vulti] 15:27:52.575 auto: locked: connection dropped: closed
+    1385  ok   sleep 0.4  406 ms    [emergencyopen]
+    1493  ok   type Vault name  107 ms  14 characters, the field holds 14  [emergencyopen]
+    1655  ok   press Open  162 ms  AXButton Open  [failed]
+    1655  ok   wait failed  0 ms  failed screen: This key no longer opens the vault  [failed]
+    1655  ok   state   0 ms  screen failed, hasMain true, noVault false, entries 0, linked -, error -, checkError -, identity ok, oneDevice false, two false  [failed]
+    1655  DONE
+exit 0

@@ -1,0 +1,8 @@
+// The services by hand, for the tests in checks/linux: each line of the program's words is one call, its answer one line.
+Package {
+    name: "linux_probe"
+    entry: "linux_probe.main"
+    caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random]
+    deps: [Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }, Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio], allow_ffi: true }]
+    ffi: Ffi { symbols: ["poll"] }
+}

@@ -26,8 +26,8 @@ fn draw_home(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     lattice(s, mut v, c)
     let gets = s.gets()
     if gets && !s.fields[GET].value.is_empty() { draw_get(s, mut v, true, c); return }
-    // As high as the window, and where that is too little it scrolls.
-    let high = v.vp().h
+    // As high as the window under the lines that stand over every screen (`fit_height`), and where that is too little it scrolls.
+    let high = s.h
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { min_h: high, gap: 20.0, align: .Center, pad: ui.Insets { left: 16.0, top: 44.0, right: 16.0, bottom: 24.0 } }) { mut v =>
         v.col("brand", ui.Box { gap: 10.0, align: .Center }) { mut v =>
             app.look.symbol(mut v, "mark", "lock.shield.fill", 52.0, c.primary)
@@ -107,7 +107,7 @@ fn plus(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 /// Get in use: all but the field steps aside (`usingGet`).
 fn draw_get(s: App, mut v: ui.View<Msg>, _on: bool, c: app.look.Ink) {
     // In the same boxes as on the home screen: the field is the same one, and keeps the cursor when it moves up.
-    let high = v.vp().h
+    let high = s.h
     v.scroll("page", ui.Box { w: .Fill, h: .Fill }) { mut v => v.col("mid", ui.Box { h: .Fixed { pt: high }, gap: 16.0, align: .Center, pad: ui.Insets { left: 16.0, top: 72.0, right: 16.0, bottom: 24.0 } }) { mut v =>
         get_field(s, mut v, c)
         if s.got is .Some(all) {
@@ -376,6 +376,7 @@ fn draw_big(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
         v.on_click(.Big { on: false })
         v.describe_dialog()
+        v.describe_name(s.t(if s.screen == .EmergencyPicture { "Your picture key" } else { "Vulti code" }))
     }
 }
 
@@ -388,6 +389,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, c)
         // A tap gesture in the Swift: for the mouse and a screen reader, and no stop of Tab.
         v.on_click(.Big { on: true })
+        key_drags(s, mut v)
         v.no_tab_stop()
         v.describe_help(s.t("Shows it full screen"))
         app.look.warning(mut v, "warn", s.t(if setup { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." } else { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." }), c)

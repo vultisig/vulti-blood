@@ -30,7 +30,7 @@ fn secret(n: u8) -> str needs { std.sys.Random } {
 }
 fn bytes(n: u8) -> std.bytes.Bytes needs { std.sys.Random } { let s = secret(n); let b = std.bytes.Bytes.with_capacity(LONG); b.push_str(s); std.text.zeroize(mut s); b }
 
-/// How often each mark is in the memory this process can write to. None: it cannot be read here.
+/// How often each mark is in the memory this process can write to, in UTF-8 or in UTF-16. None: it cannot be read here.
 fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
     let maps = try { std.sys.Fs.read("/proc/self/maps")? } catch { std.sys.IoError { .. } => return .None }
     let f = try { std.os.Libc.open("/proc/self/mem", 0, 0)? } catch { std.os.Errno { .. } => return .None }
@@ -46,18 +46,19 @@ fn left(cases: u64) -> Option<Vec<u64>> needs { std.os.Libc, std.sys.Fs } {
         let at = from
         while at < to {
             let n = try { std.os.Libc.pread(f, mut b[0..if to - at < room { to - at } else { room }], at.to_i64())? } catch { std.os.Errno { .. } => 0i64 }
-            if n <= 6 { break }
+            if n <= 11 { break }
             let got = n.to_u64()
-            for i in 0..got - 5 {
-                if b[i] != MARK[0] - OFF || b[i + 1] != MARK[1] - OFF { continue }
-                if b[i + 2] != MARK[2] - OFF || b[i + 3] != MARK[3] - OFF || b[i + 4] != MARK[4] - OFF { continue }
-                let which = b[i + 5].to_u64()
+            for i in 0..got - 10 {
+                if b[i] != MARK[0] - OFF { continue }
+                let w = if b[i + 1] == 0 { 2u64 } else { 1 }
+                if b[i + w] != MARK[1] - OFF || b[i + 2 * w] != MARK[2] - OFF || b[i + 3 * w] != MARK[3] - OFF || b[i + 4 * w] != MARK[4] - OFF { continue }
+                let which = b[i + 5 * w].to_u64()
                 // The search comes by its own block too.
                 b[i] = 0
                 if which >= 65 && which - 65 < cases { count[which - 65] += 1 }
             }
             // A mark across two reads is in the second.
-            at += if at + got >= to { got } else { got - 6 }
+            at += if at + got >= to { got } else { got - 10 }
         }
     }
     // (The descriptor goes with the process.)
@@ -84,10 +85,11 @@ fn file(n: u8) -> vault.entry.FileRef needs { std.sys.Random } { vault.entry.Fil
 
 /// The names of the cases, in the order of their marks. The first two are of the test itself: one that is never wiped has
 /// to be found, and one that is made and wiped in place must not be.
-const CASES: [str; 35] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
+const CASES: [str; 42] = ["found when it is there", "made here", "Put.Add", "Put.Edit", "Put.Code", "Look", "End.Password", "End.Code", "Found", "Seen's logins", "Seen's found",
     "the vault for an agent", "a login's code for an agent", "a panel's fields", "a dropped event", "a landed event", "an entry", "the open vault", "a waiting save", "Want.Save", "Want.Edit",
     "Want.AddCode", "Fill", "a file that was sealed", "a member's code", "a joined code", "a code told", "what sign-in found", "a passkey's key", "a locked save", "a row of the Inbox",
-    "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device"]
+    "a piece of a code", "a message of a link", "the codes the system lists", "a half left for another device", "an older note, opened",
+    "a login's password for an agent", "a page's fill from the tools", "cards for a page", "a note's title", "a note's pictures", "another app's export"]
 
 @inline(never) fn wiped(k: u8, files: std.sync.Shared<std.sync.Mutex<app.device.Files>>) needs { std.tasks.Tasks, app.device.Disk, key_shares.Vc, std.sys.Random } {
     match k {
@@ -135,7 +137,68 @@ const CASES: [str; 35] = ["found when it is there", "made here", "Put.Add", "Put
         31 => { let p = app.pieces.Piece { host: "", username: "", totp: totp(k), at: 0 }; p.wipe() }
         32 => { let s = secret(k); let m = app.link.In { fields: [("a", std.bytes.of_str(s))] }; std.text.zeroize(mut s); m.wipe() }
         34 => { let f = found(k); if f.totp is .Some(t) { let half = t.clone(); half.piece = 1; if std.mem.replace(mut f.totp, .Some(move half)) is .Some(o) { let x = o; std.text.zeroize(mut x.secret) } }; let _ = provide { app.screens_tests.Full(files) } { app.fill.leave_piece(f, false, T0) }; f.wipe() }
+        35 => {
+            // Its first line is its title, which the list shows; what is under it is searched for.
+            let s = secret(k)
+            let notes = std.bytes.Bytes.with_capacity(8 + LONG)
+            notes.push_str("a line
+")
+            notes.push_str(s)
+            std.text.zeroize(mut s)
+            let old = notes.into_str_lossy()
+            let t = app.note_text.opening("a title that is longer than what lies in a text itself", old)
+            std.text.zeroize(mut old)
+            assert t.len() > LONG
+            std.text.zeroize(mut t)
+        }
         33 => { let e: Vec<vault.entry.Entry> = [entry(k), entry(k)]; let all = app.fill.code_logins(e); assert all.len() == 1; app.session.wipe_entries(mut e) }
+        36 => {
+            let l = app.agents.Lent { open: app.session.Open.none(), now: T0, unlock: 1, flags: std.Map.new() }
+            l.open.contents.entries = [entry(k)]
+            let b = l.answer(["password", "11", "0"])
+            assert b.len() > LONG
+            b.zeroize()
+            l.open.contents.wipe()
+        }
+        37 => {
+            let b = std.bytes.Bytes.with_capacity(8 * LONG)
+            for i in 0..6 { let s = if i < 3 { "r" } else { secret(k) }; app.agents.word(mut b, s); std.text.zeroize(mut s) }
+            let f = app.system.fill_of(b)
+            b.zeroize()
+            assert f.is_some()
+            if move f is .Some(x) { let y = move x; y.wipe() }
+        }
+        38 => {
+            let f = std.BTreeMap<str, str>.new()
+            f.insert("number", "4111"); f.insert("cvv", secret(k)); f.insert("expiry", secret(k)); f.insert("cardholder", secret(k))
+            let e = vault.entry.Entry { id: "11", item: .Some(vault.entry.Item { kind: item.CARD, title: "Visa", fields: move f, folder: "" }) }
+            let all: Vec<vault.entry.Entry> = []
+            all.push(move e)
+            let c = app.browser.cards_of(all, app.words.Words.english())
+            assert c.len() == 1
+            app.browser.wipe_cards(mut c)
+            app.session.wipe_entries(mut all)
+        }
+        39 => { let s = secret(k); let t = app.note_text.title(s); std.text.zeroize(mut t); std.text.zeroize(mut s) }
+        40 => { let s = secret(k); let n = app.note_text.pictures(s); assert n.is_empty(); std.text.zeroize(mut s) }
+        41 => {
+            // A login, a note and a code's key, each with the mark: read into rows, which are wiped, as the frame is by whoever has it.
+            let b = std.bytes.Bytes.with_capacity(8 * LONG)
+            mac.wire.put_text(mut b, "Passwords")
+            b.push_u32_le(1)
+            mac.wire.put_text(mut b, "Amber")
+            mac.wire.put_text(mut b, "https://amber.example")
+            b.push_u32_le(3)
+            let s = secret(k)
+            b.push_byte(1); mac.wire.put_text(mut b, "ada"); mac.wire.put_text(mut b, s)
+            b.push_byte(3); mac.wire.put_text(mut b, s)
+            b.push_byte(1); mac.wire.put_text(mut b, s); mac.wire.put_text(mut b, s)
+            std.text.zeroize(mut s)
+            let c = app.exchange.read(b)
+            b.zeroize()
+            assert c.is_some()
+            if move c is .Some(x) { let y = move x; assert y.rows.len() > 5 * LONG; y.wipe() }
+        }
         _ => ()
     }
 }

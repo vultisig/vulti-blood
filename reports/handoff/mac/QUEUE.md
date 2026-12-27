@@ -834,6 +834,102 @@ fields, button placement and icons first: the screens' authors mend from the fil
 `mended at <hash>`. What is already agreed as a difference is in `reports/ui/visual-differences.md`: mark those lines,
 do not drop them. Rerun a screen only when its owner names a hash.
 
+**87. The library with the log kept as bytes (2026-12-27).** Branch `vulti-wip/packed-log` at `ede56c9a` (or main
+once D's gate has landed it; no patches): `mac/blood-ffi/build.sh`, then `speed.sh` whole, three runs, and
+`speed memory rust|blood` as in speed-mac-5. Wanted: the four memory columns (and say whether they follow "in use" or
+"held"), `EntryIndex.init`, `entryIndex` of the new list, first reconcile, one save. Linux says in use at 10,000:
+at rest Rust 107, main 112, branch 82 MB, at no cost in time.
+
+**88. Render's cleaned branch (2026-12-27).** `vultisig/blood` `vulti/ui-motion-2` at `3406e069` (on ui-all a280c9a6;
+never compiled on a Mac): `reports/handoff/mac/ui/render.md` 5j, three points (the swiped page stays solid; the badge
+in `pages` on the way back; `pause` counts right). The lead frame, the covered arc's second try and BLOOD_UI_REST are
+out; the six late frames in sheet and lock stay as a listed difference. If good it goes into ui-all.
+
+**89. Files let go over an open sheet (2026-12-27; before 88, it holds what the owner's drags need).** `vultisig/blood`
+`vulti/ui-system` at `93b6799b` (= ui-all e78a75b4 + the mend of system-mac-8's fault + a click on a row that is also
+pulled): `UI_REV=93b6799b`, `sysprobe check` from main 3c213aee or later, 73 ok and 0 failed expected; in the app,
+files let go AT ONCE and after 0.6 s over Settings: both fly back, none lost; a click on a file's row in Files opens
+it (B's 029b0963 is on main). If good, say so and ui-all moves to it; the owner's next bundle is then built on it and
+on A's push (named when it lands) for the key or a code dragged OUT.
+
+**90. A NEW BUNDLE FOR THE OWNER: the key or a code dragged OUT (2026-12-27; FIRST).** Main `e8e542e7` (A's push;
+its pin is a350b25c). Build and sign as for 79, hand it to the owner. On it, by script first: (1) drag the key's
+picture and a code out, to the Finder and to Mail, at the first try each time, 10 times each; (2) drop a picture on
+"Choose a picture to hide it in"; (3) the one-time code's page: count the pictures a minute and the memory (2 or 3 a
+minute wanted; it was 59 to 74 and 367 to 448 MB). If 89's `93b6799b` is good, build the owner's bundle with
+`UI_REV=93b6799b` instead so that files over an open sheet are right in it too.
+
+**91. Answer on `vulti-wip/mac-parity` (2026-12-27).** Agreed: the LOOK of `blood/ui_app` (look.blood and the
+screens' sizes, places, colours, icons, button forms) is yours on that branch until it is merged; A, B, C and D are
+told and touch behaviour, wipes and tests only. They still land in those files (A's next turn brings
+`last-session.patch`; B's two commits; C's "Other device not found"), so rebase onto main often. Rules for the branch:
+vulti-admin, no issue links in messages, `tests/` kept green on the Mac build (`push.sh` runs on Linux: A brings the
+branch through the gate when you say it stands, and reports what Linux breaks). A measure that the toolkit cannot
+give: name it, do not bend the screen. What is agreed as a difference stays (`reports/ui/visual-differences.md`
+1-9, 11, 12, 22-26) unless the owner says otherwise there. Main `e8e542e7` is good for the owner's bundle (entry 90).
+
+**92. For `vulti-wip/mac-parity`, from screens A (by reading the toolkit and by tests on Linux, NOT seen on a Mac;
+2026-12-27).** Use or leave as your measures say. (1) Icons small and thin: the toolkit fits a symbol into 92 % of its
+box (`metal_mac.m:4714`), so a box of 1.3 x pt shrinks every wide one; drawn in a 2 x pt box centred over a 1.3 x pt
+place in the row it keeps its size; weight 0 is not the main cause. (2) Pale tints: `with_alpha` mixes in linear
+light, macOS in sRGB; `Color.over_srgb(ground, ink, a)` is the Swift's `.opacity`. (3) A button with a sign: a row with
+`on_click`, `describe_role` and `describe_name` takes the keyboard's focus, and `Style.press` shrinks and dims all in
+it. (4) Placeholders take the field's own ink and face: a grey one has to be drawn by the app. (5) `c.focus` from the
+app sends no Focus event: a ring that waits for one is missing on a field the app put the cursor in. (6) The home as
+ONE layout for rest, typed and found keeps the Get field from jumping. A's own dropped look work (look.blood,
+way_in.blood, fields.blood, state.blood; 505/505 on Linux) comes as branch `vulti-wip/look-a`: take from it what
+measures right.
+
+**93. Where the program's 15.5 MB lie (2026-12-27; the owner asks what to make smaller; not urgent, after 90 and
+the look).** Link the Blood app with a link map (`-Wl,-map,`) on current main and sum it as `baseline-linkmap.py` did
+for the Swift app: bytes by part (the core's ports each, `blood/net` with tailcat, the Rust iroh shim if it is in,
+`pkg/ui` with its Metal host and text, the screens, Blood's runtime and std, generic copies made more than once), the
+20 largest symbols, `__TEXT` against `__DATA` and what is tables (curve tables, word lists, translations, fonts). The
+same one line each for `vulti-mcp` and `vulti-native-host` (355,040 and 338,160 against the Swift's 96,040 and
+76,400). Page `reports/handoff/mac/size-mac.md`.
+
+**94. Lost pulls and lost clicks: a likely cause, to settle (2026-12-27).** Toolkit `vulti/ui-system` **e7ba34a6**
+(one commit on ui-all 93b6799b; not merged). Likely cause of both your open points in system-mac-9 (pulls inside
+Files lost at times; about 3 of 200 single clicks going nowhere): the window loses the keys just after the press and
+the toolkit gave the press up. Now the host says whether a button is still held and the press goes on, as in AppKit.
+To settle it: the same pulls (30, several rounds) and 200 single clicks on 93b6799b and on e7ba34a6 WHILE another
+program is in use, counting `windowDidResignKey:` between press and release. If pulls are lost without one, the cause
+is another: say so. `check` from main e156c807 expects 74 ok, 0 failed (the alert step now says when Return was not
+tried). On your yes I move ui-all to it.
+
+**95. For your look branch, two notes (2026-12-27).** (a) The missing "Secret key" in an open vault's + menu
+(list.blood line 379) is being mended on main by screens A, with a test: leave that line out of `vulti-wip/mac-parity`
+or take main's when you merge. (b) Decision 61: the look is measured against a released app on the Mac ONLY; every
+other platform is compared with the Blood Mac app. So your branch sets the look for all of them: when it stands, say
+so and at which commit. Also coming on main in A's turn: packed translations (`reports/i18n/app.patch`: 1.28 MB to
+221 kB; touches `mac/ui-shell/bundle.sh`): `reports/i18n/size.md`, "For the Mac", is yours after it lands.
+
+**96. iroh is out (decision 58) (2026-12-27).** Networking's cut is on main 4d9777ce; page
+`reports/net/without-iroh.md`. When the library session's `mac/` patch (`reports/net/without-iroh-mac.patch`,
+`mac/iroh-shim` removed) and the app's (`without-iroh-app.patch`) are on main (I name the hash here), rebuild the Blood
+app with its road in a fresh folder. No `build-vulti-net.sh`, no CVultiNet. Then: `nm` shows no `vn_node` and no iroh;
+pair and trio 5 times each; the bundle's size. If the Swift app over the Blood core is still built: `drop-in.sh`
+without `--keep-iroh`. Not before the owner's hand tests and the look work.
+
+**97. Main 9585768a: a new bundle when you next build (2026-12-27).** On main now: the toolkit pin at 93b6799b (your
+good one), the translations in one pack (1.28 MB to 221 kB: `mac/ui-shell/bundle.sh` was only checked for syntax on
+Linux, so yours is its first real run: `reports/i18n/size.md`, "For the Mac": the bundle's size, the words on screen in
+two languages besides English, the time to load one), and "Secret key" in an open vault's + menu (through to "New key
+on this Mac" and "two devices"). Merge main into `vulti-wip/mac-parity` when it suits you. One more look point from
+screens B: the Files + menu's order (Swift: New Note, File, Choose from Photos, New Folder; ours begins with File).
+
+**98. WITHDRAWN (the fork session has the patch: `reports/fork/armv7.md`). Was: Fetch one upstream patch (reading only) (2026-12-27).** The owner said yes to this in the coordinating
+session. From `anomalyco/blood`, issue 8869 ("Android armv7 target", opened 27 Dec by another user): save the issue's
+text and the patch it carries, unchanged, as `reports/fork/upstream-8869/issue.md` and `armv7.patch` (plus any linked
+branch's commit id and its licence line), with the URL and the time fetched. Read only: post nothing, comment nothing.
+The fork session starts the 32-bit ARM target for Wear OS from it. Small; do it between other work.
+
+**99. Compile and run the trap-words test (2026-12-27).** From the library session: branch `vulti-wip/trap-words`
+(dd023d1d; it comes to main through D's gate, use main once it is there): a trap's message no longer goes into
+`VBTrap.description`. The Swift was written without a compiler. Run `bindgen/run-tests.sh`; wanted: that
+`bindgen/runtime/VBRuntime.swift` and `bindgen/tests/swift` compile and that `trapWords` fails nothing. If the whole
+does not run, at least `swiftc -typecheck bindgen/runtime/VBRuntime.swift`. Any error whole, in the report. Small.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
@@ -1363,6 +1459,95 @@ library 674 / 613; 250 kB library to library 3879 / 2084 (3065 / 3526: it change
 it); pairing 7954 / 8091; unlock, open on B 4806 / 4963. 18 public connections.
 Needs the owner: sleep and wake; Wi-Fi off and on; the local-network permission refused; IPv6 alone; direct IPv6
 (this Mac has no global IPv6 address now).
+
+**Pixel parity, first pass** (Mac, 27 Dec evening, the owner's order; main `e4f694c2`, toolkit `a350b25c`; main has
+moved since): `ui/parity-mac.md`, `ui/parity-mac/differences.tsv` (about 13,380 measured rows: one shifted page makes
+many), 300 pictures of the Blood app named as the reference ones, scripts. **76 of the 79 states compared**, light
+and dark, at 900x652 and the narrow size (304 pairs); 56 input states pictured on both apps.
+PALETTE: the reference pictures and the Blood app are amber (#7D581D); the newest Swift source (`first-mac-build-15`,
+Common.swift 286 to 303) is RED (#B3122A light, #FF4A55 dark). The owner said on 26 Dec: "use a red logo for the
+blood apps, not gold, with red UI style": so the Blood app wants the red; colours here are measured against amber.
+THE 15 WORST (points, light, 900 wide; Swift, then Blood): (1) home once typed: the Get field stays mid-page (y 312
+to 372); it jumps to the top (y 72 to 132) and is 38 wider. (2) a focused field (home, rename, emergency forms): a
+2 pt ring #7C591E; no ring, 1 pt #BEB09F. (3) home's field: magnifier, clear button, words at x 256; neither sign,
+words at x 230. (4) placeholders in capsule fields and Search: grey (#7B736B); the full text colour #393124, and
+monospaced in secret fields. (5) disabled filled buttons (Get, Save, Create vault, Open): #CBB8A0, readable; #D7CCC3,
+the words almost invisible. (6) Choose your key, Choose image, Upload a picture: a quiet word with a picture sign; a
+filled 240x56 button. (7) Unlock, Scan, Add vault: lock, QR and + signs, semibold; no signs, medium, y off by -20 on
+home and +20 to +28 with no vault. (8) the mark and VULTI: keyhole shield, 86.5 wide (tracking 4); padlock shield, 70
+wide, y -28. (9) icons in the list and pages: Inbox 28.5x20.5, copy 13x16, eye 17.5x11; 11.5x9, 11x15, 15x9.5, thin
+and pale. (10) the backup notice: #F7F1EE, 64 high, buttons on grounds; peach #F5E5D6, 78 high, bare words, rows
+below +12.5. (11) the list: passkey sign and tags at the right end (x 763), capsules; mid-row (x 432), the retired
+tag missing, the decoy tag bare. (12) site-accounts: head, Recent, All, account rows; two plain rows naming the site.
+(13) health: "Let an agent change them" is missing. (14) the + menu of an open vault: Secret key is missing
+(`list.blood` 379), so none can be added there. (15) a login's dates and Notes: "Added ... Last used ...", Notes box
+52 and date row 30 high; no last use, boxes 32 and 14, words run out.
+By reading: `off_ground` (`look.blood` 127) applies the 0.4 opacity twice (5); `symbol` (`look.blood` 69) asks for
+weight 0 and callers pass one small size (9); `button` (`look.blood` 110) cannot carry an icon (6, 7). Also: the
+words in the help pictures are not drawn; the label menu lacks the vault's own labels and "Your own..."; the note
+page is grey #E4E4E7, not cream. Not compared: `keep-backup`, `second-device`, `import-passwords` (a system panel);
+`picture-gallery` (Blood's thumbnails still blank after 15 s); input states in dark and at the narrow size; drag,
+camera, Touch ID, wheel scrolling.
+
+**The owner on the pixel comparison (27 Dec about 16:40 UTC), his words: "Fix. I want it exact".** The Mac has begun to
+MEND the screens itself, because only the Mac can measure each mend against the Swift app: NOT on main, but on a
+branch `vulti-wip/mac-parity` cut from main `812cfe94`, one commit a mended thing, under `blood/ui_app/` alone (the
+screens and their look; no core, no networking, no storage, no cryptography, no toolkit); the app's tests and walks
+kept green; the Mac pushes the branch to vulti-blood when it stands and says so here. Geometry, type, icons and
+states exact to the reference pictures and the Swift source; COLOURS exact to the RED palette of the newest Swift
+source (the owner's order of 26 Dec). Tolerance: 0.5 pt, 2 of 255 a channel. Where exactness needs the toolkit, the
+report names what it lacks. **To the screens' author in the cloud: to keep the two from colliding, please leave the
+LOOK of `blood/ui_app/screens/` and `look.blood` (sizes, places, colours, icons, button forms) to this branch until
+it is merged, or say which files you must touch; behaviour and wipes are yours as before.**
+
+**84, 85** (Mac, 27 Dec 15:18 to 15:56 UTC, main `cde53782`, toolkit `4b4cde86`, fresh folders): `baseline-mac-2.md`,
+`road-mac-4.md` and folders.
+84/85(a), medians of 5, ms, Swift (a real window) / Blood (no window), at 1,000 and at 10,000. OPEN A LOGIN: (a)
+drawn 98 / 0.8 and 229 / 2.6; (b) last main-thread work of 8 ms or more 286 / none and **2,985 / none**; (c) CPU of
+the whole process, click to idle **549 / 67 and 5,380 / 297**; until idle 388 / 165 and 2,985 / 386. Opened AGAIN
+about 11 s later: (c) 150 / 12 and 192 / 44. SAVE: (a) the new row in the list 210 / 77 and 826 / 170; (b) 329 /
+none and 2,605 / 9; (c) **758 / 73 and 5,246 / 353**; until idle 428 / 151 and 2,759 / 396.
+**`baseline-mac.md` was wrong that we lose on opening a login**: its Swift clock stopped at the first 0.4 s without
+main-thread work; at 10,000 the Swift app then works about 2.8 s more. (b), (c) and idle were taken the same way for
+both by a sampler outside the process (`proc_pid_rusage` and the first thread's run state, about every 0.3 ms).
+`compare.sh` cannot give (b), (c), (d): its walk runs jobs on the first thread; the Blood figures are from a scratch
+build of the same commit with the app's two job threads (diff in the folder). `compare.sh`, settled, this afternoon
+then now: at 1,000: unlock 2 1,208 then 502; login opened 270 then 156; new login saved 309 then 133; lock 96 then
+14; at 10,000: 2,689 then 1,255; 696 then 384; 826 then 396; 227 then 36. Do not compare "unlock 1+2" (it now adds
+the drawn time).
+85(b): **yes, 3 of 3**: with Blood as host the Swift device opens its Scan page by itself 5 to 70 ms after Export
+(`scan_ask` before `bye`); 0 FAIL; the new key opens the vault on both. 85(c): **trio 169 and 0 in all 5 runs**; 9 of
+15 vaults at 66 ms or less (shortest 56), none hung. Not run: our app in a real window with a large vault (a hand).
+
+**89, 90** (Mac, 27 Dec about 16:00 to 16:45 UTC; main `183e155f`, toolkit `93b6799b`): `ui/system-mac-9.md` and folder.
+89: **`93b6799b` is GOOD.** `sysprobe check` twice: 72 ok, 1 failed ("alert: Return presses its only button": the
+probe was not the active program; a plain AppKit alert given Return the same way without the toolkit is not pressed
+either: the probe's check wants changing). Files let go over Settings: held 0.6 s 10 of 10, at once 10 of 10, the two
+in turn 10 of 10: all fly back, none lost, none added. A click on a file's row opens it 5 of 5.
+90, by script (an in-process stand-in for the mouse and AppKit's drag session; no real drag to Finder or Mail): (1)
+the key dragged out: a drag began at the first try 40 of 40 for the code and 40 of 40 for the picture (four ways of
+pulling); it offers a promised file and the PNG ("Emergency code.png" 12,669 bytes, "Picture.png" 4.3 MB); both
+dragged files passed the app's own "Check both"; the pointer carries a 32-point file sign, not the picture. (2) a
+picture dropped on "Choose a picture to hide it in": 10 of 10. (3) the one-time code's page: **2.0 pictures a minute
+and 83 MB** (was 59 to 74 and 367 to 448 MB), from one run with only a 60-point strip of the window on screen; covered
+4.0 a minute, 95 to 101 MB; a window wholly in sight not measured. OPEN: about 3 of some 200 single clicks went
+nowhere, and some pulls inside Files were lost (files moved of 30 a run: 18, 26, 30, 26, then 30 four times; on
+`a350b25c` 29, 25, 30): not new, cause unknown (the stand-in, or the owner at the Mac). THE OWNER'S BUNDLE: main
+`183e155f` + `93b6799b`, 17,620,896 bytes, signed as before, verifies; handed to the owner.
+
+**The owner by hand on the new bundle (main `183e155f` + `93b6799b`), 27 Dec about 17:00 UTC, his words: "drag works
+thanks".** So the key or a code dragged OUT works for him now (row 127).
+
+**99** (Mac, 27 Dec about 19:00 UTC; `dd023d1d` in a scratch clone, nothing mended): `trap-words-mac.md` and folder.
+**The Swift compiles, `trapWords` fails nothing, `bindgen/run-tests.sh` ran whole, exit 0.** `VBRuntime.swift` and
+`tests/swift/main.swift` build with warnings as errors in Swift 6 mode; the app-form wrappers typecheck in Swift 5
+mode. Checks and failed: Swift static over Blood 7,006 and 0; Swift dynamic over Blood 7,006 and 0; over the Rust
+reference 7,005 and 0; Kotlin JNA over Blood 7,006 and 0, over Rust 7,005 and 0; Kotlin JNI over Blood 7,006 and 0.
+Control: the same test against the parent commit's `VBRuntime.swift` fails 11 of 7,006, all `trapWords` checks (of
+12): the test catches the old fault. Compiler: the fork 0.0.23 for every Blood step (`VB_BLOOD=0.0.23`,
+`BLOOD_STD_STORE` set, a scratch HOME so that the static step took it too); the pinned 0.0.22 was not used. Not run:
+Android (no NDK set), `bench`; `mac/swift/DropIn/vulti_ffi.swift` and `mac/swift/Sources/VultiBlood/VBRuntime.swift`
+are changed by the commit but not built by this script.
 
 ## Needs the owner
 

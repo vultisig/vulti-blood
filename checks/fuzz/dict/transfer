@@ -1,0 +1,8 @@
+"otpauth-migration://offline?data="
+"%2B"
+"\x0a"
+"\x10\x01"
+"\x18"
+"\x20"
+"\x28"
+"hotp"

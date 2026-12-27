@@ -1,0 +1,11 @@
+/// EXPERIMENT (reports/net/iroh/stage-1.md): the way to one iroh relay, TLS and all, without a socket. Unaudited, not shipped.
+Package {
+    name: "iroh_link"
+    // Asked for by `tls`, for the system's roots. Nothing here opens a file.
+    caps: [.Fs]
+    deps: [
+        Dep { name: "iroh_relay", source: .Path { path: "../relay" }, caps: [] }
+        Dep { name: "secure", source: .Path { path: "../../secure" }, caps: [.Fs] }
+        Dep { name: "tls", source: .Path { path: "../../tls" }, caps: [.Fs] }
+    ]
+}

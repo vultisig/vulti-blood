@@ -407,7 +407,14 @@ test "Replace device with the emergency key: read on the check, another vault's 
         let code = app.call.text(1024, |mut out| mac.emergency.vb_mac_seal_emergency_key(a.w.s.setup_key, phrase, NAME, mut out))?
         for _ in 0..1 { assert a.w.press("Saved on my other device") == "" && b.w.press("Saved on my other device") == "" }
         a.turn(wire)
-        a.w.send(.Sharing { msg: .Replace { id: 2 } })
+        // Settings asks for a device that has not synced for a month, with both answers under it.
+        a.w.s.open.contents.devices = [app.session.Seen { id: 2, name: "Phone B", synced_at: a.w.s.now - 31 * 86400, watermark: 0 }]
+        assert a.w.press("Settings") == "" && has(a.seen(), "AXStaticText Phone B hasn't synced in a month. Still have it?")
+        assert a.w.press("I still have it") == ""
+        a.turn(wire)
+        assert a.w.s.sharing.lost_kept.len() == 1 && !a.seen().contains("Still have it?") && a.w.s.sheet == .None
+        a.w.s.sharing.lost_kept = []
+        assert a.w.press("Replace device") == ""
         let x = a.seen()
         assert a.w.s.open.there() && has(x, "AXHeading Replace Phone B with your emergency key") && has(x, "AXStaticText Scan its QR, or choose or drop its picture")
         assert app.setup_screens_tests.say(app.layout.everywhere(mut a.w))

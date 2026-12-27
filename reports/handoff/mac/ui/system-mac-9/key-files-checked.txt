@@ -1,0 +1,35 @@
+# k5both: the dragged-out files used in the app's own check
+dk == both: first click on Check both
+dk Check your QR: there
+dk == again
+dk NOT FOUND Check both
+dk Check your QR: there
+dk drop slow at 320,380 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk == after the dragged-out code
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [289 2 61 12] software key
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [60 348 520 20] Check your QR code
+dk   AXStaticText [60 374 520 14] Enter its passphrase
+dk   AXTextField [168 425 296 34] Passphrase
+dk   AXButton [474 428 28 28] Show
+dk   AXButton [208 515 224 18] Check
+dk == then
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [289 2 61 12] software key
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [60 390 520 20] Check your picture key
+dk   AXStaticText [60 416 520 14] Choose or drop the picture you saved
+dk   AXButton [74 454 240 56] Choose image
+dk   AXButton [326 454 240 56] Scan
+dk drop slow at 320,380 on UiMetalView: entered yes yes yes yes yes yes yes yes yes yes yes yes yes, at the end yes, taken
+dk == after the dragged-out picture
+dk AXUnknown [0 0 640 760] 
+dk  AXStaticText [289 2 61 12] software key
+dk  AXScrollArea [0 16 640 744] 
+dk   AXHeading [60 331 520 20] Back up your vault
+dk   AXStaticText [60 357 520 28] Your keys open the vault but hold none of it. If this device is lost, only a backup brings your passwords back. Vulti can save one to a folder of yours after every change.
+dk   AXButton [200 413 240 56] Back up automatically…
+dk   AXButton [200 477 240 44] Save encrypted backup…
+dk   AXButton [200 529 240 44] Not now
+exit 0

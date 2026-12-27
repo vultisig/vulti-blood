@@ -1,0 +1,18 @@
+/// What all of these have in common: one question on a bus of its own. A connection costs a millisecond and is for one thread; whoever waits for a
+/// person holds none that another needs.
+namespace linux_shell.ask
+
+@derive(Copy, Eq) pub enum Which { Session, System }
+
+/// Where the buses are, and this login's number: read once from the environment, which only the first thread may ask.
+pub struct Buses { pub session: str = "", pub system: str = "", pub login: str = "" }
+pub fn buses() -> Buses needs { std.sys.Env } { Buses { session: dbus.bus.session_address(), system: dbus.bus.system_address(), login: std.sys.Env.var("XDG_SESSION_ID") ?? "" } }
+
+pub fn bus(at: Buses, w: Which) -> Option<dbus.bus.Bus> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    match move try dbus.bus.open(if w == .Session { at.session } else { at.system }) { .Ok(b) => .Some(move b), .Err(_) => .None }
+}
+/// A call with its place and name: `path`, "org.x.Interface.Member".
+pub fn to(name: str, path: str, member: str, move body: Vec<dbus.wire.Value>) -> dbus.wire.Message {
+    let dot = member.rfind(".") ?? 0
+    dbus.wire.Message { to: name.clone(), path: path.clone(), interface: member[0..dot].clone(), member: member[dot + 1..].clone(), body: move body }
+}

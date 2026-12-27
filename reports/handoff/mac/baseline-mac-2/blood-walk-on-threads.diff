@@ -1,0 +1,113 @@
+diff -ru w/app/core/device.blood wt/app/core/device.blood
+--- w/app/core/device.blood	2026-12-27 19:18:00
++++ wt/app/core/device.blood	2026-12-27 19:20:17
+@@ -136,7 +136,7 @@
+     fn clear();
+ }
+ 
+-pub service Now { fn seconds() -> u64; }
++pub service Now { fn seconds() -> u64; fn nanos() -> i64; }
+ 
+ // ------------------------------------------------------------- stand-ins
+ 
+@@ -348,12 +348,12 @@
+     fn clear() { std.sync.Shared.with_mutex<Paper, ()>(paper, |mut p: Paper| std.text.zeroize(mut p.text)) }
+ }
+ 
+-pub layer Fixed(at: u64): Now { fn seconds() -> u64 { at } }
++pub layer Fixed(at: u64): Now { fn seconds() -> u64 { at } fn nanos() -> i64 { 0 } }
+ /// The app's: what is copied goes by the window (`App.plain`, `copy_secret`), and what is dropped comes by the toolkit.
+ pub layer Nowhere: Board { fn copy(_text: str, _secret: bool) { } fn clear() { } }
+ pub layer Untouched: Panels { fn dropped() -> Option<Vec<u8>> { .None } }
+ 
+-pub layer Wall: Now needs { std.sys.Clock } { fn seconds() -> u64 { (std.sys.Clock.wall().ns / 1000000000).to_u64() } }
++pub layer Wall: Now needs { std.sys.Clock } { fn seconds() -> u64 { (std.sys.Clock.wall().ns / 1000000000).to_u64() } fn nanos() -> i64 { std.sys.Clock.wall().ns } }
+ 
+ /// Images: what a drop, a file or the camera gives. On the Mac: Core Image and ImageIO.
+ pub service Pictures {
+diff -ru w/app/main.blood wt/app/main.blood
+--- w/app/main.blood	2026-12-27 19:18:00
++++ wt/app/main.blood	2026-12-27 19:20:17
+@@ -50,6 +50,7 @@
+         app.system.seen_help(mut s)
+         let w = app.walk.Walk.new(move s, std.sys.Env.var("VULTI_XFER") ?? folder)
+         w.times = std.sys.Env.var("VULTI_TIMES").is_some()
++        w.beside = std.sys.Env.var("VULTI_BESIDE").is_some()
+         say("== $path")
+         // Each line as it is done, with the time of day in ms behind it: for several programs at once, whose logs are read side by side.
+         if std.sys.Env.var("VULTI_STAMPS").is_some() {
+@@ -117,7 +118,26 @@
+     std.sync.Channel.release(move answers)
+     code
+ }
++fn walk_beside(folder: str, scripts: [str], bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.sys.Poll, std.Unsafe, std.os.Libc, ui.WindowHost, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
++    let jobs = std.sync.Channel.new<(u64, Job)>(0)
++    let answers = std.sync.Channel.new<(u64, Answer)>(0)
++    let code: u8 = 0
++    // None: too many files are open. Then it is asked again and again, as `App.waits` says.
+ 
++    scope {
++        // A job asks nothing of the system: that is the window's thread's (`App.ask`, `Host.now`).
++        let one = fork { provide { app.host.Quiet } { serve(jobs, answers, bell) } }
++        let two = fork { provide { app.host.Quiet } { serve(jobs, answers, bell) } }
++        code = provide { app.Threads(jobs, answers) } { walk(folder, scripts) }
++        std.sync.Channel.close(jobs)
++        std.tasks.Task.join_ok(move one)
++        std.tasks.Task.join_ok(move two)
++    }
++    std.sync.Channel.release(move jobs)
++    std.sync.Channel.release(move answers)
++    code
++}
++
+ /// The menu bar: the Mac's usual one, with no New (VultiMacApp.swift:52). The roles bring their keys.
+ /// Their titles: ours where a table has them, else the Mac's own (`app.system.standard`).
+ fn menus(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+@@ -284,7 +304,7 @@
+ }
+ 
+ fn go(walks: bool, folder: str, scripts: [str], given: u64, bell: Option<ui_shell.bell.Bell>) -> u8 needs { std.Unsafe, std.sys.Poll, app.device.Board, app.device.Disk, app.device.Keys, app.device.Now, app.device.Panels, app.device.Pictures, app.host.Host, app.link.Link, key_shares.Vc, picture.Libm, picture.Libmf, std.os.Libc, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Random, std.sys.Stdio, std.tasks.Tasks, ui.WindowHost } {
+-    if walks {
++    if walks && std.sys.Env.var("VULTI_BESIDE").is_some() { walk_beside(folder, scripts, bell) } else if walks {
+         let waiting = std.sync.Shared.new_mutex<Vec<(u64, Job)>>([])
+         defer std.sync.Shared.release_mutex<Vec<(u64, Job)>>(move waiting)
+         provide { app.Inline(waiting) } { walk(folder, scripts) }
+diff -ru w/app/walk.blood wt/app/walk.blood
+--- w/app/walk.blood	2026-12-27 19:18:00
++++ wt/app/walk.blood	2026-12-27 19:20:17
+@@ -27,6 +27,10 @@
+     least: i64 = 50
+     /// `time`: its command is drawn once, and what is left to do then waits.
+     once: bool = false
++    beside: bool = false
++    rows: u64 = 0
++    /// When a drawing first had another number of logins.
++    rows_at: i64 = 0
+     width: f32 = 1000.0
+     height: f32 = 700.0
+ }
+@@ -107,11 +111,14 @@
+ 
+ /// Draws, and does what the last turn asked for, until nothing is left to do.
+ pub fn Walk.settle(mut w: Walk) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+-    for _ in 0..16 {
++    for _ in 0..200 {
+         w.draw()
++        if w.s.open.contents.entries.len() != w.rows { w.rows = w.s.open.contents.entries.len(); w.rows_at = app.device.Now.nanos() }
+         if w.once { return }
+         if w.s.todo.is_empty() && !w.s.items.report_due && !w.s.quick_due() && !w.s.uses_due() && w.s.running.is_empty() && w.s.asks.is_empty() { return }
+         app.work(mut w.s)
++        // e84: the window waits for its bell; here the answer is looked for each 1 ms, and nothing is drawn meanwhile.
++        if w.beside { let v = w.s.version; while w.s.version == v && !w.s.running.is_empty() { std.tasks.sleep(std.time.Duration { ns: 1000000 }) catch { _ => return }; app.work(mut w.s) } }
+         w.forget_drawn()
+         // As the window does after it (`main.window`).
+         w.send(.Now { at: w.s.now })
+@@ -246,7 +253,7 @@
+         w.once = false
+         w.settle()
+         let to = std.sys.Clock.wall().ns
+-        return (ok, "$said\ntime\t${part(a, 1)}\t${(drawn - from) / 1000}\t${(to - from) / 1000}\t${from / 1000}\t${to / 1000}\n")
++        return (ok, "$said\ntime\t${part(a, 1)}\t${(drawn - from) / 1000}\t${(to - from) / 1000}\t${from / 1000}\t${to / 1000}\t${w.rows_at / 1000}\n")
+     }
+     w.settle()
+     w.run_line(raw)

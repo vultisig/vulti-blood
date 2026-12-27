@@ -1,0 +1,72 @@
+/// At rest nothing is drawn: a page whose code runs down is one picture, whatever second it is. The rest is macOS's, by its clock.
+namespace app.rest_tests
+
+/// The next refresh, as a turn of the window does it.
+fn frame(mut w: app.walk.Walk, mut sh: ui.Window, mut at: u64) {
+    at += 8333333
+    w.scene.now_ns = at
+    w.scene.invalidate()
+    let _ = w.scene.step_outline_with(w.s, mut sh, ui.OutlineText {}, app.draw)
+    if !sh.core.counts.unsent && sh.core.counts.beside_still() { sh.core.counts.beside += 1 }
+    sh.core.counts.unsent = false
+}
+
+/// All that the Mac's renderer tells one frame from another by, but where the letters lie.
+fn picture(sh: ui.Window) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let fb = sh.core.fb
+    for st in fb.strokes {
+        for v in std.simd.f32x4.to_array(st.ctrl) { out.push(v) }
+        for v in std.simd.f32x4.to_array(st.end_w) { out.push(v) }
+        for v in std.simd.f16x4.to_array(st.arc) { out.push(v.to_f32()) }
+        for v in std.simd.f16x4.to_array(st.ink) { out.push(v.to_f32()) }
+    }
+    for t in fb.runs {
+        for v in std.simd.f32x4.to_array(t.rect) { out.push(v) }
+        for v in t.rgba { out.push(v.to_f32()) }
+        out.push(t.byte_len.to_f32())
+    }
+    for n in [fb.quads.len(), fb.clips.len(), fb.icons.len()] { out.push(n.to_f32()) }
+    out
+}
+
+test "a page with a one-time code is one picture for as long as the code is the same" {
+    let k = app.core_tests.soft()?
+    let files = std.sync.Shared.new_mutex<app.device.Files>(app.device.Files.new())
+    defer std.sync.Shared.release_mutex<app.device.Files>(move files)
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System, app.device.Memory(files), app.device.Software(k) } {
+        let s = app.screens_tests.full(0)?
+        let id = ""
+        for e in mut s.open.contents.entries { if e.host == "amber.example" { id = e.id.clone(); e.totp = .Some(vault.entry.Totp { secret: "JBSWY3DPEHPK3PXP", issuer: "", account: "", digits: 6, period: 30, algorithm: .Sha1, piece: 0, alone: true, fixed: false }) } }
+        assert !id.is_empty()
+        s.now = 1766700001
+        let w = app.screens_tests.walk(move s)
+        let sh = ui.Window.headless(.Light)
+        sh.core.counts.takes = true
+        let at: u64 = 1000000000
+        w.send(.Open { id })
+        for _ in 0..80 { frame(mut w, mut sh, mut at) }
+        assert w.scene.slab.v.decl.countdowns.len() == 1 && sh.core.counts.out
+        let was = picture(sh)
+        for t in [1766700002u64, 1766700010, 1766700025, 1766700029] {
+            w.s.now = t
+            frame(mut w, mut sh, mut at)
+            assert sh.core.counts.out && picture(sh) == was
+        }
+        // The next code: other digits, and the ring goes on as it was.
+        w.s.now = 1766700031
+        frame(mut w, mut sh, mut at)
+        assert sh.core.counts.out && picture(sh).len() == was.len()
+        w.s.close()
+    }
+}
+
+test "what ends at another time than the clock's is drawn here" {
+    let k = app.core_tests.soft()?
+    provide { std.tasks.PoolTasks, std.sys.Host, key_shares.Os, key_shares.System } {
+        for (now, left, by_clock) in [(1766700001u64, 29u32, true), (1766700001, 28, false), (1766700000, 30, true)] {
+            assert app.look.by_clock(left, 30, now) == by_clock
+        }
+        assert !app.look.by_clock(3, 0, 1766700001)
+    }
+}

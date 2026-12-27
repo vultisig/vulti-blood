@@ -42,13 +42,13 @@ fn drop_code(mut c: Option<vault.entry.Totp>) { if move std.mem.replace(mut c, .
 /// `addCode`: on that login, in place of any code it had. Refused, the sheet stays with the code.
 fn link_to(mut s: App, id: str) {
     let .Some(i) = s.entry(id) else { return }
-    let e = s.open.contents.entries[i].clone()
+    let e = s.open.contents.entries[i].twin()
     defer app.session.wipe_entry(mut e)
     if e.deleted || e.file.is_some() || e.item.is_some() { return }
     let .Some(t) = s.items.link else { return }
     if std.mem.replace(mut e.totp, .Some(t.clone())) is .Some(old) { let x = old; std.text.zeroize(mut x.secret) }
     s.error = ""
-    s.change_one(e.clone(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
+    s.change_one(e.twin(), .Form { turn: s.items.scan_turn, id: id.clone(), opens: false })
 }
 
 /// "New login with this code": the login's form, with what the link says.

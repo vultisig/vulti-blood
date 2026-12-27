@@ -1,0 +1,8 @@
+s04          n=15 proc->gpu 304 [290..325] | cmd->gpu 427 [406..460] | premain 203 [193..214] | main->window 59 | open 1.3 | window->handed 34 | afterInstall proc->gpu 332
+O2           n=15 proc->gpu 302 [288..315] | cmd->gpu 415 [398..452] | premain 199 [193..210] | main->window 60 | open 1.2 | window->handed 33 | afterInstall proc->gpu 338
+Os           n=15 proc->gpu 306 [288..332] | cmd->gpu 429 [396..503] | premain 204 [194..224] | main->window 60 | open 1.2 | window->handed 34 | afterInstall proc->gpu 324
+early        n=15 proc->gpu 292 [280..376] | cmd->gpu 412 [384..490] | premain 196 [192..214] | main->window 55 | open 1.3 | window->handed 30 | afterInstall proc->gpu 356
+lazy         n=15 proc->gpu 291 [279..378] | cmd->gpu 403 [380..493] | premain 196 [192..202] | main->window 49 | open 1.3 | window->handed 35 | afterInstall proc->gpu 329
+comb         n=15 proc->gpu 288 [277..296] | cmd->gpu 401 [389..424] | premain 202 [194..210] | main->window 46 | open 1.2 | window->handed 30 | afterInstall proc->gpu 310
+nofs         n=15 proc->gpu 303 [286..311] | cmd->gpu 421 [392..449] | premain 204 [192..210] | main->window 58 | open 1.2 | window->handed 33 | afterInstall proc->gpu 327
+load (6.7470703125, 11.6591796875, 18.685546875)

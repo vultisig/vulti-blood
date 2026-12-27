@@ -1,0 +1,163 @@
+// A 3 x 3 convolution stepping one, by Winograd's way (F(4x4, 3x3), Lavin
+// and Gray 2015): sixteen output pixels from 36 products a channel where the
+// plain sum takes 144. The sums are made in another order, so the last bits
+// differ a little more from the original's than those of the plain way.
+namespace ocr.wino
+
+/// Points of a tile.
+const POINTS: u64 = 36
+const NR: u64 = 16
+
+/// Whether it is worth it: tiles are four rows high, and a panel of all
+/// channels has to stay in the nearest cache.
+pub fn fits(kh: u64, kw: u64, sh: u64, sw: u64, channels: u64, oh: u64) -> bool {
+    kh == 3 && kw == 3 && sh == 1 && sw == 1 && channels >= 16 && channels <= ocr.gemm.DEPTH && oh >= 4
+}
+
+/// The weights at the 36 points, each point's packed as [`ocr.gemm.run`]
+/// reads them.
+pub fn weights(w: [f32], rows: u64, channels: u64) -> Vec<f32> {
+    let g: [f64; 18] = [0.25, 0.0, 0.0, -1.0 / 6.0, -1.0 / 6.0, -1.0 / 6.0, -1.0 / 6.0, 1.0 / 6.0, -1.0 / 6.0,
+        1.0 / 24.0, 1.0 / 12.0, 1.0 / 6.0, 1.0 / 24.0, -1.0 / 12.0, 1.0 / 6.0, 0.0, 0.0, 1.0]
+    let all: Vec<f32> = std.Vec.filled(POINTS * rows * channels, 0.0)
+    for n in 0..rows * channels {
+        let k = w[n * 9..n * 9 + 9]
+        for a in 0..6 { for b in 0..6 {
+            let sum: f64 = 0.0
+            for i in 0..3 { for j in 0..3 { sum = sum + g[a * 3 + i] * k[i * 3 + j].to_f64() * g[b * 3 + j] } }
+            all[(a * 6 + b) * rows * channels + n] = sum.to_f32()
+        } }
+    }
+    let out: Vec<f32> = Vec.with_capacity(all.len())
+    for p in 0..POINTS { out.append_copy(ocr.gemm.pack_rows(all[p * rows * channels..(p + 1) * rows * channels], rows, channels)) }
+    out
+}
+
+/// Scratch for one band: the input at the points, the products there, and
+/// six rows before and after the first half of the way.
+pub struct Pads { v: Vec<f32>, m: Vec<f32>, l: Vec<f32>, t: Vec<f32> }
+
+pub fn Pads.new(rows: u64, channels: u64, ow: u64) -> Pads {
+    let panels = across(ow)
+    Pads {
+        v: std.Vec.filled(POINTS * panels * channels * NR, 0.0), m: std.Vec.filled(POINTS * rows * panels * NR, 0.0),
+        l: std.Vec.filled(6 * line(ow), 0.0), t: std.Vec.filled(6 * line(ow), 0.0)
+    }
+}
+
+pub fn Pads.wipe(mut p: Pads) {
+    std.mem.volatile_zero_slice(mut p.v)
+    std.mem.volatile_zero_slice(mut p.m)
+    std.mem.volatile_zero_slice(mut p.l)
+    std.mem.volatile_zero_slice(mut p.t)
+}
+
+/// Panels of sixteen tiles in a row.
+fn across(ow: u64) -> u64 { ((ow + 3) / 4 + NR - 1) / NR }
+
+/// A row with its edges, as far as the last tile reaches.
+fn line(ow: u64) -> u64 { across(ow) * NR * 4 + 8 }
+
+/// Output rows `y..y + high` (at most four) of every channel, into `c`,
+/// whose channels lie `ld` apart. `h` by `w` is the input's size, `top` and
+/// `left` its edges.
+pub fn band(u: [f32], rows: u64, channels: u64, x: [f32], h: u64, w: u64, top: u64, left: u64, y: u64, high: u64, ow: u64, mut b: Pads, mut c: [f32], ld: u64) {
+    let panels = across(ow)
+    let wide = line(ow)
+    for ch in 0..channels {
+        for r in 0..6 { edged(x[ch * h * w..(ch + 1) * h * w], h, w, top, left, y + r, mut b.l[r * wide..(r + 1) * wide]) }
+        down(b.l, wide, mut b.t)
+        for r in 0..6 { for p in 0..panels {
+            sideways(b.t[r * wide + p * 64..r * wide + p * 64 + 66], mut b.v[r * 6 * panels * channels * NR..(r + 1) * 6 * panels * channels * NR], panels * channels * NR, (p * channels + ch) * NR)
+        } }
+    }
+    for p in 0..POINTS {
+        ocr.gemm.run(u[p * rows * channels..(p + 1) * rows * channels], rows, channels, 0, channels,
+            b.v[p * panels * channels * NR..(p + 1) * panels * channels * NR], panels, NR, mut b.m[p * rows * panels * NR..(p + 1) * rows * panels * NR], panels * NR)
+    }
+    let tile: [f32; 256] = [0.0; 256]
+    for r in 0..rows { for p in 0..panels {
+        back(b.m, rows * panels * NR, (r * panels + p) * NR, mut tile)
+        let n = std.num.min(64, ow - p * 64)
+        for k in 0..high {
+            let at = r * ld + k * ow + p * 64
+            let _ = std.slice.copy_from(mut c[at..at + n], tile[k * 64..k * 64 + n])
+        }
+    } }
+    std.mem.volatile_zero_slice(mut tile)
+}
+
+/// Row `r` of a channel, counted with its edge of zeros.
+fn edged(x: [f32], h: u64, w: u64, top: u64, left: u64, r: u64, mut o: [f32]) {
+    std.slice.fill(mut o, 0.0)
+    if r < top || r - top >= h { return }
+    let n = std.num.min(w, o.len() - left)
+    let _ = std.slice.copy_from(mut o[left..left + n], x[(r - top) * w..(r - top) * w + n])
+}
+
+fn down(l: [f32], wide: u64, mut t: [f32]) {
+    let (a, b, c, d, e, f) = (l[0..wide], l[wide..2 * wide], l[2 * wide..3 * wide], l[3 * wide..4 * wide], l[4 * wide..5 * wide], l[5 * wide..6 * wide])
+    mix(a, c, e, 4.0, -5.0, mut t[0..wide])
+    four(b, c, d, e, -4.0, -4.0, 1.0, mut t[wide..2 * wide])
+    four(b, c, d, e, 4.0, -4.0, -1.0, mut t[2 * wide..3 * wide])
+    four(b, c, d, e, -2.0, -1.0, 2.0, mut t[3 * wide..4 * wide])
+    four(b, c, d, e, 2.0, -1.0, -2.0, mut t[4 * wide..5 * wide])
+    mix(b, d, f, 4.0, -5.0, mut t[5 * wide..6 * wide])
+}
+
+@inline
+fn mix(a: [f32], b: [f32], c: [f32], p: f32, q: f32, mut o: [f32]) {
+    let (a, b, c) = (a[..o.len()], b[..o.len()], c[..o.len()])
+    for i in 0..o.len() { o[i] = p * a[i] + q * b[i] + c[i] }
+}
+
+@inline
+fn four(a: [f32], b: [f32], c: [f32], d: [f32], p: f32, q: f32, r: f32, mut o: [f32]) {
+    let (a, b, c, d) = (a[..o.len()], b[..o.len()], c[..o.len()], d[..o.len()])
+    for i in 0..o.len() { o[i] = p * a[i] + q * b[i] + r * c[i] + d[i] }
+}
+
+/// The other half of the way in, for sixteen tiles of one row: their six
+/// points, `plane` apart.
+fn sideways(s: [f32], mut v: [f32], plane: u64, at: u64) {
+    let o: [f32; 96] = [0.0; 96]
+    for i in 0..16 {
+        let (a, b, c, d, e, f) = (s[4 * i], s[4 * i + 1], s[4 * i + 2], s[4 * i + 3], s[4 * i + 4], s[4 * i + 5])
+        o[i] = 4.0 * a - 5.0 * c + e
+        o[16 + i] = d + e - 4.0 * (b + c)
+        o[32 + i] = 4.0 * (b - c) - d + e
+        o[48 + i] = 2.0 * (d - b) - c + e
+        o[64 + i] = 2.0 * (b - d) - c + e
+        o[80 + i] = 4.0 * b - 5.0 * d + f
+    }
+    for j in 0..6 { let _ = std.slice.copy_from(mut v[j * plane + at..j * plane + at + 16], o[16 * j..16 * j + 16]) }
+}
+
+/// Sixteen tiles' products (36 points, `plane` apart) back to four rows of
+/// 64 pixels.
+fn back(m: [f32], plane: u64, at: u64, mut o: [f32; 256]) {
+    let t: [f32; 384] = [0.0; 384]
+    for j in 0..6 {
+        let q = j * plane + at
+        let r = 6 * plane
+        let (a, b, c, d, e, f) = (m[q..q + 16], m[q + r..q + r + 16], m[q + 2 * r..q + 2 * r + 16], m[q + 3 * r..q + 3 * r + 16], m[q + 4 * r..q + 4 * r + 16], m[q + 5 * r..q + 5 * r + 16])
+        for i in 0..16 {
+            let (sa, da, sb, db) = (b[i] + c[i], b[i] - c[i], d[i] + e[i], d[i] - e[i])
+            t[j * 16 + i] = a[i] + sa + sb
+            t[96 + j * 16 + i] = da + 2.0 * db
+            t[192 + j * 16 + i] = sa + 4.0 * sb
+            t[288 + j * 16 + i] = da + 8.0 * db + f[i]
+        }
+    }
+    for k in 0..4 {
+        let s = t[96 * k..96 * k + 96]
+        for i in 0..16 {
+            let (sa, da, sb, db) = (s[16 + i] + s[32 + i], s[16 + i] - s[32 + i], s[48 + i] + s[64 + i], s[48 + i] - s[64 + i])
+            o[k * 64 + 4 * i] = s[i] + sa + sb
+            o[k * 64 + 4 * i + 1] = da + 2.0 * db
+            o[k * 64 + 4 * i + 2] = sa + 4.0 * sb
+            o[k * 64 + 4 * i + 3] = da + 8.0 * db + s[80 + i]
+        }
+    }
+    std.mem.volatile_zero_slice(mut t)
+}

@@ -1,6 +1,6 @@
 // Settings (group D): the sections in the order of `SettingsView` (VaultViews.swift 1799 to 1942).
-// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" is there only in a build
-// with iroh in it, which this is not.
+// Sharing and the decoy's switch belong to other groups and are not here yet; "On trial" was iroh's
+// (reports/net/without-iroh.md).
 namespace app
 
 /// What Delete vault leaves (`SettingsView.keepsLine`).

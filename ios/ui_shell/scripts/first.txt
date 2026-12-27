@@ -1,0 +1,53 @@
+# From a fresh install to a saved login. A TEST vault: its name and passphrase are these.
+press Got it
+press Add vault
+press This computer, a picture key and a QR code. Use the code or the key each time you open the vault
+press Vault name
+type phone one
+press Vault name again
+type phone one
+press Create vault
+until Passphrase
+press Passphrase
+type test phrase nine lamps
+press Repeat passphrase
+type test phrase nine lamps
+press Make code
+until Next
+press Save to Files
+wait 500
+press Next
+picture
+until Check both
+press Save to Files
+wait 1500
+press Check both
+until Choose image
+choose Emergency code.png
+until Passphrase
+press Passphrase
+type test phrase nine lamps
+press Check
+until Check your picture key
+choose Picture.png
+until Back up your vault
+press Not now
+until Add a second device
+press Not now
+until Filling in browsers
+press Got it
+until Lock
+press Add
+press Login
+press Site
+type amber.example
+press Username
+type lamp
+press Password
+type tpw-one-two
+press Save
+until amber.example, lamp
+tree
+# The app goes to the background (run.sh brings another app to the front, and ours back): the vault is locked.
+out away
+until Unlock

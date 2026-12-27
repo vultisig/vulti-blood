@@ -1,0 +1,198 @@
+// Errors found and put right (Reed-Solomon), after ZXing 3.5.3: over 256
+// elements for QR codes, over 929 for PDF417.
+namespace zxing.gf
+
+/// Powers of a generator and back.
+pub struct Field { size: u32, exp: Vec<u32>, log: Vec<u32>, prime: bool }
+
+pub fn Field.qr() -> Field {
+    let exp: Vec<u32> = std.Vec.filled(256, 0)
+    let log: Vec<u32> = std.Vec.filled(256, 0)
+    let x: u32 = 1
+    for i in 0..256 { exp[i] = x; x = x * 2; if x >= 256 { x = (x ^ 0x11d) & 255 } }
+    for i in 0..255 { log[exp[i].to_u64()] = i.to_u32() }
+    Field { size: 256, exp, log, prime: false }
+}
+
+pub fn Field.pdf() -> Field {
+    let exp: Vec<u32> = std.Vec.filled(929, 0)
+    let log: Vec<u32> = std.Vec.filled(929, 0)
+    let x: u32 = 1
+    for i in 0..929 { exp[i] = x; x = x * 3 % 929 }
+    for i in 0..928 { log[exp[i].to_u64()] = i.to_u32() }
+    Field { size: 929, exp, log, prime: true }
+}
+
+@inline
+fn Field.add(f: Field, a: u32, b: u32) -> u32 { if f.prime { (a + b) % 929 } else { a ^ b } }
+@inline
+fn Field.sub(f: Field, a: u32, b: u32) -> u32 { if f.prime { (929 + a - b) % 929 } else { a ^ b } }
+@inline
+fn Field.mul(f: Field, a: u32, b: u32) -> u32 {
+    if a == 0 || b == 0 { 0 } else { f.exp[((f.log[a.to_u64()] + f.log[b.to_u64()]) % (f.size - 1)).to_u64()] }
+}
+fn Field.inverse(f: Field, a: u32) -> u32 fails { zxing.bits.No } {
+    if a == 0 { fail zxing.bits.No.Broken }
+    f.exp[(f.size - f.log[a.to_u64()] - 1).to_u64()]
+}
+
+// A polynomial: its coefficients, the highest power's first; no zero in
+// front but in zero itself.
+
+fn tidy(move p: Vec<u32>) -> Vec<u32> {
+    if p.len() < 2 || p[0] != 0 { return p }
+    let i: u64 = 1
+    while i < p.len() && p[i] == 0 { i = i + 1 }
+    if i == p.len() { [0] } else { p[i..].to_vec() }
+}
+
+fn degree(p: [u32]) -> u64 { p.len() - 1 }
+
+fn at(f: Field, p: [u32], x: u32) -> u32 {
+    if x == 0 { return p[p.len() - 1] }
+    let r = p[0]
+    for i in 1..p.len() { r = f.add(f.mul(x, r), p[i]) }
+    r
+}
+
+/// a - b, or for `more` a + b.
+fn joined(f: Field, a: [u32], b: [u32], more: bool) -> Vec<u32> {
+    let n = std.num.max(a.len(), b.len())
+    let o: Vec<u32> = std.Vec.filled(n, 0)
+    for i in 0..n {
+        let x = if i + a.len() >= n { a[i + a.len() - n] } else { 0 }
+        let y = if i + b.len() >= n { b[i + b.len() - n] } else { 0 }
+        o[i] = if more { f.add(x, y) } else { f.sub(x, y) }
+    }
+    tidy(move o)
+}
+
+fn times(f: Field, a: [u32], b: [u32]) -> Vec<u32> {
+    if a[0] == 0 || b[0] == 0 { return [0] }
+    let o: Vec<u32> = std.Vec.filled(a.len() + b.len() - 1, 0)
+    for i in 0..a.len() { for j in 0..b.len() { o[i + j] = f.add(o[i + j], f.mul(a[i], b[j])) } }
+    tidy(move o)
+}
+
+/// Puts `got` right: `checks` of its values are check values. `missing` are
+/// places known to be wrong: ZXing does no more with them than run into an
+/// error when one lies too far from the end. How many were
+/// wrong; `Checksum` when too many are.
+pub fn mend(f: Field, mut got: [u32], checks: u64, missing: [u64]) -> u64 fails { zxing.bits.No } {
+    let n = got.len()
+    let s: Vec<u32> = std.Vec.filled(checks, 0)
+    let clean = true
+    // PDF417's points begin at the first power, QR's at the zeroth.
+    let base: u64 = if f.prime { 1 } else { 0 }
+    for i in 0..checks {
+        let v = at(f, got, f.exp[i + base])
+        s[checks - 1 - i] = v
+        if v != 0 { clean = false }
+    }
+    if clean { return 0 }
+    for e in missing { if n - 1 - e >= f.exp.len() { fail zxing.bits.No.Broken } }
+    let first: Vec<u32> = std.Vec.filled(checks + 1, 0)
+    first[0] = 1
+    let (sigma, omega) = euclid(f, move first, tidy(move s), checks)?
+    let places = roots(f, sigma)?
+    let sizes = sizes(f, omega, sigma, places)?
+    for i in 0..sizes.len() {
+        if places[i] == 0 { fail zxing.bits.No.Broken }
+        let back = f.log[places[i].to_u64()].to_u64()
+        if back + 1 > n { fail zxing.bits.No.Checksum }
+        got[n - 1 - back] = f.sub(got[n - 1 - back], sizes[i])
+    }
+    places.len()
+}
+
+fn euclid(f: Field, move a: Vec<u32>, move b: Vec<u32>, checks: u64) -> (Vec<u32>, Vec<u32>) fails { zxing.bits.No } {
+    let last = move a
+    let r = move b
+    let t_last: Vec<u32> = [0]
+    let t: Vec<u32> = [1]
+    while (if f.prime { degree(r) >= checks / 2 } else { 2 * degree(r) >= checks }) {
+        if r[0] == 0 { fail zxing.bits.No.Checksum }
+        let over = std.mem.replace(mut last, [])
+        last = std.mem.replace(mut r, move over)
+        let t_over = std.mem.replace(mut t_last, [])
+        t_last = std.mem.replace(mut t, move t_over)
+        // Now `r` and `t` hold the ones before last.
+        let q: Vec<u32> = std.Vec.filled(if r.len() >= last.len() { r.len() - last.len() + 1 } else { 1 }, 0)
+        let by = f.inverse(last[0])?
+        while r.len() >= last.len() && r[0] != 0 {
+            let far = r.len() - last.len()
+            let scale = f.mul(r[0], by)
+            let at = q.len() - 1 - far
+            q[at] = f.add(q[at], scale)
+            for i in 0..last.len() { r[i] = f.sub(r[i], f.mul(last[i], scale)) }
+            r = tidy(move r)
+        }
+        let step = times(f, tidy(move q), t_last)
+        // The other way about over 929, where minus is not plus.
+        t = if f.prime { joined(f, t, step, false) } else { joined(f, step, t, true) }
+        // ZXing throws an error of another kind here, for it holds it impossible.
+        if !f.prime && r.len() >= last.len() { fail zxing.bits.No.Broken }
+    }
+    let end = t[t.len() - 1]
+    if end == 0 { fail zxing.bits.No.Checksum }
+    let by = f.inverse(end)?
+    (times(f, t, [by]), times(f, r, [by]))
+}
+
+fn roots(f: Field, sigma: [u32]) -> Vec<u32> fails { zxing.bits.No } {
+    let n = degree(sigma)
+    if n == 1 && !f.prime { return [sigma[0]] }
+    let out: Vec<u32> = Vec.with_capacity(n)
+    let i: u32 = 1
+    while i < f.size && out.len() < n {
+        if at(f, sigma, i) == 0 { out.push(f.inverse(i)?) }
+        i = i + 1
+    }
+    if out.len() != n { fail zxing.bits.No.Checksum }
+    out
+}
+
+fn sizes(f: Field, omega: [u32], sigma: [u32], places: [u32]) -> Vec<u32> fails { zxing.bits.No } {
+    let out: Vec<u32> = Vec.with_capacity(places.len())
+    if f.prime {
+        let n = degree(sigma)
+        if n < 1 { return out }
+        let slope: Vec<u32> = std.Vec.filled(n, 0)
+        for i in 1..n + 1 { slope[n - i] = f.mul(i.to_u32(), sigma[sigma.len() - 1 - i]) }
+        let slope = tidy(move slope)
+        for p in places {
+            let x = f.inverse(p)?
+            let under = f.inverse(at(f, slope, x))?
+            out.push(f.mul(f.sub(0, at(f, omega, x)), under))
+        }
+        return out
+    }
+    for i in 0..places.len() {
+        let x = f.inverse(places[i])?
+        let under: u32 = 1
+        for j in 0..places.len() { if j != i { under = f.mul(under, f.mul(places[j], x) ^ 1) } }
+        out.push(f.mul(at(f, omega, x), f.inverse(under)?))
+    }
+    out
+}
+
+/// What `checks` check bytes are the rest by, without its leading 1
+/// (over 256 elements).
+pub fn Field.divisor(f: Field, checks: u64) -> Vec<u32> {
+    let g: Vec<u32> = std.Vec.filled(checks + 1, 0)
+    g[0] = 1
+    for i in 0..checks { for k in 0..i + 1 { let j = i + 1 - k; g[j] = g[j] ^ f.mul(g[j - 1], f.exp[i]) } }
+    g[1..].to_vec()
+}
+
+/// The check bytes of `data`.
+pub fn Field.rest(f: Field, data: [u8], g: [u32]) -> Vec<u8> {
+    let r: Vec<u8> = std.Vec.filled(g.len(), 0)
+    for d in data {
+        let by = (d ^ r[0]).to_u32()
+        for i in 1..r.len() { r[i - 1] = r[i] }
+        r[g.len() - 1] = 0
+        if by != 0 { let l = f.log[by.to_u64()]; for i in 0..g.len() { r[i] = r[i] ^ f.exp[((l + f.log[g[i].to_u64()]) % 255).to_u64()].to_u8() } }
+    }
+    r
+}

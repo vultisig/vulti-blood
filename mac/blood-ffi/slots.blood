@@ -303,6 +303,12 @@ pub fn vb_mac_vault_slot_decoy_finish(answers: [u8], mut out: [u8]) -> i32 {
 /// 64 hex digits, with their length.
 @export("vb_mac_vault_slot_tag")
 pub fn vb_mac_vault_slot_tag(h: u64, mut out: [u8]) -> i32 {
+    defer mac.wire.cover_some()
+    vault_slot_tag_(h, mut out)
+}
+
+@inline(never)
+fn vault_slot_tag_(h: u64, mut out: [u8]) -> i32 {
     let tag: [u8; 64] = [0; 64]
     let there = std.hot.try_with_box<Slot, bool>(h, |s| { tag = s.tag; true })
     if there.is_none() { return mac.held.CLOSED }

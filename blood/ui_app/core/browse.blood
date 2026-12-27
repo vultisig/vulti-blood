@@ -50,7 +50,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
             defer app.quick.wipe(mut all)
             app.fill.note("get", l.query, all, now)
             // Logins alone: no file, card or item, and never a code.
-            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: f.password.clone() }) } }
+            for f in all { if f.file.is_none() && f.kind.is_empty() { s.found.push(app.browser.Found { site: f.site.clone(), username: f.username.clone(), password: vault.text.own(f.password) }) } }
         }
     }
     s
@@ -59,7 +59,7 @@ pub fn look(l: Look, now: u64) -> Seen needs { app.device.Disk, app.device.Keys,
 /// The lookup in the locked activity, as "fill" (`QuickTier.get`).
 fn noted(host: str, found: [app.browser.Login], now: u64) needs { app.device.Disk, key_shares.Vc } {
     let all: Vec<app.quick.Found> = []
-    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: x.password.clone() }) }
+    for x in found { all.push(app.quick.Found { site: host.clone(), username: x.username.clone(), password: vault.text.own(x.password) }) }
     app.fill.note("fill", host, all, now)
     app.quick.wipe(mut all)
 }
@@ -135,7 +135,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             defer e.wipe()
             let host = site(e.host) ?? { fail app.call.Fault { tag: app.call.OTHER, why: "Not a site" } }
             let _ = app.inbox.add(e, app.device.Keys.public(), now)?
-            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: password.clone(), notes: "" })?
+            app.fill.put_in(s, host, .None, Whole { username: e.username.clone(), password: vault.text.own(password), notes: "" })?
             let _ = app.lockbox.record("add", host, "", [], now)
             .Saved
         }
@@ -155,7 +155,7 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
                 if username != before { e.changes.push("username") }
                 if e.changes.is_empty() { e.changes = ["password"] }
                 let _ = app.inbox.add(e, app.device.Keys.public(), now)?
-                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: password.clone(), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
+                app.fill.put_in(s, host, .Some(before.clone()), Whole { username: username.clone(), password: vault.text.own(password), notes: vault.text.own(was.notes), totp: was.totp.clone() })?
                 let _ = app.lockbox.record("edit", host, "", [], now)
                 return .Saved
             }
@@ -176,7 +176,9 @@ fn put(p: Put, now: u64) -> Came needs { app.device.Disk, app.device.Keys, key_s
             let t = code.clone()
             defer std.text.zeroize(mut t.secret)
             t.alone = if all[k].totp is .Some(had) { had.alone } else { false }
-            let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, .Some(t.clone()), now)?
+            let own: Option<vault.entry.Totp> = .Some(t.clone())
+            defer { if std.mem.replace(mut own, .None) is .Some(x) { let y = x; std.text.zeroize(mut y.secret) } }
+            let e = new_login(host, "", all[k].username, all[k].password, all[k].notes, own, now)?
             defer e.wipe()
             e.edit_of = .Some(all[k].username.clone())
             e.keeps_password = true

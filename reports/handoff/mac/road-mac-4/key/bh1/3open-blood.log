@@ -1,0 +1,12 @@
+== SCRATCH/mac3/e84/ek/s/open.blood
+ok   wait locked    [locked]  @1798385268371
+ok   drop newkey.png    [emergencyopen]  @1798385268520
+ok   wait emergencyopen    [emergencyopen]  @1798385268520
+ok   type Vault name    [emergencyopen]  @1798385268520
+ok   press Open    [unlocked]  @1798385268626
+ok   wait unlocked    [unlocked]  @1798385268626
+ok   state   screen unlocked, hasMain true, entries 1, error -, checkError -  [unlocked]  @1798385268626
+ok   rows   amber.example|ada@mail.example  | query ""  [unlocked]  @1798385268626
+ok   press Lock    [locked]  @1798385268627
+ok   wait locked    [locked]  @1798385268627
+ok   end     [locked]  @1798385268627

@@ -1,0 +1,11 @@
+#!/bin/sh
+# check.sh TOOLKIT [file.m ...]     reads Objective-C without Xcode: names, types and methods against ./stubs, which are NOT Apple's headers.
+# TOOLKIT is pkg/ui of vultisig/blood. Without files: the toolkit's BloodView.m and this folder's main.m and drive.m. On a Mac build.sh asks the real SDK.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd); ui=${1:?pkg/ui of the toolkit}; shift
+[ $# -gt 0 ] || set -- "$ui/ios/BloodView.m" "$here/../main.m" "$here/../drive.m"
+for f in "$@"; do
+    ${CLANG:-clang} -x objective-c -std=c23 -fobjc-arc -fblocks -ffreestanding -target arm64-apple-ios17.4 -Wall -Wextra -Werror -Wno-incompatible-sysroot -DVB_DRIVE -nostdlibinc \
+        -I"$here/stubs" -I"$here" -I"$ui/ios" -I"$ui/mac" -I"$ui" -fsyntax-only "$f"
+    echo "read: $(basename "$f")"
+done

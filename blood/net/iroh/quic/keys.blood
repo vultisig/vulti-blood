@@ -1,0 +1,188 @@
+/// Traffic secrets and the keys derived from them (RFC 9001 sections 5.1, 5.2 and 6.1).
+///
+/// Every type here is linear and keeps its secret bytes in one heap slot. The compiler refuses to
+/// copy or drop one, moving one leaves no copy behind, and wiping it is the only way to be rid of it.
+/// Creating a key allocates; using it doesn't.
+///
+/// The secrets are in `bquic.tls`, which hands them out. In Blood a private item can only be used in its own
+/// namespace and its own file, so what the two halves here need of each other can stay private.
+namespace bquic.tls
+
+/// A traffic secret whose length doesn't match its suite's hash.
+@derive(Copy, Eq, Show)
+pub struct BadSecretLength {
+    pub len: u64
+}
+
+/// The secret one side sends with at one encryption level (RFC 9001 section 5.1).
+pub linear struct TrafficSecret {
+    priv suite: tls.CipherSuite
+    /// One, of which SHA-256 suites use the first 32 bytes. A `Vec` made for one takes a quarter of the room of
+    /// a `std.crypto.Secret`.
+    priv bytes: Vec<[u8; 48]>
+}
+
+/// Zeros on the heap, to be filled in there, so that no copy of a secret stays on the stack.
+priv fn blank_secret() -> Vec<[u8; 48]> {
+    let bytes: Vec<[u8; 48]> = Vec.with_capacity(1)
+    bytes.push([0; 48])
+    bytes
+}
+
+/// Takes a secret from the TLS key schedule. `secret` must be as long as the suite's hash: 32
+/// bytes, or 48 for AES-256-GCM. The caller still has to wipe its own copy.
+pub fn TrafficSecret.new(suite: tls.CipherSuite, secret: [u8]) -> TrafficSecret fails { BadSecretLength } {
+    if secret.len() != suite.hash().len() { fail BadSecretLength { len: secret.len() } }
+    let bytes = blank_secret()
+    let _ = std.slice.copy_bytes(mut bytes[0][..secret.len()], secret)
+    TrafficSecret { suite, bytes }
+}
+
+/// The cipher suite this secret belongs to.
+pub fn TrafficSecret.suite(s: TrafficSecret) -> tls.CipherSuite { s.suite }
+
+/// The secret for the next key phase (RFC 9001 section 6.1). Derive a new packet key from it and
+/// keep the header key. Both secrets still have to be wiped.
+pub fn TrafficSecret.next(s: TrafficSecret) -> TrafficSecret {
+    let bytes = blank_secret()
+    bquic.expand_secret(s, "quic ku", mut bytes[0][..s.suite.hash().len()])
+    TrafficSecret { suite: s.suite, bytes }
+}
+
+/// Both sides use AES-128-GCM for Initial packets (RFC 9001 section 5.2).
+priv fn initial_secret(initial: [u8; 32], label: str) -> TrafficSecret requires label.len() == 9 {
+    let bytes = blank_secret()
+    tls.hkdf_expand_label(.Sha256, initial, label, b"", mut bytes[0][..32])
+    TrafficSecret { suite: .Aes128GcmSha256, bytes }
+}
+
+/// Zeroes the secret and frees it.
+pub fn TrafficSecret.wipe(move s: TrafficSecret) {
+    let TrafficSecret { suite: _, bytes } = s
+    zero_secret(mut bytes[0])
+}
+
+priv fn zero_secret(mut bytes: [u8; 48]) { std.mem.volatile_zero(mut bytes) }
+
+namespace bquic
+
+/// The salt for Initial secrets (RFC 9001 section 5.2).
+priv const INITIAL_SALT: [u8; 20] = [
+    0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17,
+    0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a,
+]
+
+/// Both sides' Initial secrets (RFC 9001 section 5.2).
+priv linear struct InitialSecrets {
+    pub client: bquic.tls.TrafficSecret
+    pub server: bquic.tls.TrafficSecret
+}
+
+/// The key and IV that seal and open packet payloads (RFC 9001 section 5.3). A key update
+/// replaces it.
+priv linear struct PacketKey {
+    /// One, as in `bquic.tls.TrafficSecret`.
+    priv body: Vec<PacketKeyBody>
+}
+
+/// The key that hides packet numbers and header bits (RFC 9001 section 5.4). It outlives key
+/// updates (RFC 9001 section 6.1).
+priv linear struct HeaderKey {
+    /// The round keys for AES, or the key itself for ChaCha20, which only that is as short as. It is made as
+    /// long as it has to be, so that it never moves.
+    priv body: Vec<u8>
+}
+
+/// `aes` is blank for ChaCha20-Poly1305 and `chacha` is zero for AES.
+priv struct PacketKeyBody {
+    priv suite: tls.CipherSuite
+    priv aes: std.crypto.AesGcmKey
+    priv chacha: [u8; 32]
+    priv iv: [u8; 12]
+}
+
+/// HKDF-Expand-Label with an empty context, filling `out` (RFC 9001 section 5.1).
+priv fn expand_secret(s: bquic.tls.TrafficSecret, label: str, mut out: [u8]) requires label.len() <= 16 && label.len() >= 1 && out.len() <= 48 {
+    let hash = s.suite.hash()
+    tls.hkdf_expand_label(hash, s.bytes[0][..hash.len()], label, b"", mut out)
+}
+
+/// The payload key and IV: labels "quic key" and "quic iv" (RFC 9001 section 5.1).
+priv fn derive_packet_key(s: bquic.tls.TrafficSecret) -> PacketKey {
+    let body: Vec<PacketKeyBody> = Vec.with_capacity(1)
+    body.push(PacketKeyBody { suite: s.suite, aes: std.crypto.Wipe.wipe_blank(), chacha: [0; 32], iv: [0; 12] })
+    // On the heap, so that no copy stays on the stack.
+    fill_packet_key(s, mut body[0])
+    PacketKey { body }
+}
+
+priv fn fill_packet_key(s: bquic.tls.TrafficSecret, mut body: PacketKeyBody) {
+    expand_secret(s, "quic iv", mut body.iv)
+    match s.suite {
+        .ChaCha20Poly1305Sha256 => expand_secret(s, "quic key", mut body.chacha)
+        .Aes128GcmSha256 | .Aes256GcmSha384 => {
+            let key: [u8; 32] = [0; 32]
+            let len = s.suite.aead().key_len()
+            expand_secret(s, "quic key", mut key[..len])
+            let made = try body.aes.init_in_place(key[..len])
+            std.mem.volatile_zero(mut key)
+            assert made.is_ok()
+        }
+    }
+}
+
+/// The header protection key: label "quic hp" (RFC 9001 sections 5.1 and 5.4). Derive it once per
+/// encryption level, never from a `next` secret.
+priv fn derive_header_key(s: bquic.tls.TrafficSecret) -> HeaderKey {
+    let key_len = s.suite.aead().key_len()
+    if s.suite is .ChaCha20Poly1305Sha256 {
+        let body = Vec.filled(key_len, 0u8)
+        expand_secret(s, "quic hp", mut body)
+        return HeaderKey { body }
+    }
+    let body = Vec.filled(aes_schedule_len(key_len), 0u8)
+    let key: [u8; 32] = [0; 32]
+    expand_secret(s, "quic hp", mut key[..key_len])
+    aes_expand_rk(key[..key_len], mut body)
+    std.mem.volatile_zero(mut key)
+    HeaderKey { body }
+}
+
+/// Zeroes the key and frees it.
+priv fn end_packet_key(move k: PacketKey) {
+    let PacketKey { body } = k
+    zero_packet_key(mut body[0])
+}
+
+priv fn zero_packet_key(mut b: PacketKeyBody) {
+    b.aes.wipe()
+    std.mem.volatile_zero(mut b.chacha)
+    std.mem.volatile_zero(mut b.iv)
+}
+
+/// Zeroes the key and frees it.
+priv fn end_header_key(move k: HeaderKey) {
+    let HeaderKey { body } = k
+    zero_header_key(mut body)
+}
+
+priv fn zero_header_key(mut body: [u8]) { std.mem.volatile_zero(mut body) }
+
+/// Both sides' Initial secrets, from the Destination Connection ID of the client's first Initial
+/// (RFC 9001 section 5.2). After a Retry, call it again with the ID the server chose. Anyone who
+/// sees that packet can derive these too, so they authenticate nobody.
+priv fn initial_secrets(client_dcid: [u8]) -> InitialSecrets {
+    let initial: [u8; 32] = [0; 32]
+    tls.hkdf_extract(.Sha256, INITIAL_SALT, client_dcid, mut initial)
+    let client = bquic.tls.initial_secret(initial, "client in")
+    let server = bquic.tls.initial_secret(initial, "server in")
+    std.mem.volatile_zero(mut initial)
+    InitialSecrets { client, server }
+}
+
+/// Zeroes both secrets and frees them.
+priv fn wipe_initial_secrets(move s: InitialSecrets) {
+    let InitialSecrets { client, server } = s
+    client.wipe()
+    server.wipe()
+}

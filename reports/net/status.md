@@ -21,11 +21,11 @@
 | Post-quantum exchange with the relay (X25519MLKEM768); Let's Encrypt's roots as a fallback | **work**, also with Tailscale's public relay; no Mac yet; not the fallback on iOS | `post-quantum.md` |
 | SACK and CUBIC (from gVisor) | **work**, both back ends beside gVisor; packets that change order still slower | `tcp6.md` |
 | Direct paths, moving between networks | **work on Linux** with the real tailcat, also between two homes behind routers made here; IPv6 only over a stand-in; on one Mac; never between real networks | `direct.md` |
-| iroh relay, then iroh QUIC | **parked** (owner, 2026-12-26): focus is tailcat relay and direct parity | `plan.md`, `iroh-wire.md` |
+| iroh | **out** (owner, decision 58, 2026-12-27) | `without-iroh.md` |
 
 ## For the Mac session
 
-- **The trio's hang:** `trio-hang.md`, two faults mended, wants 5 runs there. **The Swift harness's own type:** `harness-type.md`.
+- **The trio's hang:** `trio-hang.md`, two faults mended; the Mac: 5 of 5 without one. **A relay that will not talk:** `relay-trouble.md`. **The Swift harness's own type:** `harness-type.md`.
 
 **The Mac has run** the library at 2c7fcf52 (`tailcat-drop-in.md`) and at fb6d7c4b inside the app (`first-build-attempt-3.md`): 494 of 494, direct paths on one Mac, roots 110 ms once and then 0.12. **Not yet on a Mac:** the relay map read by the app (`relay-choice.md`), the finished SACK, a relay's trouble told, 256 clients, the post-quantum exchange, the fallback roots, `--test-roots`, `judge-mac.sh`, iOS.
 **Far from the relay** (306 ms): the Mac has paired with b67752bb in 8.5 and 7.9 s, Go 7.5 and 8.6 (`../handoff/mac/relay-blood-vs-go.md`). What it still found, and one fault more, are mended since (`libtailcat.md`, "What was left after that"); to see it on the Mac: its `l4` run, 100 kB, was 3.14 s against Go's 2.52. The "fingerprints" line in the app's log is the app's 1 s rule, not the library: `relay-choice/Link.swift.patch`.
@@ -66,7 +66,7 @@ cp $H/libtailcat_macos.a /tmp/libtailcat_macos.go.a && cp /tmp/tc-blood/libtailc
 1. **Stage 1**: TLS to the relay (upstream `pkg/tls` X.509 under the DERP client), fetch the relay map and choose a region, rejoin on drop/`Gone`/`Restarting`. Loopback against our own TLS relay, then one public-relay run. **All of it is done**, once also through a public relay: `tls.md`, `tailcat.md`, `relaymap.md`. Upstream's `tls` resolves offline once the package mirror under `/opt/blood23/use/23rel/v1/pkgs/git` holds all of v0.0.23: fetch it there from a full clone with `--refetch --no-filter`, and unset `remote.origin.promisor` and `partialclonefilter`.
 2. **Stage 2**: SACK and CUBIC: **done here** (`tcp6.md`); packets that change order stay slower than gVisor; large windows leave spread out, 250 kB over a far relay in half of Go's time.
 3. **Stage 3**: direct paths and moving between networks: **done here** (`direct.md`); a real two-network run needs the owner's Mac + a cloud session (listed in `plan.md`).
-4. iroh is **parked** (owner, 2026-12-26).
+4. iroh is **out** (decision 58): `without-iroh.md`.
 
 Also owed: the `std.crypto.x25519` stack-residue reproducer on upstream dev (decision 16). The relay-key crash is qualified (`relay-key-crash.md`), nothing filed. The agent's stand-ins (`blood/helpers/agent_net`, frozen) and the moved fork remain for later.
 

@@ -1,0 +1,5 @@
+169 lines went well, 0 did not:
+ls: name/link: No such file or directory
+ls: three/link: No such file or directory
+ls: two/link: No such file or directory
+left on the shelf: 0 frames
