@@ -32,3 +32,10 @@ simulator runtime is being downloaded from Apple; result follows here.
 
 **1, result.** No older iOS simulator runtime: 17.4, 17.5 and 18.0 each "not available for download" (3 tries, quoted
 in the report). Simulators stay at 27.2; the paired iPhone Air (26.5.2) is the oldest system here.
+
+**2.** `reports/handoff/ios/link-1.md`, commit bb4105e1. Both archives built, 0 errors: simulator 38,267,936 bytes in 21.0 s,
+iPhone 38,279,328 bytes in 19.9 s (278 objects each, floor 17.4; at low priority beside other work). No object of
+`shell_mac.m` and no Objective-C in the archive. 166 names come from outside; a trial link against the system
+library leaves exactly 39 unresolved, all `blood_ui_*` (the plan says 33). `metal_mac.m` passes the syntax check
+for the simulator with no warning. Nothing was run. The report also owns one `git fetch` I made in the first
+agent's folder by mistake.
