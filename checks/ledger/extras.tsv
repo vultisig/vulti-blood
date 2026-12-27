@@ -1,0 +1,56 @@
+ios	IOS-1	Share sheet "Vulti" action on a web address: Get the login and copy it, without opening the app	apple/ShareAction/ShareViewController.swift
+ios	IOS-2	Share sheet "Vulti" action: New login for the shared page, saved while locked	apple/ShareAction/ShareViewController.swift
+ios	IOS-3	Set up a one-device vault that an Apple Watch opens when near, with its code as fallback	apple/Shared/UI/RootView.swift
+ios	IOS-4	After that setup, make a spare picture key in case the phone is lost	apple/Shared/UI/EmergencyViews.swift
+ios	IOS-5	Scan a card or ID with a live camera frame; the photo is kept with the item	apple/Shared/UI/ItemViews.swift
+ios	IOS-6	Join a saved Wi-Fi network from its detail or found card	apple/Phone/WifiJoin.swift
+ios	IOS-7	A Vulti code read by the Camera app (vulti.org/c link) opens in Vulti	apple/Shared/UI/RootView.swift
+ios	IOS-8	A passkey sign-in code scanned in Vulti is handed on to the system, or explained	apple/Phone/QRScanner.swift
+ios	IOS-9	Get a login's one-time code from the Apple Watch near by	apple/Shared/UI/RootView.swift
+ios	IOS-10	Take Photo from the + menu, straight into the vault	apple/Shared/UI/PhotoViews.swift
+ios	IOS-11	Pinch to zoom a photo in the gallery	apple/Shared/UI/PhotoViews.swift
+ios	IOS-12	A plain cover hides the app's content in the app switcher	apple/Phone/VultiPhoneApp.swift
+ios	IOS-13	The screen stays awake while codes, pairing or key work are on it	apple/Shared/UI/RootView.swift
+ios	IOS-14	Haptic feedback on taps, success and errors	apple/Shared/Core/Haptics.swift
+android	AND-1	Share a web address to Vulti: Get the login and copy it, without opening the app	android/vault/src/main/java/com/vulti/app/ShareActivity.kt
+android	AND-2	Share a web address to Vulti: New login for that page	android/vault/src/main/java/com/vulti/app/ShareActivity.kt
+android	AND-3	Set up a one-device vault that a Wear OS watch opens when near, with its code as fallback	android/vault/src/main/java/com/vulti/app/ui/SetupChoice.kt
+android	AND-4	After that setup, make a spare picture key in case the phone is lost	android/vault/src/main/java/com/vulti/app/ui/Screens.kt
+android	AND-5	Scan a card or ID with a live camera frame; the photo is kept with the item	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt
+android	AND-6	Join a saved Wi-Fi network from its detail or found card	android/vault/src/main/java/com/vulti/app/ui/WifiScan.kt
+android	AND-7	A Vulti code read by the Camera app (vulti.org/c link) opens in Vulti	android/vault/src/main/AndroidManifest.xml
+android	AND-8	Get a login's one-time code from the watch near by	android/vault/src/main/java/com/vulti/app/Controller.kt
+android	AND-9	Take Photo from the + menu with an in-app camera, straight into the vault	android/vault/src/main/java/com/vulti/app/PhotoCamera.kt
+android	AND-10	Pinch to zoom a photo in the gallery	android/vault/src/main/java/com/vulti/app/ui/ScanCard.kt
+android	AND-11	Secret screens are blocked from screenshots and the recents preview	android/vault/src/main/java/com/vulti/app/MainActivity.kt
+android	AND-12	The screen stays awake while codes, pairing or key work are on it	android/vault/src/main/java/com/vulti/app/MainActivity.kt
+android	AND-13	Haptic feedback on taps, success, questions and errors	android/vault/src/main/java/com/vulti/app/MainActivity.kt
+android	AND-14	The system Back gesture steps back through screens, results and searches	android/vault/src/main/java/com/vulti/app/MainActivity.kt
+watch	WATCH-1	Watch app: one status screen for co-signing (ready, helped, what to fix, open Vulti on the iPhone)	apple/Watch/WatchHome.swift
+watch	WATCH-2	Helps only when close by, checked by radio distance	apple/PhoneWatch/DeviceRadio.swift
+watch	WATCH-3	Helps only while worn and unlocked; says so when locked or without a passcode/screen lock	apple/Watch/WatchModel.swift
+watch	WATCH-4	Haptic tap on a question, and on yes or no	apple/Watch/WatchModel.swift
+wear	WEAR-1	Watch app: one status screen for co-signing (ready, helped, what to fix, open Vulti on the phone)	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
+wear	WEAR-2	Helps only when close by, checked by radio distance	android/shared/com/vulti/app/DeviceRadio.kt
+wear	WEAR-3	Helps only while worn and unlocked; says so when locked or without a passcode/screen lock	android/watch/src/main/java/com/vulti/watch/WatchModel.kt
+wear	WEAR-4	Haptic tap on a question, and on yes or no	android/watch/src/main/java/com/vulti/watch/WatchActivity.kt
+autofill	AF-1	Android: fill logins in native apps; the app is linked to a site after a check with that site	android/vault/src/main/java/com/vulti/app/FillActivity.kt
+autofill	AF-2	Android: "Another login…" to pick a different login for an app	android/vault/src/main/java/com/vulti/app/FillActivity.kt
+autofill	AF-3	Android: fill a one-time code split over one-character boxes	android/vault/src/main/java/com/vulti/app/Autofill.kt
+autofill	AF-4	Code field: a nearby watch gives a split code at once (Android)	android/vault/src/main/java/com/vulti/app/FillActivity.kt
+autofill	AF-5	iOS 26.2+: the system's "save password" opens a prefilled Vulti save form, with Generate	apple/Shared/Extension/QuickViews.swift
+autofill	AF-6	Passkeys are offered in the system sheet by name while Vulti is locked (Android, iOS, Mac)	android/vault/src/main/java/com/vulti/app/Passkeys.kt
+safari	SAF-1	A Get that fills the first step goes on to fill the password and code pages as they appear	extension/background.js
+safari	SAF-2	After a Get fills a sign-in form, the form is sent when nothing is left for the user	extension/background.js
+safari	SAF-3	Popup "Fill" fills the page again with the login held, without a new approval	extension/popup.js
+safari	SAF-4	Popup reopens on the login last filled in the tab, with its own Get	extension/popup.js
+safari	SAF-5	A "+" badge on the toolbar button while a captured login waits to be saved	extension/background.js
+safari	SAF-6	Fill the current and new password into a change-password form after Edit or Generate	extension/background.js
+safari	SAF-7	Fill a card into a payment provider's frame inside a shop page, naming the provider	extension/background.js
+chrome	CHR-1	A Get that fills the first step goes on to fill the password and code pages as they appear	extension/background.js
+chrome	CHR-2	After a Get fills a sign-in form, the form is sent when nothing is left for the user	extension/background.js
+chrome	CHR-3	Popup "Fill" fills the page again with the login held, without a new approval	extension/popup.js
+chrome	CHR-4	Popup reopens on the login last filled in the tab, with its own Get	extension/popup.js
+chrome	CHR-5	A "+" badge on the toolbar button while a captured login waits to be saved	extension/background.js
+chrome	CHR-6	Fill the current and new password into a change-password form after Edit or Generate	extension/background.js
+chrome	CHR-7	Fill a card into a payment provider's frame inside a shop page, naming the provider	extension/background.js

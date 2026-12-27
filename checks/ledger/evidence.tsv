@@ -1,0 +1,784 @@
+# platform	row	column	value	file	anchor	note
+mac	1	linux	yes	blood/ui_app/tests/d_help_tests.blood	test "the two sheets that show themselves do so once, and never over something else; what was read is kept"	
+mac	2	linux	yes	blood/ui_app/tests/screens_tests.blood	test "add a vault: a setup, the name twice, and never the name in the tree"	Recommended choice asserted; others pressed in setup_screens and no_vault tests
+mac	3	linux	yes	blood/ui_app/tests/screens_tests.blood	test "add a vault: a setup, the name twice, and never the name in the tree"	mismatch, warning, name never told
+mac	4	linux	yes	blood/ui_app/walk.sh	# The vault is made once and copied, so that the scenarios run beside one another.	walk.sh runs create.txt: whole one-device setup with both checks; image dropped, no camera
+mac	5	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "two devices by their screens: both come to the emergency key's"	to the key page by screens; engine to the end in setup_tests; keychain faked
+mac	6	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	three apps in one program
+mac	7	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	steps and device names asserted
+mac	8	linux	part	blood/ui_app/tests/setup_screens_tests.blood	test "three devices by their screens: the codes, the steps, every size; each ends on its list, open"	joins by a code handed in; no camera
+mac	9	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	test "a setup that is left: the others are told, nothing is on any disk, and it can be begun again"	
+mac	10	linux	yes	blood/ui_app/tests/no_vault_tests.blood	test "Unlock finds no vault here: one is made of the name just typed, typed once more"	
+mac	11	linux	yes	blood/ui_app/tests/own_keys_tests.blood	test "a lost key is said over every screen; the new one is made only when asked for, a refusal is told, and then the vault does no	keychain faked
+mac	12	linux	part	blood/ui_app/tests/list_keys_tests.blood	test "the search has the cursor on Cmd-F also while the foot says who may sign, and under a line on this device's keys"	only the layout with the mark on; not that it shows without an Enclave key
+mac	13	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockA shows the code, unlockB takes it; link is a folder
+mac	14	linux	part	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	code image dropped, no camera
+mac	15	linux	part	blood/ui_app/walk.sh	run wrong "$R/wrong.txt" "$here/scripts/open-with-code.txt"	open-with-code.txt: code image and passphrase; no camera
+mac	17	linux	yes	blood/ui_app/tests/late_tests.blood	test "Choose image: what is chosen is read as a dropped one; closed, nothing happens; from another screen it opens nothing"	Choose image; drops also in walk scripts
+mac	18	linux	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up: a passkey code is only told of, another is no Vulti code, a key's asks for its 	camera stubbed
+mac	19	linux	part	blood/ui_app/tests/scan_asks_tests.blood	test "two devices, both locked, with a session: Unlock on one opens Scan on the other, and Cancel closes it; not while something i	Scan page opens by itself; no camera in this test
+mac	20	linux	part	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings, or no camera; a picture of the code can be chosen all th	refused and no-camera pages; camera and Settings stubbed
+mac	21	linux	yes	blood/ui_app/tests/link_code_tests.blood	test "a third device opens by the open vault's code: the vault stays open, both links stay, a change reaches both; Cancel and a st	
+mac	22	linux	yes	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	login.txt presses Lock and waits for the locked home
+mac	23	linux	yes	blood/ui_app/tests/jobs_tests.blood	test "the idle lock: after 15 minutes, 25 while somebody is asked, and not in the middle of a run or of a grant's time"	clock given by the test
+mac	24	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the Mac sleeps, its screen locks or another account comes: the vault is locked before macOS is asked again"	sleep, screen lock and account events faked
+mac	25	linux	yes	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	window-close message sent; no real window
+mac	27	linux	yes	blood/ui_app/tests/checks_tests.blood	test "the user check of Add device, Rename, Unlock and a scan: the window goes on, Cancel and no change nothing, yes goes on"	
+mac	28	linux	yes	blood/ui_app/tests/locked_tests.blood	test "Get runs beside the window: it says so, is asked once, counts, and what came too late is not shown"	Get pressed, one check; fields of the card in screens_tests
+mac	29	linux	yes	blood/ui_app/tests/locked_tests.blood	test "None found: Add starts with the site; what is no site is refused with the form as it was"	"Try the full site" hint asserted in screens_tests
+mac	30	linux	yes	blood/ui_app/tests/get_held_tests.blood	test "Get held finds what the decoy shows alone, a retired login too; let go it finds the vault's own; let go beside it, nothing"	
+mac	31	linux	part	blood/ui_app/tests/screens_tests.blood	test "Get while locked: one login's card, masked; several as rows; none, and what to try"	Reveal pressed on a found card; copy from it not pressed
+mac	32	linux	part	blood/ui_app/tests/jobs_tests.blood	test "the window closes: the vault locks and the app ends, but for the SSH agent; a disk that refuses does not hold it open"	clipboard forgotten at quit; the 60 s timer is not tested
+mac	33	linux	yes	blood/ui_app/tests/throttle_tests.blood	test "throttle: five misses, then one every ten minutes; a find gives none back; a restart refills nothing; thirty finds"	
+mac	34	linux	yes	blood/ui_app/tests/locked_tests.blood	test "Edit of a found login: its site stays, only what changed is taken, and it waits to be approved"	
+mac	35	linux	part	blood/ui_app/tests/get_held_tests.blood	test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found"	Wi-Fi on screen, card by got.txt; ID and secret key not got on screen
+mac	36	linux	yes	blood/ui_app/tests/get_held_tests.blood	test "Show QR of a network that Get found: its sheet, that closes, and goes with what was found"	
+mac	37	linux	yes	blood/ui_app/tests/with_me_tests.blood	test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave"	shared file Open and Save; own file's "Unlock to open" only in a11y_spec
+mac	38	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	split code on a found card; whole code's countdown and copy not asserted
+mac	39	linux	part	blood/ui_app/tests/locked_tests.blood	test "an item, a card with its photo and a file, each while locked: all are in the vault after the next unlock"	note, card, file, Wi-Fi saved (login in locked_tests:43); ID, secret key not saved
+mac	40	linux	yes	blood/ui_app/tests/d_drops_tests.blood	test "dropped on the locked home: the window says so while they are over it; one check for all; no is no; the next unlock has them	
+mac	41	linux	part	blood/ui_app/tests/screens_tests.blood	test "home: with no vault Scan and Add vault; with one Unlock, and no Add vault"	Scan, Unlock, Add vault; version only listed in a11y_spec
+mac	42	linux	part	blood/ui_app/tests/core_tests.blood	test "Delete vault: that vault goes, and another of the device stays"	two vaults each open by name; no screen test of several
+mac	43	linux	yes	blood/ui_app/tests/with_me_tests.blood	test "only shared logins here: Get, the marks, who shares them; a save goes to them; a file opened and saved; Leave"	
+mac	44	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a long list: letters as tiles, only what is in view drawn, a letter opened, fifty rows of a search"	
+mac	45	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	
+mac	46	linux	part	blood/list_model/list_model_tests.blood	test "a segment: files and notes are on the other side"	model; the switch is only pressed in d_rowmenu and a11y tests
+mac	47	linux	part	blood/list_model/list_model_tests.blood	test "K sorts and searches logins"	model; on screen only Username and Recently changed
+mac	48	linux	part	blood/list_model/list_model_tests.blood	assert list(m, "", NAME, FILES) == "f2 f1"	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed
+mac	49	linux	yes	blood/ui_app/tests/ways_tests.blood	test "2FA by kind: the ways there are with their counts, one shows its logins, a kind takes it off, and nothing stays after Lock"	
+mac	50	linux	yes	blood/ui_app/tests/list_keys_tests.blood	test "a row says its signs in the Swift's order: the site, Recent, the username"	Recent mark; order of the group in list_model_tests
+mac	51	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	one row "2 accounts"; the site page only in the a11y sweep
+mac	52	linux	yes	blood/ui_app/tests/screens_tests.blood	test "the list: recent, letters, one row for a site's logins; search, sort, and no password"	a group folds; Show more in screens_tests long list
+mac	53	linux	yes	blood/ui_app/tests/d_rowmenu_tests.blood	test "a row's menu: Move to with the folder it is in shut, Share when others may have it, Rename and Delete of a folder; opened by	
+mac	54	linux	yes	blood/ui_app/tests/pills_tests.blood	test "the pill: the whole vault, what is shared, what the decoy shows; each its own list, line and help"	"with me" in with_me_tests
+mac	55	linux	part	blood/ui_app/tests/screens_tests.blood	test "adding: nothing to save at first; a card's own fields, its network a menu"	entries pressed one by one across tests; no test asserts the whole menu
+mac	56	linux	part	blood/ui_app/tests/ways_tests.blood	test "a store that takes longer than a moment is told over the list, and no more when it is made"	Preparing line only; "Syncing with your other device" not asserted
+mac	57	linux	yes	blood/ui_app/tests/link_code_tests.blood	test "the foot's line: one way said once, else each its own, and none where it is not known"	
+mac	58	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a save that is refused says so in the form, which keeps what was typed; a row out of view is reached"	
+mac	59	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	
+mac	60	linux	yes	blood/ui_app/pair.sh	both "$R/unlockA.txt" "$R/unlockB.txt"	unlockB edits a password, both sides compare it
+mac	61	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	edit.txt presses Delete twice; nothing asserts the login is gone
+mac	62	linux	part	blood/ui_app/tests/saves_tests.blood	test "a save beside the window: the form stays till it is on the disk; what touches the vault waits, the rest does not; Lock comes	Retire saved; Restore not exercised
+mac	63	linux	yes	blood/ui_app/walk.sh	run reopen first.txt "$R/again.txt" "$R/delete.txt"	again.txt compares the notes after reopening
+mac	64	linux	part	blood/ui_app/tests/whole_tests.blood	test "a login, opened in its form and saved as it is: every field is byte for byte what was stored"	addresses kept through the form; typing one and Get by it not tested
+mac	65	linux	part	blood/list_model/list_model_tests.blood	assert grouped(v, LABEL) == "finance: x b | work: j | travel: t | Boat: bo	grouping by label only; choosing or typing a label not tested
+mac	66	linux	part	blood/ui_app/tests/quick_sites_tests.blood	test "the places of the locked store are counted without a point, as many as a rebuild asks for"	only the store's count without it; the switch and Get not tested
+mac	67	linux	part	blood/ui_app/tests/d_work_tests.blood	assert e.notes == "note" && e.password_history.len() == 1 && e.password_history[0].password == SECRET	old password kept on a change; page's list, reveal and copy not asserted
+mac	68	linux	yes	blood/ui_app/tests/uses_tests.blood	test "a login's page shows its uses; the menu to add has How to import"	
+mac	69	linux	yes	blood/ui_app/tests/screens_tests.blood	test "a login's page masks its password until it is revealed; Edit fills the form, which says none of it"	browser stubbed
+mac	70	linux	yes	blood/ui_app/tests/factor_tests.blood	test "another two-factor way: chosen, asked where it goes, saved, shown, changed, taken away; what was not touched stays"	
+mac	71	linux	yes	blood/ui_app/tests/held_tests.blood	test "saves that wait are told over the list, each with what it would change; Update and Keep both do it, and the page goes with t	Discard in held_tests:76
+mac	72	linux	yes	blood/ui_app/tests/whole_tests.blood	test "a password that cannot be edited: Clear and Generate stand beside it, and Generate takes its place"	Generate on the form
+mac	73	linux	part	blood/genpass/genpass_tests.blood	let (q, _) = made(PasswordStyle { words: 3, digits: true, special: false }, stream(2, 64))?	core only; the form's controls are not pressed
+mac	74	linux	part	blood/genpass/genpass_tests.blood	assert strength_line(PasswordStyle {}) == "Takes about 11 years to guess."	core only; the form's strength line not asserted
+mac	75	linux	part	blood/ui_app/tests/rest_tests.blood	test "a page with a one-time code is one picture for as long as the code is the same"	code and countdown drawn; Copy code not pressed
+mac	76	linux	part	blood/ui_app/tests/scan_tests.blood	test "a setup code from a picture: into the login's form, with its site and name when they are empty; another code is refused"	picture read into the form; camera stubbed (camera_tests)
+mac	77	linux	part	blood/ui_app/walk.sh	run main "$R/login.txt" "$R/items.txt" "$R/get.txt" "$here/scripts/got.txt" "$R/edit.txt" "$R/look.txt" "$R/decoy.txt"	items.txt types a setup key and saves; code not compared
+mac	79	linux	part	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	split over two devices; "Code on one device" switch not pressed
+mac	80	linux	yes	blood/ui_app/tests/pieces_tests.blood	test "two devices, both locked: Get on one shows an ask on the other, which shows the code on both; the store holds no whole code"	two apps in one program
+mac	81	linux	yes	blood/ui_app/tests/pieces_tests.blood	test "Show code there shows it here too, for the Get that asked and for no other device; it runs out with its next"	model; Show code pressed in pieces:178, CVV in pieces:108
+mac	82	linux	yes	blood/ui_app/tests/asks_tests.blood	test "this device as the member: it asks its owner's device by name, open and locked, and the code comes to its Get; nothing else 	
+mac	83	linux	yes	blood/ui_app/tests/add_code_tests.blood	test "a setup link: the login that looks like it first, then the others; its code goes on the one picked and nothing else changes"	link handed in as a message
+mac	84	linux	part	blood/ui_app/tests/camera_tests.blood	test "transfer codes one after another: the sheet stays, a code held still is taken once, and what is none is said"	camera stubbed
+mac	85	linux	yes	blood/ui_app/tests/import_codes_tests.blood	test "import codes: from the menu; each goes to its login, or a new one; one that fits two is asked; nothing else of a login chang	otpauth file on screen; Aegis and 2FAS parsed in code_import_tests
+mac	86	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock"	AutoFill passkey; system stubbed, no real site or browser
+mac	87	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once, and in the vault at the next unlock"	AutoFill passkey; system stubbed, no real site or browser
+mac	88	linux	yes	blood/ui_app/tests/items_tests.blood	test "a passkey of a login: told on its page and in the list, and removed only after the question"	
+mac	89	linux	yes	blood/ui_app/tests/items_tests.blood	test "an edit keeps what we do not know and drops an old name; a network shows its code and never tells its password"	edit of a card with network; add in locked_tests and walk items.txt
+mac	90	linux	part	blood/ui_app/tests/scan_tests.blood	test "a card's photo: its number, name and expiry, shown to be checked; one that cannot be read says so and changes nothing"	picture text recognition stubbed
+mac	91	linux	yes	blood/ui_app/tests/items_tests.blood	test "an ID's dates: from today, turned, typed; one that is none is not saved, but one that was stored so stays"	the system date field in d_rowmenu_tests
+mac	92	linux	part	blood/ui_app/tests/scan_tests.blood	test "an ID's photo: its lines for machines give the fields; what was typed elsewhere stays"	picture text recognition stubbed
+mac	93	linux	yes	blood/ui_app/tests/scan_tests.blood	test "a Wi-Fi code: the name, the password and an empty title; an open network clears an old password; another code changes nothin	
+mac	94	linux	yes	blood/ui_app/tests/items_tests.blood	test "an edit keeps what we do not know and drops an old name; a network shows its code and never tells its password"	
+mac	95	linux	yes	blood/ui_app/tests/items_tests.blood	test "a secret key: its tabs, its type kept, and one that is stored hidden until Reveal to edit"	
+mac	96	linux	yes	blood/ui_app/tests/items_tests.blood	test "an item's page: a card's number in groups once revealed, a date as it is read, fields we do not know masked"	
+mac	97	linux	yes	blood/ui_app/tests/photos_tests.blood	test "a card's photos: kept though nothing was read, four at most, sealed in Scans; one taken off goes at Save alone; the card tak	a card deleted with its photos; question text in items_tests
+mac	98	linux	yes	blood/ui_app/tests/photos_tests.blood	test "a card's photos: kept though nothing was read, four at most, sealed in Scans; one taken off goes at Save alone; the card tak	
+mac	99	linux	yes	blood/ui_app/tests/files_tests.blood	test "files: added from the panel into the folder that is open, sealed in the store, with its first lines on its page"	file panel stubbed
+mac	100	linux	yes	blood/ui_app/tests/files_tests.blood	test "files: one byte over 16 MB is refused and says so, 16 MB is taken; one that cannot be read says so too"	
+mac	101	linux	part	blood/ui_app/tests/files_tests.blood	test "Quick Look: no decrypted copy is left after it, after Lock during it, nor from a run before"	Quick Look stubbed; export in files_tests:191
+mac	102	linux	yes	blood/ui_app/tests/files_tests.blood	test "files: one that is not on this device says so, offers nothing, and does once it is here"	fetch from another device in auto_tests:267
+mac	103	linux	yes	blood/ui_app/tests/files_tests.blood	test "files: an edit changes the label and the notes alone; a delete asks by its label, and its blob goes from the store"	
+mac	104	linux	part	blood/ui_app/tests/d_drops_tests.blood	test "dropped on an open vault: one file is its form; a folder and more are saved as they are, under the folder that is shown; wha	list and folder drop; Dock and Open With only as app messages
+mac	105	linux	part	blood/ui_app/tests/pictures_tests.blood	test "from Photos: one opens the form, several are saved at once in the folder that is open, those that cannot be read are counted	Photos stubbed; iPhone camera in camera_tests:209
+mac	106	linux	yes	blood/ui_app/tests/pictures_tests.blood	test "pictures: a card's tiles are cut to four by three, once each; the gallery goes by arrows and Escape; Lock gives all of it ba	
+mac	107	linux	part	blood/ui_app/tests/d_note_tests.blood	test "a new note: typed, saved when typing stops and when it is left, in the folder that was open; an empty one is none, and one e	stand-in editor, not the Mac's text view
+mac	108	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the keys and the bar, by hand: lists go on and end, marks come and go, a letter of two units stays whole"	stand-in editor, not the Mac's text view
+mac	109	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the bar, its keys, a box that is ticked and a link that opens; Delete asks and takes the note"	stand-in editor, not the Mac's text view
+mac	110	linux	part	blood/ui_app/tests/d_note_tests.blood	test "a note's pictures: from Photos, sealed among the files, drawn in place of their line; one taken out, and those of a deleted 	stand-in editor, not the Mac's text view
+mac	111	linux	part	blood/ui_app/tests/d_note_tests.blood	test "the bar, its keys, a box that is ticked and a link that opens; Delete asks and takes the note"	Move to and Delete; decoy in decoy_tests; shared not checked
+mac	112	linux	yes	blood/ui_app/tests/items_tests.blood	folders: in and out, a new one, a name that is taken, renamed with what is in it, deleted	
+mac	113	linux	yes	blood/ui_app/tests/items_tests.blood	folders: in and out, a new one, a name that is taken	Back to Files; two levels by path
+mac	114	linux	part	blood/ui_app/tests/d_rowmenu_tests.blood	a file dragged onto a folder, and onto the way up: the folder lights up	Drag of a file; menu Move to in items_tests; moving a folder not tested
+mac	115	linux	yes	blood/ui_app/tests/backup_tests.blood	import: the sheet's counts, no password told, saved once, the file to the Trash	
+mac	117	linux	yes	blood/ui_app/tests/backup_tests.blood	import: the sheet's counts, no password told, saved once, the file to the Trash	Trash is a stand-in
+mac	119	linux	yes	blood/ui_app/tests/backup_tests.blood	the CSV: asked first, saved, then to the Trash or kept	import into a second vault is in keep_tests
+mac	120	linux	yes	blood/ui_app/tests/keep_tests.blood	a backup: made, opened into the same vault, brings back what was lost	Save panel and file name in backup_tests
+mac	121	linux	yes	blood/ui_app/tests/keep_tests.blood	a backup: made, opened into the same vault, brings back what was lost	
+mac	122	linux	part	blood/ui_app/tests/backup_tests.blood	the page: a backup, a restore of it, a file that is none, and the folder	Choose, write, fail, stop tested; Include files switch not tested
+mac	123	linux	yes	blood/ui_app/tests/backup_tests.blood	Not now hides the line until the next unlock	
+mac	124	linux	part	blood/ui_app/tests/restore_tests.blood	a vault restored from its backup, its code and its picture, by the screens	Restore with another device not tested
+mac	125	linux	yes	blood/ui_app/tests/d_export_tests.blood	a vault on two devices: a new code by both; both end open	Short passphrase refused; picture form in the picture test
+mac	126	linux	yes	blood/ui_app/tests/images_tests.blood	a key hidden in a picture of one's own is found in it again	Gallery in d_export_tests; drop in key_drag_tests
+mac	127	linux	yes	blood/ui_app/tests/key_drag_tests.blood	the key is held and pulled: its file is made once	Drag and full screen; Save to Files in key_pictures_tests
+mac	128	linux	yes	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	Another picture refused, the saved one works
+mac	129	linux	yes	blood/ui_app/tests/setup_screens_tests.blood	two devices by their screens: both come to the emergency key	Banner button in measures_tests
+mac	130	linux	yes	blood/ui_app/tests/key_pictures_tests.blood	a setup of two: the guest hides the key in a picture; the host shows it	
+mac	131	linux	yes	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	
+mac	132	linux	part	blood/ui_app/tests/images_tests.blood	an image without a key on the check: it is read, said, and the check goes on	Backup page buttons; Not now on it not pressed
+mac	133	linux	yes	blood/ui_app/tests/d_export_tests.blood	a picture as the new key of two devices, and as the spare of new keys	Key given as an image; camera in camera_tests
+mac	134	linux	part	blood/ui_app/tests/two_tests.blood	opened beside the window: the vault lands	Only the by-key flag; the foot line and its Add device not asserted
+mac	135	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices opened with its key: the new device alone scans	
+mac	136	linux	yes	blood/ui_app/tests/adding_tests.blood	Replace device with the emergency key: read on the check, another vault's refused	
+mac	137	linux	yes	blood/ui_app/tests/d_export_tests.blood	in the decoy a new key takes the same steps and looks the same	
+mac	138	linux	yes	blood/ui_app/tests/decoy_tests.blood	Show in decoy: on a page and in a row	
+mac	139	linux	yes	blood/ui_app/tests/decoy_tests.blood	assert !x.s.decoy_retired() && !x.s.is_decoy(was)	
+mac	140	linux	part	blood/ui_app/tests/decoy_tests.blood	// It looks like any vault: the switch is there, and works.	Other name opens the decoy; its name on the pill not asserted
+mac	141	linux	part	blood/ui_app/tests/activity_tests.blood	the decoy sees the lookups of logins it shows, and no other	Lookups only; a copy made inside the decoy not tested
+mac	142	linux	yes	blood/ui_app/tests/core_tests.blood	Delete vault in the decoy: every vault of the device goes	
+mac	143	linux	yes	blood/ui_app/tests/share_tests.blood	Sharing: a kind at once, one by one, Everything and back	
+mac	144	linux	yes	blood/ui_app/tests/share_tests.blood	the switch on an entry's page; what cannot be shared has none	
+mac	145	linux	yes	blood/ui_app/tests/share_host_tests.blood	Send code: the system's menu gets the code once, at the button	QR and Copy code in the new-person test
+mac	146	linux	yes	blood/ui_app/tests/joined_tests.blood	a share code scanned by another person's app: what is shared is there	
+mac	147	linux	yes	blood/ui_app/tests/share_host_tests.blood	a new person's device: the code, Share, the package it opens, a file	
+mac	148	linux	yes	blood/ui_app/tests/joined_tests.blood	a share code scanned by another person's app: what is shared is there	
+mac	149	linux	yes	blood/ui_app/tests/d_accounts_tests.blood	an account of this Mac: listed, shared with, offered, taken with one check	Accounts are played; Not now in the package test
+mac	150	linux	yes	blood/ui_app/tests/share_tests.blood	a member: its line and page, a choice of its own	
+mac	151	linux	yes	blood/ui_app/tests/share_tests.blood	a member: its line and page, a choice of its own	Loss at the member in joined_tests
+mac	152	linux	part	blood/ui_app/tests/share_host_tests.blood	a member again: no question, its saves join and are its own	New logins come back; an edit of a shared login not tested
+mac	153	linux	yes	blood/ui_app/tests/with_me_tests.blood	only shared logins here: Get, the marks, who shares them	
+mac	154	linux	yes	blood/ui_app/tests/devices_tests.blood	Settings: the devices, one lost, I still have it	
+mac	155	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices gets its third: who scans when	Replacing in the lost-device test
+mac	156	linux	yes	blood/ui_app/tests/adding_tests.blood	a vault on two devices gets its third: who scans when	Code handed over, no camera in this test
+mac	157	linux	yes	blood/ui_app/tests/refresh_tests.blood	a changed ML-DSA key: asked for, Cancel changes nothing, Continue pins it	
+mac	158	linux	yes	blood/ui_app/tests/adding_tests.blood	SSH keys that two devices sign with would stop: asked on each device	
+mac	159	linux	yes	blood/ui_app/tests/renaming_tests.blood	three devices rename the vault: each scans in turn	
+mac	160	linux	part	blood/ui_app/tests/devices_tests.blood	Settings: the devices, one lost, I still have it	Rule and answer; the banner and its button not pressed on screen
+mac	161	linux	part	blood/ui_app/tests/devices_tests.blood	assert has(x, "AXHeading This vault") && has(x, "AXStaticText Mac A, This device")	Software shown; Secure Enclave wording not tested
+mac	162	linux	yes	blood/ui_app/tests/core_tests.blood	Delete vault: that vault goes, and another of the device stays	DELETE typing gate in screens_tests
+mac	163	linux	part	blood/ui_app/tests/auto_tests.blood	two open devices are linked, once, by whoever comes first	Network is a stand-in; checks/net/road/app.sh runs a real one
+mac	164	linux	yes	blood/ui_app/tests/auto_tests.blood	an open device and a locked one: its saves join the vault	Link is a stand-in; two locked in the next tests
+mac	165	linux	part	checks/net/road/app.sh	# network, `t` tailcat, `tr` tailcat by the relay alone, `lt` both.	Tailcat over loopback with own relay, needs root; no iroh
+mac	166	linux	yes	blood/ui_app/tests/two_tests.blood	a second device: added, both open; its new code checked; an unlock by the other	
+mac	167	linux	part	blood/ui_app/tests/auto_tests.blood	files: of a save on a locked device, to an open one and to a locked one	Files follow; the progress shown for a file not asserted
+mac	169	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the Inbox of an open vault: what the other devices used	Waiting rows in the locked test, tries in tries_tests
+mac	170	linux	yes	blood/ui_app/tests/inbox_screens_tests.blood	the reminder: asked once, from the oldest save	10:00 rule in ui_shell/reminder_tests; no real notification
+mac	171	linux	yes	blood/ui_app/tests/locked_tests.blood	a login added while locked: Get finds it at once	Waiting rows in inbox_screens_tests
+mac	172	linux	yes	blood/ui_app/tests/d_cosign_tests.blood	Settings lists them under the devices; one that an earlier key change left out	
+mac	173	linux	yes	blood/ui_app/tests/d_export_tests.blood	new keys on one device: nothing changes until both are checked	Starts from Remove on the co-signer
+mac	175	linux	yes	blood/ui_app/tests/d_ssh_tests.blood	the ask, the foot, the settings and the form at every size of the window	Config line and Copy; socket in d_doors_tests
+mac	176	linux	part	blood/ui_app/tests/d_ssh_tests.blood	the menu bar has Vulti while the agent is on, and only then	Menu bar as data; open at login not asserted
+mac	177	linux	part	blood/ui_app/tests/d_ssh_tests.blood	a key made on this Mac: listed with nobody asked, signs what is SSH	Software key in place of the Secure Enclave
+mac	178	linux	yes	blood/ui_app/tests/d_ssh_tests.blood	two devices sign together, both locked: each asks its person once	
+mac	179	linux	part	blood/ui_app/tests/d_ssh_tests.blood	a key made on this Mac goes with its item; another device's and a pasted one	Paste only; public key copy and fingerprint not tested
+mac	180	linux	part	blood/ui_app/helpers-check.py	"a sign-in is signed, and OpenSSL says so"	Socket and signature with a made-up key; no server, no Touch ID
+mac	181	linux	yes	blood/ui_app/tests/d_ssh_tests.blood	two devices sign together, both locked: each asks its person once	15 minutes in the allowed test
+mac	182	linux	yes	blood/ui_app/tests/d_settings_tests.blood	the extension's two copies are exactly the bundle's	Temp folders; steps sheet in the size test
+mac	183	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	App side only: no browser, popup or shortcut run
+mac	184	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	App side of search only
+mac	185	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's save, edit, 2FA code and use of a login	App side only
+mac	186	linux	part	blood/ui_app/tests/d_fill_tests.blood	the browser saves, edits and adds a code beside a locked app	Save reaches the inbox; the page prompt is not run
+mac	187	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	Password and options; filling the field not run
+mac	188	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's asks while the vault is open: each after one check	Cards given to the page; no page filled
+mac	189	linux	part	blood/ui_app/tests/d_ways_tests.blood	a page's 2FA field while both devices are locked	App side; member asking owner in asks_tests; no page
+mac	190	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's save, edit, 2FA code and use of a login	Setup key text; a QR image from a page not decoded here
+mac	191	linux	part	blood/ui_app/tests/d_work_tests.blood	the popup's save, edit, 2FA code and use of a login	App side only
+mac	193	linux	part	blood/ui_app/helpers-check.py	"a script on the socket gets nothing"	Refusal by path on Linux; macOS signatures not testable
+mac	194	linux	part	blood/ui_app/tests/d_settings_tests.blood	Settings and the steps for each browser at every size of the window	Row shown; opening System Settings not pressed
+mac	195	linux	part	blood/ui_app/tests/d_fill_tests.blood	AutoFill: a site's one login after one check; several, a like name	Flow only; fill/fill_test.c drives the library; no system sheet
+mac	196	linux	part	blood/ui_app/tests/d_fill_tests.blood	// None of this site, one of a like name: shown with a warning and never filled at once.	Flow only; no system sheet
+mac	197	linux	part	mac/ui-shell/extensions/fill/fill_test.c	// A code that needs the other device: the app is told, the panel waits	Over stand-ins; no system sheet
+mac	198	linux	part	blood/ui_app/helpers-check.py	check(len(a.ask("tools/list")["result"]["tools"]) == 20, "20 tools")	Real vulti-mcp; the Health prompt to copy does not exist
+mac	199	linux	yes	blood/ui_app/tests/d_agent_tests.blood	an agent asks for access: the sheet names every login, and only the ticked	How long in the kept-duration test
+mac	200	linux	yes	blood/ui_app/tests/d_agent_tests.blood	while an agent has access the list says so, with its end and a way to stop it	
+mac	201	linux	yes	blood/ui_app/tests/d_agent_tests.blood	an agent changes a password it never sees: held, filled once	Page is played; abort in helpers-check.py
+mac	202	linux	part	blood/ui_app/tests/d_agent_tests.blood	a password goes to a site the agent moved the login to only after	check_signin asks; no sign-in result checked
+mac	203	linux	part	blood/ui_app/tests/d_agent_tests.blood	an agent sorts logins, and adds and retires; the rest of a login stays	set_username not tested
+mac	204	linux	part	blood/ui_app/tests/d_agent_tests.blood	assert !tool(mut s, d, "add_secret", r#"{"type":"API key"	add_secret; convert in desk_tests; move_secret not tested
+mac	205	linux	part	blood/helpers/agent/desk_tests.blood	a pending save is settled only for a login the user allowed	Empty list and refusals; no successful settle
+mac	206	linux	yes	blood/ui_app/tests/d_bots_tests.blood	a bot asks: the person ticks and allows, the bot opens what was ticked	
+mac	207	linux	yes	blood/ui_app/tests/d_bots_tests.blood	a bot's page: always available, a grant's logins, ask first	
+mac	208	linux	yes	blood/ui_app/tests/items_tests.blood	health: the counts, the time it takes, the logins of each row	
+mac	210	linux	yes	blood/ui_app/tests/files_tests.blood	Change password on site opens that site's address	Opening is a stand-in
+mac	211	linux	part	blood/ui_app/tests/d_breach_tests.blood	the breach check: off until it is turned on; five digits of each password	Replies stubbed; Try again not pressed
+mac	212	linux	part	blood/ui_app/tests/items_tests.blood	activity: each event's line, its device and time	Some events are not written (screens-plan)
+mac	213	linux	part	blood/ui_app/tests/d_settings_tests.blood	Settings and the steps for each browser at every size of the window	Lists many sections, not all
+mac	215	linux	yes	blood/ui_app/tests/d_help_tests.blood	a help sheet at every size of the window: its button in sight	
+mac	216	linux	yes	blood/ui_app/tests/d_settings_tests.blood	the help window draws every page at its smallest and its first size	Command-? in the menu bar test
+mac	217	linux	yes	blood/ui_app/tests/d_settings_tests.blood	Docs, a subject, Privacy and Terms at every size	Version label in the Settings size test
+mac	218	linux	yes	blood/ui_app/tests/d_help_tests.blood	what went wrong is one alert over any screen, whole at every size	
+mac	219	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in every language: no New, no item without words	Menus in all languages; screens not; dark not checked
+mac	220	linux	part	blood/ui_app/tests/d_settings_tests.blood	the menu bar in every language: no New, no item without words	No New item; the minimum size itself not asserted
+mac	221	linux	part	blood/ui_app/tests/return_tests.blood	Return: Save from a form's field, but a line in notes	Return here; Esc and note keys in other tests
+mac	1	looks	no	reports/handoff/mac/ui/parity-mac.md	- Badges, "Linked" and "Add / Waits, safe / Next unlock" in the help pictures	help picture words not drawn
+mac	1	mac	part	reports/handoff/mac/ui/screens-mac-2.md	(window frame, help seen, `sshAgent = 0`)	only "help seen" recorded; first-start-only not checked
+mac	2	looks	no	reports/handoff/mac/ui/parity-mac.md	| Laptop, phone (add-vault-setup) | 34 x 19 for the laptop, dark |	
+mac	2	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   press This computer, a picture key    [nametrue]	walk, no window
+mac	3	looks	no	reports/handoff/mac/ui/parity-mac.md	- **"This name can't be recovered"** (RootView:499): warning sign and centred	
+mac	3	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   type Vault name again    [nametrue]	same name twice; mismatch and used name not tried
+mac	4	looks	no	reports/handoff/mac/ui/parity-mac.md	| 6 | open-with-key, check-key, picture-gallery |	
+mac	4	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   press Check both    [checkkey]	walk, software keys; owner also added a test vault with Touch ID
+mac	5	mac	yes	reports/handoff/mac/road-mac-3.md	| Run | Lines | renamed vault | made on three | made on two, one added |	three processes on one Mac, codes as image files
+mac	6	mac	yes	reports/handoff/mac/road-mac-3.md	**(a) Trio, 5 runs (wanted 169 / 0): 169/0 five times. No hang.**	three processes on one Mac, codes as image files
+mac	8	mac	part	reports/handoff/mac/road-mac.md	joining, unlocking by the other, changes both ways, automatic sync after a lock.	code read from an image file, not the camera
+mac	9	mac	part	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	walk.sh cancels an unlock code; cancel mid-setup not tried
+mac	12	mac	yes	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	walk shows the mark; signed real app shows none (screens-mac-2)
+mac	13	faster	part	reports/handoff/mac/baseline-mac.md	- **Unlock at 10,000 logins: our list holds all of them 0.32 s after the other device's answer.	Blood has no window; Swift does
+mac	13	mac	yes	reports/handoff/mac/road-mac.md	**Two Blood devices: right.** 185 lines, 0 `FAIL`, in both runs	one Mac, walk, no window
+mac	14	mac	part	reports/handoff/mac/road-mac.md	joining, unlocking by the other, changes both ways, automatic sync after a lock.	code dropped as image, not scanned by camera
+mac	15	looks	no	reports/handoff/mac/ui/parity-mac.md	| 6 | open-with-key, check-key, picture-gallery |	
+mac	15	mac	yes	reports/handoff/mac/road-mac-2/key/one-prr/nk2-blood.log	ok   drop ncode.png    [emergencyopen]	picture key and QR+passphrase, from image files
+mac	17	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   drop picture.png    [emergencyopen]	walk drop; owner tried drop by hand ("rest works", QUEUE)
+mac	19	mac	part	reports/handoff/mac/road-mac-2.md	the Blood guest opened its Scan page 0.4 s later.	walk, no window, no camera
+mac	20	mac	part	reports/handoff/mac/QUEUE.md	"camera works". Which of entry 51's steps he tried	owner by hand; refusal and Open Settings not confirmed
+mac	22	faster	part	reports/handoff/mac/baseline-mac.md	| lock | 59 | 1.2 / 96 | 90 | 0.9 / 227 |	drawn wins; settled now 14/36 ms (baseline-mac-2); no window
+mac	22	mac	yes	reports/handoff/mac/ui/render-mac-5.md	- **The real app's Lock,** filmed over its list	
+mac	23	mac	part	reports/handoff/mac/ui/screens-mac.md	With the real 15 minutes, untouched: 899 s after.	10 more minutes while a question waits not tried
+mac	25	mac	yes	reports/handoff/mac/ui/screens-mac.md	| 4 | **PASS** | Agent off: red button, the process ended. Agent on: it went on with no window;	
+mac	26	mac	yes	reports/handoff/mac/ui/screens-mac-2.md	| 3 | **PASS** | "it runs already: that one is in front now", exit 0	
+mac	27	mac	part	reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log	ok   press Add device    [showqr]	run goes on from the open vault; the lock itself not asserted
+mac	28	looks	no	reports/handoff/mac/ui/parity-mac.md	| 1 | home, once a letter is typed | Get field and button |	
+mac	28	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| Get finds a login while locked, with no Touch ID question |	test folder software key; Touch ID check not exercised
+mac	29	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Get field, found and none.** Middle y 80	
+mac	29	mac	part	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	got.txt: None found; Add and full site not tried
+mac	31	looks	no	reports/handoff/mac/ui/parity-mac.md	500 wide, small captions over the values, against plain rows	
+mac	35	looks	no	reports/handoff/mac/ui/parity-mac.md	500 wide, small captions over the values, against plain rows	found card
+mac	35	mac	part	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	got.txt: card found by title; ID, Wi-Fi, secret key not tried
+mac	37	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| A file found by Get says "Unlock to open" |	shared file Open/Save not run
+mac	39	looks	no	reports/handoff/mac/ui/parity-mac.md	- login-edit-locked 356 → 612 high, login-new-locked 332 → 612.	
+mac	39	mac	part	reports/handoff/mac/ui/parity-mac.md	- secret-new and ssh-new in Blood were opened from the locked home	forms pictured; no locked save
+mac	40	mac	part	reports/handoff/mac/ui/system-mac-8.md	also once each on the locked home (2 files kept for the next unlock)	scripted drag; join at unlock not checked
+mac	41	looks	no	reports/handoff/mac/ui/parity-mac.md	| 7 | home, home-no-vault | Unlock, Scan, Add vault |	
+mac	41	mac	yes	reports/handoff/mac/ui/screens-mac-2.md	**First screen, all its words:** "VULTI", Scan, Add vault, "Version 26.6 (1)".	
+mac	44	faster	part	reports/handoff/mac/baseline-mac.md	| open one letter | 68 / 68 | 0.7 / 1.1 | 664 / 1,766 | 0.7 / 1.1 |	no window; more memory at 10,000 (504 vs 313 MB)
+mac	44	looks	no	reports/handoff/mac/ui/parity-mac.md	- **List:** first box y 65 → 74 (scroll at rest)	
+mac	44	mac	yes	reports/handoff/mac/baseline-mac.md	| open one letter | 68 / 68 | 0.7 / 1.1 | 664 / 1,766 | 0.7 / 1.1 |	walk, 1,000 and 10,000 logins, no window
+mac	45	faster	part	reports/handoff/mac/baseline-mac.md	| a search's first letter to the list | 99 / 111 | 0.4 / 0.6 | 146 / 147 | 0.8 / 0.9 |	no window
+mac	45	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Search.** 38 → 36 high, y 7 → 8. Magnifier missing	
+mac	45	mac	yes	reports/handoff/mac/baseline-mac.md	| a search's first letter to the list | 99 / 111 | 0.4 / 0.6 | 146 / 147 | 0.8 / 0.9 |	no window
+mac	46	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Extra on the Files pages:** the backup notice, and Sort and Show in the toolbar.	
+mac	46	mac	part	reports/handoff/mac/ui/parity-mac.md	- **Extra on the Files pages:** the backup notice, and Sort and Show in the toolbar.	Files side pictured
+mac	47	looks	no	reports/handoff/mac/ui/parity-mac.md	| Sort, Show | heading, tick; no "Files (0)" |	
+mac	47	mac	part	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	look.txt: sort by recent; other orders only pictured (parity)
+mac	48	faster	part	reports/handoff/mac/baseline-mac.md	| every row (All) | 3,043 / 3,072 | 0.9 / 1.1 | not run: minutes | 1.3 / 1.5 |	All only; no window
+mac	48	looks	no	reports/handoff/mac/ui/parity-mac.md	| Sort, Show | heading, tick; no "Files (0)" |	
+mac	48	mac	part	reports/handoff/mac/baseline-mac.md	| every row (All) | 3,043 / 3,072 | 0.9 / 1.1 | not run: minutes | 1.3 / 1.5 |	only All; no single kind chosen
+mac	50	looks	no	reports/handoff/mac/ui/parity-mac.md	the clock beside a recent login in search and site-accounts	
+mac	50	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXButton Test Bank Visa •• 1111, Card	Recent group seen in tree; not asserted
+mac	51	looks	no	reports/handoff/mac/ui/parity-mac.md	| 12 | site-accounts | page | head with a disc "H", "2 accounts", Recent, All, rows with d	
+mac	51	mac	part	reports/handoff/mac/ui/parity-mac.md	two plain rows, 488 wide, that name the site and not the account	site page pictured only
+mac	52	looks	no	reports/handoff/mac/ui/parity-mac.md	| list-by-label | yes | 13.95 | 17.94 | 26.90 | 31.62 | 174 | 245.5: field "Search", ink r	
+mac	52	mac	part	reports/handoff/mac/ui/parity-mac.md	| list-by-label | yes | 13.95 | 17.94 | 26.90 | 31.62 | 174 | 245.5: field "Search", ink r	sort by Label pictured; fold and Show more not tried
+mac	54	looks	no	reports/handoff/mac/ui/parity-mac.md	| 11 | list, list-decoy | passkey sign, tags |	
+mac	54	mac	part	reports/handoff/mac/ui/parity-mac.md	| list-decoy | yes | 13.74 | 17.87 | 25.14 | 30.57 | 158 | 34: button "hazelclosed.example	shared and decoy pages pictured; "with me" not
+mac	55	looks	no	reports/handoff/mac/ui/parity-mac.md	| + menu, open vault | Login, Card, ID, Wi-Fi, Secret key, line, Import	
+mac	55	mac	part	reports/handoff/mac/ui/parity-mac.md	| + menu, open vault | Login, Card, ID, Wi-Fi, Secret key, line, Import	Secret key missing from the menu
+mac	57	looks	no	reports/handoff/mac/ui/parity-mac.md	Foot bar 25.5 → 34 high (top 626.5 → 618), its words y −3.	
+mac	57	mac	part	reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log	AXButton Linked to Test Mac B (local), Synced 6:14	local only; direct and relay not seen
+mac	58	faster	part	reports/handoff/mac/baseline-mac-2.md	- **Saving one at 10,000: 0.40 s and 0.35 s of processor time, against 2.76 s and 5.2 s.**	Blood walk, no window
+mac	58	looks	no	reports/handoff/mac/ui/parity-mac.md	- **login-new:** Username row 40 → 36	
+mac	58	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	ok   compare amber.example  site, username, password, notes as typed	walk, no window
+mac	59	faster	part	reports/handoff/mac/baseline-mac-2.md	- **Opening a login at 10,000 logins: our app is at rest after 0.39 s	Blood walk, no window
+mac	59	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Login page:** Use box 136 → 114 high	
+mac	59	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	ok   openentry amber.example    [unlocked]	walk, no window
+mac	60	looks	no	reports/handoff/mac/ui/parity-mac.md	| login-edit | yes | 8.84 | 25.17 | 11.88 | 26.53 | 79 | 36.3: button "Enter setup key", a	
+mac	60	mac	yes	reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log	ok   waitentry copper.example    [unlocked]	edit made on the other device arrived; walk edit.txt ran too
+mac	61	looks	no	reports/handoff/mac/ui/parity-mac.md	- Alerts are lower: 96 → 89.3, 138 → 129.9, 186 → 175.9, 194 → 179.2. Width 260 and places	
+mac	61	mac	yes	reports/handoff/mac/ui/screens-mac-3.md	| The delete alert | **Yes**: "Delete amber.example?"	walk edit.txt deletes; alert pressed
+mac	62	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Restore** (login-retired): at the right end of the "Retired	
+mac	62	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   press Retire    [unlocked]	restore not tried
+mac	63	looks	no	reports/handoff/mac/ui/parity-mac.md	| 15 | login, items | rows | "Added 7 Dec 2026 · Last used today 06:34"; Notes box 52 high	Notes box 32 high for 52
+mac	63	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	ok   compare amber.example  site, username, password, notes as typed	
+mac	65	looks	no	reports/handoff/mac/ui/parity-mac.md	| Label menu | also the vault's own labels and	
+mac	65	mac	no	reports/handoff/mac/ui/parity-mac.md	| Label menu | also the vault's own labels and	own labels and "Your own..." missing
+mac	68	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Login page:** Use box 136 → 114 high	
+mac	68	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXStaticText Uses per month, last 12 months: 0, 0, 0	shown after one use; three copies not tried
+mac	69	looks	no	reports/handoff/mac/ui/parity-mac.md	Edit x 860.5 → 852.5, Open site 816.5 → 813	
+mac	70	looks	no	reports/handoff/mac/ui/parity-mac.md	from One-time code −17.5, Other two-factor −34.5.	
+mac	71	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Update, Keep both, Discard** (pending): 24 → 26 high	
+mac	71	mac	part	reports/handoff/mac/ui/parity-mac.md	| pending | yes | 12.39 | 1.48 | 14.48 | 2.85 | 62 | 9: button "Discard", ink right edge |	pending page pictured; no answer pressed
+mac	72	looks	no	reports/handoff/mac/ui/parity-mac.md	Eye x 396.5 → 382.5, wand 425 → 420	generate button in the form
+mac	72	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	ok   press Generate password    [unlocked]	walk
+mac	75	faster	no	reports/handoff/mac/baseline-mac.md	**There we lose clearly:** the Swift app holds 106 to 143 with 1,000 logins.	memory with a code on page; drawing mended since, not remeasured
+mac	75	looks	no	reports/handoff/mac/ui/parity-mac.md	| Ring beside a one-time code | 33 wide;	
+mac	75	mac	part	reports/handoff/mac/ui/render-mac-5.md	| code on the page | 74 in 58 s | 448 MB |	code and countdown seen; copy not pressed
+mac	77	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Setup key.** Plain text and no eye in Swift	
+mac	77	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   press Enter setup key    [unlocked]	walk; code shows on the login
+mac	84	looks	no	reports/handoff/mac/ui/parity-mac.md	| import-codes | yes | 4.87 | 23.74 | 7.11 | 24.15 | 28 | 8.5: text "Import codes", ink ri	
+mac	84	mac	part	reports/handoff/mac/ui/parity-mac.md	| import-codes | yes | 4.87 | 23.74 | 7.11 | 24.15 | 28 | 8.5: text "Import codes", ink ri	page pictured; nothing imported
+mac	88	looks	no	reports/handoff/mac/ui/parity-mac.md	| login-passkey | yes | 4.07 | 4.01 | 7.01 | 6.89 | 76 | 647: button "Delete", ink right e	
+mac	88	mac	part	reports/handoff/mac/ui/parity-mac.md	| login-passkey | yes | 4.07 | 4.01 | 7.01 | 6.89 | 76 | 647: button "Delete", ink right e	passkey login pictured; remove not tried
+mac	89	looks	no	reports/handoff/mac/ui/parity-mac.md	| card-new | yes | 6.62 | 25.23 | 9.13 | 26.39 | 109 | 36: field "CVV", ink x |	
+mac	89	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   nav item:card    [unlocked]	add saved; edit and network not checked
+mac	90	mac	part	reports/handoff/mac/ui/shell-mac-3.md	| `picture`, made-up card and ID page | 12 of 12 |	shell probe only, not in the app
+mac	91	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Missing placeholders:** "Issuer or country" (id-new)	
+mac	91	mac	part	reports/handoff/mac/ui/parity-mac.md	| id-new | yes | 6.07 | 24.83 | 8.59 | 25.99 | 72 | 2.5: button "Cancel", ink y |	form pictured; no save, date picker not tried
+mac	92	mac	part	reports/handoff/mac/ui/shell-mac-3.md	| `picture`, made-up card and ID page | 12 of 12 |	shell probe only, not in the app
+mac	93	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Missing placeholders:** "Issuer or country" (id-new)	wifi-new "Password"
+mac	93	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	reuse.example|carl, item:Test Bank Visa •• 1111, item:TestNet	added by hand; from a code not tried
+mac	95	looks	no	reports/handoff/mac/ui/parity-mac.md	- **secret-new, ssh-new.** Swift: small grey label over a monospaced field	
+mac	95	mac	part	reports/handoff/mac/ui/parity-mac.md	no Secret key: not to be made from an open vault	no add from the open vault
+mac	96	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Item pages:** date row 30 → 14 high.	
+mac	96	mac	part	reports/handoff/mac/ui/parity-mac.md	| wifi | yes | 2.42 | 2.43 | 4.64 | 4.67 | 76 | 581.5: text "TestNet", ink right edge |	item pages opened; reveal and copy not pressed
+mac	99	looks	no	reports/handoff/mac/ui/parity-mac.md	| file-new | yes | 10.41 | 31.46 | 13.44 | 32.19 | 31 | 51: field "Label", ink y |	
+mac	99	mac	part	reports/handoff/mac/ui/system-mac-8.md	| 3, two files let go over the app's list | after 0.6 s | 10 of 10 | 10 of 10 |	added by scripted drop only; + > File not tried
+mac	101	looks	no	reports/handoff/mac/ui/parity-mac.md	| file | yes | 1.50 | 1.68 | 2.65 | 3.01 | 46 | 65: text "Contract", ink y |	file page
+mac	103	looks	no	reports/handoff/mac/ui/parity-mac.md	| file-edit | yes | 10.46 | 31.52 | 13.51 | 32.25 | 30 | 51.5: field "Label", ink y |	
+mac	103	mac	part	reports/handoff/mac/ui/parity-mac.md	| file-edit | yes | 10.46 | 31.52 | 13.51 | 32.25 | 30 | 51.5: field "Label", ink y |	edit page pictured; no save or delete
+mac	104	mac	part	reports/handoff/mac/ui/system-mac-8.md	| 3, two files let go over the app's list | after 0.6 s | 10 of 10 | 10 of 10 |	Dock, Open With not tried; drop over a sheet lost
+mac	107	looks	no	reports/handoff/mac/ui/parity-mac.md	| Note's page | #FFF8F5, dark #120D08 | grey #E4E4E7	
+mac	107	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   nav newnote    [unlocked]	new empty note opened and left; no typing or save
+mac	108	looks	no	reports/handoff/mac/ui/parity-mac.md	| note-new | yes | 92.28 | 99.90 | 91.90 | 99.85 | 82 | 16: button "Back", ink right edge	
+mac	112	looks	no	reports/handoff/mac/ui/parity-mac.md	| new-folder | yes | 58.47 | 99.98 | 59.65 | 99.99 | 23 | 8: text "New Folder", ink right	
+mac	112	mac	part	reports/handoff/mac/ui/parity-mac.md	| new-folder | yes | 58.47 | 99.98 | 59.65 | 99.99 | 23 | 8: text "New Folder", ink right	folder sheets pictured; none completed
+mac	113	looks	no	reports/handoff/mac/ui/parity-mac.md	| files-folder | yes | 11.92 | 16.44 | 20.81 | 27.18 | 94 | 592.5: button "Contract, PDF ·	
+mac	113	mac	part	reports/handoff/mac/ui/parity-mac.md	| files-folder | yes | 11.92 | 16.44 | 20.81 | 27.18 | 94 | 592.5: button "Contract, PDF ·	folder page pictured
+mac	114	mac	part	reports/handoff/mac/ui/system-mac-8.md	| 1, a quick pull in the Files list, a file onto a folder | slowly | 10 of 10 | 10 of 10 |	drag only (scripted, owner); move by menu not tried
+mac	119	looks	no	reports/handoff/mac/ui/parity-mac.md	| export-csv-ask | yes | 99.32 | 98.51 | 99.32 | 98.51 | 51 | 33.5: button "Cancel", ink r	
+mac	119	mac	part	reports/handoff/mac/ui/parity-mac.md	| export-csv-ask | yes | 99.32 | 98.51 | 99.32 | 98.51 | 51 | 33.5: button "Cancel", ink r	confirm alert pictured; no export
+mac	120	looks	no	reports/handoff/mac/ui/parity-mac.md	| backup-export | yes | 9.66 | 33.10 | 13.08 | 34.29 | 48 | 353: text "For when the code o	
+mac	120	mac	part	reports/handoff/mac/ui/parity-mac.md	| backup-export | yes | 9.66 | 33.10 | 13.08 | 34.29 | 48 | 353: text "For when the code o	page pictured; no backup saved
+mac	123	looks	no	reports/handoff/mac/ui/parity-mac.md	| 10 | list | backup notice | box #F7F1EE, 64 high, two buttons on grounds 24 high | peach	
+mac	123	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXStaticText No backup yet. Your keys don't hold your passwords; a backup does.	banner shown; buttons not pressed
+mac	125	looks	no	reports/handoff/mac/ui/parity-mac.md	| emergency-form | yes | 12.57 | 12.63 | 25.40 | 25.52 | 43 | 26: field "Passphrase", ink	
+mac	125	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   press Make code    [emergencykey]	QR+passphrase and picture made; short passphrase not tried
+mac	126	looks	no	reports/handoff/mac/ui/parity-mac.md	| 6 | open-with-key, check-key, picture-gallery |	gallery thumbnails also blank after 15 s
+mac	126	mac	part	reports/handoff/mac/ui/screens-mac.md	| 11 | **PASS** | Hiding took 5.12 s. The window was drawn all through it	gallery picture only, not an own picture
+mac	127	mac	part	reports/handoff/mac/QUEUE.md	drag the code or key out". That is row 127	walk saves by stand-in; drag failed then, mended since, not rerun
+mac	128	looks	no	reports/handoff/mac/ui/parity-mac.md	| check-key | yes | 8.23 | 8.46 | 11.93 | 12.24 | 13 | 184: button "Choose image", ink x |	
+mac	128	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   press Check both    [checkkey]	walk, images dropped
+mac	129	mac	yes	reports/handoff/mac/road-mac-2/pair/keepA.txt	ok   expect emergency key is not saved    [unlocked]	
+mac	130	mac	yes	reports/handoff/mac/road-mac-4.md	| the new key opens the vault on Blood and on Swift | yes, yes |	Blood host, Swift guest; walk, no window
+mac	131	mac	yes	reports/handoff/mac/road-mac-2.md	| the same, Blood (`one-prr`) | 42 / 0 |	
+mac	132	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	ok   wait keepbackup    [keepbackup]	Not now only; backup and key not saved there
+mac	133	looks	no	reports/handoff/mac/ui/parity-mac.md	| open-with-key-name | yes | 10.31 | 10.44 | 16.12 | 16.25 | 25 | 10: button "Cancel", ink	
+mac	133	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	ok   wait emergencyopen    [emergencyopen]	dropped image; camera scan not shown
+mac	134	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	AXStaticText Opened with your key	line shown; what to do next not pressed
+mac	135	mac	yes	reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log	ok   press Add device    [showqr]	opened with picture key, then Add device
+mac	138	looks	no	reports/handoff/mac/ui/parity-mac.md	| 11 | list, list-decoy | passkey sign, tags |	decoy tag bare
+mac	139	looks	no	reports/handoff/mac/ui/parity-mac.md	80.5: text "Use retired logins as decoy"	
+mac	140	mac	part	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	decoy.txt: other name opens and takes a login; look not checked
+mac	143	looks	no	reports/handoff/mac/ui/parity-mac.md	| sharing | yes | 15.70 | 24.15 | 18.85 | 24.99 | 91 | 32: button "Cards, 0 of 1 shared",	
+mac	143	mac	part	reports/handoff/mac/ui/parity-mac.md	| sharing | yes | 15.70 | 24.15 | 18.85 | 24.99 | 91 | 32: button "Cards, 0 of 1 shared",	page pictured; nothing shared
+mac	144	looks	no	reports/handoff/mac/ui/parity-mac.md	| sharing-logins | yes | 17.31 | 24.52 | 22.07 | 26.39 | 98 | 235: text "pineforum.example	
+mac	144	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| "Shared" stands once on an entry's page | **Yes**; the switch goes on and off |	switch only; no member to receive
+mac	155	mac	part	reports/handoff/mac/road-mac-3.md	| Run | Lines | renamed vault | made on three | made on two, one added |	add third run; replace not
+mac	156	mac	part	reports/handoff/mac/road-mac.md	joining, unlocking by the other, changes both ways, automatic sync after a lock.	image instead of camera
+mac	159	looks	no	reports/handoff/mac/ui/parity-mac.md	| rename-vault | yes | 27.52 | 27.56 | 32.18 | 30.35 | 48 | 38.5: text "Do not forget the	
+mac	159	mac	yes	reports/handoff/mac/road-mac-3.md	| Run | Lines | renamed vault | made on three | made on two, one added |	walk, three processes
+mac	162	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Delete vault.** The field has the caret and macOS	
+mac	162	mac	yes	reports/handoff/mac/road-mac.md	`walk.sh` before it: 489 lines, 0 `FAIL`, 59 s.	delete.txt types DELETE
+mac	163	mac	yes	reports/handoff/mac/road-mac.md	**Two Blood devices: right.** 185 lines, 0 `FAIL`, in both runs; automatic sync 26 and 0	one Mac
+mac	164	mac	part	reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log	AXStaticText Last synced 6:15.	locked side synced; Get of the new save not checked
+mac	165	mac	part	reports/handoff/mac/road-mac-2.md	- **Does tailcat come up in the real bundle? Yes:** map read, relay connection held	no device reached over the relay
+mac	166	mac	yes	reports/handoff/mac/road-mac.md	joining, unlocking by the other, changes both ways, automatic sync after a lock.	
+mac	169	mac	part	reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log	AXStaticText No recent activity on your other devices.	Inbox opened; nothing arrived or waiting
+mac	175	looks	no	reports/handoff/mac/ui/parity-mac.md	373: switch "SSH agent", ink x	
+mac	175	mac	part	reports/handoff/mac/ui/screens-mac-2.md	| 7 | **PASS** | Switch off, `sshAgent = 0`, quit, folder empty.	on/off and socket; config line and Copy not checked
+mac	176	mac	part	reports/handoff/mac/ui/screens-mac-2.md	macOS's log: registered 09:42:12	login item registered; menu bar item not seen
+mac	177	looks	no	reports/handoff/mac/ui/parity-mac.md	"New key on this Mac" with its text is missing in ssh-new	
+mac	178	looks	no	reports/handoff/mac/ui/parity-mac.md	- **secret-new, ssh-new.** Swift: small grey label over a monospaced field	ssh-new page
+mac	179	looks	no	reports/handoff/mac/ui/parity-mac.md	- **secret-new, ssh-new.** Swift: small grey label over a monospaced field	
+mac	179	mac	part	reports/handoff/mac/ui/parity-mac.md	- secret-new and ssh-new in Blood were opened from the locked home	form pictured; no key pasted
+mac	180	mac	part	reports/handoff/mac/ui/screens-mac-2.md	| `account-door` | 2 of 2 | "came in: ssh-add (zsh)"	probe of the socket only; no signing
+mac	182	looks	no	reports/handoff/mac/ui/parity-mac.md	**Missing:** Help: Unlocking on home-no-vault; Copy prompt	"Filling in browsers" help in Settings
+mac	182	mac	part	reports/handoff/mac/ui/screens-mac-3.md	| Settings | the Safari row has a "Settings" button where the Swift has help	rows seen in Settings; steps not opened
+mac	193	mac	part	reports/handoff/mac/ui/shell-mac.md	- **Caller checks: right in all five.** One let in, four refused.	shell probe, not the app with its helpers
+mac	198	looks	no	reports/handoff/mac/ui/parity-mac.md	| 13 | health | "Let an agent change them" |	
+mac	198	mac	no	reports/handoff/mac/ui/parity-mac.md	| 13 | health | "Let an agent change them" |	prompt to connect an agent is not in the app; helper not run
+mac	208	looks	no	reports/handoff/mac/ui/parity-mac.md	| health | yes | 22.73 | 22.84 | 23.00 | 23.23 | 54 | 19.5: text "Reused and weak password	
+mac	208	mac	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXButton Reused, 2 logins · 1 passwords	walk
+mac	212	looks	no	reports/handoff/mac/ui/parity-mac.md	| activity | yes | 2.96 | 23.59 | 5.03 | 23.64 | 24 | 14.5: text "Activity", ink right edg	
+mac	212	mac	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	AXStaticText The last 100 events. Something you did not do here	page opened, empty; no event shown
+mac	213	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Lines between rows:** #EBE6E3 → #DDD4CB in many forms	
+mac	213	mac	yes	reports/handoff/mac/ui/screens-mac-3.md	| Settings is one sheet over a dimmed list | **Yes** |	
+mac	215	looks	no	reports/handoff/mac/ui/parity-mac.md	- Badges, "Linked" and "Add / Waits, safe / Next unlock" in the help pictures	
+mac	215	mac	part	reports/handoff/mac/ui/parity-mac.md	- `help` on list and home: whether a "?" shows depends on what was read before	help sheet pictured; (?) and Got it not tried
+mac	217	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Settings, About:** the words Docs, Privacy, Terms stand some 7 points	
+mac	219	looks	no	reports/handoff/mac/ui/parity-mac.md	- **Lattice:** 1 pt #F7EEE6 → 0.5 pt #F9F0EB in the light; in the dark Blood's lines are t	light and dark colours differ; languages not compared
+mac	219	mac	part	reports/handoff/mac/ui/parity-mac.md	76 of the 79 states were compared, each light and dark	light and dark pictured; other languages not run in the app
+mac	220	mac	yes	reports/handoff/mac/ui/screens-mac.md	| 1 | **PASS** | First 640 by 760. Asked for 300 by 300: it became 460 by 600.	menus without New: row 3 of same table
+mac	221	mac	part	reports/handoff/mac/ui/a11y-mac-4.md	| New login, a password being typed, Return saves, four more letters |	Return, Esc tried; note shortcuts not; held Return flashes sheet
+ios	165	built	part	reports/net/ios-roots.md	What the library imports there, from the IR upstream's compiler makes for `ios-arm64`	only tailcat IR made for ios-arm64; no app or screen; never linked or run
+android	1	built	yes	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	first-run help seen on the emulator; no phone
+android	1	linux	yes	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	2	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	choice of setup seen on emulator; no vault finished
+android	2	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	3	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	name typed on emulator; warning not mentioned
+android	3	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	4	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	passphrase and code seen; vault not finished, picture key missing
+android	4	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	9	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	10	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	22	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	23	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	29	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	33	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	34	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	35	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	36	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	38	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	39	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	41	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	home seen on emulator; Scan and version not mentioned
+android	41	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	42	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	45	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	46	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	47	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	48	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	49	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	50	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	51	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	52	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	53	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	54	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	55	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	58	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	60	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	61	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	62	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	63	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	64	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	65	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	66	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	67	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	68	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	70	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	72	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	73	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	74	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	75	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; clipboard is the app's own
+android	77	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	78	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	79	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	81	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	88	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	89	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	91	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	93	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	94	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	95	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	96	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; clipboard is the app's own
+android	97	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	107	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	108	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	109	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen; links not wired
+android	111	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	112	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	113	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	114	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	125	built	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	QR with passphrase made; picture form not there; not checked
+android	125	linux	part	reports/android/ui-plan.md	**Seen on the emulator** (27 December). From a fresh install: the first-run help	emulator run by hand (report); no script for it in the repo
+android	129	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	135	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	136	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	137	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	138	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	139	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	140	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	141	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	142	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	159	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	160	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	161	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	162	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	172	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	173	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	208	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	209	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	212	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	213	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	215	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	217	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	218	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+android	219	built	part	reports/android/ui-plan.md	**All of `blood/ui_app` builds for `android-arm64` unchanged**: screens, core, network	shared code compiles; not seen
+safari	192	built	part	mac/ui-shell/extensions/Safari.m	class that can answer. Blood (blood/ui_ext) carries the message to the app's socket. A test	probe: relays one message to its own socket; not the popup; never switched on
+safari	192	linux	part	blood/ui_ext/ui_ext_tests.blood	test "the message goes out whole and the answer comes back"	relay framing only; no Safari, no popup
+autofill	33	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	library and panel logic exist; never switched on in macOS
+autofill	33	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: too many lookups are refused before the person is asked"	lookup limit inside AutoFill only, on stand-ins
+autofill	86	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	library and panel logic exist; never switched on in macOS
+autofill	86	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	passkey made through app.fill; no system, no site
+autofill	87	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	library and panel logic exist; never switched on in macOS
+autofill	87	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	sign-in signed through app.fill; no system, no site
+autofill	171	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	library and panel logic exist; never switched on in macOS
+autofill	171	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a passkey made while locked, used at once	passkey waits and joins at next unlock
+autofill	194	built	part	reports/handoff/mac/ui/shell-mac-2.md	**Both test extensions build, sign and are listed by macOS.** Neither was switched on.	test extension listed by macOS; never switched on
+autofill	195	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a site's one login after one check	library and panel logic exist; never switched on in macOS
+autofill	195	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a site's one login after one check	logic on stand-ins; the Objective-C panel not run
+autofill	196	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a site's one login after one check	library and panel logic exist; never switched on in macOS
+autofill	196	linux	yes	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a site's one login after one check	warning, typed search; on stand-ins
+autofill	197	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a code's field, and half a code that another device sends"	library and panel logic exist; never switched on in macOS
+autofill	197	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: a code's field, and half a code that another device sends"	code and waiting on stand-ins; no system, no second device
+chrome	182	built	part	blood/ui_app/core/extension.blood	// The browser extension, put where a browser can load it with no download	folders and host files; never run with a browser
+chrome	182	linux	part	blood/ui_app/tests/d_settings_tests.blood	test "the extension's two copies are exactly the bundle's, written when they differ alone	extension copies and host files in a temp dir
+chrome	183	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side and native host only; never run with a browser
+chrome	183	linux	part	blood/ui_app/helpers-check.py	check([x["username"] for x in c] == ["ada", "bob"] and c[0]["password"]	real native host asks the app side; no page, no fill
+chrome	184	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
+chrome	184	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"find","query":"  bank "}"#	reply to find, stub app; no popup
+chrome	185	built	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	app side only; never run with a browser
+chrome	185	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	requests to the app; no popup
+chrome	186	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side of save only; the "Save?" offer is the extension's; never run with a browser
+chrome	187	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
+chrome	187	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"generate","style":{"words":4,"digits":false	request and reply with a stub app
+chrome	188	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
+chrome	188	linux	part	blood/ui_app/tests/d_browser_tests.blood	(r#"{"type":"cards","host":"bank.com"}"#	reply with a stub app
+chrome	189	built	part	blood/ui_app/tests/d_browser_tests.blood	test "each request: what is answered, and what the app is asked for it"	app side only; never run with a browser
+chrome	189	linux	part	blood/ui_app/tests/d_browser_tests.blood	test "a login for the page: its code now and next, a half and an owner's only named"	reply only; no page field
+chrome	190	built	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	app side only; never run with a browser
+chrome	190	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "the browser saves, edits and adds a code beside a locked app	setup key as text; no page QR
+chrome	191	built	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: the browser's lookups beside a locked app count with its own	app side only; never run with a browser
+chrome	191	linux	part	blood/ui_app/tests/d_fill_tests.blood	test "AutoFill: the browser's lookups beside a locked app count with its own	"used on" adds the address at next unlock
+chrome	193	built	part	blood/helpers/native_host/native_host.blood	// vulti-native-host: the browser's native-messaging host for Vulti, a port of	host built; signature check of a browser needs macOS
+chrome	193	linux	part	blood/ui_app/helpers-check.py	check(r.get("ok") is False and "credentials" not in r	a copy elsewhere is refused by path; no signatures on Linux
+chrome	201	built	part	blood/ui_app/tests/d_browser_tests.blood	test "an agent's fill only to a helper that a browser started	only the page-fill messages; never run with a browser
+chrome	201	linux	part	blood/ui_app/tests/d_browser_tests.blood	test "an agent's fill only to a helper that a browser started	fill request only, stub app
+web	1	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	2	built	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer and two phones', 'Trio')	one, two and three device setups walked
+web	2	linux	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer and two phones', 'Trio')	one, two and three device setups walked
+web	3	built	part	web-demo/vaults.cjs	await put(t, d, 'Vault name', name); await put(t, d, 'Vault name again', name)	name typed twice; the warning is not checked
+web	3	linux	part	web-demo/vaults.cjs	await put(t, d, 'Vault name', name); await put(t, d, 'Vault name again', name)	name typed twice; the warning is not checked
+web	4	built	yes	web-demo/vaults.cjs	on the ${d}: the code and the picture were saved and checked	
+web	4	linux	yes	web-demo/vaults.cjs	on the ${d}: the code and the picture were saved and checked	
+web	5	built	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer, a phone', 'Coded')	phone + emergency key walked
+web	5	linux	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer, a phone', 'Coded')	phone + emergency key walked
+web	6	built	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer and two phones', 'Trio')	
+web	6	linux	yes	web-demo/vaults.cjs	await begin(t, start, 'This computer and two phones', 'Trio')	
+web	7	built	part	web-demo/test.cjs	await until('laptop', 'setup3 | '); await p.waitForFunction(() => demo.all.laptop.code)	steps gone through; their texts not asserted
+web	7	linux	part	web-demo/test.cjs	await until('laptop', 'setup3 | '); await p.waitForFunction(() => demo.all.laptop.code)	steps gone through; their texts not asserted
+web	8	built	part	web-demo/vaults.cjs	Phone 2 joined it from the ${start}, and has the login	camera is a stand-in: code read from a drawn PNG
+web	8	linux	part	web-demo/vaults.cjs	Phone 2 joined it from the ${start}, and has the login	camera is a stand-in: code read from a drawn PNG
+web	9	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	10	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	11	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; device keys are a stand-in
+web	12	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; device keys are a stand-in
+web	13	built	yes	web-demo/test.cjs	${a} and ${b} open the vault, ${third} stays locked	
+web	13	linux	yes	web-demo/test.cjs	${a} and ${b} open the vault, ${third} stays locked	
+web	14	built	part	web-demo/test.cjs	${a} and ${b} open the vault, ${third} stays locked	camera is a stand-in
+web	14	linux	part	web-demo/test.cjs	${a} and ${b} open the vault, ${third} stays locked	camera is a stand-in
+web	15	built	part	web-demo/vaults.cjs	check(`opened with the ${name}`, await t.dev(start, 'entries') === 1)	by a chosen image and passphrase; no camera
+web	15	linux	part	web-demo/vaults.cjs	check(`opened with the ${name}`, await t.dev(start, 'entries') === 1)	by a chosen image and passphrase; no camera
+web	17	built	yes	web-demo/drops.cjs	await times(`a key's picture on the Scan page, ${d}`	
+web	17	linux	yes	web-demo/drops.cjs	await times(`a key's picture on the Scan page, ${d}`	
+web	18	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	19	built	no	web-demo/blood/web/stand_ins.blood	// No camera and no network: the app shows what it shows where these are not there.	no camera in the demo
+web	20	built	no	web-demo/blood/web/stand_ins.blood	// No camera and no network: the app shows what it shows where these are not there.	no camera in the demo
+web	21	built	part	web-demo/test.cjs	await click('laptop', 'Settings'); await click('laptop', 'Add device')	code shown by Add device to link a third device
+web	21	linux	part	web-demo/test.cjs	await click('laptop', 'Settings'); await click('laptop', 'Add device')	code shown by Add device to link a third device
+web	22	built	yes	web-demo/test.cjs	await click('laptop', 'Lock'); await until('laptop', 'locked | ')	
+web	22	linux	yes	web-demo/test.cjs	await click('laptop', 'Lock'); await until('laptop', 'locked | ')	
+web	23	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	27	built	part	web-demo/test.cjs	await click('laptop', 'Settings'); await click('laptop', 'Add device')	run goes on; the lock itself not asserted
+web	27	linux	part	web-demo/test.cjs	await click('laptop', 'Settings'); await click('laptop', 'Add device')	run goes on; the lock itself not asserted
+web	28	built	yes	web-demo/test.cjs	check('Get, while locked, finds it'	device check is a stand-in that says yes
+web	28	linux	part	web-demo/test.cjs	check('Get, while locked, finds it'	type, find, see; the check always says yes
+web	29	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	30	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	31	built	part	web-demo/test.cjs	await click('laptop', 'Reveal'); check('Reveal shows what was typed'	reveal only; copy from the found card not tried
+web	31	linux	part	web-demo/test.cjs	await click('laptop', 'Reveal'); check('Reveal shows what was typed'	reveal only; copy from the found card not tried
+web	32	built	part	web-demo/test.cjs	await p.waitForTimeout(5000); check('gone after it', await read() === '')	60 s only, and stays if the visitor left the page; not at quit
+web	32	linux	part	web-demo/test.cjs	await p.waitForTimeout(5000); check('gone after it', await read() === '')	60 s only, and stays if the visitor left the page; not at quit
+web	33	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	34	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	35	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	36	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	37	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	38	built	part	web-demo/test.cjs	await click('phone', 'Show code'); await until('laptop', 'from your other device')	code of a found login seen; countdown not asserted
+web	38	linux	part	web-demo/test.cjs	await click('phone', 'Show code'); await until('laptop', 'from your other device')	code of a found login seen; countdown not asserted
+web	39	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	40	built	yes	web-demo/drops.cjs	await times('a file on the locked home of a vault'	
+web	40	linux	yes	web-demo/drops.cjs	await times('a file on the locked home of a vault'	
+web	41	built	part	web-demo/test.cjs	await click('laptop', 'Unlock'); await click('laptop', 'Vault name'); await type('Demo One')	buttons pressed; version reads "demo", not checked
+web	41	linux	part	web-demo/test.cjs	await click('laptop', 'Unlock'); await click('laptop', 'Vault name'); await type('Demo One')	buttons pressed; version reads "demo", not checked
+web	42	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	43	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	44	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	45	built	yes	web-demo/test.cjs	check('search leaves one', found.includes('amber.example')	
+web	45	linux	yes	web-demo/test.cjs	check('search leaves one', found.includes('amber.example')	
+web	46	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	47	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	48	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	49	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	50	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	51	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	52	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	53	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	54	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	55	built	part	web-demo/test.cjs	await click(d, 'Add'); await click(d, 'Login'); await click(d, 'Site')	only Login chosen from +
+web	55	linux	part	web-demo/test.cjs	await click(d, 'Add'); await click(d, 'Login'); await click(d, 'Site')	only Login chosen from +
+web	56	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	57	built	part	web-demo/test.cjs	await until('laptop', 'Linked to Phone'); check('both are linked by themselves'	"Linked to" over a stand-in bus; no local/direct/relay
+web	57	linux	part	web-demo/test.cjs	await until('laptop', 'Linked to Phone'); check('both are linked by themselves'	"Linked to" over a stand-in bus; no local/direct/relay
+web	58	built	yes	web-demo/test.cjs	check(`${site}: typed on the laptop, there on the phone`, true)	
+web	58	linux	yes	web-demo/test.cjs	check(`${site}: typed on the laptop, there on the phone`, true)	
+web	59	built	part	web-demo/test.cjs	await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')	entry opened; its parts hardly asserted
+web	59	linux	part	web-demo/test.cjs	await press('laptop', /^Save$/); await until('phone', 'code.example'); await press('laptop', 'code.example')	entry opened; its parts hardly asserted
+web	60	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	61	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	62	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	63	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	64	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	65	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	66	built	part	web-demo/test.cjs	await press('laptop', 'Quick access'); check('a switch says its state, and that it changed'	switched in the form; effect not checked
+web	66	linux	part	web-demo/test.cjs	await press('laptop', 'Quick access'); check('a switch says its state, and that it changed'	switched in the form; effect not checked
+web	67	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	68	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	69	built	no	web-demo/blood/web/stand_ins.blood	// No page is opened, no mail written: the demo reaches nothing outside itself.	no site is opened
+web	70	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	71	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	72	built	part	web-demo/test.cjs	await press('laptop', 'Generate password'); await press('laptop', /^Save$/)	pressed and saved; result not asserted
+web	72	linux	part	web-demo/test.cjs	await press('laptop', 'Generate password'); await press('laptop', /^Save$/)	pressed and saved; result not asserted
+web	73	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	74	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	75	built	part	web-demo/test.cjs	check('a code that ticks leaves every part where it was'	code ticks; copy of a code not tried
+web	75	linux	part	web-demo/test.cjs	check('a code that ticks leaves every part where it was'	code ticks; copy of a code not tried
+web	76	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; picture only, no camera
+web	77	built	yes	web-demo/test.cjs	await click('laptop', 'Enter setup key'); await click('laptop', 'Setup key')	
+web	77	linux	yes	web-demo/test.cjs	await click('laptop', 'Enter setup key'); await click('laptop', 'Setup key')	
+web	78	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	79	built	part	web-demo/test.cjs	check('the 2FA code, joined of two halves, on both, is the browser\'s own'	split over two; "Code on one device" not tried
+web	79	linux	part	web-demo/test.cjs	check('the 2FA code, joined of two halves, on both, is the browser\'s own'	split over two; "Code on one device" not tried
+web	80	built	yes	web-demo/test.cjs	check('the 2FA code, joined of two halves, on both, is the browser\'s own'	
+web	80	linux	yes	web-demo/test.cjs	check('the 2FA code, joined of two halves, on both, is the browser\'s own'	
+web	81	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	82	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	84	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	85	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	88	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	89	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	90	built	no	web-demo/blood/web/stand_ins.blood	// No camera and no network: the app shows what it shows where these are not there.	no camera or text reading: the job answers Failed
+web	91	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	92	built	no	web-demo/blood/web/stand_ins.blood	// No camera and no network: the app shows what it shows where these are not there.	no camera or text reading: the job answers Failed
+web	93	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	94	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	95	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	96	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	97	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	98	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	99	built	yes	web-demo/drops.cjs	await times('two files at once: saved'	by drop; the + menu's chooser not tried
+web	99	linux	yes	web-demo/drops.cjs	await times('two files at once: saved'	by drop; the + menu's chooser not tried
+web	100	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	101	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; no Quick Look
+web	102	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	103	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	104	built	part	web-demo/drops.cjs	await times('a folder: its two files saved'	list and folder drop; no Dock, no Open With
+web	104	linux	part	web-demo/drops.cjs	await times('a folder: its two files saved'	list and folder drop; no Dock, no Open With
+web	105	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	106	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	107	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	108	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	109	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; links are not opened
+web	110	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	111	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	112	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	113	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	114	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	115	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	116	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	119	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	120	built	yes	web-demo/vaults.cjs	const file = await keep(t, start, 'Save encrypted backup', /backup/i)	
+web	120	linux	yes	web-demo/vaults.cjs	const file = await keep(t, start, 'Save encrypted backup', /backup/i)	
+web	121	built	part	web-demo/vaults.cjs	check('a backup is read back into the open vault'	reads back its own backup; nothing to add
+web	121	linux	part	web-demo/vaults.cjs	check('a backup is read back into the open vault'	reads back its own backup; nothing to add
+web	122	built	part	web-demo/vaults.cjs	check('automatic backup: written on the shelf'	folder is the page's shelf; change and stop not tried
+web	122	linux	part	web-demo/vaults.cjs	check('automatic backup: written on the shelf'	folder is the page's shelf; change and stop not tried
+web	123	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	124	built	yes	web-demo/vaults.cjs	check(`restored on the ${o} from the backup, the	
+web	124	linux	yes	web-demo/vaults.cjs	check(`restored on the ${o} from the backup, the	
+web	125	built	yes	web-demo/vaults.cjs	await t.click(start, 'QR code'); await put(t, start, 'Passphrase', WORDS)	both forms made
+web	125	linux	part	web-demo/vaults.cjs	await t.click(start, 'QR code'); await put(t, start, 'Passphrase', WORDS)	both forms made; 8-character rule not tried
+web	126	built	yes	web-demo/vaults.cjs	await (await pick).setFiles({ name: 'mine.png', mimeType: 'image/png'	gallery and own picture
+web	126	linux	yes	web-demo/vaults.cjs	await (await pick).setFiles({ name: 'mine.png', mimeType: 'image/png'	gallery and own picture
+web	127	built	part	web-demo/vaults.cjs	check(`${button} on the ${d}: downloaded and on the shelf`	file only; no drag out; full screen not tried
+web	127	linux	part	web-demo/vaults.cjs	check(`${button} on the ${d}: downloaded and on the shelf`	file only; no drag out; full screen not tried
+web	128	built	yes	web-demo/vaults.cjs	check('the saved code was checked', true)	
+web	128	linux	yes	web-demo/vaults.cjs	check('the saved code was checked', true)	
+web	129	built	part	web-demo/vaults.cjs	await t.click(d, 'Saved on my other device'); await at(t, d, 'unlocked')	button pressed; "not saved" banner not asserted
+web	129	linux	part	web-demo/vaults.cjs	await t.click(d, 'Saved on my other device'); await at(t, d, 'unlocked')	button pressed; "not saved" banner not asserted
+web	130	built	yes	web-demo/test.cjs	await until('phone', 'Made on Laptop', 30000); check('the picture is on the phone too', true)	
+web	130	linux	yes	web-demo/test.cjs	await until('phone', 'Made on Laptop', 30000); check('the picture is on the phone too', true)	
+web	131	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	132	built	yes	web-demo/vaults.cjs	await at(t, d, 'keepbackup|unlocked', 40000)	
+web	132	linux	yes	web-demo/vaults.cjs	await at(t, d, 'keepbackup|unlocked', 40000)	
+web	133	built	part	web-demo/vaults.cjs	check(`the ${o} alone opens it with the emergency code`	choose and drop; no camera scan
+web	133	linux	part	web-demo/vaults.cjs	check(`the ${o} alone opens it with the emergency code`	choose and drop; no camera scan
+web	134	built	part	web-demo/vaults.cjs	await at(t, o, 'restoreoffer', 25000); await choose(t, o, 'Choose backup', file)	restore offer only
+web	134	linux	part	web-demo/vaults.cjs	await at(t, o, 'restoreoffer', 25000); await choose(t, o, 'Choose backup', file)	restore offer only
+web	135	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	136	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	137	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	138	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	139	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	140	built	part	web-demo/vaults.cjs	check('a name no vault has: a code as for any other, and nothing is told'	a code is shown as usual; the decoy itself not opened
+web	140	linux	part	web-demo/vaults.cjs	check('a name no vault has: a code as for any other, and nothing is told'	a code is shown as usual; the decoy itself not opened
+web	141	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	142	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	143	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	144	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	145	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	146	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	147	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	148	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	150	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	151	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	152	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	153	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	154	built	part	web-demo/test.cjs	await click('laptop', 'Settings'); await until('laptop', 'Replaces a lost device')	devices page opened; last sync not checked
+web	154	linux	part	web-demo/test.cjs	await click('laptop', 'Settings'); await until('laptop', 'Replaces a lost device')	devices page opened; last sync not checked
+web	155	built	yes	web-demo/test.cjs	check('a new phone takes the lost one\'s place, with both logins'	third added and replaced
+web	155	linux	yes	web-demo/test.cjs	check('a new phone takes the lost one\'s place, with both logins'	third added and replaced
+web	156	built	yes	web-demo/test.cjs	check('the third device has the vault and its login'	code read by camera stand-in
+web	156	linux	yes	web-demo/test.cjs	check('the third device has the vault and its login'	code read by camera stand-in
+web	157	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	158	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	159	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	160	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	161	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	162	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	163	built	part	web-demo/test.cjs	check('a login of the laptop arrives on both phones', true)	stand-in bus, not a network
+web	163	linux	part	web-demo/test.cjs	check('a login of the laptop arrives on both phones', true)	stand-in bus, not a network
+web	166	built	part	web-demo/test.cjs	check('a new login arrives on both others', true)	stand-in bus, not a network
+web	166	linux	part	web-demo/test.cjs	check('a new login arrives on both others', true)	stand-in bus, not a network
+web	167	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	168	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	169	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	171	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	172	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; watch is only a sketch
+web	173	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen; watch is only a sketch
+web	179	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	208	built	part	reports/web/demo.md	By hand once: Card, ID, Wi-Fi, import, Settings, Password health, Inbox and Files open without	page opened by hand without error; not exercised
+web	209	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	211	built	no	reports/web/demo.md	Breach check, Quick Look, help from the web: not there	breach check is not there
+web	212	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	213	built	part	web-demo/test.cjs	check('a swipe moves the page on the phone'	Settings opened and scrolled; rows not exercised
+web	213	linux	part	web-demo/test.cjs	check('a swipe moves the page on the phone'	Settings opened and scrolled; rows not exercised
+web	215	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	217	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	218	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+web	219	built	part	web-demo/test.cjs	visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark'	light and dark; no language but English tried
+web	219	linux	part	web-demo/test.cjs	visit(browser, base, 'guide-dark', { ...wide, colorScheme: 'dark'	light and dark; no language but English tried
+web	221	built	part	reports/web/demo.md	| The app: its state, screens, jobs, work, protocol, QR maker and reader | as it is	shared code compiles; not seen
+android	15	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	unlocked with the emergency code; the picture key not seen on the emulator
+android	15	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	unlocked with the emergency code; the picture key not seen on the emulator
+android	44	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
+android	44	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	list seen and scrolled; letter grid not named on the emulator
+android	59	built	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
+android	59	linux	part	reports/android/ui-plan.md	unlocking with the emergency code, the list, scrolling it, a login's page	a login's page seen on the emulator
+mac	95	built	part	blood/ui_app/screens/list.blood	k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind	the open vault's + menu has no Secret key; only the locked home's has
+mac	177	built	no	blood/ui_app/screens/list.blood	k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind	New key on this Mac: no way to the form from an open vault
+mac	178	built	no	blood/ui_app/screens/list.blood	k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind	New key for two devices: no way to the form from an open vault
+mac	179	built	part	blood/ui_app/screens/list.blood	k.kind != item.NOTE && k.kind != item.SECRET { menu_item(mut v, k.kind	pasting a key is only possible from the locked home
+mac	65	built	part	blood/ui_app/screens/list.blood	menu_item(mut v, "none", s.t("No label"), s.label.is_empty()	no label of one's own can be given
+mac	62	built	part	blood/ui_app/screens/list.blood	if e.retired_at != 0 { said.push(	the list row says 'Retired' to a screen reader, shows no tag
+mac	198	built	part	blood/ui_app/screens/health.blood	s.t("With an agent"), s.words.with(	the helper is there; health has no connect prompt
+mac	192	built	no	mac/ui-shell/extensions/Safari.m	and its socket is its own (safari-probe.sock).	a probe only; the app opens no Safari socket
+mac	40	built	part	blood/ui_app/workspace.sh	PIN=a350b25c24bb54df37aaeabe6a90c5dcf6575a6c	files dropped over an open sheet are lost (toolkit pin)
+mac	104	built	part	blood/ui_app/workspace.sh	PIN=a350b25c24bb54df37aaeabe6a90c5dcf6575a6c	files dropped over an open sheet are lost (toolkit pin)
+mac	221	built	part	blood/ui_app/workspace.sh	PIN=a350b25c24bb54df37aaeabe6a90c5dcf6575a6c	a held Return shuts the sheet it opened (toolkit pin)
+mac	20	built	yes	blood/ui_app/tests/camera_tests.blood	test "why there is no picture: not allowed, with the way to the settings	camera stubbed on Linux
+mac	4	built	yes	blood/ui_app/tests/camera_tests.blood	test "a key's check has the camera on a page of its own	camera stubbed on Linux
+mac	8	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	14	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	15	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	17	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	133	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux
+mac	156	built	yes	blood/ui_app/tests/camera_tests.blood	test "the Scan page has the camera while it is up	camera stubbed on Linux

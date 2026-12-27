@@ -1,0 +1,939 @@
+platform	id	feature	released	built	built_file	built_commit	built_note	linux	linux_file	linux_commit	linux_note	mac	mac_file	mac_commit	mac_note	looks	looks_file	looks_commit	looks_note	faster	faster_file	faster_commit	faster_note
+mac	1	\"How Vulti works\" sheet on the first start	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_help_tests.blood	262b0d49		part	reports/handoff/mac/ui/screens-mac-2.md	262b0d49	only \"help seen\" recorded; first-start-only not checked	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	help picture words not drawn	no evidence			
+mac	2	Choose how many devices the vault gets: one, two or three (three recommended)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49	Recommended choice asserted; others pressed in setup_screens and no_vault tests	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	walk, no window	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	3	Name the vault, typed twice, with a warning that the name can't be recovered	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49	mismatch, warning, name never told	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	same name twice; mismatch and used name not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	yes	yes	blood/ui_app/tests/camera_tests.blood	f6e53e71	camera stubbed on Linux	yes	blood/ui_app/walk.sh	262b0d49	walk.sh runs create.txt: whole one-device setup with both checks; image dropped, no camera	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	walk, software keys; owner also added a test vault with Touch ID	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	5	Make a two-device vault with an emergency key	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	to the key page by screens; engine to the end in setup_tests; keychain faked	yes	reports/handoff/mac/road-mac-3.md	262b0d49	three processes on one Mac, codes as image files	no evidence				no evidence			
+mac	6	Make a three-device vault	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	three apps in one program	yes	reports/handoff/mac/road-mac-3.md	262b0d49	three processes on one Mac, codes as image files	no evidence				no evidence			
+mac	7	See each step of joining, with the device names	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	steps and device names asserted	no evidence				no evidence				no evidence			
+mac	8	Join as a new device by scanning the code of the first	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	part	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	joins by a code handed in; no camera	part	reports/handoff/mac/road-mac.md	262b0d49	code read from an image file, not the camera	no evidence				no evidence			
+mac	9	Cancel a setup or any other run half way	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49		part	reports/handoff/mac/road-mac.md	262b0d49	walk.sh cancels an unlock code; cancel mid-setup not tried	no evidence				no evidence			
+mac	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/no_vault_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	11	Identity problem banner, \"Make a new key\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/own_keys_tests.blood	262b0d49	keychain faked	no evidence				no evidence				no evidence			
+mac	12	\"Software key\" mark when the Mac has no Secure Enclave key	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/list_keys_tests.blood	262b0d49	only the layout with the mark on; not that it shows without an Enclave key	yes	reports/handoff/mac/road-mac.md	262b0d49	walk shows the mark; signed real app shows none (screens-mac-2)	no evidence				no evidence			
+mac	13	Unlock with another device: this Mac shows the code	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/pair.sh	262b0d49	unlockA shows the code, unlockB takes it; link is a folder	yes	reports/handoff/mac/road-mac.md	262b0d49	one Mac, walk, no window	no evidence				part	reports/handoff/mac/baseline-mac.md	262b0d49	Blood has no window; Swift does
+mac	14	Unlock with another device: this Mac scans the code	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	part	blood/ui_app/pair.sh	262b0d49	code image dropped, no camera	part	reports/handoff/mac/road-mac.md	262b0d49	code dropped as image, not scanned by camera	no evidence				no evidence			
+mac	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	part	blood/ui_app/walk.sh	262b0d49	open-with-code.txt: code image and passphrase; no camera	yes	reports/handoff/mac/road-mac-2/key/one-prr/nk2-blood.log	262b0d49	picture key and QR+passphrase, from image files	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	16	Unlock by a co-signer (Apple Watch) near by	n/a: the released Mac app does not offer it	no	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	17	A code read from a picture or a dropped image instead of the camera	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	yes	blood/ui_app/tests/late_tests.blood	262b0d49	Choose image; drops also in walk scripts	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	walk drop; owner tried drop by hand (\"rest works\", QUEUE)	no evidence				no evidence			
+mac	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed	no evidence				no evidence				no evidence			
+mac	19	The camera opens by itself when another device shows a code to scan	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/scan_asks_tests.blood	262b0d49	Scan page opens by itself; no camera in this test	part	reports/handoff/mac/road-mac-2.md	262b0d49	walk, no window, no camera	no evidence				no evidence			
+mac	20	Allow the camera, or open its settings when it was refused	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	part	blood/ui_app/tests/camera_tests.blood	262b0d49	refused and no-camera pages; camera and Settings stubbed	part	reports/handoff/mac/QUEUE.md	262b0d49	owner by hand; refusal and Open Settings not confirmed	no evidence				no evidence			
+mac	21	Show this vault's code again to link one more device while unlocked	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/link_code_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	22	Lock button	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/walk.sh	262b0d49	login.txt presses Lock and waits for the locked home	yes	reports/handoff/mac/ui/render-mac-5.md	262b0d49		no evidence				part	reports/handoff/mac/baseline-mac.md	262b0d49	drawn wins; settled now 14/36 ms (baseline-mac-2); no window
+mac	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/jobs_tests.blood	262b0d49	clock given by the test	part	reports/handoff/mac/ui/screens-mac.md	262b0d49	10 more minutes while a question waits not tried	no evidence				no evidence			
+mac	24	Locks when the Mac sleeps, the screen locks or the account switches	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/jobs_tests.blood	262b0d49	sleep, screen lock and account events faked	no evidence				no evidence				no evidence			
+mac	25	Locks when the window closes, and quits unless the SSH agent is on	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/jobs_tests.blood	262b0d49	window-close message sent; no real window	yes	reports/handoff/mac/ui/screens-mac.md	262b0d49		no evidence				no evidence			
+mac	26	A second copy of the app brings the first to the front and quits	yes	yes	reports/ui/screens-plan.md	262b0d49		no evidence				yes	reports/handoff/mac/ui/screens-mac-2.md	262b0d49		no evidence				no evidence			
+mac	27	Add device locks the open vault first, and the run goes on	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/checks_tests.blood	262b0d49		part	reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log	262b0d49	run goes on from the open vault; the lock itself not asserted	no evidence				no evidence			
+mac	28	Get: type a site, app or file, one device check, see the login	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/locked_tests.blood	262b0d49	Get pressed, one check; fields of the card in screens_tests	part	reports/handoff/mac/ui/screens-mac-3.md	262b0d49	test folder software key; Touch ID check not exercised	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/locked_tests.blood	262b0d49	\"Try the full site\" hint asserted in screens_tests	part	reports/handoff/mac/road-mac.md	262b0d49	got.txt: None found; Add and full site not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	30	Hold Get for half a second: searches what the decoy vault shows	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/get_held_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	31	Reveal and copy from a found card	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/screens_tests.blood	262b0d49	Reveal pressed on a found card; copy from it not pressed	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	32	A copied secret leaves the clipboard after 60 s, and at quit	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/jobs_tests.blood	262b0d49	clipboard forgotten at quit; the 60 s timer is not tested	no evidence				no evidence				no evidence			
+mac	33	Get slows down after many misses or many hits	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/throttle_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	34	Edit a login while locked	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/locked_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	35	Get a card, an ID, a Wi-Fi network or a secret key	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/get_held_tests.blood	262b0d49	Wi-Fi on screen, card by got.txt; ID and secret key not got on screen	part	reports/handoff/mac/road-mac.md	262b0d49	got.txt: card found by title; ID, Wi-Fi, secret key not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	found card	no evidence			
+mac	36	Show a Wi-Fi network's QR code from a found card	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/get_held_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/with_me_tests.blood	262b0d49	shared file Open and Save; own file's \"Unlock to open\" only in a11y_spec	part	reports/handoff/mac/ui/screens-mac-3.md	262b0d49	shared file Open/Save not run	no evidence				no evidence			
+mac	38	See the one-time code of a found login, with its countdown	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/pieces_tests.blood	262b0d49	split code on a found card; whole code's countdown and copy not asserted	no evidence				no evidence				no evidence			
+mac	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/locked_tests.blood	262b0d49	note, card, file, Wi-Fi saved (login in locked_tests:43); ID, secret key not saved	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	forms pictured; no locked save	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	40	Drop files on the locked home to save them	yes	part	blood/ui_app/workspace.sh	1de37252	files dropped over an open sheet are lost (toolkit pin)	yes	blood/ui_app/tests/d_drops_tests.blood	262b0d49		part	reports/handoff/mac/ui/system-mac-8.md	262b0d49	scripted drag; join at unlock not checked	no evidence				no evidence			
+mac	41	Scan, Unlock and Add vault buttons; the version at the foot	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/screens_tests.blood	262b0d49	Scan, Unlock, Add vault; version only listed in a11y_spec	yes	reports/handoff/mac/ui/screens-mac-2.md	262b0d49		no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	42	Several vaults on one Mac: each opened by its typed name, none of them listed	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/core_tests.blood	262b0d49	two vaults each open by name; no screen test of several	no evidence				no evidence				no evidence			
+mac	43	Leave a shared vault from the locked home	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/with_me_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	44	The list, in letter sections, with a letter grid from 40 rows	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49		yes	reports/handoff/mac/baseline-mac.md	262b0d49	walk, 1,000 and 10,000 logins, no window	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		part	reports/handoff/mac/baseline-mac.md	262b0d49	no window; more memory at 10,000 (504 vs 313 MB)
+mac	45	Search	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49		yes	reports/handoff/mac/baseline-mac.md	262b0d49	no window	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		part	reports/handoff/mac/baseline-mac.md	262b0d49	no window
+mac	46	Passwords or Files	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/list_model/list_model_tests.blood	262b0d49	model; the switch is only pressed in d_rowmenu and a11y tests	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	Files side pictured	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	47	Sort by name, newest, recently changed, label, user name, or retired	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/list_model/list_model_tests.blood	262b0d49	model; on screen only Username and Recently changed	part	reports/handoff/mac/road-mac.md	262b0d49	look.txt: sort by recent; other orders only pictured (parity)	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/list_model/list_model_tests.blood	262b0d49	model: passwords, files; 2FA in ways_tests; cards..secrets menu not pressed	part	reports/handoff/mac/baseline-mac.md	262b0d49	only All; no single kind chosen	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		part	reports/handoff/mac/baseline-mac.md	262b0d49	All only; no window
+mac	49	\"2FA by kind\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/ways_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	50	Recently used at the top	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/list_keys_tests.blood	262b0d49	Recent mark; order of the group in list_model_tests	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	Recent group seen in tree; not asserted	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	51	Several accounts of one site under one row	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49	one row \"2 accounts\"; the site page only in the a11y sweep	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	site page pictured only	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	52	Groups by label or user name that fold; Show more	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49	a group folds; Show more in screens_tests long list	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	sort by Label pictured; fold and Show more not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	53	A row's menu: share, decoy, move	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_rowmenu_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	54	The pill: this vault, shared, decoy, and \"with me\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/pills_tests.blood	262b0d49	\"with me\" in with_me_tests	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	shared and decoy pages pictured; \"with me\" not	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	55	The + menu	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/screens_tests.blood	262b0d49	entries pressed one by one across tests; no test asserts the whole menu	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	Secret key missing from the menu	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/ways_tests.blood	262b0d49	Preparing line only; \"Syncing with your other device\" not asserted	no evidence				no evidence				no evidence			
+mac	57	How the devices are linked (local, direct or relay), at the foot	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/link_code_tests.blood	262b0d49		part	reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log	262b0d49	local only; direct and relay not seen	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	58	Add a login	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49		yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	262b0d49	walk, no window	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		part	reports/handoff/mac/baseline-mac-2.md	54d987dc	Blood walk, no window
+mac	59	See a login	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49		yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	262b0d49	walk, no window	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		part	reports/handoff/mac/baseline-mac-2.md	54d987dc	Blood walk, no window
+mac	60	Edit a login	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/pair.sh	262b0d49	unlockB edits a password, both sides compare it	yes	reports/handoff/mac/road-mac/logs/blood-first-unlock-A-blood.log	262b0d49	edit made on the other device arrived; walk edit.txt ran too	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	61	Delete a login	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/walk.sh	262b0d49	edit.txt presses Delete twice; nothing asserts the login is gone	yes	reports/handoff/mac/ui/screens-mac-3.md	262b0d49	walk edit.txt deletes; alert pressed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	62	Retire a login, and restore it	yes	part	blood/ui_app/screens/list.blood	262b0d49	the list row says 'Retired' to a screen reader, shows no tag	part	blood/ui_app/tests/saves_tests.blood	262b0d49	Retire saved; Restore not exercised	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	restore not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	63	Notes on a login	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/walk.sh	262b0d49	again.txt compares the notes after reopening	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	262b0d49		no	reports/handoff/mac/ui/parity-mac.md	812cfe94	Notes box 32 high for 52	no evidence			
+mac	64	Other addresses of the same login	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/whole_tests.blood	262b0d49	addresses kept through the form; typing one and Get by it not tested	no evidence				no evidence				no evidence			
+mac	65	Label, from the list or \"Your own\"	yes	part	blood/ui_app/screens/list.blood	262b0d49	no label of one's own can be given	part	blood/list_model/list_model_tests.blood	262b0d49	grouping by label only; choosing or typing a label not tested	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	own labels and \"Your own...\" missing	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	66	Quick access on or off for one login	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/quick_sites_tests.blood	262b0d49	only the store's count without it; the switch and Get not tested	no evidence				no evidence				no evidence			
+mac	67	Password history	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	old password kept on a change; page's list, reveal and copy not asserted	no evidence				no evidence				no evidence			
+mac	68	When and where it was used	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/uses_tests.blood	262b0d49		part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	shown after one use; three copies not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	69	Open the site	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/screens_tests.blood	262b0d49	browser stubbed	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	70	Other two-factor way (text message, email, app, key) and where it goes	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/factor_tests.blood	262b0d49		no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	71	Two devices changed one login: Update, Keep both or Discard	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/held_tests.blood	262b0d49	Discard in held_tests:76	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	pending page pictured; no answer pressed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	72	Generate a password	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/whole_tests.blood	262b0d49	Generate on the form	yes	reports/handoff/mac/ui/screens-mac-3/walk-login.txt	262b0d49	walk	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	generate button in the form	no evidence			
+mac	73	Choose words (2 to 5), numbers and special characters	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/genpass/genpass_tests.blood	262b0d49	core only; the form's controls are not pressed	no evidence				no evidence				no evidence			
+mac	74	Strength of a password	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/genpass/genpass_tests.blood	262b0d49	core only; the form's strength line not asserted	no evidence				no evidence				no evidence			
+mac	75	See and copy a login's code, with its countdown	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/rest_tests.blood	acff40a8	code and countdown drawn; Copy code not pressed	part	reports/handoff/mac/ui/render-mac-5.md	262b0d49	code and countdown seen; copy not pressed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no	reports/handoff/mac/baseline-mac.md	262b0d49	memory with a code on page; drawing mended since, not remeasured
+mac	76	Add a code with the camera or a picture of the QR	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/scan_tests.blood	262b0d49	picture read into the form; camera stubbed (camera_tests)	no evidence				no evidence				no evidence			
+mac	77	Add a code by typing the setup key	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/walk.sh	262b0d49	items.txt types a setup key and saves; code not compared	yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	walk; code shows on the login	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	78	Remove a code	yes	yes	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/pieces_tests.blood	262b0d49	split over two devices; \"Code on one device\" switch not pressed	no evidence				no evidence				no evidence			
+mac	80	Get a split code: the other device sends its half	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/pieces_tests.blood	262b0d49	two apps in one program	no evidence				no evidence				no evidence			
+mac	81	See the code or the card's CVV here instead (\"Show code\")	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/pieces_tests.blood	262b0d49	model; Show code pressed in pieces:178, CVV in pieces:108	no evidence				no evidence				no evidence			
+mac	82	Ask the vault's owner for a code (as a member)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/asks_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	83	Add a code from an otpauth link opened on the Mac	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/add_code_tests.blood	262b0d49	link handed in as a message	no evidence				no evidence				no evidence			
+mac	84	Import codes: Google Authenticator by camera or picture	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	page pictured; nothing imported	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	85	Import codes from an Aegis, 2FAS or otpauth file	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/import_codes_tests.blood	262b0d49	otpauth file on screen; Aegis and 2FAS parsed in code_import_tests	no evidence				no evidence				no evidence			
+mac	86	Create a passkey on a site	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	AutoFill passkey; system stubbed, no real site or browser	no evidence				no evidence				no evidence			
+mac	87	Sign in with a passkey	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	AutoFill passkey; system stubbed, no real site or browser	no evidence				no evidence				no evidence			
+mac	88	See that a login has a passkey, and remove it	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	passkey login pictured; remove not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	89	Add and edit a card, with its network	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49	edit of a card with network; add in locked_tests and walk items.txt	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	add saved; edit and network not checked	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	90	Scan a card from a picture	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/scan_tests.blood	262b0d49	picture text recognition stubbed	part	reports/handoff/mac/ui/shell-mac-3.md	262b0d49	shell probe only, not in the app	no evidence				no evidence			
+mac	91	Add an ID, with date pickers	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49	the system date field in d_rowmenu_tests	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	form pictured; no save, date picker not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	92	Scan an ID from a picture	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/scan_tests.blood	262b0d49	picture text recognition stubbed	part	reports/handoff/mac/ui/shell-mac-3.md	262b0d49	shell probe only, not in the app	no evidence				no evidence			
+mac	93	Add a Wi-Fi network, by hand or from its code	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/scan_tests.blood	262b0d49		part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	added by hand; from a code not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	wifi-new \"Password\"	no evidence			
+mac	94	Show a Wi-Fi network's QR code	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	95	Add a private key or an API key	yes	part	blood/ui_app/screens/list.blood	262b0d49	the open vault's + menu has no Secret key; only the locked home's has	yes	blood/ui_app/tests/items_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	no add from the open vault	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	96	See, reveal and copy an item's fields	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	item pages opened; reveal and copy not pressed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	97	Delete an item	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/photos_tests.blood	262b0d49	a card deleted with its photos; question text in items_tests	no evidence				no evidence				no evidence			
+mac	98	Up to four photos on an item	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/photos_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	99	Add a file	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/files_tests.blood	262b0d49	file panel stubbed	part	reports/handoff/mac/ui/system-mac-8.md	262b0d49	added by scripted drop only; + > File not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	100	A file over 16 MB is refused	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/files_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	101	Preview, open in Quick Look, and export a file	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/files_tests.blood	262b0d49	Quick Look stubbed; export in files_tests:191	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94	file page	no evidence			
+mac	102	A file not on this Mac yet says so and is fetched from another device	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/files_tests.blood	262b0d49	fetch from another device in auto_tests:267	no evidence				no evidence				no evidence			
+mac	103	Rename, edit or delete a file	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/files_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	edit page pictured; no save or delete	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	yes	part	blood/ui_app/workspace.sh	1de37252	files dropped over an open sheet are lost (toolkit pin)	part	blood/ui_app/tests/d_drops_tests.blood	262b0d49	list and folder drop; Dock and Open With only as app messages	part	reports/handoff/mac/ui/system-mac-8.md	262b0d49	Dock, Open With not tried; drop over a sheet lost	no evidence				no evidence			
+mac	105	Add pictures from a file, Photos, or an iPhone's camera	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/pictures_tests.blood	262b0d49	Photos stubbed; iPhone camera in camera_tests:209	no evidence				no evidence				no evidence			
+mac	106	Look through pictures: arrows, Left and Right, Esc	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/pictures_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	107	New note, saved as you type; an empty one goes	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_note_tests.blood	262b0d49	stand-in editor, not the Mac's text view	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	new empty note opened and left; no typing or save	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_note_tests.blood	262b0d49	stand-in editor, not the Mac's text view	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	109	Tick a box and open a link in a note	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_note_tests.blood	262b0d49	stand-in editor, not the Mac's text view	no evidence				no evidence				no evidence			
+mac	110	Pictures inside a note	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_note_tests.blood	262b0d49	stand-in editor, not the Mac's text view	no evidence				no evidence				no evidence			
+mac	111	A note's menu: move, show in decoy, shared, delete	yes	yes	reports/ui/screens-plan.md	ae4e32ef		part	blood/ui_app/tests/d_note_tests.blood	262b0d49	Move to and Delete; decoy in decoy_tests; shared not checked	no evidence				no evidence				no evidence			
+mac	112	Make, rename and delete a folder	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	folder sheets pictured; none completed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	113	Go in and out of folders	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49	Back to Files; two levels by path	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	folder page pictured	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	114	Move a file or folder, by menu or by dragging	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_rowmenu_tests.blood	262b0d49	Drag of a file; menu Move to in items_tests; moving a folder not tested	part	reports/handoff/mac/ui/system-mac-8.md	262b0d49	drag only (scripted, owner); move by menu not tried	no evidence				no evidence			
+mac	115	Import passwords from a CSV file	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/backup_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	116	Import while locked: the file waits for the unlock	yes	no	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	117	Move the CSV to the Trash afterwards	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/backup_tests.blood	262b0d49	Trash is a stand-in	no evidence				no evidence				no evidence			
+mac	118	Take logins from Apple Passwords' \"Export to app\"	yes	no	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	119	Export everything as CSV	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/backup_tests.blood	262b0d49	import into a second vault is in keep_tests	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	confirm alert pictured; no export	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	120	Save an encrypted backup	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/keep_tests.blood	262b0d49	Save panel and file name in backup_tests	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	page pictured; no backup saved	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	121	Restore from a backup into the open vault	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/keep_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/backup_tests.blood	262b0d49	Choose, write, fail, stop tested; Include files switch not tested	no evidence				no evidence				no evidence			
+mac	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/backup_tests.blood	262b0d49		part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	banner shown; buttons not pressed	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	124	Restore on a new device from a backup and the emergency key or another device	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/restore_tests.blood	262b0d49	Restore with another device not tested	no evidence				no evidence				no evidence			
+mac	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_export_tests.blood	262b0d49	Short passphrase refused; picture form in the picture test	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	QR+passphrase and picture made; short passphrase not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	126	Hide the key in a gallery picture or one of your own	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/images_tests.blood	262b0d49	Gallery in d_export_tests; drop in key_drag_tests	part	reports/handoff/mac/ui/screens-mac.md	262b0d49	gallery picture only, not an own picture	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	gallery thumbnails also blank after 15 s	no evidence			
+mac	127	Save the key image: file, drag out, or full screen	yes	yes	reports/ui/screens-plan.md	101b3163		yes	blood/ui_app/tests/key_drag_tests.blood	101b3163	Drag and full screen; Save to Files in key_pictures_tests	part	reports/handoff/mac/QUEUE.md	262b0d49	walk saves by stand-in; drag failed then, mended since, not rerun	no evidence				no evidence			
+mac	128	Check that the saved key works	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/key_pictures_tests.blood	262b0d49	Another picture refused, the saved one works	yes	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	walk, images dropped	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/setup_screens_tests.blood	262b0d49	Banner button in measures_tests	yes	reports/handoff/mac/road-mac-2/pair/keepA.txt	262b0d49		no evidence				no evidence			
+mac	130	A new key picture goes to the other device	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/key_pictures_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac-4.md	54d987dc	Blood host, Swift guest; walk, no window	no evidence				no evidence			
+mac	131	Make a new code and key (one-device vault); the old key stops working	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_export_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac-2.md	262b0d49		no evidence				no evidence			
+mac	132	Keep the backup and key: the last pages of a one-device setup	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/images_tests.blood	262b0d49	Backup page buttons; Not now on it not pressed	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	Not now only; backup and key not saved there	no evidence				no evidence			
+mac	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	yes	blood/ui_app/tests/d_export_tests.blood	262b0d49	Key given as an image; camera in camera_tests	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	dropped image; camera scan not shown	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	134	\"Opened with your key\": what to do next	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/two_tests.blood	262b0d49	Only the by-key flag; the foot line and its Add device not asserted	part	reports/handoff/mac/ui/screens-mac-3/walk-create.txt	262b0d49	line shown; what to do next not pressed	no evidence				no evidence			
+mac	135	Add a device after opening with the key	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/adding_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac/logs/blood-first-add-A-blood.log	262b0d49	opened with picture key, then Add device	no evidence				no evidence			
+mac	136	Replace a lost device with the emergency key	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/adding_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	137	In the decoy, making an emergency key looks the same, but the key is for show	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_export_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	138	Show an entry in the decoy	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/decoy_tests.blood	262b0d49		no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94	decoy tag bare	no evidence			
+mac	139	Use retired logins as decoys (on by default)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/decoy_tests.blood	262b0d49		no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	140	Any other valid name opens the decoy vault; it looks like a real one	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/decoy_tests.blood	262b0d49	Other name opens the decoy; its name on the pill not asserted	part	reports/handoff/mac/road-mac.md	262b0d49	decoy.txt: other name opens and takes a login; look not checked	no evidence				no evidence			
+mac	141	What is done in the decoy goes in its own activity	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/activity_tests.blood	262b0d49	Lookups only; a copy made inside the decoy not tested	no evidence				no evidence				no evidence			
+mac	142	Delete vault from the decoy deletes everything on this Mac	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/core_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	143	Choose what is shared: everything, or by kind	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	page pictured; nothing shared	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	144	Share or stop sharing one entry	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_tests.blood	262b0d49		part	reports/handoff/mac/ui/screens-mac-3.md	262b0d49	switch only; no member to receive	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	145	Show a share code (QR, Copy code, Send code)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_host_tests.blood	262b0d49	QR and Copy code in the new-person test	no evidence				no evidence				no evidence			
+mac	146	\"Share with ‹name›?\" Share or Don't	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/joined_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	147	Progress of a share, files after	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_host_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	148	Take shared logins by scanning someone's code	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/joined_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	149	Share with another account on this Mac; \"Use\" or \"Not now\" there	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_accounts_tests.blood	262b0d49	Accounts are played; Not now in the package test	no evidence				no evidence				no evidence			
+mac	150	What a member may see and change: one page per member	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	151	Remove a member	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/share_tests.blood	262b0d49	Loss at the member in joined_tests	no evidence				no evidence				no evidence			
+mac	152	A member's edits and new logins come back to the owner	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/share_host_tests.blood	262b0d49	New logins come back; an edit of a shared login not tested	no evidence				no evidence				no evidence			
+mac	153	A member edits a shared note, or opens a shared file	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/with_me_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	154	The vault's devices, with last sync	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/devices_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	155	Add a third device, or replace one	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/adding_tests.blood	262b0d49	Replacing in the lost-device test	part	reports/handoff/mac/road-mac-3.md	262b0d49	add third run; replace not	no evidence				no evidence			
+mac	156	Join an existing vault as the new device	yes	yes	blood/ui_app/tests/camera_tests.blood	262b0d49	camera stubbed on Linux	yes	blood/ui_app/tests/adding_tests.blood	262b0d49	Code handed over, no camera in this test	part	reports/handoff/mac/road-mac.md	262b0d49	image instead of camera	no evidence				no evidence			
+mac	157	\"‹name› will refresh its key\" question	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/refresh_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	158	\"SSH keys for two devices will stop working\" question	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/adding_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	159	Rename the vault	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/renaming_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac-3.md	262b0d49	walk, three processes	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	160	\"Hasn't synced in a month. Still have it?\"	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/devices_tests.blood	262b0d49	Rule and answer; the banner and its button not pressed on screen	no evidence				no evidence				no evidence			
+mac	161	Where the key is stored	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/devices_tests.blood	262b0d49	Software shown; Secure Enclave wording not tested	no evidence				no evidence				no evidence			
+mac	162	Delete the vault from this Mac, by typing DELETE	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/core_tests.blood	262b0d49	DELETE typing gate in screens_tests	yes	reports/handoff/mac/road-mac.md	262b0d49	delete.txt types DELETE	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	163	Devices sync by themselves when both are open on the same network	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/auto_tests.blood	262b0d49	Network is a stand-in; checks/net/road/app.sh runs a real one	yes	reports/handoff/mac/road-mac.md	262b0d49	one Mac	no evidence				no evidence			
+mac	164	Locked devices sync too: Get finds what the other just saved	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/auto_tests.blood	262b0d49	Link is a stand-in; two locked in the next tests	part	reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log	262b0d49	locked side synced; Get of the new save not checked	no evidence				no evidence			
+mac	165	Sync away from home, over tailcat or iroh	yes	part	reports/ui/screens-plan.md	262b0d49		part	checks/net/road/app.sh	262b0d49	Tailcat over loopback with own relay, needs root; no iroh	part	reports/handoff/mac/road-mac-2.md	262b0d49	no device reached over the relay	no evidence				no evidence			
+mac	166	After an unlock the link stays open and carries each change	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/two_tests.blood	262b0d49		yes	reports/handoff/mac/road-mac.md	262b0d49		no evidence				no evidence			
+mac	167	Files follow the sync, with progress	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/auto_tests.blood	262b0d49	Files follow; the progress shown for a file not asserted	no evidence				no evidence				no evidence			
+mac	168	A device left behind by a key change is told so	yes	yes	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	169	Inbox: what arrived, what waits, and the connections with their last try	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/inbox_screens_tests.blood	262b0d49	Waiting rows in the locked test, tries in tries_tests	part	reports/handoff/mac/road-mac/logs/swift-first-sync-B-blood.log	262b0d49	Inbox opened; nothing arrived or waiting	no evidence				no evidence			
+mac	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/inbox_screens_tests.blood	262b0d49	10:00 rule in ui_shell/reminder_tests; no real notification	no evidence				no evidence				no evidence			
+mac	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/locked_tests.blood	262b0d49	Waiting rows in inbox_screens_tests	no evidence				no evidence				no evidence			
+mac	172	See the vault's co-signers in Settings	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_cosign_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	173	Remove a co-signer (it needs a new emergency key)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_export_tests.blood	262b0d49	Starts from Remove on the co-signer	no evidence				no evidence				no evidence			
+mac	174	Add a co-signer (Apple Watch)	n/a: the released Mac app does not offer it	no	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	175	Turn the SSH agent on; the line for ~/.ssh/config, with Copy	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_ssh_tests.blood	262b0d49	Config line and Copy; socket in d_doors_tests	part	reports/handoff/mac/ui/screens-mac-2.md	262b0d49	on/off and socket; config line and Copy not checked	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	176	Menu bar item while the agent is on; opens at login	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_ssh_tests.blood	262b0d49	Menu bar as data; open at login not asserted	part	reports/handoff/mac/ui/screens-mac-2.md	262b0d49	login item registered; menu bar item not seen	no evidence				no evidence			
+mac	177	Make an SSH key on this Mac (Secure Enclave, Touch ID)	yes	no	blood/ui_app/screens/list.blood	262b0d49	New key on this Mac: no way to the form from an open vault	part	blood/ui_app/tests/d_ssh_tests.blood	262b0d49	Software key in place of the Secure Enclave	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	178	Make an SSH key that two devices sign with	yes	no	blood/ui_app/screens/list.blood	262b0d49	New key for two devices: no way to the form from an open vault	yes	blood/ui_app/tests/d_ssh_tests.blood	262b0d49		no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94	ssh-new page	no evidence			
+mac	179	Paste an existing SSH key; copy the public key	yes	part	blood/ui_app/screens/list.blood	262b0d49	pasting a key is only possible from the locked home	part	blood/ui_app/tests/d_ssh_tests.blood	262b0d49	Paste only; public key copy and fingerprint not tested	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	form pictured; no key pasted	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	180	Sign in to a server with a key on this Mac	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/helpers-check.py	262b0d49	Socket and signature with a made-up key; no server, no Touch ID	part	reports/handoff/mac/ui/screens-mac-2.md	262b0d49	probe of the socket only; no signing	no evidence				no evidence			
+mac	181	Sign with two devices: \"Sign once\", \"Allow for 15 minutes\", Decline	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_ssh_tests.blood	262b0d49	15 minutes in the allowed test	no evidence				no evidence				no evidence			
+mac	182	Steps to add the extension, per browser	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Temp folders; steps sheet in the size test	part	reports/handoff/mac/ui/screens-mac-3.md	262b0d49	rows seen in Settings; steps not opened	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	\"Filling in browsers\" help in Settings	no evidence			
+mac	183	Fill a login from the popup or with Shift-Command-L	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	App side only: no browser, popup or shortcut run	no evidence				no evidence				no evidence			
+mac	184	Search and copy in the popup	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	App side of search only	no evidence				no evidence				no evidence			
+mac	185	Add or edit a login in the popup	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	App side only	no evidence				no evidence				no evidence			
+mac	186	\"Save?\" after signing in with a new password	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	Save reaches the inbox; the page prompt is not run	no evidence				no evidence				no evidence			
+mac	187	Generate a password in the page	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	Password and options; filling the field not run	no evidence				no evidence				no evidence			
+mac	188	Fill a card (vault unlocked)	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	Cards given to the page; no page filled	no evidence				no evidence				no evidence			
+mac	189	Fill a one-time code; ask the other device or the owner for it	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_ways_tests.blood	262b0d49	App side; member asking owner in asks_tests; no page	no evidence				no evidence				no evidence			
+mac	190	Save a 2FA code from the page's QR or setup key	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	Setup key text; a QR image from a page not decoded here	no evidence				no evidence				no evidence			
+mac	191	Fill on another address adds it to the login	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_work_tests.blood	262b0d49	App side only	no evidence				no evidence				no evidence			
+mac	192	Safari extension: the same popup	yes	no	mac/ui-shell/extensions/Safari.m	262b0d49	a probe only; the app opens no Safari socket	no evidence				no evidence				no evidence				no evidence			
+mac	193	Only Vulti's own signed helpers may talk to the app	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/helpers-check.py	262b0d49	Refusal by path on Linux; macOS signatures not testable	part	reports/handoff/mac/ui/shell-mac.md	262b0d49	shell probe, not the app with its helpers	no evidence				no evidence			
+mac	194	Turn Vulti on for Safari and apps	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Row shown; opening System Settings not pressed	no evidence				no evidence				no evidence			
+mac	195	Fill a password in Safari or an app	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	Flow only; fill/fill_test.c drives the library; no system sheet	no evidence				no evidence				no evidence			
+mac	196	A warning when the site is only similar; search for another	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	Flow only; no system sheet	no evidence				no evidence				no evidence			
+mac	197	Fill a one-time code (macOS 15 or newer), waiting for the other device	yes	yes	reports/ui/screens-plan.md	262b0d49		part	mac/ui-shell/extensions/fill/fill_test.c	262b0d49	Over stand-ins; no system sheet	no evidence				no evidence				no evidence			
+mac	198	Connect Claude Code, Codex or another agent by the bundled helper	yes	part	blood/ui_app/screens/health.blood	262b0d49	the helper is there; health has no connect prompt	part	blood/ui_app/helpers-check.py	262b0d49	Real vulti-mcp; the Health prompt to copy does not exist	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	prompt to connect an agent is not in the app; helper not run	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	199	Allow an agent: which logins, for how long	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_agent_tests.blood	262b0d49	How long in the kept-duration test	no evidence				no evidence				no evidence			
+mac	200	Banner while an agent has access; End	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_agent_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	201	An agent changes a password: start, fill, commit or abort	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_agent_tests.blood	262b0d49	Page is played; abort in helpers-check.py	no evidence				no evidence				no evidence			
+mac	202	An agent checks that a login still works	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_agent_tests.blood	262b0d49	check_signin asks; no sign-in result checked	no evidence				no evidence				no evidence			
+mac	203	An agent sorts logins: label, site, user name, second factor, note, retire	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_agent_tests.blood	262b0d49	set_username not tested	no evidence				no evidence				no evidence			
+mac	204	An agent moves a secret out of notes, converts an entry, adds a secret	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_agent_tests.blood	262b0d49	add_secret; convert in desk_tests; move_secret not tested	no evidence				no evidence				no evidence			
+mac	205	An agent lists and settles pending saves	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/helpers/agent/desk_tests.blood	262b0d49	Empty list and refusals; no successful settle	no evidence				no evidence				no evidence			
+mac	206	A bot asks for logins: allow for a day, week, month or year, or decline	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_bots_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	207	Each bot's logins: ask first or always available; end access	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_bots_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	208	Reused, weak and to-change passwords, with counts	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/items_tests.blood	262b0d49		yes	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	walk	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	209	Not used in six months, with Retire	yes	yes	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	210	Change password on the site	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/files_tests.blood	262b0d49	Opening is a stand-in	no evidence				no evidence				no evidence			
+mac	211	Check passwords against known breaches	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_breach_tests.blood	262b0d49	Replies stubbed; Try again not pressed	no evidence				no evidence				no evidence			
+mac	212	Last 100 events of this vault	yes	part	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/items_tests.blood	262b0d49	Some events are not written (screens-plan)	part	reports/handoff/mac/ui/screens-mac-3/walk-items.txt	262b0d49	page opened, empty; no event shown	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	213	Settings page	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Lists many sections, not all	yes	reports/handoff/mac/ui/screens-mac-3.md	262b0d49		no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	214	On trial: \"Use iroh as well as tailcat\", with counts of each	n/a: iroh is removed (decision 58)	no	reports/ui/screens-plan.md	262b0d49		no evidence				no evidence				no evidence				no evidence			
+mac	215	Help topics, and (?) buttons that go after \"Got it\"	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_help_tests.blood	262b0d49		part	reports/handoff/mac/ui/parity-mac.md	812cfe94	help sheet pictured; (?) and Got it not tried	no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	216	Vulti Help window (Command-?)	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Command-? in the menu bar test	no evidence				no evidence				no evidence			
+mac	217	Docs, Privacy, Terms and Version	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Version label in the Settings size test	no evidence				no	reports/handoff/mac/ui/parity-mac.md	812cfe94		no evidence			
+mac	218	Error message in one alert	yes	yes	reports/ui/screens-plan.md	262b0d49		yes	blood/ui_app/tests/d_help_tests.blood	262b0d49		no evidence				no evidence				no evidence			
+mac	219	Eleven languages, light and dark	yes	yes	reports/ui/screens-plan.md	ae4e32ef		part	blood/ui_app/tests/d_settings_tests.blood	262b0d49	Menus in all languages; screens not; dark not checked	part	reports/handoff/mac/ui/parity-mac.md	812cfe94	light and dark pictured; other languages not run in the app	no	reports/handoff/mac/ui/parity-mac.md	812cfe94	light and dark colours differ; languages not compared	no evidence			
+mac	220	Window at least 460 by 600; no \"New\" menu item	yes	yes	reports/ui/screens-plan.md	262b0d49		part	blood/ui_app/tests/d_settings_tests.blood	262b0d49	No New item; the minimum size itself not asserted	yes	reports/handoff/mac/ui/screens-mac.md	262b0d49	menus without New: row 3 of same table	no evidence				no evidence			
+mac	221	Keys: Return for the main button, Esc for Cancel, note shortcuts	yes	part	blood/ui_app/workspace.sh	1de37252	a held Return shuts the sheet it opened (toolkit pin)	part	blood/ui_app/tests/return_tests.blood	262b0d49	Return here; Esc and note keys in other tests	part	reports/handoff/mac/ui/a11y-mac-4.md	262b0d49	Return, Esc tried; note shortcuts not; held Return flashes sheet	no evidence				no evidence			
+ios	1	\"How Vulti works\" sheet on the first start	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	2	Choose how many devices the vault gets: one, two or three (three recommended)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	3	Name the vault, typed twice, with a warning that the name can't be recovered	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	5	Make a two-device vault with an emergency key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	6	Make a three-device vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	7	See each step of joining, with the device names	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	8	Join as a new device by scanning the code of the first	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	9	Cancel a setup or any other run half way	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	11	Identity problem banner, \"Make a new key\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	12	\"Software key\" mark when the Mac has no Secure Enclave key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	13	Unlock with another device: this Mac shows the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	14	Unlock with another device: this Mac scans the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	16	Unlock by a co-signer (Apple Watch) near by	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	17	A code read from a picture or a dropped image instead of the camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	19	The camera opens by itself when another device shows a code to scan	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	20	Allow the camera, or open its settings when it was refused	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	21	Show this vault's code again to link one more device while unlocked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	22	Lock button	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	24	Locks when the Mac sleeps, the screen locks or the account switches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	27	Add device locks the open vault first, and the run goes on	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	28	Get: type a site, app or file, one device check, see the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	30	Hold Get for half a second: searches what the decoy vault shows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	32	A copied secret leaves the clipboard after 60 s, and at quit	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	33	Get slows down after many misses or many hits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	34	Edit a login while locked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	35	Get a card, an ID, a Wi-Fi network or a secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	36	Show a Wi-Fi network's QR code from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	38	See the one-time code of a found login, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	40	Drop files on the locked home to save them	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	41	Scan, Unlock and Add vault buttons; the version at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	42	Several vaults on one Mac: each opened by its typed name, none of them listed	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	43	Leave a shared vault from the locked home	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	44	The list, in letter sections, with a letter grid from 40 rows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	45	Search	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	46	Passwords or Files	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	47	Sort by name, newest, recently changed, label, user name, or retired	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	49	\"2FA by kind\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	51	Several accounts of one site under one row	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	52	Groups by label or user name that fold; Show more	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	53	A row's menu: share, decoy, move	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	54	The pill: this vault, shared, decoy, and \"with me\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	55	The + menu	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	57	How the devices are linked (local, direct or relay), at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	58	Add a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	59	See a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	60	Edit a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	61	Delete a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	62	Retire a login, and restore it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	63	Notes on a login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	64	Other addresses of the same login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	65	Label, from the list or \"Your own\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	66	Quick access on or off for one login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	67	Password history	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	68	When and where it was used	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	69	Open the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	70	Other two-factor way (text message, email, app, key) and where it goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	71	Two devices changed one login: Update, Keep both or Discard	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	72	Generate a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	73	Choose words (2 to 5), numbers and special characters	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	74	Strength of a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	75	See and copy a login's code, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	76	Add a code with the camera or a picture of the QR	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	77	Add a code by typing the setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	78	Remove a code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	80	Get a split code: the other device sends its half	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	81	See the code or the card's CVV here instead (\"Show code\")	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	83	Add a code from an otpauth link opened on the Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	84	Import codes: Google Authenticator by camera or picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	85	Import codes from an Aegis, 2FAS or otpauth file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	88	See that a login has a passkey, and remove it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	89	Add and edit a card, with its network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	90	Scan a card from a picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	91	Add an ID, with date pickers	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	92	Scan an ID from a picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	93	Add a Wi-Fi network, by hand or from its code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	94	Show a Wi-Fi network's QR code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	95	Add a private key or an API key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	96	See, reveal and copy an item's fields	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	97	Delete an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	98	Up to four photos on an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	99	Add a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	100	A file over 16 MB is refused	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	101	Preview, open in Quick Look, and export a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	102	A file not on this Mac yet says so and is fetched from another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	103	Rename, edit or delete a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	105	Add pictures from a file, Photos, or an iPhone's camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	106	Look through pictures: arrows, Left and Right, Esc	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	107	New note, saved as you type; an empty one goes	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	109	Tick a box and open a link in a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	110	Pictures inside a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	111	A note's menu: move, show in decoy, shared, delete	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	112	Make, rename and delete a folder	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	113	Go in and out of folders	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	114	Move a file or folder, by menu or by dragging	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	115	Import passwords from a CSV file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	116	Import while locked: the file waits for the unlock	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	117	Move the CSV to the Trash afterwards	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	118	Take logins from Apple Passwords' \"Export to app\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	119	Export everything as CSV	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	120	Save an encrypted backup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	121	Restore from a backup into the open vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	124	Restore on a new device from a backup and the emergency key or another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	126	Hide the key in a gallery picture or one of your own	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	127	Save the key image: file, drag out, or full screen	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	128	Check that the saved key works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	130	A new key picture goes to the other device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	131	Make a new code and key (one-device vault); the old key stops working	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	132	Keep the backup and key: the last pages of a one-device setup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	134	\"Opened with your key\": what to do next	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	135	Add a device after opening with the key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	136	Replace a lost device with the emergency key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	137	In the decoy, making an emergency key looks the same, but the key is for show	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	138	Show an entry in the decoy	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	139	Use retired logins as decoys (on by default)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	140	Any other valid name opens the decoy vault; it looks like a real one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	141	What is done in the decoy goes in its own activity	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	142	Delete vault from the decoy deletes everything on this Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	143	Choose what is shared: everything, or by kind	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	144	Share or stop sharing one entry	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	145	Show a share code (QR, Copy code, Send code)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	146	\"Share with ‹name›?\" Share or Don't	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	147	Progress of a share, files after	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	148	Take shared logins by scanning someone's code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	150	What a member may see and change: one page per member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	151	Remove a member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	152	A member's edits and new logins come back to the owner	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	153	A member edits a shared note, or opens a shared file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	154	The vault's devices, with last sync	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	155	Add a third device, or replace one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	156	Join an existing vault as the new device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	157	\"‹name› will refresh its key\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	158	\"SSH keys for two devices will stop working\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	159	Rename the vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	160	\"Hasn't synced in a month. Still have it?\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	161	Where the key is stored	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	162	Delete the vault from this Mac, by typing DELETE	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	163	Devices sync by themselves when both are open on the same network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	164	Locked devices sync too: Get finds what the other just saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	165	Sync away from home, over tailcat or iroh	yes	part	reports/net/ios-roots.md	262b0d49	only tailcat IR made for ios-arm64; no app or screen; never linked or run	no evidence				no evidence				no evidence				no evidence			
+ios	166	After an unlock the link stays open and carries each change	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	167	Files follow the sync, with progress	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	168	A device left behind by a key change is told so	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	169	Inbox: what arrived, what waits, and the connections with their last try	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	172	See the vault's co-signers in Settings	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	173	Remove a co-signer (it needs a new emergency key)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	174	Add a co-signer (Apple Watch)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	178	Make an SSH key that two devices sign with	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	179	Paste an existing SSH key; copy the public key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	181	Sign with two devices: \"Sign once\", \"Allow for 15 minutes\", Decline	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	194	Turn Vulti on for Safari and apps	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	206	A bot asks for logins: allow for a day, week, month or year, or decline	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	207	Each bot's logins: ask first or always available; end access	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	208	Reused, weak and to-change passwords, with counts	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	209	Not used in six months, with Retire	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	210	Change password on the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	211	Check passwords against known breaches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	212	Last 100 events of this vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	213	Settings page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	214	On trial: \"Use iroh as well as tailcat\", with counts of each	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	215	Help topics, and (?) buttons that go after \"Got it\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	216	Vulti Help window (Command-?)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	217	Docs, Privacy, Terms and Version	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	218	Error message in one alert	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-1	Share sheet \"Vulti\" action on a web address: Get the login and copy it, without opening the app	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-2	Share sheet \"Vulti\" action: New login for the shared page, saved while locked	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-3	Set up a one-device vault that an Apple Watch opens when near, with its code as fallback	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-4	After that setup, make a spare picture key in case the phone is lost	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-5	Scan a card or ID with a live camera frame; the photo is kept with the item	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-6	Join a saved Wi-Fi network from its detail or found card	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-7	A Vulti code read by the Camera app (vulti.org/c link) opens in Vulti	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-8	A passkey sign-in code scanned in Vulti is handed on to the system, or explained	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-9	Get a login's one-time code from the Apple Watch near by	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-10	Take Photo from the + menu, straight into the vault	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-11	Pinch to zoom a photo in the gallery	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-12	A plain cover hides the app's content in the app switcher	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-13	The screen stays awake while codes, pairing or key work are on it	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+ios	IOS-14	Haptic feedback on taps, success and errors	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	1	\"How Vulti works\" sheet on the first start	yes	yes	reports/android/ui-plan.md	0b953198	first-run help seen on the emulator; no phone	yes	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	2	Choose how many devices the vault gets: one, two or three (three recommended)	yes	part	reports/android/ui-plan.md	0b953198	choice of setup seen on emulator; no vault finished	part	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	3	Name the vault, typed twice, with a warning that the name can't be recovered	yes	part	reports/android/ui-plan.md	0b953198	name typed on emulator; warning not mentioned	part	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	yes	part	reports/android/ui-plan.md	0b953198	passphrase and code seen; vault not finished, picture key missing	part	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	5	Make a two-device vault with an emergency key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	6	Make a three-device vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	7	See each step of joining, with the device names	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	8	Join as a new device by scanning the code of the first	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	9	Cancel a setup or any other run half way	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	11	Identity problem banner, \"Make a new key\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	12	\"Software key\" mark when the Mac has no Secure Enclave key	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	13	Unlock with another device: this Mac shows the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	14	Unlock with another device: this Mac scans the code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	yes	part	reports/android/ui-plan.md	0b953198	unlocked with the emergency code; the picture key not seen on the emulator	part	reports/android/ui-plan.md	0b953198	unlocked with the emergency code; the picture key not seen on the emulator	no evidence				no evidence				no evidence			
+android	16	Unlock by a co-signer (Apple Watch) near by	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	17	A code read from a picture or a dropped image instead of the camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	19	The camera opens by itself when another device shows a code to scan	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	20	Allow the camera, or open its settings when it was refused	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	21	Show this vault's code again to link one more device while unlocked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	22	Lock button	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	24	Locks when the Mac sleeps, the screen locks or the account switches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	27	Add device locks the open vault first, and the run goes on	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	28	Get: type a site, app or file, one device check, see the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	30	Hold Get for half a second: searches what the decoy vault shows	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	32	A copied secret leaves the clipboard after 60 s, and at quit	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	33	Get slows down after many misses or many hits	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	34	Edit a login while locked	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	35	Get a card, an ID, a Wi-Fi network or a secret key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	36	Show a Wi-Fi network's QR code from a found card	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	38	See the one-time code of a found login, with its countdown	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	40	Drop files on the locked home to save them	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	41	Scan, Unlock and Add vault buttons; the version at the foot	yes	part	reports/android/ui-plan.md	0b953198	home seen on emulator; Scan and version not mentioned	part	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	42	Several vaults on one Mac: each opened by its typed name, none of them listed	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	43	Leave a shared vault from the locked home	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	44	The list, in letter sections, with a letter grid from 40 rows	yes	part	reports/android/ui-plan.md	0b953198	list seen and scrolled; letter grid not named on the emulator	part	reports/android/ui-plan.md	0b953198	list seen and scrolled; letter grid not named on the emulator	no evidence				no evidence				no evidence			
+android	45	Search	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	46	Passwords or Files	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	47	Sort by name, newest, recently changed, label, user name, or retired	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	50	Recently used at the top	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	51	Several accounts of one site under one row	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	52	Groups by label or user name that fold; Show more	part	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	53	A row's menu: share, decoy, move	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	54	The pill: this vault, shared, decoy, and \"with me\"	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	55	The + menu	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	57	How the devices are linked (local, direct or relay), at the foot	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	58	Add a login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	59	See a login	yes	part	reports/android/ui-plan.md	0b953198	a login's page seen on the emulator	part	reports/android/ui-plan.md	0b953198	a login's page seen on the emulator	no evidence				no evidence				no evidence			
+android	60	Edit a login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	61	Delete a login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	62	Retire a login, and restore it	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	63	Notes on a login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	64	Other addresses of the same login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	65	Label, from the list or \"Your own\"	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	66	Quick access on or off for one login	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	67	Password history	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	68	When and where it was used	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	69	Open the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	70	Other two-factor way (text message, email, app, key) and where it goes	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	71	Two devices changed one login: Update, Keep both or Discard	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	72	Generate a password	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	73	Choose words (2 to 5), numbers and special characters	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	74	Strength of a password	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	75	See and copy a login's code, with its countdown	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen; clipboard is the app's own	no evidence				no evidence				no evidence				no evidence			
+android	76	Add a code with the camera or a picture of the QR	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	77	Add a code by typing the setup key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	78	Remove a code	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	80	Get a split code: the other device sends its half	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	81	See the code or the card's CVV here instead (\"Show code\")	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	83	Add a code from an otpauth link opened on the Mac	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	84	Import codes: Google Authenticator by camera or picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	85	Import codes from an Aegis, 2FAS or otpauth file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	88	See that a login has a passkey, and remove it	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	89	Add and edit a card, with its network	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	90	Scan a card from a picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	91	Add an ID, with date pickers	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	92	Scan an ID from a picture	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	93	Add a Wi-Fi network, by hand or from its code	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	94	Show a Wi-Fi network's QR code	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	95	Add a private key or an API key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	96	See, reveal and copy an item's fields	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen; clipboard is the app's own	no evidence				no evidence				no evidence				no evidence			
+android	97	Delete an item	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	98	Up to four photos on an item	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	99	Add a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	100	A file over 16 MB is refused	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	101	Preview, open in Quick Look, and export a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	102	A file not on this Mac yet says so and is fetched from another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	103	Rename, edit or delete a file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	105	Add pictures from a file, Photos, or an iPhone's camera	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	106	Look through pictures: arrows, Left and Right, Esc	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	107	New note, saved as you type; an empty one goes	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	109	Tick a box and open a link in a note	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen; links not wired	no evidence				no evidence				no evidence				no evidence			
+android	110	Pictures inside a note	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	111	A note's menu: move, show in decoy, shared, delete	part	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	112	Make, rename and delete a folder	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	113	Go in and out of folders	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	114	Move a file or folder, by menu or by dragging	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	115	Import passwords from a CSV file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	117	Move the CSV to the Trash afterwards	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	119	Export everything as CSV	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	120	Save an encrypted backup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	121	Restore from a backup into the open vault	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	123	\"No backup yet\" banner, with Back up and \"Not now\"	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	124	Restore on a new device from a backup and the emergency key or another device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	yes	part	reports/android/ui-plan.md	0b953198	QR with passphrase made; picture form not there; not checked	part	reports/android/ui-plan.md	0b953198	emulator run by hand (report); no script for it in the repo	no evidence				no evidence				no evidence			
+android	126	Hide the key in a gallery picture or one of your own	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	127	Save the key image: file, drag out, or full screen	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	128	Check that the saved key works	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	129	\"Saved on my other device\", and \"not saved\" banner until checked	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	130	A new key picture goes to the other device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	131	Make a new code and key (one-device vault); the old key stops working	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	132	Keep the backup and key: the last pages of a one-device setup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	134	\"Opened with your key\": what to do next	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	135	Add a device after opening with the key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	136	Replace a lost device with the emergency key	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	137	In the decoy, making an emergency key looks the same, but the key is for show	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	138	Show an entry in the decoy	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	139	Use retired logins as decoys (on by default)	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	140	Any other valid name opens the decoy vault; it looks like a real one	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	141	What is done in the decoy goes in its own activity	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	142	Delete vault from the decoy deletes everything on this Mac	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	143	Choose what is shared: everything, or by kind	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	144	Share or stop sharing one entry	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	145	Show a share code (QR, Copy code, Send code)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	146	\"Share with ‹name›?\" Share or Don't	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	147	Progress of a share, files after	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	148	Take shared logins by scanning someone's code	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	150	What a member may see and change: one page per member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	151	Remove a member	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	152	A member's edits and new logins come back to the owner	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	153	A member edits a shared note, or opens a shared file	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	154	The vault's devices, with last sync	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	155	Add a third device, or replace one	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	156	Join an existing vault as the new device	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	157	\"‹name› will refresh its key\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	158	\"SSH keys for two devices will stop working\" question	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	159	Rename the vault	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	160	\"Hasn't synced in a month. Still have it?\"	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	161	Where the key is stored	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	162	Delete the vault from this Mac, by typing DELETE	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	163	Devices sync by themselves when both are open on the same network	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	164	Locked devices sync too: Get finds what the other just saved	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	165	Sync away from home, over tailcat or iroh	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	166	After an unlock the link stays open and carries each change	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	167	Files follow the sync, with progress	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	168	A device left behind by a key change is told so	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	169	Inbox: what arrived, what waits, and the connections with their last try	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	172	See the vault's co-signers in Settings	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	173	Remove a co-signer (it needs a new emergency key)	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	174	Add a co-signer (Apple Watch)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	179	Paste an existing SSH key; copy the public key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	194	Turn Vulti on for Safari and apps	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	206	A bot asks for logins: allow for a day, week, month or year, or decline	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	207	Each bot's logins: ask first or always available; end access	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	208	Reused, weak and to-change passwords, with counts	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	209	Not used in six months, with Retire	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	210	Change password on the site	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	211	Check passwords against known breaches	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	212	Last 100 events of this vault	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	213	Settings page	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	214	On trial: \"Use iroh as well as tailcat\", with counts of each	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	215	Help topics, and (?) buttons that go after \"Got it\"	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	216	Vulti Help window (Command-?)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	217	Docs, Privacy, Terms and Version	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	218	Error message in one alert	part	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	219	Eleven languages, light and dark	yes	part	reports/android/ui-plan.md	0b953198	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+android	AND-1	Share a web address to Vulti: Get the login and copy it, without opening the app	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-2	Share a web address to Vulti: New login for that page	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-3	Set up a one-device vault that a Wear OS watch opens when near, with its code as fallback	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-4	After that setup, make a spare picture key in case the phone is lost	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-5	Scan a card or ID with a live camera frame; the photo is kept with the item	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-6	Join a saved Wi-Fi network from its detail or found card	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-7	A Vulti code read by the Camera app (vulti.org/c link) opens in Vulti	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-8	Get a login's one-time code from the watch near by	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-9	Take Photo from the + menu with an in-app camera, straight into the vault	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-10	Pinch to zoom a photo in the gallery	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-11	Secret screens are blocked from screenshots and the recents preview	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-12	The screen stays awake while codes, pairing or key work are on it	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-13	Haptic feedback on taps, success, questions and errors	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+android	AND-14	The system Back gesture steps back through screens, results and searches	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	16	Unlock by a co-signer (Apple Watch) near by	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	80	Get a split code: the other device sends its half	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	173	Remove a co-signer (it needs a new emergency key)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	174	Add a co-signer (Apple Watch)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	217	Docs, Privacy, Terms and Version	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	219	Eleven languages, light and dark	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	WATCH-1	Watch app: one status screen for co-signing (ready, helped, what to fix, open Vulti on the iPhone)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	WATCH-2	Helps only when close by, checked by radio distance	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	WATCH-3	Helps only while worn and unlocked; says so when locked or without a passcode/screen lock	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+watch	WATCH-4	Haptic tap on a question, and on yes or no	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	16	Unlock by a co-signer (Apple Watch) near by	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	80	Get a split code: the other device sends its half	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	173	Remove a co-signer (it needs a new emergency key)	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	174	Add a co-signer (Apple Watch)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	217	Docs, Privacy, Terms and Version	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	219	Eleven languages, light and dark	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	WEAR-1	Watch app: one status screen for co-signing (ready, helped, what to fix, open Vulti on the phone)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	WEAR-2	Helps only when close by, checked by radio distance	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	WEAR-3	Helps only while worn and unlocked; says so when locked or without a passcode/screen lock	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+wear	WEAR-4	Haptic tap on a question, and on yes or no	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	28	Get: type a site, app or file, one device check, see the login	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	34	Edit a login while locked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	38	See the one-time code of a found login, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	72	Generate a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	73	Choose words (2 to 5), numbers and special characters	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	75	See and copy a login's code, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	183	Fill a login from the popup or with Shift-Command-L	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	184	Search and copy in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	185	Add or edit a login in the popup	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	186	\"Save?\" after signing in with a new password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	187	Generate a password in the page	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	188	Fill a card (vault unlocked)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	189	Fill a one-time code; ask the other device or the owner for it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	190	Save a 2FA code from the page's QR or setup key	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	191	Fill on another address adds it to the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	192	Safari extension: the same popup	yes	part	mac/ui-shell/extensions/Safari.m	262b0d49	probe: relays one message to its own socket; not the popup; never switched on	part	blood/ui_ext/ui_ext_tests.blood	262b0d49	relay framing only; no Safari, no popup	no evidence				no evidence				no evidence			
+safari	201	An agent changes a password: start, fill, commit or abort	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	202	An agent checks that a login still works	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-1	A Get that fills the first step goes on to fill the password and code pages as they appear	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-2	After a Get fills a sign-in form, the form is sent when nothing is left for the user	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-3	Popup \"Fill\" fills the page again with the login held, without a new approval	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-4	Popup reopens on the login last filled in the tab, with its own Get	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-5	A \"+\" badge on the toolbar button while a captured login waits to be saved	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-6	Fill the current and new password into a change-password form after Edit or Generate	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+safari	SAF-7	Fill a card into a payment provider's frame inside a shop page, naming the provider	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	28	Get: type a site, app or file, one device check, see the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	33	Get slows down after many misses or many hits	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	lookup limit inside AutoFill only, on stand-ins	no evidence				no evidence				no evidence			
+autofill	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	72	Generate a password	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	86	Create a passkey on a site	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	passkey made through app.fill; no system, no site	no evidence				no evidence				no evidence			
+autofill	87	Sign in with a passkey	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	sign-in signed through app.fill; no system, no site	no evidence				no evidence				no evidence			
+autofill	186	\"Save?\" after signing in with a new password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	188	Fill a card (vault unlocked)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	189	Fill a one-time code; ask the other device or the owner for it	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	191	Fill on another address adds it to the login	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	195	Fill a password in Safari or an app	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	logic on stand-ins; the Objective-C panel not run	no evidence				no evidence				no evidence			
+autofill	196	A warning when the site is only similar; search for another	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	yes	blood/ui_app/tests/d_fill_tests.blood	262b0d49	warning, typed search; on stand-ins	no evidence				no evidence				no evidence			
+autofill	197	Fill a one-time code (macOS 15 or newer), waiting for the other device	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	library and panel logic exist; never switched on in macOS	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	code and waiting on stand-ins; no system, no second device	no evidence				no evidence				no evidence			
+autofill	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-1	Android: fill logins in native apps; the app is linked to a site after a check with that site	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-2	Android: \"Another login…\" to pick a different login for an app	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-3	Android: fill a one-time code split over one-character boxes	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-4	Code field: a nearby watch gives a split code at once (Android)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-5	iOS 26.2+: the system's \"save password\" opens a prefilled Vulti save form, with Generate	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+autofill	AF-6	Passkeys are offered in the system sheet by name while Vulti is locked (Android, iOS, Mac)	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	28	Get: type a site, app or file, one device check, see the login	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	31	Reveal and copy from a found card	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	34	Edit a login while locked	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	38	See the one-time code of a found login, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	50	Recently used at the top	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	72	Generate a password	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	73	Choose words (2 to 5), numbers and special characters	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	75	See and copy a login's code, with its countdown	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	82	Ask the vault's owner for a code (as a member)	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	183	Fill a login from the popup or with Shift-Command-L	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side and native host only; never run with a browser	part	blood/ui_app/helpers-check.py	262b0d49	real native host asks the app side; no page, no fill	no evidence				no evidence				no evidence			
+chrome	184	Search and copy in the popup	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	reply to find, stub app; no popup	no evidence				no evidence				no evidence			
+chrome	185	Add or edit a login in the popup	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	requests to the app; no popup	no evidence				no evidence				no evidence			
+chrome	186	\"Save?\" after signing in with a new password	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side of save only; the \"Save?\" offer is the extension's; never run with a browser	no evidence				no evidence				no evidence				no evidence			
+chrome	187	Generate a password in the page	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	request and reply with a stub app	no evidence				no evidence				no evidence			
+chrome	188	Fill a card (vault unlocked)	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	reply with a stub app	no evidence				no evidence				no evidence			
+chrome	189	Fill a one-time code; ask the other device or the owner for it	yes	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	reply only; no page field	no evidence				no evidence				no evidence			
+chrome	190	Save a 2FA code from the page's QR or setup key	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	setup key as text; no page QR	no evidence				no evidence				no evidence			
+chrome	191	Fill on another address adds it to the login	yes	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	app side only; never run with a browser	part	blood/ui_app/tests/d_fill_tests.blood	262b0d49	\"used on\" adds the address at next unlock	no evidence				no evidence				no evidence			
+chrome	201	An agent changes a password: start, fill, commit or abort	part	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	only the page-fill messages; never run with a browser	part	blood/ui_app/tests/d_browser_tests.blood	262b0d49	fill request only, stub app	no evidence				no evidence				no evidence			
+chrome	202	An agent checks that a login still works	part	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	219	Eleven languages, light and dark	yes	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-1	A Get that fills the first step goes on to fill the password and code pages as they appear	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-2	After a Get fills a sign-in form, the form is sent when nothing is left for the user	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-3	Popup \"Fill\" fills the page again with the login held, without a new approval	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-4	Popup reopens on the login last filled in the tab, with its own Get	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-5	A \"+\" badge on the toolbar button while a captured login waits to be saved	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-6	Fill the current and new password into a change-password form after Edit or Generate	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+chrome	CHR-7	Fill a card into a payment provider's frame inside a shop page, naming the provider	extra	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	1	\"How Vulti works\" sheet on the first start	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	2	Choose how many devices the vault gets: one, two or three (three recommended)	demo	yes	web-demo/vaults.cjs	262b0d49	one, two and three device setups walked	yes	web-demo/vaults.cjs	262b0d49	one, two and three device setups walked	no evidence				no evidence				no evidence			
+web	3	Name the vault, typed twice, with a warning that the name can't be recovered	demo	part	web-demo/vaults.cjs	262b0d49	name typed twice; the warning is not checked	part	web-demo/vaults.cjs	262b0d49	name typed twice; the warning is not checked	no evidence				no evidence				no evidence			
+web	4	Make a one-device vault: this Mac with a QR code (and passphrase) or a picture key, both checked before the vault is saved	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	5	Make a two-device vault with an emergency key	demo	yes	web-demo/vaults.cjs	262b0d49	phone + emergency key walked	yes	web-demo/vaults.cjs	262b0d49	phone + emergency key walked	no evidence				no evidence				no evidence			
+web	6	Make a three-device vault	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	7	See each step of joining, with the device names	demo	part	web-demo/test.cjs	262b0d49	steps gone through; their texts not asserted	part	web-demo/test.cjs	262b0d49	steps gone through; their texts not asserted	no evidence				no evidence				no evidence			
+web	8	Join as a new device by scanning the code of the first	demo	part	web-demo/vaults.cjs	262b0d49	camera is a stand-in: code read from a drawn PNG	part	web-demo/vaults.cjs	262b0d49	camera is a stand-in: code read from a drawn PNG	no evidence				no evidence				no evidence			
+web	9	Cancel a setup or any other run half way	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	10	\"No vault on this device. Create one with that name?\" (only on a Mac with no vault at all)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	11	Identity problem banner, \"Make a new key\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; device keys are a stand-in	no evidence				no evidence				no evidence				no evidence			
+web	12	\"Software key\" mark when the Mac has no Secure Enclave key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; device keys are a stand-in	no evidence				no evidence				no evidence				no evidence			
+web	13	Unlock with another device: this Mac shows the code	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	14	Unlock with another device: this Mac scans the code	demo	part	web-demo/test.cjs	262b0d49	camera is a stand-in	part	web-demo/test.cjs	262b0d49	camera is a stand-in	no evidence				no evidence				no evidence			
+web	15	Unlock a one-device vault: scan its QR code and type the passphrase, or use its picture key	demo	part	web-demo/vaults.cjs	262b0d49	by a chosen image and passphrase; no camera	part	web-demo/vaults.cjs	262b0d49	by a chosen image and passphrase; no camera	no evidence				no evidence				no evidence			
+web	16	Unlock by a co-signer (Apple Watch) near by	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	17	A code read from a picture or a dropped image instead of the camera	demo	yes	web-demo/drops.cjs	262b0d49		yes	web-demo/drops.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	18	\"Not a Vulti code\" for any other code; a note for a passkey sign-in code	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	19	The camera opens by itself when another device shows a code to scan	demo	no	web-demo/blood/web/stand_ins.blood	262b0d49	no camera in the demo	no evidence				no evidence				no evidence				no evidence			
+web	20	Allow the camera, or open its settings when it was refused	demo	no	web-demo/blood/web/stand_ins.blood	262b0d49	no camera in the demo	no evidence				no evidence				no evidence				no evidence			
+web	21	Show this vault's code again to link one more device while unlocked	demo	part	web-demo/test.cjs	262b0d49	code shown by Add device to link a third device	part	web-demo/test.cjs	262b0d49	code shown by Add device to link a third device	no evidence				no evidence				no evidence			
+web	22	Lock button	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	23	Locks after 15 idle minutes (10 more while a question waits, not during a run)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	24	Locks when the Mac sleeps, the screen locks or the account switches	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	25	Locks when the window closes, and quits unless the SSH agent is on	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	26	A second copy of the app brings the first to the front and quits	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	27	Add device locks the open vault first, and the run goes on	demo	part	web-demo/test.cjs	262b0d49	run goes on; the lock itself not asserted	part	web-demo/test.cjs	262b0d49	run goes on; the lock itself not asserted	no evidence				no evidence				no evidence			
+web	28	Get: type a site, app or file, one device check, see the login	demo	yes	web-demo/test.cjs	262b0d49	device check is a stand-in that says yes	part	web-demo/test.cjs	262b0d49	type, find, see; the check always says yes	no evidence				no evidence				no evidence			
+web	29	Get finds nothing: \"None found\", Add, or \"Try the full site\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	30	Hold Get for half a second: searches what the decoy vault shows	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	31	Reveal and copy from a found card	demo	part	web-demo/test.cjs	262b0d49	reveal only; copy from the found card not tried	part	web-demo/test.cjs	262b0d49	reveal only; copy from the found card not tried	no evidence				no evidence				no evidence			
+web	32	A copied secret leaves the clipboard after 60 s, and at quit	demo	part	web-demo/test.cjs	262b0d49	60 s only, and stays if the visitor left the page; not at quit	part	web-demo/test.cjs	262b0d49	60 s only, and stays if the visitor left the page; not at quit	no evidence				no evidence				no evidence			
+web	33	Get slows down after many misses or many hits	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	34	Edit a login while locked	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	35	Get a card, an ID, a Wi-Fi network or a secret key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	36	Show a Wi-Fi network's QR code from a found card	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	37	A found file: \"Unlock to open\"; a file shared with me: Open, Save	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	38	See the one-time code of a found login, with its countdown	demo	part	web-demo/test.cjs	262b0d49	code of a found login seen; countdown not asserted	part	web-demo/test.cjs	262b0d49	code of a found login seen; countdown not asserted	no evidence				no evidence				no evidence			
+web	39	Add while locked, from +: login, note, card, file, ID, Wi-Fi, secret key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	40	Drop files on the locked home to save them	demo	yes	web-demo/drops.cjs	262b0d49		yes	web-demo/drops.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	41	Scan, Unlock and Add vault buttons; the version at the foot	demo	part	web-demo/test.cjs	262b0d49	buttons pressed; version reads \"demo\", not checked	part	web-demo/test.cjs	262b0d49	buttons pressed; version reads \"demo\", not checked	no evidence				no evidence				no evidence			
+web	42	Several vaults on one Mac: each opened by its typed name, none of them listed	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	43	Leave a shared vault from the locked home	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	44	The list, in letter sections, with a letter grid from 40 rows	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	45	Search	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	46	Passwords or Files	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	47	Sort by name, newest, recently changed, label, user name, or retired	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	48	Show only one kind: passwords, files, 2FA, cards, IDs, Wi-Fi, notes, secrets	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	49	\"2FA by kind\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	50	Recently used at the top	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	51	Several accounts of one site under one row	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	52	Groups by label or user name that fold; Show more	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	53	A row's menu: share, decoy, move	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	54	The pill: this vault, shared, decoy, and \"with me\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	55	The + menu	demo	part	web-demo/test.cjs	262b0d49	only Login chosen from +	part	web-demo/test.cjs	262b0d49	only Login chosen from +	no evidence				no evidence				no evidence			
+web	56	\"Preparing Get and AutoFill\" and \"Syncing with your other device\" lines	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	57	How the devices are linked (local, direct or relay), at the foot	demo	part	web-demo/test.cjs	262b0d49	\"Linked to\" over a stand-in bus; no local/direct/relay	part	web-demo/test.cjs	262b0d49	\"Linked to\" over a stand-in bus; no local/direct/relay	no evidence				no evidence				no evidence			
+web	58	Add a login	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	59	See a login	demo	part	web-demo/test.cjs	262b0d49	entry opened; its parts hardly asserted	part	web-demo/test.cjs	262b0d49	entry opened; its parts hardly asserted	no evidence				no evidence				no evidence			
+web	60	Edit a login	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	61	Delete a login	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	62	Retire a login, and restore it	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	63	Notes on a login	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	64	Other addresses of the same login	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	65	Label, from the list or \"Your own\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	66	Quick access on or off for one login	demo	part	web-demo/test.cjs	262b0d49	switched in the form; effect not checked	part	web-demo/test.cjs	262b0d49	switched in the form; effect not checked	no evidence				no evidence				no evidence			
+web	67	Password history	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	68	When and where it was used	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	69	Open the site	demo	no	web-demo/blood/web/stand_ins.blood	262b0d49	no site is opened	no evidence				no evidence				no evidence				no evidence			
+web	70	Other two-factor way (text message, email, app, key) and where it goes	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	71	Two devices changed one login: Update, Keep both or Discard	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	72	Generate a password	demo	part	web-demo/test.cjs	262b0d49	pressed and saved; result not asserted	part	web-demo/test.cjs	262b0d49	pressed and saved; result not asserted	no evidence				no evidence				no evidence			
+web	73	Choose words (2 to 5), numbers and special characters	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	74	Strength of a password	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	75	See and copy a login's code, with its countdown	demo	part	web-demo/test.cjs	262b0d49	code ticks; copy of a code not tried	part	web-demo/test.cjs	262b0d49	code ticks; copy of a code not tried	no evidence				no evidence				no evidence			
+web	76	Add a code with the camera or a picture of the QR	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; picture only, no camera	no evidence				no evidence				no evidence				no evidence			
+web	77	Add a code by typing the setup key	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	78	Remove a code	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	79	Keep the code split over two devices, or whole on one (\"Code on one device\")	demo	part	web-demo/test.cjs	262b0d49	split over two; \"Code on one device\" not tried	part	web-demo/test.cjs	262b0d49	split over two; \"Code on one device\" not tried	no evidence				no evidence				no evidence			
+web	80	Get a split code: the other device sends its half	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	81	See the code or the card's CVV here instead (\"Show code\")	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	82	Ask the vault's owner for a code (as a member)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	83	Add a code from an otpauth link opened on the Mac	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	84	Import codes: Google Authenticator by camera or picture	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	85	Import codes from an Aegis, 2FAS or otpauth file	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	86	Create a passkey on a site	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	87	Sign in with a passkey	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	88	See that a login has a passkey, and remove it	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	89	Add and edit a card, with its network	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	90	Scan a card from a picture	demo	no	web-demo/blood/web/stand_ins.blood	262b0d49	no camera or text reading: the job answers Failed	no evidence				no evidence				no evidence				no evidence			
+web	91	Add an ID, with date pickers	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	92	Scan an ID from a picture	demo	no	web-demo/blood/web/stand_ins.blood	262b0d49	no camera or text reading: the job answers Failed	no evidence				no evidence				no evidence				no evidence			
+web	93	Add a Wi-Fi network, by hand or from its code	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	94	Show a Wi-Fi network's QR code	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	95	Add a private key or an API key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	96	See, reveal and copy an item's fields	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	97	Delete an item	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	98	Up to four photos on an item	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	99	Add a file	demo	yes	web-demo/drops.cjs	262b0d49	by drop; the + menu's chooser not tried	yes	web-demo/drops.cjs	262b0d49	by drop; the + menu's chooser not tried	no evidence				no evidence				no evidence			
+web	100	A file over 16 MB is refused	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	101	Preview, open in Quick Look, and export a file	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; no Quick Look	no evidence				no evidence				no evidence				no evidence			
+web	102	A file not on this Mac yet says so and is fetched from another device	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	103	Rename, edit or delete a file	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	104	Drop files on the list, a folder, or the Dock icon; \"Open With\"	demo	part	web-demo/drops.cjs	262b0d49	list and folder drop; no Dock, no Open With	part	web-demo/drops.cjs	262b0d49	list and folder drop; no Dock, no Open With	no evidence				no evidence				no evidence			
+web	105	Add pictures from a file, Photos, or an iPhone's camera	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	106	Look through pictures: arrows, Left and Right, Esc	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	107	New note, saved as you type; an empty one goes	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	108	Format a note: headings, bold, italic, strike, checklist, bullets, numbers, quote, code, link, table	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	109	Tick a box and open a link in a note	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; links are not opened	no evidence				no evidence				no evidence				no evidence			
+web	110	Pictures inside a note	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	111	A note's menu: move, show in decoy, shared, delete	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	112	Make, rename and delete a folder	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	113	Go in and out of folders	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	114	Move a file or folder, by menu or by dragging	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	115	Import passwords from a CSV file	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	116	Import while locked: the file waits for the unlock	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	117	Move the CSV to the Trash afterwards	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	118	Take logins from Apple Passwords' \"Export to app\"	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	119	Export everything as CSV	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	120	Save an encrypted backup	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	121	Restore from a backup into the open vault	demo	part	web-demo/vaults.cjs	262b0d49	reads back its own backup; nothing to add	part	web-demo/vaults.cjs	262b0d49	reads back its own backup; nothing to add	no evidence				no evidence				no evidence			
+web	122	Automatic backup to a folder (one-device vault): change folder, include files, stop	demo	part	web-demo/vaults.cjs	262b0d49	folder is the page's shelf; change and stop not tried	part	web-demo/vaults.cjs	262b0d49	folder is the page's shelf; change and stop not tried	no evidence				no evidence				no evidence			
+web	123	\"No backup yet\" banner, with Back up and \"Not now\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	124	Restore on a new device from a backup and the emergency key or another device	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	125	Choose the key's form: a picture, or a QR with a passphrase of 8 or more	demo	yes	web-demo/vaults.cjs	262b0d49	both forms made	part	web-demo/vaults.cjs	262b0d49	both forms made; 8-character rule not tried	no evidence				no evidence				no evidence			
+web	126	Hide the key in a gallery picture or one of your own	demo	yes	web-demo/vaults.cjs	262b0d49	gallery and own picture	yes	web-demo/vaults.cjs	262b0d49	gallery and own picture	no evidence				no evidence				no evidence			
+web	127	Save the key image: file, drag out, or full screen	demo	part	web-demo/vaults.cjs	262b0d49	file only; no drag out; full screen not tried	part	web-demo/vaults.cjs	262b0d49	file only; no drag out; full screen not tried	no evidence				no evidence				no evidence			
+web	128	Check that the saved key works	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	129	\"Saved on my other device\", and \"not saved\" banner until checked	demo	part	web-demo/vaults.cjs	262b0d49	button pressed; \"not saved\" banner not asserted	part	web-demo/vaults.cjs	262b0d49	button pressed; \"not saved\" banner not asserted	no evidence				no evidence				no evidence			
+web	130	A new key picture goes to the other device	demo	yes	web-demo/test.cjs	262b0d49		yes	web-demo/test.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	131	Make a new code and key (one-device vault); the old key stops working	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	132	Keep the backup and key: the last pages of a one-device setup	demo	yes	web-demo/vaults.cjs	262b0d49		yes	web-demo/vaults.cjs	262b0d49		no evidence				no evidence				no evidence			
+web	133	Open the vault with the emergency key: scan, choose or drop, then the vault's name	demo	part	web-demo/vaults.cjs	262b0d49	choose and drop; no camera scan	part	web-demo/vaults.cjs	262b0d49	choose and drop; no camera scan	no evidence				no evidence				no evidence			
+web	134	\"Opened with your key\": what to do next	demo	part	web-demo/vaults.cjs	262b0d49	restore offer only	part	web-demo/vaults.cjs	262b0d49	restore offer only	no evidence				no evidence				no evidence			
+web	135	Add a device after opening with the key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	136	Replace a lost device with the emergency key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	137	In the decoy, making an emergency key looks the same, but the key is for show	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	138	Show an entry in the decoy	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	139	Use retired logins as decoys (on by default)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	140	Any other valid name opens the decoy vault; it looks like a real one	demo	part	web-demo/vaults.cjs	262b0d49	a code is shown as usual; the decoy itself not opened	part	web-demo/vaults.cjs	262b0d49	a code is shown as usual; the decoy itself not opened	no evidence				no evidence				no evidence			
+web	141	What is done in the decoy goes in its own activity	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	142	Delete vault from the decoy deletes everything on this Mac	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	143	Choose what is shared: everything, or by kind	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	144	Share or stop sharing one entry	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	145	Show a share code (QR, Copy code, Send code)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	146	\"Share with ‹name›?\" Share or Don't	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	147	Progress of a share, files after	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	148	Take shared logins by scanning someone's code	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	149	Share with another account on this Mac; \"Use\" or \"Not now\" there	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	150	What a member may see and change: one page per member	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	151	Remove a member	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	152	A member's edits and new logins come back to the owner	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	153	A member edits a shared note, or opens a shared file	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	154	The vault's devices, with last sync	demo	part	web-demo/test.cjs	262b0d49	devices page opened; last sync not checked	part	web-demo/test.cjs	262b0d49	devices page opened; last sync not checked	no evidence				no evidence				no evidence			
+web	155	Add a third device, or replace one	demo	yes	web-demo/test.cjs	262b0d49	third added and replaced	yes	web-demo/test.cjs	262b0d49	third added and replaced	no evidence				no evidence				no evidence			
+web	156	Join an existing vault as the new device	demo	yes	web-demo/test.cjs	262b0d49	code read by camera stand-in	yes	web-demo/test.cjs	262b0d49	code read by camera stand-in	no evidence				no evidence				no evidence			
+web	157	\"‹name› will refresh its key\" question	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	158	\"SSH keys for two devices will stop working\" question	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	159	Rename the vault	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	160	\"Hasn't synced in a month. Still have it?\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	161	Where the key is stored	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	162	Delete the vault from this Mac, by typing DELETE	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	163	Devices sync by themselves when both are open on the same network	demo	part	web-demo/test.cjs	262b0d49	stand-in bus, not a network	part	web-demo/test.cjs	262b0d49	stand-in bus, not a network	no evidence				no evidence				no evidence			
+web	164	Locked devices sync too: Get finds what the other just saved	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	165	Sync away from home, over tailcat or iroh	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	166	After an unlock the link stays open and carries each change	demo	part	web-demo/test.cjs	262b0d49	stand-in bus, not a network	part	web-demo/test.cjs	262b0d49	stand-in bus, not a network	no evidence				no evidence				no evidence			
+web	167	Files follow the sync, with progress	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	168	A device left behind by a key change is told so	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	169	Inbox: what arrived, what waits, and the connections with their last try	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	170	Remind me about unsynced passwords (daily at 10:00, once a save is 12 hours old)	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	171	\"Saved. Joins the vault at next unlock.\" and the row that waits	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	172	See the vault's co-signers in Settings	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; watch is only a sketch	no evidence				no evidence				no evidence				no evidence			
+web	173	Remove a co-signer (it needs a new emergency key)	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen; watch is only a sketch	no evidence				no evidence				no evidence				no evidence			
+web	174	Add a co-signer (Apple Watch)	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	175	Turn the SSH agent on; the line for ~/.ssh/config, with Copy	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	176	Menu bar item while the agent is on; opens at login	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	177	Make an SSH key on this Mac (Secure Enclave, Touch ID)	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	178	Make an SSH key that two devices sign with	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	179	Paste an existing SSH key; copy the public key	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	180	Sign in to a server with a key on this Mac	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	181	Sign with two devices: \"Sign once\", \"Allow for 15 minutes\", Decline	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	182	Steps to add the extension, per browser	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	183	Fill a login from the popup or with Shift-Command-L	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	184	Search and copy in the popup	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	185	Add or edit a login in the popup	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	186	\"Save?\" after signing in with a new password	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	187	Generate a password in the page	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	188	Fill a card (vault unlocked)	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	189	Fill a one-time code; ask the other device or the owner for it	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	190	Save a 2FA code from the page's QR or setup key	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	191	Fill on another address adds it to the login	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	192	Safari extension: the same popup	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	193	Only Vulti's own signed helpers may talk to the app	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	194	Turn Vulti on for Safari and apps	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	195	Fill a password in Safari or an app	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	196	A warning when the site is only similar; search for another	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	197	Fill a one-time code (macOS 15 or newer), waiting for the other device	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	198	Connect Claude Code, Codex or another agent by the bundled helper	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	199	Allow an agent: which logins, for how long	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	200	Banner while an agent has access; End	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	201	An agent changes a password: start, fill, commit or abort	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	202	An agent checks that a login still works	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	203	An agent sorts logins: label, site, user name, second factor, note, retire	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	204	An agent moves a secret out of notes, converts an entry, adds a secret	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	205	An agent lists and settles pending saves	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	206	A bot asks for logins: allow for a day, week, month or year, or decline	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	207	Each bot's logins: ask first or always available; end access	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	208	Reused, weak and to-change passwords, with counts	demo	part	reports/web/demo.md	262b0d49	page opened by hand without error; not exercised	no evidence				no evidence				no evidence				no evidence			
+web	209	Not used in six months, with Retire	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	210	Change password on the site	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	211	Check passwords against known breaches	demo	no	reports/web/demo.md	262b0d49	breach check is not there	no evidence				no evidence				no evidence				no evidence			
+web	212	Last 100 events of this vault	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	213	Settings page	demo	part	web-demo/test.cjs	262b0d49	Settings opened and scrolled; rows not exercised	part	web-demo/test.cjs	262b0d49	Settings opened and scrolled; rows not exercised	no evidence				no evidence				no evidence			
+web	214	On trial: \"Use iroh as well as tailcat\", with counts of each	n/a: iroh is removed (decision 58)	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	215	Help topics, and (?) buttons that go after \"Got it\"	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	216	Vulti Help window (Command-?)	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	217	Docs, Privacy, Terms and Version	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	218	Error message in one alert	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
+web	219	Eleven languages, light and dark	demo	part	web-demo/test.cjs	262b0d49	light and dark; no language but English tried	part	web-demo/test.cjs	262b0d49	light and dark; no language but English tried	no evidence				no evidence				no evidence			
+web	220	Window at least 460 by 600; no \"New\" menu item	demo	no evidence				no evidence				no evidence				no evidence				no evidence			
+web	221	Keys: Return for the main button, Esc for Cancel, note shortcuts	demo	part	reports/web/demo.md	262b0d49	shared code compiles; not seen	no evidence				no evidence				no evidence				no evidence			
