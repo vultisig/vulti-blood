@@ -813,6 +813,13 @@ again. With a password being typed in a sheet that closes by itself: no field ha
 and VoiceOver says where it is. (3) Return held down on a button that opens a sheet: one press; say what the released
 Swift app does there (difference 23 says "not measured").
 
+**84. "Open a login, settled", measured alike for both apps (2026-12-27).** `baseline-mac.md` line 20 says the two
+figures of speed-mac-4.md do not count the same: the Swift's is the last main-thread work of 8 ms or more, ours is
+"nothing left on any thread". After C's one-round save is on main (C says "landed"): for BOTH apps, same vault, at
+1,000 and 10,000, for open a login and for save: (a) time until the page is drawn, (b) main-thread time until the last
+work of 8 ms or more, (c) CPU time of the whole process from the click until it is idle (all threads), (d) the same for
+a login opened a second time within the hour. Medians of 5, and how each was taken.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
