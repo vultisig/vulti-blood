@@ -40,3 +40,14 @@ fork std/rt/lockdep_tests.blood 0 picked=30 executed=30 passed=30 failed=0 skipp
 fork std/rt/lockdep_waker_tests.blood 0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0 10s
 fork std/rt/scratch_tests.blood 0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0 6s
 fork std/rt/slab_tests.blood 0 picked=38 executed=38 passed=38 failed=0 skipped=0 refused=0 11s
+fork std/rt/slab_torture_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 7s
+fork std/rt/str_tests.blood 0 picked=27 executed=27 passed=27 failed=0 skipped=0 refused=0 11s
+fork std/rt/sync_tests.blood 0 picked=179 executed=179 passed=179 failed=0 skipped=0 refused=0 83s
+fork std/rt/term_exit/host_tests.blood 0 picked=13 executed=13 passed=13 failed=0 skipped=0 refused=0 11s
+fork std/rt/term_exit/signal_tests.blood 0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0 6s
+fork std/rt/term_exit/state_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 7s
+fork std/rt/term_exit/win_exit_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 6s
+fork std/rt/thread_tests.blood 0 picked=7 executed=7 passed=7 failed=0 skipped=0 refused=0 11s
+fork std/rt/trap_wipe_tests.blood 0 picked=5 executed=5 passed=5 failed=0 skipped=0 refused=0 7s
+fork std/rt/wait_line_tests.blood 0 picked=24 executed=24 passed=24 failed=0 skipped=0 refused=0 10s
+fork std/simd_tests.blood 0 picked=23 executed=23 passed=23 failed=0 skipped=0 refused=0 14s
