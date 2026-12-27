@@ -805,6 +805,14 @@ never compiled). Before the first run `strings VultiHarness | grep -c '_vulti\._
 (c) `reports/net/nearby-copies.patch` for `mac/ui-shell/nearby/broken-copies.sh`: without it one copy breaks a line
 that is gone and the script fails.
 
+**83. Accessibility: focus after a sheet, a held key, Password's selection (2026-12-27).** `vultisig/blood`
+`vulti/ui-a11y` at `a280c9a6` (holds ui-all a350b25c; never compiled on a Mac). Before it goes into ui-all:
+(1) `settable.swift` on the probe: Name and the note "settable yes", Password "no" (still 0 characters, no range).
+(2) In the app, with VoiceOver or by eye: Search has the cursor, open Settings, Escape: the cursor is in Search
+again. With a password being typed in a sheet that closes by itself: no field has it, Tab goes to the first control,
+and VoiceOver says where it is. (3) Return held down on a button that opens a sheet: one press; say what the released
+Swift app does there (difference 23 says "not measured").
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
