@@ -118,6 +118,33 @@ def ways():
         ok("  both close", h.end()[0] == 0 and g.end()[0] == 0)
 
 
+def released():
+    """What the released apps give out and this one has no use for: an iroh address inside the tailcat address, or alone."""
+    import base64
+    vn = b"vn" + b"ab" * 32 + b",https://relay.example/"
+    h = Road("lt")
+    h.address()
+    plain = open(h.address_file).read().strip()
+    raw = base64.urlsafe_b64decode(plain[2:] + "=" * (-len(plain[2:]) % 4))
+    ok("this device gives out no iroh address", b"\x62vn" not in raw)
+    open("both", "w").write("tc" + base64.urlsafe_b64encode(bytes([raw[0] + 1]) + raw[1:] + b"\x62vn\x78" + bytes([len(vn)]) + vn).decode().rstrip("="))
+    open("alone", "wb").write(vn)
+    h("keep ae01:1")
+    g = Road("t", "Phone")
+    took, why = met(h, g, "ae01", "both")
+    ok("a tailcat address with an iroh one in it: dialled by tailcat", took is not None and took < 5 and talk(h, g, "ae01", (50, 70_000)), why)
+    g.end()
+    h("keep ae02:1")
+    g = Road("t", "Phone")
+    g("dial ae02 alone"), g(f"send ae02 g 0 ={hello('ae02')}")
+    ok("an iroh address alone: not dialled, over at once", g("over ae02 2000") == "over" and g("lost ae02") == "not found")
+    g.end()
+    g = Road("lt", "Phone")
+    took, why = met(h, g, "ae02", "alone")
+    ok("  and found on the local network", took is not None and took < 5 and g("way ae02 local 5000") == "way local", why)
+    g.end(), h.end()
+
+
 def two_hosts():
     """Two devices with codes on one network: the guest asks both, one says no."""
     a, b, g = Road("l", "One"), Road("l", "One", 47823), Road("l", "Phone")
@@ -682,7 +709,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, released=released, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, told_why=told_why, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

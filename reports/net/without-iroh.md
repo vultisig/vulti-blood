@@ -58,3 +58,25 @@ Measured on the Mac on 26 Dec (`iroh-back.md`); not measured again.
 
 - Loss 1 has one cure without iroh: a relay of our own beside Tailscale's. Tailcat's address can name any relay. Not begun, not asked.
 - The website, the store texts and the privacy policy of the released app name iroh and its operator. They must change on the day an app without it ships, not before.
+
+## What was cut, and what holds its place
+
+| Where | Gone | Instead |
+|---|---|---|
+| `blood/net/tcaddr` | `join`, `split` and their exports: nothing called them | the reader passes over the iroh part, as it did |
+| `blood/net/road` | | a bare `vn...` address is not dialled at all (before, tailcat tried it every half second for 25 s) |
+| `checks/net/iroh`, the Kotlin half of `checks/net/tcaddr` | the test peer, the comparison of `join` and `split` | 34,974 addresses with an iroh part, read as tailcat's library reads them |
+| `mac/`, the library session's | **`git rm -r mac/iroh-shim`, then `git apply reports/net/without-iroh-mac.patch`** | `drop-in.sh` has no `--keep-iroh`; it takes iroh out, as it did without that word. No `vulti_net` is left in either project file of `3f6bfc16` but one comment (RAN on Linux) |
+| `blood/ui_app`, C's | **`git apply reports/net/without-iroh-app.patch`** | a comment, and a test: a released device's address is kept and passed on whole, a bare iroh one is none |
+
+There was no iroh in `mac/ui-shell`, its bundle, or the library of `blood/net`: `libtailcat.so` has the same size as before.
+
+**Ran on Linux:** `road.py` 137 of 137 (`released` is new: an address with an iroh part from the guest's side, a bare one, and that we give none out); `blood test` 223 of 223; `tcaddr` 0 mismatches on both back ends;
+the library beside Go's, all as expected; the app's fast tests with the patch 510 of 510; the app built with both, its two- and three-device scripts and the automatic sync over the local network, by the relay alone, and by both: 1,146 of 1,146 steps. Broken copies: 9 of 9 of the addresses, 1 of 1 of the road, 2 of 2 of the app's test. No Mac.
+
+## For the Mac
+
+Nothing of iroh has to be built any more: no `scripts/build-vulti-net.sh`, no `CVultiNet`. Rebuild from fresh folders: the app in Blood with its road, and, if the Swift app over the Blood core is still wanted, `drop-in.sh` without `--keep-iroh`.
+1. `nm` on the unstripped app: no name with `vn_node`, none with `iroh`.
+2. The pair and trio runs as before. One pairing of the Blood app with the released app's code **in a harness or a test copy, never the real app**: a code shown by each.
+3. The main executable's size, if a table still wants it.

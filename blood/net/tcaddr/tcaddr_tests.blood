@@ -2,7 +2,6 @@ namespace tcaddr.tests
 
 /// Published test keys (0x11 and 0x22 repeated), from tailcat itself: reports/net/tailcat-wire.md section 2.
 const FULL: str = "tcpGFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhuZGVycDdhLmV4YW1wbGVhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6Nw"
-const VN: str = "vn197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61,https://relay.example./"
 
 test "an address of tailcat's, read and written again" {
     let a = tcaddr.decode(FULL)?
@@ -20,26 +19,16 @@ test "an address of tailcat's, read and written again" {
     assert a.psk == [0; 32]
 }
 
-test "iroh's address goes in, is passed over by the reader, and comes out" {
-    let both = tcaddr.join(FULL, VN)
-    assert both != FULL
-    let p = tcaddr.split(both)
-    assert p.tailcat == .Some(FULL)
-    assert p.iroh == .Some(VN)
-    let a = tcaddr.decode(both)?
-    let b = tcaddr.decode(FULL)?
-    assert a == b
-    // A new one takes the old one's place.
-    let other = "vn00,http://x/"
-    assert tcaddr.split(tcaddr.join(both, other)).iroh == .Some(other)
+/// FULL with one more pair at the map's end, as a released app gives it out: its iroh address under the key `vn`.
+const JOINED: str = "tcpWFwWCB7TpCbvn_-RMRloiADfWCO41iX0x75cvB_dIkssPc_E2FrWCAvyn8NlZs9VXNL-Liu_GJpsXFAI7Ev2Tws42VIfpENK2FxWCAiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImFygaFhToGjYWhuZGVycDdhLmV4YW1wbGVhNGkxOTIuMC4yLjdhNmsyMDAxOmRiODo6N2J2bnhadm4xOTdmNmIyM2UxNmM4NTMyYzZhYmM4MzhmYWNkNWVhNzg5YmUwYzc2YjI5MjAzMzQwMzliZmE4YjNkMzY4ZDYxLGh0dHBzOi8vcmVsYXkuZXhhbXBsZS4v"
+
+test "an address that has more in it than tailcat's own is read as tailcat reads it" {
+    assert tcaddr.decode(JOINED)? == tcaddr.decode(FULL)?
 }
 
 test "what stops the Swift does not stop this" {
     for s in ["tc", "tcoQ", "tco", "tcoWA", "tct", "t", "", "vn", "xx"] {
-        let p = tcaddr.split(s)
-        if s.starts_with("tc") { assert p.tailcat == .Some(s.clone()) }
         let r = try tcaddr.decode(s)
         assert r is .Err(_)
-        let _ = tcaddr.join(s, VN)
     }
 }

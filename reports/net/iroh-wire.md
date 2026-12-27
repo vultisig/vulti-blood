@@ -1,5 +1,7 @@
 # What iroh 1.7.0 speaks on the wire, as vulti-net uses it
 
+**History: iroh is out since 2026-12-27 (`without-iroh.md`). Its test peer, `checks/net/iroh`, is gone.**
+
 Source reading only. Nothing was run, no packet was captured.
 
 - **[R]** = read in the source at the place cited. **[I]** = inferred from what was read. **[?]** = not known.
