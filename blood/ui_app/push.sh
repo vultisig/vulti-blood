@@ -2,7 +2,10 @@
 # The one way to push a change of this folder: what is pushed is what was tested, on top of what is on main now.
 #   push.sh <a workspace of its own; it is made anew>
 # Rebases the commits of this checkout on origin/main, builds the program, for this system and for a Mac (a check alone misses what only a build
-# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass and main has not moved; else it starts again.
+# refuses), runs the fast tests and AutoFill's library as C calls it, and pushes to main if all of them pass.
+# When main moved meanwhile: ours was green and theirs was, so only the two together are new. Rebased, both builds and AutoFill's library again, and of the
+# tests those in the files that either side changed: less than a minute, then pushed. ALL tests run right after, on what was pushed. If those are red (exit 4),
+# whoever pushed mends or reverts it AT ONCE, before anything else.
 # Never forces. The slow tests are test.sh's.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); ws=${1:?the workspace to make}
@@ -10,12 +13,27 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 [ -z "$(git -C "$root" status --porcelain --untracked-files=no)" ] || { echo "push: commit or put aside what is changed first" >&2; exit 2; }
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
-tested= commit=
+tested= commit= short=
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
 out=$(mktemp); trap 'rm -f "$out" "$out.fill"' EXIT
 # The files of both workspaces, this system's and a Mac's, as one number.
 files() { (cd "$ws" && find . -type f ! -path './.blood/*' ! -name built; cd "$here" && find on_mac -type f) | LC_ALL=C sort | (cd "$ws"; while IFS= read -r f; do case $f in on_mac/*) sha256sum "$here/$f";; *) sha256sum "$f";; esac; done; find "$fill" -type f -exec cat {} +) | sha256sum; }
+# The tests in the files that changed on either side since both began, by their names.
+some() {
+    from=$(git -C "$root" merge-base "$first" HEAD)
+    set --
+    for f in $(git -C "$root" diff --name-only "$from" HEAD -- blood/ui_app/tests); do
+        [ -f "$root/$f" ] || continue
+        # Up to the first quote or backslash: -k takes a part of a name.
+        while IFS= read -r name; do [ -n "$name" ] && set -- "$@" -k "$name"; done <<L
+$(sed -n 's/^test "\([^"\\]*\).*/\1/p' "$root/$f")
+L
+    done
+    [ $# -gt 0 ] || { echo "push: neither side changed a test"; return 0; }
+    (cd "$ws" && blood test app --skip-tag slow "$@" < /dev/null)
+}
+first=$(git -C "$root" merge-base HEAD origin/main)
 for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     git -C "$root" fetch -q origin main || { echo "push: no answer from GitHub" >&2; sleep 3; continue; }
     git -C "$root" rebase -q origin/main || { echo "push: a conflict to mend" >&2; exit 1; }
@@ -28,6 +46,7 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     fi
     rm -rf "$ws"; "$here/workspace.sh" "$ws"
     now=$(files)
+    if [ -n "$tested" ]; then short=1; fi
     if [ "$now" = "$tested" ]; then
         # The same files as were tested: that test stands.
         commit=$(git -C "$root" rev-parse HEAD)
@@ -40,13 +59,20 @@ for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
     "$fill/test.sh" "$ws.fill" > "$out.fill" 2>&1 & autofill=$!
     good=1
     (cd "$ws" && blood build app.main -o "$ws/built") || { echo "push: it does not build; nothing is pushed" >&2; good=0; }
-    if [ $good = 1 ]; then (cd "$ws" && blood test app --skip-tag slow < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
+    if [ $good = 1 ] && [ -z "$short" ]; then (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) || { echo "push: not all green; nothing is pushed" >&2; good=0; }; fi
+    if [ $good = 1 ] && [ -n "$short" ]; then some || { echo "push: the two together are not green; nothing is pushed" >&2; good=0; }; fi
     wait $mac || { cat "$out" >&2; echo "push: the Mac's part does not compile; nothing is pushed" >&2; good=0; }
     wait $autofill || { cat "$out.fill" >&2; echo "push: AutoFill's library ($fill) fails; nothing is pushed" >&2; good=0; }
     rm -rf "$ws.mac" "$ws.fill"
     [ $good = 1 ] || exit 1
     tested=$now; commit=$(git -C "$root" rev-parse HEAD)
-    git -C "$root" push -q origin HEAD:main && { echo "push: pushed"; exit 0; }
+    if git -C "$root" push -q origin HEAD:main; then
+        [ -n "$short" ] || { echo "push: pushed"; exit 0; }
+        echo "push: pushed after the tests of what changed; now all of them, on what was pushed"
+        (cd "$ws" && blood test app --skip-tag slow --slowest 6 < /dev/null) && { echo "push: all green"; exit 0; }
+        echo "push: MAIN IS RED at $(git -C "$root" rev-parse --short HEAD). Mend or revert it now, and say so." >&2
+        exit 4
+    fi
     echo "push: main has moved; again (try $try)"
 done
 echo "push: main moved every time; nothing is pushed" >&2

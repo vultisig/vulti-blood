@@ -144,7 +144,11 @@ fn items_whole(all: Vec<(str, str, bool)>) needs { app.device.Disk, app.device.K
             // A title of blanks alone cannot be saved by hand; the vault keeps it.
             if w.s.can_save() {
                 assert w.press("Save") == ""
-                w.settle()
+                // The save alone: Get's store and the health report of such texts are not what is looked at, and take longer.
+                w.s.items.report_due = false
+                w.s.quick_of = w.s.open.version
+                app.work(mut w.s)
+                assert !w.s.saving()
                 assert w.s.sheet == .None && w.s.error == ""
             } else { w.send(.Cancel) }
             let x = at(w.s, id)

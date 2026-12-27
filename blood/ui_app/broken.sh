@@ -243,7 +243,7 @@ while locked: Get does not know what was added~app/core/locked.blood~s/^    if s
 while locked: an edit takes all of the login~app/screens/locked_forms.blood~s/^        e.changes = s.edits()$/        e.changes = ["password", "username", "notes"]/~Edit of a found login
 while locked: a photo stays that nobody saved~app/core/locked.blood~s/^        for f in w.photos { app.blobs.remove(f.blob) }$//~an item, a card
 while locked: what came too late is shown~app/work.blood~s/ || s.fields\[GET\].value.trim() != site { app.quick.wipe/ { app.quick.wipe/~Get runs beside
-times: an unlock shows which slot it was~app/core/stored.blood~s/^    app.places.even()$//~after any unlock
+times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device.Disk.one_time(all)$//~after any unlock
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
 sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
