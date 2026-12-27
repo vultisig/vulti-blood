@@ -1,0 +1,562 @@
+// Where a QR code lies in a picture, after ZXing 3.5.3's Detector,
+// FinderPatternFinder, AlignmentPatternFinder and grid sampler.
+namespace zxing.find
+
+@derive(Copy)
+pub struct Point { x: f32, y: f32 }
+
+/// A corner square: its middle, how large a module is, how often it was met.
+@derive(Copy)
+pub struct Corner { x: f32, y: f32, size: f32, met: i64 }
+
+pub fn distance(a: Point, b: Point) -> f32 { far((a.x - b.x).to_f64(), (a.y - b.y).to_f64()) }
+
+fn far(x: f64, y: f64) -> f32 { std.f64.sqrt(x * x + y * y).to_f32() }
+
+fn round(d: f32) -> i64 { (d + (if d < 0.0 { -0.5 } else { 0.5 })).to_i64() }
+
+@derive(Copy)
+struct Five { a: i64, b: i64, c: i64, d: i64, e: i64 }
+
+fn Five.sum(s: Five) -> i64 { s.a + s.b + s.c + s.d + s.e }
+
+/// Runs of 1, 1, 3, 1, 1 modules, each within `slack` of a module.
+fn cross(s: Five, over: f32) -> bool {
+    if s.a == 0 || s.b == 0 || s.c == 0 || s.d == 0 || s.e == 0 { return false }
+    let all = s.sum()
+    if all < 7 { return false }
+    let one = all.to_f32() / 7.0
+    let slack = one / over
+    std.f32.abs(one - s.a.to_f32()) < slack && std.f32.abs(one - s.b.to_f32()) < slack
+        && std.f32.abs(3.0 * one - s.c.to_f32()) < 3.0 * slack
+        && std.f32.abs(one - s.d.to_f32()) < slack && std.f32.abs(one - s.e.to_f32()) < slack
+}
+
+fn middle(s: Five, end: i64) -> f32 { (end - s.e - s.d).to_f32() - s.c.to_f32() / 2.0 }
+
+struct Finder { found: Vec<Corner>, skipped: bool }
+
+/// The same pattern through `at` along a column (`down`) or a row: its
+/// middle, if it is there and about as long as the first one was.
+fn checked(m: zxing.bits.Matrix, at: i64, other: i64, most: i64, first: i64, down: bool) -> Option<f32> fails { zxing.bits.No } {
+    let end = if down { m.h } else { m.w }
+    let s = Five { a: 0, b: 0, c: 0, d: 0, e: 0 }
+    let i = at
+    while i >= 0 && pixel(m, i, other, down)? { s.c = s.c + 1; i = i - 1 }
+    if i < 0 { return .None }
+    while i >= 0 && !pixel(m, i, other, down)? && s.b <= most { s.b = s.b + 1; i = i - 1 }
+    if i < 0 || s.b > most { return .None }
+    while i >= 0 && pixel(m, i, other, down)? && s.a <= most { s.a = s.a + 1; i = i - 1 }
+    if s.a > most { return .None }
+    i = at + 1
+    while i < end && pixel(m, i, other, down)? { s.c = s.c + 1; i = i + 1 }
+    if i == end { return .None }
+    while i < end && !pixel(m, i, other, down)? && s.d < most { s.d = s.d + 1; i = i + 1 }
+    if i == end || s.d >= most { return .None }
+    while i < end && pixel(m, i, other, down)? && s.e < most { s.e = s.e + 1; i = i + 1 }
+    if s.e >= most { return .None }
+    let off = 5 * abs(s.sum() - first)
+    if off >= (if down { 2 * first } else { first }) { return .None }
+    if cross(s, 2.0) { .Some(middle(s, i)) } else { .None }
+}
+
+@inline
+fn pixel(m: zxing.bits.Matrix, i: i64, other: i64, down: bool) -> bool fails { zxing.bits.No } {
+    if down { m.at(other, i)? } else { m.at(i, other)? }
+}
+
+fn slanted(m: zxing.bits.Matrix, y: i64, x: i64) -> bool fails { zxing.bits.No } {
+    let s = Five { a: 0, b: 0, c: 0, d: 0, e: 0 }
+    let i: i64 = 0
+    while y >= i && x >= i && m.at(x - i, y - i)? { s.c = s.c + 1; i = i + 1 }
+    if s.c == 0 { return false }
+    while y >= i && x >= i && !m.at(x - i, y - i)? { s.b = s.b + 1; i = i + 1 }
+    if s.b == 0 { return false }
+    while y >= i && x >= i && m.at(x - i, y - i)? { s.a = s.a + 1; i = i + 1 }
+    if s.a == 0 { return false }
+    i = 1
+    while y + i < m.h && x + i < m.w && m.at(x + i, y + i)? { s.c = s.c + 1; i = i + 1 }
+    while y + i < m.h && x + i < m.w && !m.at(x + i, y + i)? { s.d = s.d + 1; i = i + 1 }
+    if s.d == 0 { return false }
+    while y + i < m.h && x + i < m.w && m.at(x + i, y + i)? { s.e = s.e + 1; i = i + 1 }
+    if s.e == 0 { return false }
+    cross(s, 1.333)
+}
+
+fn about(size: f32, y: f32, x: f32, new: f32, ny: f32, nx: f32) -> bool {
+    if !(std.f32.abs(ny - y) <= new && std.f32.abs(nx - x) <= new) { return false }
+    let d = std.f32.abs(new - size)
+    d <= 1.0 || d <= size
+}
+
+/// Whether the runs that end before `j` in row `i` are a corner square; it
+/// is kept, or joined to one kept before.
+fn Finder.meet(mut f: Finder, m: zxing.bits.Matrix, s: Five, i: i64, j: i64) -> bool fails { zxing.bits.No } {
+    let all = s.sum()
+    let x = middle(s, j)
+    let .Some(y) = checked(m, i, x.to_i64(), s.c, all, true)? else { return false }
+    let .Some(x) = checked(m, x.to_i64(), y.to_i64(), s.c, all, false)? else { return false }
+    if !slanted(m, y.to_i64(), x.to_i64())? { return false }
+    let size = all.to_f32() / 7.0
+    for k in 0..f.found.len() {
+        let c = f.found[k]
+        if about(c.size, c.y, c.x, size, y, x) {
+            let n = (c.met + 1).to_f32()
+            let w = c.met.to_f32()
+            f.found[k] = Corner { x: (w * c.x + x) / n, y: (w * c.y + y) / n, size: (w * c.size + size) / n, met: c.met + 1 }
+            return true
+        }
+    }
+    f.found.push(Corner { x, y, size, met: 1 })
+    true
+}
+
+fn Finder.row_skip(mut f: Finder) -> i64 {
+    if f.found.len() <= 1 { return 0 }
+    let first: Option<Corner> = .None
+    for c in f.found {
+        if c.met < 2 { continue }
+        if first is .Some(a) {
+            f.skipped = true
+            return (std.f32.abs(a.x - c.x) - std.f32.abs(a.y - c.y)).to_i64() / 2
+        }
+        first = .Some(c)
+    }
+    0
+}
+
+/// Three that were met more than once and are all of a size.
+fn Finder.sure(f: Finder) -> bool {
+    let (n, all) = (0u64, 0.0f32)
+    for c in f.found { if c.met >= 2 { n = n + 1; all = all + c.size } }
+    if n < 3 { return false }
+    let mean = all / f.found.len().to_f32()
+    let off: f32 = 0.0
+    for c in f.found { off = off + std.f32.abs(c.size - mean) }
+    off <= 0.05 * all
+}
+
+/// Every corner square in the picture. `harder` looks at every third row;
+/// for `many` codes none is passed over.
+fn corners(m: zxing.bits.Matrix, harder: bool, many: bool) -> Vec<Corner> fails { zxing.bits.No } {
+    let f = Finder { found: [], skipped: false }
+    let skip = 3 * m.h / (4 * 97)
+    if skip < 3 || harder { skip = 3 }
+    let done = false
+    let i = skip - 1
+    while i < m.h && !done {
+        let s: [i64; 5] = [0; 5]
+        let state: u64 = 0
+        let j: i64 = 0
+        while j < m.w {
+            // A run of black, then one of white, a run at a time.
+            let end = m.run_end(j, i, true)
+            if end > j {
+                if state & 1 == 1 { state = state + 1 }
+                s[state] = s[state] + end - j
+                j = end
+                if j >= m.w { break }
+            }
+            let end = m.run_end(j, i, false)
+            if state & 1 == 1 { s[state] = s[state] + end - j; j = end; continue }
+            if state < 4 { state = state + 1; s[state] = s[state] + end - j; j = end; continue }
+            let five = Five { a: s[0], b: s[1], c: s[2], d: s[3], e: s[4] }
+            if cross(five, 2.0) && f.meet(m, five, i, j)? {
+                state = 0
+                s = [0; 5]
+                // This pixel is not counted; those after it are.
+                j = j + 1
+                if !many {
+                    skip = 2
+                    if f.skipped { done = f.sure() }
+                    else {
+                        let rows = f.row_skip()
+                        if rows > five.c { i = i + rows - five.c - skip; j = m.w }
+                    }
+                }
+                if j < end { state = 1; s[1] = end - j; j = end }
+            } else {
+                s = [s[2], s[3], s[4], end - j, 0]
+                state = 3
+                j = end
+            }
+        }
+        let five = Five { a: s[0], b: s[1], c: s[2], d: s[3], e: s[4] }
+        if cross(five, 2.0) && f.meet(m, five, i, m.w)? && !many {
+            skip = s[0]
+            if f.skipped { done = f.sure() }
+        }
+        i = i + skip
+    }
+    let Finder { found, .. } = move f
+    found
+}
+
+fn apart(a: Corner, b: Corner) -> f64 {
+    let x = (a.x - b.x).to_f64()
+    let y = (a.y - b.y).to_f64()
+    x * x + y * y
+}
+
+/// The three that make the best right angle with equal sides.
+fn best(found: [Corner]) -> [Corner; 3] fails { zxing.bits.No } {
+    if found.len() < 3 { fail zxing.bits.No.Nothing }
+    let c: Vec<(Corner, u64)> = []
+    for f in found { if f.met >= 2 { c.push((f, c.len())) } }
+    c.sort_by({ (a: (Corner, u64), b: (Corner, u64)) -> Ordering => in_order(a.0.size, b.0.size, a.1, b.1) })
+    let worst: f64 = std.f64.MAX
+    let out = [found[0], found[0], found[0]]
+    let n = c.len()
+    for i in 0..n { for j in i + 1..n {
+        if j + 1 >= n { break }
+        let a0 = apart(c[i].0, c[j].0)
+        for k in j + 1..n {
+            if c[k].0.size > c[i].0.size * 1.4 { continue }
+            let sides = [a0, apart(c[j].0, c[k].0), apart(c[i].0, c[k].0)]
+            let (a, b, l) = by_length(sides[0], sides[1], sides[2])
+            let d = std.f64.abs(l - 2.0 * b) + std.f64.abs(l - 2.0 * a)
+            if d < worst { worst = d; out = [c[i].0, c[j].0, c[k].0] }
+        }
+    } }
+    if worst == std.f64.MAX { fail zxing.bits.No.Nothing }
+    out
+}
+
+fn in_order(a: f32, b: f32, i: u64, j: u64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { i.cmp(j) } }
+
+/// ZXing's own way of sorting three.
+fn by_length(a: f64, b: f64, c: f64) -> (f64, f64, f64) {
+    if a < b {
+        if b > c { if a < c { (a, c, b) } else { (c, a, b) } } else { (a, b, c) }
+    } else if b < c { if a < c { (b, a, c) } else { (b, c, a) } } else { (c, b, a) }
+}
+
+/// Bottom left, top left, top right: the one across from the longest side
+/// is the top left, and the turn from one to the other says which is which.
+fn arranged(p: [Corner; 3]) -> [Corner; 3] {
+    let d01 = distance(spot(p[0]), spot(p[1]))
+    let d12 = distance(spot(p[1]), spot(p[2]))
+    let d02 = distance(spot(p[0]), spot(p[2]))
+    let (a, b, c) = if d12 >= d01 && d12 >= d02 { (p[1], p[0], p[2]) } else if d02 >= d12 && d02 >= d01 { (p[0], p[1], p[2]) } else { (p[0], p[2], p[1]) }
+    let turn = (c.x - b.x) * (a.y - b.y) - (c.y - b.y) * (a.x - b.x)
+    if turn < 0.0 { [c, b, a] } else { [a, b, c] }
+}
+
+fn spot(c: Corner) -> Point { Point { x: c.x, y: c.y } }
+
+/// How far black, white and black go from one point towards another.
+fn run(m: zxing.bits.Matrix, ax: i64, ay: i64, bx: i64, by: i64) -> Option<f32> fails { zxing.bits.No } {
+    let steep = abs(by - ay) > abs(bx - ax)
+    let (fx, fy, tx, ty) = if steep { (ay, ax, by, bx) } else { (ax, ay, bx, by) }
+    let dx = abs(tx - fx)
+    let dy = abs(ty - fy)
+    let error = -dx / 2
+    let sx: i64 = if fx < tx { 1 } else { -1 }
+    let sy: i64 = if fy < ty { 1 } else { -1 }
+    let state: i64 = 0
+    let y = fy
+    let x = fx
+    while x != tx + sx {
+        let black = if steep { m.at(y, x)? } else { m.at(x, y)? }
+        if (state == 1) == black {
+            if state == 2 { return .Some(far((x - fx).to_f64(), (y - fy).to_f64())) }
+            state = state + 1
+        }
+        error = error + dy
+        if error > 0 {
+            if y == ty { break }
+            y = y + sy
+            error = error - dx
+        }
+        x = x + sx
+    }
+    if state == 2 { .Some(far((tx + sx - fx).to_f64(), (ty - fy).to_f64())) } else { .None }
+}
+
+fn abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
+
+/// The same both ways from the first point.
+fn run_both(m: zxing.bits.Matrix, ax: i64, ay: i64, bx: i64, by: i64) -> Option<f32> fails { zxing.bits.No } {
+    let one = run(m, ax, ay, bx, by)?
+    let scale: f32 = 1.0
+    let ox = ax - (bx - ax)
+    if ox < 0 { scale = ax.to_f32() / (ax - ox).to_f32(); ox = 0 }
+    else if ox >= m.w { scale = (m.w - 1 - ax).to_f32() / (ox - ax).to_f32(); ox = m.w - 1 }
+    let oy = (ay.to_f32() - (by - ay).to_f32() * scale).to_i64()
+    scale = 1.0
+    if oy < 0 { scale = ay.to_f32() / (ay - oy).to_f32(); oy = 0 }
+    else if oy >= m.h { scale = (m.h - 1 - ay).to_f32() / (oy - ay).to_f32(); oy = m.h - 1 }
+    ox = (ax.to_f32() + (ox - ax).to_f32() * scale).to_i64()
+    let two = run(m, ax, ay, ox, oy)?
+    if one is .Some(a) { if two is .Some(b) { return .Some(a + b - 1.0) } }
+    .None
+}
+
+fn module_one_way(m: zxing.bits.Matrix, a: Corner, b: Corner) -> Option<f32> fails { zxing.bits.No } {
+    let (ax, ay, bx, by) = (a.x.to_i64(), a.y.to_i64(), b.x.to_i64(), b.y.to_i64())
+    let one = run_both(m, ax, ay, bx, by)?
+    let two = run_both(m, bx, by, ax, ay)?
+    match (one, two) {
+        (.Some(p), .Some(q)) => .Some((p + q) / 14.0),
+        (.Some(p), .None) => .Some(p / 7.0),
+        (.None, .Some(q)) => .Some(q / 7.0),
+        (.None, .None) => .None,
+    }
+}
+
+/// The smaller square inside a code, looked for around a place: from the
+/// middle row outwards.
+fn inner(m: zxing.bits.Matrix, left: i64, top: i64, w: i64, h: i64, size: f32) -> Option<Point> fails { zxing.bits.No } {
+    let found: Vec<Corner> = []
+    let end = left + w
+    for g in 0..h {
+        let i = top + h / 2 + (if g & 1 == 0 { (g + 1) / 2 } else { -((g + 1) / 2) })
+        let s: [i64; 3] = [0; 3]
+        let j = left
+        while j < end && !m.at(j, i)? { j = j + 1 }
+        let state: u64 = 0
+        while j < end {
+            if m.at(j, i)? {
+                if state == 1 { s[1] = s[1] + 1 }
+                else if state == 2 {
+                    if three(s, size) { if small(m, mut found, s, i, j, size)? is .Some(p) { return .Some(p) } }
+                    s = [s[2], 1, 0]
+                    state = 1
+                } else { state = state + 1; s[state] = s[state] + 1 }
+            } else {
+                if state == 1 { state = 2 }
+                s[state] = s[state] + 1
+            }
+            j = j + 1
+        }
+        if three(s, size) { if small(m, mut found, s, i, end, size)? is .Some(p) { return .Some(p) } }
+    }
+    if found.is_empty() { .None } else { .Some(spot(found[0])) }
+}
+
+fn three(s: [i64; 3], size: f32) -> bool {
+    for n in s { if std.f32.abs(size - n.to_f32()) >= size / 2.0 { return false } }
+    true
+}
+
+fn small(m: zxing.bits.Matrix, mut found: Vec<Corner>, s: [i64; 3], i: i64, j: i64, size: f32) -> Option<Point> fails { zxing.bits.No } {
+    let all = s[0] + s[1] + s[2]
+    let x = (j - s[2]).to_f32() - s[1].to_f32() / 2.0
+    let .Some(y) = small_down(m, i, x.to_i64(), 2 * s[1], all, size)? else { return .None }
+    let one = all.to_f32() / 3.0
+    for c in found { if about(c.size, c.y, c.x, one, y, x) { return .Some(Point { x: (c.x + x) / 2.0, y: (c.y + y) / 2.0 }) } }
+    found.push(Corner { x, y, size: one, met: 1 })
+    .None
+}
+
+fn small_down(m: zxing.bits.Matrix, at: i64, x: i64, most: i64, first: i64, size: f32) -> Option<f32> fails { zxing.bits.No } {
+    let s: [i64; 3] = [0; 3]
+    let i = at
+    while i >= 0 && m.at(x, i)? && s[1] <= most { s[1] = s[1] + 1; i = i - 1 }
+    if i < 0 || s[1] > most { return .None }
+    while i >= 0 && !m.at(x, i)? && s[0] <= most { s[0] = s[0] + 1; i = i - 1 }
+    if s[0] > most { return .None }
+    i = at + 1
+    while i < m.h && m.at(x, i)? && s[1] <= most { s[1] = s[1] + 1; i = i + 1 }
+    if i == m.h || s[1] > most { return .None }
+    while i < m.h && !m.at(x, i)? && s[2] <= most { s[2] = s[2] + 1; i = i + 1 }
+    if s[2] > most { return .None }
+    if 5 * abs(s[0] + s[1] + s[2] - first) >= 2 * first { return .None }
+    if three(s, size) { .Some((i - s[2]).to_f32() - s[1].to_f32() / 2.0) } else { .None }
+}
+
+/// Four corners onto four others.
+@derive(Copy)
+struct Warp { a11: f32, a12: f32, a13: f32, a21: f32, a22: f32, a23: f32, a31: f32, a32: f32, a33: f32 }
+
+fn from_square(p: [Point; 4]) -> Warp {
+    let (x0, y0, x1, y1, x2, y2, x3, y3) = (p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y, p[3].x, p[3].y)
+    let dx3 = x0 - x1 + x2 - x3
+    let dy3 = y0 - y1 + y2 - y3
+    if dx3 == 0.0 && dy3 == 0.0 {
+        return Warp { a11: x1 - x0, a21: x2 - x1, a31: x0, a12: y1 - y0, a22: y2 - y1, a32: y0, a13: 0.0, a23: 0.0, a33: 1.0 }
+    }
+    let (dx1, dx2, dy1, dy2) = (x1 - x2, x3 - x2, y1 - y2, y3 - y2)
+    let under = dx1 * dy2 - dx2 * dy1
+    let a13 = (dx3 * dy2 - dx2 * dy3) / under
+    let a23 = (dx1 * dy3 - dx3 * dy1) / under
+    Warp { a11: x1 - x0 + a13 * x1, a21: x3 - x0 + a23 * x3, a31: x0, a12: y1 - y0 + a13 * y1, a22: y3 - y0 + a23 * y3, a32: y0, a13, a23, a33: 1.0 }
+}
+
+fn Warp.back(w: Warp) -> Warp {
+    Warp {
+        a11: w.a22 * w.a33 - w.a23 * w.a32, a21: w.a23 * w.a31 - w.a21 * w.a33, a31: w.a21 * w.a32 - w.a22 * w.a31,
+        a12: w.a13 * w.a32 - w.a12 * w.a33, a22: w.a11 * w.a33 - w.a13 * w.a31, a32: w.a12 * w.a31 - w.a11 * w.a32,
+        a13: w.a12 * w.a23 - w.a13 * w.a22, a23: w.a13 * w.a21 - w.a11 * w.a23, a33: w.a11 * w.a22 - w.a12 * w.a21,
+    }
+}
+
+fn Warp.times(w: Warp, o: Warp) -> Warp {
+    Warp {
+        a11: w.a11 * o.a11 + w.a21 * o.a12 + w.a31 * o.a13, a21: w.a11 * o.a21 + w.a21 * o.a22 + w.a31 * o.a23, a31: w.a11 * o.a31 + w.a21 * o.a32 + w.a31 * o.a33,
+        a12: w.a12 * o.a11 + w.a22 * o.a12 + w.a32 * o.a13, a22: w.a12 * o.a21 + w.a22 * o.a22 + w.a32 * o.a23, a32: w.a12 * o.a31 + w.a22 * o.a32 + w.a32 * o.a33,
+        a13: w.a13 * o.a11 + w.a23 * o.a12 + w.a33 * o.a13, a23: w.a13 * o.a21 + w.a23 * o.a22 + w.a33 * o.a23, a33: w.a13 * o.a31 + w.a23 * o.a32 + w.a33 * o.a33,
+    }
+}
+
+/// The code's modules, one a pixel.
+fn sampled(m: zxing.bits.Matrix, w: Warp, n: i64) -> zxing.bits.Matrix fails { zxing.bits.No } {
+    let out = zxing.bits.Matrix.new(n, n)
+    try { points(m, w, n, mut out)? } catch { e => { out.wipe(); fail e } }
+    out
+}
+
+fn points(m: zxing.bits.Matrix, w: Warp, n: i64, mut out: zxing.bits.Matrix) fails { zxing.bits.No } {
+    let p: Vec<Point> = std.Vec.filled(n.to_u64(), Point { x: 0.0, y: 0.0 })
+    for y in 0..n {
+        let v = y.to_f32() + 0.5
+        for x in 0..n {
+            let u = x.to_f32() + 0.5
+            let under = w.a13 * u + w.a23 * v + w.a33
+            p[x.to_u64()] = Point { x: (w.a11 * u + w.a21 * v + w.a31) / under, y: (w.a12 * u + w.a22 * v + w.a32) / under }
+        }
+        // Just outside counts as the edge, from each end as long as there are such.
+        for x in 0..n { if !nudged(m, mut p[x.to_u64()])? { break } }
+        for x in 0..n { if !nudged(m, mut p[(n - 1 - x).to_u64()])? { break } }
+        for x in 0..n {
+            let q = p[x.to_u64()]
+            let black = try { m.at(q.x.to_i64(), q.y.to_i64())? } catch { _ => { fail zxing.bits.No.Nothing } }
+            if black { out.set(x, y) }
+        }
+    }
+}
+
+fn nudged(m: zxing.bits.Matrix, mut p: Point) -> bool fails { zxing.bits.No } {
+    let (x, y) = (p.x.to_i64(), p.y.to_i64())
+    if x < -1 || x > m.w || y < -1 || y > m.h { fail zxing.bits.No.Nothing }
+    let moved = false
+    if x == -1 { p.x = 0.0; moved = true } else if x == m.w { p.x = (m.w - 1).to_f32(); moved = true }
+    if y == -1 { p.y = 0.0; moved = true } else if y == m.h { p.y = (m.h - 1).to_f32(); moved = true }
+    moved
+}
+
+/// The modules of the code with these corners.
+fn code(m: zxing.bits.Matrix, p: [Corner; 3]) -> zxing.bits.Matrix fails { zxing.bits.No } {
+    let (bl, tl, tr) = (p[0], p[1], p[2])
+    let one = module_one_way(m, tl, tr)?
+    let two = module_one_way(m, tl, bl)?
+    let .Some(a) = one else { return late(m, bl, tl, tr)? }
+    let .Some(b) = two else { return late(m, bl, tl, tr)? }
+    let size = (a + b) / 2.0
+    if size < 1.0 { fail zxing.bits.No.Nothing }
+    let n = (round(distance(spot(tl), spot(tr)) / size) + round(distance(spot(tl), spot(bl)) / size)) / 2 + 7
+    match n & 3 { 0 => { n = n + 1 }, 2 => { n = n - 1 }, 3 => { fail zxing.bits.No.Nothing }, _ => {} }
+    if n < 21 || n > 177 { fail zxing.bits.No.Nothing }
+    let x3 = tr.x - tl.x + bl.x
+    let y3 = tr.y - tl.y + bl.y
+    let mark: Option<Point> = .None
+    if n > 21 {
+        let by = 1.0 - 3.0 / (n - 7).to_f32()
+        let ex = (tl.x + by * (x3 - tl.x)).to_i64()
+        let ey = (tl.y + by * (y3 - tl.y)).to_i64()
+        for far in [4.0f32, 8.0, 16.0] {
+            let reach = (far * size).to_i64()
+            let left = std.num.max(0, ex - reach)
+            let right = std.num.min(m.w - 1, ex + reach)
+            if (right - left).to_f32() < size * 3.0 { continue }
+            let top = std.num.max(0, ey - reach)
+            let low = std.num.min(m.h - 1, ey + reach)
+            if (low - top).to_f32() < size * 3.0 { continue }
+            if inner(m, left, top, right - left, low - top, size)? is .Some(q) { mark = .Some(q); break }
+        }
+    }
+    let end = n.to_f32() - 3.5
+    let (corner, inside) = if mark is .Some(q) { (q, end - 3.0) } else { (Point { x: x3, y: y3 }, end) }
+    let to = from_square([spot(tl), spot(tr), corner, spot(bl)])
+    let from = from_square([Point { x: 3.5, y: 3.5 }, Point { x: end, y: 3.5 }, Point { x: inside, y: inside }, Point { x: 3.5, y: end }])
+    sampled(m, to.times(from.back()), n)?
+}
+
+/// With no module size (not a number) ZXing goes on: nothing is under one,
+/// every distance is 0 modules, so the code would have 7 a side: none.
+fn late(m: zxing.bits.Matrix, bl: Corner, tl: Corner, tr: Corner) -> zxing.bits.Matrix fails { zxing.bits.No } { fail zxing.bits.No.Nothing }
+
+/// The one code in the picture.
+pub fn one(m: zxing.bits.Matrix, harder: bool) -> zxing.bits.Matrix fails { zxing.bits.No } {
+    code(m, arranged(best(corners(m, harder, false)?)?))?
+}
+
+/// Every set of three corner squares that could be a code's; `Nothing` for
+/// one that is not.
+pub fn many(m: zxing.bits.Matrix) -> Vec<zxing.bits.Matrix> fails { zxing.bits.No } {
+    let c: Vec<(Corner, u64)> = []
+    for f in corners(m, true, true)? { if f.met >= 2 { c.push((f, c.len())) } }
+    if c.len() < 3 { fail zxing.bits.No.Nothing }
+    let sets: Vec<[Corner; 3]> = []
+    if c.len() == 3 { sets.push([c[0].0, c[1].0, c[2].0]) }
+    else {
+        c.sort_by({ (a: (Corner, u64), b: (Corner, u64)) -> Ordering => in_order(b.0.size, a.0.size, a.1, b.1) })
+        for i in 0..c.len() - 2 { for j in i + 1..c.len() - 1 {
+            if unlike(c[i].0, c[j].0) { break }
+            for k in j + 1..c.len() {
+                if unlike(c[j].0, c[k].0) { break }
+                let p = arranged([c[i].0, c[j].0, c[k].0])
+                let a = distance(spot(p[1]), spot(p[0]))
+                let l = distance(spot(p[2]), spot(p[0]))
+                let b = distance(spot(p[1]), spot(p[2]))
+                let modules = (a + b) / (c[i].0.size * 2.0)
+                if modules > 180.0 || modules < 9.0 { continue }
+                if std.f32.abs((a - b) / std.f32.min(a, b)) >= 0.1 { continue }
+                let want = std.f64.sqrt(a.to_f64() * a.to_f64() + b.to_f64() * b.to_f64()).to_f32()
+                if std.f32.abs((l - want) / std.f32.min(l, want)) >= 0.1 { continue }
+                sets.push(p)
+            }
+        } }
+        if sets.is_empty() { fail zxing.bits.No.Nothing }
+    }
+    let out: Vec<zxing.bits.Matrix> = []
+    for p in sets {
+        try { out.push(code(m, arranged(p))?) } catch { e => if e == zxing.bits.No.Broken { for o in mut out { o.wipe() }; fail e } }
+    }
+    out
+}
+
+fn unlike(a: Corner, b: Corner) -> bool {
+    std.f32.abs(a.size - b.size) > 0.5 && (a.size - b.size) / std.f32.min(a.size, b.size) >= 0.05
+}
+
+/// A picture of nothing but a code, upright and clean: its modules, a point
+/// of each (QRCodeReader.extractPureBits).
+pub fn pure(m: zxing.bits.Matrix) -> zxing.bits.Matrix fails { zxing.bits.No } {
+    let (first, last) = (m.first(), m.last())
+    let .Some(a) = first else { fail zxing.bits.No.Nothing }
+    let .Some(b) = last else { fail zxing.bits.No.Nothing }
+    let (left, top, right, low) = (a.0, a.1, b.0, b.1)
+    let (x, y, black, turns) = (left, top, true, 0i64)
+    while x < m.w && y < m.h {
+        if black != m.at(x, y)? { turns = turns + 1; if turns == 5 { break }; black = !black }
+        x = x + 1
+        y = y + 1
+    }
+    if x == m.w || y == m.h { fail zxing.bits.No.Nothing }
+    let size = (x - left).to_f32() / 7.0
+    if left >= right || top >= low { fail zxing.bits.No.Nothing }
+    if low - top != right - left {
+        right = left + low - top
+        if right >= m.w { fail zxing.bits.No.Nothing }
+    }
+    let w = java_round((right - left + 1).to_f32() / size)
+    let h = java_round((low - top + 1).to_f32() / size)
+    if w <= 0 || h <= 0 || w != h { fail zxing.bits.No.Nothing }
+    let nudge = (size / 2.0).to_i64()
+    top = top + nudge
+    left = left + nudge
+    let past = left + ((w - 1).to_f32() * size).to_i64() - right
+    if past > 0 { if past > nudge { fail zxing.bits.No.Nothing }; left = left - past }
+    let past = top + ((h - 1).to_f32() * size).to_i64() - low
+    if past > 0 { if past > nudge { fail zxing.bits.No.Nothing }; top = top - past }
+    let out = zxing.bits.Matrix.new(w, h)
+    for y in 0..h {
+        let at = top + (y.to_f32() * size).to_i64()
+        for x in 0..w { if try { m.at(left + (x.to_f32() * size).to_i64(), at)? } catch { e => { out.wipe(); fail e } } { out.set(x, y) } }
+    }
+    out
+}
+
+/// Java's: halves go up.
+fn java_round(v: f32) -> i64 { std.f64.floor(v.to_f64() + 0.5).to_i64() }
