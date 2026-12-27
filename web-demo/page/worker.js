@@ -1,7 +1,7 @@
 // The module lives here, beside the page: whatever it computes, the page goes on. All devices are in one instance, for they share
 // its memory and speak to one another in it. A key is hidden in a picture by workers of their own (hiding.js).
-import { start } from './machine.js?v=172e8695'
-import { gather, hide } from './hiding.js?v=172e8695'
+import { start } from './machine.js?v=07aa777e'
+import { gather, hide } from './hiding.js?v=07aa777e'
 
 const say = (what, more, move) => postMessage({ what, ...more }, move || [])
 const devs = {}
@@ -41,12 +41,12 @@ const DO = {
   async open({ dark, still, few, sizes, canvases }) {
     for (const key in devs) { devs[key].stop(); clearTimeout(devs[key].soon); delete devs[key]; delete pushed[key] }
     machine?.close(); machine = null
-    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=172e8695'))
+    module ||= await WebAssembly.compileStreaming(fetch('demo.wasm?v=07aa777e'))
     machine = await start(module)
     looks = { dark, still }
     for (const [key, name] of [['laptop', 'Laptop'], ['phone', 'Phone'], ['watch', '']]) add(key, name, sizes[key], canvases[key])
     // The helpers come after the first picture, and are all there from then on: nothing is asked of the network later.
-    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=172e8695')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
+    team ||= WebAssembly.compileStreaming(fetch('hide.wasm?v=07aa777e')).then(m => gather(m, few)).catch(e => { console.warn('helpers:', e.message); team = null; return 0 })
   },
   /// One more app beside the others, on the same bus.
   add({ key, name, size, canvas }) { if (devs[key]) throw Error('it is there already'); add(key, name, size, canvas) },
@@ -69,7 +69,7 @@ const DO = {
     return { out, frames: all.map((d, i) => d.frames - frames[i]), busy: all.reduce((s, d, i) => s + d.ms - busy[i], 0) / (performance.now() - from) }
   },
 }
-const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'chose', 'lock', 'act', 'told', 'anew'])
+const CALLS = new Set(['step', 'resize', 'point', 'type', 'scan', 'drop', 'files', 'chose', 'lock', 'act', 'told', 'anew'])
 
 // One after another, in the order they were asked for.
 let line = Promise.resolve()
