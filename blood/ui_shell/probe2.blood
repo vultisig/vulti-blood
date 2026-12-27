@@ -195,6 +195,7 @@ fn words() needs { std.sys.Stdio, std.sys.Clock, ui_shell.words.Words, ui_shell.
     for n in [0u64, 1, 999, 1000, 2_100_000, 123_456_789_012] { std.sys.Stdio.eprintln(ui_shell.words.Words.bytes(n)) }
     for l in ["", "de", "fr", "ja", "ar"] { std.sys.Stdio.eprintln(ui_shell.words.Words.number(1234567, l)) }
     std.sys.Stdio.eprintln("${ui_shell.words.Words.offset(now)}")
+    say("the Mac says which languages", !ui_shell.words.Words.languages().is_empty())
     say("the Mac has a name", ui_shell.words.Words.computer() is .Some(_))
     say("the account has a name", !ui_shell.words.Words.account().is_empty())
     say("and a full one", !ui_shell.words.Words.full_name().is_empty())

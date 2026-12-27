@@ -489,5 +489,6 @@ ls -l <vulti-ui> "$APP/Contents/MacOS/vulti-blood"        # before and after str
 | 3 | the same after a restart of the Mac, once each | the first start ever is what a person remembers |
 | 4 | `xcrun xctrace record --template 'Time Profiler'` over one start of ours, or `sample` from its first moment | how long until the first frame, and of it: `runningApplicationsWithBundleIdentifier`, `containerURLForSecurityApplicationGroupIdentifier`, `NSHost`, `SecItemCopyMatching`, Metal's library and pipelines, fonts |
 | 5 | build with `--lto full`, and 1 and 2 again, and the speed cases of `speed-mac-3.md` | bytes and times beside the plain build |
+| 5a | with `--words` in the bundle and **no** VULTI_WORDS or VULTI_LANGUAGE: `open "$APP"`, then `open "$APP" --args -AppleLanguages "(de)"`, and `(fr-CA, en)`, `(sv, en)`, `(zh-Hant-TW, ja)` | the first in the Mac's own language, then German, French, English, Japanese. **Until 27 December it was always English** |
 | 6 | in the AutoFill extension, by a line of log: can it open `../../Resources/words/de.json` from its own bundle's folder? | yes or no. With yes, its own copy (1.3 MB) goes |
 

@@ -271,27 +271,10 @@ pub fn vulti_fill_close(h: u64) -> i64 {
 /// and how many bytes.
 @export("vulti_fill_language")
 pub fn vulti_fill_language(preferred: [u8], mut out: [u8]) -> i64 {
-    let l = std.bytes.of_str(language(text(preferred)))
+    let l = std.bytes.of_str(app.words.pick(text(preferred)))
     if l.len() > out.len() { return GONE }
     std.slice.copy_bytes(mut out, l).to_i64()
 }
-fn language(preferred: str) -> str {
-    for id in preferred.split("\n") {
-        let parts = id.replace("_", "-").split("-")
-        if parts[0] == "en" { return "en" }
-        if parts[0] == "pt" { return "pt-BR" }
-        if parts[0] == "zh" {
-            // Traditional Chinese is another language here.
-            let (script, place) = ("", "")
-            for p in parts[1..] { if p.len() == 4 { script = p.clone() } else if p.len() == 2 { place = p.clone() } }
-            if script == "Hans" || (script.is_empty() && place != "TW" && place != "HK" && place != "MO") { return "zh-Hans" }
-            continue
-        }
-        for l in app.words.LANGUAGES { if l == parts[0] { return l.clone() } }
-    }
-    "en"
-}
-
 fn seconds() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1000000000).to_u64() }
 fn text(b: [u8]) -> str { std.text.from_utf8_lossy(b) }
 

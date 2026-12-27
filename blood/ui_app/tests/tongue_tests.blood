@@ -1,0 +1,29 @@
+// The app speaks the person's language out of its bundle (Words.swift, `pick` and `read`).
+namespace app.tongue_tests
+
+test "the first of the person's languages there is; English where it comes first or none is there" {
+    for x in [("de-AU\nen-AU", "de"), ("en-AU\nde-AU", "en"), ("sv-SE\nfr-CA\nen", "fr"), ("sv", "en"), ("", "en"), ("pt-PT", "pt-BR"), ("zh-Hans-CN", "zh-Hans"), ("zh-CN", "zh-Hans")
+        ("zh-Hant-TW\nja-JP", "ja"), ("zh-TW\nko", "ko"), ("zh_HK", "en"), ("ja", "ja")] { assert app.words.pick(x.0) == x.1 }
+}
+
+test "the words come from the bundle's own folder, not from where the app was started" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("tongue")?
+        defer dir.close_quiet()
+        let root = dir.path()
+        std.sys.Fs.make_dir_all("$root/Resources/words")?
+        std.sys.Fs.write("$root/Resources/words/de.json", std.bytes.of_str("{\"Unlock\":\"Entsperren\"}"))?
+        let table = std.sync.Shared.new_mutex<app.host.Table>(app.host.Table.new())
+        defer std.sync.Shared.release_mutex<app.host.Table>(move table)
+        provide { app.host.Desk(root.clone(), table) } {
+            let none = app.words()
+            assert none.language == "en" && none.t("Unlock") == "Unlock"
+            std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nde-DE\nen-DE"))?
+            let w = app.words()
+            assert w.language == "de" && w.t("Unlock") == "Entsperren" && w.t("Lock") == "Lock"
+            // A language whose table is not there: English, and said so.
+            std.sys.Fs.write("$root/tongue", std.bytes.of_str("$root/Resources\nfr-FR"))?
+            assert app.words().language == "en"
+        }
+    }
+}

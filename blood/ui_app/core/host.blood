@@ -56,6 +56,8 @@ pub enum Now {
     Keep { key: str, value: u64 }
     /// "26.6 (1)", out of the bundle.
     Version
+    /// Text: the folder of the bundle's resources, and under it the person's languages, best first, a line for each. No: outside a bundle.
+    Tongue
     /// `app.extension.install` and `hosts` with the bundle's copy. Yes: an older copy was replaced.
     InstallExtension
     /// A text in the keychain group the app shares with its AutoFill extension (`KeychainStore`, `store.quickSecrets`), by
@@ -233,6 +235,7 @@ pub layer Desk(move root: str, table: std.sync.Shared<std.sync.Mutex<Table>>): H
             }
             .OpenAtLogin { .. } => .Yes
             .Version => .No
+            .Tongue => { let t = try { std.sys.Fs.read_text("$root/tongue")? } catch { _ => "" }; if t.is_empty() { .No } else { .Text { text: t } } }
             // A bundle's copy may lie beside the folder, for a test.
             .InstallExtension => if app.extension.install("$root/bundle/BrowserExtension", root) == .Some(true) { .Yes } else { .No }
             .Item { account } => try { .Text { text: std.sys.Fs.read_text("$root/items/$account")? } } catch { _ => .No }

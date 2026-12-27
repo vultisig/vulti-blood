@@ -5,6 +5,24 @@ namespace app.words
 
 pub const LANGUAGES: [str; 11] = ["en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt-BR", "zh-Hans"]
 
+/// Which of them the person has: `preferred` is macOS's list, best first, a line for each (`Words.pick`, Words.swift:62). The app and its AutoFill extension.
+pub fn pick(preferred: str) -> str {
+    for id in preferred.split("\n") {
+        let parts = id.replace("_", "-").split("-")
+        if parts[0] == "en" { return "en" }
+        if parts[0] == "pt" { return "pt-BR" }
+        if parts[0] == "zh" {
+            // Traditional Chinese is another language here.
+            let (script, place) = ("", "")
+            for p in parts[1..] { if p.len() == 4 { script = p.clone() } else if p.len() == 2 { place = p.clone() } }
+            if script == "Hans" || (script.is_empty() && place != "TW" && place != "HK" && place != "MO") { return "zh-Hans" }
+            continue
+        }
+        for l in LANGUAGES { if l == parts[0] { return l.clone() } }
+    }
+    "en"
+}
+
 pub struct Words {
     language: str = "en"
     one: std.Map<str, str>

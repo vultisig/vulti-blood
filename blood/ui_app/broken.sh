@@ -86,6 +86,9 @@ an object in use is refused, not waited for~app/mac/patient.blood~s/.Busy => { r
 Lock ends nothing that a job may use~app/jobs.blood~s/^    if !(s.old.opens.is_empty.*$//~Lock while a job
 a cancelled job's answer lands~app/jobs.blood~s/if !wanted { drop_answer(move answer); continue }//~opened beside
 an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"agent-fill" => if from_browser {/"agent-fill" => if true {/~an agent's fill only
+the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
+English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
+traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder
 a test run on the real app's port~app/core/way_out.blood~s/parse_u16(port ?? "") ?? 0/parse_u16(port ?? "") ?? 47823/~a program over a test folder
 a living app's socket is taken~shell/ui_shell/door.blood~s/if (try std.sys.Fs.lock(fd, .ExclusiveNonBlocking)) is .Ok(_) {/if true {/~a socket that another process

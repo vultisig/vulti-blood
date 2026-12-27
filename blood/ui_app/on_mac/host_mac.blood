@@ -103,6 +103,12 @@ pub layer Mac(bell: ui_shell.bell.Bell, desk: std.sync.Shared<std.sync.Mutex<Des
             .SetFlag { key, on } => yes(ui_shell.settings.Settings {}.set_yes(key, on))
             .Kept { key } => match (ui_shell.settings.Settings {}).whole(key) { .Some(n) => .Text { text: "$n" }, .None => .No }
             .Keep { key, value } => if value > 9223372036854775807 { .No } else { yes(ui_shell.settings.Settings {}.set_whole(key, value.to_i64())) }
+            .Tongue => {
+                if inside.is_empty() { return .No }
+                let said = "$inside/Resources"
+                for l in ui_shell.words.Words.languages() { said = "$said\n$l" }
+                .Text { text: said }
+            }
             .Version => {
                 let .Some(short) = ui_shell.app.info("CFBundleShortVersionString") else { return .No }
                 told(if ui_shell.app.info("CFBundleVersion") is .Some(build) { "$short ($build)" } else { short })

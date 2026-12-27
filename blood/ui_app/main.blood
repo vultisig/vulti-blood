@@ -30,9 +30,12 @@ fn soft(folder: str) -> app.device.Soft needs { std.sys.Fs, key_shares.Vc } fail
     app.device.Soft.of(q, d[32..64], d[64..96])?
 }
 
-fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env } {
-    let folder = std.sys.Env.var("VULTI_WORDS") ?? "words"
-    let language = std.sys.Env.var("VULTI_LANGUAGE") ?? "en"
+/// The bundle's table of the person's language; in a program outside one, what VULTI_WORDS and VULTI_LANGUAGE say, which go first everywhere.
+fn words() -> app.words.Words needs { std.sys.Fs, std.sys.Env, app.host.Host } {
+    let t = app.host.Host.now(.Tongue).text()
+    let end = t.find("\n") ?? t.len()
+    let folder = std.sys.Env.var("VULTI_WORDS") ?? if end == 0 { "words" } else { "${t[0..end]}/words" }
+    let language = std.sys.Env.var("VULTI_LANGUAGE") ?? app.words.pick(if end < t.len() { t[end + 1..].clone() } else { "" })
     let json = try { std.sys.Fs.read("$folder/$language.json")? } catch { _ => return app.words.Words.english() }
     app.words.Words.read(language, json) ?? app.words.Words.english()
 }

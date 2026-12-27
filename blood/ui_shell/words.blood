@@ -36,6 +36,8 @@ pub service Words {
     fn computer() -> Option<str>
     fn account() -> str
     fn full_name() -> str
+    /// The person's languages, best first ("de-AU"); the app's own in System Settings comes first in it (`Locale.preferredLanguages`).
+    fn languages() -> Vec<str> { [] }
 }
 
 /// Seconds between 1970 and 2001, where CoreFoundation begins to count.
@@ -127,6 +129,9 @@ extern service Cf {
     priv fn locale_of(alloc: Option<ui_shell.cf.Ref>, id: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFLocaleCreate"
     priv fn pattern(alloc: Option<ui_shell.cf.Ref>, letters: ui_shell.cf.Ref, how: u64, l: ui_shell.cf.Ref) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreateDateFormatFromTemplate"
     priv fn dates(alloc: Option<ui_shell.cf.Ref>, l: ui_shell.cf.Ref, day: i64, time: i64) -> Option<ui_shell.cf.Own> = "CFDateFormatterCreate"
+    priv fn languages() -> Option<ui_shell.cf.Own> = "CFLocaleCopyPreferredLanguages"
+    priv fn how_many(a: ui_shell.cf.Ref) -> i64 = "CFArrayGetCount"
+    priv fn one(a: ui_shell.cf.Ref, i: i64) -> Option<ui_shell.cf.Ref> = "CFArrayGetValueAtIndex"
     priv fn calendar() -> Option<ui_shell.cf.Own> = "CFCalendarCopyCurrent"
     priv fn unit(c: ui_shell.cf.Ref, unit: u64, at: f64, @ptr mut start: [f64], @ptr mut long: [f64]) -> u8 = "CFCalendarGetTimeRangeOfUnit"
     @objc("components:fromDate:toDate:options:") priv fn parts(c: ui_shell.cf.Ref, units: u64, from: ui_shell.cf.Ref, to: ui_shell.cf.Ref, how: u64) -> Option<ui_shell.cf.Ref>
@@ -243,6 +248,14 @@ pub layer Words.Live: Words needs { Cf, ui_shell.cf.Sys, objc.AutoreleasePool } 
     fn full_name() -> str {
         let out = ""
         objc.with_autorelease_pool() { if Cf.full_name() is .Some(t) { out = ui_shell.cf.text_of(t) ?? "" } }
+        out
+    }
+    fn languages() -> Vec<str> {
+        let out: Vec<str> = []
+        if move Cf.languages() is .Some(all) {
+            for i in 0..Cf.how_many(all.lend()) { if Cf.one(all.lend(), i) is .Some(t) { if ui_shell.cf.text_of(t) is .Some(s) { out.push(s) } } }
+            all.drop()
+        }
         out
     }
 }
