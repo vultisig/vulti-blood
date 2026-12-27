@@ -140,6 +140,23 @@ def two_hosts():
         x.end()
 
 
+def heirs():
+    """Two devices of one name, one after the other: the first does not know the code, and the guest goes on to the next."""
+    a, g = Road("l", "Twin", 47911), Road("l", "Phone")
+    a("keep dd01:1")
+    time.sleep(3)
+    g("dial dd02"), g(f"send dd02 g 0 ={hello('dd02')}")
+    time.sleep(2)
+    ok("a host that does not know the code: it is not the end", a("next dd01 h 0 0") == "nothing" and g("over dd02 0") == "not over")
+    a.end()
+    b = Road("l", "Twin", 47912)
+    b("keep dd02:1")
+    began = time.monotonic()
+    good = b("next dd02 h 0 20000").endswith(hello("dd02")) and b(f"send dd02 h 0 ={FINISH}") == "sent" and g("next dd02 g 0 5000").endswith(FINISH)
+    ok("  the next one of the same name is asked too", good, f"{time.monotonic() - began:.1f} s")
+    b.end(), g.end()
+
+
 def hasty():
     """`keep` is carried out a moment later: what was dialled in between is not what it left out."""
     good = 0
@@ -607,7 +624,7 @@ def quits():
         g.end()
 
 
-todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
+todo = dict(hasty=hasty, ways=ways, two_hosts=two_hosts, heirs=heirs, apart=apart, changes=changes, rings=rings, sync_near=sync_near, sync_far=sync_far, sync_both=sync_both, refused=refused, nobody=nobody, dies=dies, strangers=strangers, goes=goes, keeps=keeps, quits=quits)
 for name, f in todo.items():
     part(name, f)
 for i in range(1, Road.n + 1):

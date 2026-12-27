@@ -7,8 +7,8 @@ cryptographer has read any of it. RAN on Linux x86-64 with upstream's Blood 0.0.
 
 - **The Blood app adds a device, unlocks by another one, and sets up, extends and renames a vault of three over real connections**, with nothing changed above its link:
   `pair.sh` 185 of 185 and `trio.sh` 169 of 169 lines, in each of four rounds: the local network alone, tailcat by the relay, tailcat by any path, both at once.
-- The app has it since main `5c8e7405`, with the bell since `99f1747d`. **One small patch is left**, for files of others: `road/auto.patch` (automatic sync, last section).
-- **Automatic sync's connections are there too**: with `auto.patch` a locked Blood app finds an open one by itself and syncs, no code scanned: on the local network, through the relay and by direct paths, 26 of 26 lines each.
+- The app has it since main `5c8e7405`, with the bell since `99f1747d`. Automatic sync since `9417aa09`, the relay map since `0e7f66da`. One patch waits: `road/late-lock.patch` ("Three vaults at once").
+- **Automatic sync's connections are there too**: a locked Blood app finds an open one by itself and syncs, no code scanned: on the local network, through the relay and by direct paths, 26 of 26 lines each.
 - Beside it: addresses of a tailnet (`addrs`). Not begun.
 
 ## The calls
@@ -41,6 +41,7 @@ on macOS and iOS `nearby_apple.System` with `nearby_apple.Calls`, `nearby_apple.
 | At most 32 connections that have said nothing | ours |
 | A guest asks every host it sees at once, but none named by 16 hex characters, and tries one it could not reach again after 0.5 s; 6 s to connect, 15 s for the answer, 30 s for all | `HostLocator.swift:77-88, 221-270` |
 | tailcat dialled at the same time, its `hello` held for 1 s; 25 s, dialled again while more than 2 s are left | `HostLocator.swift:101-116`, `Tailcat.swift:36, 47` |
+| **Two devices of one name**: one that says "unknown session" does not speak for the next of its name. Any other refusal comes from a host that took the `hello`, and then nobody else of that name is asked | ours; Bonjour names pass from one device to another within seconds |
 | The first `finish` wins, the other ways are cut | `HostLocator.swift:163-178` |
 | All ways failed: the host's own refusal, if one came, is handed on, then `over` | `HostLocator.swift:180-190` |
 | The address: up to 4 s, then a code without one; a server that did not start is started again for the next code | `HostServer.swift:84-100`, `Tailcat.swift:115` |
@@ -100,10 +101,10 @@ waited on it.
 
 | | |
 |---|---|
-| `checks/net/road/road.py`, both back ends | 121 of 121, 16 of 16 parts |
+| `checks/net/road/road.py`, both back ends | 123 of 123, 17 of 17 parts |
 | of it: with Tailscale's own library | its client to the road, the road to its server |
-| Broken copies, `broken.py` | 44 of 44 caught, an unbroken one not |
-| The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed, and automatic sync 26 of 26 each (main `2aaadbf0` and `auto.patch`). With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
+| Broken copies, `broken.py` | 45 of 45 caught, an unbroken one not |
+| The app, `checks/net/road/app.sh` | `l`, `tr`, `t`, `lt`: 354 of 354 lines each, 0 failed, and automatic sync 26 of 26 each (main `2aaadbf0`). With both ways switched off 55 lines of `pair.sh` fail, so it was the network |
 
 Found by these and mended: a `dial` right after a `keep` that did not know it was dropped (0 of 8, now 8 of 8); at the end of the program tailcat's server went before the last frames did.
 
@@ -113,13 +114,16 @@ for it. 9 of 9 rounds of `tr` since.
 **Not run:** a Mac, `nearby_apple` under it, two machines, a relay far away, a Swift app on the other side, sleep, a network that changes during a session, days of use. Nobody has
 looked for secrets left in its memory: frames are sealed but for the plain ones, the address and identity are wiped where this code holds them, the copies below it are not checked.
 
-## For whoever has the app's files
+## Three vaults at once (the Mac, entry 29)
 
-**`road/auto.patch`** applies to main at `2aaadbf0`:
-- `core/link.blood`: `Real.auto`, `met`, `done` and `tried` call the road, in place of the stand-ins.
-- `walk.blood`: `sleep` and `until` went on only while `waits()`, which does not count that automatic sync is on, so a script's `sleep 14` was over at once. The window does not need it: the road's bell wakes it when a connection is there.
-- `main.blood`: `VULTI_KIND` and `VULTI_PORT`, for tests beside the experiment's Swift app (`_vultiblood._tcp`, 47833).
+Nine programs on one network, three of each name. Two faults and a script that raced:
 
-With it: the app's tests 270 of 270, and the Mac's half compiles here (not linked, not run).
+| | Cause | State |
+|---|---|---|
+| The unlock hung, "The other device stopped" | here: a host that refused the code counted as asked by its **name**, so the next device of that name was never asked. A found it | mended. Three trios at once: 2 of 18 hung before, 0 of 18 after; `road.py heirs` fails before |
+| "Connection lost" over a vault that had opened | the app: the other device locked while this one was still opening, the link could not say its first word, and that failed the whole unlock | `road/late-lock.patch`, for A: mend and test (fails before) |
+| "Not linked" | the scripts lock a second after their own check, whatever the other side does | A's: each side waits for the other |
+
+The second is seen with a road that answers up to 1.5 s late, not at its usual speed here.
 
 The Mac's run of all this: `road/mac.md`, with `checks/net/road/app-mac.sh`.

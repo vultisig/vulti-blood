@@ -1,0 +1,15 @@
+namespace road
+
+test "who is asked again: one that did not know the code does not speak for others of its name, one that took it does" {
+    for (word, stays) in [("unknown session", false), ("handshake failed", true), ("", true)] {
+        let x = session(1, "aa01", false, 0)
+        for port in [1u16, 2] {
+            x.spots.push(Spot { instance: b"Phone".to_vec(), at: std.sys.SocketAddr.localhost(port), after: 0, trying: false, done: false, refused: false })
+        }
+        assert !asked_already(x, 1)
+        x.spots[0].done = true
+        assert asked_already(x, 1)
+        said_no(mut x.spots[0], std.bytes.of_str("{\"t\":\"error\",\"reason\":\"$word\"}"))
+        assert asked_already(x, 1) == stays
+    }
+}

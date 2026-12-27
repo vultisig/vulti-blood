@@ -4,7 +4,7 @@
 
 > **The Blood app over Bonjour, then beside the Swift app.** About 5 minutes, no person needed. Test vaults with software keys only, the local network alone (no tailcat, no relay).
 >
-> 1. From main with `reports/net/road/auto.patch` in it (`git apply` in a scratch copy, committed there, if C has not taken it in yet): `blood/ui_app/workspace.sh $W`, then
+> 1. From main: `blood/ui_app/workspace.sh $W`, then
 >    `cd $W && blood build app.main --release -o $T/vulti-ui`. This links Apple's `dns_sd` and the shell for the first time together with the road: if it does not link, that is the result.
 > 2. `blood/ui_app/walk.sh $T/vulti-ui $T/walk` (a minute and a half; it makes the test vault).
 > 3. `checks/net/road/app-mac.sh $T/vulti-ui $T/walk $T/net $M/a3`, with `$M/a3` the folder of attempt 3 (`probe/run.sh`, `pr/bin`, `vaults/v2-base`, `xfer/picture.png`). If that is gone, leave the

@@ -1,0 +1,64 @@
+diff --git a/blood/ui_app/core/link.blood b/blood/ui_app/core/link.blood
+index d43e7f20f..70b08414f 100644
+--- a/blood/ui_app/core/link.blood
++++ b/blood/ui_app/core/link.blood
+@@ -95,8 +95,8 @@ pub layer Real(way: road.Road, held: app.net_identity.Held, store: ui_shell.keyc
+ pub layer Wire(files: std.sync.Shared<std.sync.Mutex<app.device.Files>>, move called: str): Link {
+     fn name() -> str { called.clone() }
+     fn send(sid: str, host: bool, n: u64, frame: [u8]) -> bool {
+-        std.sync.Shared.with_mutex<app.device.Files, ()>(files, |mut f: app.device.Files| f.set(at(sid, host, n), frame))
+-        true
++        // As on the network: nothing goes to one that is gone. What it said before is still there to be read.
++        std.sync.Shared.with_mutex<app.device.Files, bool>(files, |mut f: app.device.Files| -> bool { if f.get("over.$sid").is_some() { false } else { f.set(at(sid, host, n), frame); true } })
+     }
+     fn next(sid: str, host: bool, n: u64) -> Option<Vec<u8>> {
+         std.sync.Shared.with_mutex<app.device.Files, Option<Vec<u8>>>(files, |mut f: app.device.Files| -> Option<Vec<u8>> { f.take(at(sid, !host, n)) })
+diff --git a/blood/ui_app/tests/auto_tests.blood b/blood/ui_app/tests/auto_tests.blood
+index 901ece2b7..404602fb4 100644
+--- a/blood/ui_app/tests/auto_tests.blood
++++ b/blood/ui_app/tests/auto_tests.blood
+@@ -467,3 +467,23 @@ test "a disk with no room: a copy that was not written is offered again; a save
+         k.key.wipe()
+     } catch { e => why(e) } }
+ }
++
++test "the other device locks while this one is still opening: it opens all the same, without a link, and no error is shown" {
++    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
++        let t = Three.new(2, true)?
++        t.a.w.send(.AskUnlock)
++        assert t.a.w.type_into("Vault name", app.adding_tests.NAME) == ""
++        t.a.w.send(.Submit)
++        t.a.turn(t.wire)
++        t.b.scan(t.a.w.s.shown_code(), t.wire)
++        for _ in 0..6 { t.a.turn(t.wire); if t.a.kind() == "unlocked" { break }; t.b.turn(t.wire) }
++        // A is open, its part is on its way, and it goes.
++        assert t.a.kind() == "unlocked" && t.b.kind() == "working"
++        let sid = t.a.w.s.flow.ch.sid.clone()
++        std.sync.Shared.with_mutex<app.device.Files, ()>(t.wire, |mut f: app.device.Files| f.set("over.$sid", []))
++        for _ in 0..3 { t.b.turn(t.wire) }
++        assert t.b.kind() == "unlocked" && t.b.w.s.open.there() && t.b.w.s.error.is_empty() && !t.b.w.s.flow.on() && !t.b.w.s.linked_to(1)
++        assert t.b.seen().contains("Not linked") && !t.b.seen().contains("Connection lost")
++        t.end()
++    } catch { e => why(e) } }
++}
+diff --git a/blood/ui_app/work.blood b/blood/ui_app/work.blood
+index 3c4c64a70..91f5ae54a 100644
+--- a/blood/ui_app/work.blood
++++ b/blood/ui_app/work.blood
+@@ -428,14 +428,14 @@ fn entered(mut s: App, move o: app.session.Open, move came: Vec<u8>, how: Enteri
+     s.fill()
+     s.screen = .Unlocked
+     // The link first: it reads the log, which the save has at work.
+-    let went: Result<(), app.call.Fault> = if how is .Other { try s.link_up() } else { .Ok(()) }
++    // The vault is open, whatever became of the other device meanwhile: it may have locked again. Then there is no link, as in the Swift (`attachLink`).
++    if how is .Other { try { s.link_up()? } catch { app.call.Fault { .. } => s.flow.end() } }
+     if how is .Made { key } { if key != 0 { s.new_key(key) } }
+     if how is .Shown { app.system.show_key(mut s) }
+     // Written beside the window, as any change. Until then what waits for a save waits for this one.
+     s.change([], .First { came })
+     // The roster may be another now, or this device's place in it.
+     s.look_for_keys(false)
+-    if went is .Err(e) { fail e.clone() }
+ }
+ 
+ // ------------------------------------------------------------------ forms

@@ -50,6 +50,7 @@ COPIES = [
     (P, "        t.into.consume(4 + n)\n", "        t.into.clear()\n", "what follows a frame in one packet lost", "strangers"),
     (P, "if t.into.len() < 4 + n { return true }", "if t.into.len() < 4 + n { return false }", "a frame in pieces refused", "strangers"),
     (P, "        t.out.consume(n)\n", "        t.out.clear()\n", "what the socket did not take lost", "strangers"),
+    (R, "if near { said_no(mut s.sessions[k].spots[i], f) }", "", "one that refuses speaks for the next of its name", "heirs"),
     (P, "if n == 0 { over = true }", "if n == 0 { break }", "the other side's end not seen", "dies"),
 ]
 go, peer, scratch = [pathlib.Path(x).resolve() for x in sys.argv[1:4]]

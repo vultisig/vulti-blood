@@ -14,7 +14,7 @@
 | Joining the relay again | **done**: transfers with the real tailcat live through it | `tailcat.md` |
 | Relay choice | **done on loopback**, as the apps choose | `relaymap.md` |
 | The same from a Blood program, without C (`libtailcat.Net`), for the Blood app | **works on Linux**, also with Go's library; who judges the relay is the app's to say on iOS (stand-in judge only); no Mac yet | `for-the-app.md` |
-| The app's link: the local network and tailcat raced, by a session's id (`road`) | **works on Linux**, with the whole Blood app over it, automatic sync included (`road/auto.patch`); no Mac yet: `road/mac.md` | `road.md` |
+| The app's link: the local network and tailcat raced, by a session's id (`road`) | **works on Linux**, with the whole Blood app over it, automatic sync included; no Mac yet: `road/mac.md` | `road.md` |
 | Which relay a server uses: the app's rules in the library, `tc_server_start_nearest` | **works on Linux**, the same as the Swift's own lines in 22,800 cases; the app's patch is not compiled, no Mac, no public relay yet | `relay-choice.md` |
 | **Drop-in library**: libtailcat's C interface over it (first Mac build, decision 27) | **works on Linux** with the Go library both ways, and **on a Mac**, in the app too, at fb6d7c4b | `libtailcat.md` |
 | The relay's certificate on iOS (decision 29): judged by Apple through the app | the gate **works on Linux** with a stand-in judge and **on a Mac** with Apple's; the Swift compiles for iOS, nothing has run there | `ios-roots.md` |

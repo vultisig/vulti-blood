@@ -4,7 +4,7 @@
 
 **Done here:** one call, `tc_server_start_nearest`, starts a server on the relay the app's Swift would choose and tells which and why, so the app only keeps a region. **The Mac has run it** (`../handoff/mac/relay-again.md`): the first Swift patch compiled, and on public relays New York (306 ms) was left for Tokyo (151 ms) and Tokyo kept. **It found that the library cannot read tailcat's own map**; mended here since, see the next part. That mend, and the Swift for it, have **not been on a Mac**. Not run: iOS.
 
-RAN here with `relay-choice/app-map.patch` (on main dc9f2403): the app with tailcat's own map address and nothing kept reads the map (a file in the folder that stands in for the web), and a second device joins through the relay; pair 185, trio 169, automatic sync 26 lines, 0 failed, by `lt`, `tr` and `l`. The Mac half compiles.
+RAN here with the lines for the app, on main since `0e7f66da` (then on dc9f2403): the app with tailcat's own map address and nothing kept reads the map (a file in the folder that stands in for the web), and a second device joins through the relay; pair 185, trio 169, automatic sync 26 lines, 0 failed, by `lt`, `tr` and `l`. The Mac half compiles.
 
 ## The map is the app's to read
 
@@ -13,7 +13,7 @@ RAN here with `relay-choice/app-map.patch` (on main dc9f2403): the app with tail
 - `"derp_map": ""` in the configuration: the library never reads the map. Where the rules need it (nothing kept, or the kept relay slow or not starting) the call returns no server and `"why": "map wanted"`.
 - The app reads `region_map` as it always did (`URLSession`), and calls again with `"derp_map"` the JSON object, or `{}` if none came. A kept and quick relay costs no request, as in the Swift of before.
 - Without `derp_map` everything is as it was: for a map whose server speaks 1.3.
-- In Blood: `road.Options.reads_map`, then `map_wanted()` and `map_read(text)`; 8 s for it. The lines for the Blood app: `relay-choice/app-map.patch`.
+- In Blood: `road.Options.reads_map`, then `map_wanted()` and `map_read(text)`; 8 s for it. The Blood app has it since `0e7f66da`.
 - After a wanted map the kept relay is measured a second time: one connection more, in the slow case alone.
 
 ## The parts

@@ -64,7 +64,8 @@ linear struct Door { pipe: road.pipe.Pipe, since: u64 }
 linear struct Try { id: u64, pipe: road.pipe.Pipe, spot: i64, since: u64, asked: u64 }
 
 /// An address of a host that was seen. `after`: not before that. `done`: it answered, or was asked.
-struct Spot { instance: Vec<u8>, at: std.sys.SocketAddr, after: u64, trying: bool, done: bool }
+/// `done`: it was asked. `refused`: and does not know the code; it kept nothing of the `hello`.
+struct Spot { instance: Vec<u8>, at: std.sys.SocketAddr, after: u64, trying: bool, done: bool, refused: bool }
 
 /// The connection a session goes by.
 linear struct Held { id: u64, pipe: road.pipe.Pipe }
@@ -388,6 +389,11 @@ fn leave(mut s: State, move p: road.pipe.Pipe, now: u64, cut: bool) needs { std.
 }
 
 /// The `t` and the `sid` of a plain frame, "" where there is none.
+/// Any other word than this ("handshake failed") comes from a host that took the `hello`: the code is used up.
+fn said_no(mut o: Spot, f: [u8]) { if reason(f) == "unknown session" { o.refused = true } }
+
+fn reason(f: [u8]) -> str { try { std.json.Cursor.new(f).str_or("reason", "")? } catch { _ => "" } }
+
 fn said(f: [u8]) -> (str, str) {
     try {
         let c = std.json.Cursor.new(f)
@@ -497,7 +503,10 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
                     s.news = true
                     s.sessions[k].joined = true
                     wins = true
-                } else if what == "error" { s.sessions[k].refusal = f.clone() }
+                } else if what == "error" {
+                    s.sessions[k].refusal = f.clone()
+                    if near { said_no(mut s.sessions[k].spots[i], f) }
+                }
             }
             if wins { s.held.push_linear(Held { id, pipe: p }) } else {
                 leave(mut s, move p, now, true)
@@ -513,7 +522,8 @@ fn try_on(mut s: State, now: u64) needs { std.sys.Net, std.sys.Poll, std.sys.Clo
 
 /// Whether the host of this address has the `hello`, by this one or another.
 fn asked_already(x: Session, i: u64) -> bool {
-    for o in x.spots { if o.done && o.instance == x.spots[i].instance { return true } }
+    // Two devices can have one name, each for some seconds: one that said no does not speak for the other.
+    for o in x.spots { if o.done && !o.refused && o.instance == x.spots[i].instance { return true } }
     false
 }
 
@@ -525,7 +535,7 @@ fn note(mut x: Session, found: [nearby.Found], now: u64) {
         for a in f.at {
             let known = false
             for o in x.spots { if o.at == a && o.instance == f.instance { known = true } }
-            if !known && x.spots.len() < 256 { x.spots.push(Spot { instance: f.instance.clone(), at: a, after: now + k * NEXT_ADDRESS, trying: false, done: false }) }
+            if !known && x.spots.len() < 256 { x.spots.push(Spot { instance: f.instance.clone(), at: a, after: now + k * NEXT_ADDRESS, trying: false, done: false, refused: false }) }
             k = k + 1
         }
     }
