@@ -72,16 +72,19 @@ enum { NSApplicationActivationPolicyRegular = 0, NSWindowStyleMaskTitled = 1, NS
 
 typedef NSUInteger MTLResourceOptions, MTLBlendFactor;
 enum { MTLPixelFormatR8Unorm = 10, MTLPixelFormatBGRA8Unorm_sRGB = 81, MTLTextureUsageShaderRead = 1, MTLTextureUsageRenderTarget = 4,
-    MTLStorageModePrivate = 2, MTLResourceStorageModeShared = 0, MTLLoadActionLoad = 1, MTLLoadActionClear = 2, MTLStoreActionStore = 1,
+    MTLStorageModeShared = 0, MTLStorageModeManaged = 1, MTLStorageModePrivate = 2, MTLResourceStorageModeShared = 0, MTLLoadActionLoad = 1, MTLLoadActionClear = 2, MTLStoreActionStore = 1,
     MTLPrimitiveTypeTriangle = 3, MTLBlendFactorOne = 1, MTLBlendFactorOneMinusSourceAlpha = 5, MTLBlendFactorSource1Alpha = 17, MTLBlendFactorOneMinusSource1Alpha = 18 };
 typedef struct { NSUInteger x, y, z; } MTLOrigin;
 typedef struct { NSUInteger width, height, depth; } MTLSize;
+typedef struct { MTLOrigin origin; MTLSize size; } MTLRegion;
+MTLRegion MTLRegionMake2D(NSUInteger x, NSUInteger y, NSUInteger w, NSUInteger h);
 MTLOrigin MTLOriginMake(NSUInteger x, NSUInteger y, NSUInteger z);
 MTLSize MTLSizeMake(NSUInteger w, NSUInteger h, NSUInteger d);
 typedef NSSize CGSize;
 CGSize CGSizeMake(CGFloat w, CGFloat h);
 @protocol MTLTexture <NSObject>
 @property(readonly) NSUInteger width, height;
+- (void)replaceRegion:(MTLRegion)r mipmapLevel:(NSUInteger)l withBytes:(const void *)b bytesPerRow:(NSUInteger)n;
 @end
 @protocol MTLBuffer <NSObject>
 @property(readonly) void *contents;
@@ -142,6 +145,7 @@ CGSize CGSizeMake(CGFloat w, CGFloat h);
 @end
 @protocol MTLCommandBuffer <NSObject>
 @property(nullable, readonly) NSError *error;
+@property(readonly) double GPUStartTime, GPUEndTime, kernelStartTime, kernelEndTime;
 - (nullable id<MTLBlitCommandEncoder>)blitCommandEncoder;
 - (nullable id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)p;
 - (void)presentDrawable:(id<MTLDrawable>)d;
@@ -152,6 +156,7 @@ CGSize CGSizeMake(CGFloat w, CGFloat h);
 - (nullable id<MTLCommandBuffer>)commandBuffer;
 @end
 @protocol MTLDevice <NSObject>
+@property(readonly) BOOL hasUnifiedMemory;
 - (nullable id<MTLCommandQueue>)newCommandQueue;
 - (nullable id<MTLLibrary>)newLibraryWithURL:(NSURL *)u error:(NSError *_Nullable *_Nullable)e;
 - (nullable id<MTLLibrary>)newLibraryWithData:(id)d error:(NSError *_Nullable *_Nullable)e;

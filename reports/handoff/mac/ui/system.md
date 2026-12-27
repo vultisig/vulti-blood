@@ -90,9 +90,9 @@ xcrun clang -fobjc-arc -O2 -Wall mac/ui-probes/system/parts.m -framework Cocoa -
 
 | Question | Where it shows |
 |---|---|
-| Would drawing new glyphs into the atlas cost less than copying them? | "a render pass into the atlas" adds little, "a copy pass in its place" adds 130 |
+| Would drawing new glyphs into the atlas, or writing them with the CPU, cost less than copying them? | "a render pass into the atlas" and "written by the CPU" add little, "a copy pass in its place" adds 130 |
 | Does the copy pass's part go while drawing goes on? | "no upload any more, drawing goes on" falls by 130 |
-| Is the slow first frame the copy pass's? | "one frame after a rest": the three kinds, three times each |
+| Is the slow first frame the copy pass's? | "one frame after a rest": the four kinds, three times each, with the line under each: where its time went |
 
 ## 4b. The words of the standard menus
 
