@@ -1,0 +1,46 @@
+// The port as C functions, for the checks and for a caller that is not Blood.
+namespace ocr.seam
+
+const NO_ROOM: i64 = -1
+const BAD: i64 = -2
+
+/// The network in `model` run on `x` of shape `dims`: the numbers of its
+/// answer into `out`, its shape into `shape` (up to 8). How many numbers, or
+/// below zero.
+@export("vb_ocr_network")
+pub fn network(model: [u8], x: [f32], dims: [u64], mut out: [f32], mut shape: [u64]) -> i64 {
+    provide { std.tasks.PoolTasks } {
+        try {
+            let m = ocr.model.read(model)?
+            if ocr.model.many(dims)? != x.len() { return BAD }
+            let room = ocr.run.Room.new()
+            defer room.wipe()
+            let r = ocr.run.run(m, move ocr.model.Tensor { dims: dims.to_vec(), f: x.to_vec(), n: [], whole: false }, mut room)?
+            if r.f.len() > out.len() || r.dims.len() > shape.len() { return NO_ROOM }
+            let _ = std.slice.copy_from(mut out[..r.f.len()], r.f)
+            for i in 0..shape.len() { shape[i] = if i < r.dims.len() { r.dims[i] } else { 0 } }
+            r.f.len().to_i64()
+        } catch { _ => BAD }
+    }
+}
+
+/// As [`network`], `times` over: the nanoseconds each took, into `took`. The
+/// model is read once.
+@export("vb_ocr_timed")
+pub fn timed(model: [u8], x: [f32], dims: [u64], mut took: [u64]) -> i64 {
+    provide { std.tasks.PoolTasks } {
+        try {
+            let m = ocr.model.read(model)?
+            if ocr.model.many(dims)? != x.len() { return BAD }
+            let room = ocr.run.Room.new()
+            for i in 0..took.len() {
+                let t = ocr.model.Tensor { dims: dims.to_vec(), f: x.to_vec(), n: [], whole: false }
+                let from = std.perf.now_ns()
+                let r = ocr.run.run(m, move t, mut room)?
+                took[i] = std.perf.now_ns() - from
+                if r.f.is_empty() { return BAD }
+            }
+            0
+        } catch { _ => BAD }
+    }
+}

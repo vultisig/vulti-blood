@@ -1,0 +1,114 @@
+// The model file as the app ships it (ONNX Runtime's own format, a
+// FlatBuffer): tables found by offsets, every one checked against the file's
+// end, so a damaged file is refused and never read past.
+namespace ocr.file
+
+/// Why a model is not taken: not such a file, a step this port does not
+/// have, or sizes that do not fit one another.
+@derive(Copy, Eq, Show)
+pub enum Bad { File, Step, Size }
+
+/// A table in the file: where it starts, and where its field offsets lie.
+@derive(Copy)
+pub struct Table { at: u64, fields: u64, many: u64 }
+
+fn u32_at(b: [u8], i: u64) -> u64 fails { Bad } {
+    if i > b.len() || b.len() - i < 4 { fail Bad.File }
+    std.bytes.load_u32_le(b, i).to_u64()
+}
+
+fn u16_at(b: [u8], i: u64) -> u64 fails { Bad } {
+    if i > b.len() || b.len() - i < 2 { fail Bad.File }
+    std.bytes.load_u16_le(b, i).to_u64()
+}
+
+fn table(b: [u8], at: u64) -> Table fails { Bad } {
+    let back = u32_at(b, at)?.to_u32()
+    // The way back to the field offsets is signed.
+    let to = at.to_i64() - back.to_i32().to_i64()
+    if to < 0 { fail Bad.File }
+    let fields = to.to_u64()
+    let size = u16_at(b, fields)?
+    if size < 4 || size % 2 != 0 || fields + size > b.len() { fail Bad.File }
+    Table { at, fields, many: (size - 4) / 2 }
+}
+
+/// The file's outermost table.
+pub fn root(b: [u8]) -> Table fails { Bad } {
+    if b.len() < 8 || !std.bytes.eq(b[4..8], b"ORTM") { fail Bad.File }
+    table(b, u32_at(b, 0)?)?
+}
+
+/// Where field `n` lies, `.None` when it was left out.
+fn field(b: [u8], t: Table, n: u64) -> Option<u64> fails { Bad } {
+    if n >= t.many { return .None }
+    let o = u16_at(b, t.fields + 4 + 2 * n)?
+    if o == 0 { .None } else { .Some(t.at + o) }
+}
+
+pub fn sub(b: [u8], t: Table, n: u64) -> Table fails { Bad } {
+    let .Some(p) = field(b, t, n)? else { fail Bad.File }
+    table(b, p + u32_at(b, p)?)?
+}
+
+pub fn i32_of(b: [u8], t: Table, n: u64) -> i64 fails { Bad } {
+    let .Some(p) = field(b, t, n)? else { return 0 }
+    u32_at(b, p)?.to_u32().to_i32().to_i64()
+}
+
+pub fn f32_of(b: [u8], t: Table, n: u64) -> f32 fails { Bad } {
+    let .Some(p) = field(b, t, n)? else { return 0.0 }
+    std.f32.from_bits(u32_at(b, p)?.to_u32())
+}
+
+pub fn i64_of(b: [u8], t: Table, n: u64) -> i64 fails { Bad } {
+    let .Some(p) = field(b, t, n)? else { return 0 }
+    let lo = u32_at(b, p)?
+    let hi = u32_at(b, p + 4)?
+    (lo | (hi << 32)).to_i64()
+}
+
+/// A list in field `n`: where its first item lies and how many there are,
+/// `size` bytes each, all of them inside the file. None there: no items.
+pub fn list(b: [u8], t: Table, n: u64, size: u64) -> (u64, u64) fails { Bad } {
+    let .Some(p) = field(b, t, n)? else { return (0, 0) }
+    let at = p + u32_at(b, p)?
+    let many = u32_at(b, at)?
+    if many * size > b.len() - at - 4 { fail Bad.File }
+    (at + 4, many)
+}
+
+/// The bytes of a text in field `n`.
+pub fn text(b: [u8], t: Table, n: u64) -> [u8] fails { Bad } {
+    let (at, many) = list(b, t, n, 1)?
+    b[at..at + many]
+}
+
+/// Table `i` of the list whose items start at `at`.
+pub fn nth(b: [u8], at: u64, i: u64) -> Table fails { Bad } {
+    let p = at + 4 * i
+    table(b, p + u32_at(b, p)?)?
+}
+
+/// Text `i` of the list whose items start at `at`.
+pub fn nth_text(b: [u8], at: u64, i: u64) -> [u8] fails { Bad } {
+    let p = at + 4 * i
+    let q = p + u32_at(b, p)?
+    let many = u32_at(b, q)?
+    if many > b.len() - q - 4 { fail Bad.File }
+    b[q + 4..q + 4 + many]
+}
+
+pub fn i64s(b: [u8], t: Table, n: u64) -> Vec<i64> fails { Bad } {
+    let (at, many) = list(b, t, n, 8)?
+    let out: Vec<i64> = Vec.with_capacity(many)
+    for i in 0..many { out.push(std.bytes.load_u64_le(b, at + 8 * i).to_i64()) }
+    out
+}
+
+pub fn f32s(b: [u8], t: Table, n: u64) -> Vec<f32> fails { Bad } {
+    let (at, many) = list(b, t, n, 4)?
+    let out: Vec<f32> = std.Vec.filled(many, 0.0)
+    for i in 0..many { out[i] = std.f32.from_bits(std.bytes.load_u32_le(b, at + 4 * i)) }
+    out
+}

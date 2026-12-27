@@ -1,0 +1,357 @@
+// Convolutions. One over all channels is a matrix product: the weights'
+// rows against the pixels under the kernel, sixteen output pixels at a time.
+// One channel by channel ("depthwise") is worked straight over the rows.
+namespace ocr.conv
+
+/// Puts a convolution's weights in the order [`ocr.gemm.run`] reads them,
+/// once, when the model is read.
+pub fn pack(mut m: ocr.model.Model, i: u64) fails { ocr.file.Bad } {
+    let op = m.steps[i].op
+    if op != .Conv && op != .ConvTranspose { return }
+    if m.steps[i].takes.len() < 2 { fail ocr.file.Bad.Step }
+    let w = m.steps[i].takes[1]
+    if w >= m.fixed.len() || m.fixed[w].whole { fail ocr.file.Bad.Step }
+    let d = m.fixed[w].dims.clone()
+    if d.len() != 4 || ocr.model.many(d)? == 0 { fail ocr.file.Bad.Size }
+    let k = m.steps[i].kernel.clone()
+    if k.len() != 2 || k[0].to_u64() != d[2] || k[1].to_u64() != d[3] { fail ocr.file.Bad.Size }
+    let group = m.steps[i].group
+    if group != 1 && (group < 1 || group.to_u64() != d[0] || d[1] != 1) { fail ocr.file.Bad.Step }
+    cleared(mut m.fixed[w].f)
+    if m.steps[i].takes.len() > 2 && m.steps[i].takes[2] < m.fixed.len() { cleared(mut m.fixed[m.steps[i].takes[2]].f) }
+    if op == .Conv && group == 1 {
+        let packed = ocr.gemm.pack_rows(m.fixed[w].f, d[0], d[1] * d[2] * d[3])
+        m.steps[i].packed = move packed
+        let (sh, sw) = (m.steps[i].strides[0].to_u64(), m.steps[i].strides[1].to_u64())
+        if ocr.wino.fits(d[2], d[3], sh, sw, d[1], 4) {
+            let points = ocr.wino.weights(m.fixed[w].f, d[0], d[1])
+            m.steps[i].points = move points
+        }
+    } else if op == .Conv {
+        let same = m.fixed[w].f.clone()
+        m.steps[i].packed = move same
+    } else {
+        // Two by two, stepping two, no edge: each input pixel makes four, so
+        // it is a product with four rows for each output channel.
+        let s = m.steps[i].strides.clone()
+        for p in m.steps[i].pads { if p != 0 { fail ocr.file.Bad.Step } }
+        if group != 1 || d[2] != 2 || d[3] != 2 || s[0] != 2 || s[1] != 2 { fail ocr.file.Bad.Step }
+        let turned: Vec<f32> = std.Vec.filled(d[0] * d[1] * 4, 0.0)
+        for c in 0..d[0] { for o in 0..d[1] * 4 { turned[o * d[0] + c] = m.fixed[w].f[c * d[1] * 4 + o] } }
+        let packed = ocr.gemm.pack_rows(turned, d[1] * 4, d[0])
+        m.steps[i].packed = move packed
+    }
+    m.steps[i].shape = move d
+    if m.steps[i].takes.len() > 2 && m.steps[i].takes[2] != ocr.model.NONE {
+        let b = m.steps[i].takes[2]
+        if b >= m.fixed.len() || m.fixed[b].f.len() != m.steps[i].shape[0] { fail ocr.file.Bad.Size }
+    }
+}
+
+/// A weight nearer to zero than this counts as zero. Training left hundreds of thousands
+/// of them (1e-40 and the like), and a processor takes a hundred times as
+/// long for such a number. What it would have added is less than 1e-26 for
+/// any number met here.
+const NOTHING: f32 = 1e-30
+
+fn cleared(mut w: [f32]) { for i in 0..w.len() { w[i] = if w[i] < NOTHING && w[i] > -NOTHING { 0.0 } else { w[i] } } }
+
+/// How the output's pixels lie on the input's.
+@derive(Copy)
+struct Lay { c: u64, h: u64, w: u64, kh: u64, kw: u64, sh: u64, sw: u64, top: u64, left: u64, oh: u64, ow: u64 }
+
+pub fn out_side(n: u64, k: u64, s: u64, before: u64, after: u64) -> u64 fails { ocr.file.Bad } {
+    if n + before + after < k { fail ocr.file.Bad.Size }
+    (n + before + after - k) / s + 1
+}
+
+/// Panels of pixels worked at once: with [`ocr.gemm.DEPTH`] steps, they stay
+/// in the second cache.
+const TILE: u64 = 16
+
+/// The picture `x` (channels, rows, columns) under the step's kernel, into
+/// `out`.
+pub fn conv(s: ocr.model.Step, x: [f32], dims: [u64], bias: [f32], mut aside: Vec<f32>, mut out: [f32]) needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let p = s.pads
+    let l = Lay {
+        c: dims[1], h: dims[2], w: dims[3], kh: s.shape[2], kw: s.shape[3], sh: s.strides[0].to_u64(), sw: s.strides[1].to_u64(),
+        top: p[0].to_u64(), left: p[1].to_u64(),
+        oh: out_side(dims[2], s.shape[2], s.strides[0].to_u64(), p[0].to_u64(), p[2].to_u64())?,
+        ow: out_side(dims[3], s.shape[3], s.strides[1].to_u64(), p[1].to_u64(), p[3].to_u64())?,
+    }
+    if out.len() != s.shape[0] * l.oh * l.ow { fail ocr.file.Bad.Size }
+    if s.group == 1 {
+        if s.shape[1] != l.c { fail ocr.file.Bad.Size }
+        dense(s, s.shape[0], l, x, bias, mut aside, mut out)
+    } else {
+        if s.shape[0] != l.c { fail ocr.file.Bad.Size }
+        let one = l.oh * l.ow
+        let w = s.packed.view_of()
+        let each = share(l.c)
+        std.tasks.par_for_chunks_mut(mut out, each * one, { n, mut part =>
+            let from = n * each
+            let room: Vec<f32> = std.Vec.filled(padded(l), 0.0)
+            for i in 0..part.len() / one {
+                single(w, from + i, l, x, mut room, mut part[i * one..(i + 1) * one])
+                finish(mut part[i * one..(i + 1) * one], if bias.is_empty() { 0.0 } else { bias[from + i] }, s)
+            }
+            std.mem.volatile_zero_slice(mut room)
+        })
+    }
+}
+
+/// Channels one thread takes at a time.
+fn share(c: u64) -> u64 needs { std.tasks.Tasks } { (c + std.tasks.Tasks.width() - 1) / std.tasks.Tasks.width() }
+
+/// The bias, and what the step does to its sums.
+fn finish(mut o: [f32], b: f32, s: ocr.model.Step) {
+    if b != 0.0 || s.after == .Nothing { for i in 0..o.len() { o[i] = o[i] + b } }
+    match s.after {
+        .Nothing => {}
+        .Relu => ocr.steps.relu(mut o),
+        .HardSigmoid => ocr.steps.hard_sigmoid(mut o, s.alpha, s.beta),
+        .HardSwish => ocr.steps.hard_swish(mut o, s.alpha, s.beta),
+        .SwishSix => ocr.steps.swish_six(mut o),
+    }
+}
+
+/// A product of `rows` packed rows with everything under the kernel. With
+/// more threads than one the output is made in parts, each a run of lines
+/// (or of a flat one's pixels), side by side in `aside`, and then put in
+/// place.
+fn dense(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], mut aside: Vec<f32>, mut out: [f32]) needs { std.tasks.Tasks } {
+    let flat = l.kh == 1 && l.kw == 1 && l.sh == 1 && l.sw == 1 && l.top == 0 && l.left == 0
+    // A flat one has one long row.
+    let line = if flat { l.oh * l.ow } else { l.ow }
+    let lines = if flat { 1 } else { l.oh }
+    let one = l.oh * l.ow
+    if one == 0 { return }
+    let threads = std.tasks.Tasks.width()
+    if threads == 1 || one * rows * l.c * l.kh * l.kw < 400_000 {
+        if flat { flat_part(s, rows, l, x, bias, 0, line, mut out, one) } else { lines_part(s, rows, l, x, bias, 0, lines, mut out, one) }
+        return
+    }
+    // Whole panels, or whole tiles of Winograd's.
+    let each = if flat { std.num.max((line / (threads * 3) + 15) / 16 * 16, 64) } else { (std.num.max(lines / (threads * 3), 1) + 3) / 4 * 4 }
+    let unit = if flat { 1 } else { line }
+    if aside.len() < rows * one { aside = std.Vec.filled(rows * one, 0.0) }
+    std.tasks.par_for_chunks_mut(mut aside[..rows * one], rows * each * unit, { i, mut o =>
+        let many = o.len() / (rows * unit)
+        if flat { flat_part(s, rows, l, x, bias, i * each, many, mut o, many) } else { lines_part(s, rows, l, x, bias, i * each, many, mut o, many * unit) }
+    })
+    let made = aside.view_of()
+    std.tasks.par_for_chunks_mut(mut out, one, { r, mut row =>
+        let at: u64 = 0
+        while at < one {
+            let wide = std.num.min(each * unit, one - at)
+            let from = at * rows + r * wide
+            let _ = std.slice.copy_from(mut row[at..at + wide], made[from..from + wide])
+            at = at + wide
+        }
+    })
+}
+
+fn flat_part(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], from: u64, many: u64, mut o: [f32], ld: u64) {
+    let room = pads(l, many)
+    along(s, rows, l, true, x, bias, 0, from, many, mut room, mut o, ld)
+    std.mem.volatile_zero_slice(mut room)
+}
+
+/// Output lines `from..from + many`.
+fn lines_part(s: ocr.model.Step, rows: u64, l: Lay, x: [f32], bias: [f32], from: u64, many: u64, mut o: [f32], ld: u64) {
+    if !s.points.is_empty() && ocr.wino.fits(l.kh, l.kw, l.sh, l.sw, l.c, many) {
+        let room = ocr.wino.Pads.new(rows, l.c, l.ow)
+        let y: u64 = 0
+        while y < many {
+            let high = std.num.min(4, many - y)
+            ocr.wino.band(s.points, rows, l.c, x, l.h, l.w, l.top, l.left, from + y, high, l.ow, mut room, mut o[y * l.ow..], ld)
+            if !bias.is_empty() || s.after != .Nothing {
+                for r in 0..rows { let at = r * ld + y * l.ow; finish(mut o[at..at + high * l.ow], if bias.is_empty() { 0.0 } else { bias[r] }, s) }
+            }
+            y = y + high
+        }
+        room.wipe()
+        return
+    }
+    let room = pads(l, l.ow)
+    for y in 0..many { along(s, rows, l, false, x, bias, from + y, 0, l.ow, mut room, mut o[y * l.ow..], ld) }
+    std.mem.volatile_zero_slice(mut room)
+}
+
+/// Room for the panels of a line `many` long.
+fn pads(l: Lay, many: u64) -> Vec<f32> {
+    let nr = ocr.gemm.NR
+    std.Vec.filled(std.num.min(TILE, (many + nr - 1) / nr) * std.num.min(ocr.gemm.DEPTH, l.c * l.kh * l.kw) * nr, 0.0)
+}
+
+/// Output pixels `from..from + many` of line `y`, into `c`, whose channels
+/// lie `ld` apart; `b` is [`pads`].
+fn along(s: ocr.model.Step, rows: u64, l: Lay, flat: bool, x: [f32], bias: [f32], y: u64, from: u64, many: u64, mut b: [f32], mut c: [f32], ld: u64) {
+    let nr = ocr.gemm.NR
+    let k = l.c * l.kh * l.kw
+    let at: u64 = 0
+    while at < many {
+        let wide = std.num.min(TILE * nr, many - at)
+        let panels = (wide + nr - 1) / nr
+        let i: u64 = 0
+        while i < k {
+            let depth = std.num.min(ocr.gemm.DEPTH, k - i)
+            for p in 0..panels {
+                let px = from + at + p * nr
+                let n = std.num.min(nr, from + many - px)
+                let to = p * depth * nr
+                if flat { straight(x, l.h * l.w, i, depth, px, n, mut b[to..to + depth * nr]) }
+                else { under(x, l, i, depth, y, px, n, mut b[to..to + depth * nr]) }
+            }
+            ocr.gemm.run(s.packed, rows, k, i, depth, b, panels, wide - (panels - 1) * nr, mut c[at..], ld)
+            i = i + depth
+        }
+        if !bias.is_empty() || s.after != .Nothing {
+            for r in 0..rows { finish(mut c[at + r * ld..at + r * ld + wide], if bias.is_empty() { 0.0 } else { bias[r] }, s) }
+        }
+        at = at + wide
+    }
+}
+
+/// A panel for a kernel of one: `depth` channels at `n` pixels from `px`.
+@inline
+fn straight(x: [f32], one: u64, i: u64, depth: u64, px: u64, n: u64, mut b: [f32]) {
+    if n == 16 {
+        for d in 0..depth {
+            let s = (i + d) * one + px
+            std.simd.f32x8.store_slice(std.simd.f32x8.load_slice(x, s), mut b, 16 * d)
+            std.simd.f32x8.store_slice(std.simd.f32x8.load_slice(x, s + 8), mut b, 16 * d + 8)
+        }
+        return
+    }
+    for d in 0..depth { for j in 0..n { b[16 * d + j] = x[(i + d) * one + px + j] } }
+}
+
+/// A panel for any kernel: what lies under its places `i..i + depth` (by
+/// channel, row, column) at output pixels `px..px + n` of row `y`. Outside
+/// the picture there are zeros.
+fn under(x: [f32], l: Lay, i: u64, depth: u64, y: u64, px: u64, n: u64, mut b: [f32]) {
+    let c = i / (l.kw * l.kh)
+    let ky = (i / l.kw) % l.kh
+    let kx = i % l.kw
+    let d: u64 = 0
+    while d < depth {
+        let many = std.num.min(l.kw - kx, depth - d)
+        let row = y * l.sh + ky
+        if row < l.top || row - l.top >= l.h { std.slice.fill(mut b[16 * d..16 * (d + many)], 0.0) }
+        else {
+            let at = (c * l.h + row - l.top) * l.w
+            places(x[at..at + l.w], l, px, n, kx, mut b[16 * d..16 * (d + many)])
+        }
+        d = d + many
+        kx = 0
+        ky = ky + 1
+        if ky == l.kh { ky = 0; c = c + 1 }
+    }
+}
+
+/// What lies under neighbouring places of one row of the kernel, from `kx`.
+@inline
+fn places(line: [f32], l: Lay, px: u64, n: u64, kx: u64, mut b: [f32]) {
+    let many = b.len() / 16
+    let s = px * l.sw + kx
+    let inside = n == 16 && s >= l.left && s - l.left + 15 * l.sw + many <= l.w
+    if inside && l.sw == 1 {
+        for k in 0..many {
+            std.simd.f32x8.store_slice(std.simd.f32x8.load_slice(line, s - l.left + k), mut b, 16 * k)
+            std.simd.f32x8.store_slice(std.simd.f32x8.load_slice(line, s - l.left + k + 8), mut b, 16 * k + 8)
+        }
+    } else if inside {
+        for k in 0..many {
+            let from = line[s - l.left + k..s - l.left + k + 15 * l.sw + 1]
+            for j in 0..16 { b[16 * k + j] = from[j * l.sw] }
+        }
+    } else {
+        for k in 0..many { for j in 0..n {
+            let at = s + k + j * l.sw
+            b[16 * k + j] = if at < l.left || at - l.left >= l.w { 0.0 } else { line[at - l.left] }
+        } }
+    }
+}
+
+/// Room for one channel with its edges, and for reading on past the last
+/// output.
+fn padded(l: Lay) -> u64 { (l.ow + l.kw + 64) * l.sw * (l.oh * l.sh + l.kh) }
+
+/// One channel by itself. Its rows are first laid out with their edges of
+/// zeros; for a step of two along the row, the even and the odd ones apart.
+fn single(w: [f32], c: u64, l: Lay, x: [f32], mut b: [f32], mut out: [f32]) {
+    let w = w[c * l.kh * l.kw..(c + 1) * l.kh * l.kw]
+    let x = x[c * l.h * l.w..(c + 1) * l.h * l.w]
+    let one = l.ow + l.kw + 64
+    let wide = one * l.sw
+    let high = l.oh * l.sh + l.kh
+    for y in 0..std.num.min(l.h, high - std.num.min(high, l.top)) {
+        apart(x[y * l.w..(y + 1) * l.w], l, one, mut b[(y + l.top) * wide..(y + l.top + 1) * wide])
+    }
+    let to: [u64; 256] = [0; 256]
+    let taps = l.kh * l.kw
+    for ky in 0..l.kh { for kx in 0..l.kw { to[ky * l.kw + kx] = ky * wide + (kx % l.sw) * one + kx / l.sw } }
+    for y in 0..l.oh {
+        sums(w, to[..taps], b[y * l.sh * wide..(y * l.sh + l.kh) * wide], mut out[y * l.ow..(y + 1) * l.ow])
+    }
+}
+
+/// A row with its edge; what a step along it passes over lies apart. An
+/// input past the last output's kernel is left out.
+fn apart(from: [f32], l: Lay, one: u64, mut row: [f32]) {
+    let n = std.num.min(l.w, one * l.sw - std.num.min(one * l.sw, l.left))
+    if l.sw == 1 { let _ = std.slice.copy_from(mut row[l.left..l.left + n], from[..n]); return }
+    for i in 0..n { let at = i + l.left; row[(at % l.sw) * one + at / l.sw] = from[i] }
+}
+
+/// One output row: at each place `i` the sum of `w[k] * r[to[k] + i]`.
+fn sums(w: [f32], to: [u64], r: [f32], mut o: [f32]) {
+    let w = w[..to.len()]
+    let i: u64 = 0
+    let z = std.simd.f32x8.splat(0.0)
+    while i + 48 <= o.len() {
+        let (a, b, c, d, e, f) = (z, z, z, z, z, z)
+        for k in 0..to.len() {
+            let v = std.simd.f32x8.splat(w[k])
+            let p = r[to[k] + i..to[k] + i + 48]
+            a = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 0), a)
+            b = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 8), b)
+            c = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 16), c)
+            d = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 24), d)
+            e = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 32), e)
+            f = std.simd.f32x8.fma(v, std.simd.f32x8.load_slice(p, 40), f)
+        }
+        std.simd.f32x8.store_slice(a, mut o, i)
+        std.simd.f32x8.store_slice(b, mut o, i + 8)
+        std.simd.f32x8.store_slice(c, mut o, i + 16)
+        std.simd.f32x8.store_slice(d, mut o, i + 24)
+        std.simd.f32x8.store_slice(e, mut o, i + 32)
+        std.simd.f32x8.store_slice(f, mut o, i + 40)
+        i = i + 48
+    }
+    while i < o.len() {
+        let a = z
+        for k in 0..to.len() { a = std.simd.f32x8.fma(std.simd.f32x8.splat(w[k]), std.simd.f32x8.load_slice(r, to[k] + i), a) }
+        if i + 8 <= o.len() { std.simd.f32x8.store_slice(a, mut o, i) }
+        else { let t = std.simd.f32x8.to_array(a); for j in i..o.len() { o[j] = t[j - i] } }
+        i = i + 8
+    }
+}
+
+/// Twice as high and wide: four products for each input pixel, put two by
+/// two.
+pub fn wider(s: ocr.model.Step, x: [f32], dims: [u64], mut aside: Vec<f32>, mut out: [f32]) needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let (h, w) = (dims[2], dims[3])
+    if dims[1] != s.shape[0] || out.len() != s.shape[1] * 4 * h * w { fail ocr.file.Bad.Size }
+    let four: Vec<f32> = std.Vec.filled(s.shape[1] * 4 * h * w, 0.0)
+    let l = Lay { c: dims[1], h, w, kh: 1, kw: 1, sh: 1, sw: 1, top: 0, left: 0, oh: h, ow: w }
+    dense(s, s.shape[1] * 4, l, x, [], mut aside, mut four)
+    for o in 0..s.shape[1] { for ky in 0..2 { for y in 0..h {
+        let at = (o * 4 + 2 * ky) * h * w + y * w
+        in_turn(four[at..at + w], four[at + h * w..at + h * w + w], mut out[(o * 2 * h + 2 * y + ky) * 2 * w..(o * 2 * h + 2 * y + ky + 1) * 2 * w])
+    } } }
+    std.mem.volatile_zero_slice(mut four)
+}
+
+fn in_turn(a: [f32], b: [f32], mut row: [f32]) { let b = b[..a.len()]; for i in 0..a.len() { row[2 * i] = a[i]; row[2 * i + 1] = b[i] } }

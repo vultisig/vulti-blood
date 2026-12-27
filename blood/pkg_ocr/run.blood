@@ -1,0 +1,295 @@
+// A network worked through, step by step. The room of a value that nothing
+// takes any more is used again. The picture shows through in all of them, so
+// all room is wiped when the picture is done ([`Room.wipe`]).
+namespace ocr.run
+
+
+struct State {
+    /// The values made so far, after the fixed ones.
+    made: Vec<ocr.model.Tensor>
+    left: Vec<u32>
+    /// Room given back.
+    room: Vec<Vec<f32>>
+    /// Where threads put their parts of a convolution.
+    aside: Vec<f32>
+}
+
+fn none() -> ocr.model.Tensor { ocr.model.Tensor { dims: [], f: [], n: [], whole: false } }
+
+/// Room for `n` numbers: what lies in it is not zero.
+fn State.take(mut s: State, n: u64) -> Vec<f32> {
+    let best: Option<u64> = .None
+    let size = ~0u64
+    for i in 0..s.room.len() { if s.room[i].len() >= n && s.room[i].len() < size { best = .Some(i); size = s.room[i].len() } }
+    if best is .Some(i) {
+        if size <= 2 * n + 64 {
+            let v: Vec<f32> = std.Vec.replace(mut s.room, i, []) ?? []
+            let last = s.room.len() - 1
+            std.slice.swap(mut s.room, i, last)
+            let _ = s.room.pop() ?? []
+            v.truncate(n)
+            return v
+        }
+    }
+    std.Vec.filled(n, 0.0)
+}
+
+fn view_at(m: ocr.model.Model, s: State, id: u64) -> view ocr.model.Tensor fails { ocr.file.Bad } {
+    if id < m.fixed.len() { return m.fixed[id] }
+    if id >= m.values { fail ocr.file.Bad.Step }
+    s.made[id - m.fixed.len()]
+}
+
+/// The step's value `i`.
+fn arg(m: ocr.model.Model, s: State, t: ocr.model.Step, i: u64) -> view ocr.model.Tensor fails { ocr.file.Bad } {
+    if i >= t.takes.len() { fail ocr.file.Bad.Step }
+    view_at(m, s, t.takes[i])?
+}
+
+fn has(t: ocr.model.Step, i: u64) -> bool { i < t.takes.len() && t.takes[i] != ocr.model.NONE }
+
+/// Room kept from one run to the next. Whoever has it wipes it when the
+/// picture is done with.
+pub struct Room { free: Vec<Vec<f32>>, aside: Vec<f32> }
+
+pub fn Room.new() -> Room { Room { free: [], aside: [] } }
+
+pub fn Room.wipe(mut r: Room) {
+    for v in mut r.free { std.mem.volatile_zero_slice(mut v) }
+    std.mem.volatile_zero_slice(mut r.aside)
+}
+
+/// The network's answer for `x`.
+pub fn run(m: ocr.model.Model, move x: ocr.model.Tensor, mut keep: Room) -> ocr.model.Tensor needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let s = State { made: [], left: m.uses.clone(), room: std.mem.replace(mut keep.free, []), aside: std.mem.replace(mut keep.aside, []) }
+    for _ in m.fixed.len()..m.values { s.made.push(none()) }
+    s.made[m.input - m.fixed.len()] = move x
+    let ok = try { all(m, mut s)?; true } catch { _ => false }
+    let out = std.mem.replace(mut s.made[m.output - m.fixed.len()], none())
+    let State { made, room, aside, .. } = move s
+    keep.free = move room
+    keep.aside = move aside
+    for t in move made { let ocr.model.Tensor { f, .. } = move t; if !f.is_empty() { keep.free.push(move f) } }
+    if !ok { std.mem.volatile_zero_slice(mut out.f); fail ocr.file.Bad.Size }
+    out
+}
+
+fn all(m: ocr.model.Model, mut s: State) needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    for t in m.steps {
+        let o = if alone(t.op) { number_by_number(m, mut s, t)? } else { work(m, mut s, t)? }
+        s.made[t.makes - m.fixed.len()] = move o
+        for v in t.takes {
+            if v == ocr.model.NONE { continue }
+            s.left[v] = s.left[v] - 1
+            if s.left[v] == 0 && v >= m.fixed.len() {
+                let gone = std.mem.replace(mut s.made[v - m.fixed.len()], none())
+                if gone.f.is_empty() { continue }
+                let ocr.model.Tensor { f, .. } = move gone
+                s.room.push(move f)
+            }
+        }
+    }
+}
+
+/// The steps that make each number from the one in its place.
+fn alone(op: ocr.model.Op) -> bool {
+    op is .Add | .Sub | .Mul | .Div | .Clip | .Relu | .Sigmoid | .HardSigmoid | .QuickGelu | .Sqrt | .Pow | .HardSwish | .SwishSix
+}
+
+/// They are worked in the room of what they take, when nothing else takes
+/// it; else on a copy.
+fn number_by_number(m: ocr.model.Model, mut s: State, t: ocr.model.Step) -> ocr.model.Tensor needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let two = t.op is .Add | .Sub | .Mul | .Div
+    let n = arg(m, s, t, 0)?.f.len()
+    // The one with all the numbers is worked on.
+    let from: u64 = if two && arg(m, s, t, 1)?.f.len() > n { 1 } else { 0 }
+    if from == 1 && !(t.op is .Add | .Mul) { fail ocr.file.Bad.Step }
+    let id = t.takes[from]
+    let out = none()
+    if id >= m.fixed.len() && s.left[id] == 1 { out = std.mem.replace(mut s.made[id - m.fixed.len()], none()) }
+    else {
+        out.f = s.take(arg(m, s, t, from)?.f.len())
+        let x = arg(m, s, t, from)?
+        let _ = std.slice.copy_from(mut out.f, x.f)
+        out.dims = x.dims.clone()
+        out.whole = x.whole
+    }
+    if out.whole { fail ocr.file.Bad.Step }
+    let (a, b) = (t.alpha, t.beta)
+    let each = ocr.steps.run_len(out.f.len())
+    match t.op {
+        .Add | .Sub | .Mul | .Div => ocr.steps.pairs(t.op, mut out, arg(m, s, t, 1 - from)?)?,
+        .Clip => {
+            let (lo, hi) = (ocr.steps.sole(arg(m, s, t, 1)?)?, ocr.steps.sole(arg(m, s, t, 2)?)?)
+            std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.clip(mut o, lo, hi) })
+        }
+        .Relu => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.relu(mut o) }),
+        .Sigmoid => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.logistic(mut o, false, 1.0) }),
+        .HardSigmoid => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.hard_sigmoid(mut o, a, b) }),
+        .QuickGelu => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.logistic(mut o, true, a) }),
+        .HardSwish => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.hard_swish(mut o, a, b) }),
+        .SwishSix => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.swish_six(mut o) }),
+        .Sqrt => std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.root(mut o) }),
+        _ => {
+            if ocr.steps.sole(arg(m, s, t, 1)?)? != 2.0 { fail ocr.file.Bad.Step }
+            std.tasks.par_for_chunks_mut(mut out.f, each, { _, mut o => ocr.steps.square(mut o) })
+        }
+    }
+    out
+}
+
+fn work(m: ocr.model.Model, mut s: State, t: ocr.model.Step) -> ocr.model.Tensor needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let out = none()
+    // The room first: what the step takes is only looked at after that.
+    let n = size(m, s, t)?
+    out.f = s.take(n)
+    let aside = std.mem.replace(mut s.aside, [])
+    let x = arg(m, s, t, 0)?
+    match t.op {
+        .Conv | .ConvTranspose => {
+            if x.whole || x.dims.len() != 4 || x.dims[0] != 1 { fail ocr.file.Bad.Size }
+            if t.op == .Conv {
+                let bias: [f32] = if has(t, 2) { arg(m, s, t, 2)?.f } else { [] }
+                ocr.conv.conv(t, x.f, x.dims, bias, mut aside, mut out.f)?
+            } else { ocr.conv.wider(t, x.f, x.dims, mut aside, mut out.f)? }
+            out.dims = conv_dims(t, x.dims)?
+        }
+        .MatMul => {
+            let y = arg(m, s, t, 1)?
+            out.dims = product(t, x, y, mut out.f)?
+        }
+        .BatchNormalization => {
+            let (a, b, c, d) = (arg(m, s, t, 1)?, arg(m, s, t, 2)?, arg(m, s, t, 3)?, arg(m, s, t, 4)?)
+            ocr.steps.normal(x, a.f, b.f, c.f, d.f, t.epsilon, mut out.f)?
+            out.dims = x.dims.clone()
+        }
+        .Softmax => { if t.axes.len() != 1 { fail ocr.file.Bad.Step }; ocr.steps.softmax(x, t.axes[0], mut out.f)?; out.dims = x.dims.clone() }
+        .ReduceMean => ocr.steps.mean(x, t.axes, mut out)?,
+        .GlobalAveragePool => ocr.steps.pool_all(x, mut out)?,
+        .AveragePool => ocr.steps.pool_two(t, x, mut out)?,
+        .Resize => ocr.steps.larger(x, arg(m, s, t, 2)?, mut out)?,
+        .Concat => { join(m, s, t, mut out)? }
+        .Slice => {
+            let (a, i, j) = slice_of(m, s, t)?
+            ocr.steps.part(x, a, i, j, mut out)?
+        }
+        .Squeeze => { if x.whole { fail ocr.file.Bad.Step }; out.dims = ocr.steps.squeezed(x.dims, t.axes)?; let _ = std.slice.copy_from(mut out.f, x.f) }
+        .Reshape => { if x.whole { fail ocr.file.Bad.Step }; out.dims = ocr.steps.reshaped(x.dims, arg(m, s, t, 1)?)?; let _ = std.slice.copy_from(mut out.f, x.f) }
+        .Transpose => ocr.steps.turned(x, t.axes, mut out)?,
+        .Shape => { out.whole = true; for d in x.dims { out.n.push(d.to_i64()) }; out.dims = [x.dims.len()] }
+        .Gather => {
+            let which = arg(m, s, t, 1)?
+            if !x.whole || x.dims.len() != 1 || !which.whole || which.dims.len() != 1 || t.axes.len() != 1 || t.axes[0] != 0 { fail ocr.file.Bad.Step }
+            for i in which.n { out.n.push(x.n[ocr.steps.axis(i, x.n.len())?]) }
+            out.whole = true
+            out.dims = [out.n.len()]
+        }
+        _ => { fail ocr.file.Bad.Step }
+    }
+    s.aside = move aside
+    out
+}
+
+fn conv_dims(t: ocr.model.Step, d: [u64]) -> Vec<u64> fails { ocr.file.Bad } {
+    let k = t.shape
+    if t.op == .ConvTranspose { return [1, k[1], 2 * d[2], 2 * d[3]] }
+    [1, k[0], conv_side(t, d, 0)?, conv_side(t, d, 1)?]
+}
+
+fn conv_side(t: ocr.model.Step, d: [u64], i: u64) -> u64 fails { ocr.file.Bad } {
+    ocr.conv.out_side(d[2 + i], t.shape[2 + i], t.strides[i].to_u64(), t.pads[i].to_u64(), t.pads[2 + i].to_u64())?
+}
+
+/// How many numbers the step makes (none for whole ones).
+fn size(m: ocr.model.Model, s: State, t: ocr.model.Step) -> u64 fails { ocr.file.Bad } {
+    let x = arg(m, s, t, 0)?
+    match t.op {
+        .Conv | .ConvTranspose => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; ocr.model.many(conv_dims(t, x.dims)?)? }
+        .MatMul => {
+            let y = arg(m, s, t, 1)?
+            let (r, q) = (x.dims.len(), y.dims.len())
+            if r < 2 || q < 2 { fail ocr.file.Bad.Size }
+            let d = x.dims.clone()
+            d[r - 2] = if t.turned { x.dims[r - 1] } else { x.dims[r - 2] }
+            d[r - 1] = y.dims[q - 1]
+            ocr.model.many(d)?
+        }
+        .GlobalAveragePool => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; x.dims[0] * x.dims[1] }
+        .AveragePool => { if x.dims.len() != 4 { fail ocr.file.Bad.Size }; x.dims[0] * x.dims[1] * (x.dims[2] / 2) * (x.dims[3] / 2) }
+        .ReduceMean => { if x.dims.is_empty() || x.dims[x.dims.len() - 1] == 0 { fail ocr.file.Bad.Size }; x.f.len() / x.dims[x.dims.len() - 1] }
+        .Resize => { let (a, b) = ocr.steps.scales(x, arg(m, s, t, 2)?)?; let n = [x.f.len(), a, b]; ocr.model.many(n)? }
+        .Concat => { let n: u64 = 0; for i in 0..t.takes.len() { n = n + arg(m, s, t, i)?.f.len() }; n }
+        .Slice => {
+            if x.whole { return 0 }
+            let (a, i, j) = slice_of(m, s, t)?
+            let (outer, inner) = ocr.steps.around(x.dims, a)
+            outer * (j - i) * inner
+        }
+        .Shape | .Gather => 0,
+        _ => x.f.len(),
+    }
+}
+
+fn slice_of(m: ocr.model.Model, s: State, t: ocr.model.Step) -> (u64, u64, u64) fails { ocr.file.Bad } {
+    let axes: Option<view ocr.model.Tensor> = if has(t, 3) { .Some(arg(m, s, t, 3)?) } else { .None }
+    let steps: Option<view ocr.model.Tensor> = if has(t, 4) { .Some(arg(m, s, t, 4)?) } else { .None }
+    ocr.steps.cut(arg(m, s, t, 0)?, arg(m, s, t, 1)?, arg(m, s, t, 2)?, axes, steps)?
+}
+
+/// The tensors one after another along an axis.
+fn join(m: ocr.model.Model, s: State, t: ocr.model.Step, mut out: ocr.model.Tensor) fails { ocr.file.Bad } {
+    let x = arg(m, s, t, 0)?
+    if t.axes.len() != 1 { fail ocr.file.Bad.Step }
+    let a = ocr.steps.axis(t.axes[0], x.dims.len())?
+    out.dims = x.dims.clone()
+    out.whole = x.whole
+    let along: u64 = 0
+    for i in 0..t.takes.len() {
+        let y = arg(m, s, t, i)?
+        if y.whole != x.whole || y.dims.len() != x.dims.len() { fail ocr.file.Bad.Size }
+        for d in 0..x.dims.len() { if d != a && y.dims[d] != x.dims[d] { fail ocr.file.Bad.Size } }
+        along = along + y.dims[a]
+    }
+    out.dims[a] = along
+    if x.whole {
+        if x.dims.len() != 1 { fail ocr.file.Bad.Step }
+        for i in 0..t.takes.len() { for v in arg(m, s, t, i)?.n { out.n.push(v) } }
+        return
+    }
+    let (outer, inner) = ocr.steps.around(x.dims, a)
+    let at: u64 = 0
+    for o in 0..outer { for i in 0..t.takes.len() {
+        let y = arg(m, s, t, i)?
+        let n = y.dims[a] * inner
+        let _ = std.slice.copy_from(mut out.f[at..at + n], y.f[o * n..(o + 1) * n])
+        at = at + n
+    } }
+}
+
+/// Matrix by matrix; both may be stacks of equally many.
+fn product(t: ocr.model.Step, x: ocr.model.Tensor, y: ocr.model.Tensor, mut o: [f32]) -> Vec<u64> needs { std.tasks.Tasks } fails { ocr.file.Bad } {
+    let (r, q) = (x.dims.len(), y.dims.len())
+    if x.whole || y.whole || r < 2 || q < 2 { fail ocr.file.Bad.Step }
+    let (n, k) = if t.turned { (x.dims[r - 1], x.dims[r - 2]) } else { (x.dims[r - 2], x.dims[r - 1]) }
+    let w = y.dims[q - 1]
+    if y.dims[q - 2] != k { fail ocr.file.Bad.Size }
+    let stack = ocr.model.many(x.dims[..r - 2])?
+    if q > 2 { if q != r { fail ocr.file.Bad.Size }; for i in 0..r - 2 { if x.dims[i] != y.dims[i] { fail ocr.file.Bad.Size } } }
+    let dims = x.dims.clone()
+    dims[r - 2] = n
+    dims[r - 1] = w
+    if n * w == 0 { return dims }
+    // One by one on as many threads as there are.
+    std.tasks.par_for_chunks_mut(mut o, n * w, { i, mut to =>
+        let b = if q > 2 { y.f[i * k * w..(i + 1) * k * w] } else { y.f.view_of() }
+        let a = x.f[i * n * k..(i + 1) * n * k]
+        if t.turned {
+            let other: Vec<f32> = std.Vec.filled(n * k, 0.0)
+            for c in 0..k { for j in 0..n { other[j * k + c] = a[c * n + j] } }
+            ocr.gemm.product(other, b, n, k, w, mut to)
+            std.mem.volatile_zero_slice(mut other)
+        } else { ocr.gemm.product(a, b, n, k, w, mut to) }
+        if t.alpha != 1.0 { for j in 0..to.len() { to[j] = to[j] * t.alpha } }
+    })
+    dims
+}
