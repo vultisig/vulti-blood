@@ -68,6 +68,11 @@ test "a lost key is said over every screen; the new one is made only when asked 
         w.settle()
         let t = seen(mut w)
         assert w.s.screen == .Locked && has(t, "AXStaticText ${app.KEY_LOST}") && has(t, "AXButton Make a new key") && w.s.h < w.s.tall
+        // The home is as high as what is left under that line, not as the window: its last line is in sight.
+        w.s.system.about.version = "9.9"
+        w.draw()
+        let v = w.frame("Version 9.9") ?? { assert false; return }
+        assert w.s.h < w.s.tall && v.y + v.h <= w.s.tall - 23.0
         let fit = app.layout.everywhere(mut w)
         if !fit.is_empty() { std.sys.Stdio.eprintln(fit) }
         assert fit.is_empty()

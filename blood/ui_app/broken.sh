@@ -89,6 +89,9 @@ an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"ag
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
 the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOTE { menu_item/k.kind != item.NOTE \&\& k.kind != item.SECRET { menu_item/~a key made on this Mac goes with its item
+a site's page asks the list for its rows' corners~app/screens/entry.blood~s/false, c, Edge { boxed: true, .*}) }$/false, c, s.edge(g.2[k].to_u64())) }/~a site with two accounts
+the gallery waits for something to wake it~app/work.blood~s/ || thumbs_due(s) || / || /~the gallery comes on by a press
+the home is as high as the window, whatever stands over it~app/screens/way_in.blood~s/^    let high = s.h$/    let high = v.vp().h/~a lost key is said over every screen
 full disk: a refused save begins again at once~app/saves.blood~s/^    if fault.is_some() { s.own_uses.seen = s.open.version }$//~a disk that refuses: a save is not
 full disk: another save begins while a Lock waits~app/work.blood~s/if d is .Lock { return s.open.there() }/let _ = d/~while a Lock waits for a save
 full disk: Lock waits for ever in its turn~app/work.blood~s/ \&\& !(todo is .Lock \&\& s.lock_late())//~a disk that does not answer
@@ -373,7 +376,7 @@ times: an unlock shows which slot it was~app/core/places.blood~s/^    app.device
 times: Get's store tells that the vault was opened~app/jobs.blood~s/^            app.places.even()$//~after any unlock
 lock: what the screen said stays~app/state.blood~s/c.forget_drawn() }/() }/~the lock screen's frame
 sleep: the Mac sleeps before the lock screen is shown~app/work.blood~s/s.all_gone(); s.heeding = true; return }/s.all_gone() }/~the Mac sleeps
-at rest: the locked device's activity is never read~app/work.blood~s/{ s.waits() || app.system.box_waits(s) ||/{ s.waits() ||/~a window at rest after an unlock
+at rest: the locked device's activity is never read~app/work.blood~s/ || app.system.box_waits(s) || / || /~a window at rest after an unlock
 accounts: a file of anybody counts~app/core/accounts.blood~s/if owner == from { return .Some(move bytes) }/if from != 0 { return .Some(move bytes) }/~a card of an account
 accounts: a card of another account's number is listed~app/core/accounts.blood~s/ || m.num("uid")? != id.to_u64()//~a card of an account
 accounts: a key that is none is shared with~app/core/accounts.blood~s/ || !app.share.is_key(key) { return .None }/ { return .None }/~a card of an account

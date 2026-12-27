@@ -141,8 +141,6 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     }) { .Ok(at) => at, .Err(back) => { ended(move back); return 0 } }
     let s = App.new(words(line[1], line[2]))
     s.dark = line[3] == "dark"
-    // A phone: no browser extension, no SSH agent, no menu bar (blood/ui_app's one switch; stage-2/1-app-mac.patch until it is there).
-    s.mac = false
     provide { app.device.Folder(folder.clone()) } { s.load() }
     std.hot.box_new<Phone>(Phone { front: Front { s: move s }, view: ui.ios.Surface.new<Msg>(4096, app.look.theme(false)), kept })
 }

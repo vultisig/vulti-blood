@@ -12,9 +12,10 @@ here=$(cd "$(dirname "$0")" && pwd) to=${1:?the folder to make}; root=$here/../.
 look=${VB_LOOK:-$root/reports/handoff/ios/red-look-1/red-palette.patch}
 mkdir -p "$to"
 if [ "$look" = none ]; then set --; else sed 's#\([ab]\)/blood/ui_app/#\1/#' "$look" > "$to/look.patch"; set -- "$to/look.patch"; fi
-# What a phone needs of blood/ui_app and is not there yet (entry.blood asks for `App.mac`): patches for the coordinating session, written against the
-# repository's root, in their order, onto the workspace's copy alone. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
-for p in "${VB_APP_PATCHES:-$root/reports/handoff/ios/stage-2}"/[0-9]*-app-*.patch; do
+# What a phone needs of blood/ui_app and is not there yet: patches for the coordinating session, written against the repository's root, in their order, onto
+# the workspace's copy alone. Of stage-2 the first three are in blood/ui_app; the fourth, the id, is not. VB_APP_PATCHES=<a folder of N-app-*.patch> for others.
+if [ -n "${VB_APP_PATCHES:-}" ]; then patches=$VB_APP_PATCHES/[0-9]*-app-*.patch; else patches=$root/reports/handoff/ios/stage-2/4-app-own-name.patch; fi
+for p in $patches; do
     [ -f "$p" ] || continue
     sed 's#\([ab]\)/blood/ui_app/#\1/#' "$p" > "$to/$(basename "$p")"; set -- "$@" "$to/$(basename "$p")"
 done
@@ -27,6 +28,7 @@ deps = "\n".join(l for l in had.splitlines() if l.strip().startswith("Dep {"))
 symbols = re.search(r"symbols: \[(.*?)\]", had, re.S).group(1)
 open(sys.argv[1], "w").write(mine.replace("@DEPS@", deps).replace("@SYMBOLS@", symbols))
 P
+cp "$here/this_os.blood" "$to/app/core/"     # whose words and steps the screens say (blood/ui_app/core/os.blood)
 cp "$here/entry.blood" "$to/app/main.blood"; rm -f "$to/app/core/real_app.blood" "$to/app/core/watched.blood"     # what only the window's loop calls
 rm -rf "$to/app/tests"     # they ask for the desktop's main.blood, and run with it
 cp "$here"/*_tests.blood "$here/phone_walk.blood" "$to/app/"
