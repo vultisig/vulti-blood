@@ -245,11 +245,12 @@ pub fn World.line(mut w: World, raw: str) -> str needs { std.sys.Fs, std.os.Libc
             if locked && r.is_empty() && w.devs[i].at_rest() && w.devs[i].w.s.sheet == .None && w.devs[i].w.s.error.is_empty() && w.devs[i].trouble().0 != DEAD && !at(step, 3).is_empty() { w.model.owed.push(Owed { password: at(step, 3), on: w.devs[i].n }) }
             r
         }
+        // Of a login that was deleted anywhere nothing is promised: of a change and a deletion the later one stays, by the clocks they were made at.
         "edit" => {
             let r = w.devs[i].act(step, "", w.net, w.dice)
             let d = w.devs[i]
             if r.is_empty() && d.at_rest() && d.w.s.sheet == .None && d.w.s.error.is_empty() && d.trouble().0 != DEAD && !d.w.s.open.stored.decoy && !d.w.s.path.is_empty() {
-                if d.w.s.path[d.w.s.path.len() - 1] is .Entry { id } { w.model.kept.push(Kept { id: id.clone(), password: at(step, 2) }) }
+                if d.w.s.path[d.w.s.path.len() - 1] is .Entry { id } { if !w.model.meant.contains(id) { w.model.kept.push(Kept { id: id.clone(), password: at(step, 2) }) } }
             }
             r
         }

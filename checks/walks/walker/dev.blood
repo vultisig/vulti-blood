@@ -397,6 +397,7 @@ pub fn Dev.facts(d: Dev) -> Vec<Fact> {
         if e.deleted { continue }
         let x = e.twin()
         x.updated_at = 0
+        x.created_at = 0
         let f = app.session.frame(x)
         out.push(Fact { id: e.id.clone(), sum: std.enc.hex_str(std.crypto.sha256(f)[..8]), at: e.updated_at, what: if e.item is .Some(it) { "${it.kind} ${flat(it.title)}" } else if e.file is .Some(_) { "file" } else { flat(e.host) }, login: if e.item.is_none() && e.file.is_none() { "${e.host}|${e.username}" } else { "" }, password: e.password.clone() })
         f.zeroize()
