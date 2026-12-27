@@ -1,0 +1,8 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet		alert	0.0	0.0	260.0	194.0
+1	AXStaticText		Delete vault	21.0	19.0	218.0	18.0
+1	AXStaticText		This is the vault's only device. Only a backup and the code and the ke	21.0	45.0	218.0	50.0
+1	AXGroup	AXHostingView		28.0	110.0	204.0	24.0
+2	AXTextField		Type DELETE	28.0	110.0	204.0	24.0
+1	AXButton		Cancel	15.0	149.0	112.0	30.0
+1	AXButton		Delete vault	133.0	149.0	112.0	30.0

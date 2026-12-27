@@ -1,0 +1,39 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	TestNet	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	60.0	63.5	13.0
+2	AXScrollArea			0.0	52.0	900.0	600.0
+3	AXGroup			98.0	72.0	704.0	51.0
+4	AXStaticText		TestNet	135.0	82.0	51.0	16.0
+4	AXStaticText		Wi-Fi	135.0	100.0	26.0	13.0
+3	AXGroup			98.0	133.0	704.0	76.0
+4	AXStaticText		Network name	108.0	143.0	88.0	16.0
+4	AXStaticText		TestNet	718.5	143.5	47.5	16.0
+4	AXButton		Copy network name	777.5	143.5	13.0	16.0
+4	AXStaticText		Password	108.0	181.5	58.5	16.0
+4	AXStaticText		••••••••••	655.0	182.0	80.5	16.0
+4	AXButton		Reveal	747.0	184.5	17.5	11.0
+4	AXButton		Copy password	777.5	182.0	13.0	16.0
+3	AXGroup			98.0	219.0	704.0	36.0
+4	AXButton		Show QR	110.0	229.0	79.5	16.0
+3	AXStaticText		Another device joins the network by scanning it with its camera.	108.0	265.0	334.5	14.0
+3	AXGroup			98.0	309.0	704.0	36.5
+4	AXStaticText		Shared	108.0	319.0	43.0	16.0
+4	AXCheckBox	AXSwitch	0	755.0	318.5	38.0	18.0
+3	AXGroup			98.0	355.5	704.0	36.5
+4	AXStaticText		Show in decoy	108.0	365.5	88.0	16.0
+4	AXCheckBox	AXSwitch	0	755.0	365.0	38.0	18.0
+3	AXStaticText		The decoy vault opens when any other vault name is typed.	108.0	402.0	311.0	14.0
+3	AXGroup			98.0	446.0	704.0	36.0
+4	AXStaticText		Added 27 Dec 2026 · Last used today 06:34	108.0	456.0	268.5	16.0
+3	AXGroup			98.0	492.0	704.0	36.0
+4	AXButton		Delete	108.0	502.0	39.5	16.0
+1	AXToolbar			0.0	0.0	900.0	52.0
+2	AXButton		Back	92.0	0.0	44.0	52.0
+2	AXButton		Edit	847.0	0.0	49.0	52.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			136.0	0.0	711.0	52.0

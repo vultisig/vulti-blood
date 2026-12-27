@@ -183,3 +183,28 @@ closed by hand, `locks`, `iphone`, `remind`, the `others` commands that open pro
   `pair.png`. Stopped after 25 s, its folders deleted. Wrong or doubtful places: `rm -f $P/x/*` stops in zsh on an
   empty folder; `isolate.sb` allows outbound to `localhost` alone, which may refuse a dial to the Mac's LAN address
   (by reading, not tested). Steps 1 to 4 need the owner (Touch ID).
+
+- **12. Reference pictures of the Swift app**: `ui/reference-mac.md` and `ui/reference/` (316 pictures, 46 MB: 79 states,
+  light and dark, default and smallest size; `manifest.tsv`, `measures.tsv`, `frames/` with every element's frame,
+  `tools/`). A test build of the Swift screens, rebuilt in scratch under `org.vulti.blood.refshots` (the earlier probe
+  build could not send keys, size the window or report frames; a few ways to open sheets were added; "software key" at
+  the top right belongs to the test build). Of the nine states wanted first, 8 are pictured; Add device is not (in the
+  test build the pairing code appears at once). Every kept picture was looked at: no password, pairing code, key
+  picture or QR code; two kinds that showed something secret were deleted before the report folder. `login-code*`
+  shows an expired one-time code of a public example key; `health*` shows a scratch path.
+  **Two assumptions are wrong: the Mac app has no side bar (one column), and its list is a grouped `Form`, not a
+  `List`.** Measures in points: window with a vault open 900 by 652, smallest 460 by 652 (locked or setup 460 by 632);
+  side inset 98 (20 at the smallest); column 704 (420); rows 51 with two lines, 36 with one, a 1-point line between;
+  section header text 16 with 30 above and 10 below, 10 between boxes without a header; toolbar 52; sheets 470 wide
+  with 20 inset (Settings 470 by 612, New Folder 470 by 245). In force: system font 13, small 11; accent and highlight
+  not set; Reduce motion, Reduce transparency, Increase contrast off; display 1728 by 1117 at 2x. The Mac went from
+  dark to light by itself during the run (automatic); the dark pictures were retaken with the look set in the app.
+  The signed app's log shows refused connections ("not one of this device's hosts") while the test build ran, also
+  after its Bonjour type was changed to `_vbtesta._tcp` (64 lines kept); who connected is not known.
+- **28. Keys in the Swift app's list**: same report, `reference/keys/` (19 pictures). Up, Down, Home, End, Page Up, Page
+  Down, Return: no row highlighted, no scroll, nothing opens; the element under focus stays the `AXWindow`. Tab never
+  reaches a row with this Mac's settings. With a row given focus as a screen reader does, it gets a blue ring
+  (`AXButton`); the movement keys, Tab and Return still do nothing; **Space opens the row**. Not known: with "Keyboard
+  navigation" switched on in System Settings (not changed).
+
+Needs the owner, new: Add device's first screen (Touch ID in the real app); entry 28 again with "Keyboard navigation" on.

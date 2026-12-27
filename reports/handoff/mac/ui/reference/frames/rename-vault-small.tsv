@@ -1,0 +1,13 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	533.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	533.0
+2	AXStaticText		Rename vault	181.2	122.2	107.5	20.5
+2	AXImage		Passwords	55.0	191.5	10.0	18.5
+2	AXTextField	AXSecureTextField	New name	77.0	191.5	306.5	19.0
+2	AXButton		Show	395.0	194.5	20.5	13.0
+2	AXImage		Passwords	55.0	265.5	10.0	18.5
+2	AXTextField	AXSecureTextField	New name again	77.0	265.5	306.5	19.0
+2	AXButton		Show	395.0	268.5	20.5	13.0
+2	AXStaticText		Do not forget the new name. It is the only way in and cannot be recove	52.0	330.8	328.0	30.0
+2	AXButton		Rename	115.0	401.0	240.0	56.0
+2	AXButton		Cancel	115.0	465.0	240.0	44.0

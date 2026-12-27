@@ -1,0 +1,30 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	536.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	536.0
+2	AXStaticText		Card	48.0	16.5	31.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	423.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXButton		Scan card	31.5	77.5	88.0	16.0
+3	AXGroup			20.0	113.5	430.0	259.5
+4	AXStaticText		Bank or issuer	30.0	123.6	86.0	16.0
+4	AXTextField		ANZ, Chase…	124.0	123.5	316.0	16.0
+4	AXStaticText		Network	30.0	160.6	51.0	16.0
+4	AXPopUpButton		—	381.0	157.0	59.0	24.0
+4	AXStaticText		Cardholder	30.0	198.9	67.5	16.0
+4	AXTextField		Name on card	105.5	199.0	334.5	16.0
+4	AXStaticText		Number	30.0	235.9	48.5	16.0
+4	AXTextField	AXSecureTextField	Card number	86.5	236.0	325.0	16.0
+4	AXButton		Reveal	421.0	238.5	17.5	11.0
+4	AXStaticText		Expiry	30.0	272.9	37.5	16.0
+4	AXTextField		MM/YY	75.5	273.0	364.5	16.0
+4	AXStaticText		CVV	30.0	309.9	27.0	16.0
+4	AXTextField	AXSecureTextField	Security code	65.0	310.0	346.5	16.0
+4	AXButton		Reveal	421.0	312.5	17.5	11.0
+4	AXStaticText		PIN	30.0	346.9	21.5	16.0
+4	AXTextField	AXSecureTextField	Optional	59.5	347.0	352.0	16.0
+4	AXButton		Reveal	421.0	349.5	17.5	11.0
+3	AXGroup			20.0	383.0	430.0	68.0
+4	AXStaticText		Notes	30.0	392.9	36.0	47.5
+4	AXTextField			74.0	393.0	366.0	48.0
+2	AXButton		Cancel	310.0	492.0	66.0	24.0
+2	AXButton		Save	384.0	492.0	66.0	24.0

@@ -1,0 +1,10 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	265.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	265.0
+2	AXStaticText		One-time code	48.0	16.5	96.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	152.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXStaticText		Setup key or otpauth:// link	30.0	77.5	163.0	16.0
+4	AXTextField			201.0	77.5	239.0	16.0
+2	AXButton		Cancel	310.0	221.0	66.0	24.0
+2	AXButton		Add	384.0	221.0	66.0	24.0

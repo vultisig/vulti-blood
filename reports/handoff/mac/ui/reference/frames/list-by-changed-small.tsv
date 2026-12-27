@@ -1,0 +1,60 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	460.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	652.0
+2	AXStaticText		software key	388.5	60.0	63.5	13.0
+2	AXMenuButton		Add	384.0	542.5	56.0	56.0
+2	AXStaticText		Opened with your key	139.5	633.0	120.2	13.0
+2	AXButton		Add device	268.0	632.5	54.0	13.0
+2	AXScrollArea			0.0	52.0	460.0	482.5
+3	AXGroup			20.0	72.0	420.0	44.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0xb5b6e45a0>	30.0	82.0	208.5	24.0
+5	AXRadioButton	AXSegment	ref vault / 1	30.0	82.0	69.5	24.0
+5	AXRadioButton	AXSegment	shared / 0	100.5	82.0	68.5	24.0
+5	AXRadioButton	AXSegment	decoy / 0	170.0	82.0	68.5	24.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0xb5b6d1080>	377.0	82.0	53.0	24.0
+5	AXRadioButton	AXSegment	Passwords / 1	377.0	82.0	26.5	24.0
+5	AXRadioButton	AXSegment	Files / 0	404.5	82.0	25.5	24.0
+3	AXGroup			20.0	126.0	420.0	86.0
+4	AXStaticText		No backup yet. Your keys don't hold your passwords; a backup does.	28.5	136.0	365.0	32.0
+4	AXButton		Back up	30.0	178.0	73.0	24.0
+4	AXButton		Not now	119.0	178.0	74.5	24.0
+3	AXGroup			20.0	222.0	420.0	36.0
+4	AXButton		Password health, 5	20.0	222.0	420.0	36.0
+3	AXStaticText		Recent	30.0	288.0	68.5	16.0
+3	AXGroup			20.0	314.0	420.0	259.0
+4	AXButton		Test API, Recent, Secret key	20.0	314.0	420.0	51.0
+4	AXButton		Ada Passport, Recent, ID	20.0	366.0	420.0	51.0
+4	AXButton		TestNet, Recent, Wi-Fi	20.0	418.0	420.0	51.0
+4	AXButton		Test Bank Visa •• 1111, Recent, Card	20.0	470.0	420.0	51.0
+4	AXButton		ivykeys.example, Recent, ada@example.com, Passkey	20.0	522.0	420.0	51.0
+3	AXHeading		All	30.0	603.0	16.5	16.0
+3	AXGroup			20.0	629.0	420.0	623.0
+4	AXButton		aldergrove-bank.example, ada.example	20.0	629.0	420.0	51.0
+4	AXButton		briargames.example, ada_plays	20.0	681.0	420.0	51.0
+4	AXButton		cedarclub.example, ada	20.0	733.0	420.0	51.0
+4	AXButton		fernmail.example, ada@example.com	20.0	785.0	420.0	51.0
+4	AXButton		harbour.example, ada.l	20.0	837.0	420.0	51.0
+4	AXButton		harbour.example, ada.l	20.0	889.0	420.0	51.0
+4	AXButton		larktravel.example, ada@example.com	20.0	941.0	420.0	51.0
+4	AXButton		mossvideo.example, ada	20.0	993.0	420.0	51.0
+4	AXButton		oakshop.example, ada@example.com	20.0	1045.0	420.0	51.0
+4	AXButton		pineforum.example, ada	20.0	1097.0	420.0	51.0
+4	AXButton		reedmusic.example, ada	20.0	1149.0	420.0	51.0
+4	AXButton		willownews.example, ada.reader	20.0	1201.0	420.0	51.0
+3	AXScrollBar		0	442.0	51.0	19.0	568.5
+4	AXValueIndicator		0	451.0	55.0	6.0	263.0
+4	AXButton	AXIncrementArrow		443.0	52.0	0.0	0.0
+4	AXButton	AXDecrementArrow		443.0	52.0	0.0	0.0
+4	AXButton	AXIncrementPage		451.0	318.5	6.0	297.0
+4	AXButton	AXDecrementPage		451.0	55.0	6.0	0.0
+1	AXToolbar			0.0	0.0	460.0	52.0
+2	AXButton		Lock	92.0	0.0	78.0	52.0
+2	AXGroup			411.0	0.0	45.0	52.0
+3	AXButton	AXSearchField	Search	414.5	7.0	38.5	38.0
+2	AXPopUpButton		more toolbar items	370.0	7.0	38.0	38.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			170.0	0.0	160.0	52.0

@@ -1,0 +1,15 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	40.0	63.5	13.0
+2	AXStaticText		Back up your vault	376.8	268.8	146.5	20.5
+2	AXStaticText		Your keys open the vault but hold none of it. If this device is lost, 	34.2	295.2	831.5	30.0
+2	AXButton		Back up automatically…	330.0	353.5	240.0	56.0
+2	AXButton		Save encrypted backup…	330.0	417.5	240.0	44.0
+2	AXButton		Not now	330.0	469.5	240.0	44.0
+1	AXButton	AXCloseButton		8.0	8.0	16.0	16.0
+1	AXButton	AXZoomButton		54.0	8.0	16.0	16.0
+2	AXGroup			55.0	9.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		31.0	8.0	16.0	16.0
+1	?			82.0	8.0	75.0	16.0

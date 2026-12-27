@@ -1,0 +1,89 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+nav	settings
+sleep	0.9
+activate
+shot	settings
+frames	settings
+win
+scroll	0.5
+activate
+shot	settings-middle
+frames	settings-middle
+win
+scroll	bottom
+activate
+shot	settings-bottom
+frames	settings-bottom
+win
+scroll	top
+press	Sharing
+sleep	0.8
+activate
+shot	sharing
+frames	sharing
+win
+press	Logins
+sleep	0.8
+activate
+shot	sharing-logins
+frames	sharing-logins
+win
+press	Back
+sleep	0.6
+press	Back
+sleep	0.6
+press	Activity
+sleep	0.8
+activate
+shot	activity
+frames	activity
+win
+press	Back
+sleep	0.6
+press	Backup and export
+sleep	0.8
+activate
+shot	backup-export
+frames	backup-export
+win
+press	Export passwords as CSV
+sleep	0.8
+activate
+shot	export-csv-ask
+frames	export-csv-ask
+win
+press	Cancel
+sleep	0.5
+press	Back
+sleep	0.6
+press	Delete vault
+sleep	0.8
+activate
+shot	delete-vault-ask
+frames	delete-vault-ask
+win
+press	Cancel
+sleep	0.6
+press	Edit
+sleep	0.8
+activate
+shot	rename-vault
+frames	rename-vault
+win
+press	Cancel
+sleep	0.6
+end

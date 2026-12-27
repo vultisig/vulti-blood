@@ -1,0 +1,81 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+sleep	0.5
+SIZE
+activate
+shot	home-no-vault
+frames	home-no-vault
+press	Add vault
+wait	nametrue	3
+sleep	0.5
+SIZE
+activate
+shot	add-vault-setup
+frames	add-vault-setup
+press	This computer, a picture key
+sleep	0.5
+SIZE
+activate
+shot	add-vault-name
+frames	add-vault-name
+type	Vault name	ref vault
+type	Vault name again	ref vault
+press	Create vault
+wait	emergencyformtrue	20
+sleep	0.5
+SIZE
+activate
+shot	emergency-form
+frames	emergency-form
+type	Passphrase	test phrase nine lamps
+type	Repeat passphrase	test phrase nine lamps
+press	Make code
+wait	emergencykey	20
+sleep	0.4
+savekey	SCRATCH/mac3/e12/x/code-NAME.png
+press	Next
+wait	emergencypicture	10
+sleep	1.5
+SIZE
+activate
+shot	picture-gallery
+frames	picture-gallery
+press	picture 3
+waitpicture	30
+sleep	0.4
+savekey	SCRATCH/mac3/e12/x/picture-NAME.png
+press	Check both
+wait	checkkey	5
+sleep	0.5
+SIZE
+activate
+shot	check-key
+frames	check-key
+drop	SCRATCH/mac3/e12/x/code-NAME.png
+sleep	0.6
+type	Passphrase	test phrase nine lamps
+press	Check
+sleep	1
+drop	SCRATCH/mac3/e12/x/picture-NAME.png
+wait	keepbackup	20
+sleep	0.5
+SIZE
+activate
+shot	keep-backup
+frames	keep-backup
+press	Not now
+wait	seconddevice	3
+sleep	0.5
+SIZE
+activate
+shot	second-device
+frames	second-device
+press	Not now
+wait	unlocked	3
+sleep	1
+SIZE
+activate
+shot	list-empty
+frames	list-empty
+win
+end

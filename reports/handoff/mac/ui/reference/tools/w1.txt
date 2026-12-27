@@ -1,0 +1,191 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+activate
+shot	list
+frames	list
+win
+scroll	bottom
+activate
+shot	list-scrolled
+frames	list-scrolled
+win
+scroll	top
+nav	sort:label
+sleep	0.5
+activate
+shot	list-by-label
+frames	list-by-label
+win
+nav	sort:recent
+sleep	0.5
+activate
+shot	list-by-changed
+frames	list-by-changed
+win
+nav	sort:name
+nav	query:lark
+sleep	0.6
+activate
+shot	list-search
+frames	list-search
+win
+nav	query:zzz
+sleep	0.5
+activate
+shot	list-search-none
+frames	list-search-none
+win
+nav	query:
+sleep	0.4
+press	shared
+sleep	0.6
+activate
+shot	list-shared
+frames	list-shared
+win
+press	decoy
+sleep	0.6
+activate
+shot	list-decoy
+frames	list-decoy
+win
+press	ref vault
+sleep	0.5
+openentry	fernmail.example
+sleep	0.6
+activate
+shot	login
+frames	login
+win
+scroll	bottom
+activate
+shot	login-scrolled
+frames	login-scrolled
+win
+nav	back
+sleep	0.4
+openentry	oakshop.example
+sleep	0.6
+activate
+shot	login-health-reused
+frames	login-health-reused
+win
+nav	back
+sleep	0.4
+openentry	cedarclub.example
+sleep	0.6
+activate
+shot	login-health-weak
+frames	login-health-weak
+win
+nav	back
+sleep	0.4
+openentry	willownews.example
+sleep	0.6
+activate
+shot	login-health-old
+frames	login-health-old
+win
+nav	back
+sleep	0.4
+openentry	larktravel.example
+sleep	0.6
+activate
+shot	login-code
+frames	login-code
+win
+nav	back
+sleep	0.4
+openentry	ivykeys.example
+sleep	0.6
+activate
+shot	login-passkey
+frames	login-passkey
+win
+nav	back
+sleep	0.4
+openentry	hazelclosed.example
+sleep	0.6
+activate
+shot	login-retired
+frames	login-retired
+win
+nav	back
+sleep	0.4
+press	harbour.example
+sleep	0.8
+activate
+shot	site-accounts
+frames	site-accounts
+win
+nav	back
+sleep	0.4
+press	Test Bank
+sleep	0.8
+activate
+shot	card
+frames	card
+win
+nav	back
+sleep	0.4
+press	TestNet
+sleep	0.8
+activate
+shot	wifi
+frames	wifi
+win
+nav	back
+sleep	0.4
+press	Passport
+sleep	0.8
+activate
+shot	id
+frames	id
+win
+nav	back
+sleep	0.4
+press	Test API
+sleep	0.8
+activate
+shot	secret
+frames	secret
+win
+nav	back
+sleep	0.4
+openentry	fernmail.example
+sleep	0.6
+press	Edit
+sleep	0.8
+activate
+shot	login-edit
+frames	login-edit
+win
+scroll	bottom
+activate
+shot	login-edit-scrolled
+frames	login-edit-scrolled
+win
+press	Cancel
+sleep	0.5
+press	Delete
+sleep	0.7
+activate
+shot	login-delete-ask
+frames	login-delete-ask
+win
+press	Cancel
+sleep	0.4
+end

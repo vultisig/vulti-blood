@@ -1,0 +1,45 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Password health	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	60.0	63.5	13.0
+2	AXScrollArea			0.0	52.0	900.0	600.0
+3	AXHeading		Reused and weak passwords	108.0	72.0	181.5	16.0
+3	AXGroup			98.0	98.0	704.0	110.0
+4	AXButton		Reused, 3 logins · 1 password	98.0	98.0	704.0	36.0
+4	AXButton		Weak, 2 logins	98.0	135.0	704.0	36.0
+4	AXStaticText		To change	108.0	182.0	63.0	16.0
+4	AXStaticText		5 of 12 logins	711.0	182.0	81.0	16.0
+3	AXStaticText		Click Reused or Weak to see those logins.	108.0	218.0	219.5	14.0
+3	AXHeading		Estimated time to change	108.0	262.0	161.0	16.0
+3	AXGroup			98.0	288.0	704.0	73.0
+4	AXStaticText		By hand	108.0	298.0	49.5	16.0
+4	AXStaticText		About 20 minutes	684.5	298.0	107.5	16.0
+4	AXStaticText		With an agent	108.0	335.0	84.5	16.0
+4	AXStaticText		About 10 minutes, mostly unattended	565.5	335.0	226.5	16.0
+3	AXHeading		Let an agent change them	108.0	391.0	163.5	16.0
+3	AXGroup			98.0	417.0	704.0	356.0
+4	AXStaticText		Agent	108.0	427.0	36.0	16.0
+4	AXRadioGroup		<NSAccessibilitySegment: 0xbb5224b70>	282.0	423.0	510.0	24.0
+5	AXRadioButton	AXSegment	Claude Code / 1	282.0	423.0	127.5	24.0
+5	AXRadioButton	AXSegment	Codex / 0	410.5	423.0	126.5	24.0
+5	AXRadioButton	AXSegment	Other / 0	538.0	423.0	126.5	24.0
+5	AXRadioButton	AXSegment	Grok bot / remote / 0	665.5	423.0	126.5	24.0
+4	AXStaticText		Copy this to your agent. It installs Vulti's MCP server, then changes 	113.0	468.0	465.0	16.0
+4	AXStaticText		Install Vulti's MCP server, then change my weak and reused passwords. 	120.0	517.0	640.5	165.0
+4	AXButton		Copy prompt	663.0	702.0	129.0	24.0
+4	AXStaticText		Keep Vulti unlocked. When Vulti asks which logins the agent may change	112.0	747.0	597.5	16.0
+3	AXStaticText		For an agent on this Mac. Chat websites (chatgpt.com, grok.com, Kimi, 	108.0	783.0	678.5	42.0
+3	AXScrollBar		0	882.0	51.0	19.0	584.5
+4	AXValueIndicator		0	891.0	55.0	6.0	444.5
+4	AXButton	AXIncrementArrow		883.0	52.0	0.0	0.0
+4	AXButton	AXDecrementArrow		883.0	52.0	0.0	0.0
+4	AXButton	AXIncrementPage		891.0	500.0	6.0	131.5
+4	AXButton	AXDecrementPage		891.0	55.0	6.0	0.0
+1	AXToolbar			0.0	0.0	900.0	52.0
+2	AXButton		Back	92.0	0.0	44.0	52.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			136.0	0.0	760.0	52.0

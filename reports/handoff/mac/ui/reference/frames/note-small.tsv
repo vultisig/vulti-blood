@@ -1,0 +1,30 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Meeting notes	0.0	0.0	460.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	652.0
+2	AXStaticText		software key	388.5	60.0	63.5	13.0
+2	AXScrollArea			16.0	58.0	428.0	34.0
+3	AXButton		Heading	16.0	58.0	40.0	34.0
+3	AXButton		Bold	58.0	58.0	40.0	34.0
+3	AXButton		Italic	100.0	58.0	40.0	34.0
+3	AXButton		Strikethrough	142.0	58.0	40.0	34.0
+3	AXButton		Checklist	184.0	58.0	40.0	34.0
+3	AXButton		Bulleted list	226.0	58.0	40.0	34.0
+3	AXButton		Numbered list	268.0	58.0	40.0	34.0
+3	AXButton		Quote	310.0	58.0	40.0	34.0
+3	AXButton		Code	352.0	58.0	40.0	34.0
+3	AXButton		Link	394.0	58.0	40.0	34.0
+3	AXButton		Table	436.0	58.0	40.0	34.0
+3	AXButton		Picture	478.0	58.0	40.0	34.0
+2	AXScrollArea			0.0	98.0	460.0	554.0
+3	AXTextArea		Meeting notes bring the lamp	0.0	97.8	460.0	538.0
+3	AXScrollBar		0	442.0	97.0	19.0	538.5
+1	AXToolbar			0.0	0.0	460.0	52.0
+2	AXButton		Back	92.0	0.0	44.0	52.0
+2	AXGroup			412.0	0.0	44.0	52.0
+3	AXMenuButton		More	415.0	7.0	38.0	38.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			136.0	0.0	276.0	52.0

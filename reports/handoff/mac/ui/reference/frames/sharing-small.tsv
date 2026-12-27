@@ -1,0 +1,42 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	612.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	612.0
+2	AXButton		Back	10.0	9.8	30.0	30.0
+2	AXStaticText		Sharing	48.0	16.5	50.5	16.0
+2	AXScrollArea			0.0	47.5	470.0	564.5
+3	AXGroup			20.0	67.5	430.0	44.0
+4	AXButton		Show share code	30.0	77.5	128.0	24.0
+3	AXHeading		Shared with	30.0	141.5	75.5	16.0
+3	AXGroup			20.0	167.5	430.0	36.0
+4	AXStaticText		Not shared with anyone yet	30.0	177.5	165.5	16.0
+3	AXHeading		Other accounts on this computer	30.0	233.5	208.0	16.0
+3	AXGroup			20.0	259.5	430.0	36.0
+4	AXStaticText		No other account on this device has opened Vulti	30.0	269.5	297.5	16.0
+3	AXHeading		What they get	30.0	325.5	89.0	16.0
+3	AXGroup			20.0	351.5	430.0	452.5
+4	AXStaticText		Everything	30.0	361.5	64.5	16.0
+4	AXCheckBox	AXSwitch	0	403.0	361.0	38.0	18.0
+4	AXButton		Logins, 0 of 12 shared	20.0	389.0	386.0	51.0
+4	AXCheckBox	AXToggle	Logins / 0	404.0	406.5	36.0	16.0
+4	AXButton		Notes, 0 of 2 shared	20.0	441.0	386.0	51.0
+4	AXCheckBox	AXToggle	Notes / 0	404.0	458.5	36.0	16.0
+4	AXButton		Cards, 0 of 1 shared	20.0	493.0	386.0	51.0
+4	AXCheckBox	AXToggle	Cards / 0	404.0	510.5	36.0	16.0
+4	AXButton		IDs, 0 of 1 shared	20.0	545.0	386.0	51.0
+4	AXCheckBox	AXToggle	IDs / 0	404.0	562.5	36.0	16.0
+4	AXButton		Wi-Fi, 0 of 1 shared	20.0	597.0	386.0	51.0
+4	AXCheckBox	AXToggle	Wi-Fi / 0	404.0	614.5	36.0	16.0
+4	AXButton		Secret keys, 0 of 1 shared	20.0	649.0	386.0	51.0
+4	AXCheckBox	AXToggle	Secret keys / 0	404.0	666.5	36.0	16.0
+4	AXButton		SSH keys, None yet	20.0	701.0	386.0	51.0
+4	AXCheckBox	AXToggle	SSH keys / 0	404.0	718.5	36.0	16.0
+4	AXButton		Files, 0 of 2 shared	20.0	753.0	386.0	51.0
+4	AXCheckBox	AXToggle	Files / 0	404.0	770.5	36.0	16.0
+3	AXStaticText		Cards go without their CVV and PIN, and SSH keys without the private k	30.0	814.0	394.0	28.0
+3	AXStaticText		They can look up, update and add to logins and notes, and only look at	30.0	848.0	394.0	28.0
+3	AXScrollBar		0	452.0	46.5	19.0	549.0
+4	AXValueIndicator		0	461.0	50.5	6.0	369.5
+4	AXButton	AXIncrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXDecrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXIncrementPage		461.0	420.5	6.0	171.0
+4	AXButton	AXDecrementPage		461.0	50.5	6.0	0.0

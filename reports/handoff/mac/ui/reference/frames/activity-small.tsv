@@ -1,0 +1,9 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	480.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	480.0
+2	AXButton		Back	10.0	9.8	30.0	30.0
+2	AXStaticText		Activity	48.0	16.5	50.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	432.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXStaticText		Nothing yet	30.0	77.5	70.5	16.0
+3	AXStaticText		The last 100 events. Something you did not do here may mean someone el	30.0	113.5	405.0	28.0

@@ -1,0 +1,16 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	460.0	632.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	632.0
+2	AXStaticText		software key	388.5	40.0	63.5	13.0
+2	AXScrollArea			0.0	32.0	460.0	600.0
+3	AXStaticText		Choose your setup	155.2	142.2	149.5	20.5
+3	AXButton		This computer, a picture key and a QR code. Use the code or the key ea	30.0	187.0	400.0	81.0
+3	AXButton		This computer, a phone and an emergency key. Plus an emergency key, if	30.0	280.0	400.0	81.0
+3	AXButton		This computer and two phones. Recommended. Any two of them open the va	30.0	373.0	400.0	81.0
+3	AXButton		Cancel	110.0	478.0	240.0	44.0
+1	AXButton	AXCloseButton		8.0	8.0	16.0	16.0
+1	AXButton	AXZoomButton		54.0	8.0	16.0	16.0
+2	AXGroup			55.0	9.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		31.0	8.0	16.0	16.0
+1	?			82.0	8.0	75.0	16.0

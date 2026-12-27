@@ -1,0 +1,41 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	60.0	63.5	13.0
+2	AXMenuButton		Add	824.0	542.5	56.0	56.0
+2	AXStaticText		Opened with your key	359.5	633.0	120.2	13.0
+2	AXButton		Add device	488.0	632.5	54.0	13.0
+2	AXScrollArea			0.0	52.0	900.0	482.5
+3	AXGroup			98.0	72.0	704.0	89.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0x984cccb40>	108.0	86.0	208.5	24.0
+5	AXRadioButton	AXSegment	ref vault / 0	108.0	86.0	69.5	24.0
+5	AXRadioButton	AXSegment	shared / 0	178.5	86.0	68.5	24.0
+5	AXRadioButton	AXSegment	decoy / 1	248.0	86.0	68.5	24.0
+4	AXButton		Help: The decoy vault	322.5	82.0	32.0	32.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0x985965920>	739.0	86.0	53.0	24.0
+5	AXRadioButton	AXSegment	Passwords / 1	739.0	86.0	26.5	24.0
+5	AXRadioButton	AXSegment	Files / 0	766.5	86.0	25.5	24.0
+4	AXStaticText		Hold Get while locked to find only what the decoy shows.	108.0	136.5	275.5	13.0
+3	AXGroup			98.0	171.0	704.0	70.0
+4	AXStaticText		No backup yet. Your keys don't hold your passwords; a backup does.	106.5	181.0	446.5	16.0
+4	AXButton		Back up	108.0	207.0	73.0	24.0
+4	AXButton		Not now	197.0	207.0	74.5	24.0
+3	AXGroup			98.0	251.0	704.0	51.0
+4	AXButton		hazelclosed.example, ada, retired 17 Nov 2026, In decoy	98.0	251.0	704.0	51.0
+1	AXToolbar			0.0	0.0	900.0	52.0
+2	AXButton		Lock	92.0	0.0	78.0	52.0
+2	AXGroup			395.0	0.0	44.0	52.0
+3	AXMenuButton		Sort	400.0	7.0	41.5	38.0
+2	AXGroup			439.0	0.0	37.0	52.0
+3	AXMenuButton		Show / Filter	438.5	7.0	38.0	38.0
+2	AXButton		Inbox	476.0	0.0	61.0	52.0
+2	AXButton		Settings	537.0	0.0	42.0	52.0
+2	AXGroup			587.0	0.0	309.0	52.0
+3	AXTextField	AXSearchField	Search	590.0	7.0	303.0	38.0
+4	?			601.0	22.0	16.0	9.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			170.0	0.0	225.0	52.0

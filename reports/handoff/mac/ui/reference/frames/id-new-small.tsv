@@ -1,0 +1,27 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	535.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	535.0
+2	AXStaticText		ID	48.0	16.5	14.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	422.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXButton		Scan ID	31.5	77.5	74.0	16.0
+3	AXGroup			20.0	113.5	430.0	258.0
+4	AXStaticText		Kind	30.0	123.5	27.5	16.0
+4	AXTextField		Passport, driver's licence…	65.5	123.5	374.5	16.0
+4	AXStaticText		Name	30.0	160.5	35.5	16.0
+4	AXTextField		Full name	73.5	160.5	366.5	16.0
+4	AXStaticText		Date of birth	30.0	197.5	76.5	16.0
+4	AXButton		Add date of birth	385.0	197.5	55.0	16.0
+4	AXStaticText		Number	30.0	234.5	48.5	16.0
+4	AXTextField		Document number	86.5	234.5	353.5	16.0
+4	AXStaticText		Issuer or country	30.0	271.5	102.5	16.0
+4	AXTextField		Issuer or country	140.5	271.5	299.5	16.0
+4	AXStaticText		Issued	30.0	308.5	40.0	16.0
+4	AXButton		Add issued	385.0	308.5	55.0	16.0
+4	AXStaticText		Expires	30.0	345.5	44.5	16.0
+4	AXButton		Add expires	385.0	345.5	55.0	16.0
+3	AXGroup			20.0	381.5	430.0	68.0
+4	AXStaticText		Notes	30.0	391.5	36.0	47.5
+4	AXTextField			74.0	391.5	366.0	48.0
+2	AXButton		Cancel	310.0	491.0	66.0	24.0
+2	AXButton		Save	384.0	491.0	66.0	24.0

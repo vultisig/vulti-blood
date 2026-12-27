@@ -1,0 +1,100 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+sleep	0.8
+seed
+waitquick	10
+sleep	0.8
+nav	item:card
+sleep	0.7
+type	#0	Test Bank
+type	#1	Ada Example
+type	#2	4111111111111111
+type	#3	12/30
+type	#4	123
+press	Save
+sleep	0.9
+nav	back
+sleep	0.4
+nav	item:wifi
+sleep	0.7
+type	#0	TestNet
+type	#1	wifi test 123
+press	Save
+sleep	0.9
+nav	back
+sleep	0.4
+nav	item:identity
+sleep	0.7
+type	#0	Passport
+type	#1	Ada Example
+type	#2	X1234567
+press	Save
+sleep	0.9
+nav	back
+sleep	0.4
+nav	item:secret
+sleep	0.7
+press	API key
+sleep	0.5
+type	#0	Test API
+type	#2	sk-test-0123456789
+tree
+press	Save
+sleep	0.9
+nav	back
+sleep	0.4
+press	Files
+sleep	0.5
+nav	newfolder
+sleep	0.6
+type	#0	Papers
+press	Create
+sleep	0.6
+nav	newfolder
+sleep	0.6
+type	#0	Travel
+press	Create
+sleep	0.6
+nav	newnote
+sleep	0.8
+note	Shopping list\nmilk and eggs\nlamp oil
+sleep	0.5
+nav	back
+sleep	1
+files	SCRATCH/mac3/e12/x/Receipt.txt
+press	Save
+sleep	1
+nav	back
+sleep	0.4
+press	Papers
+sleep	0.6
+files	SCRATCH/mac3/e12/x/Contract.pdf
+press	Save
+sleep	1
+nav	back
+sleep	0.4
+nav	newnote
+sleep	0.8
+note	Meeting notes\nbring the lamp
+sleep	0.5
+nav	back
+sleep	1
+tree
+press	Back to
+sleep	0.5
+tree
+press	Passwords
+sleep	0.5
+rows
+tree
+state
+end

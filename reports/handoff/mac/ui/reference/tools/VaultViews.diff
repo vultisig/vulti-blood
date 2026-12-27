@@ -1,0 +1,5 @@
+529a530,533
+>                 if nav == "importcodes" { model.codeImport = nil; importingCodes = true }
+>                 if nav == "howtoimport" { help = .importing }
+>                 if nav.hasPrefix("renamefolder:") { naming = .rename(String(nav.dropFirst(13))) }
+>                 if nav.hasPrefix("deletefolder:") { deletingFolder = String(nav.dropFirst(13)) }

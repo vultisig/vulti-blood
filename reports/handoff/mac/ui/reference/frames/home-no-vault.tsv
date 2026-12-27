@@ -1,0 +1,17 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	40.0	63.5	13.0
+2	AXStaticText		VULTI	404.0	150.0	92.5	31.0
+2	AXStaticText		A private vault for passwords, files and 2FA codes	302.5	200.0	261.5	14.0
+2	AXButton		Help: How Vulti works	566.0	191.0	32.0	32.0
+2	AXButton		Scan	390.0	456.0	120.0	44.0
+2	AXButton		Add vault	330.0	512.0	240.0	56.0
+2	AXButton		Help: Unlocking	434.0	580.0	32.0	32.0
+2	AXStaticText		Version 1.0 (1)	434.8	633.0	30.5	13.0
+1	AXButton	AXCloseButton		8.0	8.0	16.0	16.0
+1	AXButton	AXZoomButton		54.0	8.0	16.0	16.0
+2	AXGroup			55.0	9.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		31.0	8.0	16.0	16.0
+1	?			82.0	8.0	75.0	16.0

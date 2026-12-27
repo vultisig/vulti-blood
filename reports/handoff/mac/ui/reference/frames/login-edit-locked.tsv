@@ -1,0 +1,19 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	356.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	356.0
+2	AXStaticText		Edit	48.0	16.5	25.5	16.0
+2	AXScrollArea			0.0	47.5	470.0	243.5
+3	AXGroup			20.0	67.5	430.0	179.0
+4	AXStaticText		Site	30.0	77.5	23.5	16.0
+4	AXStaticText		oakshop.example	334.5	77.5	105.5	16.0
+4	AXStaticText		Username	30.0	114.5	62.0	16.0
+4	AXTextField		ada@example.com	100.0	114.5	340.0	16.0
+4	AXStaticText		Password	30.0	151.5	58.5	16.0
+4	AXTextField	AXSecureTextField		96.5	151.5	290.5	16.0
+4	AXButton		Reveal	396.5	154.0	17.5	11.0
+4	AXButton		Generate password	425.0	153.0	13.0	13.0
+4	AXStaticText		Notes	30.0	188.5	36.0	47.5
+4	AXTextField			74.0	188.5	366.0	48.0
+3	AXStaticText		Approve at next unlock.	30.0	256.5	124.0	14.0
+2	AXButton		Cancel	310.0	312.0	66.0	24.0
+2	AXButton		Save	384.0	312.0	66.0	24.0

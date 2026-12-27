@@ -1,0 +1,38 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Ada Passport	0.0	0.0	460.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	652.0
+2	AXStaticText		software key	388.5	60.0	63.5	13.0
+2	AXScrollArea			0.0	52.0	460.0	600.0
+3	AXGroup			20.0	72.0	420.0	51.0
+4	AXStaticText		Ada Passport	58.0	82.0	86.5	16.0
+4	AXStaticText		ID	58.0	100.0	10.5	13.0
+3	AXGroup			20.0	133.0	420.0	114.5
+4	AXStaticText		Kind	30.0	143.0	27.5	16.0
+4	AXStaticText		Passport	350.5	143.5	53.5	16.0
+4	AXButton		Copy kind	415.5	143.5	13.0	16.0
+4	AXStaticText		Name	30.0	181.5	35.5	16.0
+4	AXStaticText		Ada Example	325.5	182.0	78.5	16.0
+4	AXButton		Copy name	415.5	182.0	13.0	16.0
+4	AXStaticText		Number	30.0	220.0	48.5	16.0
+4	AXStaticText		X1234567	341.5	220.5	62.5	16.0
+4	AXButton		Copy number	415.5	220.5	13.0	16.0
+3	AXGroup			20.0	257.5	420.0	36.5
+4	AXStaticText		Shared	30.0	267.5	43.0	16.0
+4	AXCheckBox	AXSwitch	0	393.0	267.0	38.0	18.0
+3	AXGroup			20.0	304.0	420.0	36.5
+4	AXStaticText		Show in decoy	30.0	314.0	88.0	16.0
+4	AXCheckBox	AXSwitch	0	393.0	313.5	38.0	18.0
+3	AXStaticText		The decoy vault opens when any other vault name is typed.	30.0	350.5	311.0	14.0
+3	AXGroup			20.0	394.5	420.0	36.0
+4	AXStaticText		Added 27 Dec 2026 · Last used today 06:34	30.0	404.5	268.5	16.0
+3	AXGroup			20.0	440.5	420.0	36.0
+4	AXButton		Delete	30.0	450.5	39.5	16.0
+1	AXToolbar			0.0	0.0	460.0	52.0
+2	AXButton		Back	92.0	0.0	44.0	52.0
+2	AXButton		Edit	407.0	0.0	49.0	52.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			136.0	0.0	271.0	52.0

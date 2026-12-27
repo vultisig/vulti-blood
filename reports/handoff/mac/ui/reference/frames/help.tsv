@@ -1,0 +1,14 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	400.0	560.0
+1	AXGroup	AXHostingView		0.0	0.0	400.0	560.0
+2	AXScrollArea			0.0	0.0	400.0	472.0
+3	AXStaticText		Your vault	160.2	24.0	79.5	20.5
+3	AXStaticText		Changes sync with your other device while both are open.	20.0	62.5	360.0	191.8
+3	AXStaticText		Logins added while locked join the vault here.	20.0	272.5	360.0	191.5
+3	AXScrollBar		0	382.0	16.5	19.0	456.5
+4	AXValueIndicator		0	391.0	20.5	6.0	441.0
+4	AXButton	AXIncrementArrow		383.0	17.5	0.0	0.0
+4	AXButton	AXDecrementArrow		383.0	17.5	0.0	0.0
+4	AXButton	AXIncrementPage		391.0	462.0	6.0	7.0
+4	AXButton	AXDecrementPage		391.0	20.5	6.0	0.0
+2	AXButton		Got it	80.0	488.0	240.0	56.0

@@ -1,0 +1,317 @@
+state	look	size	how reached	window in points	pixels per point	file	bytes
+list	light	default	opened with the picture key; sort Name	900x652	2	list-light.png	302937
+list	light	small	opened with the picture key; sort Name	460x652	2	list-light-small.png	231507
+list	dark	default	opened with the picture key; sort Name	900x652	2	list-dark.png	222646
+list	dark	small	opened with the picture key; sort Name	460x652	2	list-dark-small.png	176090
+list-scrolled	light	default	list, scrolled to the end	900x652	2	list-scrolled-light.png	265742
+list-scrolled	light	small	list, scrolled to the end	460x652	2	list-scrolled-light-small.png	195437
+list-scrolled	dark	default	list, scrolled to the end	900x652	2	list-scrolled-dark.png	192944
+list-scrolled	dark	small	list, scrolled to the end	460x652	2	list-scrolled-dark-small.png	150468
+list-by-label	light	default	sort Label	900x652	2	list-by-label-light.png	243493
+list-by-label	light	small	sort Label	460x652	2	list-by-label-light-small.png	197918
+list-by-label	dark	default	sort Label	900x652	2	list-by-label-dark.png	215485
+list-by-label	dark	small	sort Label	460x652	2	list-by-label-dark-small.png	167515
+list-by-changed	light	default	sort Last changed	900x652	2	list-by-changed-light.png	246084
+list-by-changed	light	small	sort Last changed	460x652	2	list-by-changed-light-small.png	200180
+list-by-changed	dark	default	sort Last changed	900x652	2	list-by-changed-dark.png	216352
+list-by-changed	dark	small	sort Last changed	460x652	2	list-by-changed-dark-small.png	173594
+list-search	light	default	search "lark"	900x652	2	list-search-light.png	199526
+list-search	light	small	search "lark"	460x652	2	list-search-light-small.png	159630
+list-search	dark	default	search "lark"	900x652	2	list-search-dark.png	177155
+list-search	dark	small	search "lark"	460x652	2	list-search-dark-small.png	145287
+list-search-none	light	default	search "zzz"	900x652	2	list-search-none-light.png	183410
+list-search-none	light	small	search "zzz"	460x652	2	list-search-none-light-small.png	144996
+list-search-none	dark	default	search "zzz"	900x652	2	list-search-none-dark.png	162205
+list-search-none	dark	small	search "zzz"	460x652	2	list-search-none-dark-small.png	130865
+list-shared	light	default	pill shared	900x652	2	list-shared-light.png	198711
+list-shared	light	small	pill shared	460x652	2	list-shared-light-small.png	158781
+list-shared	dark	default	pill shared	900x652	2	list-shared-dark.png	176398
+list-shared	dark	small	pill shared	460x652	2	list-shared-dark-small.png	144391
+list-decoy	light	default	pill decoy	900x652	2	list-decoy-light.png	201400
+list-decoy	light	small	pill decoy	460x652	2	list-decoy-light-small.png	161047
+list-decoy	dark	default	pill decoy	900x652	2	list-decoy-dark.png	178868
+list-decoy	dark	small	pill decoy	460x652	2	list-decoy-dark-small.png	146971
+list-empty	light	default	a new vault, just made	900x652	2	list-empty-light.png	157631
+list-empty	light	small	a new vault, just made	460x652	2	list-empty-light-small.png	120146
+list-empty	dark	default	a new vault, just made	900x652	2	list-empty-dark.png	135408
+list-empty	dark	small	a new vault, just made	460x652	2	list-empty-dark-small.png	104381
+list-pending	light	default	opened after an Edit saved while locked	900x652	2	list-pending-light.png	293769
+list-pending	light	small	opened after an Edit saved while locked	460x652	2	list-pending-light-small.png	224688
+list-pending	dark	default	opened after an Edit saved while locked	900x652	2	list-pending-dark.png	220652
+list-pending	dark	small	opened after an Edit saved while locked	460x652	2	list-pending-dark-small.png	183233
+pending	light	default	list, "1 saved login to review"	900x652	2	pending-light.png	100817
+pending	light	small	list, "1 saved login to review"	460x652	2	pending-light-small.png	76424
+pending	dark	default	list, "1 saved login to review"	900x652	2	pending-dark.png	94236
+pending	dark	small	list, "1 saved login to review"	460x652	2	pending-dark-small.png	71536
+login	light	default	list, fernmail.example	900x652	2	login-light.png	178250
+login	light	small	list, fernmail.example	460x652	2	login-light-small.png	149793
+login	dark	default	list, fernmail.example	900x652	2	login-dark.png	167537
+login	dark	small	list, fernmail.example	460x652	2	login-dark-small.png	139235
+login-scrolled	light	default	login, scrolled to the end	900x652	2	login-scrolled-light.png	273220
+login-scrolled	light	small	login, scrolled to the end	460x652	2	login-scrolled-light-small.png	225534
+login-scrolled	dark	default	login, scrolled to the end	900x652	2	login-scrolled-dark.png	198244
+login-scrolled	dark	small	login, scrolled to the end	460x652	2	login-scrolled-dark-small.png	163743
+login-health-reused	light	default	oakshop.example (reused password)	900x652	2	login-health-reused-light.png	201953
+login-health-reused	light	small	oakshop.example (reused password)	460x652	2	login-health-reused-light-small.png	172803
+login-health-reused	dark	default	oakshop.example (reused password)	900x652	2	login-health-reused-dark.png	173522
+login-health-reused	dark	small	oakshop.example (reused password)	460x652	2	login-health-reused-dark-small.png	144624
+login-health-weak	light	default	cedarclub.example (weak password)	900x652	2	login-health-weak-light.png	202393
+login-health-weak	light	small	cedarclub.example (weak password)	460x652	2	login-health-weak-light-small.png	169639
+login-health-weak	dark	default	cedarclub.example (weak password)	900x652	2	login-health-weak-dark.png	173368
+login-health-weak	dark	small	cedarclub.example (weak password)	460x652	2	login-health-weak-dark-small.png	141402
+login-health-old	light	default	willownews.example (unchanged 500 days, reused)	900x652	2	login-health-old-light.png	198189
+login-health-old	light	small	willownews.example (unchanged 500 days, reused)	460x652	2	login-health-old-light-small.png	169215
+login-health-old	dark	default	willownews.example (unchanged 500 days, reused)	900x652	2	login-health-old-dark.png	169988
+login-health-old	dark	small	willownews.example (unchanged 500 days, reused)	460x652	2	login-health-old-dark-small.png	141855
+login-code	light	default	larktravel.example (one-time code of a public test key)	900x652	2	login-code-light.png	200973
+login-code	light	small	larktravel.example (one-time code of a public test key)	460x652	2	login-code-light-small.png	170660
+login-code	dark	default	larktravel.example (one-time code of a public test key)	900x652	2	login-code-dark.png	171211
+login-code	dark	small	larktravel.example (one-time code of a public test key)	460x652	2	login-code-dark-small.png	142466
+login-passkey	light	default	ivykeys.example	900x652	2	login-passkey-light.png	164397
+login-passkey	light	small	ivykeys.example	460x652	2	login-passkey-light-small.png	139240
+login-passkey	dark	default	ivykeys.example	900x652	2	login-passkey-dark.png	150548
+login-passkey	dark	small	ivykeys.example	460x652	2	login-passkey-dark-small.png	125959
+login-retired	light	default	hazelclosed.example, retired	900x652	2	login-retired-light.png	177126
+login-retired	light	small	hazelclosed.example, retired	460x652	2	login-retired-light-small.png	149433
+login-retired	dark	default	hazelclosed.example, retired	900x652	2	login-retired-dark.png	159317
+login-retired	dark	small	hazelclosed.example, retired	460x652	2	login-retired-dark-small.png	131773
+login-reused-with	light	default	oakshop.example, "Also used on 2 other logins"	900x652	2	login-reused-with-light.png	115052
+login-reused-with	light	small	oakshop.example, "Also used on 2 other logins"	460x652	2	login-reused-with-light-small.png	94304
+login-reused-with	dark	default	oakshop.example, "Also used on 2 other logins"	900x652	2	login-reused-with-dark.png	109078
+login-reused-with	dark	small	oakshop.example, "Also used on 2 other logins"	460x652	2	login-reused-with-dark-small.png	87934
+login-edit	light	default	login, Edit	470x612	2	login-edit-light.png	157299
+login-edit	light	small	login, Edit	470x612	2	login-edit-light-small.png	157299
+login-edit	dark	default	login, Edit	470x612	2	login-edit-dark.png	152632
+login-edit	dark	small	login, Edit	470x612	2	login-edit-dark-small.png	152632
+login-edit-scrolled	light	default	login, Edit, scrolled to the end	470x612	2	login-edit-scrolled-light.png	161065
+login-edit-scrolled	light	small	login, Edit, scrolled to the end	470x612	2	login-edit-scrolled-light-small.png	161065
+login-edit-scrolled	dark	default	login, Edit, scrolled to the end	470x612	2	login-edit-scrolled-dark.png	123369
+login-edit-scrolled	dark	small	login, Edit, scrolled to the end	470x612	2	login-edit-scrolled-dark-small.png	123369
+login-delete-ask	light	default	login, Delete	260x96	2	login-delete-ask-light.png	20179
+login-delete-ask	light	small	login, Delete	260x96	2	login-delete-ask-light-small.png	20179
+login-delete-ask	dark	default	login, Delete	260x96	2	login-delete-ask-dark.png	19794
+login-delete-ask	dark	small	login, Delete	260x96	2	login-delete-ask-dark-small.png	19794
+site-accounts	light	default	list, harbour.example (2 accounts)	900x652	2	site-accounts-light.png	112098
+site-accounts	light	small	list, harbour.example (2 accounts)	460x652	2	site-accounts-light-small.png	87338
+site-accounts	dark	default	list, harbour.example (2 accounts)	900x652	2	site-accounts-dark.png	105747
+site-accounts	dark	small	list, harbour.example (2 accounts)	460x652	2	site-accounts-dark-small.png	82454
+card	light	default	list, the card	900x652	2	card-light.png	176169
+card	light	small	list, the card	460x652	2	card-light-small.png	148242
+card	dark	default	list, the card	900x652	2	card-dark.png	149673
+card	dark	small	list, the card	460x652	2	card-dark-small.png	122707
+wifi	light	default	list, the Wi-Fi network	900x652	2	wifi-light.png	166547
+wifi	light	small	list, the Wi-Fi network	460x652	2	wifi-light-small.png	139575
+wifi	dark	default	list, the Wi-Fi network	900x652	2	wifi-dark.png	139390
+wifi	dark	small	list, the Wi-Fi network	460x652	2	wifi-dark-small.png	113620
+id	light	default	list, the ID	900x652	2	id-light.png	159696
+id	light	small	list, the ID	460x652	2	id-light-small.png	133032
+id	dark	default	list, the ID	900x652	2	id-dark.png	133223
+id	dark	small	list, the ID	460x652	2	id-dark-small.png	107732
+secret	light	default	list, the API key	900x652	2	secret-light.png	148723
+secret	light	small	list, the API key	460x652	2	secret-light-small.png	122580
+secret	dark	default	list, the API key	900x652	2	secret-dark.png	121360
+secret	dark	small	list, the API key	460x652	2	secret-dark-small.png	96218
+health	light	default	list, Password health	900x652	2	health-light.png	250463
+health	light	small	list, Password health	460x652	2	health-light-small.png	188424
+health	dark	default	list, Password health	900x652	2	health-dark.png	249056
+health	dark	small	list, Password health	460x652	2	health-dark-small.png	185309
+health-scrolled	light	default	health, scrolled to the end	900x652	2	health-scrolled-light.png	368004
+health-scrolled	light	small	health, scrolled to the end	460x652	2	health-scrolled-light-small.png	310527
+health-scrolled	dark	default	health, scrolled to the end	900x652	2	health-scrolled-dark.png	320461
+health-scrolled	dark	small	health, scrolled to the end	460x652	2	health-scrolled-dark-small.png	284873
+health-weak	light	default	health, Weak	900x652	2	health-weak-light.png	122987
+health-weak	light	small	health, Weak	460x652	2	health-weak-light-small.png	103074
+health-weak	dark	default	health, Weak	900x652	2	health-weak-dark.png	117203
+health-weak	dark	small	health, Weak	460x652	2	health-weak-dark-small.png	99464
+health-reused	light	default	health, Reused	900x652	2	health-reused-light.png	126003
+health-reused	light	small	health, Reused	460x652	2	health-reused-light-small.png	100379
+health-reused	dark	default	health, Reused	900x652	2	health-reused-dark.png	120201
+health-reused	dark	small	health, Reused	460x652	2	health-reused-dark-small.png	95191
+files	light	default	the Files switch	900x652	2	files-light.png	165950
+files	light	small	the Files switch	460x652	2	files-light-small.png	128689
+files	dark	default	the Files switch	900x652	2	files-dark.png	144182
+files	dark	small	the Files switch	460x652	2	files-dark-small.png	114538
+files-folder	light	default	Files, folder Papers	900x652	2	files-folder-light.png	160492
+files-folder	light	small	Files, folder Papers	460x652	2	files-folder-light-small.png	124924
+files-folder	dark	default	Files, folder Papers	900x652	2	files-folder-dark.png	140503
+files-folder	dark	small	Files, folder Papers	460x652	2	files-folder-dark-small.png	110321
+files-folder-empty	light	default	Files, a folder just made	900x652	2	files-folder-empty-light.png	151424
+files-folder-empty	light	small	Files, a folder just made	460x652	2	files-folder-empty-light-small.png	115842
+files-folder-empty	dark	default	Files, a folder just made	900x652	2	files-folder-empty-dark.png	129719
+files-folder-empty	dark	small	Files, a folder just made	460x652	2	files-folder-empty-dark-small.png	101471
+new-folder	light	default	Files, +, New Folder (opened by the test build, not the menu)	470x245	2	new-folder-light.png	29495
+new-folder	light	small	Files, +, New Folder (opened by the test build, not the menu)	470x245	2	new-folder-light-small.png	29495
+new-folder	dark	default	Files, +, New Folder (opened by the test build, not the menu)	470x245	2	new-folder-dark.png	61745
+new-folder	dark	small	Files, +, New Folder (opened by the test build, not the menu)	470x245	2	new-folder-dark-small.png	59696
+rename-folder	light	default	Rename Folder (opened by the test build)	470x245	2	rename-folder-light.png	33528
+rename-folder	light	small	Rename Folder (opened by the test build)	470x245	2	rename-folder-light-small.png	33528
+rename-folder	dark	default	Rename Folder (opened by the test build)	470x245	2	rename-folder-dark.png	65553
+rename-folder	dark	small	Rename Folder (opened by the test build)	470x245	2	rename-folder-dark-small.png	63737
+delete-folder-ask	light	default	Delete folder (opened by the test build)	260x138	2	delete-folder-ask-light.png	29448
+delete-folder-ask	light	small	Delete folder (opened by the test build)	260x138	2	delete-folder-ask-light-small.png	29448
+delete-folder-ask	dark	default	Delete folder (opened by the test build)	260x138	2	delete-folder-ask-dark.png	28793
+delete-folder-ask	dark	small	Delete folder (opened by the test build)	260x138	2	delete-folder-ask-dark-small.png	28793
+file	light	default	Papers, Contract	900x652	2	file-light.png	130166
+file	light	small	Papers, Contract	460x652	2	file-light-small.png	105150
+file	dark	default	Papers, Contract	900x652	2	file-dark.png	111160
+file	dark	small	Papers, Contract	460x652	2	file-dark-small.png	87141
+file-edit	light	default	file, Edit	470x365	2	file-edit-light.png	44045
+file-edit	light	small	file, Edit	470x365	2	file-edit-light-small.png	44045
+file-edit	dark	default	file, Edit	470x365	2	file-edit-dark.png	44895
+file-edit	dark	small	file, Edit	470x365	2	file-edit-dark-small.png	44877
+file-new	light	default	a file handed over as the open panel does	470x365	2	file-new-light.png	43843
+file-new	light	small	a file handed over as the open panel does	470x365	2	file-new-light-small.png	43843
+file-new	dark	default	a file handed over as the open panel does	470x365	2	file-new-dark.png	44566
+file-new	dark	small	a file handed over as the open panel does	470x365	2	file-new-dark-small.png	44545
+note	light	default	Papers, Meeting notes	900x652	2	note-light.png	129949
+note	light	small	Papers, Meeting notes	460x652	2	note-light-small.png	91269
+note	dark	default	Papers, Meeting notes	900x652	2	note-dark.png	121941
+note	dark	small	Papers, Meeting notes	460x652	2	note-dark-small.png	84774
+note-new	light	default	Files, +, New Note (by the test build)	900x652	2	note-new-light.png	118841
+note-new	light	small	Files, +, New Note (by the test build)	460x652	2	note-new-light-small.png	80133
+note-new	dark	default	Files, +, New Note (by the test build)	900x652	2	note-new-dark.png	109356
+note-new	dark	small	Files, +, New Note (by the test build)	460x652	2	note-new-dark-small.png	74285
+login-new	light	default	+, Login (by the test build)	470x612	2	login-new-light.png	125572
+login-new	light	small	+, Login (by the test build)	470x612	2	login-new-light-small.png	130699
+login-new	dark	default	+, Login (by the test build)	470x612	2	login-new-dark.png	124447
+login-new	dark	small	+, Login (by the test build)	470x612	2	login-new-dark-small.png	124447
+login-new-scrolled	light	default	the same, scrolled	470x612	2	login-new-scrolled-light.png	125235
+login-new-scrolled	light	small	the same, scrolled	470x612	2	login-new-scrolled-light-small.png	125024
+login-new-scrolled	dark	default	the same, scrolled	470x612	2	login-new-scrolled-dark.png	114363
+login-new-scrolled	dark	small	the same, scrolled	470x612	2	login-new-scrolled-dark-small.png	114363
+code-setup-key	light	default	+, Login, Enter setup key	470x265	2	code-setup-key-light.png	66224
+code-setup-key	light	small	+, Login, Enter setup key	470x265	2	code-setup-key-light-small.png	66224
+code-setup-key	dark	default	+, Login, Enter setup key	470x265	2	code-setup-key-dark.png	40928
+code-setup-key	dark	small	+, Login, Enter setup key	470x265	2	code-setup-key-dark-small.png	62323
+card-new	light	default	+, Card (by the test build)	470x536	2	card-new-light.png	114247
+card-new	light	small	+, Card (by the test build)	470x536	2	card-new-light-small.png	114310
+card-new	dark	default	+, Card (by the test build)	470x536	2	card-new-dark.png	118548
+card-new	dark	small	+, Card (by the test build)	470x536	2	card-new-dark-small.png	118548
+id-new	light	default	+, ID (by the test build)	470x535	2	id-new-light.png	111671
+id-new	light	small	+, ID (by the test build)	470x535	2	id-new-light-small.png	111665
+id-new	dark	default	+, ID (by the test build)	470x535	2	id-new-dark.png	106771
+id-new	dark	small	+, ID (by the test build)	470x535	2	id-new-dark-small.png	106771
+wifi-new	light	default	+, Wi-Fi (by the test build)	470x425	2	wifi-new-light.png	90862
+wifi-new	light	small	+, Wi-Fi (by the test build)	470x425	2	wifi-new-light-small.png	90852
+wifi-new	dark	default	+, Wi-Fi (by the test build)	470x425	2	wifi-new-dark.png	88296
+wifi-new	dark	small	+, Wi-Fi (by the test build)	470x425	2	wifi-new-dark-small.png	88420
+secret-new	light	default	+, Secret key (by the test build)	470x542	2	secret-new-light.png	115354
+secret-new	light	small	+, Secret key (by the test build)	470x542	2	secret-new-light-small.png	115354
+secret-new	dark	default	+, Secret key (by the test build)	470x542	2	secret-new-dark.png	114479
+secret-new	dark	small	+, Secret key (by the test build)	470x542	2	secret-new-dark-small.png	114513
+ssh-new	light	default	+, SSH key (by the test build)	470x600	2	ssh-new-light.png	130176
+ssh-new	light	small	+, SSH key (by the test build)	470x600	2	ssh-new-light-small.png	130176
+ssh-new	dark	default	+, SSH key (by the test build)	470x600	2	ssh-new-dark.png	134078
+ssh-new	dark	small	+, SSH key (by the test build)	470x600	2	ssh-new-dark-small.png	134079
+import-codes	light	default	+, Import Codes (by the test build)	470x545	2	import-codes-light.png	108137
+import-codes	light	small	+, Import Codes (by the test build)	470x545	2	import-codes-light-small.png	108137
+import-codes	dark	default	+, Import Codes (by the test build)	470x545	2	import-codes-dark.png	114306
+import-codes	dark	small	+, Import Codes (by the test build)	470x545	2	import-codes-dark-small.png	114283
+import-passwords	light	default	a made-up CSV handed over as the open panel does	470x485	2	import-passwords-light.png	92355
+import-passwords	light	small	a made-up CSV handed over as the open panel does	470x485	2	import-passwords-light-small.png	92355
+import-passwords	dark	default	a made-up CSV handed over as the open panel does	470x485	2	import-passwords-dark.png	89563
+import-passwords	dark	small	a made-up CSV handed over as the open panel does	470x485	2	import-passwords-dark-small.png	89563
+help	light	default	list, the (?) beside the pills	400x560	2	help-light.png	87532
+help	light	small	list, the (?) beside the pills	400x560	2	help-light-small.png	87532
+help	dark	default	list, the (?) beside the pills	400x560	2	help-dark.png	88473
+help	dark	small	list, the (?) beside the pills	400x560	2	help-dark-small.png	88473
+settings	light	default	Settings (by the test build)	470x612	2	settings-light.png	200622
+settings	light	small	Settings (by the test build)	470x612	2	settings-light-small.png	200622
+settings	dark	default	Settings (by the test build)	470x612	2	settings-dark.png	177735
+settings	dark	small	Settings (by the test build)	470x612	2	settings-dark-small.png	177723
+settings-middle	light	default	settings, scrolled half way	470x612	2	settings-middle-light.png	164267
+settings-middle	light	small	settings, scrolled half way	470x612	2	settings-middle-light-small.png	164267
+settings-middle	dark	default	settings, scrolled half way	470x612	2	settings-middle-dark.png	131960
+settings-middle	dark	small	settings, scrolled half way	470x612	2	settings-middle-dark-small.png	131955
+settings-bottom	light	default	settings, scrolled to the end	470x612	2	settings-bottom-light.png	141921
+settings-bottom	light	small	settings, scrolled to the end	470x612	2	settings-bottom-light-small.png	141921
+settings-bottom	dark	default	settings, scrolled to the end	470x612	2	settings-bottom-dark.png	109908
+settings-bottom	dark	small	settings, scrolled to the end	470x612	2	settings-bottom-dark-small.png	109897
+sharing	light	default	Settings, Sharing	470x612	2	sharing-light.png	206165
+sharing	light	small	Settings, Sharing	470x612	2	sharing-light-small.png	206165
+sharing	dark	default	Settings, Sharing	470x612	2	sharing-dark.png	143372
+sharing	dark	small	Settings, Sharing	470x612	2	sharing-dark-small.png	143372
+sharing-logins	light	default	Settings, Sharing, Logins	470x612	2	sharing-logins-light.png	299865
+sharing-logins	light	small	Settings, Sharing, Logins	470x612	2	sharing-logins-light-small.png	299880
+sharing-logins	dark	default	Settings, Sharing, Logins	470x612	2	sharing-logins-dark.png	166645
+sharing-logins	dark	small	Settings, Sharing, Logins	470x612	2	sharing-logins-dark-small.png	166645
+activity	light	default	Settings, Activity	470x480	2	activity-light.png	79940
+activity	light	small	Settings, Activity	470x480	2	activity-light-small.png	79940
+activity	dark	default	Settings, Activity	470x480	2	activity-dark.png	79435
+activity	dark	small	Settings, Activity	470x480	2	activity-dark-small.png	79435
+backup-export	light	default	Settings, Backup and export	470x492	2	backup-export-light.png	150271
+backup-export	light	small	Settings, Backup and export	470x492	2	backup-export-light-small.png	150271
+backup-export	dark	default	Settings, Backup and export	470x492	2	backup-export-dark.png	140028
+backup-export	dark	small	Settings, Backup and export	470x492	2	backup-export-dark-small.png	140028
+export-csv-ask	light	default	Backup and export, Export passwords as CSV	260x186	2	export-csv-ask-light.png	48583
+export-csv-ask	light	small	Backup and export, Export passwords as CSV	260x186	2	export-csv-ask-light-small.png	48583
+export-csv-ask	dark	default	Backup and export, Export passwords as CSV	260x186	2	export-csv-ask-dark.png	48863
+export-csv-ask	dark	small	Backup and export, Export passwords as CSV	260x186	2	export-csv-ask-dark-small.png	48863
+delete-vault-ask	light	default	Settings, Delete vault	260x194	2	delete-vault-ask-light.png	38365
+delete-vault-ask	light	small	Settings, Delete vault	260x194	2	delete-vault-ask-light-small.png	38365
+delete-vault-ask	dark	default	Settings, Delete vault	260x194	2	delete-vault-ask-dark.png	38577
+delete-vault-ask	dark	small	Settings, Delete vault	260x194	2	delete-vault-ask-dark-small.png	38606
+rename-vault	light	default	Settings, Name, Edit	470x533	2	rename-vault-light.png	85487
+rename-vault	light	small	Settings, Name, Edit	470x533	2	rename-vault-light-small.png	85487
+rename-vault	dark	default	Settings, Name, Edit	470x533	2	rename-vault-dark.png	84910
+rename-vault	dark	small	Settings, Name, Edit	470x533	2	rename-vault-dark-small.png	84910
+home-no-vault	light	default	first start, no vault	900x652	2	home-no-vault-light.png	94464
+home-no-vault	light	small	first start, no vault	460x632	2	home-no-vault-light-small.png	70138
+home-no-vault	dark	default	first start, no vault	900x652	2	home-no-vault-dark.png	94957
+home-no-vault	dark	small	first start, no vault	460x632	2	home-no-vault-dark-small.png	70812
+add-vault-setup	light	default	Add vault	900x652	2	add-vault-setup-light.png	111874
+add-vault-setup	light	small	Add vault	460x632	2	add-vault-setup-light-small.png	87373
+add-vault-setup	dark	default	Add vault	900x652	2	add-vault-setup-dark.png	112846
+add-vault-setup	dark	small	Add vault	460x632	2	add-vault-setup-dark-small.png	88150
+add-vault-name	light	default	Add vault, first choice	900x652	2	add-vault-name-light.png	110335
+add-vault-name	light	small	Add vault, first choice	460x632	2	add-vault-name-light-small.png	86272
+add-vault-name	dark	default	Add vault, first choice	900x652	2	add-vault-name-dark.png	110208
+add-vault-name	dark	small	Add vault, first choice	460x632	2	add-vault-name-dark-small.png	86119
+emergency-form	light	default	Create vault, the code's passphrase	900x652	2	emergency-form-light.png	130469
+emergency-form	light	small	Create vault, the code's passphrase	460x632	2	emergency-form-light-small.png	105295
+emergency-form	dark	default	Create vault, the code's passphrase	900x652	2	emergency-form-dark.png	130470
+emergency-form	dark	small	Create vault, the code's passphrase	460x632	2	emergency-form-dark-small.png	105198
+picture-gallery	light	default	after the code, the picture key (picture kept at 1x: over 1.5 MB at 2x)	900x652	1	picture-gallery-light.png	666354
+picture-gallery	light	small	after the code, the picture key (picture kept at 1x: over 1.5 MB at 2x)	460x632	1	picture-gallery-light-small.png	465993
+picture-gallery	dark	default	after the code, the picture key (picture kept at 1x: over 1.5 MB at 2x)	900x652	1	picture-gallery-dark.png	652380
+picture-gallery	dark	small	after the code, the picture key (picture kept at 1x: over 1.5 MB at 2x)	460x632	1	picture-gallery-dark-small.png	456004
+check-key	light	default	Check both, before anything is given	900x652	2	check-key-light.png	95778
+check-key	light	small	Check both, before anything is given	460x632	2	check-key-light-small.png	73352
+check-key	dark	default	Check both, before anything is given	900x652	2	check-key-dark.png	96802
+check-key	dark	small	Check both, before anything is given	460x632	2	check-key-dark-small.png	74071
+keep-backup	light	default	after the check	900x652	2	keep-backup-light.png	116817
+keep-backup	light	small	after the check	460x632	2	keep-backup-light-small.png	99166
+keep-backup	dark	default	after the check	900x652	2	keep-backup-dark.png	117887
+keep-backup	dark	small	after the check	460x632	2	keep-backup-dark-small.png	99757
+second-device	light	default	keep-backup, Not now	900x652	2	second-device-light.png	93972
+second-device	light	small	keep-backup, Not now	460x632	2	second-device-light-small.png	73962
+second-device	dark	default	keep-backup, Not now	900x652	2	second-device-dark.png	95585
+second-device	dark	small	keep-backup, Not now	460x632	2	second-device-dark-small.png	75175
+home-locked	light	default	start, vault there, locked	900x652	2	home-locked-light.png	119445
+home-locked	light	small	start, vault there, locked	460x632	2	home-locked-light-small.png	93516
+home-locked	dark	default	start, vault there, locked	900x652	2	home-locked-dark.png	119806
+home-locked	dark	small	start, vault there, locked	460x632	2	home-locked-dark-small.png	94181
+home-found	light	default	locked, Get oakshop.example	900x652	2	home-found-light.png	105580
+home-found	light	small	locked, Get oakshop.example	460x632	2	home-found-light-small.png	81575
+home-found	dark	default	locked, Get oakshop.example	900x652	2	home-found-dark.png	109070
+home-found	dark	small	locked, Get oakshop.example	460x632	2	home-found-dark-small.png	85411
+home-none	light	default	locked, Get, nothing found	900x652	2	home-none-light.png	88769
+home-none	light	small	locked, Get, nothing found	460x632	2	home-none-light-small.png	65831
+home-none	dark	default	locked, Get, nothing found	900x652	2	home-none-dark.png	89458
+home-none	dark	small	locked, Get, nothing found	460x632	2	home-none-dark-small.png	66330
+login-edit-locked	light	default	home-found, Edit	470x356	2	login-edit-locked-light.png	89263
+login-edit-locked	light	small	home-found, Edit	470x356	2	login-edit-locked-light-small.png	89263
+login-edit-locked	dark	default	home-found, Edit	470x356	2	login-edit-locked-dark.png	74911
+login-edit-locked	dark	small	home-found, Edit	470x356	2	login-edit-locked-dark-small.png	92678
+login-new-locked	light	default	home-none, Add	470x332	2	login-new-locked-light.png	74903
+login-new-locked	light	small	home-none, Add	470x332	2	login-new-locked-light-small.png	74903
+login-new-locked	dark	default	home-none, Add	470x332	2	login-new-locked-dark.png	46033
+login-new-locked	dark	small	home-none, Add	470x332	2	login-new-locked-dark-small.png	78138
+open-with-key	light	default	locked, Unlock	900x652	2	open-with-key-light.png	97674
+open-with-key	light	small	locked, Unlock	460x632	2	open-with-key-light-small.png	74569
+open-with-key	dark	default	locked, Unlock	900x652	2	open-with-key-dark.png	97942
+open-with-key	dark	small	locked, Unlock	460x632	2	open-with-key-dark-small.png	74795
+open-with-key-name	light	default	the picture key given	900x652	2	open-with-key-name-light.png	96254
+open-with-key-name	light	small	the picture key given	460x632	2	open-with-key-name-light-small.png	73349
+open-with-key-name	dark	default	the picture key given	900x652	2	open-with-key-name-dark.png	96806
+open-with-key-name	dark	small	the picture key given	460x632	2	open-with-key-name-dark-small.png	74133

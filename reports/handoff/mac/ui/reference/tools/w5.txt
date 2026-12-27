@@ -1,0 +1,83 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+sleep	0.4
+activate
+shot	home-locked
+frames	home-locked
+win
+press	Unlock
+wait	keyopen	3
+sleep	0.5
+activate
+shot	open-with-key
+frames	open-with-key
+win
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.6
+activate
+shot	open-with-key-name
+frames	open-with-key-name
+win
+press	Cancel
+sleep	0.6
+type	#0	oakshop.example
+press	Get
+sleep	1.2
+activate
+shot	home-found
+frames	home-found
+win
+press	Edit
+sleep	0.8
+activate
+shot	login-edit-locked
+frames	login-edit-locked
+win
+type	#0	ada.two
+press	Save
+sleep	1.2
+type	#0	rowanpay.example
+press	Get
+sleep	1.2
+activate
+shot	home-none
+frames	home-none
+win
+press	Add
+sleep	0.8
+activate
+shot	login-new-locked
+frames	login-new-locked
+win
+type	#0	rowanpay.example
+type	#1	ada
+type	#2	Test-waiting!plume 44 nest
+press	Save
+sleep	1.2
+press	Clear
+sleep	0.5
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+activate
+shot	list-pending
+frames	list-pending
+win
+press	saved login to review
+sleep	0.8
+activate
+shot	pending
+frames	pending
+win
+end

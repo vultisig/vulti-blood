@@ -1,0 +1,70 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	40.0	63.5	13.0
+2	AXScrollArea			0.0	32.0	900.0	620.0
+3	AXStaticText		Your picture key	385.8	42.5	128.5	20.5
+3	AXStaticText		Choose a picture to hide it in	368.8	69.0	162.5	15.0
+3	AXMenuButton		Upload a picture	388.0	100.0	124.5	18.0
+3	AXStaticText		Or pick one	416.8	132.0	66.5	15.0
+3	AXOpaqueProviderGroup	AXOpaqueProviderGrid		170.0	161.0	560.0	1130.0
+4	AXButton		Mountain lake picture 1	170.0	161.0	104.0	104.0
+4	AXButton		Coast picture 2	284.0	161.0	104.0	104.0
+4	AXButton		Dunes picture 3	398.0	161.0	104.0	104.0
+4	AXButton		Meadow picture 4	512.0	161.0	104.0	104.0
+4	AXButton		Autumn leaves picture 5	626.0	161.0	104.0	104.0
+4	AXButton		Pebbles picture 6	170.0	275.0	104.0	104.0
+4	AXButton		Lagoon picture 7	284.0	275.0	104.0	104.0
+4	AXButton		Blossom picture 8	398.0	275.0	104.0	104.0
+4	AXButton		Farmland picture 9	512.0	275.0	104.0	104.0
+4	AXButton		Canyon picture 10	626.0	275.0	104.0	104.0
+4	AXButton		Lavender picture 11	170.0	389.0	104.0	104.0
+4	AXButton		Forest picture 12	284.0	389.0	104.0	104.0
+4	AXButton		Mountain lake picture 13	398.0	389.0	104.0	104.0
+4	AXButton		Coast picture 14	512.0	389.0	104.0	104.0
+4	AXButton		Dunes picture 15	626.0	389.0	104.0	104.0
+4	AXButton		Meadow picture 16	170.0	503.0	104.0	104.0
+4	AXButton		Autumn leaves picture 17	284.0	503.0	104.0	104.0
+4	AXButton		Pebbles picture 18	398.0	503.0	104.0	104.0
+4	AXButton		Lagoon picture 19	512.0	503.0	104.0	104.0
+4	AXButton		Blossom picture 20	626.0	503.0	104.0	104.0
+4	AXButton		Farmland picture 21	170.0	617.0	104.0	104.0
+4	AXButton		Canyon picture 22	284.0	617.0	104.0	104.0
+4	AXButton		Tulips picture 23	398.0	617.0	104.0	104.0
+4	AXButton		Forest picture 24	512.0	617.0	104.0	104.0
+4	AXButton		Mountain lake picture 25	626.0	617.0	104.0	104.0
+4	AXButton		Coast picture 26	170.0	731.0	104.0	104.0
+4	AXButton		Dunes picture 27	284.0	731.0	104.0	104.0
+4	AXButton		Meadow picture 28	398.0	731.0	104.0	104.0
+4	AXButton		Autumn leaves picture 29	512.0	731.0	104.0	104.0
+4	AXButton		Pebbles picture 30	626.0	731.0	104.0	104.0
+4	AXButton		Lagoon picture 31	170.0	845.0	104.0	104.0
+4	AXButton		Blossom picture 32	284.0	845.0	104.0	104.0
+4	AXButton		Farmland picture 33	398.0	845.0	104.0	104.0
+4	AXButton		Canyon picture 34	512.0	845.0	104.0	104.0
+4	AXButton		Vineyard picture 35	626.0	845.0	104.0	104.0
+4	AXButton		Forest picture 36	170.0	959.0	104.0	104.0
+4	AXButton		Mountain lake picture 37	284.0	959.0	104.0	104.0
+4	AXButton		Coast picture 38	398.0	959.0	104.0	104.0
+4	AXButton		Dunes picture 39	512.0	959.0	104.0	104.0
+4	AXButton		Meadow picture 40	626.0	959.0	104.0	104.0
+4	AXButton		Autumn leaves picture 41	170.0	1073.0	104.0	104.0
+4	AXButton		Pebbles picture 42	284.0	1073.0	104.0	104.0
+4	AXButton		Lagoon picture 43	398.0	1073.0	104.0	104.0
+4	AXButton		Blossom picture 44	512.0	1073.0	104.0	104.0
+4	AXButton		Farmland picture 45	626.0	1073.0	104.0	104.0
+4	AXButton		Canyon picture 46	170.0	1187.0	104.0	104.0
+4	AXButton		Tea picture 47	284.0	1187.0	104.0	104.0
+4	AXButton		Forest picture 48	398.0	1187.0	104.0	104.0
+3	AXScrollBar		0.008327024981074944	882.0	31.0	19.0	614.7
+4	AXValueIndicator		0.008327024981074944	891.0	37.5	6.0	301.0
+4	AXButton	AXIncrementArrow		883.0	32.0	0.0	0.0
+4	AXButton	AXDecrementArrow		883.0	32.0	0.0	0.0
+4	AXButton	AXIncrementPage		891.0	339.0	6.0	302.5
+4	AXButton	AXDecrementPage		891.0	35.0	6.0	2.5
+1	AXButton	AXCloseButton		8.0	8.0	16.0	16.0
+1	AXButton	AXZoomButton		54.0	8.0	16.0	16.0
+2	AXGroup			55.0	9.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		31.0	8.0	16.0	16.0
+1	?			82.0	8.0	75.0	16.0

@@ -1,0 +1,19 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	425.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	425.0
+2	AXStaticText		Wi-Fi	48.0	16.5	34.5	16.0
+2	AXScrollArea			0.0	47.5	470.0	312.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXButton		Scan	32.0	77.5	54.5	16.0
+3	AXStaticText		The code another phone shows to share its Wi-Fi, or the one on a route	30.0	113.5	380.5	14.0
+3	AXGroup			20.0	157.5	430.0	73.0
+4	AXStaticText		Network name	30.0	167.5	88.0	16.0
+4	AXTextField		SSID	126.0	167.5	314.0	16.0
+4	AXStaticText		Password	30.0	204.5	58.5	16.0
+4	AXTextField	AXSecureTextField	Password	96.5	204.5	315.0	16.0
+4	AXButton		Reveal	421.0	207.0	17.5	11.0
+3	AXGroup			20.0	240.5	430.0	68.0
+4	AXStaticText		Notes	30.0	250.5	36.0	47.5
+4	AXTextField			74.0	250.5	366.0	48.0
+2	AXButton		Cancel	310.0	381.0	66.0	24.0
+2	AXButton		Save	384.0	381.0	66.0	24.0

@@ -1,0 +1,65 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+activate
+focus
+shot	keys-0-at-rest
+key	tab
+focus
+shot	keys-tab-1
+key	tab
+focus
+shot	keys-tab-2
+key	tab
+focus
+shot	keys-tab-3
+key	tab
+focus
+shot	keys-tab-4
+scroll	0.5
+key	down
+focus
+shot	keys-a-down
+scroll	0.5
+key	up
+focus
+shot	keys-a-up
+scroll	0.5
+key	end
+focus
+shot	keys-a-end
+scroll	0.5
+key	home
+focus
+shot	keys-a-home
+scroll	0.5
+key	pagedown
+focus
+shot	keys-a-pagedown
+scroll	0.5
+key	pageup
+focus
+shot	keys-a-pageup
+scroll	top
+key	down
+key	return
+sleep	0.6
+focus
+find	Edit
+find	Back
+shot	keys-a-return
+nav	back
+sleep	0.4
+end

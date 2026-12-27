@@ -1,0 +1,146 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+press	Password health
+sleep	1.5
+activate
+shot	health
+frames	health
+win
+scroll	bottom
+activate
+shot	health-scrolled
+frames	health-scrolled
+win
+nav	back
+sleep	0.4
+press	Password health
+sleep	0.8
+press	Weak
+sleep	0.8
+activate
+shot	health-weak
+frames	health-weak
+win
+nav	back
+sleep	0.4
+press	Password health
+sleep	0.8
+press	Reused
+sleep	0.8
+activate
+shot	health-reused
+frames	health-reused
+win
+nav	back
+sleep	0.4
+openentry	oakshop.example
+sleep	0.5
+press	Also used on
+sleep	0.8
+activate
+shot	login-reused-with
+frames	login-reused-with
+win
+nav	back
+sleep	0.4
+press	Files
+sleep	0.6
+activate
+shot	files
+frames	files
+win
+nav	renamefolder:Papers
+sleep	0.7
+activate
+shot	rename-folder
+frames	rename-folder
+win
+press	Cancel
+sleep	0.4
+nav	deletefolder:Papers
+sleep	0.7
+activate
+shot	delete-folder-ask
+frames	delete-folder-ask
+win
+press	Cancel
+sleep	0.4
+nav	newfolder
+sleep	0.7
+activate
+shot	new-folder
+frames	new-folder
+win
+press	Cancel
+sleep	0.4
+press	Papers
+sleep	0.6
+activate
+shot	files-folder
+frames	files-folder
+win
+press	Contract
+sleep	0.8
+activate
+shot	file
+frames	file
+win
+press	Edit
+sleep	0.7
+activate
+shot	file-edit
+frames	file-edit
+win
+press	Cancel
+sleep	0.4
+nav	back
+sleep	0.4
+press	Meeting notes
+sleep	0.9
+activate
+shot	note
+frames	note
+win
+nav	back
+sleep	0.4
+press	Back to
+sleep	0.4
+nav	newfolder
+sleep	0.6
+type	#0	Travel
+press	Create
+sleep	0.6
+press	Travel
+sleep	0.6
+activate
+shot	files-folder-empty
+frames	files-folder-empty
+win
+nav	newnote
+sleep	0.8
+activate
+shot	note-new
+frames	note-new
+win
+nav	back
+sleep	0.6
+files	SCRATCH/mac3/e12/x/Receipt.txt
+activate
+shot	file-new
+frames	file-new
+win
+press	Cancel
+end

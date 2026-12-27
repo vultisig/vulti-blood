@@ -1,0 +1,49 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	612.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	612.0
+2	AXButton		Back	10.0	9.8	30.0	30.0
+2	AXStaticText		Logins	48.0	16.5	43.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	564.5
+3	AXGroup			20.0	67.5	430.0	623.0
+4	AXStaticText		aldergrove-bank.example	30.0	77.5	154.0	16.0
+4	AXStaticText		ada.example	30.0	95.5	61.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	77.0	38.0	18.0
+4	AXStaticText		briargames.example	30.0	129.5	122.5	16.0
+4	AXStaticText		ada_plays	30.0	147.5	49.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	129.0	38.0	18.0
+4	AXStaticText		cedarclub.example	30.0	181.5	114.5	16.0
+4	AXStaticText		ada	30.0	199.5	18.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	181.0	38.0	18.0
+4	AXStaticText		fernmail.example	30.0	233.5	103.5	16.0
+4	AXStaticText		ada@example.com	30.0	251.5	90.5	13.0
+4	AXCheckBox	AXSwitch	0	403.0	233.0	38.0	18.0
+4	AXStaticText		harbour.example	30.0	285.5	101.0	16.0
+4	AXStaticText		ada.l	30.0	303.5	23.5	13.0
+4	AXCheckBox	AXSwitch	0	403.0	285.0	38.0	18.0
+4	AXStaticText		harbour.example	30.0	337.5	101.0	16.0
+4	AXStaticText		ada.l	30.0	355.5	23.5	13.0
+4	AXCheckBox	AXSwitch	0	403.0	337.0	38.0	18.0
+4	AXStaticText		larktravel.example	30.0	389.5	110.0	16.0
+4	AXStaticText		ada@example.com	30.0	407.5	90.5	13.0
+4	AXCheckBox	AXSwitch	0	403.0	389.0	38.0	18.0
+4	AXStaticText		mossvideo.example	30.0	441.5	119.0	16.0
+4	AXStaticText		ada	30.0	459.5	18.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	441.0	38.0	18.0
+4	AXStaticText		oakshop.example	30.0	493.5	105.5	16.0
+4	AXStaticText		ada@example.com	30.0	511.5	90.5	13.0
+4	AXCheckBox	AXSwitch	0	403.0	493.0	38.0	18.0
+4	AXStaticText		pineforum.example	30.0	545.5	116.0	16.0
+4	AXStaticText		ada	30.0	563.5	18.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	545.0	38.0	18.0
+4	AXStaticText		reedmusic.example	30.0	597.5	117.5	16.0
+4	AXStaticText		ada	30.0	615.5	18.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	597.0	38.0	18.0
+4	AXStaticText		willownews.example	30.0	649.5	122.5	16.0
+4	AXStaticText		ada.reader	30.0	667.5	52.0	13.0
+4	AXCheckBox	AXSwitch	0	403.0	649.0	38.0	18.0
+3	AXScrollBar		0	452.0	46.5	19.0	549.0
+4	AXValueIndicator		0	461.0	50.5	6.0	466.0
+4	AXButton	AXIncrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXDecrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXIncrementPage		461.0	516.5	6.0	75.0
+4	AXButton	AXDecrementPage		461.0	50.5	6.0	0.0

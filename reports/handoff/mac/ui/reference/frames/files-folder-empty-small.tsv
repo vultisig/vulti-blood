@@ -1,0 +1,27 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	460.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	652.0
+2	AXStaticText		software key	388.5	60.0	63.5	13.0
+2	AXMenuButton		Add	384.0	542.5	56.0	56.0
+2	AXStaticText		Opened with your key	139.5	633.0	120.2	13.0
+2	AXButton		Add device	268.0	632.5	54.0	13.0
+2	AXScrollArea			0.0	52.0	460.0	482.5
+3	AXGroup			20.0	72.0	420.0	48.0
+4	AXButton		Back to Files	30.0	82.0	28.0	28.0
+4	AXStaticText		Travel	66.0	88.0	39.5	16.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0x8870fcba0>	377.0	84.0	53.0	24.0
+5	AXRadioButton	AXSegment	Passwords / 0	377.0	84.0	26.5	24.0
+5	AXRadioButton	AXSegment	Files / 1	404.5	84.0	25.5	24.0
+3	AXGroup			20.0	130.0	420.0	36.0
+4	AXStaticText		This folder is empty	30.0	140.0	120.0	16.0
+1	AXToolbar			0.0	0.0	460.0	52.0
+2	AXButton		Lock	92.0	0.0	78.0	52.0
+2	AXGroup			411.0	0.0	45.0	52.0
+3	AXButton	AXSearchField	Search	414.5	7.0	38.5	38.0
+2	AXPopUpButton		more toolbar items	370.0	7.0	38.0	38.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			170.0	0.0	160.0	52.0

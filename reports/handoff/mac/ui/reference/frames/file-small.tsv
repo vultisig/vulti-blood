@@ -1,0 +1,32 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Contract	0.0	0.0	460.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	652.0
+2	AXStaticText		software key	388.5	60.0	63.5	13.0
+2	AXScrollArea			0.0	52.0	460.0	600.0
+3	AXGroup			20.0	72.0	420.0	110.0
+4	AXStaticText		Contract	30.0	82.0	57.0	16.0
+4	AXStaticText		File	30.0	119.0	21.5	16.0
+4	AXStaticText		Contract.pdf	352.5	119.0	77.5	16.0
+4	AXStaticText		Size	30.0	156.0	25.5	16.0
+4	AXStaticText		48 KB	392.5	156.0	37.5	16.0
+3	AXGroup			20.0	192.0	420.0	36.5
+4	AXStaticText		Shared	30.0	202.0	43.0	16.0
+4	AXCheckBox	AXSwitch	0	393.0	201.5	38.0	18.0
+3	AXGroup			20.0	238.5	420.0	36.0
+4	AXStaticText		Added 27 Dec 2026 · Last used today 06:34	30.0	248.5	268.5	16.0
+3	AXGroup			20.0	284.5	420.0	36.0
+4	AXStaticText		On this device	30.0	294.5	86.5	16.0
+3	AXGroup			20.0	330.5	420.0	73.0
+4	AXButton		Open	30.0	340.5	33.0	16.0
+4	AXButton		Export	30.0	377.5	40.0	16.0
+3	AXGroup			20.0	413.5	420.0	36.0
+4	AXButton		Delete	30.0	423.5	39.5	16.0
+1	AXToolbar			0.0	0.0	460.0	52.0
+2	AXButton		Back	92.0	0.0	44.0	52.0
+2	AXButton		Edit	407.0	0.0	49.0	52.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			136.0	0.0	271.0	52.0

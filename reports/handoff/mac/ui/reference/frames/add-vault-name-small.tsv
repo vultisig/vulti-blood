@@ -1,0 +1,20 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	460.0	632.0
+1	AXGroup	AXHostingView		0.0	0.0	460.0	632.0
+2	AXStaticText		software key	388.5	40.0	63.5	13.0
+2	AXStaticText		Add vault	192.5	136.8	75.0	20.5
+2	AXImage		Passwords	50.0	246.0	10.0	18.5
+2	AXTextField	AXSecureTextField	Vault name	72.0	246.0	306.5	19.0
+2	AXButton		Show	390.0	249.0	20.5	13.0
+2	AXImage		Passwords	50.0	320.0	10.0	18.5
+2	AXTextField	AXSecureTextField	Vault name again	72.0	320.0	306.5	19.0
+2	AXButton		Show	390.0	323.0	20.5	13.0
+2	AXStaticText		This name can't be recovered	134.0	376.8	193.0	15.0
+2	AXButton		Create vault	110.0	419.5	240.0	56.0
+2	AXButton		Back	110.0	483.5	240.0	44.0
+1	AXButton	AXCloseButton		8.0	8.0	16.0	16.0
+1	AXButton	AXZoomButton		54.0	8.0	16.0	16.0
+2	AXGroup			55.0	9.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		31.0	8.0	16.0	16.0
+1	?			82.0	8.0	75.0	16.0

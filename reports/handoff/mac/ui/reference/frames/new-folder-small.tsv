@@ -1,0 +1,10 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	245.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	245.0
+2	AXStaticText		New Folder	48.0	16.5	73.0	16.0
+2	AXScrollArea			0.0	47.5	470.0	132.5
+3	AXGroup			20.0	67.5	430.0	36.0
+4	AXStaticText		Folder name	30.0	77.5	75.5	16.0
+4	AXTextField			113.5	77.5	326.5	16.0
+2	AXButton		Cancel	310.0	201.0	66.0	24.0
+2	AXButton		Create	384.0	201.0	66.0	24.0

@@ -1,0 +1,93 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+nav	importcodes
+sleep	0.8
+activate
+shot	import-codes
+frames	import-codes
+win
+press	Cancel
+sleep	0.6
+nav	add
+sleep	0.8
+activate
+shot	login-new
+frames	login-new
+win
+scroll	bottom
+activate
+shot	login-new-scrolled
+frames	login-new-scrolled
+win
+press	Enter setup key
+sleep	0.8
+activate
+shot	code-setup-key
+frames	code-setup-key
+win
+press	Cancel
+sleep	0.5
+press	Cancel
+sleep	0.5
+nav	item:card
+sleep	0.8
+activate
+shot	card-new
+frames	card-new
+win
+press	Cancel
+sleep	0.5
+nav	item:identity
+sleep	0.8
+activate
+shot	id-new
+frames	id-new
+win
+press	Cancel
+sleep	0.5
+nav	item:wifi
+sleep	0.8
+activate
+shot	wifi-new
+frames	wifi-new
+win
+press	Cancel
+sleep	0.5
+nav	item:secret
+sleep	0.8
+activate
+shot	secret-new
+frames	secret-new
+win
+press	Cancel
+sleep	0.5
+nav	item:ssh
+sleep	0.8
+activate
+shot	ssh-new
+frames	ssh-new
+win
+press	Cancel
+sleep	0.5
+importcsv	SCRATCH/mac3/e12/x/import.csv
+sleep	0.6
+activate
+shot	import-passwords
+frames	import-passwords
+win
+press	Cancel
+sleep	0.4
+end

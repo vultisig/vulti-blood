@@ -1,0 +1,94 @@
+depth	role	subrole	text	x	y	w	h
+0	AXWindow	AXStandardWindow	Vulti Blood	0.0	0.0	900.0	652.0
+1	AXGroup	AXHostingView		0.0	0.0	900.0	652.0
+2	AXStaticText		software key	828.5	60.0	63.5	13.0
+2	AXMenuButton		Add	824.0	542.5	56.0	56.0
+2	AXStaticText		Opened with your key	359.5	633.0	120.2	13.0
+2	AXButton		Add device	488.0	632.5	54.0	13.0
+2	AXScrollArea			0.0	52.0	900.0	482.5
+3	AXGroup			98.0	-1517.5	704.0	44.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0x988ffc090>	108.0	-1507.5	208.5	24.0
+5	AXRadioButton	AXSegment	ref vault / 1	108.0	-1507.5	69.5	24.0
+5	AXRadioButton	AXSegment	shared / 0	178.5	-1507.5	68.5	24.0
+5	AXRadioButton	AXSegment	decoy / 0	248.0	-1507.5	68.5	24.0
+4	AXRadioGroup		Show / <NSAccessibilitySegment: 0x985aa0840>	739.0	-1507.5	53.0	24.0
+5	AXRadioButton	AXSegment	Passwords / 1	739.0	-1507.5	26.5	24.0
+5	AXRadioButton	AXSegment	Files / 0	766.5	-1507.5	25.5	24.0
+3	AXGroup			98.0	-1463.5	704.0	70.0
+4	AXStaticText		No backup yet. Your keys don't hold your passwords; a backup does.	106.5	-1453.5	446.5	16.0
+4	AXButton		Back up	108.0	-1427.5	73.0	24.0
+4	AXButton		Not now	197.0	-1427.5	74.5	24.0
+3	AXGroup			98.0	-1383.5	704.0	36.0
+4	AXButton		Password health, 5	98.0	-1383.5	704.0	36.0
+3	AXStaticText		Recent	108.0	-1317.5	68.5	16.0
+3	AXGroup			98.0	-1291.5	704.0	259.0
+4	AXButton		Test API, Secret key	98.0	-1291.5	704.0	51.0
+4	AXButton		Ada Passport, ID	98.0	-1239.5	704.0	51.0
+4	AXButton		TestNet, Wi-Fi	98.0	-1187.5	704.0	51.0
+4	AXButton		Test Bank Visa •• 1111, Card	98.0	-1135.5	704.0	51.0
+4	AXButton		ivykeys.example, ada@example.com, Passkey	98.0	-1083.5	704.0	51.0
+3	AXHeading		A	108.0	-1002.5	9.5	16.0
+3	AXGroup			98.0	-976.5	704.0	103.0
+4	AXButton		Ada Passport, ID	98.0	-976.5	704.0	51.0
+4	AXButton		aldergrove-bank.example, ada.example	98.0	-924.5	704.0	51.0
+3	AXHeading		B	108.0	-843.5	9.0	16.0
+3	AXGroup			98.0	-817.5	704.0	51.0
+4	AXButton		briargames.example, ada_plays	98.0	-817.5	704.0	51.0
+3	AXHeading		C	108.0	-736.5	9.5	16.0
+3	AXGroup			98.0	-710.5	704.0	51.0
+4	AXButton		cedarclub.example, ada	98.0	-710.5	704.0	51.0
+3	AXHeading		F	108.0	-629.5	8.0	16.0
+3	AXGroup			98.0	-603.5	704.0	51.0
+4	AXButton		fernmail.example, ada@example.com	98.0	-603.5	704.0	51.0
+3	AXHeading		H	108.0	-522.5	10.0	16.0
+3	AXGroup			98.0	-496.5	704.0	51.0
+4	AXButton		harbour.example, 2 accounts	98.0	-496.5	704.0	51.0
+3	AXHeading		I	108.0	-415.5	4.0	16.0
+3	AXGroup			98.0	-389.5	704.0	51.0
+4	AXButton		ivykeys.example, ada@example.com, Passkey	98.0	-389.5	704.0	51.0
+3	AXHeading		L	108.0	-308.5	8.0	16.0
+3	AXGroup			98.0	-282.5	704.0	51.0
+4	AXButton		larktravel.example, ada@example.com	98.0	-282.5	704.0	51.0
+3	AXHeading		M	108.0	-201.5	12.0	16.0
+3	AXGroup			98.0	-175.5	704.0	51.0
+4	AXButton		mossvideo.example, ada	98.0	-175.5	704.0	51.0
+3	AXHeading		O	108.0	-94.5	10.5	16.0
+3	AXGroup			98.0	-68.5	704.0	51.0
+4	AXButton		oakshop.example, ada@example.com	98.0	-68.5	704.0	51.0
+3	AXHeading		P	108.0	12.5	8.5	16.0
+3	AXGroup			98.0	38.5	704.0	51.0
+4	AXButton		pineforum.example, ada	98.0	38.5	704.0	51.0
+3	AXHeading		R	108.0	119.5	9.0	16.0
+3	AXGroup			98.0	145.5	704.0	51.0
+4	AXButton		reedmusic.example, ada	98.0	145.5	704.0	51.0
+3	AXHeading		T	108.0	226.5	8.5	16.0
+3	AXGroup			98.0	252.5	704.0	155.0
+4	AXButton		Test API, Secret key	98.0	252.5	704.0	51.0
+4	AXButton		Test Bank Visa •• 1111, Card	98.0	304.5	704.0	51.0
+4	AXButton		TestNet, Wi-Fi	98.0	356.5	704.0	51.0
+3	AXHeading		W	108.0	437.5	13.0	16.0
+3	AXGroup			98.0	463.5	704.0	51.0
+4	AXButton		willownews.example, ada.reader	98.0	463.5	704.0	51.0
+3	AXScrollBar		1	882.0	51.0	19.0	568.5
+4	AXValueIndicator		1	891.0	452.5	6.0	163.0
+4	AXButton	AXIncrementArrow		883.0	52.0	0.0	0.0
+4	AXButton	AXDecrementArrow		883.0	52.0	0.0	0.0
+4	AXButton	AXIncrementPage		891.0	615.5	6.0	0.0
+4	AXButton	AXDecrementPage		891.0	55.0	6.0	397.0
+1	AXToolbar			0.0	0.0	900.0	52.0
+2	AXButton		Lock	92.0	0.0	78.0	52.0
+2	AXGroup			395.0	0.0	44.0	52.0
+3	AXMenuButton		Sort	400.0	7.0	41.5	38.0
+2	AXGroup			439.0	0.0	37.0	52.0
+3	AXMenuButton		Show / Filter	438.5	7.0	38.0	38.0
+2	AXButton		Inbox	476.0	0.0	61.0	52.0
+2	AXButton		Settings	537.0	0.0	42.0	52.0
+2	AXGroup			587.0	0.0	309.0	52.0
+3	AXTextField	AXSearchField	Search	590.0	7.0	303.0	38.0
+4	?			601.0	22.0	16.0	9.0
+1	AXButton	AXCloseButton		18.0	18.0	16.0	16.0
+1	AXButton	AXZoomButton		64.0	18.0	16.0	16.0
+2	AXGroup			65.0	19.0	14.0	14.0
+3	?			-414.0	858.0	0.0	0.0
+1	AXButton	AXMinimizeButton		41.0	18.0	16.0	16.0
+1	?			170.0	0.0	225.0	52.0

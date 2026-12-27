@@ -1,0 +1,6 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet		alert	0.0	0.0	260.0	186.0
+1	AXStaticText		Export every password in plain text?	21.0	19.0	218.0	34.0
+1	AXStaticText		The CSV is not encrypted: anyone who gets the file can read every pass	21.0	61.0	218.0	66.0
+1	AXButton		Cancel	15.0	141.0	112.0	30.0
+1	AXButton		Export CSV	133.0	141.0	112.0	30.0

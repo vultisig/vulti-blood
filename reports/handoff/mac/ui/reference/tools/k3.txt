@@ -1,0 +1,38 @@
+wait	locked	8
+axout	AXEnhancedUserInterface
+SIZE
+press	Unlock
+wait	keyopen	3
+sleep	0.3
+drop	SCRATCH/mac3/e12/x/picture-ld.png
+wait	emergencyopen	20
+sleep	0.4
+type	Vault name	ref vault
+press	Open
+wait	unlocked	10
+waitquick	10
+sleep	0.8
+SIZE
+activate
+fka
+focus
+key	tab
+focus
+key	tab
+focus
+key	tab
+focus
+key	tab
+focus
+key	tab
+focus
+key	tab
+focus
+axfocus	TestNet
+focus
+key	down
+focus
+key	return
+focus
+shot	keys-axfocus
+end

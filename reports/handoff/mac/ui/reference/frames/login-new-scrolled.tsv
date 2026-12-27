@@ -1,0 +1,35 @@
+depth	role	subrole	text	x	y	w	h
+0	AXSheet			0.0	0.0	470.0	612.0
+1	AXGroup	AXHostingView		0.0	0.0	470.0	612.0
+2	AXScrollArea			0.0	47.5	470.0	499.5
+3	AXGroup			20.0	18.0	430.0	271.0
+4	AXStaticText		Site	30.0	28.0	23.5	16.0
+4	AXTextField			61.5	28.0	378.5	16.0
+4	AXStaticText		Username	30.0	65.0	62.0	16.0
+4	AXTextField			100.0	65.0	340.0	20.0
+4	AXStaticText		Password	30.0	106.0	58.5	16.0
+4	AXTextField	AXSecureTextField		96.5	106.0	290.5	16.0
+4	AXButton		Reveal	396.5	108.5	17.5	11.0
+4	AXButton		Generate password	425.0	107.5	13.0	13.0
+4	AXStaticText		Notes	30.0	143.0	36.0	47.5
+4	AXTextField			74.0	143.0	366.0	60.0
+4	AXStaticText		Label	30.0	224.0	33.0	16.0
+4	AXPopUpButton		No label	342.5	220.5	97.5	24.0
+4	AXStaticText		Quick access	30.0	262.2	81.0	16.0
+4	AXCheckBox	AXSwitch	1	403.0	262.0	38.0	18.0
+3	AXHeading		One-time code	30.0	318.8	94.0	16.0
+3	AXGroup			20.0	345.0	430.0	89.0
+4	AXButton		Scan QR code	30.0	355.0	136.0	24.0
+4	AXButton		Enter setup key	30.0	400.0	144.5	24.0
+3	AXHeading		Other two-factor	30.0	463.8	106.5	16.0
+3	AXGroup			20.0	490.0	430.0	37.0
+4	AXStaticText		Method	30.0	499.8	46.5	16.0
+4	AXPopUpButton		None	360.0	496.0	80.0	24.0
+3	AXScrollBar		1	452.0	46.5	19.0	501.5
+4	AXValueIndicator		1	461.0	91.5	6.0	452.5
+4	AXButton	AXIncrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXDecrementArrow		453.0	47.5	0.0	0.0
+4	AXButton	AXIncrementPage		461.0	544.0	6.0	0.0
+4	AXButton	AXDecrementPage		461.0	50.5	6.0	40.5
+2	AXButton		Cancel	310.0	568.0	66.0	24.0
+2	AXButton		Save	384.0	568.0	66.0	24.0
