@@ -222,6 +222,20 @@ func grows() throws {
     print("  a result of \(bytes) bytes past a buffer of \(VBLibrary.firstCapacity): right")
 }
 
+/// The library's words about a trap can have a secret in them: nothing that prints the error shows them.
+func trapWords() {
+    let secret = "MARKED-SECRET-7c1f"
+    let t = VBTrap(function: "f", code: 3, message: "index 9 of \(secret)")
+    let e: Error = t
+    var dumped = ""
+    dump(t, to: &dumped)
+    dump(e, to: &dumped)
+    for said in [t.description, "\(t)", "\(e)", String(reflecting: t), String(reflecting: e), "\([e])", "\(Optional(t) as Any)", e.localizedDescription, "\(e as NSError)", "\(Result<Int, Error>.failure(e))", dumped] {
+        expect(!said.contains(secret), "a trap's words are shown")
+    }
+    expect(t.description == "f: trap 3", "a trap's description")
+}
+
 func traps() throws {
     func call(_ what: String, _ body: (UnsafeMutablePointer<UInt8>, Int) -> Int32) {
         do {
@@ -385,6 +399,7 @@ if arg == "bench" {
     try vectors(arg)
     try byHand()
     try grows()
+    trapWords()
     try traps()
     try wiped()
     try echo()

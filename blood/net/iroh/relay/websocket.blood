@@ -1,0 +1,132 @@
+/// The client's half of a WebSocket (RFC 6455), as far as iroh's relay needs it: the upgrade, and binary messages.
+namespace iroh_relay
+
+/// The most in one message, as iroh limits it.
+priv const MAX_PAYLOAD: u64 = 1_048_576
+/// The most in the answer to the upgrade.
+priv const MAX_HEAD: u64 = 16_384
+priv const GUID: str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+/// What answers `key` (section 4.2.2).
+priv fn accept_of(key: str) -> str { std.enc.base64_str(std.crypto.sha1(std.bytes.of_str("$key$GUID")), .Standard) }
+
+priv fn push_upgrade(url: RelayUrl, key: str, mut out: std.bytes.Bytes) {
+    out.push_str("GET ${url.target()} HTTP/1.1\r\nHost: ${url.authority()}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: $key\r\nSec-WebSocket-Version: 13\r\nsec-websocket-protocol: $VERSIONS\r\n\r\n")
+}
+
+/// Reads the answer to the upgrade, which ends before `head.len()`: the version the relay chose.
+priv fn read_upgrade(head: [u8], key: str) -> Version fails { Error } {
+    let text = std.text.from_utf8_slice(head) catch { _ => fail .NotARelay }
+    let lines = text.split("\r\n")
+    let first = lines[0]
+    if !(first.starts_with("HTTP/1.1 ") || first.starts_with("HTTP/1.0 ")) || first.len() < 12 { fail .NotARelay }
+    let status = std.num.parse_u64(first[9..12]) catch { _ => fail .NotARelay }
+    if status != 101 { fail .Refused { status } }
+    let (upgrade, connection): (bool, bool) = (false, false)
+    let (accept, protocol): (Option<str>, Option<str>) = (.None, .None)
+    for i in 1..lines.len() {
+        let line = lines[i]
+        let .Ok(colon) = (try line.find(":")) else { continue }
+        let value = line[colon + 1..].trim()
+        match small(line[..colon]) {
+            "upgrade" => upgrade = small(value) == "websocket"
+            "connection" => connection = small(value).contains("upgrade")
+            "sec-websocket-accept" => {
+                if accept is .Some(_) { fail .NotARelay }
+                accept = .Some(value.clone())
+            }
+            "sec-websocket-protocol" => {
+                if protocol is .Some(_) { fail .NotARelay }
+                protocol = .Some(value.clone())
+            }
+            // We ask for none.
+            "sec-websocket-extensions" => fail .NotARelay
+            _ => {}
+        }
+    }
+    if !upgrade || !connection || accept != .Some(accept_of(key)) { fail .NotARelay }
+    let .Some(chosen) = protocol else { fail .NotARelay }
+    version_of(chosen) ?? fail .NotARelay
+}
+
+/// `s` with ASCII's capitals made small, as text of its own.
+priv fn small(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() { out.push_byte(std.text.ascii_lower(s.byte(i))) }
+    std.text.from_utf8(out.into_vec()) ?? ""
+}
+
+/// Opcodes (section 5.2).
+priv const MORE: u8 = 0
+priv const TEXT: u8 = 1
+priv const BINARY: u8 = 2
+priv const CLOSE: u8 = 8
+priv const PING: u8 = 9
+priv const PONG: u8 = 10
+
+/// A frame from the relay: its payload is `at..end` of what was read.
+@derive(Copy, Eq, Show)
+priv struct Part { priv fin: bool, priv opcode: u8, priv at: u64, priv end: u64 }
+
+/// The frame that `rx` starts with, or `.None` until all of it is there.
+priv fn next_part(rx: [u8]) -> Option<Part> fails { Error } {
+    if rx.len() < 2 { return .None }
+    let opcode = rx[0] & 15
+    let fin = rx[0] & 0x80 != 0
+    // No extension gives the three bits a meaning, and a server never masks (sections 5.2 and 5.1).
+    if rx[0] & 0x70 != 0 || rx[1] & 0x80 != 0 { fail .BadFrame }
+    let short = (rx[1] & 0x7f).to_u64()
+    let (len, at): (u64, u64) = if short < 126 { (short, 2) } else if short == 126 {
+        if rx.len() < 4 { return .None }
+        (std.bytes.load_u16_be(rx, 2).to_u64(), 4)
+    } else {
+        if rx.len() < 10 { return .None }
+        (std.bytes.load_u64_be(rx, 2), 10)
+    }
+    if len > MAX_PAYLOAD { fail .BadFrame }
+    // The shortest form is the only one, and control frames are short and whole (sections 5.2 and 5.5).
+    if (short == 126 && len < 126) || (short == 127 && len < 65_536) { fail .BadFrame }
+    if opcode >= 8 && (!fin || len > 125) { fail .BadFrame }
+    if !(opcode <= BINARY || (opcode >= CLOSE && opcode <= PONG)) { fail .BadFrame }
+    if rx.len() - at < len { return .None }
+    .Some(Part { fin, opcode, at, end: at + len })
+}
+
+/// Appends the head of a frame of `len` bytes, masked with `mask`. What follows has to be masked by `mask_from`.
+priv fn push_part_head(opcode: u8, len: u64, mask: [u8; 4], mut out: std.bytes.Bytes) {
+    out.push_byte(0x80 | opcode)
+    if len < 126 { out.push_byte(0x80 | len.to_u8()) } else if len < 65_536 {
+        out.push_byte(0x80 | 126)
+        out.push_u16_be(len.to_u16())
+    } else {
+        out.push_byte(0x80 | 127)
+        out.push_u64_be(len)
+    }
+    out.push_bytes(mask)
+}
+
+/// Masks everything in `out` from `start` on (section 5.3).
+priv fn mask_from(mut out: std.bytes.Bytes, start: u64, mask: [u8; 4]) {
+    let b = out.slice_mut(start, out.len())
+    let m = std.bytes.load_u32_le(mask, 0).to_u64()
+    let wide = m | (m << 32)
+    let words = b.len() / 8
+    for i in 0..words { std.bytes.store_u64_le_slice(mut b, 8 * i, std.bytes.load_u64_le(b, 8 * i) ^ wide) }
+    for i in 8 * words..b.len() { b[i] = b[i] ^ mask[i & 3] }
+}
+
+/// The masks of the frames we send, which nobody may be able to foretell (section 5.3): ChaCha20's stream.
+priv struct Masks { priv key: [u8; 32], priv block: [u8; 64] = [0; 64], priv used: u64 = 64, priv count: u64 = 0 }
+
+priv fn next_mask(mut m: Masks) -> [u8; 4] {
+    if m.used == 64 {
+        let nonce: [u8; 12] = [0; 12]
+        std.bytes.store_u64_le_slice(mut nonce, 4, m.count >> 32)
+        std.crypto.chacha20_block(m.key, (m.count & 0xffff_ffff).to_u32(), nonce, mut m.block)
+        m.count += 1
+        m.used = 0
+    }
+    let at = m.used
+    m.used += 4
+    [m.block[at], m.block[at + 1], m.block[at + 2], m.block[at + 3]]
+}

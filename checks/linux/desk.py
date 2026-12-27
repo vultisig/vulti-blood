@@ -2,18 +2,20 @@
 for polkit's authority (its answer is set by the test, and what was asked is counted) and for logind. The person sees by tesseract, and clicks and types as one
 does. Test vaults alone."""
 import os, subprocess as sp, time, tempfile, shutil, re, json, sys
+from urllib.parse import quote
 import dbus
 from PIL import Image, ImageOps
 here = os.path.dirname(os.path.abspath(__file__))
 
 # Brings "lo" up (SIOCSIFFLAGS: UP and RUNNING), then becomes the program asked for.
 LO_UP = "import fcntl,os,socket,struct,sys; s=socket.socket(); fcntl.ioctl(s,0x8914,struct.pack('16sH14x',b'lo',0x41)); s.close(); os.execvp(sys.argv[1],sys.argv[1:])"
+STATES = dict(active=1, checked=4, collapsed=5, editable=7, enabled=8, expandable=9, expanded=10, focusable=11, focused=12, modal=16, selectable=22, selected=23, sensitive=24, showing=25, visible=30, indeterminate=32, checkable=41, has_popup=42, read_only=43)
 class Desk:
     def __init__(s, how="x11", size=(1000, 900), keyring=True, keep=None):
         s.how, s.size, s.kids = how, size, []
         s.T = keep or tempfile.mkdtemp(prefix="vdesk"); os.chmod(s.T, 0o700); s.keep = bool(keep)
         s.env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_SESSION_ID", "LANGUAGE", "LC_ALL")}
-        s.env.update(HOME=s.T, XDG_RUNTIME_DIR=s.T, XDG_DATA_HOME=s.T + "/data", XDG_CONFIG_HOME=s.T + "/config", USER="tester", LANG="en_US.UTF-8", DBUS_SESSION_BUS_ADDRESS=f"unix:path={s.T}/bus",
+        s.env.update(HOME=s.T, XDG_RUNTIME_DIR=s.T, XDG_DATA_HOME=s.T + "/data", XDG_CONFIG_HOME=s.T + "/config", USER="tester", GSETTINGS_BACKEND="memory", LANG="en_US.UTF-8", DBUS_SESSION_BUS_ADDRESS=f"unix:path={s.T}/bus",
             DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={s.T}/system", VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/lvp_icd.json")
         for f in ("bus", "system"):
             if os.path.exists(f"{s.T}/{f}"): os.remove(f"{s.T}/{f}")
@@ -47,6 +49,12 @@ class Desk:
         s.start("/usr/bin/python3.12", "-m", "dbusmock", "--" + bus, name, path, iface); b = getattr(s, bus); s.wait(lambda: b.name_has_owner(name), name)
         return dbus.Interface(b.get_object(name, path), "org.freedesktop.DBus.Mock")
     def person(s, yes): s.polkit.AddMethod("", "CheckAuthorization", "(sa{sv})sa{ss}us", "(bba{ss})", f"ret = ({yes}, False, dbus.Dictionary({{}}, signature='ss'))")
+    def files(s, *paths):
+        """What the person picks in the next file dialogs (a portal that answers by itself); none: they close them."""
+        if not hasattr(s, "portal"): s.portal = s.mock("session", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser")
+        uris = "dbus.Array([" + ",".join(repr("file://" + quote(p)) for p in paths) + "], signature='s')"
+        for f in ("OpenFile", "SaveFile"): s.portal.AddMethod("org.freedesktop.portal.FileChooser", f, "ssa{sv}", "o", "path = '/org/freedesktop/portal/desktop/request/x/' + args[2]['handle_token']\n"
+            f"self.EmitSignalDetailed('org.freedesktop.portal.Request', 'Response', 'ua{{sv}}', [{0 if paths else 1}, {{'uris': {uris}}}], {{'path': path}})\nret = dbus.ObjectPath(path)")
     def asked(s): return len([c for c in s.polkit.GetCalls() if c[1] == "CheckAuthorization"])
 
     def x11(s):
@@ -66,6 +74,53 @@ class Desk:
     def tell(s, t): s.hand.stdin.write(t + "\n"); s.hand.stdin.flush(); s.hand.stdout.readline()
     def run(s, *a, **k): return sp.run(a, env=s.env, text=True, capture_output=True, timeout=k.pop("timeout", 10), **k)
 
+    # ---- the screen reader: exact names and places, by AT-SPI
+    def reader(s):
+        """Turns accessibility on for this desktop, as a screen reader does; before the app starts, or while it runs."""
+        s.start("/usr/libexec/at-spi-bus-launcher", "--launch-immediately"); s.wait(lambda: s.session.name_has_owner("org.a11y.Bus"), "accessibility bus")
+        b = s.session.get_object("org.a11y.Bus", "/org/a11y/bus"); b.Set("org.a11y.Status", "IsEnabled", True, dbus_interface="org.freedesktop.DBus.Properties")
+        s.a11y = dbus.bus.BusConnection(str(b.GetAddress(dbus_interface="org.a11y.Bus")))
+    def _ax(s, ref, iface="org.a11y.atspi.Accessible"): return dbus.Interface(s.a11y.get_object(ref[0], ref[1], introspect=False), iface)
+    def app_ref(s):
+        """The app on the accessibility bus; None."""
+        try: r = s._ax(("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")).GetChildren()
+        except dbus.DBusException: return None
+        return r[-1] if r else None
+    def tree(s):
+        """Every element: (role, name, description, states, (x, y, width, height), actions, ref), as a reader walks them."""
+        out = []
+        def go(ref, deep):
+            o = s._ax(ref); p = s._ax(ref, "org.freedesktop.DBus.Properties").GetAll("org.a11y.atspi.Accessible"); st = o.GetState(); st = int(st[0]) | int(st[1]) << 32
+            has = [str(i).rsplit(".", 1)[1] for i in o.GetInterfaces()]; acts = [str(a[0]) for a in s._ax(ref, "org.a11y.atspi.Action").GetActions()] if "Action" in has else []
+            box = tuple(int(v) for v in s._ax(ref, "org.a11y.atspi.Component").GetExtents(dbus.UInt32(0))) if "Component" in has else None
+            out.append(dict(deep=deep, role=str(o.GetRoleName()), name=str(p["Name"]), more=str(p["Description"]), states={n for n, b in STATES.items() if st >> b & 1}, box=box, acts=acts, ref=ref, has=has, id=str(p["AccessibleId"])))
+            for k in o.GetChildren(): go(k, deep + 1)
+        r = s.app_ref()
+        if r: go(r, 0)
+        return out
+    def there(s, name, role=None, t=12):
+        """The element of that name, waited for; None."""
+        end = time.time() + t
+        while True:
+            try: hits = [n for n in s.tree() if n["name"] == name and (role is None or n["role"] == role)]
+            except dbus.DBusException: hits = []   # gone while it was read
+            if hits or time.time() > end: return hits[0] if hits else None
+            time.sleep(0.1)
+    def tap(s, name, role=None, t=12):
+        """Clicks with the pointer where the element of that name says it is."""
+        n = s.there(name, role, t)
+        if not n: raise RuntimeError(f"no {name!r}: {[(x['role'], x['name']) for x in s.tree()]!r}")
+        x, y, w, h = n["box"]; ox, oy = s.corner(); s.click(x + ox + w // 2, y + oy + h // 2); return n
+    def corner(s):
+        """Where a Wayland window's corner is: the window itself is not told."""
+        if s.how == "x11": return 0, 0
+        def find(n):
+            if n.get("pid") and n.get("app_id") is not None: return n["rect"]["x"] + n["window_rect"]["x"], n["rect"]["y"] + n["window_rect"]["y"]
+            for k in n.get("nodes", []) + n.get("floating_nodes", []):
+                r = find(k)
+                if r: return r
+        return find(json.loads(s.run("swaymsg", "-t", "get_tree").stdout)) or (0, 0)
+
     # ---- the person
     def look(s, to=None):
         p = to or s.T + "/shot.png"
@@ -73,27 +128,25 @@ class Desk:
         else: s.run("grim", p)
         return p
     def words(s, scale=2):
-        """What stands on the screen: (text, x, y, width, height) for each word."""
-        im = Image.open(s.look()).convert("L"); im = im.resize((im.width * scale, im.height * scale), Image.LANCZOS); out = []; ps = []
-        # Dark words on light, and light ones on a dark button: three readings, and what is read twice counts once.
+        """What stands on the screen, read three ways (dark words on light; light ones on a dark button; words standing alone), each in the order it reads
+        them: (text, x, y, width, height) for each word."""
+        im = Image.open(s.look()).convert("L"); im = im.resize((im.width * scale, im.height * scale), Image.LANCZOS); ps = []
         for n, (x, psm) in enumerate(((im, "3"), (ImageOps.invert(im).point(lambda v: 255 if v > 90 else 0), "11"), (im, "11"))):
             x.save(f"{s.T}/big{n}.png"); ps.append(sp.Popen(["tesseract", f"{s.T}/big{n}.png", "-", "--psm", psm, "-l", "eng", "tsv"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True, env={**os.environ, "OMP_THREAD_LIMIT": "1"}))
-        for p in ps:
-            for l in p.communicate()[0].split("\n")[1:]:
-                c = l.split("\t")
-                if len(c) != 12 or not c[11].strip() or float(c[10]) <= 30: continue
-                w = (c[11].strip(), int(c[6]) // scale, int(c[7]) // scale, int(c[8]) // scale, int(c[9]) // scale)
-                if not any(abs(w[1] - o[1]) < 8 and abs(w[2] - o[2]) < 8 for o in out): out.append(w)
-        out.sort(key=lambda w: (round(w[2] / 12), w[1]))
-        return out
-    def lines(s): return " ".join(w[0] for w in s.words())
+        rows = [[l.split("\t") for l in p.communicate()[0].split("\n")[1:]] for p in ps]
+        return [[(c[11].strip(), *(int(v) // scale for v in c[6:10])) for c in r if len(c) == 12 and c[11].strip() and float(c[10]) > 20] for r in rows]
+    def lines(s): return " | ".join(" ".join(w[0] for w in r) for r in s.words())
     def find(s, text, which=0):
         """The middle of a phrase whose words stand side by side; None."""
-        want = text.split(); w = s.words(); hits = []
+        want = text.split(); hits = []
         clean = lambda t: re.sub(r"[^\w?+…'/@.-]", "", t).strip(".").lower()
-        for i in range(len(w) - len(want) + 1):
-            g = w[i:i + len(want)]
-            if all(clean(a[0]) == clean(b) for a, b in zip(g, want)) and all(abs(a[2] - g[0][2]) < 12 for a in g): hits.append(((g[0][1] + g[-1][1] + g[-1][3]) // 2, g[0][2] + g[0][4] // 2))
+        for w in s.words():
+            for i in range(len(w) - len(want) + 1):
+                g = w[i:i + len(want)]
+                if all(clean(a[0]) == clean(b) for a, b in zip(g, want)) and all(abs(a[2] - g[0][2]) < 12 for a in g):
+                    at = ((g[0][1] + g[-1][1] + g[-1][3]) // 2, g[0][2] + g[0][4] // 2)
+                    if not any(abs(at[0] - h[0]) < 12 and abs(at[1] - h[1]) < 12 for h in hits): hits.append(at)
+        hits.sort(key=lambda h: (h[1], h[0]))
         return hits[which] if len(hits) > (which if which >= 0 else -which - 1) else None
     def see(s, text, t=12):
         end = time.time() + t

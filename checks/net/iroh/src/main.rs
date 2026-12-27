@@ -182,8 +182,11 @@ async fn serve(k: SecretKey, port: u16, who: iroh::PublicKey, is_plain: bool) ->
         answer!(c);
         ep.wait_idle().await;
     } else {
-        let ep = Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr(at)?
-            .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?;
+        let ep = match std::env::var("RELAY") {
+            Ok(url) => relayed(k, &url).await?,
+            Err(_) => Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).clear_ip_transports().bind_addr(at)?
+                .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?,
+        };
         println!("listening");
         let c = ep.accept().await.ok_or("closed")?.await?;
         assert_eq!(c.remote_id(), who, "iroh sees the peer's key");
@@ -206,9 +209,12 @@ async fn dial(k: SecretKey, server: iroh::PublicKey, port: u16, is_plain: bool) 
         c.close(0u32.into(), b"done");
         ep.wait_idle().await;
     } else {
-        let ep = real(&k).await?;
+        let (ep, to) = match std::env::var("RELAY") {
+            Ok(url) => (relayed(k, &url).await?, EndpointAddr::new(server).with_relay_url(url.parse()?)),
+            Err(_) => (real(&k).await?, EndpointAddr::new(server).with_ip_addr(at)),
+        };
         let start = std::time::Instant::now();
-        let c = ep.connect(EndpointAddr::new(server).with_ip_addr(at), ALPN).await?;
+        let c = ep.connect(to, ALPN).await?;
         let up = std::time::Instant::now();
         println!("iroh connected to {} in {} us", c.remote_id(), (up - start).as_micros());
         dial!(c);
@@ -217,6 +223,15 @@ async fn dial(k: SecretKey, server: iroh::PublicKey, port: u16, is_plain: bool) 
         ep.close().await;
     }
     Ok(())
+}
+
+/// The real iroh with a relay and no other way: `RELAY` in the environment is its URL.
+async fn relayed(k: SecretKey, url: &str) -> Any<Endpoint> {
+    let map = iroh::RelayMap::from_iter([iroh::RelayConfig::from(url.parse::<iroh::RelayUrl>()?)]);
+    let ep = Endpoint::builder(presets::Minimal).clear_ip_transports().relay_mode(RelayMode::Custom(map))
+        .secret_key(k).alpns(vec![ALPN.to_vec()]).bind().await?;
+    ep.online().await;
+    Ok(ep)
 }
 
 async fn run() -> Any<()> {

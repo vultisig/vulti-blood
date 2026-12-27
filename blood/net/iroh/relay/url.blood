@@ -1,0 +1,64 @@
+/// Where a relay is.
+///
+/// Adapted from biroh's `pkg/iroh/relay.blood` (github.com/DwieDave/biroh at 3765cccf, MIT), which was written after iroh 1.7.0's
+/// source (MIT). See `../THIRD-PARTY.md`.
+namespace iroh_relay
+
+/// Not the URL of a relay.
+@derive(Copy, Eq, Show)
+pub struct BadUrl {}
+
+/// A relay's address in the one spelling both ends sign.
+@derive(Eq, Show)
+pub struct RelayUrl {
+    pub tls: bool
+    /// Without the trailing dot a name may have; IPv6 in brackets.
+    pub host: str
+    /// Set when it is not the scheme's own.
+    priv given_port: Option<u16>
+    /// Starts and ends with a slash.
+    priv path: str
+    /// The name had a dot at its end.
+    priv dot: bool
+}
+
+/// Parses an http, https, ws or wss URL. User, query and fragment are dropped.
+pub fn RelayUrl.parse(url: str) -> RelayUrl fails { BadUrl } {
+    let bad = BadUrl {}
+    let u = std.url.parse(url) catch { std.Malformed { .. } => fail bad }
+    let tls = u.scheme == "https" || u.scheme == "wss"
+    if !tls && u.scheme != "http" && u.scheme != "ws" { fail bad }
+    let dot = u.host.ends_with(".")
+    let host = if dot { u.host[0..u.host.len() - 1].clone() } else { u.host.clone() }
+    if host == "" || host.ends_with(".") { fail bad }
+    RelayUrl { tls, host, given_port: u.port, path: if u.path.ends_with("/") { u.path.clone() } else { "${u.path}/" }, dot }
+}
+
+/// The form logins are signed over.
+pub fn RelayUrl.canonical(u: RelayUrl) -> str { "${if u.tls { "https" } else { "http" }}://${u.authority()}${u.path}" }
+
+/// As iroh spells it, which keeps a dot at the end of the name. For others to read: an iroh endpoint takes two spellings
+/// for two relays.
+pub fn RelayUrl.text(u: RelayUrl) -> str {
+    let text = u.canonical()
+    if !u.dot { return text }
+    let end = (if u.tls { 8 } else { 7 }) + u.host.len()
+    "${text[0..end]}.${text[end..text.len()]}"
+}
+
+/// What the Host header says.
+pub fn RelayUrl.authority(u: RelayUrl) -> str {
+    let .Some(port) = u.given_port else { return u.host.clone() }
+    "${u.host}:$port"
+}
+
+pub fn RelayUrl.port(u: RelayUrl) -> u16 { u.given_port ?? (if u.tls { 443 } else { 80 }) }
+
+/// Whether it is on this machine. Only then may anything go there without TLS.
+pub fn RelayUrl.is_local(u: RelayUrl) -> bool { u.host == "127.0.0.1" || u.host == "[::1]" || u.host == "localhost" }
+
+/// The host as DNS and TLS want it: IPv6 without brackets.
+pub fn RelayUrl.name(u: RelayUrl) -> str { if u.host.starts_with("[") { u.host[1..u.host.len() - 1].clone() } else { u.host.clone() } }
+
+/// The path the WebSocket is opened at.
+pub fn RelayUrl.target(u: RelayUrl) -> str { "${u.path}relay" }

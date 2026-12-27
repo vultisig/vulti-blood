@@ -1,0 +1,6 @@
+/// EXPERIMENT (reports/net/iroh/stage-1.md): a client of iroh's relay, without a socket. Unaudited, not shipped.
+/// `url.blood` and `frames.blood` are adapted from biroh: see `../THIRD-PARTY.md`.
+Package {
+    name: "iroh_relay"
+    caps: []
+}

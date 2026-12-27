@@ -1,25 +1,39 @@
-# iroh in Blood, stage 1: the QUIC speaks to the real iroh; no relay yet
+# iroh in Blood, stage 1: works with the real iroh through the real relay, on this machine
 
 2026-12-27, Linux x86-64, upstream's Blood 0.0.23, libllvm, release. **Unaudited; nothing ships.** RAN = run here, READ = read in source.
 
 ## Answer
 
-**Blood and the real iroh 1.7.0 connect with each other over QUIC, each as the one that dials and the one that is dialled** (RAN), on 127.0.0.1 by plain UDP: Ed25519 raw public keys on both sides, X25519MLKEM768, vulti-net's protocol name and first byte on one two-way stream.
-Not there yet: the relay, which is the only way the app starts, and all of stage 2. So the app cannot use this.
+**Blood and the real iroh 1.7.0 connect with each other through the real iroh-relay 1.7.0, each as the one that dials and the one that is dialled** (RAN), and by plain UDP too: Ed25519 raw public keys on both sides, X25519MLKEM768, vulti-net's protocol name and first byte on one two-way stream.
+All of it on 127.0.0.1, with a relay that speaks plain HTTP. **The app cannot use it yet:** the public relays want HTTPS, and what keeps a connection to the relay alive and comes back to it is not written. Stage 2 is not begun.
 
-## RAN against the real iroh (`checks/net/iroh/live.sh`, 7 of 7)
+## RAN against the real things
 
-| 16 MiB there and back, every byte compared | Connect | Transfer |
-|---|---:|---:|
-| Blood dials Blood | 1.5 ms | 56 ms |
-| Blood dials iroh | 1.4 ms | 75 ms |
-| iroh dials Blood | 1.4 ms | 77 ms |
-| Blood dials a plain peer (iroh's `noq`) with X25519 alone | 1.1 ms | 75 ms |
-| that peer dials Blood | 1.3 ms | not timed |
-| Blood dials an iroh with another key | refused by Blood | |
-| iroh dials a Blood with another key | refused by iroh, "error 48" | |
+16 MiB there and back each time, every byte compared.
 
-One run each, so **these are no speed table**, and iroh to iroh was not timed. When Blood dialled, it went through one change of keys in the transfer.
+| | |
+|---|---|
+| `relay-live.sh`: Blood to Blood, Blood to iroh, iroh to Blood, iroh to iroh, through a relay with version 2 of its protocol and one with version 3 | 8 of 8 |
+| `live.sh`, by UDP: the same but iroh to iroh; a plain peer (iroh's `noq`) with X25519 alone, both ways; a wrong key, refused by Blood and by iroh ("error 48") | 7 of 7 |
+
+When Blood dialled iroh, it went through one change of keys in the transfer.
+
+## Speed (RAN, `speed.py`, 11 rounds, the pairings in turns)
+
+Medians, with the least and the most. 4 cores shared by both ends and the relay.
+
+| Way | Dials | Is dialled | Connect, ms | 16 MiB there and back, ms | CPU of the dialler, ms | CPU of the other, ms |
+|---|---|---|---:|---:|---:|---:|
+| UDP | Blood | Blood | 1.0 (0.9 to 1.4) | 56.6 (55.2 to 58.5) | 78.0 (76.4 to 79.9) | 47.7 (45.8 to 49.0) |
+| UDP | Blood | iroh | 1.3 (1.2 to 1.4) | 73.6 (71.0 to 77.9) | 91.5 (89.8 to 94.5) | 101.8 (98.0 to 106.5) |
+| UDP | iroh | Blood | 1.4 (1.3 to 1.6) | 78.4 (75.0 to 81.8) | 113.9 (108.7 to 117.7) | 50.7 (49.2 to 52.1) |
+| UDP | iroh | iroh | 1.7 (1.4 to 2.3) | 106.7 (74.6 to 129.2) | 97.7 (93.3 to 103.7) | 71.9 (69.1 to 76.3) |
+| relay | Blood | Blood | 2.0 (0.9 to 2.2) | 102.0 (89.4 to 114.5) | 97.7 (94.3 to 100.4) | 70.1 (66.4 to 74.9) |
+| relay | Blood | iroh | 2.4 (1.4 to 2.9) | 124.0 (113.7 to 144.5) | 98.1 (92.4 to 102.0) | 123.6 (117.9 to 146.9) |
+| relay | iroh | Blood | 1.9 (1.6 to 3.0) | 145.4 (135.3 to 190.9) | 160.0 (150.0 to 194.9) | 64.9 (63.0 to 74.8) |
+| relay | iroh | iroh | 2.2 (1.8 to 3.2) | 206.6 (153.7 to 238.6) | 155.3 (150.3 to 167.3) | 129.2 (119.2 to 137.3) |
+
+Blood to Blood is faster than iroh to iroh in every column; connecting through the relay is level within the spread. **What this does not say:** the two sides are test programs, not the app; the CPU is that of the whole program, its start included; iroh runs tokio's threads and keeps its machinery for several paths, ours has one thread and one path; there is no loss, no delay and no TLS to the relay. Bad networks are where it can still turn round.
 
 ## What was added to bquic
 
@@ -35,10 +49,16 @@ One run each, so **these are no speed table**, and iroh to iroh was not timed. W
 
 Nothing can switch a check off.
 
+## The relay's client
+
+`blood/net/iroh/relay`, 560 lines without tests, no I/O inside. URLs and frames after biroh, credited in `THIRD-PARTY.md`; the WebSocket and the login were written here after RFC 6455 and iroh-relay's source.
+It offers versions 3, 2 and 1 as iroh does, and signs the relay's URL from version 3 on. What iroh gives a connection up for, it does too, frames it doesn't know among them. The shortcut that saves a round trip over TLS is left out; the relay does without.
+
 ## Tests
 
 - **583 of 583** (RAN): bquic's own 574 and 9 new: bytes cut in every way, impostors on both sides, every byte of either flight with a turned bit, shares that are none, configs that must be refused.
-- **Broken copies: 14 of 14 caught** (`broken.py`). The first run caught 10. Among the four missed were both checks of the signature: a turned bit had always broken the Finished message as well. A test with impostors who sign with another key was added.
+- The relay's client: 11 of 11: iroh's own vectors, a relay made here that speaks each version, pieces, a relay that breaks the rules in 14 ways, 3,000 runs of random bytes.
+- **Broken copies: 28 of 28 caught** (`broken.py`), 14 of the handshake and 14 of the relay's client. At first six were missed, among them both checks of the signature: a turned bit had always broken the Finished message as well. Tests were added for each.
 
 ## For the owner
 
@@ -52,8 +72,11 @@ The engine makes no call to the system: no sockets, no clock, no C. bquic's "not
 
 ## Not checked
 
-The clang back end; loss and bad networks beside iroh; more than one change of keys, and one that we begin; wipes in freed memory; constant time; size; CPU; hostile input beyond bquic's own tests; the second AES, bquic's copy of upstream's, which is to go once the fork opens its own.
+The clang back end; loss, delay and bad networks beside iroh; more than one change of keys, and one that we begin; wipes in freed memory; constant time; size; hostile input beyond what is above; a relay over HTTPS; a public relay. The AES for header protection is still bquic's copy of upstream's: the fork has a public one since today (`vulti/aes-block-0.0.23`), to be taken once it is on the branch all use.
 
 ## Next
 
-The relay client over `secure.Channel`, then both ends through a real `iroh-relay` here; the speed table with iroh to iroh beside it; a harness for the fuzzing session.
+1. The relay over HTTPS, by `secure.Channel`, with a certificate made here; then a few runs over a public relay with test keys.
+2. Staying with a relay and coming back to it; more than one connection at a time; what the app calls (`vulti-net`'s few functions).
+3. Bad networks beside iroh to iroh; size; wipes; a harness for the fuzzing session; the other targets.
+4. Stage 2: several paths, NAT traversal.

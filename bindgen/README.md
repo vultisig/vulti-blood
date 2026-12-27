@@ -70,7 +70,8 @@ aarch64-linux-android31-clang -shared -fPIC out/jni/vb_usage_jni.c -L<dir> -lvb_
    `VB_TOO_SMALL` it doubles and the call runs again. A buffer over 4 MiB is
    given back afterwards.
 4. The trap record is read. A code, or a result of 0 bytes, throws `VBTrap`
-   (`VbTrap`) with function, code and message.
+   (`VbTrap`) with function, code and message. The message can hold values of the
+   call, secrets too: printing or logging the error shows function and code only.
 5. The result is decoded strictly: a length past the end, bytes left over, a
    bool of 2, an unknown tag or text that is not UTF-8 throw
    `malformedResult`. The buffer is wiped of the result.

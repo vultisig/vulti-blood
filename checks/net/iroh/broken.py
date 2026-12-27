@@ -1,9 +1,25 @@
 #!/usr/bin/env python3
-"""broken.py BLOOD DB W: breaks the raw-key handshake in the workspace W (stage.sh) one way at a time, and wants the tests of
-raw_key_tests.blood to fail each time. W is put back after each."""
+"""broken.py BLOOD DB W: breaks the raw-key handshake and the relay's client in the workspace W (stage.sh) one way at a time, and
+wants the tests of raw_key_tests.blood or relay_tests.blood to fail each time. W is put back after each."""
 import pathlib, subprocess, sys
 blood, db, w = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
-T = w / "bquic/tls"
+PARTS = {"bquic/tls": "bquic/tls/raw_key_tests.blood", "relay": "relay/relay_tests.blood"}
+RELAY = [
+    ("version 3 signs no URL", "client.blood", "if version is .V3 { .Some(c.url.canonical()) } else { .None }", ".None"),
+    ("version 2 signs the URL", "client.blood", "if version is .V3 {", "if version is .V3 | .V2 {"),
+    ("version 3 alone is offered", "frames.blood", '"iroh-relay-v3, iroh-relay-v2, iroh-relay-v1"', '"iroh-relay-v3"'),
+    ("the relay's answer to the upgrade isn't checked", "websocket.blood", " || accept != .Some(accept_of(key))", ""),
+    ("what we send isn't masked", "websocket.blood", "{ b[i] = b[i] ^ mask[i & 3] }", "{ b[i] = b[i] }"),
+    ("one mask for all", "websocket.blood", "    m.used += 4\n", "    m.used += 0\n"),
+    ("a masked frame is taken", "websocket.blood", "|| rx[1] & 0x80 != 0 {", "{"),
+    ("no limit to a message", "websocket.blood", "if len > MAX_PAYLOAD { fail .BadFrame }", ""),
+    ("frames before the login are taken", "client.blood", "        _ if !is_up => fail .BadFrame\n", ""),
+    ("a second login is answered", "client.blood", "let .Login { version } = c.phase else { fail .BadFrame }\n            let bound", "let version = if c.phase is .Login { version } { version } else { Version.V2 }\n            let bound"),
+    ("a frame nobody knows is passed over", "frames.blood", "        _ => fail BadFrame {}\n    }\n}\n\n/// A relay's words", "        _ => .Status { code: 9 }\n    }\n}\n\n/// A relay's words"),
+    ("the relay's ping isn't answered", "client.blood", "push_eight(10, data, mut answer)\n            put(mut c.masks, BINARY, answer.view_of(), mut tx)", "push_eight(10, data, mut answer)"),
+    ("a batch loses its size", "frames.blood", "segment: std.bytes.load_u16_be(body, 33).to_u64()", "segment: 0"),
+    ("the relay's words as they come", "frames.blood", "out.push(if b >= ' ' && b < 0x7f { b } else { '?' })", "out.push(b)"),
+]
 CASES = [
     ("the client takes any server key", "client.blood", "if key != st.raw[0].server { fail", "if false { fail"),
     ("the client doesn't check the server's proof", "client.blood", 'verify_raw(msg, st.raw[0].server, st.transcript, "server")?', "tls.SigScheme.Ed25519"),
@@ -20,24 +36,26 @@ CASES = [
     ("another order of suites", "raw_key.blood", "[.Aes256GcmSha384, .Aes128GcmSha256,", "[.Aes128GcmSha256, .Aes256GcmSha384,"),
     ("a key that isn't the identity's", "raw_key.blood", "if !identities[0].key.matches(spki_range(), identities[0].chain[0])", "if false"),
 ]
-def run():
-    r = subprocess.run([blood, "--db", db, "test", "--release", "bquic/tls/raw_key_tests.blood"], cwd=w, capture_output=True, text=True, timeout=200)
+def run(part):
+    r = subprocess.run([blood, "--db", db, "test", "--release", PARTS[part]], cwd=w, capture_output=True, text=True, timeout=200)
     out = r.stdout + r.stderr
     return r.returncode, out
-code, out = run()
-if code: sys.exit("the whole copy fails:\n" + out[-2000:])
-print("whole:", out.strip().splitlines()[-1])
-missed = 0
-for name, file, old, new in CASES:
-    p = T / file; s = p.read_text()
-    if old not in s: sys.exit(f"{name}: not found in {file}")
-    p.write_text(s.replace(old, new))
-    try: code, out = run()
-    finally: p.write_text(s)
-    last = out.strip().splitlines()[-1][:110]
-    # A copy that doesn't compile shows nothing.
-    ran = "executed=" in out and "refused=0" in out
-    if code and ran: print(f"caught: {name}: {last}")
-    else: missed += 1; print(f"{'MISSED' if ran else 'NOT BUILT'}: {name}: {last}")
-print(f"{len(CASES) - missed} of {len(CASES)}")
+missed = total = 0
+for part, cases in (("bquic/tls", CASES), ("relay", RELAY)):
+    code, out = run(part)
+    if code: sys.exit("the whole copy fails:\n" + out[-2000:])
+    print(f"{part}, whole:", out.strip().splitlines()[-1])
+    for name, file, old, new in cases:
+        total += 1
+        p = w / part / file; s = p.read_text()
+        if old not in s: sys.exit(f"{name}: not found in {file}")
+        p.write_text(s.replace(old, new))
+        try: code, out = run(part)
+        finally: p.write_text(s)
+        last = out.strip().splitlines()[-1][:110]
+        # A copy that doesn't compile shows nothing.
+        ran = "executed=" in out and "refused=0" in out
+        if code and ran: print(f"caught: {name}: {last}")
+        else: missed += 1; print(f"{'MISSED' if ran else 'NOT BUILT'}: {name}: {last}")
+print(f"{total - missed} of {total}")
 sys.exit(missed != 0)
