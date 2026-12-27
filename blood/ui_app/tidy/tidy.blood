@@ -8,6 +8,10 @@ namespace tidy
 pub fn by<T>(mut xs: [T], cmp: |T, T| -> std.Ordering) {
     let n = xs.len
     if n < 2 { return }
+    // Most lists that are sorted again are in order: one look at each pair, and nothing else.
+    let sorted: u64 = 1
+    while sorted < n && !(cmp(xs[sorted], xs[sorted - 1]) is .Less) { sorted = sorted + 1 }
+    if sorted == n { return }
     let w = places(n)
     let from: u64 = 0
     let size: u64 = 1
