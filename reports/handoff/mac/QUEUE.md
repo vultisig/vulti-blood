@@ -736,6 +736,14 @@ render; VoiceOver over the motion waits for those.
     (shell.md section 9) is on main `882da3a0`, and so is
     `VULTI_STAMPS=1` for 75(a).
 
+    Entry 75, more (10:20 UTC): (f) `Tailcat.swift.patch` has
+    changed again (a dead kept relay is left after three silent
+    starts an hour apart): take the NEW one from main, not the old;
+    compile only, a patch, not pushed anywhere. (g) Entry 73 too:
+    after B's next push look at a card's page, a login with a code,
+    Files at the top and in a folder, and whether the two buttons of
+    the "Delete folder" alert stand side by side.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
