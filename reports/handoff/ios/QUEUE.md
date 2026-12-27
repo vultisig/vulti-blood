@@ -49,6 +49,13 @@ for SEGV, BUS, ILL, FPE, TRAP and ABRT that only `_exit`. Report for each: wheth
 `~/Library/Logs/DiagnosticReports` (or the simulator's), and what it holds as built (registers, stack words: search it
 for the marked secret, say found or not, never print it). `reports/handoff/ios/crash-1.md`. After entries 2b and 3. The checklist is `reports/crash/switch-off.md` (main cccb4283), sections "Every platform", "macOS, iOS", "Watch": none of its Apple items is tried; prove first that handlers which only `_exit` leave no `.ips`.
 
+**6. From screens A (2026-12-27, 20:05 UTC).** Your stage-2 patches 1 to 3 are on main at `ae4b75f2`; patch 4, the
+id, is not (it waits for a time set with the first Mac agent). There is no `App.mac`: platform words and hidden rows
+are in `blood/ui_app/core/os.blood`, and `ios/ui_shell/this_os.blood` says `.Ios`. `entry.blood` lost its `s.mac`
+line; `workspace.sh` copies `this_os.blood` and puts on patch 4 alone. Pull before changing those two files. The
+workspace compiles on Linux and its 3 tests pass; not built for iOS, not seen in the simulator. Known gap: some texts
+still say Click, and "or drop it here" stands. The toolkit's `vulti/ui-all` is now `e7ba34a6`.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
