@@ -269,24 +269,27 @@ pub fn main() -> u8 {
             let bell = ui_shell.bell.Bell.new()
             let called = std.sys.Env.var("VULTI_NAME") ?? "This device"
             // By the network only when asked: the walks have the folder. VULTI_NET: letters as in checks/net/road, or "lt" for all there is.
-            let .Some(ways) = std.sys.Env.var("VULTI_NET") else { return provide { app.link.Shelf(std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } } }
+            let ways = std.sys.Env.var("VULTI_NET")
             provide { std.sys.Threads.Live, libtailcat.Trust.System, app.net_identity.Paper(folder.clone()) } {
                 let store = app.net_identity.test_store()
-                let held = app.net_identity.read(store)
+                let held = if ways.is_some() { app.net_identity.read(store) } else { app.net_identity.Held {} }
                 defer held.wipe()
-                let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
-                app.by_proxy(mut o)
-                o.local = ways.contains("l")
-                o.tailcat = ways.contains("t")
-                o.relay_only = ways.contains("r")
-                app.for_tests(mut o, std.sys.Env.var("VULTI_KIND"), std.sys.Env.var("VULTI_PORT"))
-                o.area = if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }
-                o.roots = std.sys.Env.var("VULTI_ROOTS") ?? ""
-                let way = provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } }
+                let way: Option<road.Road> = if ways is .Some(w) {
+                    let o = way_out(called, if bell is .Some(b) { b.raw() } else { -1 }, held.text)
+                    app.by_proxy(mut o)
+                    o.local = w.contains("l")
+                    o.tailcat = w.contains("t")
+                    o.relay_only = w.contains("r")
+                    app.for_tests(mut o, std.sys.Env.var("VULTI_KIND"), std.sys.Env.var("VULTI_PORT"))
+                    o.area = if std.sys.Env.var("VULTI_AREA") is .Some(f) { std.sys.Fs.read_text(f) catch { _ => "" } } else { "" }
+                    o.roots = std.sys.Env.var("VULTI_ROOTS") ?? ""
+                    .Some(provide { std.Unsafe } { open_road(move o) catch { _ => { say("no network"); return 5 } } })
+                } else { .None }
                 // A script saves a code the moment its screen is there, sooner than any person: the address has to be known by then.
-                if walks { for _ in 0..400u64 { if way.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } }
-                let code = provide { app.link.Real(way, held, store) } { provide { std.Unsafe } { go(walks, folder, scripts, a.len(), bell) } }
-                way.close()
+                if walks { if way is .Some(w) { for _ in 0..400u64 { if w.address() is .Some(_) { break }; std.sys.Clock.sleep(std.time.nanos(10_000_000)) } } }
+                // One `provide` for both: two would be two of the window and of all it calls.
+                let code = provide { app.link.Either(way, held, store, std.sys.Env.var("VULTI_LINK") ?? "$folder/link", called), std.Unsafe } { go(walks, folder, scripts, a.len(), bell) }
+                if move way is .Some(w) { w.close() }
                 code
             }
         }

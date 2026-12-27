@@ -36,16 +36,11 @@ fn real_app() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Cloc
             let changes = ui_shell.notice.watch(ui_shell.notice.NETWORK)
             defer { if move changes is .Some(w) { w.end() } }
             o.changes = if changes is .Some(w) { w.fd() } else { -1 }
-            match move (try open_road(move o)) {
-                .Ok(way) => {
-                    let r = move way
-                    let code = provide { app.link.Real(r, held, store) } { on_threads(own, bell, all) }
-                    r.close()
-                    code
-                }
-                // It opens all the same, with no other device in reach.
-                .Err(_) => { say("no network"); provide { app.link.Shelf("", called) } { on_threads(own, bell, all) } }
-            }
+            // Without a way it opens all the same, with no other device in reach. One `provide` for both: two would be two of the window and of all it calls.
+            let way: Option<road.Road> = match move (try open_road(move o)) { .Ok(r) => .Some(move r), .Err(_) => { say("no network"); .None } }
+            let code = provide { app.link.Either(way, held, store, "", called) } { on_threads(own, bell, all) }
+            if move way is .Some(w) { w.close() }
+            code
         } }
     }
 }
