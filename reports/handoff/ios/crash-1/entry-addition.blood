@@ -1,0 +1,18 @@
+// CRASH TEST ONLY (reports/handoff/ios/crash-1): never in a build that is not org.vulti.blood.crashtest.
+// The marked bytes are copied to Blood's heap, as the app holds a secret, and then:
+// 1: an index made from the first marked byte, out of bounds (a Blood trap). 2: a read through a bad pointer. Other: nothing.
+@inline(never)
+fn crashtest_inner(kind: u64, secret: [u8]) -> u64 needs { std.Unsafe } {
+    let heap: Vec<u8> = []
+    for i in 0..32u64 { heap.push(secret[i]) }
+    if kind == 1u64 {
+        let xs: [u64; 4] = [1u64, 2u64, 3u64, 4u64]
+        return xs[heap[0].to_u64() + 100u64]
+    }
+    if kind == 2u64 { return std.ffi.Ptr.from_raw<u64>(0x1234560u64).read() + heap[31].to_u64() }
+    heap[31].to_u64()
+}
+@export("vulti_ios_crashtest") pub fn crashtest(kind: u64, secret: [u8]) -> u64 {
+    if secret.len() < 32 { return 0u64 }
+    provide { std.Unsafe } { crashtest_inner(kind, secret) }
+}

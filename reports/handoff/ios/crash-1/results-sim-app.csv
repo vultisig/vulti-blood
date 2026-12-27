@@ -1,0 +1,14 @@
+platform,kind,modes,process_ended,output_bytes,output_marker,report_appeared,report_after_crash_s,report_marker,report_forms,report_registers,exception,asi,mac_dialog
+sim app,segv,plain,yes,48584,NOT FOUND,yes,0.0,FOUND,little-decimal,x6=word2 x9=word0 x10=word1 x11=word2 x19=word0 x20=word1 x21=word2 x22=word3 x28=word3,EXC_BAD_ACCESS SIGSEGV,no,yes (UserNotificationCenter started)
+sim app,segv,handlers,yes,48186,NOT FOUND,no,,,,,,,no
+sim app,trap,plain,yes,48204,NOT FOUND,yes,2.5,FOUND,little-decimal,x6=word2 x9=word0 x10=word1 x11=word2 x19=word0 x20=word1 x21=word2 x22=word3 x28=word3,EXC_BREAKPOINT SIGTRAP,no,yes (UserNotificationCenter started)
+sim app,trap,handlers,yes,48704,NOT FOUND,no,,,,,,,no
+sim app,abrt,plain,yes,48204,NOT FOUND,yes,1.0,FOUND,little-decimal,x6=word2 x22=word3 x28=word3,EXC_CRASH SIGABRT,no,yes (UserNotificationCenter started)
+sim app,abrt,handlers,yes,48186,NOT FOUND,no,,,,,,,no
+sim app,exc,plain,yes,50864,NOT FOUND,yes,0.0,FOUND,little-decimal,x28=word3,EXC_CRASH SIGABRT,no,yes (UserNotificationCenter started)
+sim app,exc,handlers,yes,51295,NOT FOUND,no,,,,,,,no
+sim app,fatal,plain,yes,48364,NOT FOUND,yes,0.0,FOUND,little-decimal,x19=word0 x20=word1 x21=word2 x22=word3 x28=word3,EXC_BREAKPOINT SIGTRAP,no,yes (UserNotificationCenter started)
+sim app,fatal,handlers,yes,48346,NOT FOUND,no,,,,,,,no
+sim app,bloodsegv,plain,yes,48209,NOT FOUND,yes,0.0,FOUND,little-decimal,x6=word2 x28=word3,EXC_BAD_ACCESS SIGSEGV,no,yes (UserNotificationCenter started)
+sim app,bloodsegv,handlers,yes,48191,NOT FOUND,no,,,,,,,no
+sim app,bloodtrap,plain,yes,48997,NOT FOUND,no,,,,,,,no
