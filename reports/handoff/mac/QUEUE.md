@@ -440,6 +440,17 @@ anywhere.
     Japanese, Korean and Chinese into the a11y probe's own window
     (`ui/a11y-owner.md`, first item): run it. Touch ID: the owner gives
     it when you ask (entry 40, the keys probe of entry 32): ask.
+46. **Upstream issue 13** (decisions 23 and 24; qualified by the cloud:
+    reproduced on release f3fc22cb and dev 20de4302, both back ends; no
+    duplicate found for movemask, bitmask, umov, neon): post
+    `reports/fork/upstream-issues-0.0.23/13-neon-mask-lanes.md` to
+    anomalyco/blood as the earlier ones were posted (title and labels
+    from its first lines, the body as written, nothing added, nothing of
+    the app), and write the link under "Done". Slow code, not wrong code.
+47. **Speed again with the quick store's rebuild** (main `728d9799` or
+    later; do entry 38 at this commit): the cloud measures rebuild at
+    0.60 of the Rust's time and key_operations at 0.78 to 0.81 at 10,000
+    logins. Your full table (`reports/handoff/mac/speed-mac.md` way).
 **Warning, 04:25 UTC:** main is red for two devices from `69ecadc3` (a
 device that has just joined says "device key"; `pair.sh` 161 and 24
 fail). Entry 40 with ONE device is not touched by it; for anything with
