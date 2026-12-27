@@ -256,6 +256,17 @@ fn App.show_code_of(mut s: App, n: str) needs { app.device.Disk, app.device.Keys
     s.screen = .Hosting
 }
 
+/// The open vault shows its code again, for one more device (`showLinkCode`, AppModel.swift 2104 to 2155). It stays open, and
+/// its links stay; no user check, as there.
+pub fn App.show_link_code(mut s: App) needs { app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if !s.open.there() || s.by_key || s.in_flow() { return }
+    let v = s.open.stored.for_code()?
+    if s.flow.on() { s.sharing.links.push(std.mem.replace(mut s.flow, Flow.new())) }
+    s.flow.stored = move v
+    s.offer(app.pair.UNLOCK)?
+    s.screen = .Hosting
+}
+
 /// Another device's code was scanned (`scanned`). Nothing for a text that is none.
 fn App.answer_code(mut s: App, text: str) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
     let bad = app.call.Fault { tag: app.call.OTHER, why: s.t("Not a Vulti code") }
@@ -622,7 +633,33 @@ fn App.came_in(mut s: App, m: app.link.In) needs { app.device.Disk, app.device.K
     s.opened_by_other(u)?
 }
 
+/// The vault was open here: the other device opened it too, and is linked beside those there are.
+fn App.linked_again(mut s: App, u: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    app.call.end(u)
+    s.flow.mine.zeroize()
+    s.flow.mine = []
+    let (peer, behind) = (s.flow.peer, s.flow.old != 0)
+    app.call.end(s.flow.old)
+    s.flow.old = 0
+    let names = s.flow.stored.names.clone()
+    s.flow.stored.end()
+    if !behind { try { s.open.stored.confirmed(.Some([peer]))? } catch { app.call.Fault { .. } => () } }
+    for n in names { if n.0 == peer { s.open.stored.call_it(peer, n.1) } }
+    let refreshed = app.refresh.after_unlock(mut s.open.stored, peer, s.flow.pin, app.device.Keys.identity())
+    let w = std.mem.replace(mut s.flow.where_, "")
+    if !s.open.stored.decoy { app.addresses.learned(mut s.open.stored, peer, w, s.now) }
+    if refreshed { let _ = app.shares.note(mut s.open, [app.shares.Done { kind: "device_refreshed", name: s.device_name(s.open.stored, peer) }], s.now) }
+    // A link that it had is over: this one is newer (`attachLink`).
+    s.each_link() { mut s => if s.flow.turn == .Linked && s.flow.peer == peer { s.hang_up("bye") } }
+    s.flow.turn = .Linked
+    s.flow.told = s.log_version()
+    s.rest()
+    s.send_summary()?
+    if s.is_own_device() { for m in s.waiting_own() { s.flow.ch.send_whole(m)? } }
+}
+
 fn App.opened_by_other(mut s: App, u: u64) needs { app.device.Disk, app.device.Keys, app.link.Link, key_shares.Vc } fails { app.call.Fault } {
+    if s.open.there() { s.linked_again(u)?; return }
     s.flow.mine.zeroize()
     s.flow.mine = []
     let st = std.mem.replace(mut s.flow.stored, app.stored.Stored.empty())

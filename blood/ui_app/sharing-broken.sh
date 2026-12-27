@@ -233,6 +233,12 @@ refresh: any P-256 key will do~app/core/refresh.blood~s/whole(pin) \&\& app.pair
 refresh: a half identity will do~app/core/refresh.blood~s/{ pin.len() == app.adding.WHOLE }/{ pin.len() > 0 }/~the rules: a pin
 refresh: another device's key~app/core/refresh.blood~s/if !whole(pin) || !app.pair.same(pin_of(roster, id), pin) { return .None }/if !whole(pin) { return .None }/~the rules: a pin
 refresh: it is not in the activity~app/flow.blood~s/^    if refreshed { let _ = /    if false { let _ = /~a changed ML-DSA key
+mine: a copy of a shared login is a use of this vault's~app/groups/items.blood~s/ || all\[n\].file.is_some() || all\[n\].shared { return }/ || all[n].file.is_some() { return }/~beside a vault of its own
+code: the vault closes with it~app/flow.blood~s/^    if s.open.there() { s.linked_again(u)?; return }$//~a third device opens
+code: the link there was is lost~app/flow.blood~s/^    if s.flow.on() { s.sharing.links.push(std.mem.replace(mut s.flow, Flow.new())) }$/    s.flow.end()/~a third device opens
+code: the older link stays beside the new~app/flow.blood~s/if s.flow.turn == .Linked \&\& s.flow.peer == peer { s.hang_up("bye") }/if false { s.hang_up("bye") }/~linked by an older link
+code: opened with a key it is shown too~app/groups/sharing.blood~s/s.screen == .Unlocked \&\& !s.by_key \&\& /s.screen == .Unlocked \&\& /~opened with its key
+code: the foot says one way for all~app/screens/devices.blood~s/if all.all({ x => x.2 == way }) {/if all.len() > 0 || way.is_empty() {/~line: one way said once
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part? "$to"/out?; touch "$to/part0" "$to/part1" "$to/part2"

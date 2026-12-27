@@ -39,6 +39,23 @@ pub fn Stored.end(mut s: Stored) {
     s = Stored.empty()
 }
 
+/// What an unlock with another device needs of an open vault: its own objects, and no slot, so that it writes nothing.
+pub fn Stored.for_code(s: Stored) -> Stored needs { key_shares.Vc } fails { app.call.Fault } {
+    let v = Stored.empty()
+    errdefer v.end()
+    v.name = s.name.clone()
+    v.device = s.device
+    v.decoy = s.decoy
+    v.roster = s.roster.clone()
+    v.names = s.names.clone()
+    v.others = s.others.clone()
+    v.vault = app.stored.vault_from(blob_of_vault(s.vault)?)?
+    let share = app.call.bytes(4096, |mut out| mac.key.vb_mac_key_share_to_bytes(s.share, mut out))?
+    defer share.zeroize()
+    v.share = app.call.made(|mut out| mac.key.vb_mac_key_share_from_bytes(share, mut out))?
+    v
+}
+
 pub fn Stored.epoch(s: Stored) -> u32 fails { app.call.Fault } { app.call.u32(|mut out| mac.key.vb_mac_key_share_epoch(s.share, mut out))? }
 pub fn Stored.one_device(s: Stored) -> bool { (try { app.call.flag(|mut out| mac.key.vb_mac_key_share_is_one_device(s.share, mut out))? } catch { _ => 0 }) == 1 }
 

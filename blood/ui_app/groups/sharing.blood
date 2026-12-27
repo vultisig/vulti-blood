@@ -87,6 +87,10 @@ pub struct State {
     remind: bool = true
     /// The devices there is a session with, and how each goes.
     connected: Vec<(str, str)> = []
+    /// The open links, by the devices' numbers, and how each goes; when one last brought something, in seconds and as text.
+    linked: Vec<(u8, str, str)> = []
+    linked_at: u64 = 0
+    linked_said: str = ""
     /// Changes on the other devices that this one has not seen, as an open one counted them.
     news: u64 = 0
     /// Links beside `App.flow`: with three devices open each has two.
@@ -205,6 +209,8 @@ pub enum Msg {
     GoOn
     /// Continue or Cancel for a device whose key changed.
     Refresh { yes: bool }
+    /// The open vault shows its code, for one more device.
+    LinkCode
     // Sharing.
     Give { member: str, give: app.shares.Give }
     AskRemove { id: str }
@@ -235,7 +241,7 @@ pub enum Msg {
 }
 
 /// What needs the device or the core, right after the turn. Short: see `Job`.
-pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
+pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickImport, Import, TrashImport, RestoreFile, StillHave { id: u8 }, Rename, GoOn, Refresh { yes: bool }, LinkCode, Unsynced, Inbox, Remind { on: bool }, Meet, Give { member: str, give: app.shares.Give }, Remove { id: str }, ShareCode, ChooseImage, Leave, SaveTo, WithMe
     /// Records or addresses came that the vault's log or slot has: it is read again and saved. `synced`: with which device.
     Again { synced: Option<(u8, str)> }
     Synced { id: u8, name: str }
@@ -375,6 +381,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if app.inbox_msg(mut s, m, mut c) || app.with_me_msg(mut s, m) { return }
     if m is .ChooseImage { if (s.screen == .Scanning || s.screen == .KeyOpen || (s.screen is .CheckKey { code: false }) || (s.screen == .EmergencyPicture && s.picture.is_none() && !s.hiding)) && s.asks.is_empty() { if s.menu == app.MENU_UPLOAD { s.menu = 0 }; s.todo.push(.Sharing { work: .ChooseImage }) }; return }
     if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
+    if m is .LinkCode { if s.open.there() && s.screen == .Unlocked && !s.by_key && s.sheet == .None { s.todo.push(.Sharing { work: .LinkCode }) }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
         match move m {
@@ -406,7 +413,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -516,6 +523,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
     if d is .ChooseImage { choose_image(mut s); return }
     if d is .GoOn { s.root_go_on(); return }
     if d is .Refresh { yes } { s.answer_refresh(yes); return }
+    if d is .LinkCode { let went: Result<(), app.call.Fault> = try s.show_link_code(); if went is .Err(e) { let why = s.said(e); s.fail(why) }; return }
     if !s.open.there() { return }
     s.error = ""
     let done: Result<bool, app.call.Fault> = try one(mut s, move d)
@@ -571,7 +579,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -843,6 +851,7 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
     if app.link.Link.map_wanted() is .Some(url) { s.ask(.App, .Fetch { url, accept: "application/json", most: 1 << 20 }, .Sharing { wanted: .RelayMap }) }
     app.auto.turn(mut s)
     app.tend_shared_file(mut s)
+    look_at_links(mut s)
     if s.sharing.updated != s.sharing.updated_of {
         s.sharing.updated_of = s.sharing.updated
         s.sharing.updated_said = app.host.Host.now(.Time { at: s.sharing.updated.to_i64() }).text()
@@ -873,6 +882,23 @@ pub fn tend(mut s: app.App) needs { app.device.Disk, app.device.Keys, app.link.L
             s.sharing.auto_on = true
             let _ = s.start(.Vault, .Sharing { job: .Read { ids: app.backup.ids(s.open.contents.entries), auto: true } })
         }
+    }
+}
+
+/// `linkedLine` and `lastSync`: what the foot of the list says.
+fn look_at_links(mut s: app.App) needs { app.link.Link, app.host.Host } {
+    let all: Vec<(u8, str, str)> = []
+    if s.open.there() {
+        if s.flow.turn == .Linked { all.push((s.flow.peer, s.device_name(s.open.stored, s.flow.peer), app.link.Link.way(s.flow.ch.sid))) }
+        for l in s.sharing.links { all.push((l.peer, s.device_name(s.open.stored, l.peer), app.link.Link.way(l.ch.sid))) }
+        std.slice.sort_by(mut all, |a, b| a.0.cmp(b.0))
+    }
+    if all != s.sharing.linked { s.sharing.linked = all; s.version += 1 }
+    // To the minute, as it is said.
+    if !s.sharing.linked.is_empty() && s.synced_at / 60 != s.sharing.linked_at / 60 {
+        s.sharing.linked_at = s.synced_at
+        s.sharing.linked_said = app.host.Host.now(.Time { at: s.synced_at.to_i64() }).text()
+        s.version += 1
     }
 }
 

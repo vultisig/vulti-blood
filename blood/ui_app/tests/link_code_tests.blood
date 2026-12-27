@@ -1,0 +1,102 @@
+/// The open vault shows its code again, for one more device (row 21), and what the foot of the list says of the links (row 57).
+namespace app.link_code_tests
+
+const T0: u64 = 1766700000
+
+fn why(e: app.call.Fault) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false }
+fn say(t: str) -> bool needs { std.sys.Stdio } { if !t.is_empty() { std.sys.Stdio.eprintln(t) }; t.is_empty() }
+
+@timeout(ms: 120000)
+test "a third device opens by the open vault's code: the vault stays open, both links stay, a change reaches both; Cancel and a stranger change nothing" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        let x = t.a.seen()
+        assert x.contains("AXButton Linked to Phone B (local)") && say(app.layout.everywhere(mut t.a.w))
+        // Shown, and left: the link to B is as it was.
+        assert t.a.w.press("Linked to Phone B (local)") == ""
+        t.a.turn(t.wire)
+        assert t.a.kind() == "hosting" && t.a.seen().contains("AXHeading Scan with your other device") && t.a.w.s.open.there() && !t.a.w.s.shown_code().is_empty() && t.a.w.s.linked_to(2) && say(app.layout.everywhere(mut t.a.w))
+        t.a.w.send(.Done)
+        t.rounds(2)
+        assert t.a.kind() == "unlocked" && t.a.w.s.linked_to(2) && t.b.w.s.linked_to(1) && t.a.w.s.shown_code().is_empty()
+        // C scans it.
+        assert t.a.w.press("Linked to Phone B (local)") == ""
+        t.a.turn(t.wire)
+        t.c.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..6 { t.rounds(1) }
+        assert t.a.kind() == "unlocked" && t.c.kind() == "unlocked" && t.a.w.s.linked_to(2) && t.a.w.s.linked_to(3) && t.c.w.s.linked_to(1) && t.a.w.s.sharing.links.len() == 1
+        assert t.a.seen().contains("AXButton Linked to Phone B, Phone C (local)") && say(app.layout.everywhere(mut t.a.w))
+        app.auto_tests.change(mut t.a, "elm.example", T0 + 50)
+        t.rounds(4)
+        assert app.auto_tests.there(t.b, "elm.example") && app.auto_tests.there(t.c, "elm.example")
+        // C again, linked as it is: the newer link stands alone.
+        app.adding_tests.lock(mut t.c, t.wire)
+        t.rounds(2)
+        assert !t.a.w.s.linked_to(3)
+        assert t.a.w.press("Linked to Phone B (local)") == ""
+        t.a.turn(t.wire)
+        t.c.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..6 { t.rounds(1) }
+        assert t.a.w.s.linked_to(3) && t.a.w.s.linked_to(2) && t.a.w.s.sharing.links.len() == 1
+        // Nothing of the code's own objects is left to the open vault: it saves, locks and opens.
+        app.auto_tests.change(mut t.a, "fir.example", T0 + 60)
+        for _ in 0..1 { app.adding_tests.lock(mut t.a, t.wire); app.adding_tests.lock(mut t.b, t.wire); app.adding_tests.lock(mut t.c, t.wire) }
+        assert app.adding_tests.unlock(mut t.a, mut t.c, t.wire) == "unlocked unlocked" && app.auto_tests.there(t.a, "fir.example")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+@timeout(ms: 120000)
+test "a device that is refused at the open vault's code: told, and the vault is open behind it" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(2, true)?
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        app.adding_tests.lock(mut t.b, t.wire)
+        t.rounds(2)
+        assert t.a.seen().contains("AXButton Not linked") && t.a.w.press("Not linked") == ""
+        t.a.turn(t.wire)
+        assert app.refresh_tests.change(mut t.b, 201, true)
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..4 { t.rounds(1) }
+        assert t.a.kind() == "failed" && t.a.seen().contains("Not one of your devices") && t.a.w.s.open.there() && !t.b.w.s.open.there()
+        t.a.w.send(.Done)
+        assert t.a.kind() == "unlocked" && t.a.seen().contains("AXButton Not linked")
+        t.end()
+    } catch { e => why(e) } }
+}
+
+test "the foot's line: one way said once, else each its own, and none where it is not known" {
+    let s = app.App.new(app.words.Words.english())
+    assert s.link_line() == ""
+    s.sharing.linked = [(2, "Phone B", "")]
+    assert s.link_line() == "Phone B"
+    s.sharing.linked = [(2, "Phone B", "relay"), (3, "Phone C", "relay")]
+    assert s.link_line() == "Phone B, Phone C (relay)"
+    s.sharing.linked = [(2, "Phone B", "relay"), (3, "Phone C", "local")]
+    assert s.link_line() == "Phone B (relay), Phone C (local)"
+    s.close()
+}
+
+@timeout(ms: 120000)
+test "linked by an older link: the device that opens by the code again has the new one alone; opened with its key there is no code to show" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } { try {
+        let t = app.auto_tests.Three.new(3, true)?
+        assert app.adding_tests.unlock(mut t.a, mut t.b, t.wire) == "unlocked unlocked"
+        t.rounds(3)
+        // B's app was ended without a word, and A does not know it yet.
+        t.b.w.s.flow.end()
+        app.adding_tests.lock(mut t.b, t.wire)
+        assert t.a.w.s.linked_to(2) && t.a.w.press("Linked to Phone B (local)") == ""
+        t.a.turn(t.wire)
+        t.b.scan(t.a.w.s.shown_code(), t.wire)
+        for _ in 0..6 { t.rounds(1) }
+        assert t.a.kind() == "unlocked" && t.a.w.s.linked_to(2) && t.a.w.s.sharing.links.is_empty() && t.a.seen().contains("AXButton Linked to Phone B (local)")
+        // With the emergency key the foot is another, and the message does nothing (VaultViews.swift 605).
+        t.a.w.s.by_key = true
+        t.a.w.send(.Sharing { msg: .LinkCode })
+        assert t.a.w.s.todo.is_empty() && !t.a.seen().contains("Linked to")
+        t.end()
+    } catch { e => why(e) } }
+}

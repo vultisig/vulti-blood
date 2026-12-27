@@ -553,7 +553,8 @@ pub fn blob_came(mut s: app.App, blob: str) {
 pub fn copied_found(mut s: app.App) {
     let .Some(n) = s.found() else { return }
     let .Some(all) = s.got else { return }
-    if !all[n].kind.is_empty() || all[n].file.is_some() { return }
+    // Those that somebody shares are not this device's to order (`copiedLocked`).
+    if !all[n].kind.is_empty() || all[n].file.is_some() || all[n].shared { return }
     s.todo.push(.Items { work: .Used { site: all[n].site.clone(), username: all[n].username.clone() } })
 }
 

@@ -163,8 +163,16 @@ fn beside(k: std.sync.Shared<std.sync.Mutex<app.device.Soft>>) needs { app.devic
     // Each is in its own store alone.
     get(mut w, "theirs.example")
     assert found(w) == "$PASS shared;"
+    // Copied, it is no use of this vault's; its own is.
+    w.send(.Copy { id: "", key: "username" })
+    w.send(.Copy { id: "", key: "password" })
+    w.settle()
+    assert app.device.Disk.read(app.relay.OWN_USES).is_none()
     get(mut w, "mine.example")
     assert found(w) == "$PASS;"
+    w.send(.Copy { id: "", key: "password" })
+    w.settle()
+    assert app.device.Disk.read(app.relay.OWN_USES).is_some()
     assert app.device.Disk.read("settings/saveTo.shared") == .Some(std.bytes.of_str("1"))
     w.s.fields[app.GET].set("")
     w.s.drop_found()

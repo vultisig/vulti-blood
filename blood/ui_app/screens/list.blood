@@ -56,8 +56,7 @@ fn draw_list(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 app.look.say(mut v, "with", s.t("Opened with your key"), app.look.SMALL, ui.FACE_REGULAR, c.soft)
                 if s.key_share != 0 && !s.flow.on() { say_button(s, mut v, "device", "Add device", .Link, true, c, .AddDevice) }
             } else {
-                let to = if s.flow.turn == .Linked { s.words.with("Linked to {0}", [s.device_name(s.open.stored, s.flow.peer)]) } else { s.t("Not linked") }
-                app.look.say(mut v, "with", to, app.look.SMALL, ui.FACE_REGULAR, c.soft)
+                link_status(s, mut v, c)
             }
         }
     }

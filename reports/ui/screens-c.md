@@ -63,6 +63,7 @@ A session leaves out what is not built: a Swift device reads each of these as "n
 | The devices dialled in vain | 3 tests (`tries_tests`): three devices, each end of a try; 7 of 7 broken copies |
 | A first sync's progress (167) | 1 test: from whom, a bar and a count over the list, part by part; an ordinary sync shows nothing; 4 of 4. The window is drawn between the parts now, where a first sync held it until all was in. It costs 2 ms a sync with 10,000 entries (release, here). The Swift app has no progress for files, only this |
 | A device whose key changed (157) | 3 tests (`refresh_tests`), after `apple/Harness/RefreshTest.swift`: asked for, Cancel, Continue, both roles, a new P-256 key and a stranger refused, the decoy writes nothing; 11 of 11. The rules of `Repin` are unchanged. As in the Swift app the code of an unlock pins nobody now, and each side looks at the other's whole identity after the handshake, before `finish` or before anything that opens the vault. Not run against a Swift device |
+| The open vault's code for one more device (21) and the list's foot (57) | 4 tests (`link_code_tests`): three devices, the vault stays open and both links stay; a newer link to the same device replaces the older; a stranger; 5 of 5 |
 | "Send code…" | 1 test (`share_host_tests`): the code goes once to the system's menu, at the button; 3 of 3 |
 | The system's panels and Trash | the tests of backup, import, export and the key's files, by `app.host`; 4 of 4. Not run on a Mac |
 
