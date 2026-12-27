@@ -56,6 +56,8 @@ pub fn share_fit(mut s: App, anew: bool) {
     let _ = l.scroll_to(was)
     s.sharing.share_list = .Some(move l)
 }
+/// This many rows are all drawn, and scroll with their page.
+const SHARE_WHOLE: u64 = 200
 /// Between the window's top row and its foot, less the margins and the section's own.
 fn App.share_high(s: App) -> f32 { std.num.max(s.page_high() - 52.0 - 36.0 - 4.0 - 44.0 - 65.0, 2.0 * SHARE_ROW) }
 
@@ -173,6 +175,14 @@ pub fn draw_share(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     }
 }
 
+/// One of them with its switch, and the line under it but for the last.
+fn given_row(s: App, mut v: ui.View<Msg>, i: u64, r: ShareRow, on: bool, live: bool, last: bool, member: str, c: app.look.Ink) {
+    v.col_ix(i, ui.Box { h: .Fixed { pt: r.high() } }) { mut v =>
+        switch_row(s, mut v, "r", r.one, r.two, on, live, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: r.id.clone(), on: !on } } })
+        if !last { row_rule(mut v, "r", c) }
+    }
+}
+
 /// One kind: every entry of it that can be shared, with its switch (`ShareKindList`).
 pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: app.look.Ink) {
     let title = kind.clone()
@@ -186,6 +196,8 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
         if whole && live && !all.is_empty() { footer(mut v, "off", s.words.with("Turn off {0} to choose one by one", [title.clone()]), c) }
         app.look.section(mut v, "rows", "", c) { mut v =>
             if all.is_empty() { words_row(mut v, "none", s.t("None yet"), c.dim); return }
+            // The page scrolls with them; of very many only those in sight are drawn, in a list of its own.
+            if all.len() <= SHARE_WHOLE { v.col("lines", ui.Box {}) { mut v => for i in 0..all.len() { given_row(s, mut v, i, all[i], whole || state.ids.contains(all[i].id), live && !whole, i + 1 == all.len(), member, c) } }; return }
             let .Some(l) = s.sharing.share_list else { return }
             let at = l.shown()
             let h: f32 = 0.0
@@ -193,13 +205,7 @@ pub fn draw_share_kind(s: App, mut v: ui.View<Msg>, kind: str, member: str, c: a
             h = std.num.min(s.share_high(), h)
             v.col("lines", ui.Box { h: .Fixed { pt: h } }) { mut v =>
                 v.list("list", ui.Box { h: .Fixed { pt: h } }, at) { mut v =>
-                    for i in at.first..std.num.min(at.end, all.len()) {
-                        let on = whole || state.ids.contains(all[i].id)
-                        v.col_ix(i, ui.Box { h: .Fixed { pt: all[i].high() } }) { mut v =>
-                            switch_row(s, mut v, "r", all[i].one, all[i].two, on, live && !whole, c, .Sharing { msg: .Give { member: member.clone(), give: .Entry { id: all[i].id.clone(), on: !on } } })
-                            if i + 1 < all.len() { row_rule(mut v, "r", c) }
-                        }
-                    }
+                    for i in at.first..std.num.min(at.end, all.len()) { given_row(s, mut v, i, all[i], whole || state.ids.contains(all[i].id), live && !whole, i + 1 == all.len(), member, c) }
                 }
             }
             v.on_input { move e => match e.kind { .Wheel { dy, .. } => ui.Reply.Send(.Sharing { msg: .ShareWheel { dy } }), .RevealRow { row } => ui.Reply.Send(.Sharing { msg: .ShareRow { row } }), _ => ui.Reply.Pass } }
