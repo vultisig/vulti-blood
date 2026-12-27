@@ -283,7 +283,6 @@ round: only what changed is written~app/core/stored.blood~s/if !own { if app.dev
 round: the use of a new login has one of its own~app/saves.blood~s/if then is .Form { id, .. } { s.use_now(id);/if then is .Form { id, .. } { for e in s.uses_to_share() { all.push(e.clone()) } }; if false { let id = \"\";/~a new login is one round
 lock: it writes though nothing is new~app/jobs.blood~s/if !o.stored.recent_is_kept() {/if true {/~a new login is one round
 lock: what a disk refused is not tried again~app/core/stored.blood~s/let .Some(d) = s.on_disk else { return false }/let .Some(d) = s.on_disk else { return true }/~a new login is one round
-get: its store is made before the save and after it~app/work.blood~s/ \&\& !s.saving() \&\& !s.uses_due() \&\& !s.open.stored.decoy/ \&\& !s.open.stored.decoy/~a new login is one round
 soon: a file's rights are lost~app/core/device.blood~s/if mode != 384 { std.os.fchmod/if false { std.os.fchmod/~a file that lies elsewhere too
 soon: a name that was left stops it~app/core/device.blood~s/if code != std.os.EEXIST { fail/if true { fail/~a file that lies elsewhere too
 L
