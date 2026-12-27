@@ -9,7 +9,7 @@ site|psl/psl.blood|s/ || (above \& STAR != 0 \&\& marks \& NO_STAR == 0)//
 backuphead|actlog/backup.blood|s/len < 64 || len > MAX_HEADER/len < 65 || len > MAX_HEADER/
 ssh|sshroot/ssh.blood|s/if r.u32_be().is_none() || !r.is_empty()/if r.u32_be().is_none()/
 ssh|sshroot/ssh.blood|s/if start < bytes.len() \&\& bytes\[start\] >= 0x80/if false/
-package|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
+note|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
 handshake|pairing/pairing.blood|s/s.send.counter = s.send.counter + 1//
 barcode|idscan/idscan.blood|s/std.num.min(txt.len(), 40)/std.num.min(txt.len(), 41)/
 zone|idscan/idscan.blood|s/if !contradicted(printed, it.field("number")) {/if true {/

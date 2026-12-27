@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <pthread.h>
+#include <time.h>
 
 int32_t vulti_blood_thread_enter(void);
 int32_t vulti_blood_last_trap_code(void);
@@ -33,7 +33,10 @@ static uint64_t number(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return 
 static uint32_t word(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static const char *target;
 static unsigned long calls[OPS], fine[OPS], all_calls;
-static unsigned char *out; enum { ROOM = 1 << 24 };
+static unsigned char *out; enum { ROOM = 1 << 26 };
+/* FZ_TIME: how long each side took, and the slowest call in Blood. */
+static double rust_time, blood_time, worst; static int worst_op;
+static double clock_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 
 static int made(const uint8_t *a, int32_t n, int32_t *at) {
     int k = 0; *at = 1;
@@ -71,7 +74,9 @@ static void play(const uint8_t *p, size_t len) {
         for (int i = 0; i < xs; i++) { x[i] = number(r); r += 8; if (PLACE(x[i])) x[i] = objects[x[i] & 255]; }
         given_len = word(r); given = r + 4; r = given + given_len; over = 0;
         int32_t want = (int32_t)word(r); r += 4;
+        double t0 = clock_now();
         int32_t got = FN[op].call(a, n, x, out, ROOM), from;
+        t0 = clock_now() - t0; blood_time += t0; if (t0 > worst) worst = t0, worst_op = op;
         int trap = vulti_blood_last_trap_code();
         for (int i = 0; i < k; i++) free(own[i]);
         calls[op]++; all_calls++; if (want > 0 && !*r) fine[op]++;
@@ -97,6 +102,7 @@ static void play(const uint8_t *p, size_t len) {
 }
 static void at_end(void) {
     fprintf(stderr, "calls %lu\n", all_calls);
+    if (getenv("FZ_TIME")) fprintf(stderr, "TIME rust %.3f blood %.3f worst %.3f %s\n", rust_time, blood_time, worst, FN[worst_op].name);
     if (getenv("FZ_CALLS")) for (int i = 0; i < OPS; i++) if (calls[i]) fprintf(stderr, "%12lu %12lu  %s\n", calls[i], fine[i], FN[i].name);
 }
 int LLVMFuzzerInitialize(int *argc, char ***argv) {
@@ -104,14 +110,16 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
     target = getenv("FZ"); if (!target) { fprintf(stderr, "FZ=<target>:\n"); fz_names(); exit(2); }
     if (!(out = malloc(ROOM)) || vulti_blood_thread_enter() < 0) abort();
     const uint8_t *c; size_t n = fz_run(target, NULL, 0, &c);
-    play(c, n); memcpy(kept, objects, sizeof kept);
+    play(c, n); memcpy(kept, objects, sizeof kept); blood_time = worst = 0;
     atexit(at_end);
     return 0;
 }
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t len) {
+    double t0 = clock_now();
     const uint8_t *c; size_t n = fz_run(target, data, len, &c);
+    rust_time += clock_now() - t0;
     play(c, n);
-    /* What this input made and did not end. */
-    for (int i = 0; i < 256; i++) if (objects[i] != kept[i]) { uint8_t one; if (objects[i]) vb_mac_object_end(objects[i], &one, 1); objects[i] = kept[i]; }
+    /* What this input made and did not end; 100 to 199 are a session's lists, which it gives again for the same contents. */
+    for (int i = 0; i < 256; i++) if ((i < 100 || i > 199) && objects[i] != kept[i]) { uint8_t one; if (objects[i]) vb_mac_object_end(objects[i], &one, 1); objects[i] = kept[i]; }
     return 0;
 }
