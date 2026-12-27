@@ -7,22 +7,31 @@ namespace mac.objects
 @export("vb_mac_object_end")
 pub fn vb_mac_object_end(h: u64, mut out: [u8]) -> i32 {
     if out.len() < 1 { return -2 }
-    // Nothing in a vault's public part is secret (blood/vault/public.blood), so
-    // nothing of it has to leave the stack: to overwrite 96 KiB takes twice as
-    // long as to read the vault.
-    if mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v }) {
+    if public_ended(h) {
         out[0] = 1
         return 1
     }
     // An object is moved out of its slot by value: its secrets lay on the stack.
     defer unlock.cover_stack()
-    if !ended(h) { return mac.held.CLOSED }
+    if !secret_ended(h) { return mac.held.CLOSED }
     out[0] = 1
     1
 }
 
+/// Whether `h` was an object of any kind; it is ended. The stack is the caller's to overwrite.
+pub fn ended(h: u64) -> bool { public_ended(h) || secret_ended(h) }
+
+// Each kind is in one of the two, once: blood/ui_app/direct.py reads them.
+
+/// A vault's public part, in which nothing is secret (blood/vault/public.blood): nothing of it has
+/// to leave the stack, and to overwrite 96 KiB takes twice as long as to read the vault.
 @inline(never)
-pub fn ended(h: u64) -> bool {
+fn public_ended(h: u64) -> bool {
+    mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v })
+}
+
+@inline(never)
+fn secret_ended(h: u64) -> bool {
     mac.held.end<mac.imports.Import>(h, |move i| i.release())
         || mac.held.end<mac.key.Key>(h, |move k| k.release())
         || mac.held.end<mac.ssh.Session>(h, |move s| s.release())
@@ -31,7 +40,6 @@ pub fn ended(h: u64) -> bool {
         || mac.held.end<mac.sessions.Reshare>(h, |move r| r.release())
         || mac.held.end<mac.emergency.Picture>(h, |move p| p.release())
         || mac.held.end<mac.emergency.Opened>(h, |move o| o.release())
-        || mac.held.end<vault.VaultPublic>(h, |move v| { let _ = move v })
         || mac.held.end<mac.session.Unlocked>(h, |move u| u.release())
         || mac.held.end<sync.VaultLog>(h, |move l| { let _ = move l })
         || mac.list.end_index(h)
