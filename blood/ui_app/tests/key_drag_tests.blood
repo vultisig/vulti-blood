@@ -1,0 +1,115 @@
+/// The emergency key dragged out of its page, and a picture dropped where one is chosen for it (screens/key_drag.blood, screens/d_drops.blood).
+namespace app.key_drag_tests
+
+const CODE: str = "test code, no key"
+
+fn files() -> std.sync.Shared<std.sync.Mutex<app.device.Files>> { app.adding_tests.files() }
+fn input(mut o: app.setup_screens_tests.One, e: ui.Input) { o.w.scene.input_with(mut o.w.s, e, app.draw, app.walk.on); o.w.draw() }
+
+/// The code's page, or the picture's, and where the key is on it.
+fn page(picture: bool) -> (app.setup_screens_tests.One, f32, f32) fails { app.call.Fault } {
+    let o = app.setup_screens_tests.one(1, "Mac A")?
+    if picture { o.w.s.screen = .EmergencyPicture; o.w.s.step = .Picture; o.w.s.show_picture(app.key_pictures_tests.grey(24)) } else { o.w.s.screen = .EmergencyKey; o.w.s.step = .Code; o.w.s.code = CODE }
+    o.w.draw()
+    for n in o.w.tree() { if n.role == 13u8 && n.w > 50.0 { return (move o, n.x + n.w / 2.0, n.y + n.h / 2.0) } }
+    assert false
+    (move o, 0.0, 0.0)
+}
+
+test "the key is held and pulled: its file is made once, goes to the toolkit under its name, and nothing of it stays" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        for picture in [false, true] {
+            let (o, x, y) = page(picture)?
+            // A press alone has the file made, and gives nothing out.
+            input(mut o, .Down { x, y })
+            o.turn(wire)
+            assert o.w.s.sharing.key_drag.file.len() > 8 && std.bytes.eq(o.w.s.sharing.key_drag.file[0..4], [0x89, 'P', 'N', 'G'])
+            let want = if picture { app.device.png_of(app.key_pictures_tests.grey(24)) ?? [] } else { app.device.code_png(CODE) ?? [] }
+            assert std.bytes.eq(o.w.s.sharing.key_drag.file, want) && o.w.s.sharing.key_drag.name == (if picture { "Picture" } else { "Emergency code" })
+            app.key_drag_window(mut o.w.s)
+            assert o.w.s.sharing.key_drag.out is .None
+            input(mut o, .Move { x: x + 2.0, y })
+            app.key_drag_window(mut o.w.s)
+            assert o.w.s.sharing.key_drag.out is .None
+            input(mut o, .Move { x: x + 30.0, y })
+            app.key_drag_window(mut o.w.s)
+            let .Some(p) = o.w.s.sharing.key_drag.out else { assert false; return }
+            assert p.len == want.len() && o.w.s.sharing.key_drag.file.is_empty()
+            // The bytes that go out are the file's.
+            assert p.with_bytes(|b| std.bytes.eq(b, want)) == .Some(true)
+            // Let go over itself: no click. It is over when the system says so, and another drag's end is not this one's.
+            input(mut o, .Up { x, y })
+            assert !o.w.s.big && o.w.s.sharing.key_drag.out.is_some()
+            app.key_drag_ended(mut o.w.s, o.w.s.sharing.key_drag.n + 1)
+            assert o.w.s.sharing.key_drag.out.is_some()
+            app.key_drag_ended(mut o.w.s, o.w.s.sharing.key_drag.n)
+            assert o.w.s.sharing.key_drag.out.is_none()
+            // A click is one again.
+            input(mut o, .Down { x, y })
+            input(mut o, .Up { x, y })
+            assert o.w.s.big
+            o.turn(wire)
+            assert o.w.s.sharing.key_drag.file.is_empty()
+            o.end()
+        }
+    }
+}
+
+test "a key's file for a drag that is over, or a page that is gone, is not kept" {
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, ui.WindowHost } {
+        let wire = files()
+        defer std.sync.Shared.release_mutex<app.device.Files>(move wire)
+        for how in 0u64..5 {
+            let (o, x, y) = page(true)?
+            input(mut o, .Down { x, y })
+            match how {
+                // Let go before it was made; the page closed before it was made.
+                0 => { input(mut o, .Up { x: x + 400.0, y }); o.turn(wire); app.key_file_made(mut o.w.s, o.w.s.sharing.key_drag.n, "Picture", [1, 2, 3]) }
+                1 => { o.w.s.screen = .Locked; o.turn(wire) }
+                // Made, and then: the page closes, a sheet comes over it, everything closes.
+                2 => { o.turn(wire); assert !o.w.s.sharing.key_drag.file.is_empty(); o.w.s.screen = .Locked; app.key_drag_window(mut o.w.s) }
+                3 => { o.turn(wire); input(mut o, .Move { x: x + 30.0, y }); app.key_drag_window(mut o.w.s); assert o.w.s.sharing.key_drag.out.is_some(); o.w.s.sheet = .SetupKey; app.key_drag_window(mut o.w.s) }
+                _ => { o.turn(wire); input(mut o, .Move { x: x + 30.0, y }); app.key_drag_window(mut o.w.s); o.w.s.close() }
+            }
+            assert o.w.s.sharing.key_drag.file.is_empty() && o.w.s.sharing.key_drag.out.is_none()
+            o.end()
+        }
+    }
+}
+
+test "a picture dropped where one is chosen to hide the key in is that one; with a key there already it is a file" {
+    let o = app.setup_screens_tests.one(1, "Mac A")?
+    o.w.s.screen = .EmergencyPicture
+    o.w.s.step = .Picture
+    assert o.w.s.reads_images()
+    app.image_read(mut o.w.s, .Some([1, 2, 3]))
+    assert o.w.s.todo.len() == 1 && o.w.s.todo[0] is .Image { bytes } && bytes.len() == 3
+    o.w.s.todo = []
+    o.w.s.hiding = true
+    assert !o.w.s.reads_images()
+    o.w.s.hiding = false
+    o.w.s.show_picture(app.key_pictures_tests.grey(24))
+    assert !o.w.s.reads_images()
+    app.image_read(mut o.w.s, .Some([1, 2, 3]))
+    assert o.w.s.todo.is_empty()
+    o.end()
+}
+
+test "a page with a sheet over it takes no drop, neither beside the sheet nor on it" {
+    let o = app.setup_screens_tests.one(1, "Mac A")?
+    o.w.draw()
+    input(mut o, .Files { phase: .Dropped, x: 20.0, y: 20.0, paths: ["/d/one.txt"] })
+    assert o.w.s.items.drops.paths.len() == 1
+    o.w.s.items.drops.paths = []
+    o.w.s.todo = []
+    o.w.s.sheet = .SetupKey
+    o.w.draw()
+    for (x, y) in [(20.0f32, 20.0f32), (o.w.width / 2.0, o.w.height / 2.0)] {
+        input(mut o, .Files { phase: .Over, x, y })
+        input(mut o, .Files { phase: .Dropped, x, y, paths: ["/d/one.txt"] })
+        assert !o.w.s.items.drops.over && o.w.s.items.drops.paths.is_empty() && o.w.s.todo.is_empty()
+    }
+    o.end()
+}

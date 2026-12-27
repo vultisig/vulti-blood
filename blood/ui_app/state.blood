@@ -1026,7 +1026,7 @@ fn turned(mut s: App, move msg: Msg, mut c: ui.Cmds<Msg>) {
         }
         .More => { s.flat += app.listing.FLAT_MORE; s.lay_out() }
         .RevealRow { row } => s.show_line(row),
-        .Big { on } => s.big = on && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some())),
+        .Big { on } => { app.key_dragged(mut s, false, false); s.big = on && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some())) }
         .Row { from, to } => if from < s.lines.len() { let i = s.row_after(from, to); s.show_line(i); c.focus(s.row_id(i)) },
         .Wheel { dy } => { let _ = s.list.scroll_by(dy) }
         .Open { id } => {

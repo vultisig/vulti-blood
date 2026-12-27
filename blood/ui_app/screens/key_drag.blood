@@ -1,0 +1,93 @@
+// The emergency key dragged out of its page (EmergencyViews.swift 164 to 199, 262, 557): the code or the picture, as the file that Save to Files writes.
+// It is made when the button goes down and not before, beside the window, so that a page nobody drags from has no copy more; the pointer has to go a little
+// way first, and by then it is there. All of it is overwritten when the drag is over, when the page closes and at Lock. What the program that gets it
+// keeps, and for a minute the system's drag pasteboard, is beyond us, as it is for the Swift.
+namespace app
+
+pub struct KeyDrag {
+    /// Another one for each press: an answer for an older press is dropped.
+    n: u32 = 0
+    /// The button is down on the key; the pointer has gone far enough.
+    held: bool = false
+    far: bool = false
+    name: str = ""
+    /// SECRET. Here until the toolkit has it.
+    file: Vec<u8> = []
+    /// What is on its way out: declared to the window until it says that the drag is over.
+    out: Option<ui.Picture> = .None
+}
+
+/// Whether the pointer has gone so far that it is a drag.
+fn key_pulled(e: ui.DragEvent) -> bool { std.f32.abs(e.dx) + std.f32.abs(e.dy) > DRAG_FROM }
+
+/// Whether the page shows a key that can be taken.
+fn App.key_there(s: App) -> bool { !s.big && s.sheet == .None && ((s.screen == .EmergencyKey && !s.code.is_empty()) || (s.screen == .EmergencyPicture && s.picture.is_some() && !s.hiding)) }
+
+/// On the code and on the picture, right after their `on_click`, which is for a screen reader then: a release that was no drag shows it large.
+@inline
+fn key_drags(s: App, mut v: ui.View<Msg>) {
+    v.on_drag { e => match e.kind {
+        .Start => .Some(Msg.Sharing { msg: .KeyDrag { held: true, far: false } })
+        .Move => if key_pulled(e) { .Some(Msg.Sharing { msg: .KeyDrag { held: true, far: true } }) } else { .None }
+        .End => .Some(if s.sharing.key_drag.out.is_none() && !key_pulled(e) { Msg.Big { on: true } } else { Msg.Sharing { msg: .KeyDrag { held: false, far: false } } })
+        .Cancel => .Some(Msg.Sharing { msg: .KeyDrag { held: false, far: false } })
+    } }
+}
+
+fn key_dragged(mut s: App, held: bool, far: bool) {
+    if !held {
+        s.sharing.key_drag.held = false
+        s.sharing.key_drag.far = false
+        s.sharing.key_drag.file.zeroize()
+        s.sharing.key_drag.file = []
+        return
+    }
+    if far { s.sharing.key_drag.far = s.sharing.key_drag.held; return }
+    if !s.key_there() || s.sharing.key_drag.out.is_some() { return }
+    s.sharing.key_drag.held = true
+    s.sharing.key_drag.n += 1
+    s.todo.push(.Sharing { work: .KeyFile { n: s.sharing.key_drag.n } })
+}
+
+/// The turn's work: the file is made on a job's thread.
+fn make_key_file(mut s: App, n: u32) {
+    if !s.sharing.key_drag.held || n != s.sharing.key_drag.n || !s.key_there() { return }
+    let job: app.sharing.Job = if s.screen == .EmergencyKey { .KeyFile { n, name: "Emergency code", code: s.code.clone(), picture: .None } }
+        // One that another device made goes out as it came.
+        else if s.key_file() is .Some(f) { key_file_made(mut s, n, "Picture", f.1); return }
+        else { .KeyFile { n, name: "Picture", code: "", picture: s.picture.clone() } }
+    let _ = s.start(.Run, .Sharing { job })
+}
+
+/// On a job's thread.
+fn key_file_of(move code: str, move picture: Option<app.keys.Pixels>) -> Vec<u8> {
+    let t = move code
+    defer std.text.zeroize(mut t)
+    if move picture is .Some(p) { let x = move p; defer x.rgba.zeroize(); return app.device.png_of(x) ?? [] }
+    app.device.code_png(t) ?? []
+}
+
+fn key_file_made(mut s: App, n: u32, name: str, move file: Vec<u8>) {
+    let f = move file
+    if f.is_empty() || n != s.sharing.key_drag.n || !s.sharing.key_drag.held || !s.key_there() { f.zeroize(); return }
+    s.sharing.key_drag.name = name.clone()
+    s.sharing.key_drag.file = move f
+}
+
+/// After the turn's work, with the window: the bytes go to the toolkit once the pointer has gone far enough, and are taken back when the page is gone.
+fn key_drag_window(mut s: App) needs { ui.WindowHost } {
+    let there = s.key_there()
+    if !there && !s.sharing.key_drag.file.is_empty() { key_dragged(mut s, false, false) }
+    if s.sharing.key_drag.out is .Some(p) { if !there { p.forget(); s.sharing.key_drag.out = .None }; return }
+    if !s.sharing.key_drag.far || s.sharing.key_drag.file.is_empty() { return }
+    s.sharing.key_drag.out = ui.Picture.from_bytes(s.sharing.key_drag.file)
+    s.sharing.key_drag.file.zeroize()
+    s.sharing.key_drag.file = []
+}
+
+fn key_drag_shell<Win>(s: App, mut sh: ui.app.Shell<Win, Msg>) {
+    if s.sharing.key_drag.out is .Some(p) { sh.drag_picture(s.sharing.key_drag.n, s.sharing.key_drag.name, p) }
+}
+
+/// It was let go: taken, or not. The toolkit has overwritten its copy.
+fn key_drag_ended(mut s: App, id: u32) { if id == s.sharing.key_drag.n { s.sharing.key_drag.out = .None; key_dragged(mut s, false, false) } }

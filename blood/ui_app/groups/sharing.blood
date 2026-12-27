@@ -67,6 +67,7 @@ pub struct State {
     left: Vec<app.setup.Setup> = []
     /// The emergency key as a picture, on every device that holds it (screens/key_pictures.blood).
     pics: app.KeyPictures = app.KeyPictures {}
+    key_drag: app.KeyDrag = app.KeyDrag {}
     /// Add device, whichever part this device has in it. One that was left goes on in
     /// `finishing` if it has saved already; else the others are told.
     adding: app.adding.Adding = app.adding.none()
@@ -218,6 +219,8 @@ pub enum Msg {
     LinkCode
     /// The emergency key: a picture or a code; and the same key in another picture.
     KeyForm { picture: bool }
+    /// The key is held to be dragged out (screens/key_drag.blood).
+    KeyDrag { held: bool, far: bool }
     OtherPicture
     // Sharing.
     Give { member: str, give: app.shares.Give }
@@ -255,6 +258,8 @@ pub enum Do { Count, Backup, Restore, Csv, TrashCsv, AutoFolder, AutoStop, PickI
     Synced { id: u8, name: str }
     /// What was saved while it was locked joins the vault.
     Take
+    /// The key's file is made, for a drag.
+    KeyFile { n: u32 }
 }
 
 /// What follows once a change is on the disk (`App.change`), or was refused.
@@ -322,6 +327,8 @@ pub enum Job {
     KeyPng { picture: app.keys.Pixels }
     /// A small picture of the gallery.
     KeyThumb { i: u64 }
+    /// SECRET: the key's code or picture as a file, to be dragged out.
+    KeyFile { n: u32, name: str, code: str, picture: Option<app.keys.Pixels> }
     KeyCame { n: u64, key: u64, pixels: Option<app.keys.Pixels>, file: Vec<u8> }
 }
 
@@ -383,6 +390,8 @@ pub enum Answer {
     /// SECRET. Empty: it could not be made; none: no picture of this key.
     KeyCopy { file: Vec<u8> }
     KeyThumb { i: u64, picture: app.keys.Pixels }
+    /// SECRET.
+    KeyFile { n: u32, name: str, file: Vec<u8> }
     KeyCame { n: u64, pixels: Option<app.keys.Pixels> }
 }
 
@@ -402,6 +411,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
     if m is .Refresh { yes } { if s.screen is .Sharing { screen } { if screen is .RefreshAsk { .. } { s.todo.push(.Sharing { work: .Refresh { yes } }) } }; return }
     if m is .LinkCode { if s.open.there() && s.screen == .Unlocked && !s.by_key && s.sheet == .None { s.todo.push(.Sharing { work: .LinkCode }) }; return }
     if m is .KeyForm { picture } { if s.offers_picture() && s.screen == .EmergencyForm && !s.is_running("seal") { s.sharing.pics.as_picture = picture; s.typed[app.PHRASE].wipe(); s.typed[app.PHRASE_AGAIN].wipe(); if !picture { c.focus(s.field_id(app.PHRASE)) } }; return }
+    if m is .KeyDrag { held, far } { app.key_dragged(mut s, held, far); return }
     if m is .OtherPicture { if s.can_change_picture() && !s.hiding { s.drop_picture(); s.picture_error = "" }; return }
     if m is .GoOn { if s.screen == (app.Screen.Sharing { screen: .RootAsk }) { s.todo.push(.Sharing { work: .GoOn }) }; return }
     if !s.open.there() {
@@ -435,7 +445,7 @@ pub fn on(mut s: app.App, move m: Msg, mut c: ui.Cmds<app.Msg>) {
         .PickImport => { s.menu = 0; begin(mut s, .PickImport) }
         .Import => if s.sharing.plan is .Some(p) { if p.count > 0 && s.sharing.imported.is_none() { begin(mut s, .Import) } },
         .TrashImport => if s.sharing.plan.is_some() && s.sharing.imported.is_some() && !s.sharing.file_gone { begin(mut s, .TrashImport) },
-        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .OtherPicture | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
+        .ChooseImage | .RestoreFile | .RestoreCancel | .GoOn | .Refresh { .. } | .LinkCode | .KeyForm { .. } | .KeyDrag { .. } | .OtherPicture | .Inbox | .InboxDone | .InboxAll | .InboxUnlock | .InboxScan | .Remind { .. } | .Meet | .AskLeave | .Leave | .SaveTo { .. } | .OpenShared { .. } | .WithMe => (),
         .ReplaceCancel => if s.sharing.replacing.is_some() { s.stop(); s.rest() },
         // Only from its page, and only a member there is.
         .Give { member, give } => if on_share_page(s) { begin(mut s, .Give { member, give }) },
@@ -512,6 +522,7 @@ pub fn work(mut s: app.App, move d: Do) needs { app.device.Disk, app.device.Keys
             return
         }
         .Leave => { app.leave_sharing(mut s); return }
+        .KeyFile { n } => { app.make_key_file(mut s, n); return }
         .SaveTo => { let _ = app.host.Host.now(.Keep { key: "saveTo.shared", value: if s.sharing.to_shared { 1 } else { 0 } }); return }
         .WithMe => { if s.open.there() { let _ = s.start(.Vault, .Sharing { job: .WithMe { reason: s.t("Show shared sites"), words: s.words.clone() } }) }; return }
         .Again { synced } => { if s.open.there() { s.change([], .Sharing { then: .Again { synced: synced.clone() } }) }; return }
@@ -601,7 +612,7 @@ fn one(mut s: app.App, move d: Do) -> bool needs { app.device.Disk, app.device.K
             return true
         }
         .TrashImport => if s.sharing.plan is .Some(p) { s.ask(.Vault, .Trash { path: p.path.clone() }, .Sharing { wanted: .Trashed { import: true } }); return true },
-        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .Leave | .SaveTo | .WithMe => (),
+        .RestoreFile | .ChooseImage | .GoOn | .Refresh { .. } | .LinkCode | .Unsynced | .Inbox | .Remind { .. } | .Meet | .Again { .. } | .Synced { .. } | .Take | .KeyFile { .. } | .Leave | .SaveTo | .WithMe => (),
         .StillHave { id } => {
             // Only a device of this vault, whatever the message says.
             let there = false
@@ -638,6 +649,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
     match move j {
         .Read { ids, auto } => .Read { read: app.backup.read(ids), auto }
         .KeyThumb { i } => .KeyThumb { i, picture: app.keys.gallery(i, 192)? }
+        .KeyFile { n, name, code, picture } => .KeyFile { n, name, file: app.key_file_of(move code, move picture) }
         .KeyPng { picture } => { let p = move picture; defer p.rgba.zeroize(); .KeyCopy { file: app.device.png_of(p) ?? [] } }
         .KeyCame { n, key, pixels, file } => .KeyCame { n, pixels: app.read_key_picture(key, move pixels, move file) }
         .Count { entries } => { let (n, size) = app.backup.held(entries); .Counted { n, size } }
@@ -721,6 +733,7 @@ fn run_(move j: Job) -> Answer needs { app.device.Disk, app.device.Keys, key_sha
 pub fn land(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } fails { app.call.Fault } {
     if a is .Inbox { .. } { if move a is .Inbox { inbox, locked } { s.inbox_opened(move inbox, locked) }; return }
     if a is .KeyThumb { .. } { if move a is .KeyThumb { i, picture } { app.thumb_made(mut s, i, move picture) }; return }
+    if a is .KeyFile { .. } { if move a is .KeyFile { n, name, file } { app.key_file_made(mut s, n, name, move file) }; return }
     if a is .KeyCopy { .. } { if move a is .KeyCopy { file } { s.picture_done(move file) }; return }
     if a is .KeyCame { .. } { if move a is .KeyCame { n, pixels } { s.key_read_back(n, move pixels) }; return }
     if a is .Person { .. } {
@@ -800,7 +813,7 @@ fn landed(mut s: app.App, move a: Answer) needs { app.device.Disk, app.device.Ke
             s.screen = .CheckKey { code: false }
         }
         .Failed { fault } => fail fault,
-        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } | .KeyThumb { .. } => (),
+        .Inbox { .. } | .Person { .. } | .Lists { .. } | .Boxes { .. } | .Reckoned { .. } | .Packed { .. } | .NotPacked { .. } | .TookShared { .. } | .NotTaken { .. } | .SharedFile { .. } | .NoSharedFile { .. } | .WithMe { .. } | .KeyCopy { .. } | .KeyCame { .. } | .KeyThumb { .. } | .KeyFile { .. } => (),
     }
 }
 
@@ -818,6 +831,7 @@ pub fn drop_answer(move a: Answer) {
         .Inbox { inbox, .. } => if move inbox is .Some(i) { let x = move i; x.wipe() }
         .SharedFile { data, .. } => { let d = move data; d.zeroize() }
         .KeyCopy { file } => { let d = move file; d.zeroize() }
+        .KeyFile { file, .. } => { let d = move file; d.zeroize() }
         .KeyThumb { .. } => (),
         .KeyCame { pixels, .. } => if move pixels is .Some(p) { let x = move p; x.rgba.zeroize() },
         .Boxes { events, .. } => for b in move events { let c = move b; c.zeroize() },
@@ -836,6 +850,7 @@ pub const AUTO_AFTER: u64 = 3
 
 /// Lock, Delete vault, the end of the app.
 pub fn close(mut s: app.App) {
+    app.key_dragged(mut s, false, false)
     drop_plan(mut s)
     app.close_inbox(mut s)
     if move std.mem.replace(mut s.sharing.restoring, .None) is .Some(r) { let x = r; x.end() }
@@ -1083,13 +1098,15 @@ pub fn heard(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) needs
 
 /// Declares what is the group's of the window: menus, drops, timers.
 pub fn shell<Win>(s: app.App, mut sh: ui.app.Shell<Win, app.Msg>) {
+    app.key_drag_shell(s, mut sh)
     // What comes rings (road.Bell). A session that is open has its times: when to look what is new, when to say that it is there.
     if (!s.sharing.auto.runs.is_empty() || s.sharing.auto.boxes_at > 0 || s.sharing.inbox.is_some()) && !s.waits() { sh.every("meet", std.time.Duration { ns: 1000000000 }, .Sharing { msg: .Meet }) }
 }
 /// What the system told: a file opened, a link, a drop. A link or a path is not for a log.
 pub fn heard_system(mut s: app.App, ev: ui.SystemEvent, mut _c: ui.Cmds<app.Msg>) {
     // The app is asked for again: AutoFill may have saved something meanwhile.
+    if ev is .DragEnded { id, .. } { app.key_drag_ended(mut s, id) }
     if ev is .Reopen { .. } { s.todo.push(.Sharing { work: .Unsynced }) }
 }
 /// After the turn's work, with the window itself: pictures go in here.
-pub fn window(mut _s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { }
+pub fn window(mut s: app.App, mut _w: ui.Window) needs { ui.WindowHost } { app.key_drag_window(mut s) }

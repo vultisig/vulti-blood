@@ -329,6 +329,7 @@ fn draw_key_art(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         key_picture(s, mut v, wide, ART, c)
         // As the code's (`fullScreenOnTap`): for the mouse and a screen reader, and no stop of Tab.
         v.on_click(.Big { on: true })
+        key_drags(s, mut v)
         v.no_tab_stop()
         v.describe_help(s.t("Shows it full screen"))
         if s.can_change_picture() {

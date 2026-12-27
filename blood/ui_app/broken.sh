@@ -32,7 +32,7 @@ letters are counted in pairs of 46~app/core/qr.blood~s/LETTERS.byte(x \/ 45)/LET
 digits lose their noughts~app/core/qr.blood~s/if k >= 2 { out.push/if x >= 10 { out.push/~a code as Core Image makes one
 a part that is cut off is taken~app/core/qr.blood~s/if at + n > 8 \* b.len() { return .None }/if at + n > 8 * b.len() { return .Some(0) }/~a code as Core Image makes one
 the code's mask is wrong~app/core/qr.blood~s/4 => (x \/ 3 + y \/ 2)/4 => (x \/ 2 + y \/ 2)/~a code of another
-the key's picture has no large one~app/state.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_some())), *$/),/~the key screens
+the key's picture has no large one~app/state.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_some())) }$/) }/~the key screens
 quitting leaves the copied password~app/state.blood~s/c.forget_copied(); c.quit()/c.quit()/~the window closes
 a stranger's answer is taken~app/core/refresh.blood~s/^    id != 0 \&\& id != v.device .*$/    true/~a stranger gets no finish
 a change made while another comes is lost~app/flow.blood~s/if all_told { s.flow.told = s.log_version() }/s.flow.told = s.log_version()/~a second device
@@ -400,6 +400,9 @@ wipe: the panel's bytes grow~app/core/fill_panel.blood~s/let b = std.bytes.Bytes
 wipe: the half that is left grows~app/core/fill.blood~s/let b = std.bytes.Bytes.with_capacity(128 + 6 \* (host.*$/let b = std.bytes.Bytes.new()/~a wipe leaves nothing
 rest: a code's seconds are drawn here, a picture each~app/screens/look.blood~s/by_clock: by_clock(left, period, now) })/by_clock: false })/~one picture for as long
 rest: what another clock counts is left to this one~app/screens/look.blood~s/{ period != 0 \&\& (now + left.to_u64()) % period.to_u64() == 0 }/{ period != 0 }/~ends at another time than
+drag: the key's file stays when it is let go~app/screens/key_drag.blood~/^    if !held {/,/^    }/s/^        s.sharing.key_drag.file.zeroize()$//; /^    if !held {/,/^    }/s/^        s.sharing.key_drag.file = \[\]$//~a key's file for a drag that is over
+drag: the key goes out though its page is gone~app/screens/key_drag.blood~s/if !there { p.forget(); s.sharing.key_drag.out = .None }; return/return/~a key's file for a drag that is over
+drag: a picture dropped on the key's page is kept as a file~app/screens/d_drops.blood~s/ || (s.screen == .EmergencyPicture \&\& s.picture.is_none() \&\& !s.hiding) }/ }/~a picture dropped where one is chosen
 L
 if [ $# -gt 2 ]; then grep -- "$3" "$to/list" > "$to/some"; mv "$to/some" "$to/list"; fi
 rm -f "$to"/part?; touch "$to/part0" "$to/part1" "$to/part2"

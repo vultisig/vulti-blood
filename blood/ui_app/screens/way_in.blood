@@ -388,6 +388,7 @@ fn draw_code(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         app.look.code(mut v, s.code, s.t("Vulti code"), 280.0, c)
         // A tap gesture in the Swift: for the mouse and a screen reader, and no stop of Tab.
         v.on_click(.Big { on: true })
+        key_drags(s, mut v)
         v.no_tab_stop()
         v.describe_help(s.t("Shows it full screen"))
         app.look.warning(mut v, "warn", s.t(if setup { "With its passphrase and one of your devices, this opens the vault. Keep it off your devices." } else { "With its passphrase and this device, this opens the vault. Print it, or keep it on another screen. Not on this device." }), c)

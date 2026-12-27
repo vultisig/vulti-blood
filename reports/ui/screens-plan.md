@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Of 221 features 198 are built, 17 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
+**Of 221 features 199 are built, 16 in part, 1 not begun; 5 are not to be built here.** How many are finished by the owner's measure (built and checked on a Mac, decision 42)
 **is not counted row by row yet**: it is few.
 
 "Built" means: the code is there and its tests pass on Linux, with no window.
@@ -22,11 +22,11 @@ Group C's rows were counted again on the 27th, with the panels and with this dev
 
 | Group | Built | In part | Not begun | Not to be built here | Rows |
 |---|---|---|---|---|---|
-| A: first run, unlock, locked home, list, logins, emergency key, decoy | 79 | 8 | 1 | 1 | 89 |
+| A: first run, unlock, locked home, list, logins, emergency key, decoy | 80 | 7 | 1 | 1 | 89 |
 | B: generator, codes, passkeys, items, files, notes, folders, health, activity | 42 | 6 | 0 | 0 | 48 |
 | C: import, backup, sharing, devices, sync, inbox, co-signers | 37 | 2 | 0 | 3 | 42 |
 | D: SSH agent, browser, AutoFill, agents, settings, help | 40 | 1 | 0 | 1 | 42 |
-| **All** | **198** | **17** | **1** | **5** | **221** |
+| **All** | **199** | **16** | **1** | **5** | **221** |
 
 How it was counted: every row is in one of the three lists below, once, and the tables are made of them. This time by group C, after D's export: A's rows as A left them, but for those that
 another group built since (5, 30, 36, 40, 53, 125, 130, 131, 137); B's and D's from their reports (`screens-b.md`, `screens-d.md`), READ and not tried again row by row; C's by its own work.
@@ -64,7 +64,6 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 109 | B | Tick a box and open a link in a note | over a stand-in for the Mac's text view |
 | 110 | B | Pictures inside a note | over a stand-in for the Mac's text view |
 | 111 | B | A note's menu: move, show in decoy, shared, delete | built but for "Show in decoy" (139) |
-| 127 | A | Save the key image: file, drag out, or full screen | no dragging out |
 | 133 | A | Open the vault with the emergency key: scan, choose or drop, then the vault's name | "no camera view" |
 | 156 | C | Join an existing vault as the new device | no camera view: an image alone |
 | 165 | C | Sync away from home, over tailcat or iroh | tailcat ran here by itself; iroh is not in |
@@ -90,7 +89,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | Folders | 3 | 0 | 0 | 0 | 112 b, 113 b, 114 b |
 | Import and export | 3 | 0 | 0 | 2 | 115 b, 116 x, 117 b, 118 x, 119 b |
 | Backup | 5 | 0 | 0 | 0 | 120 b, 121 b, 122 b, 123 b, 124 b |
-| Emergency key | 11 | 2 | 0 | 0 | 125 b, 126 b, 127 p, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 b, 135 b, 136 b, 137 b |
+| Emergency key | 12 | 1 | 0 | 0 | 125 b, 126 b, 127 b, 128 b, 129 b, 130 b, 131 b, 132 b, 133 p, 134 b, 135 b, 136 b, 137 b |
 | Decoy vault | 5 | 0 | 0 | 0 | 138 b, 139 b, 140 b, 141 b, 142 b |
 | Sharing | 11 | 0 | 0 | 0 | 143 b, 144 b, 145 b, 146 b, 147 b, 148 b, 149 b, 150 b, 151 b, 152 b, 153 b |
 | Devices and joining | 8 | 1 | 0 | 0 | 154 b, 155 b, 156 p, 157 b, 158 b, 159 b, 160 b, 161 b, 162 b |
@@ -220,6 +219,7 @@ What needs the camera on the pages of a vault's own codes (4, 8, 14, 15, 17, 133
 | 124 | C | Restore on a new device from a backup and the emergency key or another device |
 | 125 | A | Choose the key's form: a picture, or a QR with a passphrase of 8 or more |
 | 126 | A | Hide the key in a gallery picture or one of your own |
+| 127 | A | Save the key image: file, drag out, or full screen |
 | 128 | A | Check that the saved key works |
 | 129 | A | "Saved on my other device", and "not saved" banner until checked |
 | 130 | A | A new key picture goes to the other device |
