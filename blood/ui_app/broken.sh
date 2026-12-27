@@ -55,15 +55,13 @@ whole: a title is saved from its field~app/work_items.blood~s/else if !s.untouch
 layout: a setup screen lies at the top left~app/screens/way_in.blood~s/min_h: high, gap, align: .Center/min_h: high, gap, align: .Start/~a screen's column, and a sheet
 layout: Save scrolls out of view~app/screens/entry.blood~s/h: if high > 0.0 { .Fill } else { .Hug }, max_h: most - SHEET_TOP - SHEET_END, /h: .Hug, /~a form is a sheet
 layout: what is over the list is not counted~app/state.blood~s/+ GAP + s.over_list() + HEALTH }/+ GAP + HEALTH }/~the pill
-beside a job: the vault is read once~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/~a hundred saves beside
-beside a job: a change that is not read is not written~app/core/session.blood~s/^const AGAIN: u64 = 200/const AGAIN: u64 = 1/; s/^    o.stored.save()?$/    if failed.is_none() { o.stored.save()? }/~a hundred saves beside
 idle: the vault never locks by itself~app/core/autolock.blood~s/!flow \&\& idle > .*$/false }/~the idle lock
 idle: an ask holds it open for ever~app/core/autolock.blood~s/if ask { AFTER + ASK }/if ask { idle }/~the idle lock
 idle: a grant does not hold it off~app/state.blood~s/ || s.system.grant.is_some() { return }$/ { return }/~the idle lock
 idle: the tick counts as somebody~app/state.blood~s/msg is .Tick || //~the idle lock
 a full disk holds the vault open~app/jobs.blood~s/try { o.stored.save()? } catch { _ => () }/o.stored.save()?/~the window closes
 closing the window leaves it open~app/state.blood~s/if s.open.there() { s.todo.push(.Lock) }$//~the window closes
-closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.quit() }/c.quit()/~the window closes
+closing the window ends the agent~app/state.blood~s/if !app.system.stays(s) { c.forget_copied(); c.quit() }/c.forget_copied(); c.quit()/~the window closes
 the Mac sleeps before it is locked~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.todo.push(.Lock); s.heeding = true; return }/~the Mac sleeps
 the Mac sleeps while a job has the keys~app/work.blood~s/s.lock(); s.all_gone(); s.heeding = true; return }/s.lock(); s.heeding = true; return }/~the Mac sleeps
 a job that is done rings nobody~app/jobs.blood~s/^        ui_shell.bell.ring(bell)$//~two threads take every job
@@ -335,10 +333,9 @@ the addresses stay after Lock~app/state.blood~s/^    for x in mut s.ways { x.wip
 a store that takes long is not told~app/screens/list.blood~s/s.now >= s.quick_at + 2 }/false }/~a store that takes longer
 the settings are a page of the window~app/state.blood~s/^    if s.path.is_empty() || !(s.path\[0\] == .Settings/    if true || !(s.path[0] == .Settings/~Settings is a sheet
 Done goes back one page alone~app/state.blood~s/.PageDone => { while !s.path.is_empty() { s.up() } }/.PageDone => { s.up() }/~Settings is a sheet
-Return deletes~app/screens/entry.blood~s/^    over_all(mut v) { mut v =>$/&\n        v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
-a sheet higher than the window~app/screens/entry.blood~s/std.num.min(high, most)/high/~a form is a sheet
+Return deletes~app/screens/entry.blood~s/^            v.describe_name(title)$/            v.describe_name(title); v.key(.Enter, ui.Mods {}, msg.clone())/~a form is a sheet
 the line on the key has a button that does nothing~app/screens/list.blood~s/.Hug, st, .System { msg: .KeyForm })/.Hug, st, .Up)/~a vault on two devices: a new code
-"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/false }/~others share with this device
+"with me" has no line of its own~app/state.blood~s/s.column() < 380.0 }/s.column() < 0.0 }/~beside a vault of its own
 a waiting save is not told~app/screens/list.blood~s/if !s.open.contents.pending.is_empty() { held_line/if false { held_line/~saves that wait are told
 Keep both throws it away~app/core/session.blood~s/.AddAsNew => how.push_byte(1)/.AddAsNew => how.push_byte(2)/~saves that wait are told
 settled twice~app/work.blood~s/{ if p.record == record { s.change(\[\], .Held { record: record.clone(), how: how.clone() }); break } }/{ s.change([], .Held { record: record.clone(), how: how.clone() }); break }/~saves that wait are told

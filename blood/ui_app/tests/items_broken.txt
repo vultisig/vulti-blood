@@ -14,7 +14,7 @@ a folder that goes takes the explorer nowhere~app/work_items.blood~/^    if s.it
 a login can be put in a folder~app/work_items.blood~s/ } else { return }$/ }/~a file moved
 the decoy's line says nothing of it~app/screens/activity.blood~s/in_decoy: e.in_decoy }/in_decoy: false }/~activity
 a message works with no vault open~app/groups/items.blood~s/    if !s.open.there() \&\& !(s.form/    if false \&\& !(s.form/~none of our messages
-the sheet is wider than the window asks~app/screens/folders.blood~s/s.wide(360.0)/s.wide(600.0)/~at every size
+the sheet is wider than the window asks~app/screens/entry.blood~s/std.num.min(SHEET, std.num.max(s.w - 16.0, 200.0))/SHEET/~at every size
 the mode switch goes over the edge~app/screens/folders.blood~s/w: .Fixed { pt: 76.0 }, h/w: .Fixed { pt: 96.0 }, h/~at every size
 items: a field we do not know is shown in the clear~app/screens/items.blood~s/copy_row(s, mut v, e.id, key, key, x, true, c)/copy_row(s, mut v, e.id, key, key, x, false, c)/~an item's page
 items: the photos' ids are listed~app/screens/items.blood~s/"photos", "type"/"photo", "type"/~an item's page
@@ -165,8 +165,8 @@ held: the decoy's store stays when the vault's is erased~app/core/quick.blood~s/
 found: the QR sheet stays when what was found is gone~app/screens/camera.blood~s/^    if s.sheet == (Sheet.Items { sheet: .WifiCode.*//~Show QR of a network that Get found
 camera: it covers an ask that lies over it~app/screens/camera.blood~s/^        if s.asked_over() { return }$//~the camera's sheet lies well
 items: a form does not say what it is for~app/screens/items.blood~s/s.words.with("Edit {0}", \[s.t(name)\]) }$/"" }/~every form of an item says what it is
-form: its boxes stand closer~app/screens/fields.blood~s/max_h: most, gap: 10.0/max_h: most, gap: 8.0/~a form: its boxes 10 apart
+form: its boxes stand closer~app/screens/entry.blood~s/max_h: most - SHEET_TOP - SHEET_END, gap: 10.0/max_h: most - SHEET_TOP - SHEET_END, gap: 8.0/~a form: its boxes 10 apart
 form: a row is higher than the Mac's~app/screens/fields.blood~s/^const LINE: f32 = 36.0/const LINE: f32 = 38.0/~a form: its boxes 10 apart
-form: a field is not found where it lies~app/state.blood~s/from.child(s.box_of(at)).child("s")/from.child("main").child("s")/~every form of an item says what it is
+form: a field is not found where it lies~app/state.blood~s/.child(s.box_of(at)).child("s")/.child("main").child("s")/~every form of an item says what it is
 form: every field has a caret, or none~app/screens/fields.blood~s/^            .Focus => .*/            .Focus => .Pass/~every form of an item says what it is
-form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value's place/{n;d}~a password that cannot be edited
+form: no Generate beside a password that cannot be edited~app/screens/fields.blood~/It takes the value.s place/{n;d}~a password that cannot be edited
