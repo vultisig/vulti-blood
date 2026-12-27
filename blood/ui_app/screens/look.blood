@@ -197,7 +197,7 @@ pub fn button<Msg>(mut v: ui.View<Msg>, key: str, label: str, face: Face, on: bo
     let (sign_w, _): (f32, f32) = if sign.is_empty() { (0.0, 0.0) } else { sign_box(sign, pt, weight) }
     let words = v.measure_text(label, font(pt, letters)) + if sign.is_empty() { 0.0 } else { sign_w + LABEL_GAP }
     let (w, h): (f32, f32) = match face { .Primary | .Secondary => (WIDE, 56.0), .Get => (std.num.max(96.0, words + 52.0), 60.0), .Quiet => (WIDE, 44.0), .Word => (std.num.max(120.0, words), 44.0), .Filled | .Pale => (std.num.max(std.num.max(66.0, least), words + 24.0), 24.0), _ => (0.0, 26.0) }
-    let (bg, fg) = match face { .Primary | .Get | .Filled => (c.primary, c.on_primary), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
+    let (bg, fg) = match face { .Primary | .Get => (c.primary, c.on_primary), .Filled => (c.primary, if on { c.on_picked } else { mixed(c.off, ui.Color.from_rgb(0xFFFFFF, 1.0), 0.5) }), .Pale => (c.quiet, c.primary), .Danger => (ui.Color.clear(), c.error), _ => (ui.Color.clear(), c.primary) }
     let wide: ui.Sizing = if w > 0.0 { .Fixed { pt: w } } else if sign.is_empty() { .Hug } else { .Fixed { pt: words } }
     let shape: ui.CornerShape = if bar { .Rounded } else { .Capsule }
     if !sign.is_empty() {

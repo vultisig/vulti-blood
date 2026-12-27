@@ -70,7 +70,7 @@ const BY_AGENT: str = "An agent's new password that the site has not been seen t
 fn held_button(s: App, mut v: ui.View<Msg>, key: str, label: str, ink: ui.Color, filled: bool, c: app.look.Ink, record: str, move how: app.session.Settled) {
     let st = v.style(ui.Style {
         corners: .Capsule, font: app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center), pad: ui.Insets.xy(12.0, 4.0)
-        color: .Some(if filled { c.on_primary } else { ink }), bg: .Some(if filled { ink } else { app.look.mixed(c.box, ink, 0.05) })
+        color: .Some(if filled { c.on_picked } else { ink }), bg: .Some(if filled { ink } else { app.look.mixed(c.box, ink, 0.05) })
         hover_bg: .Some(if filled { ui.Color.over_srgb(ink, c.on_primary, 0.08) } else { ink.with_alpha(0.2) })
     })
     v.button_box(key, s.t(label), .Hug, .Fixed { pt: 24.0 }, st, .Settle { record: record.clone(), how: move how })
