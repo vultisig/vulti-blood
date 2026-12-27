@@ -56,6 +56,15 @@ line; `workspace.sh` copies `this_os.blood` and puts on patch 4 alone. Pull befo
 workspace compiles on Linux and its 3 tests pass; not built for iOS, not seen in the simulator. Known gap: some texts
 still say Click, and "or drop it here" stands. The toolkit's `vulti/ui-all` is now `e7ba34a6`.
 
+**7. The iPhone's AutoFill and share sheet (2026-12-27).** On main `c10c1433`, folder `ios/ext`, page
+`reports/ext/ios.md` (its section "For the queue (iOS)" holds the Mac steps). Tested on Linux only; Apple's compiler
+has not seen the Objective-C. `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`; both go into
+the app before it is signed (`ios/ui_shell/build.sh` does not do that yet); the app's `VB_PATCHES` must be given to it
+too. The extensions find no vault until the app keeps its quick key in the shared keychain group and its files in the
+app group's folder (stand-in keys today). `blood/ui_shell/listed.blood` names `ASOneTimeCodeCredentialIdentity`
+(iOS 18 on): link AuthenticationServices with `-weak_framework`, or the app should fail to start on 17.4 (read, not
+seen: please see it). Simulator only for now; a real iPhone needs two more profiles from the owner. After 2b.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2
