@@ -111,9 +111,11 @@ fn inbox_button(s: App, mut v: ui.View<Msg>, side: f32, pt: f32, ink: ui.Color, 
             app.look.symbol_as(mut v, "icon", if n > 0 { "tray.full" } else { "tray" }, pt, 1u8, ink)
         }
         if n > 0 {
-            v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End }) { mut v =>
+            v.row("count", ui.Box { h: .Fill, align: .Start, justify: .End, pad: ui.Insets { left: 0.0, top: 4.0, right: 2.0, bottom: 0.0 } }) { mut v =>
                 v.decorative()
-                app.look.mark(mut v, "n", if n > 99 { "99+" } else { "$n" }, "", 9.0, ui.FACE_BOLD, ui.Insets.xy(4.0, 1.5), c.primary, c.on_primary)
+                v.row("n", ui.Box { style: v.style(ui.Style { corners: .Capsule, bg: .Some(c.primary), pad: ui.Insets.xy(5.0, 0.0) }), w: .Hug, min_w: 18.0, h: .Fixed { pt: 18.0 }, align: .Center, justify: .Center }) { mut v =>
+                    app.look.say(mut v, "t", if n > 99 { "99+" } else { "$n" }, app.look.SMALL, ui.FACE_BOLD, c.on_primary)
+                }
             }
         }
     }
