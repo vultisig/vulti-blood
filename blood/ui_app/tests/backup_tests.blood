@@ -283,6 +283,8 @@ test "nothing clipped, nothing over another, in any window and at any zoom" {
         t.turn(100)
         assert t.w.s.sheet == (app.Sheet.Sharing { sheet: .Import }) && say_and(app.layout.everywhere(mut t.w))
         t.w.s.sharing.imported = .Some(230)
+        for gone in [false, true] { t.w.s.sharing.file_gone = gone; assert app.os_names.on_each(mut t.w).is_empty() }
+        t.w.s.sharing.file_gone = false
         assert say_and(app.layout.everywhere(mut t.w))
         t.end()
     } catch { e => { std.sys.Stdio.eprintln("refused: ${e.tag} ${e.why}"); assert false } } }

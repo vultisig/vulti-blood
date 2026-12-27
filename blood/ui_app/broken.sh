@@ -89,6 +89,17 @@ an agent's fill to a helper no browser started~app/screens/d_browser.blood~s/"ag
 the words sought where the app was started~app/main.blood~s/if end == 0 { "words" } else { "${t\[0..end\]}\/words" }/"words"/~the words come from the bundle
 the pack of the languages is not looked for~app/main.blood~s/try { std.sys.Fs.read("$folder.pack")? } catch { _ => return app.words.Words.english() }/return app.words.Words.english()/~the words come from the bundle
 the open vault's + has no Secret key~app/screens/list.blood~s/k.kind != item.NOTE { menu_item/k.kind != item.NOTE \&\& k.kind != item.SECRET { menu_item/~a key made on this Mac goes with its item
+systems: the Mac's words on each of them~app/core/words.blood~s/if w.os != .Mac {/if false {/~as a screen reader and the Tab key have them
+systems: Linux has an SSH agent in the menu bar~app/screens/d_ssh.blood~s/^    if !s.words.os.agent() { return }$//~as a screen reader and the Tab key have them
+systems: Windows has Safari's extension~app/screens/d_browsers.blood~s/if os.apple() { told_row/if true { told_row/~as a screen reader and the Tab key have them
+systems: a phone has the browsers' extension~app/screens/d_browsers.blood~s/^        if os.phone() { return }$//~as a screen reader and the Tab key have them
+systems: a key made in this Mac, on Android~app/screens/d_ssh.blood~s/if s.words.os.agent() { app.titled/if true { app.titled/~a key made on this Mac goes with its item
+systems: the Mac's keychain on Linux~app/core/os.blood~s/^    ("This device's keychain can't.*$/    ("no such text", [SAME, SAME, SAME, SAME])/~a lost key is said over every screen
+systems: the Mac's keys on Windows~app/core/words.blood~s/return w.os.keys(w.stands(w.os.says(en)))/return w.stands(w.os.says(en))/~on each system
+systems: the count of what waits says this Mac~app/core/words.blood~s/^    let en = w.os.says(mac)$/    let en = mac/~each system's words
+systems: Linux asks for a fingerprint~app/core/words.blood~s/if w.os == .Linux {/if false {/~each system's words
+systems: Linux's sheet of browsers is System Settings'~app/screens/d_help.blood~s/if !w.os.apple() \&\& w.os.computer() {/if false {/~every help sheet
+systems: Passwords' export on Windows~app/screens/d_help.blood~s/.Importing => if !w.os.apple() {/.Importing => if false {/~every help sheet
 English whatever the person speaks~app/main.blood~s/app.words.pick(if end < t.len() { t\[end + 1..\].clone() } else { "" })/"en"/~the words come from the bundle
 traditional Chinese taken for simplified~app/core/words.blood~s/ \&\& place != "TW" \&\& place != "HK" \&\& place != "MO"//~the first of the person's languages
 a test run on the released app's network~app/core/way_out.blood~s/^pub const TESTS: str = .*/pub const TESTS: str = "_vulti._tcp"/~a program over a test folder

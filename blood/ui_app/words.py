@@ -25,6 +25,10 @@ for f in [*here.glob("*.blood"), *here.glob("core/*.blood"), *here.glob("screens
         m = re.search(r'say_button\(s, mut v, "[^"]*", (.*?), \.(?:Primary|Quiet|Word|Link|Danger|Secondary)', line)
         if m: found += re.findall(STR, m[1])
         for t in found: used.setdefault(t, f"{f.relative_to(here)}:{n}")
+# What another system says instead (core/os.blood).
+seam = here / "core/os.blood"
+for n, line in enumerate(seam.read_text().splitlines(), 1):
+    if line.startswith(("    (", "const ")) and "//" not in line: [used.setdefault(t, f"core/os.blood:{n}") for t in re.findall(STR, line) if len(t) > 1]
 missing = {t: w for t, w in used.items() if t and t not in known}
 for t, w in sorted(missing.items(), key=lambda x: x[1]): print(f"{w}: {t}")
 print(f"{len(used)} texts, {len(missing)} in no table")

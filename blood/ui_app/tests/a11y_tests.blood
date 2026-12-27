@@ -247,6 +247,7 @@ fn look(name: str) -> (str, Vec<str>) needs { key_shares.Vc, std.sys.Random, std
         w.send(.Now { at: w.s.now })
         let tree = app.a11y.text(app.a11y.read(mut w))
         let found: Vec<str> = if why.is_empty() { wrong(mut w, name) } else { ["not shown: $why"] }
+        if why.is_empty() { for x in app.os_names.on_each(mut w) { found.push(x.clone()) } }
         w.s.close()
         (tree, found)
     }

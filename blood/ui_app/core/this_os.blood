@@ -1,0 +1,5 @@
+// **The one line that says what system this app is for.** Each system's workspace puts its own file here in place of this one (ios, android, linux and
+// windows/ui_shell/workspace.sh); here it is the Mac's, also on the Linux where the Mac's app is tested. What follows from it is in core/os.blood.
+namespace app.this_os
+
+pub const OS: app.os.Os = .Mac

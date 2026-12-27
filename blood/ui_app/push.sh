@@ -15,6 +15,8 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 export GIT_COMMITTER_NAME=vulti-admin GIT_COMMITTER_EMAIL=32980929+vulti-admin@users.noreply.github.com
 tested= commit= short=
+# No screen names another system's settings, keys or lock.
+python3 "$here/names.py" || { echo "push: a text that names something of a Mac's has no row in core/os.blood" >&2; exit 1; }
 # The AutoFill extension's library is made of this folder's core too, and nothing of the app calls it: a new need of app.fill's shows there alone.
 fill=$root/mac/ui-shell/extensions/fill
 out=$(mktemp); trap 'rm -f "$out" "$out.fill" "$out.devices" "$out.next"' EXIT

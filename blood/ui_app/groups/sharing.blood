@@ -1046,7 +1046,7 @@ fn panel(mut s: app.App, move w: Wanted, move a: ui_shell.jobs.Answer) -> bool n
             if import { s.sharing.file_gone = gone; if !gone { fail unwritten() }; return false }
             let .Some(f) = std.mem.replace(mut s.sharing.csv, .None) else { return false }
             if s.sheet == (app.Sheet.Sharing { sheet: .CsvSaved }) { s.sheet = .None }
-            if gone { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}" }
+            if gone { s.sharing.said = "${s.t("The CSV is gone.")} ${s.t("Empty the Trash too.")}".trim() }
             else { s.sharing.said = s.words.with("Delete {0} when you are done with it.", [f.0]); fail unwritten() }
         }
         .BackupSaved { mark, more } => match move a {

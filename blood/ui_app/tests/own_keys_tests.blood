@@ -78,7 +78,7 @@ test "a lost key is said over every screen; the new one is made only when asked 
         assert chain.with_mutex { mut c => c.asked.clone() } == [true]
         assert w.press("Make a new key") == ""
         w.settle()
-        assert has(seen(mut w), "AXStaticText ${app.KEY_UNWRITTEN}") && w.press("Make a new key") == ""
+        assert has(seen(mut w), "AXStaticText ${app.KEY_UNWRITTEN}") && app.os_names.on_each(mut w).is_empty() && w.press("Make a new key") == ""
         w.settle()
         let u = seen(mut w)
         assert chain.with_mutex { mut c => c.asked.clone() } == [true, false, false]
