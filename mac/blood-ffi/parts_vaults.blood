@@ -1,8 +1,37 @@
 // What the Mac library needs of blood/vaults beside its own functions: a normal name into the
-// caller's room, so that no copy of it is made to be wiped. No logic.
+// caller's room, so that no copy of it is made to be wiped, and scanned text split the same way.
 //
 // EXPERIMENT. Nothing ships.
 namespace vaults
 
 /// `normalize_vault_name` into `out`: how many bytes; `.None` for a name that is refused.
 pub fn normal_into(name: str, mut out: [u8; 264]) -> Option<u64> { put_normal(name, mut out) }
+
+/// `split_qr_route`, step for step, with the offer, the name and the route (or an empty text) each after its length
+/// in `out` from 1 on: how far, or `.None` when they have no room. The offer is copied once, to there.
+pub fn split_qr_into(text: str, mut out: [u8]) -> Option<u64> fails { vaults.cryp.Error } {
+    let t = unlink_qr(text)
+    let dot = std.bytes.find_byte(t, 0, t.len(), QR_SEPARATOR)
+    if dot == t.len() { fail vaults.cryp.Error.Malformed }
+    let end = std.bytes.find_byte(t, dot + 1, t.len(), QR_SEPARATOR)
+    let .Some(name) = unhex(t[dot + 1..end]) else { fail vaults.cryp.Error.Malformed }
+    let normal: [u8; 264] = [0; 264]
+    let .Some(n) = put_normal(name, mut normal) else { fail vaults.cryp.Error.BadVaultName }
+    if !std.bytes.eq(normal[..n], bytes(name)) { fail vaults.cryp.Error.BadVaultName }
+    let route: Vec<u8> = []
+    if end < t.len() {
+        let .Some(b) = vaults.base32.decode(t[end + 1..]) else { fail vaults.cryp.Error.Malformed }
+        if b.len() == 0 || b.len() > MAX_QR_ROUTE || !std.bytes.is_valid_utf8(b) { fail vaults.cryp.Error.Malformed }
+        route = move b
+    }
+    if 13 + dot + n + route.len() > out.len() { return .None }
+    let at = piece(bytes(t[..dot]), 1, mut out)
+    at = piece(normal[..n], at, mut out)
+    .Some(piece(route, at, mut out))
+}
+
+fn piece(s: [u8], at: u64, mut out: [u8]) -> u64 {
+    std.bytes.store_u32_le_slice(mut out, at, s.len().to_u32())
+    let _ = std.slice.copy_bytes(mut out[(at + 4)..], s)
+    at + 4 + s.len()
+}

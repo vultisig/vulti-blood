@@ -18,7 +18,7 @@ const TOO_SMALL: i32 = -2
 pub const MADE: u64 = 9
 
 /// Puts `v` in a slot and its number in `out`, which has room for it (`MADE`).
-/// `CLOSED` when all 65,536 slots are taken; `v` is then wiped by `wipe`.
+/// `CLOSED` when all 65,535 slots are taken; `v` is then wiped by `wipe`.
 pub fn hold<T: std.Portable + std.Storable + ?Discard>(move v: T, wipe: |move T|, mut out: [u8]) -> i32 {
     match std.hot.try_box_new_shared<T>(move v) {
         .Ok(h) => {

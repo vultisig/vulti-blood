@@ -10,7 +10,7 @@ vault_unlock|mac/opening.blood|s/ks\[(33 \* i)..(33 \* i + 33)\])?/ks[0..33])?/
 vault_unlock|vault/session.blood|s/if !(try { v.matches(public_of(keys)?) } catch { _ => false })/if false/
 vault_unlock|mac/opening.blood|s/partial unlock from device/partial from device/
 create_vault_unlocked|mac/opening.blood|s/if !has {/if false {/
-create_vault_unlocked|mac/key.blood|s/has_dealt: had, dealt_k: dealt/has_dealt: false, dealt_k: dealt/
+create_vault_unlocked|mac/key.blood|s/Key.with(move share, had, dealt)/Key.with(move share, false, dealt)/
 create_vault_unlocked|mac/opening.blood|s/m.add<vault.VaultPublic>(o.vault.clone()/m.whole = false; m.add<vault.VaultPublic>(o.vault.clone()/
 restore_unlock|mac/emergency.blood|s/.Hidden { .. } => { fail .NotAPair }/.Hidden { .. } => { fail .OtherVault }/
 restore_unlock|mac/emergency.blood|s/if a == b { return/if a == 0 { return/

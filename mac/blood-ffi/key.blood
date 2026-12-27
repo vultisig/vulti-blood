@@ -19,20 +19,35 @@ const MALFORMED: u8 = 1
 const OTHER: u8 = 3
 pub const BAD_JSON: str = "the JSON does not read"
 
-pub linear struct Key {
+/// A share and what is kept with it, in a block of its own: an object that is lent is moved to the stack and back
+/// whole (std.hot), and so nothing of these goes there, only their address. What reads public parts alone needs
+/// no wipe of the stack after it.
+pub linear struct Key { one: Vec<Kept> }
+
+pub linear struct Kept {
     share: key_shares.s384.KeyShare
     /// Device 1 of a setup: the `k` it dealt. Only in memory, never in the blob.
     has_dealt: bool
     dealt_k: key_shares.p256.Scalar
 }
 
-pub fn Key.of(move share: key_shares.s384.KeyShare) -> Key { Key { share: move share, has_dealt: false, dealt_k: key_shares.p256.Scalar.zero() } }
+pub fn Key.of(move share: key_shares.s384.KeyShare) -> Key { Key.with(move share, false, key_shares.p256.Scalar.zero()) }
+
+pub fn Key.with(move share: key_shares.s384.KeyShare, has_dealt: bool, dealt_k: key_shares.p256.Scalar) -> Key {
+    let one: Vec<Kept> = Vec.with_capacity(1)
+    one.push(Kept { share: move share, has_dealt, dealt_k })
+    Key { one: move one }
+}
 
 pub fn Key.release(move k: Key) {
-    k.dealt_k.wipe()
-    k.share.blank_root()
-    let Key { share, .. } = move k
-    share.release()
+    // Where they lie, before the block is given back.
+    k.one[0].dealt_k.wipe()
+    k.one[0].share.blank()
+    let Key { one } = move k
+    Vec.drain_with(move one) { move x =>
+        let Kept { share, .. } = move x
+        share.release()
+    }
 }
 
 /// A result that is refused: its tag and words.
@@ -120,19 +135,32 @@ pub fn public_json(share: key_shares.s384.KeyShare) -> std.bytes.Bytes {
 
 /// What `body` puts in a frame of the share `h`. The frame is in `out` when the
 /// object is lent no more, and wiped: `room` for all of it at once when it holds
-/// secrets. Clang's code has the share on the stack while it is lent, whatever is read of it.
-fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
-    defer mac.wire.cover_some()
-    of_key_(h, body, mut out)
-}
-
+/// secrets.
 @inline(never)
-fn of_key_(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
+fn of_key(h: u64, body: |Key, mut std.bytes.Bytes|, mut out: [u8]) -> i32 {
     let b = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Key, bool>(h, |k| { body(k, mut b); true })
     let n = if there.is_none() { mac.held.CLOSED } else { mac.wire.put(b, mut out) }
     b.zeroize()
     n
+}
+
+const KEY: std.hot.BoxKey<Key> = std.hot.box_key<Key>()
+
+/// A number of the share `h`, for the calls that read one: `body` cannot trap, so the lease is a plain one.
+@inline
+fn number_of(h: u64, body: |Key| -> u32) -> Option<u32> {
+    match std.hot.try_box_lease<Key>(h, KEY) {
+        .Claimed { value } => {
+            let (lease, v) = move value
+            let k = move v
+            let n = body(k)
+            std.hot.box_restore(move lease, move k)
+            .Some(n)
+        },
+        .Invalid => .None,
+        .Busy => .None,
+    }
 }
 
 fn put_bytes(mut b: std.bytes.Bytes, x: [u8]) {
@@ -166,7 +194,7 @@ pub fn vb_mac_key_share_to_bytes(h: u64, mut out: [u8]) -> i32 {
 @inline(never)
 fn to_bytes_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
-        let t = write(k.share)
+        let t = write(k.one[0].share)
         b = std.bytes.Bytes.with_capacity(5 + t.len())
         b.push_byte(OK)
         put_bytes(mut b, t)
@@ -175,32 +203,40 @@ fn to_bytes_(h: u64, mut out: [u8]) -> i32 {
 }
 
 @export("vb_mac_key_share_device_id")
-pub fn vb_mac_key_share_device_id(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| b.push_byte(k.share.id), mut out) }
+pub fn vb_mac_key_share_device_id(h: u64, mut out: [u8]) -> i32 {
+    let .Some(n) = number_of(h, |k| k.one[0].share.id.to_u32()) else { return mac.held.CLOSED }
+    tag(n.to_u8(), mut out)
+}
 
 @export("vb_mac_key_share_epoch")
-pub fn vb_mac_key_share_epoch(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| b.push_u32_le(k.share.public.epoch), mut out) }
+pub fn vb_mac_key_share_epoch(h: u64, mut out: [u8]) -> i32 {
+    let .Some(n) = number_of(h, |k| k.one[0].share.public.epoch) else { return mac.held.CLOSED }
+    if out.len() < 4 { return TOO_SMALL }
+    std.bytes.store_u32_le_slice(mut out, 0, n)
+    4
+}
 
 @export("vb_mac_key_share_members")
 pub fn vb_mac_key_share_members(h: u64, mut out: [u8]) -> i32 {
-    of_key(h, |k, mut b| put_bytes(mut b, k.share.public.verification_shares.keys()), mut out)
+    of_key(h, |k, mut b| put_bytes(mut b, k.one[0].share.public.verification_shares.keys()), mut out)
 }
 
 @export("vb_mac_key_share_has_emergency_key")
 pub fn vb_mac_key_share_has_emergency_key(h: u64, mut out: [u8]) -> i32 {
-    of_key(h, |k, mut b| mac.wire.put_flag(mut b, key_shares.contains(k.share.public.verification_shares.keys(), emergency.EMERGENCY_ID)), mut out)
+    of_key(h, |k, mut b| mac.wire.put_flag(mut b, key_shares.contains(k.one[0].share.public.verification_shares.keys(), emergency.EMERGENCY_ID)), mut out)
 }
 
 @export("vb_mac_key_share_is_one_device")
 pub fn vb_mac_key_share_is_one_device(h: u64, mut out: [u8]) -> i32 {
-    of_key(h, |k, mut b| mac.wire.put_flag(mut b, std.bytes.eq(k.share.public.verification_shares.keys(), emergency.ONE_DEVICE_MEMBERS)), mut out)
+    of_key(h, |k, mut b| mac.wire.put_flag(mut b, std.bytes.eq(k.one[0].share.public.verification_shares.keys(), emergency.ONE_DEVICE_MEMBERS)), mut out)
 }
 
 /// An optional: u8 0, or u8 1 and the bytes.
 @export("vb_mac_key_share_sealed_key")
 pub fn vb_mac_key_share_sealed_key(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
-        mac.wire.put_flag(mut b, k.share.sealed_key.is_some())
-        if k.share.sealed_key is .Some(s) { put_bytes(mut b, s) }
+        mac.wire.put_flag(mut b, k.one[0].share.sealed_key.is_some())
+        if k.one[0].share.sealed_key is .Some(s) { put_bytes(mut b, s) }
     }, mut out)
 }
 
@@ -218,9 +254,9 @@ fn with_sealed_key_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
     let dealt = key_shares.p256.Scalar.zero()
     let text = std.bytes.Bytes.new()
     let there = std.hot.try_with_box<Key, bool>(h, |k| {
-        text = write(k.share)
-        had = k.has_dealt
-        dealt = k.dealt_k
+        text = write(k.one[0].share)
+        had = k.one[0].has_dealt
+        dealt = k.one[0].dealt_k
         true
     })
     defer text.zeroize()
@@ -230,7 +266,7 @@ fn with_sealed_key_(h: u64, sealed: [u8], mut out: [u8]) -> i32 {
         .Some(s) => {
             let share = move s
             share.sealed_key = .Some(sealed.to_vec())
-            mac.held.hold<Key>(Key { share: move share, has_dealt: had, dealt_k: dealt }, |move k| k.release(), mut out)
+            mac.held.hold<Key>(Key.with(move share, had, dealt), |move k| k.release(), mut out)
         },
         .None => NONE,
     }
@@ -246,19 +282,19 @@ pub fn vb_mac_key_share_public_shares(h: u64, mut out: [u8]) -> i32 {
 fn public_shares_(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         b.push_byte(OK)
-        put_bytes(mut b, public_json(k.share))
+        put_bytes(mut b, public_json(k.one[0].share))
     }, mut out)
 }
 
 @export("vb_mac_key_share_has_signing_root")
-pub fn vb_mac_key_share_has_signing_root(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| mac.wire.put_flag(mut b, k.share.has_root()), mut out) }
+pub fn vb_mac_key_share_has_signing_root(h: u64, mut out: [u8]) -> i32 { of_key(h, |k, mut b| mac.wire.put_flag(mut b, k.one[0].share.has_root()), mut out) }
 
 /// An optional: u8 0, or u8 1 and the epoch.
 @export("vb_mac_key_share_signing_epoch")
 pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
-        mac.wire.put_flag(mut b, k.share.has_root())
-        if k.share.has_root() { b.push_u32_le(k.share.root_public().epoch) }
+        mac.wire.put_flag(mut b, k.one[0].share.has_root())
+        if k.one[0].share.has_root() { b.push_u32_le(k.one[0].share.root_public().epoch) }
     }, mut out)
 }
 
@@ -267,7 +303,7 @@ pub fn vb_mac_key_share_signing_epoch(h: u64, mut out: [u8]) -> i32 {
 pub fn vb_mac_key_share_vault_public_key(h: u64, mut out: [u8]) -> i32 {
     of_key(h, |k, mut b| {
         let long: [u8; 97] = [0; 97]
-        long_point(k.share.public.group_public, mut long)
+        long_point(k.one[0].share.public.group_public, mut long)
         put_bytes(mut b, long)
     }, mut out)
 }

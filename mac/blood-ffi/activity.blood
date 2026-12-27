@@ -414,7 +414,7 @@ pub fn vb_mac_unlocked_vault_create_decoy(h: u64, share: u64, mut out: [u8]) -> 
 @inline(never)
 fn create_decoy_(h: u64, share: u64, mut out: [u8]) -> i32 needs { key_shares.Vc } {
     if out.len() < ANY { return TOO_SMALL }
-    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.share.public.group_public) else { return mac.held.CLOSED }
+    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.one[0].share.public.group_public) else { return mac.held.CLOSED }
     match move std.hot.try_with_box<mac.session.Unlocked, Result<vault.VaultPublic, vault.Error>>(h, |u| try u.session.create_decoy(group)) {
         .Some(.Ok(v)) => mac.held.hold<vault.VaultPublic>(move v, |move v| { let _ = move v }, mut out),
         .Some(.Err(e)) => mac.opening.refusal(e, mut out),
@@ -657,7 +657,7 @@ fn backup_header_(h: u64, main: u64, share: u64, log: u64, blobs: [u8], with_fil
     if with_files > 1 { return NONE }
     let .Some(list) = read_blobs(blobs) else { return NONE }
     let .Some(v) = public_vault(main) else { return mac.held.CLOSED }
-    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.share.public.group_public) else { return mac.held.CLOSED }
+    let .Some(group) = std.hot.try_with_box<mac.key.Key, key_shares.c384.Public>(share, |s| s.one[0].share.public.group_public) else { return mac.held.CLOSED }
     let .Some(owns) = std.hot.try_with_box<mac.session.Unlocked, bool>(h, |u| u.session.owns(v)) else { return mac.held.CLOSED }
     // backup.rs `Header`, as serde writes it.
     let body = std.bytes.Bytes.with_capacity(16384)

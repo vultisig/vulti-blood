@@ -24,6 +24,12 @@ class VbNoResult(val function: String) : VbException("$function: no result")
 /** The result is not framed as the schema says. */
 class VbMalformedResult(val function: String) : VbException("$function: malformed result")
 
+/**
+ * -3, of a library that holds objects: none of the kind has this number (it
+ * was ended), or no more can be held.
+ */
+class VbNotHeld(val function: String) : VbException("$function: no such object, or no room for one more")
+
 /** The result is past [VbLibrary.MAX_CAPACITY]. */
 class VbResultTooLarge(val function: String) : VbException("$function: result too large")
 
@@ -159,6 +165,7 @@ internal class VbLibrary<N : VbNative>(val module: String, runtime: String = mod
                 }
             }
             if (n == -1) return null
+            if (n == -3) throw VbNotHeld(function)
             if (n != -2) throw VbMalformedResult(function)
             if (cap >= MAX_CAPACITY) throw VbResultTooLarge(function)
             t.resize(cap * 2)

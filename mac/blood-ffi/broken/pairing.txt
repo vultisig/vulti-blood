@@ -2,7 +2,7 @@
 qr_link|pairing/pairing.blood|s/if !text.starts_with(QR_PREFIX) { return/if false { return/
 qr_with_vault|vaults/vaults.blood|s/const MAX_NAME: u64 = 64/const MAX_NAME: u64 = 65/
 qr_with_tailcat|vaults/vaults.blood|s/const MAX_QR_ROUTE: u64 = 600/const MAX_QR_ROUTE: u64 = 601/
-split_qr|mac/pairing_calls.blood|s/let route = s.route.clone() ?? ""/let route = ""/
+split_qr|mac/parts_vaults.blood|s/        route = move b/        let _ = b.len()/
 read_offer|pairing/pairing.blood|s/if b.len() != OFFER_LEN || b\[0\] != VERSION/if b.len() != OFFER_LEN/
 seal_device_package|mac/pairing_calls.blood|s/const MAX_PACKAGE: u64 = 524288/const MAX_PACKAGE: u64 = 524287/
 seal_device_package|mac/pairing_calls.blood|s/if recent \&\& e.file.is_none()/if recent/
@@ -16,7 +16,7 @@ open_device_package_finish|mac/pairing_calls.blood|s/all\[i\].entry.id = "recent
 seal_unsynced_note|mac/pairing_calls.blood|s/"vulti\/share\/v1"/"vulti\/share\/v2"/
 open_unsynced_note_begin|mac/pairing_calls.blood|s/if device_key(own_key).is_none() { return no_device_key(mut out) }//
 open_unsynced_note_finish|share/share.blood|s/if !m\[0\]?.is(UNSYNCED_TAG) ||/if/
-new_pq_identity_seed|mac/pairing_calls.blood|s/give(k.seed(), mut out)/give(b, mut out)/
+new_pq_identity_seed|mac/pairing_calls.blood|s/fill_bytes(mut out\[4..36\])/fill_bytes(mut out[4..20])/
 own_identity|mac/pairing_calls.blood|s/if key.len() > out.len() { return NO_KEY }//
 own_identity|mac/pairing_calls.blood|s/if seed.len() != to.len() { return NO_SEED }//
 session_initiator_new|pairing/pairing.blood|s/draw(mut session_id)?/draw(mut session_id[0..15])?/

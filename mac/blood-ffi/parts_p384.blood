@@ -1,5 +1,5 @@
 // Adds to the vault key's sharing (blood/shares, which is not edited), whose
-// fields are private to its namespace: only a wipe.
+// fields are private to its namespace: only wipes.
 namespace key_shares.s384
 
 /// Wipes the share of the signing root where it lies. `release` takes it out of
@@ -7,4 +7,11 @@ namespace key_shares.s384
 /// (residue_key.c found it).
 pub fn KeyShare.blank_root(mut k: KeyShare) {
     for i in 0..k.sign.len() { k.sign[i].blank() }
+}
+
+/// Wipes all of the share where it lies, as `blank_root`: `release` takes it out of the block it is in first.
+pub fn KeyShare.blank(mut k: KeyShare) {
+    k.secret.wipe()
+    k.pq.wipe()
+    k.blank_root()
 }
