@@ -722,6 +722,11 @@ render; VoiceOver over the motion waits for those.
     PATCH to the Swift at 3f6bfc16, never compiled; not to be
     pushed to vultisig/vulti): compile, then 15 first syncs of
     1,000 logins before and after, on both devices.
+    Entry 72(a): `compare.sh` is on main now (`4af5cf6b`). The
+    save's mends are NOT in it yet (Linux at 10,000: a new login
+    3.0 s; with the mends 1.8 s, lock 583 -> 30 ms): time now, and
+    again when I say they landed.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
