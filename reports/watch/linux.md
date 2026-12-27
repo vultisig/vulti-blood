@@ -13,7 +13,7 @@
 | `talk`: joining, a key change, unlocks and refusals over the C interface, phone and second device on `vulti-ffi` | 60 rounds, 3,360 checks of 30 kinds, 0 wrong, on both back ends; the same with the Rust in the watch's place |
 | `swift.sh`: the app's Swift over the drop-in, phone on UniFFI's Swift and the Rust library | 540 checks, 0 wrong |
 | Broken copies of the watch's functions | **36 of 36 caught** by the cases; `talk` alone sees 19 of them |
-| Broken cores under the Swift | 1 of 1 caught (`session_responder_response`: 2 of 6 checks wrong, then it stops); two more were still running when this was written |
+| Broken cores under the Swift | 3 of 3 caught, two rounds each: `session_responder_response` 2 of 6 checks wrong, `secure_session_peer_identity` 4 of 22, `key_share_to_bytes` 4 of 22 (a round stops early) |
 
 What the Swift run goes through: the identity made and read again; the offer, the question, the parts opened, the share kept; a stranger's offer unanswered; an unlock that opens the Rust's vault; refusals (another vault's challenge, another epoch, too far, not in front); a code's piece; new parts after a key change; a repeated epoch refused; stopping. Both forms of the channel's frames were used.
 
