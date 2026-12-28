@@ -982,6 +982,16 @@ scratch, in the Frameworks form. (b) `d_doors_tests:284` was the test's own faul
 socket path's 104 bytes on a Mac): see it green. (c) the short texts (secure's patch, `ae5d0355`): the leftover after
 Lock, as system-mac-11 searched memory, should be 0. With 103, not before it.
 
+**105. A disk that never answers; the doors (2026-12-28).** Main `125dd071` or later (A's push 2.5). (a) system-mac-12's
+disk that never answers, again: 10 s after Lock the save is given up, the vault wiped, the locked home says "Could not
+save the vault"; after 2 s every locked screen says "Waiting for this device's disk to finish saving…"; half-made
+files go at the next start and the person is told once. Search memory as you did (open / after Lock at 2, 15, 30 s).
+Also: unlock while it waits; Sleep and Quit with a save out; times of an ordinary save and Lock against 104's bundle
+(a second thread now makes the disk's calls: nothing may be slower). (b) the doors: `window FOLDER` in a bundle must
+make agent.sock and browser.sock in FOLDER, none in the real folder, and no Safari door over a test's folder.
+(c) five memory searches now say skipped on a Mac; a Mac way exists (mach_vm_region with mach_vm_read_overwrite, as
+ui_secure/left.c): if it is small, write it on a branch.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
