@@ -52,5 +52,15 @@ case ${1:-} in
         grep -q 'Linux scan hands off' "$scratch/log"
         grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
         ;;
-    *) echo "usage: $0 [--broken|--broken-stop|--broken-handoff]" >&2; exit 2 ;;
+    --broken-route)
+        # Treating a Scan as a photo request must fail on the very first blank frame.
+        sed -i 's/FirstFrame(want, zxing.Reader.new(), request)/FirstFrame(.Photo, zxing.Reader.new(), request)/' app/camera_linux_capture.blood
+        if blood test app -k 'Linux capture routes identical' > "$scratch/log" 2>&1; then
+            echo 'The broken camera routing passed' >&2
+            exit 1
+        fi
+        grep -q 'Linux capture routes identical' "$scratch/log"
+        grep 'executed=1 passed=0 failed=1 .*refused=0' "$scratch/log"
+        ;;
+    *) echo "usage: $0 [--broken|--broken-stop|--broken-handoff|--broken-route]" >&2; exit 2 ;;
 esac

@@ -65,3 +65,61 @@ test "Linux camera selection reports metadata-only and unsupported nodes separat
         assert capture_one(unsupported, .Code, [4, 2]) is .Ended { reason: .Unsupported }
     }
 }
+
+extern service Fixture {
+    fn load(width: u64, row: u64, data: [u8]) -> u64 = "vulti_camera_fixture"
+    fn reset() -> u64 = "vulti_camera_route"
+}
+
+test "Linux capture routes identical synthetic frames to Scan and Take Photo" {
+    let (f, bytes) = move qr_frame()
+    defer bytes.zeroize()
+    provide { Fixture, V4l2 } {
+        // The trace starts at 1 so node zero is distinguishable from no opens.
+        let _ = Fixture.reset()
+        for want in [Want.Code, .Photo] {
+            let request = std.sync.Shared.new_mutex<Request>(Request {})
+            defer std.sync.Shared.release_mutex<Request>(move request)
+            assert Fixture.load(f.w, f.stride, bytes) == 1
+            let result = capture_one(request, want, [2, 4, 0, 1])
+            assert Fixture.reset() == 1240
+            match move result {
+                .Code { text } => {
+                    let t = move text
+                    defer std.text.zeroize(mut t)
+                    assert want is .Code && t == "scan-fixture"
+                }
+                .Photo { png } => {
+                    let data = move png
+                    defer data.zeroize()
+                    assert want is .Photo
+                    let image_bytes = image.decode(data, image.Caps.default())?
+                    defer image_bytes.pixels.zeroize()
+                    assert image_bytes.w.to_u64() == f.w && image_bytes.h.to_u64() == f.h
+                    // The first frame is blank. Only Scan should wait for the second one.
+                    assert image_bytes.pixels[0] == 130 && image_bytes.pixels[3] == 255
+                }
+                .Ended { .. } => assert false
+            }
+        }
+    }
+}
+
+test "Linux capture bounds routing before opening a device" {
+    provide { Fixture, V4l2 } {
+        let _ = Fixture.reset()
+        for count in 0..3 {
+            let request = std.sync.Shared.new_mutex<Request>(Request {})
+            defer std.sync.Shared.release_mutex<Request>(move request)
+            if count == 0 {
+                assert capture_one(request, .Photo, []) is .Ended { reason: .Missing }
+            } else if count == 1 {
+                assert capture_one(request, .Photo, [0,1,2,3,4,5,6,7,8,9,0]) is .Ended { reason: .Failed }
+            } else {
+                cancel(request)
+                assert capture_one(request, .Photo, [0]) is .Ended { reason: .Stopped }
+            }
+            assert Fixture.reset() == 1
+        }
+    }
+}
