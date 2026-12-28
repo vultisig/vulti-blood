@@ -1,0 +1,58 @@
+// Linux camera frames. The capture adapter supplies V4L2_PIX_FMT_YUYV and the negotiated
+// bytesperline and colour matrix. The caller owns and wipes its original frame.
+namespace app.camera_linux
+
+@derive(Copy, Eq) pub enum Range { Limited601, Limited709 }
+
+/// Two pixels share one pair of chroma samples. Q8 coefficients for studio-range Y'CbCr.
+@inline
+fn channel(value: i32) -> u8 {
+    if value <= 0 { 0 } else if value >= 255 * 256 { 255 } else { ((value + 128) / 256).to_u8() }
+}
+
+@inline
+fn pixel(mut out: [u8], at: u64, value: u8, red: i32, green: i32, blue: i32) {
+    let y = 298 * (value.to_i32() - 16)
+    out[at] = channel(y + red)
+    out[at + 1] = channel(y + green)
+    out[at + 2] = channel(y + blue)
+    out[at + 3] = 255
+}
+
+/// Up to a DCI 4K frame. Validate before multiplying by the driver-provided stride.
+/// Drivers need not include the padding of the last row in bytesused.
+fn frame(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<image.Image> {
+    if w == 0 || h == 0 || w > 4096 || h > 4096 || w % 2 != 0 || w * h > 4096 * 2160 { return .None }
+    let row = w * 2
+    if stride < row || data.len() < row || h - 1 > (data.len() - row) / stride { return .None }
+    let out = std.Vec.zeroed_u8(w * h * 4)
+    for y in 0..h {
+        for pair in 0..w / 2 {
+            let i = y * stride + 4 * pair
+            let at = (y * w + 2 * pair) * 4
+            let u = data[i + 1].to_i32() - 128
+            let v = data[i + 3].to_i32() - 128
+            let (red, green, blue) = match range {
+                .Limited601 => (409 * v, -100 * u - 208 * v, 516 * u)
+                .Limited709 => (459 * v, -55 * u - 136 * v, 541 * u)
+            }
+            pixel(mut out, at, data[i], red, green, blue)
+            pixel(mut out, at + 4, data[i + 2], red, green, blue)
+        }
+    }
+    .Some(image.Image { w: w.to_u32(), h: h.to_u32(), pixels: move out })
+}
+
+/// The same attempts as on the other desktop. The caller wipes the returned text.
+pub fn scan(reader: zxing.Reader, data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<str> {
+    let f = frame(data, w, h, stride, range)?
+    defer f.pixels.zeroize()
+    reader.desktop(f.pixels, w, h)
+}
+
+/// A PNG, as accepted by the Linux picture reader. The caller wipes the returned bytes.
+pub fn photo(data: [u8], w: u64, h: u64, stride: u64, range: Range) -> Option<Vec<u8>> {
+    let f = frame(data, w, h, stride, range)?
+    defer f.pixels.zeroize()
+    try { .Some(image.png_encode(f)?) } catch { _ => .None }
+}
