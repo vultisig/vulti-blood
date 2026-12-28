@@ -29,7 +29,9 @@ The Objective-C is `Panel.m` (iOS's own list, fields and bar for both), `AutoFil
 The names of the calls iOS makes come from developer.apple.com. A misspelt one would never be called and nobody would be told, so `build.sh` looks for each in the SDK.
 
 **Found on the way:** after AutoFill filled a password of up to 23 letters, one copy of it stayed in memory unwiped. The Mac's extension has the same fault.
-Mended in `patches/fill-wipe.patch` (`lib.sh` puts it in till it is on main; the app's fast tests with all four patches: 557 of 557); the first two versions of the check missed it or two broken copies that do not wipe, and were made stricter for that.
+Mended on main (`70af218`); the first two versions of the check missed it or two broken copies that do not wipe, and were made stricter for that.
+
+Rerun on 28 December on main at `e5cde20`, toolkit `e83a66ea`: 104 of 104 and 60 of 60. The broken copies and the arm64 compile are of the 27th.
 
 ## For the session that makes the app
 - `ios/ext/build.sh sim|device OUT` makes `OUT/PlugIns` and `OUT/Frameworks`: copy both into the app, then sign the app (`ios/ui_shell/build.sh` does not do it yet). It takes the

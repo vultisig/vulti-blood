@@ -13,11 +13,10 @@ mkdir -p "$out"; out=$(cd "$out" && pwd); ws=$out/ws
 export BLOOD_TOOLCHAIN_AUTO=0 BLOOD_OFFLINE=1
 # Without it a short password stays in memory once after AutoFill has filled it: till it is in blood/ui_app.
 set -- "$@" --
-for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch} ${VB_APP_PATCHES:-"$root/reports/handoff/ios/stage-2/4-app-own-name.patch"} "$root/reports/ext/patches/fill-wipe.patch"; do
+for p in ${VB_APP_PATCHES:+"$VB_APP_PATCHES"/[0-9]*-app-*.patch} ${VB_APP_PATCHES:-"$root/reports/handoff/ios/stage-2/4-app-own-name.patch"}; do
     [ -f "$p" ] || continue
     case "$p" in
         *4-app-own-name.patch) grep -q PHONE_ID "$root/blood/ui_app/core/own_name.blood" && continue ;;
-        *fill-wipe.patch) grep -q 'fn Found.twin' "$root/blood/ui_app/core/quick.blood" && continue ;;
     esac
     sed 's#\([ab]\)/blood/ui_app/#\1/#g' "$p" > "$out/$(basename "$p")"; set -- "$@" "$out/$(basename "$p")"
 done

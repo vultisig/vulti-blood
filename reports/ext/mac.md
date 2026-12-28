@@ -3,7 +3,11 @@
 For the queue. Nothing here has run on a Mac: the Mac's sources were compiled on Linux for arm64 up to Apple's linker, and the Objective-C was read over hand-written
 shapes. An experiment; test vaults only. **Never the released app, its ids (`org.vulti.app*`, `org.vulti.mac`, `org.vulti.shared`) or team 5BP27CHH4Y.**
 
-Needs first: the four patches of `reports/ext/patches` on main, and the toolkit and std as for the app.
+Needs main at `0a913e5` or later (the patches are in), and the toolkit and std as for the app.
+
+**Done already (28 December, `ui/system-mac-12.md`, `-13.md`, on scratch copies):** the library built and loaded by the signed app, German and Japanese out of `words.pack` in the app itself,
+`VultiSafari.appex` built and signed, `safari.sock` there with mode 0600 and closed to a stranger (6). **Never `window FOLDER` with a bundle of the owner's names:** it takes over the real
+folder's sockets. Everything else below is open.
 
 ## From the owner, once
 Two development profiles on team **243DQ8379V**, each with the app group and keychain group `243DQ8379V.org.vulti.blood.screens.shared`:
