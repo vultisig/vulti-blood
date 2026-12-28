@@ -4,6 +4,7 @@ namespace iroh_node
 priv struct Counts {
     echo: bool = false
     streams: Outbox = Outbox.new(4, 8, 12)
+    inbound: Inbox = Inbox.new(4, 8, 12)
     launches: u64 = 0
     stops: u64 = 0
     starts: u64 = 0
@@ -22,7 +23,7 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
     fn begin(id: Ticket, peer: str) -> bool {
         let registered = counts.with_mutex({ mut c => {
             c.starts += 1
-            !c.echo || c.streams.register(id)
+            !c.echo || (c.streams.register(id) && c.inbound.register(id))
         } })
         if !registered { return false }
         // Simulate a descheduled caller resuming after a positive deadline.
@@ -36,12 +37,17 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
             // Keep the borrowed output buffer outside the lock.
             let available = into.len
             let (ok, chunk) = counts.with_mutex({ mut c =>
-                match c.streams.dispatch(id, available) {
-                    .Some(batch) => {
-                        let ok = c.streams.complete(batch, batch.data.len())
-                        (ok, batch.data)
-                    },
-                    .None => { let empty: Vec<u8> = []; (available == 0 || c.streams.drained(id), empty) },
+                let room = c.inbound.allowance(id) ?? 0
+                if c.streams.dispatch(id, std.num.min(available, room)) is .Some(batch) {
+                    let copied = c.inbound.receive(id, batch.data) == .Accepted
+                    let _ = c.streams.complete(batch, if copied { batch.data.len() } else { 0u64 })
+                }
+                if c.streams.drained(id) { let _ = c.inbound.eof(id) }
+                let empty: Vec<u8> = []
+                match c.inbound.poll_read(id, available) {
+                    .Data { bytes } => (true, bytes),
+                    .End => (true, empty),
+                    .Pending | .Closed => (available == 0, empty),
                 }
             })
             if !ok { return .None }
@@ -72,7 +78,7 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
     fn discard(id: Ticket) {
         counts.with_mutex({ mut c => {
             c.closes += 1
-            if c.echo { let _ = c.streams.discard(id) }
+            if c.echo { let _ = c.streams.discard(id); let _ = c.inbound.discard(id) }
         } })
     }
     fn stop(_n: Node) { counts.with_mutex({ mut c => c.stops += 1 }) }
@@ -280,6 +286,6 @@ test "the app worker recovers from aggregate pressure after another stream drain
         assert app_write(b, other, [13u8, 14])
         assert counts.with_mutex({ mut c => c.streams.used() == 12 })
         app_close(b)
-        assert counts.with_mutex({ mut c => c.streams.used() == 0 && c.streams.is_empty() && c.closes == 2 })
+        assert counts.with_mutex({ mut c => c.inbound.used() == 0 && c.streams.used() == 0 && c.streams.is_empty() && c.closes == 2 })
     }
 }

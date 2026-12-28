@@ -288,3 +288,38 @@ The three new tests cover stalled and partial writes, duplicate and stale
 acknowledgments, oversize refusal, isolation, shutdown under pressure and
 aggregate capacity recovery through the app-facing calls. All 14 selected
 non-key signatures still passed the source comparison.
+
+## Inbound buffering and round-robin dispatch
+
+`Inbox` has its own stream count and per-stream and aggregate byte
+budgets. Call `allowance` before a transport read. A zero allowance
+means wait for a consumer. A missing allowance means a closed receive
+side. Retain any input rejected after an unlock and retry when room is
+available. Never discard it silently. A worker can record peer EOF at
+capacity. Polling drains the buffered suffix before reporting `End`.
+`Pending` needs a wake or timeout. Discard reclaims queued bytes and
+makes subsequent reads report `Closed`.
+
+`Outbox.next_batch` grants one byte quantum at a time in round-robin
+order across eligible streams. A pending dispatch or explicitly paused
+stream is skipped. Pause a stream when the transport blocks and resume
+it on a writable event. No eligible stream returns no batch after a
+single pass. The cursor tracks the next slot through removal. The worker
+still handles finish and discard independently from data readiness.
+
+Three added tests exercise a slow reader, aggregate pressure, EOF while
+full, stale reads, blocked writers, interleaved completions and removal.
+Two tasks sharing a mutex each made 64 one-byte exchanges on different
+streams beside an unread full stream. The fake echo routes app reads
+through both queues. The fixture can drain synchronously. Real worker
+wakeups, blocked I/O cancellation, transport event integration and
+throughput measurements remain outstanding. Queue fairness applies to
+eligible writes. Receive budgets do not reserve capacity for every stream.
+
+The integrated Linux standalone package on 0.0.25 (f81cf33e) gave the
+following result in both debug and release. Each run used one job and
+started below 11 GiB anonymous memory.
+
+    ok listed=0 picked=33 executed=33 passed=33 failed=0 skipped=0 refused=0
+
+The source comparison again matched all 14 selected non-key signatures.

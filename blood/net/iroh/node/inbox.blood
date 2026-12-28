@@ -1,0 +1,37 @@
+/// An inbound queue has independent byte budgets. Use a separate instance
+/// from outbound dispatch so a slow reader cannot consume write capacity.
+namespace iroh_node
+
+pub struct Inbox { priv queue: Outbox }
+pub enum Received { Pending, End, Closed, Data { bytes: Vec<u8> } }
+
+pub fn Inbox.new(streams: u64, per_stream: u64, total: u64) -> Inbox {
+    Inbox { queue: Outbox.new(streams, per_stream, total) }
+}
+
+pub fn Inbox.register(mut inbox: Inbox, id: Ticket) -> bool { inbox.queue.register(id) }
+pub fn Inbox.used(inbox: Inbox) -> u64 { inbox.queue.used() }
+pub fn Inbox.discard(mut inbox: Inbox, id: Ticket) -> bool { inbox.queue.discard(id) }
+
+/// None indicates closure. Zero means to wait for a consumer before
+/// reading more. The worker retains any refused input until a retry.
+pub fn Inbox.allowance(inbox: Inbox, id: Ticket) -> Option<u64> { inbox.queue.room(id) }
+
+pub fn Inbox.receive(mut inbox: Inbox, id: Ticket, data: [u8]) -> Admission {
+    inbox.queue.offer(id, data)
+}
+
+/// Peer EOF is ordered after buffered data even when the queue is full.
+pub fn Inbox.eof(mut inbox: Inbox, id: Ticket) -> bool { inbox.queue.seal(id) }
+
+/// Poll under the worker lock. Release it before waiting for new data
+/// or copying the owned result into the caller's buffer.
+pub fn Inbox.poll_read(mut inbox: Inbox, id: Ticket, limit: u64) -> Received {
+    if inbox.queue.drained(id) { return .End }
+    if limit == 0 && inbox.queue.contains_ticket(id) { return .Pending }
+    if inbox.queue.dispatch(id, limit) is .Some(batch) {
+        if !inbox.queue.complete(batch, batch.data.len()) { return .Closed }
+        return .Data { bytes: batch.data }
+    }
+    if inbox.queue.room(id).is_some() { .Pending } else { .Closed }
+}
