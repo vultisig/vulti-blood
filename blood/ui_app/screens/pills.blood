@@ -19,7 +19,7 @@ fn App.pill_ids(s: App) -> Vec<str> {
 fn App.pill_on(s: App, which: u8) -> bool { !s.sharing.with_me_on && s.pill == which }
 
 /// The decoy's own line, in the pills' box with a line over it: how what is listed here is got while locked.
-fn App.decoy_line_high(s: App) -> f32 { if s.items.files || !s.pill_on(app.listing.DECOY) { 0.0 } else { 1.0 + 22.5 + 13.0 * (((v_wide(s.t(DECOY_GET))) / std.num.max(s.column() - 20.0, 60.0)).to_u64() + 1).to_f32() } }
+fn App.decoy_line_high(s: App) -> f32 { if s.items.files || !s.pill_on(app.listing.DECOY) { 0.0 } else { 1.0 + 22.5 + 13.0 * (((v_wide(s.t(DECOY_GET))) / std.num.max(s.list_column() - 20.0, 60.0)).to_u64() + 1).to_f32() } }
 /// About how wide a text of the small size is.
 fn v_wide(text: str) -> f32 { text.char_count().to_f32() * 4.95 }
 fn draw_decoy_line(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
@@ -40,7 +40,7 @@ fn draw_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let font = app.look.font_at(app.look.BODY, ui.FACE_REGULAR, .Center)
     // The vault's name gives way. 53: the switch of the two sides; 38: the (?).
     let (shared, decoy) = (s.t("shared"), s.t("decoy"))
-    let have = s.column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 }
+    let have = s.list_column() - 20.0 - 38.0 - if s.pills_tight() { 0.0 } else { 61.0 } - if s.sharing.ship.is_some() && !s.pills_two() { v.measure_text(s.t("with me"), app.look.font(app.look.CALLOUT, ui.FACE_MEDIUM)) + 34.0 } else { 0.0 }
     let name = app.look.fit(mut v, s.open.stored.name, font, std.num.max(have / 3.0 - 20.0, 24.0))
     // `.segmented`: all as wide as the widest, 10 on each side of its words.
     let widest = std.num.max(v.measure_text(name, font), std.num.max(v.measure_text(shared, font), v.measure_text(decoy, font)))
@@ -91,7 +91,7 @@ fn draw_under_pills(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
                 if all.is_empty() { v.row("none", ui.Box { h: .Fixed { pt: PLAIN_ROW }, align: .Center }) { mut v => app.look.say(mut v, "t", s.t("Not shared with anyone yet"), app.look.BODY, ui.FACE_REGULAR, c.dim) } }
                 for i in 0..all.len() {
                     if i > 0 { row_rule(mut v, "r$i", c) }
-                    v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, s.member_line(all[i]), s.room(0.0), c) }
+                    v.row_ix(i, ui.Box { h: .Fixed { pt: PILL_MEMBER }, align: .Center }) { mut v => two_lines(mut v, all[i].name, s.member_line(all[i]), s.list_room(0.0), c) }
                 }
             }
         }

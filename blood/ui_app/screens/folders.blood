@@ -39,7 +39,7 @@ fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
             v.on_input { move e => folder_hears(e.kind, .Some(up.clone())) }
             v.no_tab_stop()
         }
-        let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.room(130.0))
+        let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.list_room(130.0))
         app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_BOLD, c.word)
         v.describe_heading()
     }
@@ -47,7 +47,7 @@ fn files_where(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
 
 /// The Files side, in place of the list's lines.
 fn explorer(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    let side = s.side()
+    let side = s.list_side()
     v.scroll("files", ui.Box { h: .Fill, pad: ui.Insets { left: side, top: 0.0, right: side, bottom: 84.0 } }) { mut v =>
         app.look.section(mut v, "rows", "", c) { mut v =>
             let t = s.items.tree
@@ -75,7 +75,7 @@ fn folder_row(s: App, mut v: ui.View<Msg>, n: u64, c: app.look.Ink) {
     v.row("folder-$path", ui.Box { h: .Fixed { pt: PLAIN_ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$name, $count", PLAIN_ROW, c, .Folder { path: path.clone() }, .Items { msg: .Folder { path: path.clone() } }) { mut v =>
             sign_at(mut v, "folder.fill", 22.0, c.primary)
-            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.room(220.0))
+            let short = app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_REGULAR), s.list_room(220.0))
             app.look.say(mut v, "name", short, app.look.BODY, ui.FACE_REGULAR, c.text)
             v.decorative()
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
@@ -92,7 +92,7 @@ fn file_row(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     v.row("file-${e.id}", ui.Box { h: .Fixed { pt: ROW }, gap: 4.0, align: .Center }) { mut v =>
         menu_row(s, mut v, "open", "$one, $two", ROW, c, .Entry { id: e.id.clone() }, .Open { id: e.id.clone() }) { mut v =>
             sign_at(mut v, sign, if e.file is .Some(_) { 0.0 } else { 22.0 }, c.dim)
-            two_lines(mut v, one, two, s.room(130.0), c)
+            two_lines(mut v, one, two, s.list_room(130.0), c)
             v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
             app.look.go(mut v, c)
         }

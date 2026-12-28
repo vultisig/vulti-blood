@@ -16,6 +16,8 @@ fn titled_over(mut v: ui.View<Msg>, key: str, title: str, footer: str, under: f3
 
 /// The room a row's text has, `less` kept for what else is on it.
 fn App.room(s: App, less: f32) -> f32 { std.num.max(s.column() - 24.0 - less, 40.0) }
+/// The same in the list.
+fn App.list_room(s: App, less: f32) -> f32 { std.num.max(s.list_column() - 24.0 - less, 40.0) }
 
 /// The line between two rows of a box.
 fn row_rule(mut v: ui.View<Msg>, key: str, c: app.look.Ink) { v.rect(key, ui.Box { style: v.style(ui.Style { bg: .Some(c.rule) }), h: .Fixed { pt: 1.0 } }); v.decorative() }

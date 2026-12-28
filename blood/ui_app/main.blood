@@ -183,7 +183,7 @@ fn window(bell: Option<ui_shell.bell.Bell>, front: Option<view std.sync.Shared<s
         app.system.ssh_at(mut s, "$support/ssh-agent.sock")
     }
     s.load()
-    s.real = true
+    s.real = s.words.os.menus()
     while r.next(mut s, { s, mut sh =>
         if s.window {
             // VultiMacApp.swift:38; the first size is the system's choice there.

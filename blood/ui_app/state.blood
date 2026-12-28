@@ -680,6 +680,10 @@ const GAP: f32 = 10.0
 pub fn App.column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.page_wide() - 2.0 * ASIDE), 80.0) }
 pub fn App.side(s: App) -> f32 { std.num.max((s.page_wide() - s.column()) / 2.0, 0.0) }
 
+/// The same of the list and what is over it: by the window, for it is drawn behind such a sheet too, and stays as it was.
+pub fn App.list_column(s: App) -> f32 { std.num.max(std.num.min(COLUMN, s.w - 2.0 * ASIDE), 80.0) }
+pub fn App.list_side(s: App) -> f32 { std.num.max((s.w - s.list_column()) / 2.0, 0.0) }
+
 /// Settings and what is reached from it stand in a sheet over the list, 470 wide: how high it is. None: a page of the window.
 fn App.sheet_page(s: App) -> Option<f32> {
     if s.path.is_empty() || !(s.path[0] == .Settings || s.path[0] is .Sharing { .. } || s.path[0] is .System { .. }) { return .None }
@@ -706,7 +710,7 @@ fn App.search_alone(s: App) -> bool { s.w < 640.0 && !s.search_shut() }
 fn App.menus_one(s: App) -> bool { s.w < 540.0 }
 
 /// How many letter tiles stand beside one another.
-pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.column() / TILE, 1.0).to_u64() }
+pub fn App.tiles_across(s: App) -> u64 { std.num.max(s.list_column() / TILE, 1.0).to_u64() }
 
 fn App.height_of(s: App, l: app.listing.Line) -> f32 {
     match l {
@@ -724,8 +728,8 @@ fn is_row(l: app.listing.Line) -> bool { match l { .Entry { .. } | .Site { .. } 
 pub fn App.list_height(s: App) -> f32 { std.num.max(s.h - s.bar_high() - s.foot_high(), ROW) }
 
 /// "with me" has a line of its own under the pills where they leave it no room, and in the smallest window the switch of the two sides too.
-fn App.pills_two(s: App) -> bool { !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.column() < 380.0)) }
-fn App.pills_tight(s: App) -> bool { s.column() < 300.0 }
+fn App.pills_two(s: App) -> bool { !s.items.files && (s.pills_tight() || (s.sharing.ship.is_some() && s.list_column() < 380.0)) }
+fn App.pills_tight(s: App) -> bool { s.list_column() < 300.0 }
 /// Their row alone: a (?) is higher than the segments, and is gone once it was read; the arrow back from a folder is 28.
 fn App.pills_one(s: App) -> f32 {
     if s.items.files { return if s.items.folder.is_empty() { PILLS } else { PILLS + 4.0 } }
@@ -751,8 +755,8 @@ pub fn App.over_list(s: App) -> f32 {
 const UNSAVED: str = "Your emergency key is not saved. With two devices it is the only way back if one is lost."
 fn App.key_unsaved(s: App) -> bool { s.open.stored.key_unchecked.is_some() && !s.by_key }
 /// What may be of one line in a wide window takes two in a narrow one.
-fn App.unsaved_button(s: App) -> f32 { std.num.min(s.t("Export emergency key").char_count().to_f32() * 7.2 + 20.0, s.column() * 0.36) }
-fn App.unsaved_high(s: App) -> f32 { std.num.max(lines_high(s.t(UNSAVED), s.column() - 58.0 - s.unsaved_button(), app.look.BODY), 46.0) + 12.0 + GAP }
+fn App.unsaved_button(s: App) -> f32 { std.num.min(s.t("Export emergency key").char_count().to_f32() * 7.2 + 20.0, s.list_column() * 0.36) }
+fn App.unsaved_high(s: App) -> f32 { std.num.max(lines_high(s.t(UNSAVED), s.list_column() - 58.0 - s.unsaved_button(), app.look.BODY), 46.0) + 12.0 + GAP }
 /// `text` over as many lines as it may need, from a character's usual width: the list's place
 /// must be known before anything is measured.
 fn lines_high(text: str, room: f32, pt: f32) -> f32 { ((text.len().to_f32() * pt * 0.51 / std.num.max(room, 60.0)).to_u64() + 1).to_f32() * pt * 1.45 }

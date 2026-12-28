@@ -141,3 +141,34 @@ test "the search has the cursor on Cmd-F also while the foot says who may sign, 
         }
     }
 }
+
+test "the list behind Settings stands as it did: its rows, its pills and what is over it, in every window" {
+    let b = app.items_tests.bench()?
+    defer b.end()
+    provide { std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System, app.host.Quiet, app.Inline(b.waiting), app.device.Memory(b.files), app.device.Guarded(b.keys), app.device.Scrap(b.paper), app.link.Wire(b.wire, "Mac A"), app.device.Png, app.device.Tray("none"), app.device.Fixed(1766700100) } {
+        let w = app.items_tests.opened()?
+        for files in [false, true] { for (wide, high) in app.walk.SIZES {
+            w.s.path = []
+            w.resize(wide, high)
+            w.send(.Items { msg: .Files { on: files } })
+            w.settle()
+            let before = stands(w)
+            w.send(.Settings)
+            w.settle()
+            assert w.s.path == [app.Page.Settings]
+            assert stands(w) == before
+        } }
+        w.s.end_app()
+    }
+}
+
+/// Where what is drawn of the list stands, and how high the lines are together.
+fn stands(w: app.walk.Walk) -> str {
+    let out = "${w.s.top_high()} ${w.s.tiles_across()}"
+    let base = w.s.base().child("list")
+    let mid = base.child("mid").child("in")
+    let ids: Vec<ui.Id> = [mid.child("over").child("pills"), mid.child("lines").child("rows").index(0).child("pills").child("in"), mid.child("files")]
+    for i in 0..std.num.min(w.s.lines.len(), 12) { ids.push(w.s.row_id(i)) }
+    for id in ids { if w.scene.rect_of(id) is .Some(r) { out.push("; ${r.x} ${r.y} ${r.w} ${r.h}") } }
+    out
+}

@@ -179,7 +179,7 @@ pub fn fit_with_me(mut s: App) {
 /// In place of the list. Names alone, nothing to open.
 fn draw_with_me(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     // Under it, room for the +.
-    v.scroll("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: s.side(), top: 8.0, right: s.side(), bottom: 84.0 } }) { mut v =>
+    v.scroll("theirs", ui.Box { h: .Fill, gap: 10.0, pad: ui.Insets { left: s.list_side(), top: 8.0, right: s.list_side(), bottom: 84.0 } }) { mut v =>
         let all = s.sharing.share_rows
         if s.sharing.with_me_gone { app.look.wrap(mut v, "gone", s.words.with("Scan {0}'s code again to see them", [s.shares_from()]), app.look.BODY, c.dim) }
         else if s.sharing.with_me.is_some() && all.is_empty() { app.look.wrap(mut v, "none", s.t(if s.fields[SEARCH].value.is_empty() { "Nothing shared yet" } else { "None found" }), app.look.BODY, c.dim) }

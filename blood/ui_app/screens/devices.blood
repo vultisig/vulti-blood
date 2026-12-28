@@ -126,12 +126,12 @@ pub fn draw_fetching(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     let who = s.words.with("Getting your vault from {0}", [f.0.clone()])
     let count = s.words.count(f.2, "{1} of {0} changes", ["${f.1}"])
     v.col("fetching", ui.Box { h: .Fixed { pt: FETCHING }, gap: 8.0, pad: ui.Insets.xy(20.0, 8.0) }) { mut v =>
-        app.look.say(mut v, "who", app.look.fit(mut v, who, app.look.font(app.look.BODY, ui.FACE_MEDIUM), s.column() - 16.0), app.look.BODY, ui.FACE_MEDIUM, c.text)
+        app.look.say(mut v, "who", app.look.fit(mut v, who, app.look.font(app.look.BODY, ui.FACE_MEDIUM), s.list_column() - 16.0), app.look.BODY, ui.FACE_MEDIUM, c.text)
         v.decorative()
         let part = f.1.to_f32() / f.2.to_f32()
         v.stack("bar", ui.Box { h: .Fixed { pt: 4.0 } }) { mut v =>
             v.rect("all", ui.Box { style: v.style(ui.Style { bg: .Some(c.line.with_alpha(0.5)), radius: 2.0 }), w: .Fill, h: .Fill })
-            v.rect("part", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary), radius: 2.0 }), w: .Fixed { pt: (s.column() - 8.0) * part }, h: .Fill })
+            v.rect("part", ui.Box { style: v.style(ui.Style { bg: .Some(c.primary), radius: 2.0 }), w: .Fixed { pt: (s.list_column() - 8.0) * part }, h: .Fill })
             v.decorative()
         }
         app.look.say(mut v, "n", count, app.look.SMALL, ui.FACE_TABULAR_MONO, c.soft)

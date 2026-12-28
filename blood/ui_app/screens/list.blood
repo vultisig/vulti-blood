@@ -135,14 +135,14 @@ fn draw_preparing(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
     v.col("preparing", ui.Box { h: .Fixed { pt: PREPARING }, pad: ui.Insets { left: 16.0, top: 0.0, right: 16.0, bottom: 10.0 } }) { mut v =>
         v.row("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, gap: 10.0, align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             ui.kit.spinner(mut v, "busy", 14.0, c.primary)
-            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
+            app.look.say(mut v, "t", app.look.fit(mut v, s.t("Preparing Get and AutoFill for these logins…"), app.look.font(app.look.BODY, ui.FACE_REGULAR), s.list_column() - 60.0), app.look.BODY, ui.FACE_REGULAR, c.dim)
         }
     }
 }
 
 /// What the list begins with, but for Password health.
 fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
-    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.side(), top: ASIDE, right: s.side(), bottom: GAP } }) { mut v =>
+    v.col("pills", ui.Box { h: .Fixed { pt: ASIDE + s.pills_high() + GAP }, pad: ui.Insets { left: s.list_side(), top: ASIDE, right: s.list_side(), bottom: GAP } }) { mut v =>
         v.col("in", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), h: .Fill, pad: ui.Insets.xy(10.0, 0.0) }) { mut v =>
             v.row("one", ui.Box { h: .Fixed { pt: s.pills_one() }, gap: 6.0, align: .Center }) { mut v =>
                 if s.items.files { files_where(s, mut v, c) } else { draw_pills(s, mut v, c) }
@@ -155,7 +155,7 @@ fn draw_over(s: App, mut v: ui.View<Msg>, c: app.look.Ink) {
         }
     }
     // Each of these keeps 16 to 20 beside it.
-    let side = std.num.max(s.side() - 16.0, 0.0)
+    let side = std.num.max(s.list_side() - 16.0, 0.0)
     if s.over_list() > 0.0 { v.col("known", ui.Box { h: .Fixed { pt: s.over_list() }, pad: ui.Insets.xy(side, 0.0) }) { mut v =>
         draw_under_pills(s, mut v, c)
         if s.key_unsaved() {
@@ -184,7 +184,7 @@ fn draw_top(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     v.col_ix(i, ui.Box { h: .Fixed { pt: s.top_high() } }) { mut v =>
         draw_over(s, mut v, c)
         if !s.shows_health() { return }
-        v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.side(), 0.0) }) { mut v =>
+        v.stack("health", ui.Box { h: .Fixed { pt: HEALTH }, pad: ui.Insets.xy(s.list_side(), 0.0) }) { mut v =>
             v.rect("bg", ui.Box { style: v.style(ui.Style { bg: .Some(c.box), corners: .Squircle, radius: app.look.BOX_ROUND }), w: .Fill, h: .Fill })
             let st = v.style(ui.Style { corners: .Squircle, radius: app.look.BOX_ROUND, bg: .Some(ui.Color.clear()), color: .Some(ui.Color.clear()), hover_bg: .Some(ui.Color.clear()), pressed_bg: .Some(app.look.row_press(c)) })
             let risk = s.at_risk()
@@ -249,7 +249,7 @@ fn App.show_line(mut s: App, i: u64) {
 
 /// Where a row stands in its box: what is beside the column, and whether it is the first or the last of its box.
 @derive(Copy) struct Edge { side: f32 = 0.0, boxed: bool = false, first: bool = false, last: bool = false }
-fn App.edge(s: App, i: u64) -> Edge { Edge { side: s.side(), boxed: true, first: i == 0 || !is_row(s.lines[i - 1]), last: i + 1 >= s.lines.len() || !is_row(s.lines[i + 1]) } }
+fn App.edge(s: App, i: u64) -> Edge { Edge { side: s.list_side(), boxed: true, first: i == 0 || !is_row(s.lines[i - 1]), last: i + 1 >= s.lines.len() || !is_row(s.lines[i + 1]) } }
 
 /// A row that can be pressed: what a reader says of it, and what it does. The
 /// wheel is passed on by the row itself (blood/ui_proto/wheel_tests.blood).
@@ -303,7 +303,7 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         .Gap | .Room => v.row_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) } }) { _v => () },
         // Nothing is said of it (VaultViews.swift 306 to 390).
         .None => v.row_ix(i, ui.Box { h: .Fixed { pt: s.height_of(.None) } }) { _v => () },
-        .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.side() + 10.0, top: 30.0, right: s.side() + 10.0, bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
+        .Head { text, count } => v.row_ix(i, ui.Box { h: .Fixed { pt: HEAD }, pad: ui.Insets { left: s.list_side() + 10.0, top: 30.0, right: s.list_side() + 10.0, bottom: 10.0 }, gap: 8.0, align: .Center }) { mut v =>
             if text == s.t("Recent") { app.look.symbol(mut v, "s", "clock.arrow.circlepath", 13.0, c.word) }
             app.look.say(mut v, "t", text, app.look.BODY, ui.FACE_SEMIBOLD, c.word)
             v.describe_heading()
@@ -312,24 +312,24 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
         .Group { key, name, count, folded } => pressed_row(mut v, i, true, "$name, $count", s.t(if folded { "Shows these logins" } else { "Hides these logins" }), HEAD, c, .Fold { key: key.clone() }, { mut v =>
             v.row("in", ui.Box { h: .Fill, gap: 5.0, align: .Center, pad: ui.Insets { left: 0.0, top: 20.0, right: 0.0, bottom: 0.0 } }) { mut v =>
                 v.row("mark", ui.Box { w: .Fixed { pt: 9.0 }, h: .Hug, align: .Center, justify: .Center }) { mut v => app.look.symbol_as(mut v, "chevron", if folded { "chevron.right" } else { "chevron.down" }, 10.0, 2u8, c.word) }
-                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.column() - 80.0), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
+                app.look.say(mut v, "t", app.look.fit(mut v, name, app.look.font(app.look.BODY, ui.FACE_SEMIBOLD), s.list_column() - 80.0), app.look.BODY, ui.FACE_SEMIBOLD, c.word)
                 v.decorative()
                 v.spacer("gap", .Fill, .Fixed { pt: 1.0 })
                 app.look.say(mut v, "n", "$count", app.look.BODY, ui.FACE_SEMIBOLD, c.dim)
                 v.decorative()
             }
-        }, .None, Edge { side: std.num.max(s.side() - 10.0, 0.0) }),
+        }, .None, Edge { side: std.num.max(s.list_side() - 10.0, 0.0) }),
         .Tiles => draw_tiles(s, mut v, i, c),
         .Entry { row, recent } => draw_entry_row(s, mut v, i, true, row, recent, c, s.edge(i)),
         .Site { name, logins } => {
             let n = s.words.count(logins.len(), "{0} accounts", [])
-            pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }, { mut v => two_lines(mut v, name, n, s.column() - 60.0, c); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }, .None, s.edge(i))
+            pressed_row(mut v, i, true, "$name, $n", "", ROW, c, .Site { name: name.clone() }, { mut v => two_lines(mut v, name, n, s.list_column() - 60.0, c); v.spacer("rest", .Fill, .Fixed { pt: 1.0 }) }, .None, s.edge(i))
         },
         .More { left } => {
             let t = if left > app.listing.FLAT_MORE { s.words.with("Show {0} more of {1}", ["${app.listing.FLAT_MORE}", "$left"]) } else { s.words.with("Show {0} more", ["$left"]) }
             pressed_row(mut v, i, true, t, "", ROW, c, .More, { mut v => app.look.say(mut v, "t", t, app.look.BODY, ui.FACE_MEDIUM, c.primary); v.decorative() }, .None, s.edge(i))
         },
-        .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(s.side() + 10.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.dim) },
+        .Note { text } => v.row_ix(i, ui.Box { h: .Fixed { pt: 40.0 }, pad: ui.Insets.xy(s.list_side() + 10.0, 10.0) }) { mut v => app.look.wrap(mut v, "t", text, app.look.SMALL, c.dim) },
     }
 }
 
@@ -337,7 +337,7 @@ fn draw_line(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
 fn draw_tiles(s: App, mut v: ui.View<Msg>, i: u64, c: app.look.Ink) {
     let across = s.tiles_across()
     let n = s.shown.letters.len() + 1
-    v.col_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) }, gap: 8.0, pad: ui.Insets { left: s.side(), top: 12.0, right: s.side(), bottom: 0.0 } }) { mut v =>
+    v.col_ix(i, ui.Box { h: .Fixed { pt: s.height_of(s.lines[i]) }, gap: 8.0, pad: ui.Insets { left: s.list_side(), top: 12.0, right: s.list_side(), bottom: 0.0 } }) { mut v =>
         for r in 0..(n + across - 1) / across {
             v.row_ix(r, ui.Box { h: .Fixed { pt: TILE - 8.0 }, gap: 8.0 }) { mut v =>
                 for k in r * across..std.num.min(n, (r + 1) * across) {
@@ -403,7 +403,7 @@ fn draw_entry_row(s: App, mut v: ui.View<Msg>, i: u64, of_list: bool, row: u64, 
         let item = e.item.is_some()
         if e.item is .Some(it) { v.row("sign", ui.Box { w: .Fixed { pt: 24.0 }, align: .Center, justify: .Center, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", item_symbol(it.kind), app.look.BODY, c.dim) } }
         else if e.file.is_some() { v.row("sign", ui.Box { w: .Hug, pad: ui.Insets { left: 0.0, top: 0.0, right: 2.0, bottom: 0.0 } }) { mut v => app.look.symbol(mut v, "s", "doc", app.look.BODY, c.dim) } }
-        two_lines(mut v, one, two, s.column() - 200.0, c, recent)
+        two_lines(mut v, one, two, s.list_column() - 200.0, c, recent)
         v.spacer("rest", .Fill, .Fixed { pt: 1.0 })
         if e.retired_at != 0 && !item { tag(s, mut v, "retired", s.retired_tag(e.retired_at), "", c.soft); v.decorative() }
         // `Image` with the system's own margin at its left.
