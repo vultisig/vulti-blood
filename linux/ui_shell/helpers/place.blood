@@ -25,12 +25,11 @@ pub fn enclosing_app(exe: str) -> Option<str> from {} {
     if at.starts_with("/") { .Some("$at/$APP") } else { .None }
 }
 
-/// Starts the app that stands beside this helper; no other is ever started. In a session of its own, so that the browser closing this helper does not take the
-/// app with it (vulti-relay does the same).
-pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.Process } {
+/// Starts the app that stands beside this helper; no other is ever started. In a session of its own and with nothing of the browser's open, so that the browser
+/// closing this helper does not take the app with it (vulti-relay does the same). The path goes as a word of its own: the shell reads nothing in it.
+pub fn start(app: str) -> bool needs { std.sys.Env, std.sys.ProcSys, Plain } {
     if !IN_THE_APP { return open_app(app) }
-    let child = std.sys.spawn_io(std.sys.command(app), std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }) catch { _ => return false }
-    match move child.detach() { .Ok(_) => true, .Err(bad) => { let std.sys.IoDetachError { child, .. } = move bad; child.abort(); false } }
+    ran("/bin/sh", ["-c", "exec setsid -f \"$$0\" < /dev/null", app.clone()])
 }
 
 test "the app's socket is where the app opens it" {

@@ -35,8 +35,11 @@ try:
     # A second app over the first one's sockets.
     b = d.app(B + "vulti-blood"); time.sleep(3); r = helper(B + "vulti-native-host", {"type": "status"}); ok("a second start takes nothing from the first", (answer(r.stdout) or {}).get("ok") is True, r.stdout); print("      the second:", b.poll())
     if b.poll() is None: b.terminate(); b.wait()
-    # The end of the app: its sockets go with it.
-    d.run("xdotool", "search", "--name", "^Vulti$", "windowclose") if False else a.terminate(); a.wait(10); time.sleep(0.2); print("      left after the end by a signal:", sorted(os.listdir(S)))
+    # Nobody runs: a browser's question starts the app that stands beside the helper; an agent's fill does not.
+    a.terminate(); a.wait(10); r = helper(B + "vulti-native-host", fill); runs = lambda: sp.run(["pgrep", "-f", "-x", B + "vulti-blood"], capture_output=True, text=True).stdout.split()
+    ok("an agent's fill starts nothing", not runs(), runs()); t = time.time(); r = sp.run([B + "vulti-native-host"], input=frame({"type": "status"}), env=d.env, capture_output=True, timeout=30); ok("a browser's question starts the app and is answered", (answer(r.stdout) or {}).get("ok") is True and len(runs()) == 1, (r.stdout, r.stderr, runs())); print(f"      after {time.time() - t:.1f} s")
+    if runs():
+        n = int(runs()[0]); d.started = n; ok("in a session of its own, with nothing of the browser's", os.getsid(n) != os.getsid(0) and os.readlink(f"/proc/{n}/fd/0") == "/dev/null", (os.getsid(n), os.readlink(f"/proc/{n}/fd/0"))); os.kill(n, 15)
 except Exception as e: ok("ran to its end", False, repr(e)); print(open(d.T + "/err").read()[-800:])
 finally: d.close()
 sys.exit(bad > 0)

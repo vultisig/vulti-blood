@@ -12,7 +12,6 @@ apply() { # PATCH FOLDER STRIP
     elif patch -s -f -R --dry-run -d "$2" "-p$3" < "$1" > /dev/null 2>&1; then echo "$1 is there already"
     else echo "$1 does not fit" >&2; exit 1; fi
 }
-for p in "$here"/patches/ui_app-*.patch; do apply "$p" "$to/app" 3; done
 for p in "$here"/patches/ui_shell-*.patch; do apply "$p" "$to/shell/ui_shell" 3; done
 rm -rf "$to/linux"; mkdir "$to/linux"; cp -R "$here/dbus" "$to/linux/dbus"; cp -R "$here/shell" "$to/linux/linux_shell"
 sed -i 's#"app"\] }#"linux/dbus", "linux/linux_shell", "app"] }#' "$to/workspace.blood"
@@ -27,7 +26,7 @@ def put(a, b):
     t = t.replace(a, b)
 put('caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net]', 'caps: [.Random, .Clock, .Stdio, .Fs, .Env, .Scheduler, .Net, .Process]')
 put('        Dep { name: "ui_shell", allow_ffi: true }\n', '        Dep { name: "ui_shell", allow_ffi: true }\n        Dep { name: "dbus", caps: [.Net, .Clock, .Env, .Scheduler], allow_ffi: true }\n'
-    '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio], allow_ffi: true }\n')
+    '        Dep { name: "linux_shell", caps: [.Net, .Clock, .Env, .Fs, .Scheduler, .Process, .Stdio, .Random], allow_ffi: true }\n')
 put('symbols: ["vc_*", ', 'symbols: ["vc_*", "blood_linux_set_look", "blood_linux_set_symbols", "blood_linux_open_with_desktop", "blood_linux_started_again", "getsockopt", "getuid", "statx", ')
 open(p, "w").write(t)
 # The desktop is asked over a socket: the two functions on the way from `main` to the window hand the network on.

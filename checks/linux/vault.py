@@ -52,9 +52,29 @@ def wrong(d, a):
     unlock(d, "another name"); says(d, "Lock"); time.sleep(1); ok("wrong: another name opens the decoy, without the login", "amber.example" not in repr(seen(d)), seen(d))
 def closed(d, a):
     unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Copy password"); time.sleep(0.4); had = d.pasted(); d.close_window(); r = a.wait(8); ok("closed: the app ends well", r == 0, r); ok("closed: it takes the password from the clipboard", had == PASS and d.pasted() != PASS, d.pasted())
+HANG = r"""#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static void hangs(const char *to) { const char *w = getenv("HANG_AT"), *f = getenv("HANG_WHILE"); while (to && w && f && strstr(to, w) && !access(f, F_OK)) usleep(20000); }
+int rename(const char *a, const char *b) { int (*real)(const char *, const char *) = dlsym(RTLD_NEXT, "rename"); hangs(b); return real(a, b); }
+int renameat(int x, const char *a, int y, const char *b) { int (*real)(int, const char *, int, const char *) = dlsym(RTLD_NEXT, "renameat"); hangs(b); return real(x, a, y, b); }
+int renameat2(int x, const char *a, int y, const char *b, unsigned f) { int (*real)(int, const char *, int, const char *, unsigned) = dlsym(RTLD_NEXT, "renameat2"); hangs(b); return real(x, a, y, b, f); }
+"""
+def never(d, a):
+    """The disk does not answer in the middle of a save, and the screen is locked."""
+    a.terminate(); a.wait(); open(d.T + "/hang.c", "w").write(HANG); sp.run(["clang", "-shared", "-fPIC", d.T + "/hang.c", "-o", d.T + "/hang.so"], check=True)
+    a = d.app(APP, env={"LD_PRELOAD": d.T + "/hang.so", "HANG_AT": "/slots/", "HANG_WHILE": d.T + "/away"}); d.there("Unlock"); time.sleep(1.5); unlock(d); d.tap(f"amber.example, {USER}"); d.tap("Edit"); d.tap("Username"); d.key("ctrl+a"); d.type("bob")
+    open(d.T + "/away", "w").close(); t = time.time(); d.tap("Save"); time.sleep(1)
+    # The form stands over the Lock button while it saves: the person locks the screen.
+    d.mine.EmitSignal("org.freedesktop.login1.Session", "Lock", "", []); told = d.there("Could not save the vault", None, 25); took = time.time() - t; ok("never: it gives up and says so", bool(told) and took < 20, (took, seen(d))); print(f"      after {took:.0f} s")
+    d.tap("OK"); ok("never: and the vault is locked", says(d, "Unlock") and "Lock" not in [n for _, n in seen(d)], seen(d))
+    t = time.time(); d.close_window(); r = a.wait(25); ok("never: and the app still ends", time.time() - t < 20, r); print("      with", r); os.remove(d.T + "/away"); time.sleep(6)
+    a = d.app(APP); ok("never: the next start says that it was not saved", says(d, "Could not save the vault"), seen(d)); time.sleep(1); d.tap("OK"); unlock(d); ok("never: and the vault opens, as it was", says(d, f"amber.example, {USER}"), seen(d))
 def backup(d, a):
     unlock(d); os.makedirs(d.T + "/safe"); files(d, d.T + "/safe/one.backup"); d.tap("Back up"); time.sleep(1); print("     ", [n for r, n in seen(d) if r == "push button"])
-SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, backup=backup)
+SCENES = dict(locked_get=locked_get, refused=refused, opened=opened, session_lock=session_lock, wrong=wrong, closed=closed, never=never, backup=backup)
 def scene(name, how):
     T = f"{W}/{name}-{how}"; shutil.rmtree(T, ignore_errors=True); shutil.copytree(W + "/made/data", T + "/data"); os.chmod(T, 0o700); os.makedirs(T + "/bin")
     open(T + "/bin/xdg-open", "w").write(f'#!/bin/sh\necho "$1" > {T}/opened\n'); os.chmod(T + "/bin/xdg-open", 0o755)

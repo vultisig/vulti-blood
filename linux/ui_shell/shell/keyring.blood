@@ -1,8 +1,8 @@
 /// The system's keyring by the Secret Service (org.freedesktop.secrets, 0.2): GNOME Keyring, KWallet, KeePassXC. In the place of libsecret, which the
 /// released app calls. An item has the label "Vulti" and two attributes: whose it is, and a name that says nothing (the keyring's window shows both).
 ///
-/// The session is "plain": the secret goes over the person's own bus as it is. libsecret agrees on a key with the service first (Diffie-Hellman of
-/// 1,024 bits, AES-128), which nothing here has: written up for the owner (reports/linux/for-the-owner.md), not decided here.
+/// The session is libsecret's: a key is agreed on with the service first (`linux_shell.agreed`), and a secret goes over the bus under it. A service that says it
+/// does not know that way is spoken to plainly, as libsecret does; any other refusal is one.
 namespace linux_shell.keyring
 
 const NAME: str = "org.freedesktop.secrets"
@@ -15,16 +15,33 @@ const QUICK: u64 = 10_000
 pub enum Found { Missing, Unavailable, There { bytes: Vec<u8> } }
 
 /// `app`: the attribute that keeps this app's items apart from the released app's.
-pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str }
+pub linear struct Ring { priv bus: dbus.bus.Bus, priv session: str, priv app: str, priv under: bool, priv key: [u8; 16] }
 
-pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn open(at: linux_shell.ask.Buses, app: str) -> Option<Ring> needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } {
     let b = linux_shell.ask.bus(at, .Session)?
+    let mine = std.sys.Random.bytes(linux_shell.agreed.SIZE) catch { _ => { b.close(); return .None } }
+    defer mine.zeroize()
+    let key: [u8; 16] = [0; 16]
+    defer std.mem.volatile_zero_slice(mut key)
+    match move try b.call(linux_shell.ask.to(NAME, ROOT, "$SERVICE.OpenSession", [dbus.wire.text(linux_shell.agreed.NAME), dbus.wire.variant(.Bytes { b: linux_shell.agreed.public(mine) })]), 25_000) {
+        .Ok(r) => {
+            let s = if r.at(1) is .Some(v) { v.text() } else { "" }
+            let well = if r.at(0) is .Some(v) { if v.plain() is .Bytes { b: theirs } { linux_shell.agreed.key(theirs, mine, mut key) } else { false } } else { false }
+            if s.is_empty() || !well { b.close(); return .None }
+            return .Some(Ring { bus: move b, session: s, app: app.clone(), under: true, key })
+        }
+        .Err(e) => if e.name() != "org.freedesktop.DBus.Error.NotSupported" { b.close(); return .None }
+    }
     match move try b.call(linux_shell.ask.to(NAME, ROOT, "$SERVICE.OpenSession", [dbus.wire.text("plain"), dbus.wire.variant(dbus.wire.text(""))]), 25_000) {
-        .Ok(r) => { let s = if r.at(1) is .Some(v) { v.text() } else { "" }; if s.is_empty() { b.close(); .None } else { .Some(Ring { bus: move b, session: s, app: app.clone() }) } }
+        .Ok(r) => { let s = if r.at(1) is .Some(v) { v.text() } else { "" }; if s.is_empty() { b.close(); .None } else { .Some(Ring { bus: move b, session: s, app: app.clone(), under: false, key }) } }
         .Err(_) => { b.close(); .None }
     }
 }
-pub fn Ring.close(move r: Ring) needs { std.os.Libc } { let Ring { bus, .. } = r; bus.close() }
+pub fn Ring.close(move r: Ring) needs { std.os.Libc } {
+    std.mem.volatile_zero_slice(mut r.key)
+    let Ring { bus, .. } = r
+    bus.close()
+}
 
 fn Ring.about(r: Ring, name: str) -> dbus.wire.Value { dbus.wire.words([("app", r.app.clone()), ("name", name.clone()), ("xdg:schema", "org.vulti.Desktop")]) }
 /// For a search the two of its own alone: a GNOME keyring that is locked finds NOTHING when it is asked for `xdg:schema` too, though the item is there
@@ -81,7 +98,9 @@ pub fn Ring.read(mut r: Ring, name: str) -> Found needs { std.os.Libc, std.sys.N
         if at.is_empty() { return .Missing }
         let a = r.bus.call(linux_shell.ask.to(NAME, at, "org.freedesktop.Secret.Item.GetSecret", [dbus.wire.path(r.session)]), QUICK)?
         let out: Found = .Unavailable
-        if a.at(0) is .Some(s) { if s.item(2) is .Some(v) { if v is .Bytes { b } { out = .There { bytes: b.clone() } } } }
+        if a.at(0) is .Some(s) { if s.item(1) is .Some(iv) { if s.item(2) is .Some(v) { if iv is .Bytes { b: iv } { if v is .Bytes { b } {
+            if r.under { if move linux_shell.agreed.unlock(r.key, iv, b) is .Some(bytes) { out = .There { bytes: move bytes } } } else { out = .There { bytes: b.clone() } }
+        } } } } }
         a.wipe()
         out
     } catch { _ => .Unavailable }
@@ -98,11 +117,15 @@ fn Ring.home(mut r: Ring) -> str needs { std.os.Libc, std.sys.Net, std.sys.Clock
 }
 
 /// Over what is there under that name. False: it was not kept.
-pub fn Ring.write(mut r: Ring, name: str, bytes: [u8]) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+pub fn Ring.write(mut r: Ring, name: str, bytes: [u8]) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock, std.sys.Random } {
     try {
         let home = r.home()?
         let about = dbus.wire.table([("org.freedesktop.Secret.Item.Label", dbus.wire.text("Vulti")), ("org.freedesktop.Secret.Item.Attributes", r.about(name))])
-        let secret: dbus.wire.Value = .Struct { items: [dbus.wire.path(r.session), .Bytes { b: [] }, .Bytes { b: bytes.to_vec() }, dbus.wire.text("application/octet-stream")] }
+        let secret: dbus.wire.Value = {
+            let iv: Vec<u8> = if r.under { std.sys.Random.bytes(16) catch { _ => return false } } else { [] }
+            let b = if r.under { linux_shell.agreed.lock(r.key, iv, bytes) } else { bytes.to_vec() }
+            .Struct { items: [dbus.wire.path(r.session), .Bytes { b: move iv }, .Bytes { b: move b }, dbus.wire.text("application/octet-stream")] }
+        }
         // `call` wipes the question.
         let a = r.bus.call(linux_shell.ask.to(NAME, home, "org.freedesktop.Secret.Collection.CreateItem", [move about, move secret, .Bool { v: true }]), QUICK)?
         r.prompted(if a.at(1) is .Some(v) { v.text() } else { "" })?

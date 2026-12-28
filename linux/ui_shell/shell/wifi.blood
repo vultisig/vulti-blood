@@ -1,0 +1,101 @@
+/// Join a Wi-Fi network, by NetworkManager on the system's bus (LinuxWifi.kt of the released app): the password goes on no command line, and NetworkManager
+/// keeps it. Its own rules (polkit) say whether this account may.
+///
+/// A network that this app added is known again by its id, which is made from the network's name: a second Join changes that one and touches no other.
+namespace linux_shell.wifi
+
+const NM: str = "org.freedesktop.NetworkManager"
+const ROOT: str = "/org/freedesktop/NetworkManager"
+const SETTINGS: str = "org.freedesktop.NetworkManager.Settings"
+const QUICK: u64 = 10_000
+/// polkit may ask the person.
+const PERSON: u64 = 120_000
+const TRIES: u64 = 60
+const WIFI: u64 = 2
+const UP: u64 = 2
+const DOWN: u64 = 4
+
+/// Whether NetworkManager runs, for showing Join at all.
+pub fn there(at: linux_shell.ask.Buses) -> bool needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let .Some(b) = move linux_shell.ask.bus(at, .System) else { return false }
+    let well = (try b.call(linux_shell.ask.to(NM, ROOT, "$NM.GetDevices", []), QUICK)).is_ok()
+    b.close()
+    well
+}
+
+/// A version 8 id of the network's name.
+fn id_of(ssid: str) -> str {
+    let h = std.crypto.sha256(std.bytes.of_str("vulti-blood wifi\n$ssid"))
+    let x = std.enc.hex_str(h[0..16])
+    let kinds = "89ab"
+    let k = (h[8] % 4).to_u64()
+    "${x[0..8]}-${x[8..12]}-8${x[13..16]}-${kinds[k..k + 1]}${x[17..20]}-${x[20..32]}"
+}
+
+fn part(name: str, move items: Vec<(str, dbus.wire.Value)>) -> dbus.wire.Value { .Entry { pair: [dbus.wire.text(name), dbus.wire.table(move items)] } }
+/// `NmWifi.settings`. As on Android the password alone says how: WPA with one, open without. SECRET.
+fn settings(ssid: str, password: str) -> dbus.wire.Value {
+    let radio: Vec<(str, dbus.wire.Value)> = [("ssid", .Bytes { b: std.bytes.of_str(ssid).clone() }), ("mode", dbus.wire.text("infrastructure"))]
+    if !password.is_empty() { radio.push(("security", dbus.wire.text("802-11-wireless-security"))) }
+    let all: Vec<dbus.wire.Value> = [
+        part("connection", [("id", dbus.wire.text(ssid)), ("uuid", dbus.wire.text(id_of(ssid))), ("type", dbus.wire.text("802-11-wireless"))])
+        part("802-11-wireless", move radio)
+        part("ipv4", [("method", dbus.wire.text("auto"))])
+        part("ipv6", [("method", dbus.wire.text("auto"))])
+    ]
+    if !password.is_empty() { all.push(part("802-11-wireless-security", [("key-mgmt", dbus.wire.text("wpa-psk")), ("psk", dbus.wire.text(password))])) }
+    .Array { of: "{sa{sv}}", items: move all }
+}
+
+/// NetworkManager's own reason; the released app's words where it gave none.
+fn why(f: dbus.bus.Fault) -> str {
+    match f {
+        .Refused { name, words } => if name == "org.freedesktop.DBus.Error.ServiceUnknown" { "NetworkManager is not available" } else if words.is_empty() { "NetworkManager refused it" } else { words[0..words.floor_char_boundary(std.num.min(words.len(), 200))].clone() }
+        _ => "NetworkManager is not available"
+    }
+}
+
+/// On a thread that may wait: half a minute, and as long as the person is asked. None: joined; else why not, in the released app's words or NetworkManager's.
+pub fn join(at: linux_shell.ask.Buses, ssid: str, password: str) -> Option<str> needs { std.os.Libc, std.sys.Net, std.sys.Clock } {
+    let .Some(b) = move linux_shell.ask.bus(at, .System) else { return .Some("NetworkManager is not available") }
+    let said = match move try joined(mut b, ssid, password) { .Ok(s) => s, .Err(f) => .Some(why(f)) }
+    b.close()
+    said
+}
+
+fn joined(mut b: dbus.bus.Bus, ssid: str, password: str) -> Option<str> needs { std.os.Libc, std.sys.Net, std.sys.Clock } fails { dbus.bus.Fault } {
+    let all = b.call(linux_shell.ask.to(NM, ROOT, "$NM.GetDevices", []), QUICK)?
+    let radio = ""
+    if all.at(0) is .Some(list) {
+        for i in 0..list.count() {
+            let path = if list.item(i) is .Some(v) { v.text() } else { continue }
+            // One that went meanwhile is none.
+            if move (try b.property(NM, path, "$NM.Device", "DeviceType")) is .Ok(kind) { if kind.whole() == .Some(WIFI) { radio = path; break } }
+        }
+    }
+    if radio.is_empty() { return .Some("No Wi-Fi adapter") }
+    let had = match move try b.call(linux_shell.ask.to(NM, "$ROOT/Settings", "$SETTINGS.GetConnectionByUuid", [dbus.wire.text(id_of(ssid))]), QUICK) {
+        .Ok(r) => if r.at(0) is .Some(v) { v.text() } else { "" }
+        .Err(_) => ""
+    }
+    // `call` wipes the question.
+    let kept = if had.is_empty() {
+        let r = b.call(linux_shell.ask.to(NM, "$ROOT/Settings", "$SETTINGS.AddConnection", [settings(ssid, password)]), PERSON)?
+        if r.at(0) is .Some(v) { v.text() } else { "" }
+    } else { let _ = b.call(linux_shell.ask.to(NM, had, "$SETTINGS.Connection.Update", [settings(ssid, password)]), PERSON)?; had }
+    let r = b.call(linux_shell.ask.to(NM, ROOT, "$NM.ActivateConnection", [dbus.wire.path(kept), dbus.wire.path(radio), dbus.wire.path("/")]), PERSON)?
+    let now = if r.at(0) is .Some(v) { v.text() } else { "" }
+    for _ in 0..TRIES {
+        std.sys.Clock.sleep(std.time.Duration { ns: 500_000_000 })
+        // What it was tried by is gone once it failed.
+        let state = match move try b.property(NM, now, "$NM.Connection.Active", "State") { .Ok(v) => v.whole() ?? DOWN, .Err(_) => DOWN }
+        if state == UP { return .None }
+        if state == DOWN { return .Some("it did not connect") }
+    }
+    .Some("it did not connect in time")
+}
+
+test "a network's id is its own, and an id" {
+    let a = id_of("Amber")
+    assert a.len() == 36 && a == id_of("Amber") && a != id_of("amber") && a[14..15] == "8" && "89ab".contains(a[19..20])
+}
