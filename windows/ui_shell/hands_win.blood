@@ -29,10 +29,11 @@ pub fn begin(bell: i32) -> Hands needs { std.sys.Threads, std.os.Libc, std.sys.C
     }
     Hands { line: move line, desk: move desk, eye: move eye, all: move all }
 }
-/// Waits for what is under way, and wipes what nobody took.
-pub fn end(move h: Hands) needs { std.sys.Threads, app.camera_win.Mf } {
+/// Waits for what is under way, but not for a server, and wipes what nobody took.
+pub fn end(move h: Hands) needs { std.sys.Threads, app.camera_win.Mf, app.device.Codecs } {
     let Hands { line, desk, eye, all } = move h
     line.with({ c => std.sync.Channel.close(c) })
+    app.device.Codecs.stop()
     for t in move all { std.sys.Thread.join(move t) }
     for w in move std.sync.Shared.with_mutex<Desk, Vec<app.camera_win.Watcher>>(desk, |mut d: Desk| -> Vec<app.camera_win.Watcher> { std.mem.replace(mut d.eyes, []) }) { app.camera_win.stop(eye, w) }
     std.sync.Shared.release_mutex<app.camera_win.Seen>(move eye)

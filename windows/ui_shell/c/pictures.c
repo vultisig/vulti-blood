@@ -171,6 +171,14 @@ uint64_t vp_page(const uint8_t *b, uint64_t n, uint64_t side) {
 // ---- The web: https alone, by Windows' own TLS, trust and proxy. No cookie, no password, no copy kept. Only a whole reply of 200 and at most `most` bytes.
 // `headers`: one to a line. `moved`: another https address may be followed.
 static wchar_t *wide(const uint8_t *s, uint64_t n) { wchar_t *w = n < 65536 ? calloc((size_t)n + 1u, sizeof(*w)) : NULL; if (w && n && !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)s, (int)n, w, (int)n)) { free(w); w = NULL; } return w; }
+static SRWLOCK g_web = SRWLOCK_INIT; static HINTERNET g_asks[8]; static bool g_over;   // the requests under way
+static bool asks(HINTERNET q) { bool ok = false; AcquireSRWLockExclusive(&g_web); for (int i = 0; !g_over && !ok && i < 8; i++) if (!g_asks[i]) { g_asks[i] = q; ok = true; } ReleaseSRWLockExclusive(&g_web); return ok; }
+// Whether it is still the caller's to close.
+static bool asked(HINTERNET q) { bool mine = false; AcquireSRWLockExclusive(&g_web); for (int i = 0; i < 8; i++) if (g_asks[i] == q) { g_asks[i] = NULL; mine = true; } ReleaseSRWLockExclusive(&g_web); return mine; }
+// The program ends: what waits for a server gives up at once, and nothing is asked any more.
+void vp_stop(void) { AcquireSRWLockExclusive(&g_web); g_over = true; for (int i = 0; i < 8; i++) if (g_asks[i]) { WinHttpCloseHandle(g_asks[i]); g_asks[i] = NULL; } ReleaseSRWLockExclusive(&g_web); }
+static LONG g_why;
+uint32_t vp_why(void) { return (uint32_t)g_why; }   // of the last page that did not come: Windows' number, or an HTTP status; for the checks
 uint64_t vp_web(const uint8_t *url, uint64_t n, const uint8_t *headers, uint64_t hn, uint64_t most, uint32_t moved) {
     wchar_t *u = wide(url, n), *hd = wide(headers, hn), host[256] = L""; uint64_t r = 0, got = 0, cap = 0; uint8_t *b = NULL; HINTERNET s = NULL, c = NULL, q = NULL; ULONGLONG end = GetTickCount64() + 60000;
     URL_COMPONENTS p = { .dwStructSize = sizeof(p), .lpszHostName = host, .dwHostNameLength = 256, .dwUrlPathLength = (DWORD)-1, .dwUserNameLength = (DWORD)-1 };
@@ -178,11 +186,13 @@ uint64_t vp_web(const uint8_t *url, uint64_t n, const uint8_t *headers, uint64_t
     if (ok) { wchar_t *mark = wcschr(u, L'#'); if (mark) *mark = 0; }
     ok = ok && (s = WinHttpOpen(NULL, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0)) && WinHttpSetTimeouts(s, 15000, 15000, 15000, 15000) && (c = WinHttpConnect(s, host, p.nPort, 0));
     ok = ok && (q = WinHttpOpenRequest(c, NULL, p.dwUrlPathLength && *p.lpszUrlPath ? p.lpszUrlPath : L"/", NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE | WINHTTP_FLAG_REFRESH));
+    bool open = false; if (q) { ok = open = asks(q); if (!open) WinHttpCloseHandle(q); }
     if (ok) {
         DWORD off = WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION | (moved ? 0u : WINHTTP_DISABLE_REDIRECTS), to = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP, k = 0, code = 0, size = sizeof(code), len = 0;
         ok = WinHttpSetOption(q, WINHTTP_OPTION_DISABLE_FEATURE, &off, sizeof(off)) && WinHttpSetOption(q, WINHTTP_OPTION_REDIRECT_POLICY, &to, sizeof(to)) && (!*hd || WinHttpAddRequestHeaders(q, hd, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD))
             && WinHttpSendRequest(q, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) && WinHttpReceiveResponse(q, NULL)
             && WinHttpQueryHeaders(q, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX) && code == 200;
+        InterlockedExchange(&g_why, ok ? 0 : code ? (LONG)code : (LONG)GetLastError());
         // How long it says it is: a reply that ends before is not whole.
         size = sizeof(len); bool says = ok && WinHttpQueryHeaders(q, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &len, &size, WINHTTP_NO_HEADER_INDEX); if (says && len > most) ok = false;
         while (ok) {
@@ -192,5 +202,5 @@ uint64_t vp_web(const uint8_t *url, uint64_t n, const uint8_t *headers, uint64_t
         if (says && got != len) ok = false;
     }
     if (ok && b) { uint8_t *x = malloc((size_t)got + 1u); if (x) { memcpy(x, b, (size_t)got); r = given(x, got, 0, 0); } }
-    wiped(b, (size_t)cap); if (q) WinHttpCloseHandle(q); if (c) WinHttpCloseHandle(c); if (s) WinHttpCloseHandle(s); free(u); free(hd); return r;
+    wiped(b, (size_t)cap); if (open && asked(q)) WinHttpCloseHandle(q); if (c) WinHttpCloseHandle(c); if (s) WinHttpCloseHandle(s); free(u); free(hd); return r;
 }

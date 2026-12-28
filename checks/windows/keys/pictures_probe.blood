@@ -1,6 +1,6 @@
 // keys-port.exe pictures WORD...      windows/ui_shell/pictures_win.blood and hands_win.blood by themselves; checks/windows/pictures.sh and web.sh say what each
 // must give. Words, one after the other: at FILE SIDE X,Y;X,Y | page FILE SIDE X,Y;X,Y | code FILE | photo FILE MOST | licence FILE | again FILE | hidden | camera |
-// web URL ACCEPT MOST | range PREFIX
+// web URL ACCEPT MOST | range PREFIX | quit URL
 namespace app.pictures_probe
 
 fn hex(b: u8) -> str { let s = "0123456789abcdef"; let (h, l) = ((b / 16).to_u64(), (b % 16).to_u64()); "${s[h..h + 1]}${s[l..l + 1]}" }
@@ -40,8 +40,17 @@ pub fn run(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, app.device.Cod
             if word == "camera" { app.say(camera()); continue }
             let a = words[i].clone()
             i += 1
+            if word == "quit" {
+                let h = app.hands_win.begin(0)
+                for _ in 0..3 { let _ = app.hands_win.start(h.line, h.desk, .Fetch { url: a.clone(), accept: "", most: 1000 }) }
+                std.sys.Clock.sleep(std.time.Duration { ns: 2000000000 })
+                let began = std.sys.Clock.now()
+                app.hands_win.end(move h)
+                app.say(if std.sys.Clock.now() - began < 1000000000 { "at once" } else { "after ${(std.sys.Clock.now() - began) / 1000000} ms" })
+                continue
+            }
             if word == "range" { app.say(told(app.hands_win.done(.BreachRange { prefix: a }))); continue }
-            if word == "web" { app.say(told(app.hands_win.done(.Fetch { url: a, accept: words[i].clone(), most: n(words[i + 1]) }))); i += 2; continue }
+            if word == "web" { app.say(told(app.hands_win.done(.Fetch { url: a.clone(), accept: words[i].clone(), most: n(words[i + 1]) }))); std.sys.Stdio.eprintln("${app.device.Codecs.why()}"); i += 2; continue }
             let b = try { std.sys.Fs.read(a)? } catch { _ => { app.say("no file $a"); return 2 } }
             if word == "at" || word == "page" {
                 match move app.hands_win.done(if word == "at" { ui_shell.jobs.Job.Pixels { image: b, side: n(words[i]) } } else { ui_shell.jobs.Job.Page { pdf: b, side: n(words[i]) } }) {

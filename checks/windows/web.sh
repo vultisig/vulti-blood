@@ -3,11 +3,12 @@
 # whose certificate the machine is told to trust and then not: for a machine that is thrown away. No other server is spoken to.
 set -u; export MSYS2_ARG_CONV_EXCL='*'; here=$(cd "$(dirname "$0")" && pwd) p=$(cd "$1" && pwd) t=$(mktemp -d); w=$(cygpath -m "$t"); L=https://localhost
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; else echo "FAIL $1: \"${3:0:300}\", not \"$2\""; fi | tee -a "$t/lines"; }
-ask() { "$p/keys-port.exe" pictures "$@" 2>&1 | tr -d '\r'; }; web() { ask web "$1" "${2:-}" "${3:-1000}"; }
+ask() { "$p/keys-port.exe" pictures "$@" 2> /dev/null | tr -d '\r'; }; web() { ask web "$1" "${2:-}" "${3:-1000}"; }
 make() { openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=localhost" -addext "subjectAltName=DNS:$2" -addext "basicConstraints=critical,CA:TRUE" -keyout "$w/$1.key" -out "$w/$1.crt" 2> /dev/null; cat "$t/$1.key" "$t/$1.crt" > "$t/$1.pem"; }
 make good localhost; make other localhost; make name elsewhere.example; for c in good name; do certutil -addstore -f Root "$(cygpath -w "$t/$c.crt")" > /dev/null || echo "not trusted: $c"; done
 python "$here/web.py" "$w/good.pem" 9443 & a=$!; python "$here/web.py" "$w/other.pem" 9444 & b=$!; python "$here/web.py" "$w/good.pem" 9445 plain & c=$!; python "$here/web.py" "$w/name.pem" 9446 & d=$!
-for _ in $(seq 50); do web $L:9443/ok | grep -q hello && break; sleep 0.3; done; : > "$t/good.pem.9443.log"
+sleep 2; for n in 1 2 3 4 5 6; do s=$SECONDS; got=$("$p/keys-port.exe" pictures web $L:9443/ok '' 1000 2>&1 | tr -d '\r' | paste -sd' '); echo "the first page, try $n: $got, $((SECONDS - s)) s"; case $got in *hello*) break;; esac; sleep 1; done
+case $got in *hello*) ;; *) curl -sk --max-time 5 $L:9443/ok; echo " (curl: $?)"; kill $a $b $c $d; exit 1;; esac; : > "$t/good.pem.9443.log"
 is "a page" hello "$(web $L:9443/ok)"
 is "asked with nothing of the person's: no name of a program, no cookie, no language" "/ok pragma=no-cache" "$(tr -d '\r' < "$t/good.pem.9443.log" | sed 's/cache-control=no-cache; //; s/; accept=[^;]*//; s/accept=[^;]*; //')"
 web $L:9443/ok 'application/json' > /dev/null; is "with the kind that is wanted" 1 "$(tail -1 "$t/good.pem.9443.log" | grep -c 'accept=application/json')"
@@ -23,5 +24,6 @@ is "a certificate that nobody trusts, and one of another name" "failed failed" "
 is "no such server, plain http, a name in the address" "failed failed failed" "$(ask web $L:9999/ok '' 1000 web http://localhost:9445/ok '' 1000 web https://a:b@localhost:9443/ok '' 1000 | paste -sd' ')"
 s=$SECONDS; r=$(web $L:9443/still); s=$((SECONDS - s)); is "a server that says nothing is left after a quarter of a minute" "failed yes" "$r $([ $s -ge 10 ] && [ $s -le 25 ] && echo yes || echo "$s seconds")"
 is "a prefix of a hash that is none is not asked for" "failed failed failed" "$(ask range 5BAA6X range 5BAA range 'zzzzz' | paste -sd' ')"
+is "a quit waits for no server" "at once" "$(ask quit $L:9443/still)"
 kill $a $b $c $d; for c in good name; do certutil -delstore Root "$(openssl x509 -in "$t/$c.crt" -noout -serial | cut -d= -f2)" > /dev/null; done
-good=$(grep -c '^ok ' "$t/lines") bad=$(grep -c '^FAIL' "$t/lines"); echo "$good good, $bad bad"; [ "$bad" = 0 ] && [ "$good" = 15 ]
+good=$(grep -c '^ok ' "$t/lines") bad=$(grep -c '^FAIL' "$t/lines"); echo "$good good, $bad bad"; [ "$bad" = 0 ] && [ "$good" = 16 ]

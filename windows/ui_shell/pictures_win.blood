@@ -8,6 +8,8 @@ pub shareable extern service Codecs {
     fn file(rgba: [u8], w: u32, h: u32, quality: u32) -> u64 = "vp_file"
     fn first_page(b: [u8], side: u64) -> u64 = "vp_page"
     fn web(url: [u8], headers: [u8], most: u64, moved: u32) -> u64 = "vp_web"
+    fn stop() = "vp_stop"
+    fn why() -> u32 = "vp_why"
     fn about(at: u64, mut out: [u64]) = "vp_about"
     fn take(at: u64, mut out: [u8]) = "vp_take"
 }

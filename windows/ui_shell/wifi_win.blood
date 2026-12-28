@@ -1,0 +1,48 @@
+// Join a Wi-Fi network on Windows (WindowsWifi.kt of the released app): its profile, and what is said when it fails. c/wifi.c does the calls.
+namespace app.wifi_win
+
+pub shareable extern service Wlan {
+    fn join(ssid: [u8], xml: [u8], mut detail: [i32]) -> i32 = "vw_wifi"
+    fn there() -> i32 = "vw_has_wifi"
+}
+
+fn put(mut b: std.bytes.Bytes, text: str) {
+    for c in std.bytes.of_str(text) { match c { '&' => b.push_str("&amp;"), '<' => b.push_str("&lt;"), '>' => b.push_str("&gt;"), '"' => b.push_str("&quot;"), '\'' => b.push_str("&apos;"), x => b.push_byte(x) } }
+}
+/// `WlanProfile.xml`. `security`: None, WEP, else WPA. SECRET: the password is in it.
+pub fn xml(ssid: str, password: str, security: str) -> std.bytes.Bytes {
+    // Room for all of it at once, so that no copy is left behind.
+    let b = std.bytes.Bytes.with_capacity(1024 + 14 * ssid.len() + 6 * password.len())
+    b.push_str("<?xml version=\"1.0\"?><WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>")
+    put(mut b, ssid)
+    b.push_str("</name><SSIDConfig><SSID><hex>")
+    let h = "0123456789ABCDEF"
+    for c in std.bytes.of_str(ssid) { b.push_byte(h.byte((c / 16).to_u64())); b.push_byte(h.byte((c % 16).to_u64())) }
+    b.push_str("</hex><name>")
+    put(mut b, ssid)
+    b.push_str("</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>auto</connectionMode><MSM><security><authEncryption>")
+    b.push_str(if security == "None" { "<authentication>open</authentication><encryption>none</encryption>" } else if security == "WEP" { "<authentication>open</authentication><encryption>WEP</encryption>" } else { "<authentication>WPA2PSK</authentication><encryption>AES</encryption>" })
+    b.push_str("<useOneX>false</useOneX></authEncryption>")
+    if security != "None" {
+        b.push_str(if security == "WEP" { "<sharedKey><keyType>networkKey</keyType><protected>false</protected><keyMaterial>" } else { "<sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>" })
+        put(mut b, password)
+        b.push_str("</keyMaterial></sharedKey>")
+    }
+    b.push_str("</security></MSM></WLANProfile>")
+    b
+}
+
+/// On a thread that may wait: twenty seconds. None: joined; else why not, in the released app's words, `{0}` filled in, for the screens to translate.
+pub fn join(ssid: str, password: str) -> Option<(str, i32)> needs { Wlan } {
+    let x = xml(ssid, password, if password.is_empty() { "None" } else { "WPA" })
+    defer x.zeroize()
+    let d: [i32; 1] = [0]
+    match Wlan.join(std.bytes.of_str(ssid), x, mut d) {
+        0 => .None
+        1 => .Some(("Wi-Fi is not available ({0})", d[0]))
+        2 => .Some(("No Wi-Fi adapter", 0))
+        3 => .Some(("the network was not added ({0})", d[0]))
+        4 => .Some(("it did not connect ({0})", d[0]))
+        _ => .Some(("it did not connect in time", 0))
+    }
+}

@@ -18,6 +18,7 @@ base = Image.new("RGB", (64, 48)); base.paste((255, 0, 0), (0, 0, 32, 24)); base
 T = Image.Transpose; held = {1: None, 2: T.FLIP_LEFT_RIGHT, 3: T.ROTATE_180, 4: T.FLIP_TOP_BOTTOM, 5: T.TRANSPOSE, 6: T.ROTATE_90, 7: T.TRANSVERSE, 8: T.ROTATE_270}
 for o, how in held.items():
     e = Image.Exif(); e[274] = o; e[271] = "the maker"; (base.transpose(how) if how is not None else base).save(out("held-%d.jpg" % o), quality=95, exif=e, subsampling=0)
+e = Image.Exif(); e[274] = 6; e[271] = "the maker"; base.resize((400, 300)).transpose(T.ROTATE_90).save(out("held.jpg"), quality=80, exif=e)
 base.save(out("srgb.png"), icc_profile=ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
 Image.new("RGB", (5000, 20), (40, 90, 160)).save(out("long.jpg"), quality=60)
 # Two codes in a photo: askew, soft, noisy, and the light falls off.

@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths: ["windows/**", "checks/windows/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
+    inputs: { only: { description: "the steps to run, by runner.sh's names; empty: all", default: "" } }
 permissions:
   contents: read
 concurrency:
@@ -64,7 +65,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 120
     defaults: { run: { shell: bash } }
-    env: { P: programs, RUST: "D:/rust" }
+    env: { P: programs, RUST: "D:/rust", ONLY: "${{ inputs.only }}" }
     steps:
       - run: git config --global core.autocrlf false && git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -80,6 +81,7 @@ jobs:
       - { name: The app's scripts, if: "!cancelled()", run: 'checks/windows/runner.sh $P walk' }
       - { name: The installer, if: "!cancelled()", run: 'checks/windows/runner.sh $P installer' }
       - { name: The browsers, if: "!cancelled()", run: 'checks/windows/runner.sh $P browsers' }
+      - { name: A login filled by the app itself, if: "!cancelled()", run: 'checks/windows/runner.sh $P fill' }
       - { name: A fault leaves no dump, if: "!cancelled()", run: 'checks/windows/runner.sh $P fault' }
       - { name: The toolkit's own test, if: "!cancelled()", run: 'checks/windows/runner.sh $P toolkit' }
       - { name: The window, if: "!cancelled()", run: 'checks/windows/runner.sh $P window' }

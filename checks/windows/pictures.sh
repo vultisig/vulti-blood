@@ -3,7 +3,7 @@
 # starts it under Wine, with WINE=1: Wine has no PDF reader, turns no colours and does not say how a camera was held, so those lines are left out.
 set -u; here=$(cd "$(dirname "$0")" && pwd); p=$1 good=0 bad=0; if [ -n "${WINE:-}" ]; then f="Z:$here/pictures"; else f=$(cygpath -m "$here/pictures"); fi
 is() { if [ "$3" = "$2" ]; then echo "ok   $1"; good=$((good + 1)); else echo "FAIL $1: \"${3:0:300}\", not \"$2\""; bad=$((bad + 1)); fi; }
-ask() { "$p" pictures "$@" 2>&1 | tr -d '\r'; }
+ask() { "$p" pictures "$@" 2> /dev/null | tr -d '\r'; }
 is "what is clear lies on white" "4x2 ff0000 7fff7f ffffff 0a141e bfbfbf ffffff c86432 010203" "$(ask at "$f/clear.png" 100 '0,0;1,0;2,0;3,0;0,1;1,1;2,1;3,1')"
 is "a palette, one colour of it clear" "3x1 ff0000 00ff00 ffffff" "$(ask at "$f/palette.png" 100 '0,0;1,0;2,0')"
 is "of two codes in a photo the 2FA setup's" "otpauth://totp/Example:ann?secret=JBSWY3DPEHPK3PXP&issuer=Example" "$(ask code "$f/codes.jpg")"
@@ -25,7 +25,7 @@ sys.exit(not (a[0] == "64x48" and len(a) == 5 and all(near(x, y) for x, y in zip
 P
 done; is "a photo is upright, however the camera was held" 8 $n
 is "its longest side at most what is asked, and never larger than it was" "1000x4 64x48 32x24" "$(ask at "$f/long.jpg" 1000 '0,0' at "$f/held-1.jpg" 5000 '0,0' at "$f/held-6.jpg" 32 '0,0' | cut -d' ' -f1 | paste -sd' ')"
-is "a photo to keep is upright and says nothing of its maker" "64x48, fits, tells nothing" "$(ask photo "$f/held-6.jpg" 26214400)"
+is "a photo to keep is upright and says nothing of its maker" "400x300, fits, tells nothing" "$(ask photo "$f/held.jpg" 26214400)"
     is "a profile that is sRGB's own changes nothing" "64x48 ff0000 00ff00 0000ff ffffff" "$(ask at "$f/srgb.png" 100 '8,8;56,8;8,40;56,40')"
     is "a PDF's first page, on white" "600x300 ff0000 ffffff" "$(ask page "$f/page.pdf" 600 '150,150;450,150')"
     is "one with a password, and what is no PDF" "no no" "$(ask page "$f/locked.pdf" 600 '0,0' page "$f/words.txt" 600 '0,0' | paste -sd' ')"
