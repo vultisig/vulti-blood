@@ -65,6 +65,10 @@ app group's folder (stand-in keys today). `blood/ui_shell/listed.blood` names `A
 (iOS 18 on): link AuthenticationServices with `-weak_framework`, or the app should fail to start on 17.4 (read, not
 seen: please see it). Simulator only for now; a real iPhone needs two more profiles from the owner. After 2b.
 
+**8. WIND UP: work resumes on Wednesday 30 December (the owner's word, 2026-12-28).** Finish what is running, push
+its report, start nothing new; simulators and test programs ended. Entry 7 and the watch's A6
+(`reports/watch/mac-entries.md`) wait for Wednesday.
+
 ## Done
 
 **1.** `reports/handoff/ios/setup.md`, commit 0ee0fa6b. Own clone in `vulti-blood-ios`; nothing built. Xcode 27.2; iOS 27.2

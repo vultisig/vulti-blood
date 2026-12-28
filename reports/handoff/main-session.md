@@ -973,3 +973,37 @@ hybrid with shims. Figures are the named session's, on Linux unless said.
 - Networking: a fresh Blood-Go parity run asked by the owner:
   reports/net/parity-2.md to come.
 
+
+## State at the wind-up, 2026-12-28 07:00 UTC (resume Wednesday 30 December)
+
+The owner's word: "wind up any in progress work, we will resume on wednesday". Every session was told to push what is
+green, write where it stands, and stop. No check-in is scheduled.
+
+**On main since 27 December 21:00 UTC:** screens A's pushes: onlooker, pins e7ba34a6 then e83a66ea, the extensions'
+patches, the save under Lock (`d6dfbcfe`), fill-wipe, short-texts (`ae5d0355`), the arguments guard, Reveal
+(`adc5f945`), a disk that never answers with the doors and the skipped searches (push 2.5), files and photos on their
+way into the vault under Lock (`e5cde205`, the walks' fault 5); the fork's joined-1 (`f8f9e39b`); the QR reader's
+far point (`a9b6e79f`).
+
+**Next pushes, in order (screens A):** the look branch `vulti-wip/mac-parity` `2d29ce84` as a merge, with the width of
+the list behind Settings; the size branch `vulti-wip/mac-size` `311e7f57` (constant-time check accepted; tested =
+shipped also on Linux); the upgrade patches (homes/, roster.json) once the upgrade session may push; a setup shown by
+the Blood app sends no tailcat addresses; Wi-Fi Join (the Windows session's patch).
+
+**Toolkit:** `vulti/ui-all` `e83a66ea` (the pin, good on the Mac). `vulti/ui-text` `2224d653` waits for the Mac
+(queue 106); then signs, switches, sideways scrolling. `vulti/all-0.0.25` `f81cf33e` is whole on Linux x86-64; the app
+was never built with it; merging `vulti/ui-all` onto it gave conflicts in 29 files: not begun.
+
+**Held:** `vulti-wip/proven-wipes` and `vulti-wip/new-login` (the proof on 0.0.25 and the gate: the library session
+has no access to vultisig/blood and auto mode refused my routing it through another session: the owner's to say);
+iroh `road.patch` / `app-open.patch`; `own-name-takeover.patch`; `--exports`.
+
+**Blocked on the owner in its own window:** the upgrade session's commit (its permission check refused it).
+
+**Mac queue open:** 96, 105, 106. **iOS queue open:** 2b, 3, 4, 7; the watch's A6.
+
+**For the owner, asked and not answered:** who runs proven-wipes' checks; a save a member makes that the owner's
+vault drops (tell the member, or show it to the owner for review: my advice the second); a harden-* branch for the
+losses in the released Rust core's merge; a private word to the QUIC library's author; `--exports` test; GitHub's
+artifact host; the app id takeover; devices (arm64 Android phone, Wear OS ABI, Windows 11 PC); Lock as the Mac sleeps;
+difference 17. Findings about the released app are with the owner in chat, in no file.

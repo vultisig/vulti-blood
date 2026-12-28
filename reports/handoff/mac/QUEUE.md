@@ -1002,6 +1002,11 @@ For the signs (401 rows, about 1 pt smaller than Swift's): draw one symbol (plus
 Image, by NSImage drawInRect as the toolkit does, and by NSImage with font smoothing on in the context; send the ink
 box and the sum of each.
 
+**107. WIND UP: work resumes on Wednesday 30 December (the owner's word, 2026-12-28).** Finish what is running,
+push its report, start nothing new. Open entries (96, 105, 106) wait for Wednesday unless already running. Leave the
+look branch and the size branch as they are, pushed. Nothing of the owner's Mac is left changed: scratch folders and
+test programs ended.
+
 **Two devices are green again** from main `fab7fb82` (05:18 UTC; pair
 185 and 0, trio 169 and 0 on Linux): use this commit or later for
 entries 37, 39, 40, 48 and anything with two Blood devices. The fault
