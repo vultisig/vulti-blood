@@ -523,3 +523,43 @@ test "idle runner retires its node and releases capacity" {
         assert !n.live() && hub.close()
     }
 }
+
+/// Replenish the event queue on every turn. Bound even a broken runner's
+/// work so a regression fails an assertion instead of hanging the suite.
+priv layer AlwaysBusy(token: std.tasks.CancelToken): Transport needs { std.tasks.Tasks } {
+    fn prepared(peer: str) -> Option<ReadyPeer> {
+        let connection = bquic.synthetic(move [], 0, false)
+        connection.post(.Connected)
+        .Some(ReadyPeer { connection: move connection, stream: bquic.Stream { id: 1 } })
+    }
+    fn poll(mut connection: bquic.Connection, changed: bool) {}
+    fn event(mut connection: bquic.Connection, event: bquic.Event) -> bool {
+        connection.room += 1
+        connection.post(.Connected)
+        if connection.room == 3 { token.cancel() }
+        connection.room < 8
+    }
+    fn dispose(move connection: bquic.Connection) {
+        let turns = connection.room
+        connection.release()
+        assert turns == 3
+    }
+}
+
+test "cancelled busy runner disposes the peer before another turn" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let .Some(hub) = Hub.open(Limits { nodes: 1, streams: 1, per_stream: 2, total: 2, peer_bytes: 16 }) else { assert false; return }
+        let n = provide { QueuedOwner(hub), PumpWorker } { iroh_node.start(1) }
+        let pending = provide { QueuedOwner(hub), PumpWorker } { iroh_node.begin(n, "test.invalid", .Qr) }
+        let .Some(id) = pending else { assert false; return }
+        let .Some(p) = hub.pump(n) else { assert false; return }
+        scope {
+            let token = std.tasks.scope_token()
+            provide { AlwaysBusy(token) } {
+                let .Some(runner) = hub.claim(n, 1, 1) else { assert false; return }
+                assert runner.run(0) == 1
+            }
+        }
+        assert !n.live() && !p.registered(id) && hub.close()
+    }
+}

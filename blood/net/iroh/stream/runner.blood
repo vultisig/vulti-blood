@@ -36,6 +36,9 @@ pub fn Runner.run(move runner: Runner, idle_ns: u64) -> u64 needs { Transport, s
     let peers = Vec.new_linear<Peer>()
     let admitted = 0u64
     loop {
+        // A zero-time wait cannot distinguish cancellation from a normal
+        // busy poll. Check before another bounded turn, even without parking.
+        if std.tasks.scope_cancelled() { break }
         let .Some(signal) = pump.arm() else { break }
         let busy = true
         let changed = false

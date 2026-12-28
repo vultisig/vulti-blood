@@ -734,3 +734,25 @@ excluded. The synthetic stream tests reported the same result in debug
 and release with a single compiler job.
 
     ok listed=0 picked=16 executed=16 passed=16 failed=0 skipped=0 refused=0
+
+## Cancellation during sustained work
+
+A cancelled native task scope previously left the runner processing more
+events while every turn was busy. The zero-time wait used for busy turns
+cannot distinguish cancellation from a poll that found nothing. The
+runner now checks `std.tasks.scope_cancelled()` before each bounded turn.
+This lets an in-progress turn finish before the normal shutdown path
+retires the node and disposes of peers. Callbacks must remain nonblocking.
+This check applies to native task scopes. It always returns false outside
+a scope and under the BIR VM.
+
+The synthetic regression replenishes a connection's event queue on every
+turn, cancels on turn three and checks disposal on that same turn. It also
+checks ticket retirement and hub closure. The compiler refused the first
+fixture's call to `scope_token()` outside a lexical scope. The test now
+passes that scope's token to the transport layer.
+
+Linux Blood 0.0.25 (store #e480e909), one job, passed the offline real
+bquic source check. Native debug and release each reported the following.
+
+    ok listed=0 picked=17 executed=17 passed=17 failed=0 skipped=0 refused=0
