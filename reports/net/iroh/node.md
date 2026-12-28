@@ -626,3 +626,38 @@ and release with synthetic linear connections reported
 
 No actual connection was created. The earlier linked identifier smoke
 did not execute this event loop. The node package was unchanged.
+
+### App calls through the driver
+
+The stateless `iroh_stream.PumpWorker` layer now supplies the existing
+`iroh_node.Worker` interface. The `Owner` service provides the node to
+pump lookup, launch, asynchronous dial scheduling, network-change and
+path information, stream cleanup and stop. Lookup must remain valid
+through shutdown. A cancelled dial may disappear between pump registration
+and owner dispatch. The owner must validate it before resource creation.
+Use `Routes.outgoing` to publish success. The transport still owns
+completion of a queued half-close, including the five-second deadline.
+
+An owner can arm a pump signal before driving the connection loop. If
+the driver returns idle, a write or consumer wake between its last check
+and parking stays visible. Always consume the linear signal, using a
+zero-duration wait when proceeding immediately. Integrating transport
+readiness, deadlines and this notification with the host poller remains
+the concrete owner's responsibility.
+
+The synthetic owner tests drive the app handle API through this layer,
+the pump, the driver and a synthetic connection. They cover an initially
+blocked writer, a writable event, half-close after drain, retained input
+through backpressure, EOF, four refused dials before success, peer closure
+and node shutdown. The node suite adds a check for a notification in
+the gap between polling and waiting. These tests still use no endpoint
+or identity and do not enable the held app binding.
+
+Linux 0.0.25 with one job gave the following results for the node and
+stream packages, each in both debug and release.
+
+    ok listed=0 picked=42 executed=42 passed=42 failed=0 skipped=0 refused=0
+    ok listed=0 picked=12 executed=12 passed=12 failed=0 skipped=0 refused=0
+
+The stream package passed the real dependency source check, and all
+14 selected non-key app declarations matched. No live I/O was tested.

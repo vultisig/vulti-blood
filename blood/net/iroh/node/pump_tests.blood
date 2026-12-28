@@ -234,3 +234,26 @@ test "a partial timeout closes both queues so the prefix cannot be retried" {
         assert !p.finish(id)
     }
 }
+
+test "a worker armed before polling sees app writes and shutdown without a missed wake" {
+    provide { std.sys.Host } {
+        let n = Node.open(1)
+        defer { let _ = n.end() }
+        let .Some(p) = Pump.open(n, 1, 2, 2) else { assert false; return }
+        defer p.stop()
+        let .Some(id) = n.dial() else { assert false; return }
+        assert p.register(id)
+        let .Some(wake) = p.arm() else { assert false; return }
+        let idle = p.next_work(1, 0) is .Idle
+        let wrote = p.write_all(id, [1u8], 0)
+        let changed = wake.wait(0)
+        assert idle && wrote && changed && p.sleeping() == 0
+        let .Some(skipped) = p.arm() else { assert false; return }
+        let quiet = skipped.wait(0)
+        assert !quiet && p.sleeping() == 0
+        let .Some(stopping) = p.arm() else { assert false; return }
+        p.stop()
+        let stopped = stopping.wait(0)
+        assert stopped
+    }
+}

@@ -56,12 +56,34 @@ priv fn release_queue(move lease: std.hot.BoxLease<Queues>, move q: Queues, wake
 priv fn Pump.park(p: Pump, move lease: std.hot.BoxLease<Queues>, move q: Queues, timer: std.time.Timer, ns: u64) -> bool needs { std.sys.Clock } {
     let spent = timer.elapsed_ns()
     if spent >= ns { std.hot.box_restore(move lease, move q); return false }
+    let signal = p.enroll(move lease, move q)
+    signal.wait(ns - spent)
+}
+
+/// Arm before driving the worker. A change between its final empty check
+/// and parking remains visible. Consume with wait(0) to skip parking.
+pub linear struct PumpSignal {
+    priv pump: Pump
+    priv flag: std.sync.Shared<std.sync.WaitFlag>
+}
+
+priv fn Pump.enroll(p: Pump, move lease: std.hot.BoxLease<Queues>, move q: Queues) -> PumpSignal {
     let flag = q.changed.share()
     q.sleeping += 1
     std.hot.box_restore(move lease, move q)
-    let changed = flag.with({ f => f.wait_cancel(.Some(ns - spent)) })
+    PumpSignal { pump: p, flag: move flag }
+}
+
+pub fn Pump.arm(p: Pump) -> Option<PumpSignal> needs { std.sys.Clock } {
+    let .Some((lease, q)) = p.take() else { return .None }
+    .Some(p.enroll(move lease, move q))
+}
+
+pub fn PumpSignal.wait(move signal: PumpSignal, ns: u64) -> bool needs { std.sys.Clock } {
+    let PumpSignal { pump, flag } = move signal
+    let changed = flag.with({ f => f.wait_cancel(.Some(ns)) })
     flag.release()
-    let .Some((another, current)) = p.take() else { return true }
+    let .Some((another, current)) = pump.take() else { return true }
     current.sleeping -= 1
     std.hot.box_restore(move another, move current)
     changed

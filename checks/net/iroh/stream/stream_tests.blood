@@ -265,3 +265,122 @@ test "unrouted work returns to the owner and stream failure leaves no live ticke
         assert !id.ready() && !peers[0].routes.has(id)
     }
 }
+
+priv struct Hosted {
+    node: Option<iroh_node.Node> = .None
+    pump: Option<iroh_node.Pump> = .None
+    routes: Option<Routes> = .None
+    changes: u64 = 0
+    drops: u64 = 0
+    stops: u64 = 0
+}
+
+/// One synthetic connection. Hand its route table to the driver after
+/// the first successful dial. No host address is looked up.
+priv layer LocalOwner(state: std.sync.Shared<std.sync.Mutex<Hosted>>): Owner needs { std.sys.Clock } {
+    fn launch(n: iroh_node.Node) -> bool {
+        let .Some(p) = iroh_node.Pump.open(n, 2, 3, 6) else { return false }
+        state.with_mutex({ mut s => {
+            s.node = .Some(n)
+            s.pump = .Some(p)
+        } })
+        true
+    }
+    fn pump(n: iroh_node.Node) -> Option<iroh_node.Pump> {
+        state.with_mutex({ mut s => if s.node == .Some(n) { s.pump } else { Option<iroh_node.Pump>.None } })
+    }
+    fn begin(id: iroh_node.Ticket, peer: str) -> bool {
+        if peer != "test.invalid" { return false }
+        let .Some(p) = state.with_mutex({ mut s => s.pump }) else { return false }
+        let routes = Routes.new(p)
+        if !routes.outgoing(id, bquic.Stream { id: 1 }) { return false }
+        state.with_mutex({ mut s => s.routes = .Some(routes) })
+        true
+    }
+    fn changed(_n: iroh_node.Node) { state.with_mutex({ mut s => s.changes += 1 }) }
+    fn direct(_id: iroh_node.Ticket) -> bool { true }
+    fn discard(_id: iroh_node.Ticket) { state.with_mutex({ mut s => s.drops += 1 }) }
+    fn stop(_n: iroh_node.Node) {
+        state.with_mutex({ mut s => {
+            s.pump = .None
+            s.node = .None
+            s.stops += 1
+        } })
+    }
+}
+
+test "app handles drive a paused connection through writable, half-close and EOF" {
+    let state = std.sync.Shared.new_mutex<Hosted>(Hosted {})
+    defer state.release_mutex()
+    provide { std.sys.Host, LocalOwner(state), PumpWorker } {
+        let n = iroh_node.start(2)
+        let b = iroh_node.app_open()
+        defer iroh_node.app_close(b)
+        let h = iroh_node.app_attach(b, n)
+        let .Some(p) = Owner.pump(n) else { assert false; return }
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        peers.push_linear(d.peer(bquic.synthetic(move [4, 5, 6, 7], 0, false)))
+        let token = iroh_node.app_stopper(b)
+        let c = iroh_node.app_dial(b, h, "test.invalid", 0, 0, token)
+        iroh_node.app_end(b, token)
+        let .Some(routes) = state.with_mutex({ mut s => std.mem.replace(mut s.routes, .None) }) else { assert false; return }
+        peers[0].routes = routes
+        assert c != 0 && iroh_node.app_is_direct(b, c)
+        let .Some(signal) = p.arm() else { assert false; return }
+        let idle = d.drive(mut peers, 2, 4) is .Idle
+        let sent = iroh_node.app_write(b, c, [1u8, 2, 3])
+        let woke = signal.wait(0)
+        assert idle && sent && woke
+        iroh_node.app_finish(b, c)
+        assert d.drive(mut peers, 2, 4) is .Idle
+        assert peers[0].connection.sent.is_empty() && peers[0].connection.finishes == 0
+        let stream = bquic.Stream { id: 1 }
+        peers[0].connection.allow(3)
+        peers[0].connection.post(.Writable { stream })
+        peers[0].connection.post(.Readable { stream })
+        assert d.drive(mut peers, 2, 8) is .Backpressure
+        assert peers[0].connection.sent == [1, 2, 3] && peers[0].connection.finishes == 1
+        let out: Vec<u8> = [0, 0, 0]
+        assert iroh_node.app_read(b, c, mut out) == 3 && out == [4, 5, 6]
+        assert d.drive(mut peers, 2, 4) is .Idle
+        assert iroh_node.app_read(b, c, mut out) == 1 && out == [7, 5, 6]
+        assert iroh_node.app_read(b, c, mut out) == 0
+        iroh_node.app_changed(b, h)
+        iroh_node.app_close(b)
+        assert d.drive(mut peers, 2, 4) is .Stopped
+        assert state.with_mutex({ mut s => s.changes == 1 && s.drops == 1 && s.stops == 1 })
+    }
+}
+
+test "app dial refusal frees pump registration and remote closure invalidates the handle" {
+    let state = std.sync.Shared.new_mutex<Hosted>(Hosted {})
+    defer state.release_mutex()
+    provide { std.sys.Host, LocalOwner(state), PumpWorker } {
+        let n = iroh_node.start(1)
+        let b = iroh_node.app_open()
+        defer iroh_node.app_close(b)
+        let h = iroh_node.app_attach(b, n)
+        let .Some(p) = Owner.pump(n) else { assert false; return }
+        let d = Driver.new(p)
+        let peers = Vec.new_linear<Peer>()
+        defer release_peers(move peers)
+        peers.push_linear(d.peer(bquic.synthetic(move [], 1, false)))
+        for i in 0..4 {
+            assert iroh_node.app_dial(b, h, "", 1, 0, iroh_node.app_stopper(b)) == 0
+        }
+        let c = iroh_node.app_dial(b, h, "test.invalid", 1, 0, iroh_node.app_stopper(b))
+        let .Some(routes) = state.with_mutex({ mut s => std.mem.replace(mut s.routes, .None) }) else { assert false; return }
+        peers[0].routes = routes
+        assert c != 0 && iroh_node.app_is_direct(b, c)
+        peers[0].connection.post(.Closed { cause: .Test })
+        assert d.drive(mut peers, 1, 1) is .Owner { .. }
+        assert !iroh_node.app_is_direct(b, c) && !iroh_node.app_write(b, c, [8u8])
+        let out: Vec<u8> = [0]
+        assert iroh_node.app_read(b, c, mut out) == -1
+        iroh_node.app_end(b, c)
+        iroh_node.app_close(b)
+        assert state.with_mutex({ mut s => s.drops == 4 && s.stops == 1 })
+    }
+}

@@ -18,6 +18,7 @@ pub struct Node { priv raw: u64 }
 pub struct Ticket { priv owner: Node, priv serial: u64, priv kind: Kind }
 
 pub fn Ticket.kind(id: Ticket) -> Kind { id.kind }
+pub fn Ticket.node(id: Ticket) -> Node { id.owner }
 
 priv enum State { Dialling, Preparing, Queued, Open }
 priv struct Slot { id: Ticket, state: State, write_closed: bool = false }
