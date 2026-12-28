@@ -1,15 +1,9 @@
 /// No endpoint or socket. A test can opt into bounded in-memory echo.
 namespace iroh_node
 
-priv struct Echo {
-    id: Ticket
-    bytes: Vec<u8> = []
-    finished: bool = false
-}
-
 priv struct Counts {
     echo: bool = false
-    streams: Vec<Echo> = []
+    streams: Outbox = Outbox.new(4, 8, 12)
     launches: u64 = 0
     stops: u64 = 0
     starts: u64 = 0
@@ -26,10 +20,11 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
         !refuse
     }
     fn begin(id: Ticket, peer: str) -> bool {
-        counts.with_mutex({ mut c => {
+        let registered = counts.with_mutex({ mut c => {
             c.starts += 1
-            if c.echo { c.streams.push(Echo { id }) }
+            !c.echo || c.streams.register(id)
         } })
+        if !registered { return false }
         // Simulate a descheduled caller resuming after a positive deadline.
         if peer == "late" { std.sys.Clock.sleep(std.time.nanos(5_000_000)) }
         !peer.is_empty() && (!immediate || id.connected())
@@ -41,21 +36,13 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
             // Keep the borrowed output buffer outside the lock.
             let available = into.len
             let (ok, chunk) = counts.with_mutex({ mut c =>
-                let ok = false
-                let part: Vec<u8> = []
-                for stream in mut c.streams {
-                    if stream.id == id {
-                        let n = std.num.min(available, stream.bytes.len())
-                        ok = n > 0 || stream.finished || available == 0
-                        let tail: Vec<u8> = []
-                        for i in 0..stream.bytes.len() {
-                            if i < n { part.push(stream.bytes[i]) } else { tail.push(stream.bytes[i]) }
-                        }
-                        stream.bytes = tail
-                        break
-                    }
+                match c.streams.dispatch(id, available) {
+                    .Some(batch) => {
+                        let ok = c.streams.complete(batch, batch.data.len())
+                        (ok, batch.data)
+                    },
+                    .None => { let empty: Vec<u8> = []; (available == 0 || c.streams.drained(id), empty) },
                 }
-                (ok, part)
             })
             if !ok { return .None }
             for i in 0..chunk.len() { into[i] = chunk[i] }
@@ -69,14 +56,7 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
     }
     fn write(id: Ticket, bytes: [u8], _ns: u64) -> bool {
         counts.with_mutex({ mut c =>
-            let ok = !c.echo
-            for stream in mut c.streams {
-                if stream.id == id && !stream.finished && bytes.len <= 8 - stream.bytes.len() {
-                    for byte in bytes { stream.bytes.push(byte) }
-                    ok = true
-                    break
-                }
-            }
+            let ok = !c.echo || c.streams.offer(id, bytes) == .Accepted
             if ok { c.written += bytes.len }
             ok
         })
@@ -84,7 +64,7 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
     fn finish(id: Ticket, ns: u64) -> bool {
         counts.with_mutex({ mut c => {
             c.finishes += 1
-            for stream in mut c.streams { if stream.id == id { stream.finished = true } }
+            if c.echo { let _ = c.streams.seal(id) }
         } })
         ns == 5_000_000_000
     }
@@ -92,9 +72,7 @@ priv layer Fake(counts: std.sync.Shared<std.sync.Mutex<Counts>>, immediate: bool
     fn discard(id: Ticket) {
         counts.with_mutex({ mut c => {
             c.closes += 1
-            for i in 0..c.streams.len() {
-                if c.streams[i].id == id { let _ = c.streams.swap_remove(i) ?? break; break }
-            }
+            if c.echo { let _ = c.streams.discard(id) }
         } })
     }
     fn stop(_n: Node) { counts.with_mutex({ mut c => c.stops += 1 }) }
@@ -281,5 +259,27 @@ test "the app must discard a late success and cannot publish its stream handle" 
         app_end(b, token)
         assert counts.with_mutex({ mut c => c.streams.is_empty() && c.closes == 1 })
         assert app_dial(b, h, "test.invalid", 0, 0, app_stopper(b)) != 0
+    }
+}
+
+test "the app worker recovers from aggregate pressure after another stream drains" {
+    let counts = std.sync.Shared.new_mutex<Counts>(Counts { echo: true })
+    defer counts.release_mutex()
+    provide { std.sys.Host, Fake(counts, true, false) } {
+        let b = app_open()
+        defer app_close(b)
+        let h = app_attach(b, start(2))
+        let a = app_dial(b, h, "test.invalid", 0, 0, app_stopper(b))
+        let other = app_dial(b, h, "test.invalid", 1, 0, app_stopper(b))
+        assert app_write(b, a, [1u8, 2, 3, 4, 5, 6, 7, 8])
+        assert app_write(b, other, [9u8, 10, 11, 12])
+        assert !app_write(b, other, [13u8, 14])
+        app_finish(b, a)
+        let out: Vec<u8> = [0, 0]
+        assert app_read(b, a, mut out) == 2 && out == [1, 2]
+        assert app_write(b, other, [13u8, 14])
+        assert counts.with_mutex({ mut c => c.streams.used() == 12 })
+        app_close(b)
+        assert counts.with_mutex({ mut c => c.streams.used() == 0 && c.streams.is_empty() && c.closes == 2 })
     }
 }

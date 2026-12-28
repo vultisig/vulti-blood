@@ -238,3 +238,53 @@ the same result in debug and release. Each run started with anonymous
 memory below 9 GiB.
 
     ok listed=0 picked=27 executed=27 passed=27 failed=0 skipped=0 refused=0
+
+## Bounded outbound dispatch
+
+`Outbox` is owned by one worker. It has explicit stream, per-stream byte
+and aggregate byte limits. Register each validated ticket once and
+serialize all queue access with the worker's stream table. Each offer
+copies the entire input or leaves the queue unchanged. `Full` can clear
+when another write progresses. `TooLarge` needs smaller submissions.
+`Closed` indicates a missing or sealed stream.
+
+A dispatch copies a prefix and assigns it a sequence number. Release
+the worker lock before passing the bytes to the transport. At most one
+batch per stream may be pending. Complete it on the same outbox with the
+actual byte count. A zero-byte completion permits retry after a writable
+notification. A partial completion preserves the suffix ahead of newer
+bytes. The queue charges dispatched bytes until acknowledged. It rejects
+duplicate, stale and oversized acknowledgments. The worker must discard
+the stream on a fatal error and release its batch copy.
+
+Seal prevents new writes without using data capacity. Take the finish
+request once after all data has drained. Discard immediately releases
+the queue's byte charges even with a dispatch outstanding. The byte
+limits measure queued payload, excluding deque allocation overhead,
+caller buffers and the bounded dispatch copies. Do not retain old batches
+after completion or cancellation.
+
+The synthetic echo now uses the package queue. Its four stream slots,
+eight bytes per stream and twelve bytes total are fixture settings. Real
+transport limits, byte chunking for large writes, writable notifications,
+fair scheduling, cancellation of blocked tasks and inbound byte limits
+remain worker responsibilities. No endpoint or relay runs in these tests.
+
+### Linux results
+
+Initial compile attempts refused the new tests for a borrowed deque byte,
+a fallible removal and an untyped empty vector. The two intermediate
+reports were
+
+    listed=0 picked=29 executed=27 passed=27 failed=0 skipped=0 refused=2
+    listed=0 picked=30 executed=17 passed=17 failed=0 skipped=0 refused=13
+
+After correcting these, the standalone package on 0.0.25 (f81cf33e, one
+job) gave this result in both debug and release.
+
+    ok listed=0 picked=30 executed=30 passed=30 failed=0 skipped=0 refused=0
+
+The three new tests cover stalled and partial writes, duplicate and stale
+acknowledgments, oversize refusal, isolation, shutdown under pressure and
+aggregate capacity recovery through the app-facing calls. All 14 selected
+non-key signatures still passed the source comparison.
