@@ -156,23 +156,31 @@ fn opened(begun: [u8]) -> u64 needs { std.sys.Fs, std.sys.Random, std.os.Libc, s
     std.hot.with_box_mut<Kept, i32>(at, |mut k: Kept| -> i32 { if k.bell is .Some(b) { b.fd() } else { -1 } })
 }
 
+// Only a presented live frame may touch UIKit. Input drafts and the
+// headless driver use the ordinary Blood toolbar.
+service BarMaterial {
+    fn apply(f: Front, mut v: ui.View<Msg>) -> bool
+}
+layer PhoneBar: BarMaterial needs { std.os.Libc, std.Unsafe } {
+    fn apply(f: Front, mut v: ui.View<Msg>) -> bool { native_bar(f.s, mut v, true, f.edge) }
+}
+layer PlainBar: BarMaterial {
+    fn apply(_f: Front, mut _v: ui.View<Msg>) -> bool { false }
+}
+
 @export("blood_ios_event")
 pub fn phone_event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 {
     provide { ui.WindowHost, std.sys.Host, std.os.Libc, std.tasks.PoolTasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.System } {
         provide { std.Unsafe } {
-            event_drawing(h, kind, mods, a, b, now, still, text) { f, mut v =>
-                let native = native_bar(f.s, mut v, true, f.edge)
-                paint_phone(f, mut v, native)
-            }
+            provide { PhoneBar } { event_drawing(h, kind, mods, a, b, now, still, text) }
         }
     }
 }
 fn event(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
-    event_drawing(h, kind, mods, a, b, now, still, text, picture_of)
+    provide { PlainBar } { event_drawing(h, kind, mods, a, b, now, still, text) }
 }
 
-@inline
-fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8], paint: |Front, mut ui.View<Msg>| -> ()) -> u32 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
+fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: bool, text: [u8]) -> u32 needs { BarMaterial, ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Random, std.os.Libc, std.tasks.Tasks, picture.Libm, picture.Libmf, key_shares.Os, key_shares.Vc } {
     let ev = ui.engine.HostEvent { kind, mods, a, b, t_ns: now }
     let at = std.hot.with_box_mut<Phone, u64>(h, |mut d: Phone| -> u64 { d.kept })
     std.hot.with_box_mut<Kept, u32>(at, |mut k: Kept| -> u32 {
@@ -180,7 +188,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
         if kind == ui.ios.EV_EXTERNAL && (a == PICTURE || a == CHOSEN) { chosen(folder, a, text) }
         provide { app.device.Folder(folder.clone()), app.device.Guarded(k.keys), app.device.Nowhere, app.device.Png, app.device.Tray(folder.clone()), app.device.Wall, OnPhone(folder.clone(), k.table, k.version.clone()), app.link.Shelf("$folder/link", "This device") } {
         provide { Lanes(k.jobs, k.answers, k.late), Told(k.told) } {
-            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell, paint) })
+            std.hot.with_box_mut<Phone, u32>(h, |mut d: Phone| -> u32 { turn(mut d, h, ev, text, still, bell) })
         } }
     })
 }
@@ -188,8 +196,7 @@ fn event_drawing(h: u64, kind: u32, mods: u32, a: i32, b: i32, now: u64, still: 
 /// One message from outside the tree, and those it sends on.
 fn say_to(mut d: Phone, move m: Msg) { d.view.send_with(mut d.front, move m, { mut f, move m, mut c => on(mut f.s, move m, mut c) }) }
 
-@inline
-fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>, paint: |Front, mut ui.View<Msg>| -> ()) -> u32 needs { ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
+fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, bell: Option<ui_shell.bell.Bell>) -> u32 needs { BarMaterial, ui.WindowHost, app.notices.Notices, std.os.Libc, app.device.Disk, app.device.Keys, app.device.Board, app.link.Link, app.device.Pictures, app.device.Panels, app.device.Now, app.Worker, app.host.Host, key_shares.Vc, std.sys.Random, std.tasks.Tasks, picture.Libm, picture.Libmf } {
     d.front.s.now = app.device.Now.seconds()
     if ev.kind == END { d.front.s.end_app(); return 0 }
     if d.front.s.still != still { d.front.s.still = still }
@@ -222,7 +229,10 @@ fn turn(mut d: Phone, h: u64, ev: ui.engine.HostEvent, text: [u8], still: bool, 
             say_to(mut d, .Now { at })
         }
         pictures(mut d.front.s, h)
-        d.view.frame_with(d.front, h, paint)
+        d.view.frame_with(d.front, h) { f, mut v =>
+            let native = BarMaterial.apply(f, mut v)
+            paint_phone(f, mut v, native)
+        }
         d.view.show_typing(h)
     }
     // While the event is under way, for the clipboard is asked for by the view.

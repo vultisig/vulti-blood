@@ -13,6 +13,7 @@ pub extern service Kit {
     @objc("windows") priv fn windows(a: Object) -> Object
     @objc("count") priv fn count(a: Object) -> u64
     @objc("objectAtIndex:") priv fn at(a: Object, i: u64) -> Object
+    @objc("away") priv fn away(v: Object) -> bool
     @objc("rootViewController") priv fn controller(w: Object) -> Option<Object>
     @objc("viewIfLoaded") priv fn loaded(c: Object) -> Option<Object>
     @objc("contentView") priv fn content(w: Object) -> Option<Object>
@@ -132,6 +133,9 @@ pub struct Bar {
 
 pub fn sync(phone: bool, bar: Option<Bar>) -> bool needs { Kit, objc.Runtime } {
     let .Some(m) = surface(phone) else { return false }
+    // A background worker wake can tick while the surface is covered.
+    // BloodView forces a fresh layout on return. Leave UIKit untouched until then.
+    if phone && Kit.away(m) { return false }
     let base = objc.Runtime.sel_register(c"vultiGlassBase")
     let lock = objc.Runtime.sel_register(c"vultiGlassLock")
     let tools = objc.Runtime.sel_register(c"vultiGlassTools")

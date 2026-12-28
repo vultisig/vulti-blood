@@ -5,6 +5,7 @@ Package {
         symbols: [
             "addSubview:positioned:relativeTo:"
             "alloc"
+            "away"
             "contentView"
             "count"
             "effectWithStyle:"
